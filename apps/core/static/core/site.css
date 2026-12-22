@@ -165,6 +165,7 @@
   --i-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M8 15.8h4.4'/%3E%3C/svg%3E");
   --i-calendar-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M12 12.6v6M9 15.6h6'/%3E%3C/svg%3E");
   --i-calendar-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='m8.6 15.7 2.4 2.3 4.6-4.7'/%3E%3C/svg%3E");
+  --i-calendar-days: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M7.4 13.7h.01M12 13.7h.01M16.6 13.7h.01M7.4 17.7h.01M12 17.7h.01M16.6 17.7h.01'/%3E%3C/svg%3E");
   --i-refresh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5'/%3E%3Cpath d='M20.5 3.5v5h-5'/%3E%3C/svg%3E");
   --i-receipt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-3-2-3 2-3-2-3 2z'/%3E%3Cpath d='M9 8h6M9 12h6M9 16h3'/%3E%3C/svg%3E");
   --i-chart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.4 21.9h21.2'/%3E%3Cpath d='M3.2 21.9v-3.5a1.7 1.7 0 0 1 3.4 0v3.5M9.5 21.9v-7.3a1.7 1.7 0 0 1 3.4 0v7.3M15.9 21.9V11.2a1.7 1.7 0 0 1 3.4 0v10.7'/%3E%3Cpath d='M2.2 13.5c4.2-.5 4.8-4.6 8.6-4.9 3.4-.3 4.2-2.6 7-5.6'/%3E%3Cpath d='M14.5 2.2 18.3 2l.6 3.9'/%3E%3C/svg%3E");
@@ -217,8 +218,6 @@
   --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='13.5' height='12' rx='2'/%3E%3Cpath d='m16 10.5 5.5-3.5v10L16 13.5z'/%3E%3C/svg%3E");
   --i-calendar-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M7.6 17.2c1.7 0 2.2-2.2 3.9-2.2s2.2 2.2 5 1.6'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
-  /* Dessin estompé des cartes du terrain (s1-07, D-146) : un robinet au trait, fait maison. */
-  --art-faucet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.62' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='136' y='28' width='10' height='44' rx='3'/%3E%3Cpath d='M136 43h-14M136 57h-14'/%3E%3Crect x='99' y='34' width='23' height='30' rx='6'/%3E%3Cpath d='M110.5 34V23l22-8'/%3E%3Ccircle cx='110.5' cy='23' r='3'/%3E%3Cpath d='M99 41H72c-11 0-18 8-18 18v7M99 54H77c-6 0-10 4-10 10v2M51 66h19'/%3E%3Cpath stroke-dasharray='3 5' d='M60 72v22'/%3E%3Cpath d='M60 99c-2.5 3.5-2.5 6 0 7 2.5-1 2.5-3.5 0-7z'/%3E%3Cpath d='M14 108h132'/%3E%3C/svg%3E");
 
   /* Traînées lumineuses (bleu électrique → cyan → vert néon), effacées aux deux bouts. Dans ces
      images, les parenthèses de « url(#g) » restent encodées (%28, %29) : sinon l'empreinte des
@@ -2411,11 +2410,15 @@ fieldset.section > legend + * { clear: both; }
   cursor: pointer;
 }
 input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }
+/* Les choix se suivent dès qu'ils tiennent : la marge du dernier ne compte pas (« Intervention
+   terminée » et « À poursuivre » prenaient deux rangées à 390 px, D-455). */
+div.radios { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+div.radios > div { margin-right: 0; }
+div.radios label { vertical-align: top; }
 /* Téléphone (D-353) : trois choix ou plus, un par ligne. À la suite, le dernier tombait seul
    sur une deuxième ligne, avec un grand vide (« Après-midi », captures de JP). */
 @media (max-width: 47.99rem) {
   .radios:has(> :nth-child(3)) { display: flex; flex-direction: column; align-items: flex-start; }
-  .radios:has(> :nth-child(3)) > div { margin-right: 0; }
 }
 
 /* Choix courts en une rangée de boutons (étiquette d'une photo : Aucune, Avant, Pendant, Après ;
@@ -3854,9 +3857,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   html:has(.field-actions) { scroll-padding-bottom: 6rem; }
 }
 
-/* Fiche du terrain (M1) : carte du lieu, cartes d'information à icône, documents en tuiles. */
-.content:has(> .job-card) > section, .content:has(> .recap-card) > section { margin-bottom: 0.65rem; }
-.sheet-main > section, .sheet-side > section { margin-bottom: 0.65rem; }
+/* Fiche du terrain (M1) : carte du lieu, cartes d'information à icône, documents en tuiles. Le
+   rapport garde le même écart entre ses cartes, dans ses deux colonnes comme au téléphone. */
+.content:has(> .job-card) > section, .sheet-main > section, .sheet-side > section, .visit-summary > section, .visit-form > .section { margin-bottom: 0.65rem; }
 /* Au téléphone, pas de colonnes : leurs boîtes s'effacent, et la grande action reste collée en
    bas de l'écran dès l'arrivée (D-087), le long de toute la page comme avant. */
 @media (max-width: 47.99rem) {
@@ -3987,6 +3990,8 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .media-tile::before { flex: none; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
 @media (hover: hover) { .media-tile:hover { border-color: rgba(34, 211, 245, 0.6); } }
 .media-name { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* « Ajouter / une photo », comme s1-09, plutôt que « photo » seul dessous. */
+.media-tile--add { text-wrap: balance; }
 .media-tile--add::before { background-color: var(--text); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
@@ -4081,50 +4086,48 @@ form.htmx-request .sending { display: block; }
 
 /* Cartes des interventions du terrain, comme l'accueil du téléphone (s1-07, D-146) : bande
    lumineuse à gauche (bleu : dépannage ; rouge : urgente), nature et créneau, objet en gras, rue ;
-   l'image estompée à droite (dessin maison, pas de photo). Toute la carte mène à la fiche
+   l'image à droite (dessin maison en métal, pas de photo). Toute la carte mène à la fiche
    (lien étiré) ; le bouton vert « Démarrer » passe au-dessus du lien. */
-.field-list { list-style: none; display: grid; gap: 0.55rem; padding: 0; margin: 0 0 1.25rem; }
+.field-list { list-style: none; display: grid; gap: 0.45rem 0.75rem; padding: 0; margin: 0 0 1.25rem; }
 .field-list > li.job {
   position: relative;
   overflow: hidden;
-  padding: 0.45rem 2.4rem 0.5rem calc(0.9rem - 2px);
-  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--band-card);
+  padding: 0.35rem 2.4rem 0.4rem calc(0.9rem - 2px);
+  background: var(--chevron) no-repeat right center / 1.5rem, var(--band-card);
   border: 1px solid var(--edge);
   border-left: 6px solid transparent;
   border-radius: var(--radius);
   box-shadow: var(--card-shadow), -2px 0 8px rgba(var(--band-glow), 0.28);
 }
 .field-list > li.job.has-action { padding-right: 0.9rem; background: var(--band-card); }
+/* Le robinet (T-E10, s1-07), posé en bas à droite, contre la colonne du chevron ; sur la carte au
+   bouton « Démarrer », le tuyau coudé, du haut de la carte jusque derrière le bouton. */
 .field-list > li.job::before {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 6.8rem;
-  background: var(--art-faucet) no-repeat right 0.45rem top 0.4rem / 5rem auto;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 65%);
-  mask: linear-gradient(90deg, transparent, #000 65%);
+  inset: 0 0 0 auto;
+  width: 5.75rem;
+  background: url("art/faucet.svg") no-repeat right 0.5rem bottom / auto 4.6rem;
   pointer-events: none;
 }
-/* Le dessin remplit la hauteur de la carte, à gauche de la colonne du chevron, qui reste nette
-   (T-E10, s1-07) ; sans chevron (carte au bouton « Démarrer »), il garde le bord. */
-.field-list > li.job:not(.has-action)::before {
-  right: 2.25rem;
-  width: 6.6rem;
-  background-position: right center;
-  background-size: auto 76%;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 80%);
-  mask: linear-gradient(90deg, transparent, #000 80%);
-}
+.field-list > li.job.has-action::before { bottom: calc(43px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem auto; }
 @media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; } }
-.job-link { position: relative; display: grid; gap: 0.15rem; color: var(--text); text-decoration: none; }
-.job-link::after { content: ""; position: absolute; inset: -0.45rem -2.4rem -0.5rem -0.9rem; }
-.has-action .job-link::after { right: -0.9rem; bottom: -0.45rem; }
-/* Le créneau et l'objet s'arrêtent au bord du dessin (rien n'écrit dessus) : trop long, le créneau
-   passe à la ligne entre les mots, jamais au milieu des heures. */
-.job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; margin-right: 3.1rem; }
-.has-action .job-top, .has-action .job-subject { margin-right: 4.6rem; }
+.job-link { position: relative; display: grid; gap: 0.1rem; color: var(--text); text-decoration: none; }
+.job-link::after { content: ""; position: absolute; inset: -0.35rem -2.4rem -0.4rem -0.9rem; }
+.has-action .job-link::after { right: -0.9rem; }
+/* Le créneau, l'objet et l'adresse s'arrêtent au bord du dessin (rien n'écrit dessus) : trop long,
+   le créneau passe à la ligne entre les mots, jamais au milieu des heures. */
+.job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; margin-right: 2.3rem; }
+.job-subject, .job-addr { margin-right: 3.1rem; }
+.has-action :is(.job-top, .job-subject, .job-addr) { margin-right: 3.9rem; }
+/* Petits téléphones : le dessin rapetisse, les lignes gardent leur place. */
+@media (max-width: 22.5rem) {
+  .field-list > li.job::before { background-size: auto 3.6rem; }
+  .field-list > li.job.has-action::before { background-size: 4.2rem auto; }
+  .job-top { margin-right: 0.75rem; }
+  .job-subject, .job-addr { margin-right: 1.8rem; }
+  .has-action :is(.job-top, .job-subject, .job-addr) { margin-right: 2.4rem; }
+}
 .job-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; margin-top: 0.15rem; }
 .job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; line-height: 1.3; }
 .job-tags .status { gap: 0.35rem; }
@@ -4168,18 +4171,18 @@ form.htmx-request .sending { display: block; }
   padding: 0 0.5rem;
   color: #ffffff;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   background: linear-gradient(180deg, var(--kind), var(--kind) 60%, var(--kind-low));
   border: 1px solid var(--kind-edge);
   border-radius: 999px;
 }
-.job-when { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; color: #eef5fb; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.job-when { display: inline-flex; align-items: flex-start; gap: 0.3rem; min-width: 0; color: #eef5fb; font-size: 0.8125rem; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .job-time { white-space: nowrap; }
-.job-when::before { width: 0.95rem; height: 0.95rem; }
-.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; margin-right: 3.1rem; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
-.job-addr { display: flex; align-items: center; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; }
-.job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; }
-.job-start, .job-photo { position: relative; z-index: 1; margin: 0.45rem 0 0; }
+.job-when::before { width: 0.95rem; height: 0.95rem; margin-top: 0.1rem; }
+.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1rem; font-weight: 700; line-height: 1.2; }
+.job-addr { display: flex; align-items: flex-start; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; line-height: 1.3; }
+.job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.08rem; }
+.job-start, .job-photo { position: relative; z-index: 1; margin: 0.4rem 0 0; }
 /* « Ajouter des photos » dans la carte d'une intervention en cours (T-E1, D-359). */
 .job-photo .button { width: 100%; }
 .job-photo .button::before { background-color: var(--cyan); }
@@ -4190,7 +4193,7 @@ form.htmx-request .sending { display: block; }
   min-height: 44px;
   color: #ffffff;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   background:
     linear-gradient(180deg, #6fbf0f 0, #5aa50c 10%, #48900e 21%, #3b7e0c 32%, #35760b 66%, #3d850a 84%, #52a306) padding-box,
     linear-gradient(180deg, #cbe6a0, #a4e048 22%, #9ae02c 72%, #aef018) border-box;
@@ -4235,24 +4238,22 @@ button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; 
 .photo-label select { min-height: 44px; width: auto; }
 h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 /* « Aujourd'hui » ou « À venir » de l'accueil du téléphone (s1-07), « Jour » ou « Semaine » du
-   planning (T-A8) : deux moitiés, l'une allumée. La moitié allumée va jusqu'au contour (marge
-   négative, la hauteur ne change pas) ; son bleu vif s'arrête au-dessus du texte, qui garde 4,5:1. */
+   planning (T-A8) : deux moitiés, l'une allumée, de 44 px, contour compris ; le bleu vif de la moitié
+   allumée s'arrête au-dessus du texte, qui garde 4,5:1. */
 .switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.25rem;
-  margin: 0 0 0.9rem;
-  padding: 0.15rem;
+  margin: 0 0 0.6rem;
   background:
     linear-gradient(180deg, #1c262e, #141d24 60%, #131b22) padding-box,
     linear-gradient(180deg, #4f585d, #2b343a 45%, #1d262c) border-box;
   border: 1px solid transparent;
   border-radius: 999px;
 }
-.switch-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; color: #eef5fb; font-size: 1.05rem; font-weight: 600; text-decoration: none; border-radius: 999px; }
+.switch-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; margin: -1px; color: #eef5fb; font-size: 1.05rem; font-weight: 500; text-decoration: none; border-radius: 999px; }
 .switch-link::before { width: 1.25rem; height: 1.25rem; }
 .switch-link[aria-current] {
-  margin: calc(-0.15rem - 1px);
   color: #ffffff;
   background:
     linear-gradient(180deg, #06a6f4 0, #0592e0 12%, #067ecb 24%, #0570b8 35%, #0568ae 65%, #0262aa 88%, #0474bc) padding-box,
@@ -4264,9 +4265,14 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 .hello .wave { font-weight: 400; }
 /* Dès 1024 px, le titre est une rangée (flex) qui avalait l'espace avant la main (TAB-F3). */
 .hello { column-gap: 0.3em; }
+/* Téléphone et tablette : la date tout près du bonjour, les chiffres tout près de la date (s1-07) ; la
+   première intervention se voit entière dès l'arrivée. */
+@media (max-width: 63.99rem) {
+  .hello + .page-date { margin: -0.95rem 0 0.65rem; font-weight: 400; line-height: 1.3; }
+}
 /* Titres des listes de l'accueil du téléphone : trait vert à droite du titre, du plus sombre au
    presque blanc (s1-07). */
-.field-lists h2, .field-lists h3, .home-block > h2 { display: flex; align-items: center; gap: 0.75rem; margin: 0.9rem 0 0.5rem; font-size: 1.1rem; }
+.field-lists h2, .field-lists h3, .home-block > h2 { display: flex; align-items: center; gap: 0.75rem; margin: 0.6rem 0 0.4rem; font-size: 1.1rem; }
 .field-lists .hint { margin: -0.2rem 0 0.5rem; font-size: 0.85rem; }
 .field-lists h2::after,
 .field-lists h3::after,
@@ -4316,9 +4322,10 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
    « Semaine du … »), puis chaque jour ouvré ; un jour sans travail dit pourquoi, en rangée pâle.
    Tablette, dès 768 px : deux colonnes de jours (TAB-G5). */
 .field-week-head .week-nav { min-width: 0; }
-.field-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.field-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .week-days { list-style: none; display: grid; column-gap: 1rem; margin: 0; padding: 0; }
 .week-day { min-width: 0; }
+.week-day .field-list { margin-bottom: 0.5rem; }
 .week-day .day-note { margin: 0 0 0.5rem; padding: 0.65rem 0.8rem; color: var(--muted); background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 12px; }
 @media (min-width: 48rem) {
   .week-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -4337,7 +4344,7 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 /* Chiffres du jour du technicien : petites tuiles, la première allumée (accueil du téléphone). */
-.mini-tiles { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
+.mini-tiles { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 0.8rem; padding: 0; }
 .mini-tile {
   display: flex;
   flex-direction: column;
@@ -4350,7 +4357,8 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 }
 .mini-tile::before { width: 1.4rem; height: 1.4rem; margin: -0.05rem 0 0.1rem; }
 .mini-tile .count { font-size: 1.3rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mini-tile .label { font-size: 0.65rem; font-weight: 600; line-height: 1.15; }
+.mini-tile .label { font-size: 0.65rem; font-weight: 500; line-height: 1.15; }
+.mini-tile.i-calendar { --icon: var(--i-calendar-days); }
 .mini-tile.is-on {
   background:
     radial-gradient(60% 100% at 5% 0, rgba(0, 150, 245, 0.62), rgba(0, 150, 245, 0.36) 35%, rgba(0, 150, 245, 0.14) 58%, rgba(0, 150, 245, 0)) padding-box,
@@ -4448,21 +4456,22 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 /* Rapport d'intervention comme la maquette (s1-09, D-148) : le récapitulatif et sa durée, les
    travaux effectués avec « Modifier » à la place du micro, les photos en vignettes avec leur
    corbeille, le matériel et la signature hors carte, puis la grande action. */
-.content section.recap-card { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.55rem 0.55rem 0.85rem; }
-.recap-place { position: relative; flex: 1 1 auto; min-width: 0; padding-left: 2.55rem; }
+.content section.recap-card { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 0.75rem; }
+.recap-place { position: relative; flex: 1 1 auto; min-width: 0; padding-left: 2.35rem; }
 .recap-place::before { position: absolute; left: 0; top: 50%; width: 1.9rem; height: 1.9rem; margin-top: -0.95rem; background-color: var(--cyan); }
 /* Objet sur deux lignes au plus : il est entier sur la fiche (données plus longues que la maquette). */
 .recap-title { display: -webkit-box; margin: 0; overflow: hidden; font-size: 1.0625rem; font-weight: 700; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.recap-address { display: flex; align-items: flex-start; gap: 0.35rem; margin: 0.2rem 0 0; color: #e6eef5; font-size: 0.85rem; line-height: 1.35; }
+/* 14 px : à 390 px, une rue courante et sa ville tiennent sur une ligne à côté de la durée. */
+.recap-address { display: flex; align-items: flex-start; gap: 0.3rem; margin: 0.15rem 0 0; color: #e6eef5; font-size: 0.875rem; line-height: 1.35; }
 .recap-address::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.15rem; }
 .duration {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  min-width: 5.75rem;
+  min-width: 5.5rem;
   margin: 0;
-  padding: 0.4rem 0.75rem;
+  padding: 0.35rem 0.7rem;
   background:
     linear-gradient(180deg, #004a80 0, #003862 11%, #012c4d 24%, #00223d 42%, #001d31 62%, #001b2e 78%, #00233b 88%, #013e68 100%) padding-box,
     linear-gradient(180deg, #069ccf, #0580aa 42%, #05b6e4) border-box;
@@ -4478,12 +4487,12 @@ a.duration-add { color: var(--text); text-decoration: none; }
 .report-box { padding: 0.75rem 0.9rem; background: var(--frame); border: 1px solid transparent; border-radius: 12px; }
 h2.card-title { display: flex; align-items: center; gap: 0.6rem; }
 h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }
-.content section.report-card { padding: 0.6rem 0.75rem 0.75rem; }
-.content .report-card h2, .content .report-plain h2 { margin: 0 0 0.5rem; font-size: 0.9375rem; font-weight: 700; }
+.content section.report-card { padding: 0.5rem 0.75rem 0.6rem; }
+.content .report-card h2, .content .report-plain h2 { margin: 0 0 0.45rem; font-size: 0.9375rem; font-weight: 700; }
 /* Titres du rapport à la même distance du bord (T-E16) : « Matériel utilisé », hors carte, au niveau
    des titres des cartes ; l'issue et la signature avec le retrait des cartes du récapitulatif. */
 .content .report-plain > h2 { padding-left: calc(0.75rem + 1px); }
-.visit-form > .section { padding: 0.6rem 0.75rem 0.75rem; }
+.visit-form > .section { padding: 0.5rem 0.75rem 0.6rem; }
 /* « Aucun matériel noté » mène à la saisie, « Ajouter » avant le chevron (T-E6). */
 .row-add { margin-left: auto; color: var(--cyan); font-weight: 600; }
 .report-card h2.card-title::before, .report-card h2#heures::before, .report-plain h2.card-title::before, .report-plain h2#materiel::before { width: 1.3rem; height: 1.3rem; }
@@ -4554,11 +4563,12 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 }
 .visit-totals { color: var(--muted); }
 /* Heures du passage (T026) : carte comme « Travaux effectués », une ligne par saisie, sans puce. */
-.content section.visit-hours .card-head { margin-bottom: 0.4rem; }
+/* « Saisir » garde ses 44 px sous le doigt sans hausser la carte : il déborde sur la marge du haut. */
+.content section.visit-hours .card-head { margin-bottom: 0.45rem; }
 .content .visit-hours .card-head h2 { margin: 0; }
-.visit-hours .see-all { font-size: 0.9375rem; }
+.visit-hours .card-head > .see-all { margin-block: -0.5rem -0.6rem; font-size: 0.9375rem; }
 .hour-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; font-size: 0.9375rem; }
-.hour-rows > li { padding: 0.45rem 0.75rem; background: rgba(1, 10, 18, 0.45); border-radius: 10px; }
+.hour-rows > li { padding: 0.45rem 0.75rem; background: rgba(1, 10, 18, 0.45); border-radius: 10px; text-wrap: balance; }
 .hour-rows.visit-totals { margin-top: 0.4rem; }
 /* Issue et preuve : pas de marge sous le dernier champ visible de la carte (T026). */
 .visit-outcome > .field, .visit-outcome > .field > fieldset, .proof-signature > .field:last-child, .visit-proof > .proof-remark { margin-bottom: 0; }
@@ -4574,8 +4584,10 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
   body:has(input[name="proof"][value="signature"]:checked) .media-tiles > li:has(> .media-tile--add) { visibility: hidden; }
   body:has(input[name="proof"][value="signature"]:checked) :is(.brand, .report-plain .row-link, .duration-add) { pointer-events: none; }
 }
-.visit-proof > legend.card-title { display: flex; align-items: center; gap: 0.6rem; }
-.visit-proof > legend.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--text); }
+/* « Résultat » et « Signature du client » : la taille et l'icône des autres titres du rapport (s1-09). */
+.visit-outcome > .field legend { margin-bottom: 0; font-size: 0.9375rem; }
+.visit-proof > legend.card-title { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem; font-size: 0.9375rem; }
+.visit-proof > legend.card-title::before { width: 1.3rem; height: 1.3rem; background-color: var(--text); }
 /* Zone de signature (core/signature.js, D-192) : cadre 5:2, assez grand pour un pouce sur un
    écran de 390 px ; le doigt y trace au lieu de faire défiler la page. */
 /* Au plus 30rem (480 × 192 px, la forme de D-192 gardée) : sur une tablette, le cadre faisait la
@@ -4618,6 +4630,8 @@ button.signature-clear {
 @media (min-width: 48rem) {
   .visit-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; align-items: start; }
   .visit-page > * { min-width: 0; }
+  /* Trois choix dans une colonne étroite : un par ligne, comme au téléphone (D-353). */
+  .visit-proof > .radios { flex-direction: column; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -5674,14 +5688,22 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Accueil du technicien (s1-07) : carte verte « Chantier », « Étape n sur N » et un segment
    par étape (fait et en cours en vert, à venir en gris, en retard en rouge). */
 .field-list > li.job.ws-job:not(.ws-job--late) { --band: #91e804; --band-edge: #b8f430; --band-shade: 2, 16, 8; --band-glow: 120, 230, 50; }
-/* Dessin estompé à droite : un plan d'étage (la maquette montre un plan), pas le robinet. */
+/* À droite, un plan d'étage posé de biais, sur toute la hauteur et fondu vers le texte, qui passe
+   dessus (le plan reste sombre sous les lettres claires) ; le chevron se dessine par-dessus. */
 .field-list > li.job.ws-job::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16h112v80H22z'/%3E%3Cpath d='M22 58h48M70 16v28M70 66v30M96 58h38M96 58v-6'/%3E%3Cpath d='M70 44a14 14 0 0 1 14 14'/%3E%3Cpath d='M34 28h24v18H34zM106 70h18v16h-18z' stroke-dasharray='4 4'/%3E%3C/svg%3E");
+  width: 6.9rem;
+  background: var(--chevron) no-repeat right center / 1.5rem, url("art/plan.svg") no-repeat right center / cover;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 65%);
+  mask: linear-gradient(90deg, transparent, #000 65%);
 }
+.ws-job .job-subject { margin-right: 1rem; }
+.ws-job .job-addr { margin-right: 0; }
 .ws-job .job-kind { --icon: var(--i-helmet); --kind: #245a06; --kind-low: #2e6a08; --kind-edge: #62ab1c; }
-.ws-job-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-top: 0.2rem; }
-.ws-job-rank { flex: none; color: #eef5fb; font-size: 0.85rem; font-weight: 700; }
+.ws-job-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-top: 0.15rem; }
+.ws-job-rank { flex: none; color: #eef5fb; font-size: 0.8125rem; font-weight: 700; line-height: 1.3; }
 .ws-segments { display: flex; flex: 1 1 8rem; gap: 0.35rem; max-width: 12rem; }
+/* Peu d'étapes : des segments courts, comme les trois de s1-07. */
+.ws-segments:not(:has(> :nth-child(7))) { max-width: 9.5rem; }
 .ws-segment { flex: 1 1 0; height: 0.45rem; background: #5b6a75; border-radius: 999px; }
 .ws-segment--done, .ws-segment--current { background: linear-gradient(180deg, #b0ff48, #5fd11c); box-shadow: 0 0 6px rgba(140, 255, 60, 0.5); }
 .ws-segment--late { background: #ff4b4b; box-shadow: 0 0 6px rgba(255, 60, 60, 0.5); }
@@ -6298,7 +6320,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 
 .ts-week-head { justify-content: space-between; margin-bottom: 0.5rem; }
 .ts-week-head .week-nav { min-width: 0; }
-.ts-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ts-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .ts-state-detail { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
 .ts-card-title { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 .ts-card-title::before { width: 1.35rem; height: 1.35rem; background-color: var(--cyan); }

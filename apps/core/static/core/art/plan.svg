@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="84" viewBox="0 0 110 84">
+  <!-- Plan d'étage posé de biais, dessin maison (carte « Chantier » du terrain, D-457). -->
+  <defs>
+    <linearGradient id="p" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#232d36"/><stop offset=".5" stop-color="#414d58"/><stop offset=".72" stop-color="#4b5864"/><stop offset="1" stop-color="#2b3640"/></linearGradient>
+    <linearGradient id="q" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#05090d" stop-opacity=".5"/><stop offset=".4" stop-color="#05090d" stop-opacity="0"/><stop offset="1" stop-color="#05090d" stop-opacity=".25"/></linearGradient>
+  </defs>
+  <g transform="translate(56 44) rotate(-37) skewX(-10) scale(.86)">
+    <path fill="#1c262f" fill-opacity=".9" d="M-110 34H100v60H-110zM30-90h90v70H30z"/>
+    <path fill="url(#p)" d="M-110-30H100V40H-110z"/>
+    <g fill="none" stroke="#070c10">
+      <path stroke-width=".45" stroke-opacity=".6" d="M-110-26.500H100M-110-24.500H100M-110 36H100M-52-30v70M-49.500-30v70M12-30v70M14.500-30v70M66-30v70M-110 6H100M-110 8H100"/>
+      <path stroke-width="1" stroke-opacity=".85" d="M-44-19h24v20h-24zM-20-19H6v20h-26zM-44 13h34v18h-34zM-10 13H6v18h-16zM20-19h18v20H20zM38-19h22v20H38zM20 13h40v18H20z"/>
+      <path stroke-width=".4" stroke-opacity=".8" d="M-42.500-17.500h21v17h-21zM-18.500-17.500h23v17h-23zM-42.500 14.500h31v15h-31zM-8.500 14.500h13v15h-13zM21.500-17.500h15v17h-15zM39.500-17.500h19v17h-19zM21.500 14.500h37v15h-37zM40 14.500v15M-30 14.500v7h-7M-32-17.500v6M-8-17.500v8h6M48-.5v-7M28 14.500v5"/>
+      <path stroke-width=".4" stroke-opacity=".7" d="M-20-7a5 5 0 0 0-5-5M-10 22a5 5 0 0 1-5 5M38-9a5 5 0 0 1 5 5M48-7.500a5 5 0 0 1 5-5M40 23a5 5 0 0 0-5 5"/>
+      <path stroke-width=".45" stroke-opacity=".55" stroke-dasharray="2.500 1.200" d="M-44-22h24M-20-22H6M-44 3.500H6M20-22h40M20 3.500h40M-44 33.500h50M20 33.500h40M63-19v20M9-19v20"/>
+      <path stroke-width=".5" stroke-opacity=".6" d="M-36-9h4M-12-10h5M-2-5h3M-36 24h5M-5 20h4M26-10h4M45-13h5M50-4h3M26 24h6M46 20h6"/>
+    </g>
+    <path fill="none" stroke="#a9bccb" stroke-opacity=".22" stroke-width=".5" d="M-110-30H100M-110 40H100"/>
+  </g>
+  <path fill="url(#q)" d="M0 0h110v84H0z"/>
+</svg>

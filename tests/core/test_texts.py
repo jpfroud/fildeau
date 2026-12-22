@@ -112,3 +112,12 @@ def test_a_date_has_one_long_form_and_a_period_says_from_and_to():
         "{{ a|period:none }} · [{{ none|long_day }}{{ none|period:b }}]"
     ).render(Context({"a": date(2026, 12, 21), "b": date(2027, 1, 3), "none": None}))
     assert page == "Lundi 21.12.2026 · Du 21.12.2026 au 03.01.2027 · le 21.12.2026 · []"
+
+
+def test_a_phone_card_writes_a_short_period_where_the_hours_would_be():
+    """s1-07 (D-457) : « 16.11 – 24.11 » en haut à droite de la carte, comme « 10:00 – 15:30 »."""
+    page = Template(
+        "{% load texts %}{{ a|short_period:b|capfirst }} · {{ a|short_period:a|capfirst }} · "
+        "{{ a|short_period:none }} · [{{ none|short_period:b }}]"
+    ).render(Context({"a": date(2026, 12, 21), "b": date(2027, 1, 3), "none": None}))
+    assert page == "21.12 – 03.01 · Lundi 21.12 · lundi 21.12 · []"

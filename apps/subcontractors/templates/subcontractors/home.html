@@ -17,7 +17,7 @@
   {% else %}
     <nav class="switch" aria-label="Mes chantiers">
       <a class="switch-link i-calendar" href="{% url 'subcontractors:home' %}"{% if view == "aujourdhui" %} aria-current="true"{% endif %}>Aujourd'hui</a>
-      <a class="switch-link i-calendar-plus" href="{% url 'subcontractors:home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
+      <a class="switch-link i-calendar" href="{% url 'subcontractors:home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
     </nav>
     <div class="field-lists">
       {% if view == "a-venir" %}

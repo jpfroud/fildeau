@@ -112,3 +112,15 @@ def period(start, end) -> str:
     if not start:
         return ""
     return period_text(start, end or start)
+
+
+@register.filter
+def short_period(start, end) -> str:
+    """``{{ debut|short_period:fin|capfirst }}`` : « 16.11 – 24.11 », ou « Mardi 17.11 » pour un
+    seul jour ; sur une carte du téléphone, à la place des heures (s1-07, D-457). La période
+    entière (``period``) reste écrite à côté pour les lecteurs d'écran."""
+    if not start:
+        return ""
+    if not end or start == end:
+        return f"{WEEKDAYS[start.weekday()]} {start:%d.%m}"
+    return f"{start:%d.%m} – {end:%d.%m}"

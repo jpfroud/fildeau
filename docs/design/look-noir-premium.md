@@ -121,6 +121,8 @@ Icônes au trait (24 × 24, trait de 2 px, bouts ronds), dessinées pour Fildeau
 
 Un seul dessin par icône, dans `--i-<nom>`, jamais une copie : ailleurs, `--icon: var(--i-<nom>)`. La barre du bas et les photos du téléphone, plus rondes sur s1-08, redisent quatre de ces variables sous `@media (max-width: 63.99rem)`. Souvent posées dans un **carré bleu arrondi** (`.icon-box` : bleu vif en haut, sombre au milieu, dessin et bord cyan, D-456) ou en **cyan lumineux** (titres de cartes, tuiles d'accès).
 
+**Dessins des cartes du terrain** (D-457, `apps/core/static/core/art/`) : tuyau coudé (carte au bouton), robinet qui coule, plan d'étage (chantier). Ils remplacent les photos d'illustration de s1-07 : du métal peint en dégradés, fait maison, jamais une image de stock ; appelés par `url("art/<nom>.svg")` dans la feuille de style. Rien ne s'écrit sur eux, sauf sur le plan, sombre et fondu vers le texte.
+
 ## Inventaire des composants (à réutiliser dans les lots suivants)
 
 Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icône devant le texte (`--i-<nom>` dans `:root`, couleur du texte ou de la classe). Toutes les couleurs, rayons et lumières sont des variables de `:root` : un thème choisi plus tard ne change que leurs valeurs.
@@ -201,7 +203,7 @@ Plus tard, avec leur lot : vraies vignettes de photos des interventions, signatu
 - **s1-14** → fiche d'un employé (lot F4, D-187), en plus simple que la maquette (jugée trop chargée par le client) : en-tête (photo, fonction, téléphone, état, taux d'activité, entrée en fonction), puis les quatre tuiles de s1-16, une page chacune ; le solde des congés reprend les trois chiffres de la carte « Congés / Vacances ». Pas d'onglet « Documents » ni de planning dans la fiche.
 - **M3** (s1-10) → fiche d'un chantier (lot F5, D-229), dessinée comme la fiche de référence s1-08 (C2) : même fiche au bureau et au téléphone ; le bureau a en plus son panneau (client, devis, facture, historique). En cas de différence, s1-08 l'emporte.
 - **s1-13** → tableau de bord du lot F5 (D-220) : 2e tuile « Chantiers en cours », blocs « Chantiers en cours (n) » et « Échéances chantiers », barres vertes des chantiers dans « Planning des équipes » ; « À planifier » à la place de « Documents récents » jusqu'au lot F8 ; « À reprogrammer » en pastille rouge sur « Interventions » et son onglet.
-- **s1-07** → aussi, depuis F5 : compteur « Chantier » (« Chantiers » au pluriel) à la place de « À venir » (D-119) et carte verte « Chantier » avec « Étape n sur N » et ses segments.
+- **s1-07** → aussi, depuis F5 : compteur « Chantier » (« Chantiers » au pluriel) à la place de « À venir » (D-119) et carte verte « Chantier » avec « Étape n sur N » et ses segments ; depuis L8, ses dates en court (« 16.11 – 24.11 ») à la place des heures, et les espaces et hauteurs de la maquette : une journée de quatre cartes tient sur l'écran (D-457).
 - **s1-16** → aussi la liste des chantiers (lot F5) : recherche, filtres d'état, « Nouveau chantier », une rangée par chantier.
 - **s1-16** → aussi la liste des entretiens périodiques (lot F14, D-256 ; aucune maquette d'entretiens parmi les 21) : filtres d'état, « Nouvel entretien », une rangée par entretien (icône du cycle, objet, lieu, rythme et prochaine échéance, pastille d'état).
 - **s1-07**, **s1-08** et **s1-13** → aussi, depuis F14 : pastille, carte, tuile et barre violettes « Entretien », de la même famille que « Dépannage » (bleu) et « Chantier » (vert).

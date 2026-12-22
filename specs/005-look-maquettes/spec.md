@@ -364,6 +364,9 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) ; le fil change de couleur au bord des cartes, au bureau aussi | — |
 | Onglets d'« Interventions » à faire défiler à 390 px (I-17) | Corrigé (D-455) : marges resserrées, les trois tiennent dès 360 px, nombres compris | À 320 px, ils défilent encore, comme les cinq onglets de « Bons régie / Demandes » |
 | Recherche de « Chantiers » arrêtée 27 px avant le bord des cartes à 440 px (I-10) | Corrigé : elle va jusqu'au bord, comme les autres listes ; un essai le vérifie | Défaut déjà corrigé par le lot L2, ramené par une règle du lot L5 |
+| Rapport : cartes à 16 px l'une de l'autre, contre 10 sur la fiche ; adresse sur deux lignes, les deux issues aussi | Corrigé (D-455) : le même écart que la fiche, l'adresse sur une ligne à 14 px, les issues sur une rangée ; la signature et « Terminer et envoyer le rapport » remontent d'environ 150 px à 390 px | À 360 px, une adresse longue passe encore à la ligne : à moins de 14 px, elle ne se lirait plus |
+| Accueil du technicien : cartes plus hautes et plus espacées que sur s1-07, dessins au trait, dates d'un chantier sur leur propre rangée | Corrigé (D-457) : trois interventions et un chantier se voient en entier à 390 × 844 ; tuyau, robinet et plan en métal, faits maison ; période courte à la place des heures | — |
+| Accueil du technicien : heures, adresses et « Étape 2 sur 3 » un quart plus grandes que sur s1-07 ; sélecteur et bouton vert plus hauts | Gardé | À la taille de s1-07, ces textes feraient 11 px ; cibles de 44 px (FR-051) |
 | Boutons « ‹ », cloche et « Appeler » plus grands que sur s1-08 ; ronds des étapes plus grands que sur s1-10 | Gardé | Cibles de 44 px (FR-051) ; mise en page de D-229 |
 
 ## Suites

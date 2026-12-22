@@ -196,6 +196,11 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
   chantiers en cours et cinq documents récents dès 61rem (le planning leur cède leur hauteur). La page
   tient toujours sur l'écran (D-138) ; « Voir tout » des urgentes paraît s'il y en a plus que de lignes
   montrées ; au téléphone, à la tablette et sur un écran plus bas, les blocs gardent leur nombre (D-207).
+- **FR-050** (recette finale, look-c n° 13 et 14 ; N-G4, T-A23, D-598) : une chose DOIT garder un seul
+  dessin : « À facturer » le document coché du tableau de bord du bureau, aussi au téléphone et à la
+  tablette ; le compte rendu la plume (menu, page, carte du rapport) ; le planning du technicien le
+  calendrier de l'onglet « Planning » (menu, tuile « Mon planning », titres « Mon planning » et
+  « Ma semaine »).
 
 ### Key Entities *(include if feature involves data)*
 

@@ -9,11 +9,11 @@
     {% if sites.active %}
       <li><a class="mini-tile i-helmet" href="{{ sites.running_url }}"><span class="count">{{ sites.running }}</span> <span class="label">Chantiers en cours</span></a></li>
       <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-      <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
+      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
     {% else %}
       <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
       <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-      <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
     {% endif %}
   </ul>
 {% else %}

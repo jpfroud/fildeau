@@ -78,7 +78,7 @@ QUICK = {
 QUICK_BY_ROLE = {
     "technicien": [
         ("i-helmet", "/chantiers/"),
-        ("i-calendar-check", "/mes-interventions/"),
+        ("i-calendar", "/mes-interventions/"),  # une icône par sens (T-A23)
         ("i-folder", "/documents/"),
         ("i-box", "/depot/pris/"),
         ("i-chat", "/discussions/"),
@@ -163,6 +163,9 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
         reverse("planning:to_plan"),
         reverse("billing:to_invoice"),
     ]
+    # « À facturer » : le document coché du tableau de bord du bureau, pas un ticket (N-G4).
+    assert f'<a class="mini-tile i-report" href="{reverse("billing:to_invoice")}">' in tiles
+    assert "i-receipt" not in tiles
 
 
 def test_office_tiles_show_no_urgent_flag_without_urgent_of_the_day(

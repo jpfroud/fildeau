@@ -215,6 +215,16 @@ def test_edits_opened_from_the_report_come_back_to_it(field, mine):
     assert field.post(_url("material", mine), sent).url == _url("detail", mine)
 
 
+def test_the_report_has_one_drawing_everywhere(field, mine):
+    """Une icône par sens (T-A23, look-c n° 14) : le compte rendu garde la plume de son entrée du
+    menu, sur sa page et dans le rapport ; le rapport garde le document coché."""
+    page = _page(field, _url("report", mine))
+    assert '<h1 class="i-pen">Compte rendu</h1>' in page
+    visit = _page(field, _url("visit", mine))
+    assert '<h2 id="travaux" class="card-title i-pen">Compte rendu</h2>' in visit
+    assert f'<h1 class="i-report">{REPORT_TITLE}</h1>' in visit
+
+
 def test_dictation_goes_through_the_phone_keyboard(field, mine):
     """T-A5 : « Dicter » est un libellé du texte (le curseur s'y place, le clavier s'ouvre), en
     bouton, avec une seule consigne ; « Enregistrer » dans la barre collée en bas de l'écran."""

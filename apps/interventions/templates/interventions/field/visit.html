@@ -54,7 +54,7 @@
       </section>
 
       <section class="report-card" aria-labelledby="travaux">
-        <h2 id="travaux" class="card-title i-edit">Compte rendu</h2>
+        <h2 id="travaux" class="card-title i-pen">Compte rendu</h2>
         <div class="report-row">
           <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
           <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>

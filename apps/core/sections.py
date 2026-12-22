@@ -225,7 +225,7 @@ QUICK = (
     Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
     Quick("worksites:list", "Chantiers", "i-helmet", "authenticated"),
     Quick("planning:month", "Planning", "i-calendar", "office"),
-    Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
+    Quick("field:planning", "Mon planning", "i-calendar", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
     Quick("documents:list", "Documents", "i-folder", "authenticated", unless="subcontractor"),

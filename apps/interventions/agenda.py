@@ -472,6 +472,10 @@ class Visit:
     # Personnes absentes (ou qui ne travaillent pas) à ce moment-là (recette R28-6, D-626) : la
     # rangée en rouge comme ``clashes``, avec « Noé Exemple est absent ce matin-là ».
     away: tuple = ()
+    # Étape de chantier du jour (recette R25-2) : une rangée en vert, à son moment, avec toute
+    # son équipe, comme à la semaine ; ``site_closed`` : tous ses jours fermés (R28-2, D-629).
+    site: object = None
+    site_closed: bool = False
 
     @property
     def away_ids(self) -> frozenset:
@@ -589,6 +593,8 @@ class _DaySources:
     # puis les offres à rendre, qui n'en prennent aucune.
     held: list = field(default_factory=list)
     offers: list = field(default_factory=list)
+    # Étapes de chantier qui occupent le jour, une par personne : ``(span, fermée)`` (R25-2).
+    steps: list = field(default_factory=list)
 
 
 def _sources(day: date, today: date) -> _DaySources:
@@ -619,12 +625,14 @@ def _sources(day: date, today: date) -> _DaySources:
         for person in meeting.people.all():
             people.setdefault(person.pk, person)
     on_site: dict[int, list[DaySite]] = defaultdict(list)
+    steps = []
     for span in spans:
         # Moment de l'étape (spec 024, R4, R6) : un jour sans la moitié qu'il couvre (un samedi
         # sans après-midi) n'est pas occupé ; sa fenêtre suit les horaires de l'entreprise.
         if span.key not in stranded and not span.moment.occupies(day_hours):
             continue
         people.setdefault(span.worker_id, span.worker)
+        steps.append((span, span.key in stranded))
         on_site[span.worker_id].append(
             DaySite.of(
                 span.label,
@@ -649,6 +657,7 @@ def _sources(day: date, today: date) -> _DaySources:
         worked=schedules.half_days(people, day, day),
         held=held,
         offers=[meeting for meeting in found if meeting.is_offer],
+        steps=steps,
     )
 
 
@@ -718,6 +727,18 @@ def worker_lines(day: date, *, reasons: bool = False, today: date | None = None)
     }
 
 
+def _step_visit(span, team: list, *, stranded: bool) -> Visit:
+    """Une étape de chantier dans la liste du jour (recette R25-2) : « Journée », « Matin » ou
+    « 10:00–15:30 », à sa place dans l'ordre du jour (``_day_order``), sans « heure non
+    précisée »."""
+    moment = span.moment
+    start, end = moment.minutes()
+    when = moment.when if moment.precise else capfirst(SHORT[moment.slot])
+    part = 1 if moment.all_day else 0 if start < NOON else 2
+    order = (part, start, end, f"~s{span.key:09d}")
+    return Visit(None, when, _by_name(team), order, site=span, site_closed=stranded)
+
+
 def _away(visit: Visit, sources: _DaySources, day: date) -> tuple:
     """Les personnes du rendez-vous absentes à ce moment-là, ou qui ne travaillent pas ce
     moment-là (recette R28-6, D-626) : ``(identifiant, phrase)``, dans l'ordre du rendez-vous."""
@@ -780,10 +801,20 @@ def day(day: date, *, today: date | None = None) -> DayView:
         )
         for person in meeting.people.all():
             taken[person.pk].append((f"m{meeting.pk}", _in_hours(work, sources.day_hours)))
+    # Étapes de chantier du jour (recette R25-2) : une rangée par étape, avec toute son équipe.
+    teams: dict[int, tuple] = {}
+    for span, stranded in sources.steps:
+        teams.setdefault(span.key, (span, stranded, []))[2].append(marks[span.worker_id])
+    for span, stranded, team in teams.values():
+        keyed.append((f"s{span.key}", _step_visit(span, team, stranded=stranded)))
     clashing = _clashing(taken)
     visits = sorted(
         (
-            replace(visit, clashes=clashing.get(key, frozenset()), away=_away(visit, sources, day))
+            visit
+            if visit.site
+            else replace(
+                visit, clashes=clashing.get(key, frozenset()), away=_away(visit, sources, day)
+            )
             for key, visit in keyed
         ),
         key=lambda visit: visit.order,

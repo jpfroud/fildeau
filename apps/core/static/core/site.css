@@ -1426,8 +1426,14 @@ div.section {
   .sheet-buttons { grid-area: buttons; }
   .sheet-facts { grid-area: facts; }
   .sheet-urgency { grid-area: urgency; }
-  .sheet-work { grid-area: work; }
+  .sheet-work, .sheet-side { grid-area: work; }
   .sheet-urgency .urg-box { max-width: none; }
+  /* Du travail saisi (heures, matériel, compte rendu ou passage ; liste t1, V3) : les passages et
+     les pièces jointes passent à gauche, sous les faits et l'urgence ; à droite, les heures, le
+     matériel, le compte rendu et le rapport. Sans travail, ils restent sous les cartes vides. */
+  .sheet-grid:has(.sheet-trio > section:not(.sheet-empty), .visit-list) { grid-template-areas: "buttons buttons" "facts work" "urgency work" "files work"; grid-template-rows: auto auto auto 1fr; }
+  .sheet-grid:has(.sheet-trio > section:not(.sheet-empty), .visit-list) .sheet-side { display: contents; }
+  .sheet-files { grid-area: files; }
 }
 /* Le travail en titre, le numéro en petit (décision 29) : à droite du titre dès 768 px ; au
    téléphone, dessous, aligné sur le titre, pour lui laisser la largeur. */
@@ -1436,6 +1442,8 @@ div.section {
    (relecture du 22.12.2026) : sa largeur de départ est nulle, pas celle du texte entier, qui le
    faisait passer seul sous « ‹ ». */
 .page-head > .sheet-title { flex: 1 1 0; min-width: min(12rem, 100%); }
+/* Réception d'une intervention : sa ligne sous les pastilles, en gris (liste t1, V5). */
+.detail-received { margin: -0.35rem 0 1rem; color: var(--muted); font-size: 0.875rem; }
 @media (max-width: 47.99rem) {
   /* Le numéro sous le début du titre : « ‹ » et son écart, puis l'icône du titre (1,6 em d'un
      titre de 1,375 rem) et son écart. */
@@ -1979,6 +1987,20 @@ tbody tr:last-child > * { border-bottom: 0; }
 td a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
 table.totals { max-width: 24rem; margin-top: 0.75rem; }
 table.totals caption { text-align: left; font-weight: 700; padding: 0.25rem 0; }
+/* Heures saisies d'une intervention au téléphone (liste t1, V1) : une carte par saisie (personne et
+   jour, heures, « Saisi par »), rien à faire glisser ; dès 768 px, le tableau. */
+@media (max-width: 47.99rem) {
+  .table-wrap:has(> table.hours-cards) { overflow: visible; padding: 0; background: none; border: 0; box-shadow: none; }
+  table.hours-cards, table.hours-cards tbody { display: block; }
+  table.hours-cards thead { display: none; }
+  table.hours-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; margin: 0 0 0.5rem; padding: 0.6rem 0.8rem; border: 1px solid var(--edge); border-radius: 12px; }
+  table.hours-cards td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  table.hours-cards td.hc-who { font-weight: 700; }
+  table.hours-cards td.hc-day { color: var(--muted); }
+  table.hours-cards td.hc-hours, table.hours-cards td.hc-by { flex-basis: 100%; }
+  table.hours-cards td.hc-by { color: var(--muted); font-size: 0.875rem; }
+  table.hours-cards td.hc-by::before { content: attr(data-label) " "; }
+}
 
 /* Journal : un changement par ligne, « avant → après » (défaut I-1, vu dans Safari d'iPhone ;
    N-F8, liste t1 n° 20), sans colonne étroite qui coupe les mots. Les rôles ARIA du gabarit
@@ -2002,6 +2024,11 @@ table.journal td:nth-child(5):not(:empty) + td:not(:empty)::before { content: "�
 /* Valeur effacée : « avant → (vide) », jamais l'ancienne valeur seule, qu'on lirait comme celle
    du moment. */
 table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vide)"; content: "→ (vide)" / ""; color: var(--muted); }
+/* Empreintes d'un passage repliées sous « Empreintes » (liste t1, V10) ; un mot coupé s'il dépasse. */
+.journal-prints { margin-top: 0.15rem; color: var(--muted); font-size: 0.85rem; }
+.journal-prints > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
+.journal-prints ul { margin: 0; padding: 0; list-style: none; }
+.journal-prints li { overflow-wrap: anywhere; }
 @media (max-width: 63.99rem) {
   table.journal tr::before, table.journal tr::after { content: ""; flex-basis: 100%; height: 0; }
   table.journal tr::before { order: 2; }
@@ -3670,6 +3697,16 @@ dl.details dd { margin: 0; }
 /* Photos du terrain (T026) : la vignette devant le nom, comme sur le rapport (s1-09). */
 .attachments .photo-name { display: flex; align-items: center; gap: 0.75rem; }
 .photo-row-img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--edge-strong); border-radius: 10px; }
+/* Photo au bureau (liste t1, V4) : la vignette à gauche, le nom et les détails à droite, les
+   commandes dessous, sur une rangée quand la place suffit. */
+.attachments > li.att-photo { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.2rem 0.75rem; }
+.att-photo > .att-thumb { grid-row: 1 / span 2; display: block; line-height: 0; }
+.att-photo > .name, .att-photo > .hint { grid-column: 2; }
+.att-photo > .name { align-self: end; }
+.att-photo > .hint { align-self: start; }
+.att-photo > .att-commands { grid-column: 1 / -1; margin-top: 0.3rem; }
+.att-commands { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.att-commands > .photo-label { margin: 0; }
 /* Aperçu du logo dans les « Réglages » : sur le fond sombre, comme dans l'en-tête (D-084). */
 .logo-preview {
   max-height: 4.5rem;
@@ -7468,12 +7505,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 /* Cartes d'« À facturer » au téléphone : la carte unique (R-131) prend toute la largeur, comme
    dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse est courte) ;
-   « Facturer » dessous, à droite. Les autres cellules sont cachées sous 1024 px. */
+   « Facturer » dessous, à droite, comme « Reprogrammer » (liste t1, V11). Les autres cellules sont cachées sous 1024 px. */
 @media (max-width: 48rem) {
-  table.row-table.invoice-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
-  table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
-  table.row-table.invoice-table td.iv-cell { flex: 1 1 100%; }
-  table.row-table.invoice-table td.row-action { flex: none; margin-left: auto; }
+  table.row-table:is(.invoice-table, .reschedule-table) tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
+  table.row-table:is(.invoice-table, .reschedule-table) tbody td { width: auto; min-width: 0; }
+  table.row-table:is(.invoice-table, .reschedule-table) td.iv-cell { flex: 1 1 100%; }
+  table.row-table:is(.invoice-table, .reschedule-table) td.row-action { flex: none; margin-left: auto; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

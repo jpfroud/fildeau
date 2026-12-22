@@ -62,8 +62,30 @@ def test_an_empty_list_never_says_there_is_no_group_at_all(client, direction, bu
     client.force_login(direction)
     page = client.get(reverse("chat:groups")).content.decode()
     assert "Vous n'êtes dans aucun groupe pour l'instant." in page
-    assert f'<a href="{reverse("chat:all")}">Voir tous les groupes</a>' in page
+    assert (
+        f'<a class="button secondary" href="{reverse("chat:all")}">Voir tous les groupes</a>'
+    ) in page
     assert "Aucun groupe pour l" not in page
+
+
+@pytest.mark.parametrize(
+    ("role", "said", "step"),
+    [
+        ("bureau", "Vous n'êtes dans aucun groupe pour l'instant.", "chat:create"),
+        ("technicien", "Vous ne faites partie d'aucun groupe pour l'instant.", None),
+    ],
+)
+def test_my_empty_list_is_a_card_too(request, client, role, said, step):
+    """D-606 : « Mes groupes » vide, la même carte que les autres listes vides ; l'action suivante
+    pour qui peut créer un groupe, aucune pour un ouvrier."""
+    client.force_login(request.getfixturevalue(role))
+    page = client.get(reverse("chat:groups")).content.decode()
+    start = '<div class="card empty-state"><span class="row-icon i-chat" aria-hidden="true"></span>'
+    assert page.count(start) == 1
+    card = page.split(start)[1].split("</div>")[0]
+    assert card.startswith(f"<p>{said}")
+    assert ("<a " in card) is (step is not None)
+    assert step is None or f'href="{reverse(step)}"' in card
 
 
 def test_no_group_at_all_is_a_card_with_the_next_step(client, direction):

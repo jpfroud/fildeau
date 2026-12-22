@@ -309,18 +309,20 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     page.get_by_label("Rechercher un document").press("Enter")
     expect(page.locator("#doc-count")).to_have_text("29 documents")
     expect(page.locator("a.doc-row")).to_have_count(25)
-    # Le changement de page aussi au-dessus de la liste (décision 9) ; on suit celui du bas.
-    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
-    expect(top).to_contain_text("Page 1 sur 2")
+    # On suit le changement de page du bas ; celui du haut (décision 9, D-606) se lit en page 2,
+    # que toutes les tailles d'écran lui donnent.
     bottom = page.get_by_role("navigation", name="Pages", exact=True)
+    expect(bottom).to_contain_text("Page 1 sur 2")
     _screen_ok(page, screen)
-    if screen == "telephone":
-        _top_pages_by_finger(page)
     bottom.get_by_role("link", name="Suivante →").click()
     expect(page).to_have_url(re.compile(rf"[?&]q={token}\b"))
     expect(page.locator("a.doc-row")).to_have_count(4)
     expect(bottom.get_by_text("Page 2 sur 2")).to_be_visible()
+    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
+    expect(top).to_contain_text("Page 2 sur 2")
     _screen_ok(page, screen)
+    if screen == "telephone":
+        _top_pages_by_finger(page)
 
     # Téléphone (passage final du lot L2) : les trois listes repliées derrière « Filtrer » ; le
     # premier document dans le premier écran. Au bureau, toujours affichées.

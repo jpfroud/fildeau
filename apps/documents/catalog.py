@@ -12,6 +12,7 @@ Le nombre total est la somme des comptages des branches, avec les mêmes filtres
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
@@ -511,6 +512,24 @@ class Page:
     @property
     def has_next(self) -> bool:
         return self.number < self.pages
+
+    # Les noms de la page de Django : le gabarit commun des pages (D-606,
+    # ``interventions/billing/_pages.html``) sert aussi cette liste.
+    @property
+    def has_other_pages(self) -> bool:
+        return self.pages > 1
+
+    @property
+    def previous_page_number(self) -> int:
+        return self.number - 1
+
+    @property
+    def next_page_number(self) -> int:
+        return self.number + 1
+
+    @property
+    def paginator(self) -> SimpleNamespace:
+        return SimpleNamespace(num_pages=self.pages)
 
 
 def _branches(user, filters: Filters):

@@ -176,12 +176,8 @@ def documents(request):
         "count_label": f"{found.total} {word}{'s' if found.total > 1 else ''}",
         "clear_url": filters.query(nature="", rattachement="", periode="", q=""),
         "clear_search_url": filters.query(q=""),
-        "previous_url": (
-            filters.query(page=found.number - 1 if found.number > 2 else "")
-            if found.has_previous
-            else ""
-        ),
-        "next_url": filters.query(page=found.number + 1) if found.has_next else "",
+        # Filtres sans « ? » ni page, pour le gabarit commun des pages (D-606).
+        "page_query": filters.query().removeprefix("?"),
     }
     return render(request, "documents/list.html", context)
 

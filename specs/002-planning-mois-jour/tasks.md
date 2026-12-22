@@ -100,6 +100,15 @@ JP, à l'essai au téléphone : la page des horaires répète la même saisie po
 - [X] T034 Tests : `tests/core/test_working_hours.py` (aller-retour de la page sans modification, horaires les plus fréquents, nouvelles erreurs, page d'avant la mise à jour refusée sans rien enregistrer) ; E2E `tests/e2e/test_planning_month.py` (cases cochées, horaires habituels, samedi à part ; hauteur au téléphone)
 - [X] T035 QA dans le navigateur, téléphone d'abord ; contrôles complets ; revue GStack du diff ; PR, CI verte, fusion ; déploiement par le bouton ; contrôle de l'extérieur ; relevé dans `current.md` ; compte rendu pour JP
 
+
+## Lot L4b : rangs 3, 13 et 15 du plan des demandes manquantes (22.12.2026)
+
+- [X] T036 [FR-026] Bouton « Nouvelle intervention » de la barre du planning (`planning/_bar.html`, semaine, mois et jour, le jour montré prérempli) ; `tests/interventions/test_planning_entries.py`
+- [X] T037 [FR-026] Demi-journées vides de la semaine (`ol.slots`, matin et après-midi, personne), « + » des personnes libres du jour (`availability.Line.free`, première plage libre), « + » au survol d'un jour du mois ; rien au tableau de bord ni au téléphone ; essais du même fichier
+- [X] T038 [FR-027] Absences en barre grise en pointillé à la semaine et au tableau de bord (`planning.Away`, `_bars(absences=)`, une lecture), sans motif ni lien, sans rallonge ; `tests/interventions/test_planning_away.py`
+- [ ] T039 Rang 15 : planning d'un seul employé (mois, semaine, jour) filtré sur une personne, avec sa légende ; la tuile « Planning » de sa fiche l'ouvre ; essais (droits, valeur fausse ignorée)
+- [ ] T040 E2E des rangs 3, 13 et 15 à 390 et 1280 px dans les polices de la CI ; captures à 390, 820, 1180, 1280 et 1440 px regardées une à une ; revue GStack ; PR en brouillon
+
 ## Dependencies & Execution Order
 
 - Phase 2 bloque tout : T003 et T004 avant T005 ; T002 et T007 en parallèle ; T006 après T003 (vues à venir) mais peut pointer vers des vues minimales.

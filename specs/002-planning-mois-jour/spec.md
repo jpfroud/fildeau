@@ -182,6 +182,8 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 - **FR-023**: Les pages DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px) et aussi rapides avec 10 intervenants qu'avec un seul (SC-002).
 - **FR-024**: Une adresse avec un mois ou un jour invalide DOIT afficher le mois ou le jour en cours, sans erreur.
 - **FR-025**: La mise à jour NE DOIT ni interrompre le travail ni modifier les données existantes (D-071).
+- **FR-026** (lot L4b, rang 3 du plan des demandes manquantes, D-481) : Le planning DOIT ouvrir « Nouvelle intervention » : un bouton sur la semaine, le mois et le jour (le jour montré prérempli au jour) ; à la semaine, une demi-journée vide d'une personne (son jour, la personne et le matin ou l'après-midi) ; au jour, un « + » à côté de chaque personne libre (sa première plage libre) ; au mois, un « + » au survol d'un jour (souris seulement). Le tableau de bord et la liste du téléphone n'ont pas de case à toucher ; au clavier, le bouton suffit. Une valeur reçue fausse est ignorée par la page de saisie (lot L4a).
+- **FR-027** (lot L4b, rang 13, D-482) : La semaine et le planning des équipes du tableau de bord DOIVENT montrer chaque absence en vigueur sur les demi-journées qu'elle couvre, en barre grise en pointillé comme le repère « absent » du mois : « Congé » pour un congé, « Absent » pour tout autre motif, jamais le motif (FR-012) ; sans lien ; elle ne s'allonge pas pour son libellé et aucune autre barre ne passe dessus. Ses jours et son moment sont lus par les lecteurs d'écran et écrits au téléphone.
 
 ### Key Entities *(include if feature involves data)*
 

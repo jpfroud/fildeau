@@ -7516,9 +7516,9 @@ p > .fin-recap-link { padding-inline: 0; }
 @media (max-width: 21.99rem) {
   .section-tabs a { padding: 0 0.2rem; font-size: 0.8125rem; }
 }
-/* Quatre onglets (« Bons régie / Demandes ») : sur une ligne dès 384 px, sinon deux par deux ; à
-   360 px, « Répertoire » sortait de la barre quand « Bons reçus » avait un nombre à deux chiffres. */
-@media (max-width: 23.99rem) {
+/* Quatre onglets (« Bons régie / Demandes ») : deux par deux au téléphone. Sur une ligne, le dernier
+   sortait de la barre dès que « Bons reçus » et « À planifier » avaient chacun leur nombre. */
+@media (max-width: 33.99rem) {
   .section-tabs:has(> :nth-child(4):last-child) { flex-wrap: wrap; }
   .section-tabs:has(> :nth-child(4):last-child) > a { flex: 1 1 45%; }
 }
@@ -9022,6 +9022,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .stock-family-row .person-title a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(150, 190, 215, 0.55); text-underline-offset: 0.18em; }
 /* Le nom mène aux articles de la famille : un lien souligné (F7), plus net au survol et au focus. */
 .stock-family-row .person-title a:focus-visible { text-decoration-color: currentColor; }
+/* 44 px au doigt, sans agrandir la rangée (D-357). */
+@media (max-width: 47.99rem), (pointer: coarse) { .stock-family-row .person-title a { padding-block: calc((44px - 1.1em) / 2); } }
 @media (hover: hover) { .stock-family-row .person-title a:hover { text-decoration-color: currentColor; } }
 .stock-family-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .stock-family-actions form { margin: 0; }

@@ -70,6 +70,34 @@ def test_the_direction_validates_one_person_or_everyone(
     assert "Valider la semaine pour tous" not in _page(client.get(WEEK_URL))
 
 
+def test_everyone_is_validated_only_after_a_confirmation(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """« Valider la semaine pour tous » vient après la liste et ouvre une page de confirmation
+    qui nomme les personnes à 0 h et celles qui attendent une correction (D-377) ; rien n'est
+    validé avant l'envoi de cette page."""
+    entered(worker_b, WEEK + timedelta(days=7))  # pas encore entrée : 0 h cette semaine
+    corrections.create(worker, day=WEEK + timedelta(days=1), message="Oubli du mardi")
+    client = login_client(direction)
+    page = _page(client.get(WEEK_URL))
+    link = f'href="{ALL_URL}?semaine=2026-12-21"'
+    assert page.index('<ul class="ts-people">') < page.index(link)
+    assert f'action="{ALL_URL}"' not in page
+    confirm = _page(client.get(f"{ALL_URL}?semaine=2026-12-21"))
+    assert "Valider la semaine pour tous ?" in confirm
+    assert "La semaine sera validée pour 2 personnes." in confirm
+    assert "Sans aucune heure notée : Lou Lavabo." in confirm
+    assert "Demande de correction en attente : Tom Terrain." in confirm
+    assert f'action="{ALL_URL}"' in confirm and 'value="2026-12-21"' in confirm
+    assert not WeekValidation.objects.exists()
+    response = client.get(f"{ALL_URL}?semaine=pas-une-date", follow=True)
+    assert "Semaine introuvable : rien n'est validé." in _page(response)
+    assert login_client(bureau).get(f"{ALL_URL}?semaine=2026-12-21").status_code == 403
+    assert not WeekValidation.objects.exists()
+    _post(client, ALL_URL)
+    assert WeekValidation.objects.filter(monday=WEEK, reopened_at__isnull=True).count() == 2
+
+
 def test_a_validated_week_is_reopened_with_its_history(clock, login_client, direction, worker):
     client = login_client(direction)
     _post(client, f"/heures/{worker.pk}/valider/")

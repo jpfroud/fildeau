@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Retirer {% if tab == "plans" %}le plan{% else %}le document{% endif %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'worksites:detail' number %}?onglet={{ tab }}">← Chantier {{ number }} · {{ name }}</a></p>
+  <h1 class="page-title i-trash">Retirer « {{ document.title }} » ?</h1>
+  {# Confirmation avant le retrait (D-376) : la ligne et le journal restent, le fichier est effacé. #}
+  <p>{% if tab == "plans" %}Le plan{% else %}Le document{% endif %} n'apparaîtra plus dans le chantier et son fichier sera effacé. Le journal garde la trace du retrait.</p>
+  <form method="post" class="request-form">
+    {% csrf_token %}
+    <div class="actions">
+      <button type="submit" class="danger i-trash">Retirer {% if tab == "plans" %}le plan{% else %}le document{% endif %}</button>
+      <a class="button secondary" href="{% url 'worksites:detail' number %}?onglet={{ tab }}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

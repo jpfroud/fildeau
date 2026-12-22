@@ -323,10 +323,23 @@ class Week:
     common: tuple[Refusal, ...]
     notices: tuple[str, ...]
 
+    def _to_validate(self) -> tuple[Row, ...]:
+        return () if self.common else tuple(row for row in self.rows if row.to_validate)
+
     @property
     def to_validate(self) -> int:
         """« Valider la semaine pour tous (n) » : les semaines à valider qui le peuvent."""
-        return sum(1 for row in self.rows if row.to_validate) if not self.common else 0
+        return len(self._to_validate())
+
+    @property
+    def at_zero(self) -> tuple[Row, ...]:
+        """Confirmation (D-377) : parmi elles, les personnes sans aucune heure cette semaine."""
+        return tuple(row for row in self._to_validate() if not row.totals.total)
+
+    @property
+    def with_requests(self) -> tuple[Row, ...]:
+        """Confirmation (D-377) : parmi elles, une demande de correction encore en attente."""
+        return tuple(row for row in self._to_validate() if row.pending)
 
 
 def week_rows(monday: date, *, now: datetime) -> Week:

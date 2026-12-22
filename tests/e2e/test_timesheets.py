@@ -422,7 +422,7 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         row = _row(boss, TECHNICIAN)
         expect(row.locator(".person-role")).not_to_have_text(re.compile(r"^0 h"))
         expect(
-            boss.get_by_role("button", name=re.compile("^Valider la semaine pour tous"))
+            boss.get_by_role("link", name=re.compile("^Valider la semaine pour tous"))
         ).to_be_visible()
         _checked(boss)
         row.click()

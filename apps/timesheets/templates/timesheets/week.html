@@ -18,13 +18,6 @@
         <h2 id="ts-week-title" class="week-title"><span class="week-title-lead">Semaine du </span>{{ dates }}</h2>
         <a class="week-step i-chevron-right" href="{% url 'timesheets:week' %}?semaine={{ next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
       </nav>
-      {% if can_validate and week.to_validate %}
-        <form class="ts-validate-all" method="post" action="{% url 'timesheets:validate_all' %}">
-          {% csrf_token %}
-          <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
-          <button type="submit" class="button i-check">Valider la semaine pour tous ({{ week.to_validate }})</button>
-        </form>
-      {% endif %}
     </div>
     {% for refusal in common %}
       <p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>
@@ -33,6 +26,10 @@
       <ul class="ts-people">
         {% for row, photo_url, refusal in rows %}{% include "timesheets/_row.html" %}{% endfor %}
       </ul>
+      {# Après la liste, et une page de confirmation d'abord (D-377) : un toucher trop rapide ne valide plus la semaine de tout le monde. #}
+      {% if can_validate and week.to_validate %}
+        <p class="ts-validate-all"><a class="button i-check" href="{% url 'timesheets:validate_all' %}?semaine={{ week.monday|date:'Y-m-d' }}">Valider la semaine pour tous ({{ week.to_validate }})</a></p>
+      {% endif %}
     {% else %}
       <p class="hint">Personne n'intervient sur le terrain pour le moment.</p>
     {% endif %}

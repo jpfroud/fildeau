@@ -334,6 +334,9 @@ FILLED = {
     "problem_read_from": "email",
     "proposed_floor": "2e",
     "floor_read_from": "email",
+    "proposed_concierge_name": "M. Jean Fictif",
+    "proposed_concierge_phone": "079 000 00 08",
+    "concierge_read_from": "email",
 }
 
 

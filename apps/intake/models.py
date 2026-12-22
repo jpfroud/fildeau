@@ -163,6 +163,21 @@ class ReceivedOrder(models.Model):
         "étage proposé", max_length=50, blank=True, default="", db_default=""
     )
     proposed_problem = models.TextField("problème proposé", blank=True, default="", db_default="")
+    # Concierge nommé en plus du contact (demande A10, D-618), effacé au traitement comme lui.
+    proposed_concierge_name = models.CharField(
+        "concierge proposé", max_length=200, blank=True, default="", db_default=""
+    )
+    proposed_concierge_phone = models.CharField(
+        "téléphone du concierge proposé", max_length=50, blank=True, default="", db_default=""
+    )
+    concierge_read_from = models.CharField(
+        "concierge lu dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
     contact_read_from = models.CharField(
         "contact lu dans",
         max_length=5,
@@ -236,6 +251,9 @@ class ReceivedOrder(models.Model):
         "proposed_contact_name",
         "proposed_contact_role",
         "proposed_contact_phone",
+        "proposed_concierge_name",
+        "proposed_concierge_phone",
+        "concierge_read_from",
         "proposed_problem",
         "contact_read_from",
         "phone_read_from",

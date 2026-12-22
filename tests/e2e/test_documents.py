@@ -309,18 +309,20 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     page.get_by_label("Rechercher un document").press("Enter")
     expect(page.locator("#doc-count")).to_have_text("29 documents")
     expect(page.locator("a.doc-row")).to_have_count(25)
-    # Le changement de page aussi au-dessus de la liste (décision 9) ; on suit celui du bas.
-    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
-    expect(top).to_contain_text("Page 1 sur 2")
+    # On suit le changement de page du bas ; celui du haut (décision 9, D-606) se lit en page 2,
+    # que toutes les tailles d'écran lui donnent.
     bottom = page.get_by_role("navigation", name="Pages", exact=True)
+    expect(bottom).to_contain_text("Page 1 sur 2")
     _screen_ok(page, screen)
-    if screen == "telephone":
-        _top_pages_by_finger(page)
     bottom.get_by_role("link", name="Suivante →").click()
     expect(page).to_have_url(re.compile(rf"[?&]q={token}\b"))
     expect(page.locator("a.doc-row")).to_have_count(4)
     expect(bottom.get_by_text("Page 2 sur 2")).to_be_visible()
+    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
+    expect(top).to_contain_text("Page 2 sur 2")
     _screen_ok(page, screen)
+    if screen == "telephone":
+        _top_pages_by_finger(page)
 
     # Téléphone (passage final du lot L2) : les trois listes repliées derrière « Filtrer » ; le
     # premier document dans le premier écran. Au bureau, toujours affichées.
@@ -397,6 +399,26 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(target).to_have_text(f"Intervention {number}")
     _screen_ok(page, screen)
     logout(page)
+
+
+def test_a_video_too_large_is_said_as_soon_as_it_is_chosen(page: Page, tmp_path):
+    """Constat R52-1 : une vidéo de plus de 50 Mo est dite dès son choix, « Ajouter » inactif,
+    sans rien envoyer ; un fichier qui tient rend le bouton."""
+    big = tmp_path / "chantier.mp4"
+    with big.open("wb") as file:
+        file.seek(51 * 1024 * 1024)
+        file.write(b"\0")
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/documents/ajouter/")
+    files = page.get_by_label(_label("Choisir des fichiers"))
+    total = page.locator("#upload-total")
+    add = page.get_by_role("button", name="Ajouter", exact=True)
+    files.set_input_files(big)
+    expect(total).to_contain_text("La vidéo « chantier.mp4 » dépasse 50 Mo.")
+    expect(add).to_be_disabled()
+    files.set_input_files(files=[_pdf("plan.pdf")])
+    expect(total).not_to_contain_text("dépasse")
+    expect(add).to_be_enabled()
 
 
 def test_the_technician_plays_a_video_on_the_phone(new_context):

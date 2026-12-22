@@ -176,6 +176,19 @@ def test_a_removed_step_or_a_cancelled_worksite_is_not_offered(clock, bureau, wo
     assert overtime.site_choices(worker, AFTER_WEEK.date()) == []
 
 
+def test_a_worksite_is_not_offered_after_its_step_was_finished(clock, bureau, worker, site):
+    """Recette du 22.12.2026 (R37-2, D-672) : l'étape terminée le lundi ne compte plus le mardi."""
+    clock(at(WEEK, 16))
+    make.finish(site.steps.get(), bureau)
+    clock(AFTER_WEEK)
+    with pytest.raises(ValidationError, match="n'a pas d'étape"):
+        _add(worker, worker, day=TUESDAY, worksite=site)
+    assert _add(worker, worker, day=WEEK, worksite=site).worksite == site
+    last = WEEK + timedelta(days=overtime.SITE_WINDOW)
+    assert overtime.site_choices(worker, last) == [site]
+    assert overtime.site_choices(worker, last + timedelta(days=1)) == []
+
+
 def test_the_form_offers_the_persons_recent_worksites(clock, login_client, bureau, worker, site):
     page = _page(login_client(worker).get(reverse("timesheets:my_overtime_add")))
     assert f"{site.number} · Villa des Heures" in page

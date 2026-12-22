@@ -88,12 +88,17 @@ def test_back_to_be_planned_tells_who_is_removed(bureau, technicien, open_reques
 
 
 def test_cancel_and_reactivate(bureau, technicien, open_request):
+    """Constat R27-4 (D-623) : réactivée, elle revient « À planifier », dans la journée de
+    personne : aucune alerte. De nouveau planifiée, même personne et même heure : « Nouvelle
+    intervention », comme une affectation."""
     job = _plan(open_request, [technicien], MONDAY, bureau)
     _apply(job, billing.CANCEL, bureau, reason="Le locataire a réparé lui-même")
     _apply(job, billing.REACTIVATE, bureau)
+    assert _texts(technicien)[1:] == [f"Intervention n° {job.number} annulée"]
+    _plan(job, [technicien], MONDAY, bureau)
     assert _texts(technicien)[1:] == [
         f"Intervention n° {job.number} annulée",
-        f"Intervention n° {job.number} rouverte",
+        f"Nouvelle intervention n° {job.number} : lundi 21.12, le matin",
     ]
     # Le motif d'annulation n'est jamais dans une notification (FR-027).
     assert not Notification.objects.filter(text__contains="locataire").exists()
@@ -151,6 +156,23 @@ def test_work_already_done_tells_nobody():
     before = _snapshot(Status.A_PLANIFIER, None, workers=())
     after = _snapshot(Status.PLANIFIEE, MONDAY, workers=(1, 2))
     assert planning.changes(before, after, extensions.ALREADY_DONE) == {}
+
+
+def test_back_in_the_day_of_its_workers_is_a_new_intervention():
+    """Constat R27-4 (D-623) : « À planifier » n'est dans la journée de personne ; planifiée,
+    chacun de ses intervenants reçoit « Nouvelle intervention », même s'il y était déjà."""
+    assert planning.changes(_snapshot(Status.ANNULEE), _snapshot(Status.A_PLANIFIER)) == {}
+    found = planning.changes(_snapshot(Status.A_PLANIFIER), _snapshot(Status.PLANIFIEE))
+    assert found == dict.fromkeys((1, 2), (Kind.ASSIGNED, " : lundi 21.12, le matin"))
+
+
+def test_a_new_place_alone_is_a_move():
+    """Constat R27-2 (D-622) : le lieu seul changé se dit « déplacée », avec le nouveau lieu."""
+    before = extensions.PlanningSnapshot(
+        Status.PLANIFIEE, Appointment(MONDAY, MONDAY, AppointmentSlot.MATIN), frozenset({1}), "A"
+    )
+    after = extensions.PlanningSnapshot(before.status, before.appointment, before.workers, "B")
+    assert planning.changes(before, after) == {1: (Kind.MOVED, " : nouveau lieu, B")}
 
 
 def test_reopened_and_moved_together():

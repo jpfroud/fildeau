@@ -42,6 +42,17 @@
           </div>
           {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
         </section>
+      {% elif show_concierge %}
+        {# Sans contact sur place, le concierge de l'immeuble (spéc. 023, FR-026), aux mêmes conditions que le contact. #}
+        {% with concierge=intervention.location.building.concierge %}
+        <section class="info-card i-user" aria-labelledby="urg-concierge">
+          <div class="info-body">
+            <h2 id="urg-concierge" class="info-label">Concierge</h2>
+            <p>{{ concierge.name }}{% if concierge.phone %}<br>{{ concierge.phone|phone_link }}{% endif %}</p>
+          </div>
+          {% if concierge.phone %}<a class="button call i-phone" href="{{ concierge.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ concierge.name }}</span></a>{% endif %}
+        </section>
+        {% endwith %}
       {% endif %}
 
       <section class="info-card i-file" aria-labelledby="urg-description">

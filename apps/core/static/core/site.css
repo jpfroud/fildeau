@@ -3392,6 +3392,14 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
    logement » ou « Emplacement », sans script. */
 .picker:has(input[name="location_kind"][value="partie_commune"]:checked) .for-lodging,
 .picker:not(:has(input[name="location_kind"][value="partie_commune"]:checked)) .for-common { display: none; }
+/* « Emplacement » d'une partie commune propose une liste (constat R05-2) : la flèche des listes. */
+.picker:has(input[name="location_kind"][value="partie_commune"]:checked) input[list] {
+  padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4'%3E%3Cpath d='m5.5 9.5 6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1.1rem;
+}
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }
@@ -3483,12 +3491,21 @@ form.filters .filter-grid .field > label { align-self: end; }
   @media (scripting: enabled) {
     .filter-grid > .more-toggle { display: inline-flex; grid-area: 2 / 4; align-self: center; white-space: nowrap; }
     .filter-grid > .more-filters:not(.is-open) > .field { display: none; }
+    /* Même marge sous les champs qu'au-dessus (liste t1, V7) : le bouton « Filtrer » caché ne
+       garde pas sa rangée, ni « Plus de filtres » fermé sa rangée d'écart. */
+    form.filters { padding-bottom: 0.85rem; }
+    form.filters > .actions { margin: 0; }
+    form.filters .filter-grid:has(> .more-filters:not(.is-open)) { grid-template-rows: repeat(4, auto); }
   }
 }
 /* « Effacer les filtres » (liste t1, V7) : sous les champs ; dès 1280 px, au bout de leur rangée,
    où l'état choisi se lit en entier. */
 .filter-grid > #filters-clear { grid-column: 1 / -1; grid-row: -1; justify-self: end; margin-top: 0.4rem; }
 .filter-grid > #filters-clear:empty { display: none; }
+/* Les dates prennent toute leur colonne : le même écart entre tous les champs (liste t1, V7). */
+.filter-grid .field input[type="date"] { max-width: none; }
+/* Sans recherche, son « Effacer » vide ne garde pas d'écart : le champ va jusqu'au bord (V8). */
+.list-search > #search-clear:empty { display: none; }
 @media (min-width: 80rem) {
   form.filters .filter-grid { grid-template-columns: minmax(13rem, 1fr) repeat(2, minmax(0, 1fr)) auto auto; }
   .filter-grid > #filters-clear { grid-area: 2 / 5; align-self: center; margin-top: 0; }
@@ -5415,6 +5432,11 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 .field-actions .button, .field-actions button { width: 100%; min-height: 52px; font-size: 1.2rem; }
 .field-actions .button::before, .field-actions button::before { width: 1.45rem; height: 1.45rem; }
 .field-actions .sending, .field-actions .send-error { margin: 0 0 0.6rem; }
+/* Temps arrêté, rapport à faire (constat R10-2) : « Reprendre » sous le rapport, plus discret,
+   à la hauteur du doigt. */
+.field-actions .resume { margin-top: 0.5rem; }
+.field-actions .resume button { min-height: 44px; font-size: 1rem; }
+.field-actions .resume button::before { width: 1.15rem; height: 1.15rem; }
 @media (min-width: 64rem) {
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */
@@ -8549,8 +8571,10 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .ts-items { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; }
   .ts-items > li:has(> .ts-item-number) { display: grid; }
   .ts-items > li:not(:has(> .ts-item-number)) { flex-basis: 100%; }
-  .ts-items > li > .ts-item-number { grid-area: 1 / 1; min-height: 44px; }
-  .ts-item-number ~ .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
+  /* Recette R43-1 : seul un numéro lien partage sa case de 44 px avec l'heure ; le numéro d'un
+     chantier (heures en plus, sans lien) a sa ligne, le texte la suivante, jamais l'un sur l'autre. */
+  .ts-items > li > a.ts-item-number { grid-area: 1 / 1; min-height: 44px; }
+  a.ts-item-number ~ .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
   .ts-items > li:has(> .ts-item-work) { grid-template: auto 1fr / auto minmax(0, 1fr); column-gap: 0.5rem; }
   .ts-items > li > .ts-item-work { grid-area: 1 / 2 / span 2; }
   .ts-items > li > .ts-item-work + .dot { display: none; }

@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Count, F, Max, Min, Q
+from django.db.models.functions import Coalesce, Greatest, Least, TruncDate
 from django.utils import timezone
 
 from apps.core.templatetags.texts import chf_text
@@ -214,10 +215,23 @@ class Worksite(models.Model):
         return bool(self.invoice_reference)
 
 
+def step_last_day(prefix: str = ""):
+    """``Step.last_day`` en base : la même règle, pour un filtre ou une valeur lue. ``prefix``
+    mène à l'étape depuis une autre table (``"step__"`` : les membres de son équipe)."""
+    start, end = F(f"{prefix}start_date"), F(f"{prefix}end_date")
+    return Greatest(start, Least(end, Coalesce(TruncDate(f"{prefix}done_at"), end)))
+
+
 class StepQuerySet(models.QuerySet):
     def active(self):
         """Étapes non retirées (le rang, l'avancement et le planning ne comptent qu'elles)."""
         return self.filter(removed_at__isnull=True)
+
+    def occupying(self, first, last):
+        """Étapes dont un jour qui compte (``Step.last_day``) tombe entre ``first`` et ``last``."""
+        return self.alias(counted_until=step_last_day()).filter(
+            start_date__lte=last, counted_until__gte=first
+        )
 
     def in_order(self):
         """Ordre des étapes d'un chantier : par dates (FR-005), puis par création."""
@@ -367,6 +381,15 @@ class Step(models.Model):
     @property
     def moment(self) -> StepMoment:
         return StepMoment.of(self)
+
+    @property
+    def last_day(self):
+        """Dernier jour qui compte : le plus tôt de la fin prévue et du jour, à l'heure suisse, où
+        l'étape a été terminée, jamais avant son début (D-672). Rouverte, elle reprend sa fin.
+        En base : ``step_last_day``, la même règle."""
+        if self.done_at is None:
+            return self.end_date
+        return max(self.start_date, min(self.end_date, timezone.localdate(self.done_at)))
 
     @property
     def is_done(self) -> bool:

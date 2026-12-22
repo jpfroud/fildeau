@@ -54,6 +54,17 @@
     </section>
     {% endif %}
 
+    {# Concierge de l'immeuble (spéc. 023, FR-026, maquette s1-08) : même carte que le contact, jamais deux fois la même personne. #}
+    {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
+    <section class="info-card i-user" aria-labelledby="concierge">
+      <div class="info-body">
+        <h2 id="concierge" class="info-label">Concierge</h2>
+        <p>{{ concierge.name }}{% if concierge.phone %}<br>{{ concierge.phone|phone_link }}{% endif %}</p>
+      </div>
+      {% if concierge.phone %}<a class="button call i-phone" href="{{ concierge.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ concierge.name }}</span></a>{% endif %}
+    </section>
+    {% endif %}{% endwith %}
+
     <section class="info-card i-file" aria-labelledby="description">
       <div class="info-body">
         <h2 id="description" class="info-label">Description</h2>
@@ -153,6 +164,15 @@
       <div class="field-actions">
         {% if timer %}
           <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
+        {% elif intervention.status == "en_cours" %}
+          {# Temps arrêté, rapport pas encore envoyé (constat R10-2) : la suite est le rapport ; « Reprendre » vient en second. #}
+          <a class="button cta i-report" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>
+          <form class="resume" method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+            {% csrf_token %}
+            {{ start_form.token }}
+            {% include "interventions/field/_send.html" %}
+            <button type="submit" class="secondary i-play">Reprendre<span class="visually-hidden"> l'intervention</span></button>
+          </form>
         {% else %}
           <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
             {% csrf_token %}

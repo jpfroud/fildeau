@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from apps.accounts.forms import AccountCreateForm, propose_username, require_names
+from apps.core.seen import SeenMixin
 from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
@@ -103,7 +104,7 @@ def _color_choices(person, *, chosen: bool) -> list[tuple[str, str]]:
     return choices if chosen else [("", "Automatique"), *choices]
 
 
-class EmployeeForm(CardFields):
+class EmployeeForm(SeenMixin, CardFields):
     """« Modifier la fiche » (Direction, FR-005) : la fiche, la couleur de planning d'un intervenant
     et la photo, avec l'accord de la personne (FR-006) ; un seul enregistrement (E-G10, D-427)."""
 
@@ -296,8 +297,9 @@ PART_TIME_RIGHT = (
 )
 
 
-class EntitlementForm(forms.Form):
-    """Droit annuel et report d'une année (Direction, FR-017)."""
+class EntitlementForm(SeenMixin, forms.Form):
+    """Droit annuel et report d'une année (Direction, FR-017) ; une correction n'efface plus celle
+    d'une autre Direction (recette R46-13, D-661), sur chaque ligne de « Droits annuels » aussi."""
 
     year = forms.IntegerField(min_value=YEARS[0], max_value=YEARS[1], widget=forms.HiddenInput)
     days = forms.DecimalField(
@@ -455,10 +457,12 @@ def year_from(value, *, today: date | None = None) -> int:
     return today.year
 
 
-class WorkScheduleForm(forms.Form):
+class WorkScheduleForm(SeenMixin, forms.Form):
     """Jours de travail d'une personne à partir d'une date (Direction, FR-030, D-268) :
     « à partir du » et quatorze cases, cochées comme le réglage en vigueur."""
 
+    # Proposée d'après le jour : jamais comparée (recette R46-13, D-661).
+    not_seen = ("valid_from",)
     valid_from = forms.DateField(
         label="À partir du",
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),

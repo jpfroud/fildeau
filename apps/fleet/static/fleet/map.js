@@ -24,6 +24,11 @@
   var map = L.map(area, { scrollWheelZoom: false, zoomControl: false }).setView(GENEVA, 12);
   L.control.zoom({ zoomInTitle: "Agrandir la carte", zoomOutTitle: "Réduire la carte" }).addTo(map);
   map.attributionControl.setPrefix(false);
+  // Ni repère ni fenêtre sous les boutons « + » et « − », en haut à gauche (constat R54-1) :
+  // leur place reste libre à gauche quand la carte cadre les repères, et en haut quand une
+  // fenêtre s'ouvre et que la carte se déplace pour la montrer.
+  var FRAME = { paddingTopLeft: [60, 36], paddingBottomRight: [36, 36], maxZoom: 16 };
+  var POPUP = { autoPanPaddingTopLeft: [50, 84], autoPanPaddingBottomRight: [10, 10] };
   map.on("popupopen", function (event) {
     var close = event.popup.getElement().querySelector(".leaflet-popup-close-button");
     if (close) {
@@ -154,7 +159,7 @@
         keyboard: true,
         zIndexOffset: 1000
       });
-      marker.bindPopup(function () { return vehiclePopup(row); });
+      marker.bindPopup(function () { return vehiclePopup(row); }, POPUP);
       group.addLayer(marker);
       bounds.push(point);
     });
@@ -180,7 +185,7 @@
         title: text(document.getElementById(ids[0]), ".day-place-address"),
         keyboard: true
       });
-      marker.bindPopup(function () { return popup(ids); });
+      marker.bindPopup(function () { return popup(ids); }, POPUP);
       group.addLayer(marker);
       ids.forEach(function (id) { markerOf[id] = marker; });
       bounds.push(point);
@@ -195,7 +200,7 @@
     });
     legend(shown, rows.length - shown, bounds.length, data.waiting > 0);
     if (bounds.length) {
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      map.fitBounds(bounds, FRAME);
     }
     // Adresses laissées pour plus tard : une seule nouvelle demande, 5 secondes après.
     if (data.waiting > 0 && !retried) {

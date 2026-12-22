@@ -147,6 +147,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - Montant du devis à CHF 0,00 : la rentabilité s'affiche en francs, sans part du devis.
 - Aucune heure au chantier : rentabilité égale au montant du devis ; budget à 0 h consommée.
 - Heures d'une semaine pas encore validée : les heures du chantier sont celles du moment (lot F6) ; la rentabilité peut encore changer jusqu'à la validation, ce qu'une mention rappelle (D-334).
+- Étape terminée avant sa date : le budget et la rentabilité ne comptent plus aucun jour après celui où elle a été terminée ; rouverte, elle reprend ses dates (D-672).
 - Rentabilité négative : « Perte de CHF … », en mots et en couleur, jamais un signe moins seul (D-334).
 - Montants saisis à la manière suisse (« 12'500.50 », « 12 500,50 ») : compris ; plus de deux décimales, montant nul, négatif ou au-delà du plafond : refusés avec un message (D-332).
 - Date d'acompte dans le futur ou avant le 01.01.2000 : refusée avec un message (D-332).

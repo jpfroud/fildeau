@@ -253,15 +253,15 @@ def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bu
     day = date(2026, 12, 1)
     finance.add_deposit(site, actor=bureau, amount=Decimal("3000"), day=day, reference="")
     page = office.get(_add_url(site)).content.decode()
-    line = "Devis CHF 12\xa0000,00 · déjà versé CHF 3\xa0000,00 · reste CHF 9\xa0000,00"
+    line = "Devis CHF\xa012\xa0000,00 · déjà versé CHF\xa03\xa0000,00 · reste CHF\xa09\xa0000,00"
     assert f'<p class="fin-deposit-context" id="acompte-contexte">{line}</p>' in page
     assert page.index("acompte-contexte") < page.index('name="amount"')
     finance.add_deposit(site, actor=bureau, amount=Decimal("9500"), day=day, reference="")
     page = office.get(_add_url(site)).content.decode()
-    assert "déjà versé CHF 12\xa0500,00 · CHF 500,00 de plus que le devis" in page
+    assert "déjà versé CHF\xa012\xa0500,00 · CHF\xa0500,00 de plus que le devis" in page
     bare = make.worksite(bureau, name="Villa Sans Devis", quote_amount=None)
     page = office.get(_add_url(bare)).content.decode()
-    assert "Devis à saisir · déjà versé CHF 0,00" in page
+    assert "Devis à saisir · déjà versé CHF\xa00,00" in page
 
 
 def test_the_technician_never_reads_the_balance_of_the_form(field, site, bureau):

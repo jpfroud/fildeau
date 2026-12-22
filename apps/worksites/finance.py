@@ -253,12 +253,16 @@ def deposit_context(worksite) -> str:
         "amount", flat=True
     )
     found = balance(worksite.quote_amount, amounts)
-    paid = f"déjà versé {chf(found.deposits)}"
+
+    def whole(amount: Decimal) -> str:  # « CHF » jamais séparé de son nombre à la ligne
+        return chf(amount).replace(" ", "\xa0", 1)
+
+    paid = f"déjà versé {whole(found.deposits)}"
     if found.quote is None:
         return f"Devis à saisir · {paid}"
     if found.excess:
-        return f"Devis {chf(found.quote)} · {paid} · {chf(found.excess)} de plus que le devis"
-    return f"Devis {chf(found.quote)} · {paid} · reste {chf(found.remaining)}"
+        return f"Devis {whole(found.quote)} · {paid} · {whole(found.excess)} de plus que le devis"
+    return f"Devis {whole(found.quote)} · {paid} · reste {whole(found.remaining)}"
 
 
 @transaction.atomic

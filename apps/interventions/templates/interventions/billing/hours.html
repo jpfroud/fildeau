@@ -41,8 +41,8 @@
     <h2 id="duree-comptee">Durée comptée</h2>
     <dl class="ts-billable">
       <div><dt>Heures saisies</dt><dd>{{ billable.entered_text|default:"Aucune heure" }}</dd></div>
-      <div><dt>Heures facturables</dt><dd>{{ billable.billable_text|default:"—" }}</dd></div>
-      <div><dt>Dépassement</dt><dd{% if billable.overrun %} class="ts-overrun"{% endif %}>{{ billable.overrun_text|default:"—" }}</dd></div>
+      {# Mots de la relecture du bureau (G17, D-443) : la règle de D-262 et D-267 ne change pas. #}
+      <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
     </dl>
     {% if invoiced %}
       <p>Durée comptée : {{ billable.counted_text|default:"pas fixée" }}. Cette intervention est facturée : sa durée comptée ne change plus.</p>

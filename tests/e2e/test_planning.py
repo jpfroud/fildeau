@@ -91,7 +91,7 @@ def _new_request(page: Page, token: str, *attachments) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 12")
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     for label, path in attachments:
         page.get_by_label(_label(label)).set_input_files(path)
@@ -100,9 +100,13 @@ def _new_request(page: Page, token: str, *attachments) -> str:
     return NUMBER.search(page.url).group(1)
 
 
+PLAN_LINK = re.compile(r"^(Planifier|Changer le rendez-vous)$")
+
+
 def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None) -> None:
     page.goto(f"{BASE_URL}/interventions/{number}/")
-    page.get_by_role("link", name="Planifier", exact=True).click()
+    # « Changer le rendez-vous » quand elle en a déjà un (relecture de l'iPhone, R-133).
+    page.get_by_role("link", name=PLAN_LINK).click()
     expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     if day:
         page.get_by_label(_label("Premier jour")).fill(day)

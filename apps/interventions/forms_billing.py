@@ -27,7 +27,7 @@ class VersionForm(forms.Form):
 
 
 class StatusChangeForm(VersionForm):
-    """Une action de « Statut et facturation », avec la référence ou le motif qu'elle demande."""
+    """Une action de « État et facturation », avec la référence ou le motif qu'elle demande."""
 
     reference = forms.CharField(
         label="Référence de la facture bexio",
@@ -118,10 +118,9 @@ class OfficeReportForm(VersionForm):
     )
 
 
-class CountedForm(VersionForm):
-    """Durée comptée d'un dépannage, déplacement compris (lot F6, FR-018, D-262)."""
-
-    counted = forms.CharField(
+def counted_field() -> forms.CharField:
+    """Durée comptée, déplacement compris (D-262) : la fiche et « Nouvelle intervention »."""
+    return forms.CharField(
         label="Durée comptée",
         required=False,
         max_length=12,
@@ -131,6 +130,12 @@ class CountedForm(VersionForm):
         ),
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
+
+
+class CountedForm(VersionForm):
+    """Durée comptée d'un dépannage, déplacement compris (lot F6, FR-018, D-262)."""
+
+    counted = counted_field()
 
     def clean_counted(self) -> int | None:
         return parse_counted(self.cleaned_data["counted"])

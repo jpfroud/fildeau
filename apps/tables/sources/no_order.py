@@ -36,7 +36,7 @@ TABLE = Table(
         Column("client", "Demandeur"),  # F12 : le mot des pages des interventions
         Column("place", "Lieu", wide=True),
         Column("work", "Travail"),
-        Column("state", "Statut"),  # R-116 : « Statut », comme les autres listes
+        Column("state", "État"),  # décision 27 (R-136) : « État », comme les autres listes
         Column("workers", "Intervenants"),
         Column("invoice", "N° de facture"),
     ),
@@ -65,7 +65,7 @@ CLIENTS = [("", "Sans les particuliers"), (PRIVATE, "Particuliers seulement"), (
 class Filters(FilterForm):
     search_help = "Numéro, adresse, demandeur, objet ou référence du bon."
     depuis = choice("Sans bon depuis", SINCE)
-    etat = choice("Statut", STATES)
+    etat = choice("État", STATES)
     clients = choice("Clients", CLIENTS)
 
 

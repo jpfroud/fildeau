@@ -150,8 +150,26 @@ def test_badges_come_from_one_lazy_count(bureau, technicien):
         assert str(context["nav_to_plan"]) == "0"
         assert str(context["nav_to_reschedule"]) == "0"
     assert len(queries) == 1
+    # « À facturer » (G9, D-443) : la même agrégation, plus les chantiers lus à ce moment-là.
+    with CaptureQueriesContext(connection) as queries:
+        assert str(context["nav_to_invoice"]) == "0"
+    assert len(queries) == 1
     request.user = technicien
     assert shell(request) == {}
+
+
+def test_the_invoice_tab_says_the_number_of_the_home_tile(office, bureau):
+    """L'onglet « À facturer » dit le nombre de la tuile de l'accueil : interventions
+    « Terminée » et chantiers terminés sans facture (G9, D-443)."""
+    site = make.worksite(bureau, name="Villa Finie")
+    make.finish(make.step(site, bureau, start=make.today()), bureau)
+    done = factories.intervention(bureau)
+    factories.force_status(done, "terminee")
+    page = office.get(reverse("billing:to_invoice")).content.decode()
+    tabs = page.split('<nav class="tabs')[1].split("</nav>")[0]
+    assert ">À facturer (2)<" in tabs
+    home = office.get(reverse("home")).content.decode()
+    assert '<span class="count">2</span> <span class="label">À facturer</span>' in home
 
 
 def test_without_worksites_app_the_blocks_stay_soon(office):

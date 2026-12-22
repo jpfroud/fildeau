@@ -154,6 +154,19 @@ class Appointment:
             return f"{start}, {part}"
         return f"du {start} au {end}, {part} chaque jour"
 
+    def short(self) -> str:
+        """Rendez-vous d'une carte de liste (relecture de l'iPhone, R-131) : « 23.12.2026, 07:30 –
+        12:00 », ou « du 23.12 au 24.12.2026, matin » ; l'année des deux jours s'ils diffèrent."""
+        if not self:
+            return ""
+        if self.end_date == self.start_date:
+            days = f"{self.start_date:%d.%m.%Y}"
+        elif self.end_date.year == self.start_date.year:
+            days = f"du {self.start_date:%d.%m} au {self.end_date:%d.%m.%Y}"
+        else:
+            days = f"du {self.start_date:%d.%m.%Y} au {self.end_date:%d.%m.%Y}"
+        return f"{days}, {self.when(spaced=True)}"
+
 
 def overlapping_days(first: Appointment, second: Appointment) -> list[date]:
     """Jours où les deux rendez-vous se chevauchent (le même créneau vaut chaque jour)."""

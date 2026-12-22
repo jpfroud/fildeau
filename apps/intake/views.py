@@ -24,6 +24,7 @@ from apps.interventions.forms import RequestForm
 from apps.interventions.views import request_form_page
 
 from . import services
+from .body import KEPT, message_part
 from .forms import AttachForm, DismissForm, OtherDocumentsForm, UploadForm
 from .models import (
     MAILBOX_DOWN,
@@ -41,6 +42,7 @@ direction = access_policy("direction")
 
 PAGE_SIZE = 50
 CANDIDATES = 30
+NEARBY = 5
 # Budget de lecture des PDF d'un dépôt, attente du tour comprise (R2) : au-delà, les PDF
 # restants sont reçus sans être lus.
 UPLOAD_READING = 20.0
@@ -100,15 +102,18 @@ def inbox(request):
     state = request.GET.get("etat") or TO_PROCESS
     if state not in STATES and state != ALL:
         state = TO_PROCESS
+    # La liste ne montre ni le texte de l'e-mail ni le problème proposé : ils restent en base
+    # (revue technique R3).
+    listed = _orders().defer("message_text", "proposed_problem")
     if state == ALL:
         # Tous les bons, les plus récents d'abord : la liste du « Voir tout » de la recherche
         # globale (lot F8), sans onglet à elle.
-        orders = _orders().with_duplicates().order_by("-received_at", "-pk")
+        orders = listed.with_duplicates().order_by("-received_at", "-pk")
     elif state == TO_PROCESS:
-        orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
+        orders = listed.filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("received_at", "pk")
     else:
-        orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
+        orders = listed.filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("-processed_at", "-pk")
     # Même règle que le groupe « Bons reçus » de la recherche globale (lot F8, R5).
     search = (request.GET.get("q") or "").strip()[:100]
@@ -173,7 +178,13 @@ def detail(request, pk):
     duplicate = None
     if order.duplicate_of_id:
         duplicate = ReceivedOrder.objects.filter(pk=order.duplicate_of_id).first()
-    return render(request, "intake/detail.html", {"order": order, "duplicate": duplicate})
+    context = {
+        "order": order,
+        "duplicate": duplicate,
+        "joined": services.joined_attachment(order),
+        "nearby": _nearby(request, order),
+    }
+    return render(request, "intake/detail.html", context)
 
 
 @office
@@ -193,15 +204,18 @@ def order_file(request, pk):
     return response
 
 
-def _open_order(request, pk):
-    """Bon encore à traiter et avec un fichier ; sinon un message et la fiche (FR-019)."""
+def _open_order(request, pk, *, need_file: bool):
+    """Bon encore à traiter, et que l'action accepte ; sinon un message et la fiche (FR-019).
+
+    ``need_file`` : « Rattacher » demande un fichier ; « Créer l'intervention » accepte aussi
+    une ligne « aucune pièce jointe » (D-449, ``ReceivedOrder.can_create``)."""
     order = get_object_or_404(_orders(), pk=pk)
     if not order.is_open:
         status = order.get_status_display().lower()
         messages.info(request, services.ALREADY_PROCESSED.format(status=status))
         return order, redirect("intake:detail", pk=order.pk)
-    if not order.has_file:
-        messages.info(request, "Ce bon n'a pas de fichier : il ne peut être que classé sans suite.")
+    if not (order.has_file if need_file else order.can_create):
+        messages.info(request, services.no_file_message(order))
         return order, redirect("intake:detail", pk=order.pk)
     return order, None
 
@@ -212,10 +226,18 @@ def _processed(request, order, error: ValidationError):
     return redirect("intake:detail", pk=order.pk)
 
 
-def created_message(number: str, others: int) -> str:
+def created_message(number: str, others: int, with_bon: bool = True) -> str:
+    """Message de réussite ; ``others`` : documents ajoutés en plus du bon (R6)."""
+    plural = "s" if others > 1 else ""
+    if not with_bon:
+        if others <= 0:
+            return f"Intervention {number} enregistrée."
+        return (
+            f"Intervention {number} enregistrée, avec {others} document{plural} "
+            f"en pièce{plural} jointe{plural}."
+        )
     if others <= 0:
         return f"Intervention {number} enregistrée, avec le bon en pièce jointe."
-    plural = "s" if others > 1 else ""
     return (
         f"Intervention {number} enregistrée, avec le bon et {others} autre{plural} "
         f"document{plural} en pièces jointes."
@@ -223,7 +245,9 @@ def created_message(number: str, others: int) -> str:
 
 
 def initial_for(order: ReceivedOrder) -> dict:
-    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence."""
+    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; contact
+    sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone, l'étage et la
+    description (spéc. 026, data-model.md « Formulaire prérempli »)."""
     initial = dict(RequestForm.INITIAL)
     if order.proposed_requester_id:
         initial["requester_id"] = order.proposed_requester_id
@@ -238,19 +262,38 @@ def initial_for(order: ReceivedOrder) -> dict:
         }
     if order.proposed_reference:
         initial["work_order_ref"] = order.proposed_reference
+    description = order.proposed_problem
+    if not description and not order.has_file and order.message_text:
+        description = message_part(order.message_text)
+    # Chaque saut de ligne part en CR LF (deux caractères) : la description préremplie tient
+    # dans ses 5 000 caractères une fois envoyée (revue GStack, I1).
+    description = description[:KEPT]
+    description = description[: KEPT - description.count("\n")]
+    for name, value in (
+        ("contact_name", order.proposed_contact_name),
+        ("contact_role", order.proposed_contact_role),
+        ("contact_phone", order.proposed_contact_phone),
+        ("floor", order.proposed_floor),
+        ("description", description),
+    ):
+        if value:
+            initial[name] = value
     return initial
 
 
 @office
 @require_http_methods(["GET", "POST"])
 def create_request(request, pk):
-    """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001)."""
-    order, refused = _open_order(request, pk)
+    """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001) ; d'un bon avec
+    fichier, ou d'une ligne « aucune pièce jointe » d'après le texte de l'e-mail (D-449)."""
+    order, refused = _open_order(request, pk, need_file=False)
     if refused:
         return refused
     form = RequestForm(request.POST or None, initial=initial_for(order))
-    files = OtherDocumentsForm(request.POST or None, request.FILES or None)
+    files = OtherDocumentsForm(request.POST or None, request.FILES or None, formats_above=True)
     if request.method == "POST" and form.is_valid() and files.is_valid():
+        # Fichier retenu avant l'appel : il ne fait plus partie du bon une fois copié (R6).
+        had_file = order.has_file
         try:
             intervention, added = services.create_request(
                 order, form.cleaned_data, files.cleaned_data["files"], actor=request.user
@@ -260,7 +303,8 @@ def create_request(request, pk):
                 return _processed(request, order, error)
             form.add_error(None, error)
         else:
-            messages.success(request, created_message(intervention.number, len(added) - 1))
+            others = len(added) - (1 if had_file else 0)
+            messages.success(request, created_message(intervention.number, others, had_file))
             return redirect("interventions:detail", number=intervention.number)
     return request_form_page(
         request,
@@ -272,27 +316,56 @@ def create_request(request, pk):
     )
 
 
+# Les trois groupes de « Rattacher » (décision 25 du plan commun, D-441), dans cet ordre.
+CANDIDATE_GROUPS = ("Même immeuble", "Même régie", "Autres interventions")
+
+
 def _candidates(request, order):
-    """Demandes à proposer : même immeuble ou même régie d'abord, puis les plus récentes ;
-    ou la recherche du bureau (numéro, adresse, demandeur)."""
+    """Demandes à proposer en trois groupes titrés : même immeuble, même régie, puis les autres,
+    les plus récentes d'abord dans chaque groupe ; ou la recherche du bureau (numéro, adresse,
+    demandeur), rangée de même. Un groupe vide n'est pas montré."""
     found = interventions_visible_to(request.user).select_related("requester", "location__building")
     found, search = tracking.searched(found, request.GET)
-    close = Q(pk__in=[])
-    if order.proposed_building_id:
-        close |= Q(location__building_id=order.proposed_building_id)
-    if order.proposed_requester_id:
-        close |= Q(requester_id=order.proposed_requester_id)
+    nothing = Q(pk__in=[])
+    building = (
+        Q(location__building_id=order.proposed_building_id)
+        if order.proposed_building_id
+        else nothing
+    )
+    regie = Q(requester_id=order.proposed_requester_id) if order.proposed_requester_id else nothing
     found = found.annotate(
-        closeness=Case(When(close, then=Value(0)), default=Value(1), output_field=IntegerField())
+        closeness=Case(
+            When(building, then=Value(0)),
+            When(regie, then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
+        )
     ).order_by("closeness", "-created_at", "-pk")
-    return list(found[:CANDIDATES]), search
+    rows = list(found[:CANDIDATES])
+    groups = [
+        (title, [row for row in rows if row.closeness == index])
+        for index, title in enumerate(CANDIDATE_GROUPS)
+    ]
+    return [(title, members) for title, members in groups if members], search
+
+
+def _nearby(request, order) -> list:
+    """« Déjà une intervention ? » d'une ligne sans fichier à traiter (R13, D-449) : celles du
+    même immeuble, puis de la même régie, cinq au plus (règle de « Rattacher ») ; aucune autre."""
+    if order.has_file or not order.is_open:
+        return []
+    if not (order.proposed_building_id or order.proposed_requester_id):
+        return []
+    groups, _ = _candidates(request, order)
+    close = [row for _, members in groups for row in members if row.closeness < 2]
+    return close[:NEARBY]
 
 
 @office
 @require_http_methods(["GET", "POST"])
 def attach(request, pk):
     """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail »."""
-    order, refused = _open_order(request, pk)
+    order, refused = _open_order(request, pk, need_file=True)
     if refused:
         return refused
     form = AttachForm(request.POST or None, initial={"work_order_ref": order.proposed_reference})
@@ -310,11 +383,11 @@ def attach(request, pk):
                 return _processed(request, order, error)
             messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
             return redirect("interventions:detail", number=intervention.number)
-    candidates, search = _candidates(request, order)
+    groups, search = _candidates(request, order)
     context = {
         "order": order,
         "form": form,
-        "candidates": candidates,
+        "groups": groups,
         **tracking.search_context(search),
     }
     return render(request, "intake/attach.html", context)
@@ -350,6 +423,24 @@ def restore(request, pk):
     except ValidationError as error:
         return _processed(request, order, error)
     messages.success(request, f"« {order.title} » est de nouveau à traiter.")
+    return redirect("intake:detail", pk=order.pk)
+
+
+@office
+@require_POST
+def detach(request, pk):
+    """« Détacher ce bon » (décision 25 du plan commun, D-442) : depuis sa page ou la fiche de
+    l'intervention ; le bon revient « À traiter » avec son fichier, prêt à être rattaché."""
+    order = get_object_or_404(ReceivedOrder.objects.select_related("intervention"), pk=pk)
+    number = order.intervention.number if order.intervention else ""
+    try:
+        services.detach(order, actor=request.user)
+    except ValidationError as error:
+        return _processed(request, order, error)
+    messages.success(
+        request,
+        f"« {order.title} » est détaché de l'intervention {number} : il est de nouveau à traiter.",
+    )
     return redirect("intake:detail", pk=order.pk)
 
 

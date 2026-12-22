@@ -76,7 +76,7 @@ def to_reschedule(request):
         interventions_visible_to(request.user)
         .filter(status=Status.A_POURSUIVRE)
         .annotate(intervention_date=tracking.INTERVENTION_DATE)
-        .select_related("location__building", "continue_photo")
+        .select_related("requester", "location__building", "continue_photo")
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
@@ -107,7 +107,7 @@ def tracking_page(request):
     return render(request, "interventions/billing/tracking.html", context)
 
 
-# Statut et facturation ----------------------------------------------------------------------
+# État et facturation ------------------------------------------------------------------------
 
 
 def _keep(form, intervention, error) -> None:
@@ -171,7 +171,7 @@ class Lost:
 @office
 @require_http_methods(["GET", "POST"])
 def status(request, number):
-    """« Statut et facturation » : transitions du bureau (D-044 à D-046, D-048)."""
+    """« État et facturation » : transitions du bureau (D-044 à D-046, D-048)."""
     intervention = visible_intervention(request, number)
     if request.method == "GET":
         return _status_page(request, intervention)
@@ -569,6 +569,7 @@ ACTIONS = {
     "attachment.visibility": "Visibilité d'une pièce jointe",
     "attachment.remove": "Pièce jointe retirée",
     "export.report_pdf": "Rapport PDF produit",  # L5, D-056
+    "export.report_sent": "Rapport envoyé",  # « Envoyer le rapport » (rang 9, D-469)
     "visit.record": "Passage enregistré",  # F1, D-191 : issue, preuve et empreintes
     "attachment.label": "Étiquette d'une photo",  # F1, D-197
     # Urgences (spec 004, D-217) : écrites par l'app des notifications, lues ici.
@@ -585,7 +586,7 @@ ACTIONS = {
     "intervention.maintenance": "Créée par l'entretien périodique",
 }
 FIELDS = {
-    "status": "Statut",
+    "status": "État",
     "counted_minutes": "Durée comptée",
     "report": "Compte rendu",
     "invoice_ref": "Référence de facture",

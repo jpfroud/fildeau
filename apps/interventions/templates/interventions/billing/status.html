@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load intervention_ui %}
-{% block title %}Statut et facturation · Intervention {{ intervention.number }}{% endblock %}
+{% block title %}État et facturation · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
     {% include "interventions/billing/_back.html" %}
-    <h1 class="i-wrench">Statut et facturation</h1>
+    <h1 class="i-wrench">État et facturation</h1>
     {% include "interventions/_head_context.html" %}
   </div>
   {# L'état est dans la ligne de contexte de l'en-tête : plus de carte « Statut » qui le redit (relecture du Safari d'iPhone, R-23) ; la référence et le motif, s'il y en a. #}
@@ -47,6 +47,6 @@
       </form>
     </section>
   {% empty %}
-    {% if not reschedule %}<p>Aucun changement de statut n'est possible ici.</p>{% endif %}
+    {% if not reschedule %}<p>Aucun changement d'état n'est possible ici.</p>{% endif %}
   {% endfor %}
 {% endblock %}

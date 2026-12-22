@@ -3,15 +3,19 @@
 Un bon reçu n'est pas encore une demande : le bureau le transforme en demande, le rattache à
 une demande existante ou le classe sans suite. Le fichier traité devient la pièce jointe
 « Bon de travail » de la demande (D-020) ; le texte lu dans un PDF n'est jamais gardé, seules
-les propositions le sont (FR-013).
+les propositions le sont (FR-013). Seul le texte d'un e-mail sans aucune pièce jointe est gardé,
+pour le bureau, jusqu'au traitement du bon (spéc. 026, D-445, D-449).
 """
 
+import re
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
 from django.db.models import OuterRef, Q, Subquery
 from django.utils import timezone
+
+from apps.interventions.models import ContactRole
 
 FOLDER = "bons-recus"
 
@@ -51,7 +55,14 @@ class ProposedFrom(models.TextChoices):
     SENDER = "sender", "Expéditeur déjà utilisé pour cette régie"
     EMAIL = "email", "Même adresse e-mail que la régie"
     DOMAIN = "domain", "Même domaine d'e-mail que la régie"
-    TEXT = "text", "Nom de la régie lu dans le PDF"
+    TEXT = "text", "Nom de la régie lu dans le texte"
+
+
+class ReadFrom(models.TextChoices):
+    """Provenance d'une proposition lue (spéc. 026, D-444) : le PDF d'abord, l'e-mail ensuite."""
+
+    PDF = "pdf", "lu dans le PDF"
+    EMAIL = "email", "lu dans l'e-mail"
 
 
 class ReceivedOrderQuerySet(models.QuerySet):
@@ -131,6 +142,63 @@ class ReceivedOrder(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Propositions lues dans le texte du PDF ou le corps de l'e-mail (spéc. 026, D-444) ; nom,
+    # rôle, téléphone et problème s'effacent au traitement (PERSONAL_FIELDS, D-446). Colonnes
+    # avec db_default : la version encore en service crée ses lignes sans elles (D-071).
+    proposed_contact_name = models.CharField(
+        "contact proposé", max_length=200, blank=True, default="", db_default=""
+    )
+    proposed_contact_role = models.CharField(
+        "rôle proposé",
+        max_length=20,
+        choices=ContactRole.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    proposed_contact_phone = models.CharField(
+        "téléphone proposé", max_length=50, blank=True, default="", db_default=""
+    )
+    proposed_floor = models.CharField(
+        "étage proposé", max_length=50, blank=True, default="", db_default=""
+    )
+    proposed_problem = models.TextField("problème proposé", blank=True, default="", db_default="")
+    contact_read_from = models.CharField(
+        "contact lu dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    phone_read_from = models.CharField(
+        "téléphone lu dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    floor_read_from = models.CharField(
+        "étage lu dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    problem_read_from = models.CharField(
+        "problème lu dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    # Texte d'un e-mail sans aucune pièce jointe (D-445, D-449) : nettoyé, 5 000 caractères au
+    # plus (body.KEPT), pour le bureau seul ; effacé au traitement.
+    message_text = models.TextField("texte de l'e-mail", blank=True, default="", db_default="")
+    message_cut = models.BooleanField("texte coupé", default=False, db_default=False)
     intervention = models.ForeignKey(
         "interventions.Intervention",
         verbose_name="demande",
@@ -159,6 +227,20 @@ class ReceivedOrder(models.Model):
     )
 
     objects = ReceivedOrderQuerySet.as_manager()
+
+    # Effacés au traitement (« Demande créée », « Rattaché ») et par la purge (D-446, revue
+    # technique R3) ; l'étage, la régie, la référence et l'adresse restent (spéc. 009).
+    PERSONAL_FIELDS = (
+        "message_text",
+        "message_cut",
+        "proposed_contact_name",
+        "proposed_contact_role",
+        "proposed_contact_phone",
+        "proposed_problem",
+        "contact_read_from",
+        "phone_read_from",
+        "problem_read_from",
+    )
 
     class Meta:
         verbose_name = "bon reçu"
@@ -214,6 +296,17 @@ class ReceivedOrder(models.Model):
         return bool(self.file)
 
     @property
+    def can_create(self) -> bool:
+        """« Créer l'intervention » (D-449) : un bon avec fichier, ou un e-mail sans aucune pièce
+        jointe, dont le texte tient lieu de bon ; jamais une ligne dont une pièce a été écartée."""
+        return self.has_file or self.problem == Problem.NO_ATTACHMENT
+
+    @classmethod
+    def erased(cls) -> dict:
+        """Valeur vide de chaque champ de ``PERSONAL_FIELDS`` (son défaut)."""
+        return {name: cls._meta.get_field(name).get_default() for name in cls.PERSONAL_FIELDS}
+
+    @property
     def is_pdf(self) -> bool:
         return self.content_type == "application/pdf"
 
@@ -227,11 +320,12 @@ class ReceivedOrder(models.Model):
 
     @property
     def title(self) -> str:
-        """Nom de la ligne dans la liste et sur la fiche."""
-        if self.original_name:
-            return self.original_name
-        if self.subject:
-            return self.subject
+        """Nom du bon dans les listes et sur sa fiche (décision 25 du plan commun, D-441) :
+        l'objet du message sans la référence du bon, sinon l'adresse, sinon le nom du fichier."""
+        subject = without_reference(self.subject, self.proposed_reference)
+        for text in (subject, self.proposed_address, self.original_name):
+            if text.strip():
+                return text.strip()
         return "E-mail sans objet" if self.source == Source.EMAIL else f"Bon {self.pk}"
 
     @property
@@ -246,6 +340,21 @@ class ReceivedOrder(models.Model):
         street = f"{self.proposed_street} {self.proposed_number}".strip()
         place = f"{self.proposed_postal_code} {self.proposed_city}".strip()
         return ", ".join(part for part in (street, place) if part)
+
+
+# Séparateurs laissés en bord d'objet quand la référence en est retirée.
+EDGES = " -–—:/|,;."
+
+
+def without_reference(subject: str, reference: str) -> str:
+    """L'objet d'un e-mail sans la référence du bon, qui est écrite à part (relecture G13) :
+    « Réf. BT-12 : Fuite sous l'évier » devient « Fuite sous l'évier »."""
+    if not reference or not subject:
+        return subject
+    prefix = r"(?:\b(?:r[ée]f(?:[ée]rence)?|n[°o])\s*\.?\s*:?\s*)?"
+    text = re.sub(prefix + re.escape(reference), " ", subject, flags=re.IGNORECASE)
+    text = re.sub(r"\(\s*\)|\[\s*\]", " ", text)
+    return " ".join(text.split()).strip(EDGES)
 
 
 class SenderMemory(models.Model):

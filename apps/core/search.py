@@ -43,12 +43,16 @@ SHOWN = 10
 
 @dataclass(frozen=True)
 class Hit:
-    """Un résultat : titre, ligne secondaire, adresse de l'objet, classe d'icône."""
+    """Un résultat : titre, ligne secondaire, adresse de l'objet, classe d'icône ; ``card``, le
+    gabarit de la carte de son app, qui reçoit ``item`` (une intervention a la même carte que dans
+    ses listes, relecture de l'iPhone, R-131)."""
 
     title: str
     detail: str
     url: str
     icon: str
+    card: str = ""
+    item: object = None
 
 
 @dataclass(frozen=True)

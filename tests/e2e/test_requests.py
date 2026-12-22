@@ -94,7 +94,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("2e")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 21")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 21")
     page.locator("#id_contact_name").fill(occupant)
     page.locator("#id_contact_phone").fill("000 111 11 11")
     page.get_by_label(_label("Description de la demande")).fill("Fuite d'essai sous l'évier.")
@@ -141,7 +141,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     # Liste « Demandes » : la demande urgente porte son badge.
     requests_list(page)
     row = page.get_by_role("row").filter(has_text=first)
-    expect(row.locator(".badge.urgent")).to_have_text("Urgent")
+    expect(row.locator(".badge.urgent:visible")).to_have_text("Urgent")
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
@@ -177,7 +177,7 @@ def test_attachments_of_a_request(page: Page, screen: str, tmp_path):
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("A")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("A")
     page.get_by_label(_label("Description de la demande")).fill("Contrôle d'essai du boiler.")
     page.get_by_label(_label("Bon de travail")).set_input_files(work_order)
     page.get_by_label(_label("Autres documents")).set_input_files(plan)

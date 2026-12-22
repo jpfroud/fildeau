@@ -50,8 +50,11 @@ PAGES = {
         "/heures/",
         "/heures/demandes/",
         ("/heures/", (r"/heures/\d+/",), ""),
-        ("/interventions/", (r"/interventions/\d{4}-\d{4}/",), ""),
-        ("/interventions/", (r"/interventions/\d{4}-\d{4}/", r"/repertoire/immeubles/\d+/"), ""),
+        # « Demandes » ne montre que ce qui n'est pas encore planifié (décision 27), parfois rien
+        # dans les données fictives : la fiche et l'immeuble s'ouvrent depuis le « Suivi ».
+        "/interventions/",
+        ("/suivi/", (r"/interventions/\d{4}-\d{4}/",), ""),
+        ("/suivi/", (r"/interventions/\d{4}-\d{4}/", r"/repertoire/immeubles/\d+/"), ""),
         "/chantiers/nouveau/",
         "/documents/ajouter/",
         "/",

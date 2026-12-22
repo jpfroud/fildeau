@@ -21,9 +21,8 @@ LATEST = 20
 
 def _latest(found, filters: dict) -> dict:
     total = found.count()
-    latest = list(
-        found.select_related("location__building").order_by("-created_at", "-pk")[:LATEST]
-    )
+    ordered = found.select_related("requester", "location__building").order_by("-created_at", "-pk")
+    latest = list(ordered[:LATEST])
     query = urlencode({"etat": ALL, **filters})
     return {
         "interventions": latest,

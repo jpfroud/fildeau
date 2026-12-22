@@ -5,11 +5,12 @@ le fichier aura exactement la liste et les colonnes affichées (CA-8).
 """
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from django.utils.html import escape
 
 from apps.directory.models import Occupancy
@@ -137,6 +138,43 @@ def test_all_states_most_recent_first(office, world):
         world["warranty"],
         world["cancelled"],
     ]
+
+
+def test_today_first_then_the_coming_days_then_the_oldest(office, bureau, technicien):
+    """Décision 27 : les interventions du jour, puis les jours suivants (la plus proche d'abord),
+    puis les plus anciennes (la plus récente d'abord) ; l'export suit le même ordre (CA-8)."""
+    today = timezone.localdate()
+    requester = factories.requester("Régie Ordre")
+
+    def planned(days, street):
+        day = today + timedelta(days=days)
+        return _planned(
+            bureau, technicien, day, "planifiee", requester=requester, street=street, number="1"
+        )
+
+    later, yesterday = planned(3, "Rue Plus Tard"), planned(-1, "Rue Hier")
+    tomorrow, now = planned(1, "Rue Demain"), planned(0, "Rue du Jour")
+    received = factories.intervention(
+        bureau,
+        requester_=requester,
+        location_=factories.location(factories.building(street="Rue Reçue", number="2")),
+    )
+    Intervention.objects.filter(pk=received.pk).update(
+        created_at=timezone.now() - timedelta(days=5)
+    )
+    # Un rendez-vous de plusieurs jours commencé hier et fini demain compte pour aujourd'hui.
+    ongoing = planned(-1, "Rue En Cours")
+    Intervention.objects.filter(pk=ongoing.pk).update(
+        appointment_start_date=today - timedelta(days=1),
+        appointment_end_date=today + timedelta(days=1),
+    )
+    expected = [item.number for item in (now, ongoing, tomorrow, later, yesterday, received)]
+
+    assert _found(office) == expected
+    found = tracking.filter_interventions(Intervention.objects.all(), {"etat": tracking.ALL})
+    assert [item.number for item in found] == expected
+    page = office.get(URL).content.decode()
+    assert "Aujourd'hui d'abord, puis les jours suivants" in page
 
 
 @pytest.mark.parametrize(
@@ -362,7 +400,7 @@ def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau
     shown = re.findall(r'<li><span>(.*?)</span> <a class="button secondary" href="(.*?)">', page)
     assert shown == [
         (
-            "Statut : <strong>Terminée</strong>",
+            "État : <strong>Terminée</strong>",
             "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
         ),
         ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),
@@ -387,3 +425,13 @@ def test_a_building_gone_shows_no_list(office, bureau, value):
     assert "corrigez le filtre signalé" in page
     assert f"<p>{escape(tracking.PLACE_GONE)}</p>" in page
     assert ROW_NUMBER.findall(page) == []
+
+
+def test_an_empty_list_says_whether_filters_hide_it(office):
+    # Cahier de recette : sans filtre, rien n'est à traiter ; avec un filtre, rien n'y correspond.
+    page = office.get(URL).content.decode()
+    assert "Aucune intervention à traiter pour l'instant." in page
+    assert "ne correspond à ces filtres" not in page
+    page = office.get(URL, {"q": "introuvable"}).content.decode()
+    assert "Aucune intervention ne correspond à ces filtres." in page
+    assert "à traiter pour l'instant" not in page

@@ -47,9 +47,10 @@ STATE_TONES = {
 }
 STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
 # Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
+# « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19).
 EXTRA_TONES = {
     ExtraWorkState.TO_CLASSIFY: "warn",
-    ExtraWorkState.BILLABLE: "ok",
+    ExtraWorkState.BILLABLE: "due",
     ExtraWorkState.NOT_BILLABLE: "off",
 }
 STEP_ICONS = {

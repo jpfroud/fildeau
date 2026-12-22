@@ -16,7 +16,7 @@ enregistrement du planning, avec l'état avant et après (statut, rendez-vous, i
   fermées (``urgent.close_for_planning``).
 """
 
-from apps.interventions.extensions import URGENT
+from apps.interventions.extensions import ALREADY_DONE, URGENT
 from apps.interventions.models import Status
 from apps.interventions.services import PLANNABLE
 
@@ -29,7 +29,12 @@ def _facts(appointment) -> str:
 
 
 def changes(before, after, cause: str = "") -> dict[int, tuple[str, str]]:
-    """Type et précisions de la notification de chaque intervenant concerné."""
+    """Type et précisions de la notification de chaque intervenant concerné.
+
+    Un travail déjà fait, noté après coup (spéc. 023, D-461), ne prévient personne.
+    """
+    if cause == ALREADY_DONE:
+        return {}
     found: dict[int, tuple[str, str]] = dict.fromkeys(
         before.workers - after.workers, (Kind.REMOVED, "")
     )

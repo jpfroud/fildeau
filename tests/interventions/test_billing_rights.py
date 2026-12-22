@@ -33,7 +33,7 @@ HIDDEN = (
     "À facturer",
     "facturer",
     "Référence de facture",
-    "Statut et facturation",
+    "État et facturation",
     "Journal",
 )
 FIELD_PAGES = ["detail", "hours", "material", "photos", "report", "end", "visit"]

@@ -53,6 +53,36 @@ def _hours(intervention, worker, **values):
 # « À facturer » -----------------------------------------------------------------------------
 
 
+def test_to_invoice_titles_its_interventions_like_the_worksites(office, bureau, technicien):
+    """Relecture de l'iPhone (R-136) : « Interventions terminées (n) » au-dessus des cartes ; la
+    carte dit la durée à facturer comme la colonne du bureau (D-443), et « Facture à » seulement
+    pour un autre destinataire que le demandeur ; « aucune heure » en orange."""
+    own = _at(bureau, technicien, Status.TERMINEE)
+    other = _at(
+        bureau, technicien, Status.TERMINEE, invoice_recipient=factories.requester("Tiers payeur")
+    )
+    _hours(own, technicien, duration_minutes=90)
+    page = office.get(reverse("billing:to_invoice")).content.decode()
+    assert "Interventions terminées (2)</h2>" in page
+    assert page.count("Facture à Tiers payeur") == 1
+    assert '<span>Durée à facturer : <span class="iv-value">1 h 30</span></span>' in page
+    assert (
+        '<span>Durée à facturer : <span class="ts-overrun iv-value">aucune heure</span></span>'
+        in page
+    )
+    assert other.number in page
+
+
+def test_to_reschedule_card_says_last_appointment_and_reason(office, bureau, technicien):
+    """R-131 : dans « À reprogrammer », la date est celle du dernier rendez-vous, et elle le dit."""
+    item = _at(bureau, technicien, Status.A_POURSUIVRE)
+    page = office.get(reverse("billing:to_reschedule")).content.decode()
+    start = page.index('<td class="iv-cell">')
+    card = page[start : page.index("</td>", start)]
+    assert f"Dernier rendez-vous : {item.appointment.short()}" in card
+    assert "Motif : " in card
+
+
 def test_to_invoice_lists_exactly_the_completed_ones(office, bureau, technicien):
     completed = []
     for status in Status.values:

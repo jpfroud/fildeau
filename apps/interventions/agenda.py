@@ -42,17 +42,24 @@ def month_from(value, *, today: date | None = None) -> date:
     return first
 
 
+def parse_day(value) -> date | None:
+    """Jour écrit ``AAAA-MM-JJ`` dans les années du planning ; None s'il est faux ou absent.
+
+    Commun à la vue du jour et à la partie « Rendez-vous » (spéc. 023) : une valeur fausse est
+    ignorée, jamais une erreur (R6).
+    """
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return day if day.year in planning.YEARS else None
+
+
 def day_from(value, *, today: date | None = None) -> date:
     """Jour demandé (``?jour=AAAA-MM-JJ``), sinon aujourd'hui (FR-024)."""
-    day = None
-    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        try:
-            day = date.fromisoformat(value)
-        except ValueError:
-            day = None
-    if day is None or day.year not in planning.YEARS:
-        day = today or planning.today()
-    return day
+    return parse_day(value) or today or planning.today()
 
 
 def _shift_month(first: date, months: int) -> date | None:
@@ -336,16 +343,28 @@ def _work(intervention) -> DayWork:
     return DayWork(intervention.number, appointment.slot, start, end)
 
 
-def day(day: date, *, today: date | None = None) -> DayView:
-    """Les rendez-vous d'un jour dans l'ordre, puis l'état de chaque intervenant (FR-017)."""
-    today = today or planning.today()
+@dataclass
+class _DaySources:
+    """Ce que la vue du jour et la journée de chacun lisent d'un jour : une lecture par source."""
+
+    assignments: list
+    absences: list
+    day_hours: object
+    hours_set: bool
+    tracked: bool
+    closed: object
+    on_site: dict
+    marks: dict
+    worked: object
+
+
+def _sources(day: date, today: date) -> _DaySources:
     assignments = list(
         _in_planning(day, day).select_related("worker", "intervention__location__building")
     )
     absences = list(in_force(day, day))
     hours = _hours()
     day_hours = hours.get(day.weekday()) if hours else None
-    tracked = absences_tracked()
     closed = closures.closed_days(day, day)
     # Étapes de chantier : seulement un jour qu'elles peuvent occuper (D-271).
     spans = (
@@ -361,19 +380,83 @@ def day(day: date, *, today: date | None = None) -> DayView:
     for span in spans:
         people.setdefault(span.worker_id, span.worker)
         on_site[span.worker_id].append(DaySite(span.label, span.number, span.url))
-    marks = markers(people.values())
-    # Jours de travail des temps partiels (lot F6, D-268) : une lecture pour tous ; « Disponible »
-    # seulement dans les plages de leurs demi-journées travaillées (DayHours.limited, R3).
-    worked = schedules.half_days(people, day, day)
+    return _DaySources(
+        assignments=assignments,
+        absences=absences,
+        day_hours=day_hours,
+        hours_set=bool(hours),
+        tracked=absences_tracked(),
+        closed=closed,
+        on_site=on_site,
+        marks=markers(people.values()),
+        # Jours de travail des temps partiels (lot F6, D-268) : une lecture pour tous ;
+        # « Disponible » seulement dans les plages de leurs demi-journées travaillées (R3).
+        worked=schedules.half_days(people, day, day),
+    )
 
-    grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
+
+def _worker_days(
+    sources: _DaySources, day: date, *, reasons: bool, brief: bool = False
+) -> list[WorkerDay]:
+    """L'état de chaque intervenant pour le jour, dans l'ordre des noms (FR-017).
+
+    ``reasons`` : le motif d'une absence, dans la vue du jour seulement (D-053, D-462) ;
+    ``brief`` : mots courts de la liste des intervenants (D-468).
+    """
     works: dict[int, list[DayWork]] = defaultdict(list)
-    for assignment in assignments:
+    for assignment in sources.assignments:
+        works[assignment.worker_id].append(_work(assignment.intervention))
+    offs: dict[int, list[DayAbsence]] = defaultdict(list)
+    for absence in sources.absences:
+        reason = absence.get_reason_display().lower() if reasons else ""
+        offs[absence.worker_id].append(DayAbsence(absence.period, reason))
+    day_hours, closed = sources.day_hours, sources.closed
+    workers = []
+    for marker in _by_name(sources.marks.values()):
+        half = sources.worked.of(marker.worker.pk, day)
+        limited = day_hours.limited(half.morning, half.afternoon) if day_hours else None
+        workers.append(
+            WorkerDay(
+                marker,
+                lines_for(
+                    absences=offs[marker.worker.pk],
+                    works=works[marker.worker.pk],
+                    hours=limited,
+                    # « Disponible » exige aussi des jours fériés connus (D-077, D-185).
+                    tracked=sources.tracked and closed.known,
+                    note=marker.note,
+                    closed_label=closed.name(day),
+                    sites=sources.on_site[marker.worker.pk],
+                    off=limited is not None and limited.closed and not day_hours.closed,
+                    brief=brief,
+                ),
+            )
+        )
+    return workers
+
+
+def worker_lines(day: date, *, reasons: bool = False, today: date | None = None) -> dict:
+    """La journée de chaque intervenant (spéc. 023, D-460, D-462) : les lignes de la vue du jour
+    en mots courts (« En intervention le matin », lignes identiques réunies, D-468), sans le
+    motif des absences par défaut ; ``{identifiant du compte: [Line]}``."""
+    sources = _sources(day, today or planning.today())
+    return {
+        worker.marker.worker.pk: worker.lines
+        for worker in _worker_days(sources, day, reasons=reasons, brief=True)
+    }
+
+
+def day(day: date, *, today: date | None = None) -> DayView:
+    """Les rendez-vous d'un jour dans l'ordre, puis l'état de chaque intervenant (FR-017)."""
+    today = today or planning.today()
+    sources = _sources(day, today)
+    marks = sources.marks
+    grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
+    for assignment in sources.assignments:
         intervention = assignment.intervention
         grouped.setdefault(intervention.pk, (intervention, []))[1].append(
             marks[assignment.worker_id]
         )
-        works[assignment.worker_id].append(_work(intervention))
     visits = []
     for intervention, people_of_visit in grouped.values():
         work = _work(intervention)
@@ -386,39 +469,14 @@ def day(day: date, *, today: date | None = None) -> DayView:
             )
         )
     visits.sort(key=lambda visit: visit.order)
-
-    offs: dict[int, list[DayAbsence]] = defaultdict(list)
-    for absence in absences:
-        offs[absence.worker_id].append(
-            DayAbsence(absence.period, absence.get_reason_display().lower())
-        )
-    workers = []
-    for marker in _by_name(marks.values()):
-        half = worked.of(marker.worker.pk, day)
-        limited = day_hours.limited(half.morning, half.afternoon) if day_hours else None
-        workers.append(
-            WorkerDay(
-                marker,
-                lines_for(
-                    absences=offs[marker.worker.pk],
-                    works=works[marker.worker.pk],
-                    hours=limited,
-                    # « Disponible » exige aussi des jours fériés connus (D-077, D-185).
-                    tracked=tracked and closed.known,
-                    note=marker.note,
-                    closed_label=closed.name(day),
-                    sites=on_site[marker.worker.pk],
-                    off=limited is not None and limited.closed and not day_hours.closed,
-                ),
-            )
-        )
+    day_hours, closed = sources.day_hours, sources.closed
     return DayView(
         day=day,
         today=today,
         visits=visits,
-        workers=workers,
-        hours_set=bool(hours),
-        tracked=tracked,
+        workers=_worker_days(sources, day, reasons=True),
+        hours_set=sources.hours_set,
+        tracked=sources.tracked,
         closed=day_hours is not None and day_hours.closed,
         holiday=closed.name(day),
         holidays_known=closed.known,

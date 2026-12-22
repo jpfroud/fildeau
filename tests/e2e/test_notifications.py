@@ -102,7 +102,7 @@ def _new_request(page: Page, token: str) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("3e")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 31")
     page.get_by_label(_label("Description de la demande")).fill(f"Fuite d'essai {token}.")
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)

@@ -24,6 +24,15 @@ NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
 DETAIL = re.compile(r"/bons/\d+/$")
 # Onglet « Bons reçus » ouvert, avec son nombre s'il y en a un (spec 009, D-175).
 INBOX_TAB = re.compile(r"^Bons reçus( \(\d+\))?$")
+# Téléphone et ordinateur (spéc. 026, T016).
+SCREENS = [
+    pytest.param(
+        "390", marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
+    ),
+    pytest.param(
+        "1280", marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
+    ),
+]
 
 pytestmark = pytest.mark.e2e
 
@@ -114,7 +123,7 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     page.locator("#id_requester_kind").select_option("regie")
     page.locator("#id_requester_phone").fill("000 000 00 00")
     page.get_by_label(_label("Étage")).fill("3e")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 31")
     page.locator("#id_contact_name").fill(f"Camille {token}")
     page.locator("#id_contact_phone").fill("000 111 11 11")
     page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier (bon reçu).")
@@ -134,6 +143,42 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     page.get_by_role("link", name=re.compile(r"^Traités")).click()
     row = page.get_by_role("row").filter(has_text=f"bon-{token}.pdf")
     expect(row.get_by_role("link", name=f"Intervention {number}")).to_be_visible()
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: Page, screen):
+    """Spéc. 026 (US1) : un bon PDF avec texte propose le contact sur place, son téléphone,
+    l'étage et le problème, « lu dans le PDF » ; « Créer l'intervention » les reprend."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    tenant = f"Mme Anne {token.capitalize()}"
+    problem = f"Fuite sous l'évier de la cuisine ({token})."
+    pdf = samples.text_pdf(
+        "Régie Fictive SA",
+        "Chemin de la Gérance 1, 1001 Exempleville",
+        f"Bon de travail n° BT-{secrets.randbelow(10**6):06d}",
+        f"Immeuble : Rue {token.capitalize()} 7, 1000 Exempleville",
+        f"Locataire : {tenant}, tél. 079 000 00 01",
+        "Étage : 3e",
+        f"Travaux : {problem}",
+    )
+    _login(page, "bureau.demo")
+    _inbox(page)
+    _deposit(page, f"bon-{token}.pdf", "application/pdf", pdf)
+    proposals = page.locator("dl.details")
+    expect(proposals).to_contain_text(tenant)
+    expect(proposals).to_contain_text("079 000 00 01")
+    expect(proposals.locator(".hint", has_text="lu dans le PDF")).to_have_count(4)
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+    page.get_by_role("link", name="Créer l'intervention").click()
+    expect(page.get_by_role("heading", name="Créer l'intervention")).to_be_visible()
+    expect(page.locator("#id_contact_name")).to_have_value(tenant)
+    expect(page.locator("#id_contact_phone")).to_have_value("079 000 00 01")
+    expect(page.locator("#id_floor")).to_have_value("3e")
+    expect(page.locator("#id_description")).to_have_value(problem)
+    expect(page.locator("input[name=contact_role][value=occupant]")).to_be_checked()
+    assert _no_horizontal_scroll(page)
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})

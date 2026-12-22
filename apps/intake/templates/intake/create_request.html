@@ -1,13 +1,25 @@
 {% extends "interventions/request_form.html" %}
 {# Formulaire de la V1, prérempli d'après le bon (FR-016, R3) : le bon devient la pièce jointe #}
-{# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. #}
+{# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. Une ligne #}
+{# « aucune pièce jointe » n'a pas de fichier : le texte de l'e-mail est au-dessus (spéc. 026). #}
 {% block back_link %}<a class="back" href="{% url 'intake:detail' order.pk %}"><span class="visually-hidden">Retour au bon {{ order.title }}</span></a>{% endblock %}
 {% block form_intro %}
   <div class="notice" role="note">
-    <p>Prérempli d'après le bon <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.
-      <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>
+    {% if order.has_file %}
+      <p>Prérempli d'après le bon <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.
+        <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>
+    {% else %}
+      <p>Prérempli d'après l'e-mail <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.</p>
+    {% endif %}
   </div>
+  {% if not order.has_file and order.message_text %}
+    <details class="fold" open>
+      <summary id="message-summary">Texte de l'e-mail</summary>
+      <div class="message-text" tabindex="0" role="region" aria-labelledby="message-summary">{{ order.message_text }}</div>
+      {% if order.message_cut %}<p class="hint">Texte coupé à 5 000 caractères : la suite est dans la boîte des bons.</p>{% endif %}
+    </details>
+  {% endif %}
 {% endblock %}
 {% block work_order_field %}
-  <p class="field">Bon de travail : <strong>{{ order.title }}</strong> <span class="hint">· joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>
+  {% if order.has_file %}<p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong> <span class="hint">· joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>{% endif %}
 {% endblock %}

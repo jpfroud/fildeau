@@ -10,21 +10,31 @@ from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
-from django.db.models import Case, IntegerField, Q, Value, When
+from django.db.models import Case, DateField, F, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
 
 from apps.core import search
 from apps.directory import normalize
 from apps.directory.models import Building, Location, Occupancy, Person
 from apps.directory.search import starting_with
 
+from . import overdue
 from .models import Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
 # « À traiter » : tout sauf ce qui est clos (D-050) ; la page le signale.
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
-STATES = [(TO_PROCESS, "À traiter"), (ALL, "Toutes"), *Status.choices]
+# « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
+_SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
+STATES = [
+    (TO_PROCESS, "À traiter"),
+    (ALL, "Toutes"),
+    *Status.choices[:_SPLIT],
+    (overdue.STATE, overdue.LABEL),
+    *Status.choices[_SPLIT:],
+]
 UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
@@ -37,7 +47,7 @@ COLUMNS = (
     "Objet",
     "Demandeur",
     "Adresse et lieu",
-    "Statut",
+    "État",
     "Référence de facture",
 )
 
@@ -63,7 +73,7 @@ class TrackingForm(forms.Form):
     """Filtres de la vue de suivi ; tous facultatifs, lus dans l'adresse de la page."""
 
     etat = forms.ChoiceField(
-        label="Statut",
+        label="État",
         choices=STATES,
         required=False,
         error_messages={"invalid_choice": UNKNOWN_CHOICE},
@@ -150,12 +160,41 @@ def search_context(text: str) -> dict:
     return {"search": text, "query": urlencode({"q": text}) if text else ""}
 
 
+def today_first(today: date) -> tuple:
+    """Ordre du suivi (décision 27) : les interventions du jour (un rendez-vous de plusieurs jours
+    commencé avant compte aussi pour aujourd'hui), puis les jours suivants, la plus proche
+    d'abord, puis les plus anciennes, la plus récente d'abord ; à date égale, la dernière reçue
+    d'abord. L'écran, l'export et la recherche suivent cet ordre."""
+    period = Case(
+        When(intervention_date=today, then=Value(0)),
+        When(appointment_start_date__lt=today, appointment_end_date__gte=today, then=Value(0)),
+        When(intervention_date__gt=today, then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+    upcoming = Case(
+        When(intervention_date__gt=today, then=F("intervention_date")),
+        default=Value(None),
+        output_field=DateField(),
+    )
+    return (
+        period.asc(),
+        upcoming.asc(nulls_last=True),
+        F("intervention_date").desc(),
+        F("created_at").desc(),
+        F("pk").desc(),
+    )
+
+
 def filter_interventions(queryset, filters: dict):
-    """La liste de la vue de suivi, la plus récente d'abord : une seule fonction (CA-8)."""
+    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) : une seule fonction
+    pour l'écran, l'export et la recherche (CA-8)."""
     state = filters.get("etat") or TO_PROCESS
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
         found = found.exclude(status__in=HIDDEN_BY_DEFAULT)
+    elif state == overdue.STATE:
+        found = overdue.of(found)
     elif state != ALL:
         found = found.filter(status=state)
     if words := normalize.tokens(filters.get("demandeur")):
@@ -175,7 +214,7 @@ def filter_interventions(queryset, filters: dict):
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
     return found.select_related("requester", "location__building").order_by(
-        "-intervention_date", "-created_at", "-pk"
+        *today_first(timezone.localdate())
     )
 
 

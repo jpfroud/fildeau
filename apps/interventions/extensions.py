@@ -34,6 +34,9 @@ from dataclasses import dataclass, field
 from .appointments import Appointment
 
 URGENT = "urgent"
+# Travail déjà fait, noté après coup (spéc. 023, D-461) : planifié puis terminé dans le même
+# envoi, sans prévenir personne.
+ALREADY_DONE = "already-done"
 
 
 @dataclass(frozen=True)

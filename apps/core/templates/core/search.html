@@ -23,7 +23,8 @@
       </div>
       <ul class="row-list">
         {% for hit in group.hits %}
-          <li><a class="row-card" href="{{ hit.url }}"><span class="row-icon {{ hit.icon }}" aria-hidden="true"></span><span class="row-name"><span class="row-card-title clamp-2">{{ hit.title|truncatechars:100 }}</span>{% if hit.detail %} <span class="hint clamp-2">{{ hit.detail|truncatechars:100 }}</span>{% endif %}</span></a></li>
+          {% if hit.card %}<li>{% include hit.card with item=hit.item %}</li>{% else %}
+          <li><a class="row-card" href="{{ hit.url }}"><span class="row-icon {{ hit.icon }}" aria-hidden="true"></span><span class="row-name"><span class="row-card-title clamp-2">{{ hit.title|truncatechars:100 }}</span>{% if hit.detail %} <span class="hint clamp-2">{{ hit.detail|truncatechars:100 }}</span>{% endif %}</span></a></li>{% endif %}
         {% endfor %}
       </ul>
     </section>

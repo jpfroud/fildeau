@@ -1,6 +1,6 @@
-{# Encadré « Urgence » de la fiche du bureau (spec 004, FR-020, FR-023) : état lisible sans couleur, renvoi, retrait d'une proposition, nouvel envoi. #}
+{# Encadré « Urgence » de la fiche du bureau (spec 004, FR-020, FR-023) : état lisible sans couleur, renvoi, retrait d'une proposition, nouvel envoi. Trait et bouton rouges seulement pour une intervention urgente ou un envoi en cours (relecture de l'iPhone, R-133 ; G7). #}
 {% with dispatch=box.context.dispatch state=box.context.state item=box.context.intervention %}
-  <section class="card urg-box" aria-labelledby="urgence-bureau">
+  <section class="card urg-box{% if not item.is_urgent and not dispatch %} urg-box--calm{% endif %}" aria-labelledby="urgence-bureau">
     <div class="card-head">
       <h2 id="urgence-bureau" class="card-title">Urgence</h2>
       {% if state %}<span class="urg-state urg-state--{{ state.tone }}">{{ state.text }}</span>{% endif %}
@@ -26,7 +26,7 @@
       </div>
     {% else %}
       <p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui, ou proposez-la à l'équipe : le premier qui répond la prend.</p>
-      <div class="actions"><a class="button urg-send" href="{% url 'notifications:dispatch' item.number %}">Envoyer en urgence</a></div>
+      <div class="actions"><a class="button {% if item.is_urgent %}urg-send{% else %}secondary{% endif %}" href="{% url 'notifications:dispatch' item.number %}">Envoyer en urgence</a></div>
     {% endif %}
   </section>
 {% endwith %}

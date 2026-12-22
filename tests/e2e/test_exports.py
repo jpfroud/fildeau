@@ -43,13 +43,14 @@ COLUMNS = [
     "Objet",
     "Demandeur",
     "Adresse et lieu",
-    "Statut",
+    "État",
     "Référence de facture",
 ]
 COUNT = re.compile(r"(\d+) intervention")
 # Cellules telles qu'affichées : sans le badge « Urgent », un saut de ligne pour chaque <br>.
+# La carte d'une rangée (téléphone et tablette, R-131) redit les colonnes : elle n'en est pas une.
 ROWS_SCRIPT = """() => [...document.querySelectorAll("tbody tr")].map((row) =>
-  [...row.querySelectorAll("td")].map((cell) => {
+  [...row.querySelectorAll("td:not(.iv-cell)")].map((cell) => {
     const copy = cell.cloneNode(true);
     copy.querySelectorAll(".badge").forEach((badge) => badge.remove());
     copy.querySelectorAll("br").forEach((br) => br.replaceWith("\\n"));
@@ -143,7 +144,7 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     expect(_row(office, number)).to_contain_text("1 h 30")
     _interventions(office)
     first, last = _month()
-    office.get_by_label(_label("Statut")).select_option("terminee")
+    office.get_by_label(_label("État")).select_option("terminee")
     office.get_by_label(_label("Du")).fill(first)
     office.get_by_label(_label("Au")).fill(last)
     # Le choix agit seul (D-399) : la liste suit le dernier champ rempli.

@@ -47,7 +47,8 @@ ROWS = """() => {
     if (!table || !table.tBodies.length) continue;
     const frame = wrap.getBoundingClientRect();
     for (const row of table.tBodies[0].rows) {
-      const name = row.cells[0].innerText.trim().split('\\n')[0];
+      const num = row.querySelector('.iv-num');
+      const name = num ? num.textContent.trim() : row.cells[0].innerText.trim().split('\\n')[0];
       out.rows.push(name);
       const last = row.cells[row.cells.length - 1].getBoundingClientRect();
       const over = Math.round(last.right - frame.right);
@@ -82,7 +83,7 @@ def _request(page: Page, token: str) -> str:
     page.get_by_label(_label("NPA")).fill("1224")
     page.get_by_label(_label("Localité")).fill("Chêne-Bougeries")
     page.get_by_label(_label("Étage")).fill("2")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 21")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 21")
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)

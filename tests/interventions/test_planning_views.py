@@ -315,7 +315,7 @@ def test_to_plan_lists_urgent_first_then_the_oldest(office, bureau, technicien):
     page = office.get(reverse("planning:to_plan")).content.decode()
     assert _order(page, [old, recent, urgent]) == [urgent, old, recent]
     assert planned.number not in page
-    assert page.count('class="badge urgent"') == 1
+    assert page.count('class="badge urgent"') == 2  # la carte et la rangée du bureau (R-131)
     assert _plan_url(old) in page
 
 

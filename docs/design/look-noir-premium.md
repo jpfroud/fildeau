@@ -122,7 +122,7 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Tuile de chiffre clé | `.summary .tile` (`.count`, `.label`) | accueil du bureau ; l'icône suit le lien de la tuile |
 | Tuile d'accès | `.quick-tiles a.quick-tile.i-*` | raccourcis (icône cyan et libellé) |
 | Ligne de liste | `.rows > li`, `.row-link.i-*` | lignes à chevron, au style de la rubrique Employés |
-| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--live`, `--off` | point de couleur et libellé ; la teinte d'un statut vient des filtres `status_class` (bureau) et `field_status_class` (terrain, facturation vue comme « Terminée ») de `{% load intervention_ui %}` (D-087) |
+| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--live`, `--off`, `--due` ; `--check` | point de couleur et libellé ; la teinte d'un statut vient des filtres `status_class` (bureau) et `field_status_class` (terrain, facturation vue comme « Terminée ») de `{% load intervention_ui %}` (D-087). Rang 21 (décision 19 précisée) : « Facturée » en vert avec une coche à la place du point (`--ok --check`) ; « À facturer » en vert-jaune, celui de la tuile « À facturer » (`--due`), lu par `billing_status_label` et `billing_status_class` dans « Demandes créées » d'un entretien ; le terrain ne voit ni l'une ni l'autre |
 | Badge | `.badge.urgent` | « Urgent » rouge (l'état est toujours une pastille `.status`) |
 | Boutons | `.button` (principal), `.secondary`, `.call` (vert), `.danger`, `.cta` (pilule pleine largeur) | une seule action principale par écran |
 | Champs | `input`, `select`, `textarea` | fond profond, bordure cyan, 48 px |

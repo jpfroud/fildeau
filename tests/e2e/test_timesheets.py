@@ -71,6 +71,8 @@ OFFICE_ONLY = (
     "Durée comptée",
     "Heures facturables",
     "Dépassement",
+    "Durée à facturer",
+    "de plus que prévu",
     "À facturer",
     "CHF",
     "Heures jusqu'à maintenant",
@@ -549,7 +551,8 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     number = _new_request(boss, _token())
     _plan(boss, number, slot="Matin", check=[TECHNICIAN], day=today.isoformat())
     boss.goto(f"{BASE_URL}/interventions/{number}/")
-    boss.get_by_role("link", name="Corriger les heures et la durée comptée", exact=True).click()
+    # Aucune heure encore : la carte vide dit « Ajouter » (décision 29).
+    boss.get_by_role("link", name="Ajouter des heures", exact=True).click()
     expect(boss.get_by_role("heading", name="Corriger les heures", exact=True)).to_be_visible()
     boss.get_by_role("textbox", name=_label("Durée comptée")).fill("0:30")
     boss.get_by_role("button", name="Enregistrer la durée comptée").click()
@@ -563,6 +566,8 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     boss.goto(f"{BASE_URL}/interventions/{number}/")
     billable = boss.locator("dl.ts-billable")
     expect(billable.locator("div", has_text="Durée comptée")).to_contain_text("30 min")
-    expect(billable.locator("div", has_text="Heures facturables")).to_contain_text("30 min")
-    expect(billable.locator("div", has_text="Dépassement")).to_contain_text("15 min")
+    # Mots de la relecture du bureau (G17, D-443).
+    to_bill = billable.locator("div", has_text="Durée à facturer")
+    expect(to_bill).to_contain_text("30 min")
+    expect(to_bill).to_contain_text("15 min de plus que prévu")
     _screen(boss)

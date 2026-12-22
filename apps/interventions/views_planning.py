@@ -32,7 +32,7 @@ from . import (
 )
 from .access import interventions_visible_to
 from .forms_field import StartForm
-from .forms_planning import AbsenceForm, PlanForm
+from .forms_planning import AbsenceForm, AppointmentFields, PlanForm
 from .models import Absence, Assignment, Status
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
 
@@ -214,7 +214,7 @@ def to_plan(request):
     interventions = with_workers(
         interventions_visible_to(request.user)
         .filter(status=Status.A_PLANIFIER)
-        .select_related("location__building")
+        .select_related("requester", "location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
@@ -250,6 +250,22 @@ def _report(request, intervention, result) -> None:
         messages.warning(request, conflict.message())
     for alert in result.absences:
         messages.warning(request, alert)
+
+
+@office
+@require_GET
+def workers_day(request):
+    """Intervenants avec la journée de chacun pour le premier jour choisi (spéc. 023, US2) :
+    le fragment que « Nouvelle intervention » et « Planifier » rechargent quand ce jour change.
+    Depuis « Planifier » (``intervention``), ses intervenants déjà affectés restent dans la liste,
+    même désactivés (revue technique R4). N'écrit jamais rien."""
+    intervention, assigned = None, ()
+    if number := request.GET.get("intervention"):
+        intervention = visible_intervention(request, number)
+        assigned = list(intervention.assignments.values_list("worker", flat=True))
+    form = AppointmentFields(request.GET, assigned=assigned)
+    context = {"form": form, "intervention": intervention}
+    return render(request, "interventions/planning/_workers.html", context)
 
 
 @office

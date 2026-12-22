@@ -474,7 +474,8 @@ def test_the_office_reads_the_reason_and_opens_the_photo(office, planned, techni
 def test_the_technician_reads_the_reason_and_the_photo(field, planned, technicien):
     photo = _with_photo(planned, technicien)
     page = field.get(reverse("field:detail", args=[planned.number])).content.decode()
-    assert "Motif : Pièce manquante : Vanne 3/4" in page
+    # En tête, avec la date du passage (recette R12-1).
+    assert re.search(r"À poursuivre depuis le \d\d\.\d\d : pièce manquante, Vanne 3/4\.", page)
     assert f'href="{reverse("attachments:photo_open", args=[photo.pk])}">Voir la photo' in page
 
 

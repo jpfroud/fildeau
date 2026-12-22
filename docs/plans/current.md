@@ -891,7 +891,8 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   « Intervenant » à la place de la référence de facture (gardée dans les fichiers, D-053), la date dit
   « Rendez-vous » ou « Réception », un seul « Exporter » replié. « Créer l'intervention » d'un bon
   (D-594) : le PDF à droite des champs dès 1280 px (le seul fichier du bon accepte d'être montré par
-  Fildeau : « frame-ancestors 'self' »), « Objet » prérempli par l'objet de l'e-mail.
+  Fildeau : « frame-ancestors 'self' »), « Objet » prérempli par l'objet de l'e-mail. « À
+  reprogrammer » au bureau : une colonne « Travail ».
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

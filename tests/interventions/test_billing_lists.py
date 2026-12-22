@@ -11,6 +11,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.interventions import views_billing
 from apps.interventions.models import Status, TimeEntry
@@ -178,6 +179,10 @@ def test_to_reschedule_shows_reason_appointment_workers_and_action(
     assert "Lou Lavabo" in page and "Tom Terrain" in page
     assert reverse("interventions:plan", args=[urgent.number]) in page
     assert "Reprogrammer" in page
+    # Le travail à faire, au bureau aussi (liste t1 n° 8).
+    headers = re.findall(r'<th scope="col">([^<]+)</th>', page)
+    assert headers == ["Numéro", "Travail", "Lieu", "Motif", "Dernier rendez-vous"]
+    assert f'<td class="row-work"><span class="clamp-2">{escape(late.title)}</span></td>' in page
 
 
 def test_to_reschedule_empty(office):

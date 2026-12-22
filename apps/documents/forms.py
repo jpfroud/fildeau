@@ -95,6 +95,11 @@ class DocumentForm(forms.Form):
             choices += [choice for choice in rubric_choices() if choice[0] not in self.places]
         self.fields["rattachement"].choices = choices
         self.fields["rattachement"].initial = self.initial.get("rattachement", choices[0][0])
+        # Un seul rattachement possible (A-F24) : une phrase le dit au lieu d'un rond déjà coché ;
+        # la valeur part en champ caché et reste contrôlée comme un choix.
+        self.single_place = choices[0][1] if len(choices) == 1 else ""
+        if self.single_place:
+            self.fields["rattachement"].widget = forms.HiddenInput()
         if not rubric:
             del self.fields["numero"]
         if self.places:

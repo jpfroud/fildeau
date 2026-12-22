@@ -2,8 +2,10 @@
 {% block title %}{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <p>{% if rule %}<a href="{% url 'maintenance:detail' rule.pk %}">← {{ rule.subject }}</a>{% else %}<a href="{% url 'maintenance:list' %}">← Entretiens</a>{% endif %}</p>
-  <h1 class="page-title i-refresh">{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}</h1>
+  <div class="page-head">
+    {% if rule %}<a class="back" href="{% url 'maintenance:detail' rule.pk %}"><span class="visually-hidden">Retour à l'entretien {{ rule.subject }}</span></a>{% else %}<a class="back" href="{% url 'maintenance:list' %}"><span class="visually-hidden">Retour aux entretiens</span></a>{% endif %}
+    <h1 class="page-title i-refresh">{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}</h1>
+  </div>
   {% if location is None %}
     {# D'abord le lieu, un lieu connu du répertoire (FR-001, T014) : la même recherche que les propositions de la saisie d'une demande ; aucun immeuble ni lieu créé ici. #}
     <section class="card place-step" aria-labelledby="choix-lieu">
@@ -93,7 +95,7 @@
       </div>
 
       <div class="actions">
-        <button type="submit">{% if rule %}Enregistrer les changements{% else %}Enregistrer l'entretien{% endif %}</button>
+        <button type="submit" class="cta i-check">{% if rule %}Enregistrer les changements{% else %}Enregistrer l'entretien{% endif %}</button>
         <a class="button secondary" href="{% if rule %}{% url 'maintenance:detail' rule.pk %}{% else %}{% url 'maintenance:list' %}{% endif %}">Annuler</a>
       </div>
     </form>

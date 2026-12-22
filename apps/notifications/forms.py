@@ -57,6 +57,8 @@ class WorkerField(forms.ModelChoiceField):
 class DispatchForm(forms.Form):
     """Envoi d'une urgence (FR-015 à FR-017) : à un intervenant, ou proposée à l'équipe."""
 
+    optional_fields = ("message",)
+
     mode = forms.ChoiceField(
         label="Envoyer à",
         choices=list(MODE_LABELS.items()),
@@ -84,7 +86,7 @@ class DispatchForm(forms.Form):
         initial=DEFAULT_DURATION,
     )
     message = forms.CharField(
-        label="Message (facultatif)",
+        label="Message",
         required=False,
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 3, "maxlength": MAX_MESSAGE}),
@@ -153,11 +155,13 @@ class DispatchForm(forms.Form):
 class AnswerForm(forms.Form):
     """Réponse de l'intervenant désigné (FR-019) : une fois."""
 
+    optional_fields = ("reason",)
+
     answer = forms.ChoiceField(
         choices=[("ok", "J'ai pris connaissance"), ("non", "Je ne peux pas")]
     )
     reason = forms.CharField(
-        label="Pourquoi (facultatif)",
+        label="Pourquoi",
         required=False,
         max_length=MAX_MESSAGE,
         widget=forms.TextInput(attrs={"maxlength": MAX_MESSAGE}),

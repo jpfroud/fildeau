@@ -34,7 +34,7 @@ def month_card(person, now: datetime) -> MonthHours | None:
     sheet = days.read([person], first, last, now=now)
     month = pages.MonthView(first, rules.totals(sheet.span(person.pk, first, last)))
     return MonthHours(
-        title=f"Heures – {month.title}",
+        title=f"Heures – {month.title.lower()}",
         worked=month.worked,
         extra=month.extra,
         url=reverse("timesheets:person", args=[person.pk]),

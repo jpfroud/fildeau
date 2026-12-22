@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Ajouter un document{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
+    <h1 class="i-helmet">Ajouter un document</h1>
+  </div>
+  {# Document de l'équipe d'une étape (lot L5, rang 17, D-488) : rangé dans « Documents », montré à l'équipe ; le bureau peut le cacher. #}
+  <form method="post" class="stack ws-form" enctype="multipart/form-data" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>Le document n'est pas enregistré : corrigez les éléments signalés.</p></div>{% endif %}
+    <div class="field{% if form.step.errors %} has-error{% endif %}">{{ form.step.as_field_group }}</div>
+    <div class="field{% if form.file.errors %} has-error{% endif %}">{{ form.file.as_field_group }}</div>
+    <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+    <p class="hint">Un PDF ou une image JPEG, PNG ou WebP de 20&nbsp;Mo au plus. Toute l'équipe du chantier le voit dans « Documents ».</p>
+    <p class="sending" data-sending>Envoi en cours…</p>
+    <p class="send-error" data-send-error role="alert" hidden></p>
+    <div class="actions"><button type="submit" class="cta i-send">Envoyer le document</button></div>
+  </form>
+{% endblock %}

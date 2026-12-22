@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {# Un numéro (« 2026-0145 ») n'est pas un téléphone : les vrais sont des liens « tel: » (D-378). #}
+  <meta name="format-detection" content="telephone=no">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
   {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
@@ -27,6 +29,8 @@
   {% endif %}
 </head>
 <body>
+  {# Téléphone (D-351) : Safari d'iOS 26 peint la zone de l'heure et de la batterie de la couleur d'un élément fixe collé en haut ; sans lui, la page défilée y reste visible. #}
+  <div class="status-cover" aria-hidden="true"></div>
   <a class="skip" href="#contenu">Aller au contenu</a>
   {# Look « Noir Premium » (docs/design/look-noir-premium.md) : au bureau, menu latéral et barre du haut ; au téléphone, en-tête, menu en tiroir et onglets en bas. #}
   {# Classe sur ce conteneur, pas sur body : hx-boost ne remplace que le contenu de body (par exemple par la connexion, session expirée). #}

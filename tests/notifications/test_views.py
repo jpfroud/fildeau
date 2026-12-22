@@ -171,6 +171,7 @@ def test_opening_goes_to_the_page_or_shows_the_text_alone(
 def test_devices_page_without_server_keys_says_so(login_client, technicien):
     page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
     assert "ne sont pas encore en service" in page
+    assert "Recevez sur cet appareil" not in page  # T-A32 (D-394) : rien n'est promis
     assert 'data-key=""' in page
     assert "Aucun appareil" in page
 
@@ -180,6 +181,7 @@ def test_devices_page_lists_ones_own_devices(login_client, technicien, technicie
     _device(technicien_b, 2)
     page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
     assert f'data-key="{push_keys}"' in page
+    assert "Recevez sur cet appareil" in page
     assert page.count('class="card ntf-device"') == 1
     assert "Activer sur cet appareil" in page
 

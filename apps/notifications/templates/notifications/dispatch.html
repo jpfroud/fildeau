@@ -1,14 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Envoyer en urgence · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Envoyer en urgence · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Envoi d'une urgence (spec 004, US1 et US2, FR-014 à FR-017) : à un intervenant choisi, planifiée aujourd'hui avec l'heure et la durée ; ou proposée à l'équipe, le premier qui la prend l'a. Le mode en contrôle segmenté, l'intervenant dans des rangées de la liste « Employés » (s1-16, D-204). #}
-  <p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>
   {# Titre court, comme « Corriger les heures » : il tient dans la barre du haut dès 1024 px ; le numéro est dans le lien de retour et l'onglet. #}
-  <h1>Envoyer en urgence</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>
+    <h1 class="i-wrench">Envoyer en urgence</h1>
+  </div>
   <p class="detail-title">{{ intervention.title }}</p>
   <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
   {% if replaces %}
-    <p class="notice">Cette demande a déjà une urgence en cours ({{ replaces.get_state_display|lower }})&nbsp;: ce nouvel envoi la remplace.</p>
+    <p class="notice">Cette intervention a déjà une urgence en cours ({{ replaces.get_state_display|lower }})&nbsp;: ce nouvel envoi la remplace.</p>
   {% endif %}
   <form method="post" class="request-form urg-form" novalidate>
     {% csrf_token %}
@@ -56,6 +58,6 @@
       <div class="field{% if form.message.errors %} has-error{% endif %}">{{ form.message.as_field_group }}</div>
     </div>
     <p class="hint">Sans réponse après le délai réglé par la Direction, tout le bureau est alerté.</p>
-    <div class="actions"><button type="submit" class="urg-send">Envoyer l'urgence</button></div>
+    <div class="actions"><button type="submit" class="cta i-send urg-send">Envoyer l'urgence</button></div>
   </form>
 {% endblock %}

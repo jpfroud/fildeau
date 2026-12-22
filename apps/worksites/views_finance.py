@@ -148,6 +148,13 @@ def _deposit_refused(request, worksite) -> bool:
     return False
 
 
+def _deposit_page(request, worksite, form):
+    """Le formulaire de l'acompte, avec devis, déjà versé et reste au-dessus (C-G17)."""
+    return _page(
+        request, DEPOSIT_FORM, worksite, form, balance_text=finance.deposit_context(worksite)
+    )
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def deposit_add(request, number):
@@ -158,10 +165,10 @@ def deposit_add(request, number):
         return _to_card(request, worksite)
     today = timezone.localdate()
     if request.method != "POST":
-        return _page(request, DEPOSIT_FORM, worksite, DepositForm(today=today))
+        return _deposit_page(request, worksite, DepositForm(today=today))
     form = DepositForm(request.POST, today=today)
     if not form.is_valid():
-        return _page(request, DEPOSIT_FORM, worksite, form)
+        return _deposit_page(request, worksite, form)
     data = form.cleaned_data
     try:
         finance.add_deposit(
@@ -173,7 +180,7 @@ def deposit_add(request, number):
         )
     except ValidationError as error:
         form.add_error(None, error)
-        return _page(request, DEPOSIT_FORM, worksite, form)
+        return _deposit_page(request, worksite, form)
     messages.success(request, f"Acompte de {finance.chf(data['amount'])} enregistré.")
     return _to_card(request, worksite)
 

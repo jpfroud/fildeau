@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block title %}{% if step %}Modifier l'étape{% else %}Nouvelle étape{% endif %}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }} · {{ name }}</a></p>
-  <h1>{% if step %}Modifier l'étape « {{ step.label }} »{% else %}Nouvelle étape{% endif %}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
+    <h1 class="i-helmet">{% if step %}Modifier l'étape « {{ step.label }} »{% else %}Nouvelle étape{% endif %}</h1>
+  </div>
   {# Étape datée avec son équipe (FR-005) : l'équipe par défaut du chantier est proposée à l'ajout. #}
   <form method="post" class="request-form ws-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>L'étape n'est pas enregistrée : corrigez les éléments signalés.</p></div>{% endif %}
     <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+    {% if form.suggestions %}<datalist id="ws-usual-steps">{% for name in form.suggestions %}<option value="{{ name }}"></option>{% endfor %}</datalist>{% endif %}
     <div class="field-row">
       <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
       <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
@@ -21,7 +24,7 @@
     <p class="hint">Seulement avec « Heures précises ».</p>
     <div class="field{% if form.team.errors %} has-error{% endif %}">{{ form.team.as_field_group }}</div>
     <div class="actions">
-      <button type="submit">{% if step %}Enregistrer l'étape{% else %}Ajouter l'étape{% endif %}</button>
+      <button type="submit" class="cta {% if step %}i-check{% else %}i-plus{% endif %}">{% if step %}Enregistrer l'étape{% else %}Ajouter l'étape{% endif %}</button>
       <a class="button secondary" href="{% url 'worksites:detail' number %}">Annuler</a>
     </div>
   </form>

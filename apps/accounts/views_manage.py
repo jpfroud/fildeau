@@ -178,5 +178,5 @@ def account_close_sessions(request, pk):
     record(
         "account.sessions_closed", actor=request.user, object_type="account", object_id=account.pk
     )
-    messages.success(request, "Toutes les sessions de ce compte sont fermées.")
+    messages.success(request, "Le compte est déconnecté de tous ses appareils.")
     return redirect("accounts:detail", pk=account.pk)

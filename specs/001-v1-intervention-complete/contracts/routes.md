@@ -36,7 +36,8 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/pieces-jointes/<id>/visibilite/` | POST | office | Case « visible par le technicien », journalisée (D-020) |
 | `/pieces-jointes/<id>/retirer/` | GET, POST | office | Confirmation, puis retrait journalisé (FR-028) |
 | `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles et personnes |
-| `/repertoire/demandeurs/<id>/` | GET, POST | office | Fiche et correction d'un demandeur |
+| `/repertoire/demandeurs/<id>/` | GET | office | Fiche d'un client ou d'une régie en cartes : coordonnées, interventions, chantiers, immeubles gérés (lot L5, D-490, C-G7) |
+| `/repertoire/demandeurs/<id>/modifier/` | GET, POST | office | Correction d'un client ou d'une régie, journalisée élément par élément (lot L5, C-G7) |
 | `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements et parties communes, historique (FR-029) |
 | `/repertoire/immeubles/<id>/modifier/` | GET, POST | office | Correction de l'adresse ou de la régie ; adresse déjà connue refusée |
 | `/repertoire/lieux/<id>/` | GET | office | Fiche d'un logement ou d'une partie commune, occupants successifs, historique (FR-029, CA-9) |
@@ -99,7 +100,7 @@ Toutes les nouvelles routes sont `office` (Bureau et Direction) : un technicien 
 | `/` | GET | authenticated | Comme en L3 ; les compteurs « À reprogrammer » et « À facturer » du bureau mènent à leurs listes (D-049) |
 | `/a-facturer/` | GET | office | Interventions « Terminée » : urgentes d'abord, puis les plus anciennes ; date, demandeur, destinataire de la facture, lieu, total des heures ; pages de 50 (US5-1, FR-042, CA-7, D-049) |
 | `/a-reprogrammer/` | GET | office | Interventions « À poursuivre » : urgentes d'abord, puis les plus anciennes ; motif, dernier rendez-vous, intervenants, lien « Reprogrammer » ; pages de 50 (US5-5, D-049) |
-| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
+| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; filtres cachés exacts `immeuble` et `lieu` (identifiants), posés par « Voir toutes » de la fiche d'un immeuble ou d'un lieu et écrits au-dessus de la liste avec « Retirer ce filtre » ; inconnu ⇒ message, aucune liste (lot L5, I-4, D-491) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
 | `/interventions/<numéro>/statut/` | GET, POST | office | « Statut et facturation » : seulement les transitions permises par le statut actuel (D-044 à D-046) : facturer avec la référence bexio, corriger ou effacer la référence, « Non facturable » avec un motif, revenir à « Terminée », terminer, rouvrir, annuler avec un motif, réactiver |
 | `/interventions/<numéro>/heures/` | GET, POST | office | Heures actives de l'intervention, par intervenant ; ajout pour un intervenant affecté ou qui a déjà des heures (D-047) |
 | `/interventions/<numéro>/heures/<id>/corriger/` | GET, POST | office | Corriger une ligne : marquée retirée et remplacée, une entrée de journal avant et après |

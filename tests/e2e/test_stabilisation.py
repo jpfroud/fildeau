@@ -235,7 +235,7 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
     expect(phone.get_by_text("Choisissez pourquoi l'accès est impossible.")).to_be_visible()
     phone.get_by_label("Clé non disponible", exact=True).check()
-    phone.get_by_label(_label("Photo (facultative)")).set_input_files(door)
+    phone.get_by_label(_label("Photo (facultatif)")).set_input_files(door)
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
     _message(phone, "Rapport envoyé au bureau.")
     expect(phone.get_by_text("Motif : Accès impossible (clé non disponible)")).to_be_visible()

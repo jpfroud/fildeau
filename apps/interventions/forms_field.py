@@ -99,7 +99,10 @@ class HoursForm(forms.Form):
     outside_hours = forms.BooleanField(
         label="En dehors des heures de travail",
         required=False,
-        help_text="Avec une durée seule, par exemple une urgence de nuit, au jour de son début.",
+        help_text=(
+            "Si vous notez seulement une durée (par exemple une urgence de nuit), choisissez le "
+            "jour où le travail a commencé."
+        ),
     )
 
     def clean_duration(self) -> int | None:
@@ -163,7 +166,7 @@ class TimeEntryForm(FieldForm, HoursForm):
     workers = WorkerField(
         label="Pour",
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
         error_messages={"required": "Choisissez au moins un intervenant."},
     )
     from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
@@ -228,8 +231,16 @@ def parse_quantity(text, *, allow_zero: bool = False) -> Decimal:
 
 
 class MaterialFields(forms.Form):
-    """Une ligne de matériel, jamais de prix (FR-038, D-037) ; commune au terrain et au bureau."""
+    """Une ligne de matériel, jamais de prix (FR-038, D-037) ; commune au terrain et au bureau.
 
+    Le nom de la pièce d'abord, puis la quantité et l'unité (T-A28, D-369) : on pense d'abord à
+    la pièce."""
+
+    label = forms.CharField(
+        label="Article",
+        max_length=200,
+        widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
+    )
     quantity = forms.CharField(
         label="Quantité",
         max_length=12,
@@ -240,11 +251,6 @@ class MaterialFields(forms.Form):
         max_length=20,
         initial=UNITS[0],
         widget=forms.TextInput(attrs={"list": "unites", "autocomplete": "off"}),
-    )
-    label = forms.CharField(
-        label="Libellé",
-        max_length=200,
-        widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
     )
 
     def clean_quantity(self) -> Decimal:
@@ -276,7 +282,9 @@ class PhotoForm(FieldForm):
         choices=list(attachments.LABELS.items()),
         required=False,
         initial="",
-        widget=forms.RadioSelect,
+        # Une rangée de quatre boutons de 44 px au moins (T-A3, D-369) : avec un gant, on ne
+        # touche plus le choix voisin.
+        widget=forms.RadioSelect(attrs={"class": "choice-row"}),
     )
 
     def clean(self):
@@ -333,7 +341,7 @@ class ReportForm(FieldForm):
         widget=forms.Textarea(attrs={"rows": 10}),
         help_text=(
             "Commun aux intervenants de cette intervention. "
-            "Pour dicter, touchez le micro du clavier du téléphone."
+            "Pour dicter, touchez le micro du clavier."
         ),
     )
     base = forms.CharField(
@@ -361,8 +369,10 @@ class VisitForm(FieldForm):
     (``reduce``, D-065).
     """
 
+    optional_fields = ("photo", "remark")
+
     outcome = forms.ChoiceField(
-        label="Issue",
+        label="Résultat",
         choices=VisitOutcome.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
@@ -390,7 +400,7 @@ class VisitForm(FieldForm):
         ),
     )
     photo = forms.FileField(
-        label="Photo (facultative)",
+        label="Photo",
         required=False,
         widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
         help_text="Par exemple la pièce à commander, ou l'accès fermé.",
@@ -408,7 +418,7 @@ class VisitForm(FieldForm):
         widget=forms.TextInput(attrs={"maxlength": MAX_SIGNER_NAME, "autocomplete": "off"}),
     )
     remark = forms.CharField(
-        label="Remarque (facultative)",
+        label="Remarque",
         required=False,
         strip=False,
         widget=forms.Textarea(attrs={"rows": 2, "maxlength": MAX_REMARK}),

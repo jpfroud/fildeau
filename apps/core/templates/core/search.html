@@ -8,7 +8,7 @@
   <form method="get" role="search" class="list-search search-field i-search" action="{% url 'search' %}">
     <label class="visually-hidden" for="recherche">Rechercher dans Fildeau</label>
     <input type="search" id="recherche" name="q" value="{{ text }}" maxlength="100" placeholder="Rechercher (intervention, chantier, document…)" aria-describedby="recherche-aide">
-    <p id="recherche-aide" class="hint">Numéro, adresse ou nom : les premières lettres des mots suffisent, sans accents ni majuscules.</p>
+    <p id="recherche-aide" class="hint">Numéro, adresse ou nom : tapez le début des mots ; les accents et les majuscules ne comptent pas.</p>
   </form>
   {% if short %}
     <p class="notice" role="status">Tapez au moins deux lettres ou chiffres.</p>

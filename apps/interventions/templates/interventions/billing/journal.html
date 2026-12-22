@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Journal · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Journal · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/billing/_back.html" %}
-  <h1>Journal de la demande {{ intervention.number }}</h1>
-  <p class="hint">Toutes les modifications de la demande et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
+  <div class="page-head">
+    {% include "interventions/billing/_back.html" %}
+    <h1 class="i-wrench">Journal de l'intervention {{ intervention.number }}</h1>
+  </div>
+  <p class="hint">Toutes les modifications de l'intervention et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
   {% if rows %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Journal, défilement horizontal">
       <table class="journal">
@@ -12,7 +14,7 @@
         </thead>
         <tbody>
           {% for row in rows %}
-            <tr><td>{{ row.at|date:"d.m.Y H:i" }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{{ row.old|linebreaksbr }}</td><td>{{ row.new|linebreaksbr }}</td></tr>
+            <tr><td>{{ row.at|date:"d.m.Y à H:i" }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{{ row.old|linebreaksbr }}</td><td>{{ row.new|linebreaksbr }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

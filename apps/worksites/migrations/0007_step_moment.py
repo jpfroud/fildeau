@@ -12,7 +12,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("worksites", "0003_step_announced_end"),
+        ("worksites", "0006_document_step"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

@@ -16,7 +16,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 
-from apps.core.working_hours import absences_tracked, company_hours
+from apps.core.working_hours import SHORT_DAYS, absences_tracked, company_hours
 
 from . import closures, planning, schedules, sites
 from .absences import in_force
@@ -25,7 +25,6 @@ from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_fo
 from .colors import Marker, markers
 from .models import IN_PLANNING, Assignment, Intervention
 
-SHORT_WEEKDAYS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
 # Repères montrés dans une case du mois ; au-delà, « +N » (FR-003).
 MAX_CHIPS = 4
 
@@ -215,7 +214,7 @@ class Month:
     # Faux tant que la Direction n'a pas choisi le canton (avis, lot F4).
     holidays_known: bool = True
     weekdays: list[tuple[str, str]] = field(
-        default_factory=lambda: list(zip(SHORT_WEEKDAYS, WEEKDAYS, strict=True))
+        default_factory=lambda: list(zip(SHORT_DAYS, WEEKDAYS, strict=True))
     )
 
     @property

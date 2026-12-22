@@ -9,8 +9,8 @@ haut (``ROUND_HALF_UP``) :
   part du devis au dixième (aucune pour un devis à 0) ; il manque une valeur : rien de calculé ;
 - budget consommé en pour cent entier ; dépassement en minutes.
 
-Les montants s'écrivent « CHF » suivi de ``floatformat:"2g"``, comme le devis du lot F5
-(« CHF 12 000,00 »), à l'écran comme dans le journal (revue technique, R3).
+Les montants s'écrivent « CHF 12'000.00 » (``chf``, D-391), à l'écran comme dans le journal
+(revue technique, R3).
 """
 
 from collections.abc import Iterable
@@ -22,12 +22,12 @@ from functools import cached_property
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
-from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.models import AuditEntry
+from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
 from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Photo, Worksite
@@ -42,11 +42,17 @@ UNIT = Decimal("1")
 MISSING_QUOTE = "le montant du devis"
 MISSING_HOURS = "les heures du chantier"
 MISSING_RATE = "le coût horaire moyen"
+# Réserve de « Tableaux » (décision 20 du plan du bureau, lot L5, C-B2) : sous le tableau
+# « Chantiers » et sous le graphique des statistiques, la même phrase.
+PROFIT_RESERVE = (
+    "Rentabilité : devis moins la main-d'œuvre, sans le matériel ni les travaux "
+    "supplémentaires ; seuls les chantiers terminés ou facturés ont un chiffre."
+)
 
 
 def chf(amount: Decimal) -> str:
-    """« CHF 12 000,00 » : même écriture que le devis à l'écran (``floatformat:"2g"``)."""
-    return f"CHF {floatformat(amount, '2g')}"
+    """« CHF 12'000.00 » : la même écriture partout (D-391, ``core.templatetags.texts``)."""
+    return chf_text(amount)
 
 
 def _cents(value: Decimal) -> Decimal:
@@ -183,7 +189,7 @@ class RecapWork:
 
 @dataclass(frozen=True)
 class DepositLine:
-    """Un acompte écrit comme à l'écran : « CHF 3 000,00 du 05.12.2026, réf. … »."""
+    """Un acompte écrit comme à l'écran : « CHF 3'000.00 du 05.12.2026, réf. … »."""
 
     pk: int
     amount: Decimal
@@ -207,7 +213,7 @@ DEPOSIT_GONE = "Cet acompte a déjà été retiré."
 
 
 def deposit_text(amount: Decimal, day: date, reference: str) -> str:
-    """« CHF 3 000,00 du 05.12.2026, réf. AC-1 » : au journal comme à l'écran (R3)."""
+    """« CHF 3'000.00 du 05.12.2026, réf. AC-1 » : au journal comme à l'écran (R3)."""
     text = f"{chf(amount)} du {day:%d.%m.%Y}"
     return f"{text}, réf. {reference}" if reference else text
 
@@ -237,6 +243,26 @@ def add_deposit(worksite: Worksite, *, actor, amount: Decimal, day: date, refere
         new_value=deposit_text(amount, day, reference),
     )
     return deposit
+
+
+def deposit_context(worksite) -> str:
+    """Au-dessus du montant d'un nouvel acompte (lot L5, C-G17), bureau seulement : « Devis
+    CHF 38'400.00 · déjà versé CHF 10'000.00 · reste CHF 28'400.00 ». Dépasser le devis reste
+    permis (D-332) : l'excédent est écrit à la place du reste."""
+    amounts = Deposit.objects.filter(worksite=worksite, removed_at__isnull=True).values_list(
+        "amount", flat=True
+    )
+    found = balance(worksite.quote_amount, amounts)
+
+    def whole(amount: Decimal) -> str:  # « CHF » jamais séparé de son nombre à la ligne
+        return chf(amount).replace(" ", "\xa0", 1)
+
+    paid = f"déjà versé {whole(found.deposits)}"
+    if found.quote is None:
+        return f"Devis à saisir · {paid}"
+    if found.excess:
+        return f"Devis {whole(found.quote)} · {paid} · {whole(found.excess)} de plus que le devis"
+    return f"Devis {whole(found.quote)} · {paid} · reste {whole(found.remaining)}"
 
 
 @transaction.atomic
@@ -453,7 +479,7 @@ RATE_JOURNAL = {"object_type": "labour_cost", "object_id": "1"}  # lu par « Co�
 
 
 def rate_text(rate: Decimal) -> str:
-    """« CHF 65,00 de l'heure », au journal comme à l'écran."""
+    """« CHF 65.00 de l'heure », au journal comme à l'écran."""
     return f"{chf(rate)} de l'heure"
 
 
@@ -536,6 +562,17 @@ class FinanceCard:
     rate: Decimal | None = None
     minutes: int | None = None
     rate_url: str = ""
+    # Décision 20 du plan du bureau (lot L5, C-B2) : tant que le chantier n'est pas terminé,
+    # « Rentabilité à ce jour » avec la réserve avant le montant, sans le pourcentage.
+    finished: bool = False
+    progress: int = 0
+
+    @property
+    def profit_reserve(self) -> str:
+        """Réserve écrite avant le montant de la rentabilité."""
+        if self.finished:
+            return "Chantier terminé. Sans le matériel."
+        return f"Chantier à {self.progress} %. Sans le matériel ni les heures à venir."
 
     @property
     def labour_hours(self) -> str:
@@ -557,7 +594,9 @@ class FinanceCard:
         return self.profit is not None and MISSING_RATE in self.profit.missing
 
 
-def card(worksite, *, works, hours, finished: bool, direction: bool) -> FinanceCard:
+def card(
+    worksite, *, works, hours, finished: bool, direction: bool, progress: int = 0
+) -> FinanceCard:
     """Carte d'un chantier pour le bureau. ``works`` : ses travaux déjà lus par la fiche (aucune
     requête de plus) ; ``hours`` : le relevé du lot F6 (``WorksiteHours`` ou ``None``).
     Requêtes : les acomptes, et le coût horaire pour la Direction seulement (TM-081)."""
@@ -598,5 +637,7 @@ def card(worksite, *, works, hours, finished: bool, direction: bool) -> FinanceC
         recap_url=reverse("worksites:recap", args=[number]) if finished else "",
         budget=budget,
         hours_missing=minutes is None,
+        finished=finished,
+        progress=progress,
         **extra,
     )

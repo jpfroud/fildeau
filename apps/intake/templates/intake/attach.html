@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% load intervention_ui %}
-{% block title %}Rattacher à une demande{% endblock %}
+{% block title %}Rattacher à une intervention{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'intake:detail' order.pk %}">← {{ order.title }}</a></p>
-  <h1 class="page-title i-file">Rattacher à une demande</h1>
-  <p class="hint">Le bon devient la pièce jointe « Bon de travail » de la demande choisie, non visible par le technicien. D'abord les demandes du même immeuble ou de la même régie, puis les plus récentes.</p>
+  <div class="page-head">
+    <a class="back" href="{% url 'intake:detail' order.pk %}"><span class="visually-hidden">Retour au bon {{ order.title }}</span></a>
+    <h1 class="page-title i-file">Rattacher à une intervention</h1>
+  </div>
+  <p class="hint">Le bon devient la pièce jointe « Bon de travail » de l'intervention choisie, non visible par le technicien. D'abord les interventions du même immeuble ou de la même régie, puis les plus récentes.</p>
   <div class="list-bar">
-    {% include "core/_list_search.html" with label="Rechercher une demande" placeholder="Numéro, adresse ou demandeur…" %}
+    {% include "core/_list_search.html" with label="Rechercher une intervention" placeholder="Numéro, adresse ou demandeur…" %}
   </div>
   <form method="post" class="intake-form" novalidate>
     {% csrf_token %}
@@ -16,13 +18,13 @@
     {% endif %}
     {% if candidates %}
       <fieldset class="choices intake-pick">
-        <legend>Demande</legend>
+        <legend>Intervention</legend>
         {% if form.demande.errors %}<div class="errors">{% for error in form.demande.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
         <div class="table-wrap">
           <table class="row-table">
             <thead>
               <tr>
-                <th scope="col">Demande</th>
+                <th scope="col">Intervention</th>
                 <th scope="col">Lieu</th>
                 <th scope="col">Demandeur</th>
                 <th scope="col">Statut</th>
@@ -43,12 +45,12 @@
       </fieldset>
       <div class="card">
         <div class="field{% if form.work_order_ref.errors %} has-error{% endif %}">{{ form.work_order_ref.as_field_group }}</div>
-        <div class="actions"><button type="submit">Rattacher le bon</button></div>
+        <div class="actions"><button type="submit" class="cta i-check">Rattacher le bon</button></div>
       </div>
     {% elif search %}
-      <p>Aucune demande ne correspond à « {{ search }} ».</p>
+      <p>Aucune intervention ne correspond à « {{ search }} ».</p>
     {% else %}
-      <p>Aucune demande pour le moment : <a href="{% url 'intake:create_request' order.pk %}">créez la demande</a> à partir du bon.</p>
+      <p>Aucune intervention pour le moment : <a href="{% url 'intake:create_request' order.pk %}">créez l'intervention</a> à partir du bon.</p>
     {% endif %}
   </form>
 {% endblock %}

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Étape sans photo{% endblock %}
 {% block content %}
-  <p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }} · {{ name }}</a></p>
-  <h1>Étape sans photo</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
+    <h1 class="i-helmet">Étape sans photo</h1>
+  </div>
   {# Rappel sans blocage (FR-012) : rien n'est changé tant que la personne n'a pas choisi. #}
   <p>L'étape « {{ step.label }} » n'a encore aucune photo. Une photo de l'étape finie aide le bureau et le client.</p>
   <div class="actions ws-reminder">

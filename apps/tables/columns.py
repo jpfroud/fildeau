@@ -17,8 +17,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.paginator import Page, Paginator
 from django.http import QueryDict
-from django.template.defaultfilters import floatformat
 
+from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
 KINDS = frozenset({"text", "link", "int", "money", "minutes", "date", "days"})
@@ -40,6 +40,11 @@ class Column:
     kind: str = "text"
     roles: str = "office"
     sortable: bool = True
+    # Lot L5 (décision 20 du plan du bureau) : un montant négatif s'écrit « Perte de CHF … » à
+    # l'écran (le fichier garde le nombre) ; ``note`` : réserve écrite sous le tableau quand la
+    # colonne est montrée.
+    losses: bool = False
+    note: str = ""
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -151,8 +156,15 @@ class Cell:
 
 
 def money_text(amount: Decimal) -> str:
-    """« CHF 48 763,20 » : même écriture que le devis et le suivi financier (lots F5 et F7)."""
-    return f"CHF {floatformat(amount, '2g')}"
+    """« CHF 48'763.20 » : même écriture que le devis et le suivi financier (D-391)."""
+    return chf_text(amount)
+
+
+def profit_text(amount: Decimal) -> str:
+    """« CHF 5'727.50 », ou « Perte de CHF 1'272.50 » (décision 20, comme la fiche)."""
+    if amount < 0:
+        return f"Perte de {money_text(-amount)}"
+    return money_text(amount)
 
 
 def minutes_text(minutes: int) -> str:
@@ -184,6 +196,8 @@ def cell(column: Column, value) -> Cell:
         return Cell(column.kind, ABSENT)
     if isinstance(value, Link):
         return Cell(column.kind, value.text or ABSENT, value.url)
+    if column.losses:
+        return Cell(column.kind, profit_text(value))
     return Cell(column.kind, TEXTS[column.kind](value))
 
 

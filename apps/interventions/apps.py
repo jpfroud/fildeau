@@ -13,9 +13,11 @@ class InterventionsConfig(AppConfig):
         from apps.core import search
         from apps.directory import history
 
-        from .history import place_history
+        from .history import place_history, requester_history
         from .search import InterventionSearch
 
         history.register(place_history)
+        # Ses interventions sur la fiche d'un demandeur (lot L5, D-490).
+        history.register_requester(requester_history)
         # Groupe « Interventions » de la recherche globale (lot F8, R6).
         search.register("interventions", InterventionSearch())

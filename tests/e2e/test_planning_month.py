@@ -111,22 +111,22 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     # matin à part (FR-016, retour de JP du 14.12.2026), et confirme les absences ; un second
     # passage retrouve les mêmes valeurs, d'où « Aucune modification. ».
     _login(page, "direction.demo")
-    section_tab(page, "Paramètres", "Horaires", "Horaires de l'entreprise")
+    section_tab(page, "Paramètres", "Horaires", "Paramètres")
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
         page.get_by_role("checkbox", name=day, exact=True).check()
     usual = page.get_by_role("group", name="Horaires habituels")
     for label, value in (
-        ("Matin, de", "07:30"),
-        ("Matin, à", "12:00"),
-        ("Après-midi, de", "13:00"),
-        ("Après-midi, à", "17:00"),
+        ("Début du matin", "07:30"),
+        ("Fin du matin", "12:00"),
+        ("Début de l'après-midi", "13:00"),
+        ("Fin de l'après-midi", "17:00"),
     ):
         usual.get_by_label(_label(label)).fill(value)
     saturday = page.locator("details").filter(has=page.locator("summary", has_text="Samedi"))
     if not saturday.evaluate("details => details.open"):
         saturday.locator("summary").click()
-    saturday.get_by_label(_label("Matin, de")).fill("08:00")
-    saturday.get_by_label(_label("Matin, à")).fill("12:00")
+    saturday.get_by_label(_label("Début du matin")).fill("08:00")
+    saturday.get_by_label(_label("Fin du matin")).fill("12:00")
     page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
     _checked(page)
     if screen == "telephone":
@@ -173,11 +173,18 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     _tab(page, "Semaine")
     expect(page.locator("table.planning")).to_contain_text(WORKER)
     _tab(page, "Absences")
-    page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}")).click()
+    # Encadré de confirmation (D-392) : « Annuler » le referme sans rien retirer, puis on confirme.
+    remove = page.locator("summary", has_text=f"l'absence d'{WORKER}")
+    confirm = page.get_by_role("button", name=re.compile(rf"^Retirer l'absence d'{WORKER}"))
+    remove.click()
+    expect(page.locator("details.remove[open] p")).to_contain_text(f"Retirer l'absence d'{WORKER}")
+    page.locator("details.remove[open]").get_by_role("link", name="Annuler").click()
+    expect(page.locator("details.remove[open]")).to_have_count(0)
+    expect(remove).to_be_focused()  # refermé par le script, sans recharger la page
+    remove.click()
+    confirm.click()
     expect(page.get_by_text("Absence retirée.")).to_be_visible()
-    expect(
-        page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}"))
-    ).to_have_count(0)
+    expect(remove).to_have_count(0)
 
     # « 4G lente » : le mois et le jour en moins de 2 secondes, avec 10 intervenants (SC-002).
     cdp = page.context.new_cdp_session(page)

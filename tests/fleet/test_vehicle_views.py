@@ -251,8 +251,8 @@ def test_an_unknown_vehicle_is_not_found(login_client, bureau):
 
 def test_the_direction_is_warned_when_the_deadline_check_is_late(login_client, direction, bureau):
     """research.md R8 : lundi 9 h, aucun contrôle réussi depuis plus de 26 heures ; la Direction
-    seule le voit, et plus du tout quand le contrôle est à jour."""
-    warning = "n'ont pas été contrôlées depuis plus de 26 heures"
+    seule le voit, et plus du tout quand le contrôle est à jour ; en mots simples (A-G19, D-394)."""
+    warning = "Les rappels des échéances ne partent peut-être plus"
     assert warning in _page(login_client(direction))
     assert warning not in _page(login_client(bureau))
     FleetSettings.objects.create(pk=1, deadlines_checked_at=timezone.now() - timedelta(hours=25))

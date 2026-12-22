@@ -96,6 +96,10 @@ def tracking_page(request):
         rows = [(intervention, tracking.row(intervention)) for intervention in page.object_list]
     params = request.GET.copy()
     params.pop("page", None)
+    # Lot L5 (I-4) : la même liste sans le filtre d'immeuble ou de lieu venu d'une fiche.
+    elsewhere = params.copy()
+    for name in ("immeuble", "lieu"):
+        elsewhere.pop(name, None)
     context = {
         "tracking": result,
         "listed": page is not None,
@@ -103,6 +107,7 @@ def tracking_page(request):
         "rows": rows,
         "columns": tracking.COLUMNS,
         "query": params.urlencode(),
+        "elsewhere": elsewhere.urlencode(),
     }
     return render(request, "interventions/billing/tracking.html", context)
 
@@ -143,12 +148,13 @@ def _report_status(request, intervention, transition, outcome) -> None:
     if transition.action == billing.CORRECT_REFERENCE:
         messages.success(
             request,
-            f"Demande {intervention.number} : référence « {intervention.invoice_ref} » "
+            f"Intervention {intervention.number} : référence « {intervention.invoice_ref} » "
             "enregistrée.",
         )
     else:
         messages.success(
-            request, f"Demande {intervention.number} : « {intervention.get_status_display()} »."
+            request,
+            f"Intervention {intervention.number} : « {intervention.get_status_display()} ».",
         )
     if outcome.duplicates:
         messages.warning(

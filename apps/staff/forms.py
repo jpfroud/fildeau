@@ -12,6 +12,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from apps.core.working_hours import company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
@@ -33,6 +34,12 @@ def _check_half(value: Decimal | None, name: str) -> None:
         raise ValidationError({name: "Saisissez des jours entiers ou des demi-journées (0,5)."})
 
 
+# B-G19 (D-394) : une phrase complète, la même sous le champ et dans l'erreur.
+PHONE_HELP = (
+    "Écrivez le numéro avec des chiffres et des espaces ; les signes + ( ) - . sont acceptés."
+)
+
+
 class EmployeeForm(forms.Form):
     """Fiche d'un employé et couleur de planning d'un intervenant (Direction, FR-005)."""
 
@@ -42,7 +49,7 @@ class EmployeeForm(forms.Form):
         max_length=30,
         required=False,
         widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
-        help_text="Chiffres, espaces et « + ( ) - . » seulement.",
+        help_text=PHONE_HELP,
     )
     start_date = forms.DateField(label="Entrée en fonction", required=False, widget=_date_input())
     activity_rate = forms.TypedChoiceField(
@@ -63,14 +70,14 @@ class EmployeeForm(forms.Form):
                 choices=choices,
                 required=False,
                 initial=color,
-                help_text="Toujours avec les initiales au planning. Une couleur déjà prise "
-                "reste possible : la page le signale.",
+                help_text="Au planning, la couleur s'affiche avec les initiales. Une couleur "
+                "déjà prise reste possible : la page vous le signale.",
             )
 
     def clean_work_phone(self):
         phone = " ".join(self.cleaned_data["work_phone"].split())
         if not PHONE.fullmatch(phone):
-            raise ValidationError("Chiffres, espaces et « + ( ) - . » seulement.")
+            raise ValidationError(PHONE_HELP)
         return phone
 
     def clean_job_title(self):
@@ -83,7 +90,7 @@ class PhotoForm(forms.Form):
     photo = forms.FileField(
         label="Photo",
         widget=forms.FileInput(attrs={"accept": PHOTO_TYPES}),
-        help_text="JPEG, PNG ou WebP, 20 Mo au plus. Réduite, sans lieu ni appareil.",
+        help_text="JPEG, PNG ou WebP, 20 Mo au plus.",
     )
     consent = forms.BooleanField(
         label="La personne a donné son accord pour cette photo",
@@ -100,6 +107,8 @@ class PhotoForm(forms.Form):
 class LeaveForm(forms.Form):
     """Demande de congé : celle de l'employé pour lui-même, ou la saisie de la Direction."""
 
+    optional_fields = ("note",)
+
     kind = forms.ChoiceField(
         label="Type",
         choices=list(KIND_LABELS.items()),
@@ -110,21 +119,24 @@ class LeaveForm(forms.Form):
     )
     start_date = forms.DateField(label="Premier jour", widget=_date_input())
     end_date = forms.DateField(
-        label="Dernier jour", required=False, widget=_date_input(), help_text="Vide : un seul jour."
+        label="Dernier jour",
+        required=False,
+        widget=_date_input(),
+        help_text="Laissez vide pour un seul jour.",
     )
     period = forms.ChoiceField(
         label="Moment",
         choices=ABSENCE_PERIODS,
         initial=ABSENCE_PERIODS[0][0],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Il vaut pour chaque jour.",
+        help_text="Le même moment pour chaque jour.",
     )
     note = forms.CharField(
         label="Remarque",
         max_length=200,
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
-        help_text="Facultative, 200 caractères au plus. Jamais de raison de santé.",
+        help_text="200 caractères au plus. Jamais de raison de santé.",
     )
 
     def __init__(self, *args, own: bool = True, **kwargs):
@@ -150,8 +162,9 @@ class LeaveForm(forms.Form):
 
 
 class RefuseForm(forms.Form):
+    optional_fields = ("note",)
     note = forms.CharField(
-        label="Motif (facultatif)",
+        label="Motif",
         max_length=200,
         required=False,
         help_text="Visible par l'employé, jamais écrit au journal.",
@@ -218,7 +231,10 @@ class HolidaySettingsForm(forms.Form):
 class ClosureForm(forms.Form):
     start_date = forms.DateField(label="Premier jour", widget=_date_input())
     end_date = forms.DateField(
-        label="Dernier jour", required=False, widget=_date_input(), help_text="Vide : un seul jour."
+        label="Dernier jour",
+        required=False,
+        widget=_date_input(),
+        help_text="Laissez vide pour un seul jour.",
     )
     label = forms.CharField(
         label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."
@@ -287,15 +303,30 @@ class WorkScheduleForm(forms.Form):
         return day
 
     def rows(self):
-        """Une ligne par jour : son nom, la case du matin et celle de l'après-midi."""
-        return [
-            (
-                DAY_NAMES[index].capitalize(),
-                self[f"{weekday}_morning"],
-                self[f"{weekday}_afternoon"],
+        """Une ligne par jour : son nom, puis le matin et l'après-midi, chacun avec sa case et
+        « fermé » quand l'entreprise n'a pas de plage ce jour-là (B-G11, D-394). La case d'une
+        demi-journée fermée garde sa valeur (champ caché) : elle compterait si l'entreprise
+        ouvrait ce jour-là."""
+        opened = {
+            day.weekday: (
+                bool(day.morning_start and day.morning_end),
+                bool(day.afternoon_start and day.afternoon_end),
             )
-            for index, weekday in enumerate(schedules.WEEKDAYS)
-        ]
+            for day in company_hours()
+        }
+        rows = []
+        for index, weekday in enumerate(schedules.WEEKDAYS):
+            morning_open, afternoon_open = opened.get(index, (True, True))
+            rows.append(
+                (
+                    DAY_NAMES[index].capitalize(),
+                    [
+                        (self[f"{weekday}_morning"], not morning_open),
+                        (self[f"{weekday}_afternoon"], not afternoon_open),
+                    ],
+                )
+            )
+        return rows
 
     def values(self) -> dict[str, bool]:
         return {name: self.cleaned_data[name] for name in schedules.FIELDS}

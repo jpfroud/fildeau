@@ -4,61 +4,64 @@
 {# Le répertoire a sa propre recherche : pas de recherche générale dans la barre du haut (D-140). #}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-clipboard">Répertoire</h1>
+  <h1 class="page-title i-clipboard">Bons régie / Demandes</h1>
   {# Onglet de la rubrique « Bons régie / Demandes » du menu (D-144). #}
   <div class="list-bar">{% section_tabs %}</div>
-  {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : icône ronde, nom en gras, détail, chevron. #}
+  {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : icône ronde, nom en gras, détail, chevron. Lot L5 (C-G18) : seuls les groupes trouvés, avec leur nombre ; les autres sur une ligne ; « Clients et régies » (décision 23). #}
   <form method="get" role="search" class="search list-search i-search">
-    <label class="visually-hidden" for="id_q">Rechercher un demandeur, une adresse, une personne ou une entreprise</label>
+    <label class="visually-hidden" for="id_q">Rechercher un client ou une régie, une adresse, une personne ou une entreprise</label>
     <div class="search-row">
-      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Demandeur, adresse, personne ou entreprise…" aria-describedby="hint-q">
+      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Client ou régie, adresse, personne ou entreprise…" aria-describedby="hint-q">
       <button type="submit">Rechercher</button>
     </div>
-    <p id="hint-q" class="hint">Les premières lettres des mots suffisent, sans accents ni majuscules.</p>
+    <p id="hint-q" class="hint">Tapez le début des mots ; les accents et les majuscules ne comptent pas.</p>
   </form>
 
-  {% if results %}
-    <h2>Demandeurs</h2>
+  {% if results.found %}
     {% if results.requesters %}
+      <h2>Clients et régies ({{ results.requesters_total }})</h2>
       <ul class="row-list">
         {% for requester in results.requesters %}
           <li><a class="row-card" href="{% url 'directory:requester' requester.pk %}"><span class="row-icon i-users" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ requester.name }}</span> <span class="hint">{{ requester.get_kind_display }}</span></span></a></li>
         {% endfor %}
       </ul>
       {% if results.requesters_total > results.requesters|length %}<p class="hint">Les {{ results.requesters|length }} premiers sur {{ results.requesters_total }} : précisez la recherche.</p>{% endif %}
-    {% else %}<p class="hint">Aucun demandeur trouvé.</p>{% endif %}
+    {% endif %}
 
-    <h2>Immeubles</h2>
     {% if results.buildings %}
+      <h2>Immeubles ({{ results.buildings_total }})</h2>
       <ul class="row-list">
         {% for building in results.buildings %}
           <li><a class="row-card" href="{% url 'directory:building' building.pk %}"><span class="row-icon i-building" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ building }}</span>{% if building.managing_agency %} <span class="hint">Régie : {{ building.managing_agency }}</span>{% endif %}</span></a></li>
         {% endfor %}
       </ul>
       {% if results.buildings_total > results.buildings|length %}<p class="hint">Les {{ results.buildings|length }} premiers sur {{ results.buildings_total }} : précisez la recherche.</p>{% endif %}
-    {% else %}<p class="hint">Aucun immeuble trouvé.</p>{% endif %}
+    {% endif %}
 
-    <h2>Personnes</h2>
     {% if results.persons %}
+      <h2>Personnes ({{ results.persons_total }})</h2>
       <ul class="row-list">
         {% for person in results.persons %}
           <li><a class="row-card" href="{% url 'directory:person' person.pk %}"><span class="row-icon i-user" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ person.name }}</span>{% for pk, place in results.places.items %}{% if pk == person.pk %} <span class="hint">{{ place }}</span>{% endif %}{% endfor %}</span></a></li>
         {% endfor %}
       </ul>
       {% if results.persons_total > results.persons|length %}<p class="hint">Les {{ results.persons|length }} premières sur {{ results.persons_total }} : précisez la recherche.</p>{% endif %}
-    {% else %}<p class="hint">Aucune personne trouvée.</p>{% endif %}
+    {% endif %}
 
-    {# Entreprises des sous-traitants (lot F11, FR-006) : début d'un mot du nom ou du métier. #}
-    <h2>Entreprises</h2>
+    {# Entreprises des sous-traitants (lot F11, FR-006) : début d'un mot du nom ou du métier. « Sous-traitantes » : jamais la nôtre (C-G12). #}
     {% if results.companies %}
+      <h2>Entreprises sous-traitantes ({{ results.companies_total }})</h2>
       <ul class="row-list">
         {% for company in results.companies %}
           <li><a class="row-card" href="{% url 'directory:company' company.pk %}"><span class="row-icon i-helmet" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ company.name }}</span>{% if company.trade %} <span class="hint">{{ company.trade }}</span>{% endif %}</span></a></li>
         {% endfor %}
       </ul>
       {% if results.companies_total > results.companies|length %}<p class="hint">Les {{ results.companies|length }} premières sur {{ results.companies_total }} : précisez la recherche.</p>{% endif %}
-    {% else %}<p class="hint">Aucune entreprise trouvée.</p>{% endif %}
-  {% elif query %}
+    {% endif %}
+    {% if results.empty %}<p class="hint dir-empty">Rien trouvé parmi : {{ results.empty }}.</p>{% endif %}
+  {% elif query and query|length < 2 %}
     <p>Tapez au moins deux lettres.</p>
+  {% elif results %}
+    <p>Aucun résultat pour « {{ query }} ». Essayez le début d'un autre mot du nom ou de l'adresse.</p>
   {% endif %}
 {% endblock %}

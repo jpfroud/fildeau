@@ -2,7 +2,11 @@
 {% block title %}Documents{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-folder">Documents</h1>
+  <div class="page-head">
+    {# Terrain : retour à l'accueil, comme ses autres pages ; le bureau y arrive par son menu. #}
+    {% if not user.is_office %}<a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>{% endif %}
+    <h1 class="page-title i-folder">Documents</h1>
+  </div>
   {# Rubrique « Documents » au style de la liste de référence (s1-16, D-281) : vues en onglets, recherche à loupe et « Ajouter un document » (bureau) en tête ; filtres en listes déroulantes ; une rangée par fichier (icône de sa nature, titre, rattachement, date et auteur, pastille de visibilité au bureau, chevron) ; pages « Précédent / Suivant ». Le terrain n'y trouve que ce qu'on lui montre (R3). #}
   <div class="list-bar doc-list-bar">
     <nav class="tabs doc-views" aria-label="Vue de la liste">

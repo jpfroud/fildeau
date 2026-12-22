@@ -1,0 +1,21 @@
+{% comment %}
+Un seul gabarit de champ (D-364) : libellé sans deux-points, « (facultatif) » invariable après le
+libellé d'un champ nommé dans optional_fields de son formulaire, puis le champ, son aide et ses erreurs
+dessous, dans l'ordre de l'écran. Choix groupés : l'aide sous le titre du groupe. Case à cocher à
+gauche de son texte. Fichier ou photo : la tuile de la maquette s1-09 (D-367), le champ natif
+étiré par-dessus, l'état choisi écrit par core/field.js ; le libellé ne contient que le nom du
+champ. Les identifiants de l'aide et des erreurs sont ceux que Django relie au champ
+(aria-describedby) ; tout est échappé comme dans le gabarit de Django, sauf l'aide (|safe, idem).
+{% endcomment %}{% load core_forms %}{% if field.use_fieldset %}<fieldset{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+{% if field.label %}<legend>{{ field.label }}{% if field.name in field.form.optional_fields %} <span class="optional">(facultatif)</span>{% endif %}</legend>{% endif %}
+{% if field.help_text %}<div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+{{ field }}
+{{ field.errors }}
+</fieldset>{% elif field.widget_type == "checkbox" %}<div class="check-line">{{ field }}{% if field.label %}<label{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}><span>{{ field.label }}</span></label>{% endif %}</div>
+{% if field.help_text %}<div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+{{ field.errors }}{% elif field.widget_type == "file" or field.widget_type == "multiplefile" %}{% with accept=field.field.widget.attrs.accept|default:"" many=field.field.widget.allow_multiple_selected %}{% with photos=accept|photo_accept %}<div class="file-tile {% if field.field.widget.attrs.capture %}i-camera{% elif photos %}i-image{% else %}i-plus-circle{% endif %}">{{ field }}<label class="file-tile-label"{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if field.name in field.form.optional_fields %} <span class="optional">(facultatif)</span>{% endif %}</label><span class="file-tile-status" aria-hidden="true" data-file-status="{% if photos %}photo{% else %}fichier{% endif %}">{% if photos %}Aucune photo choisie{% else %}Aucun fichier choisi{% endif %}</span></div>{% endwith %}{% endwith %}
+{% if field.help_text %}<div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+{{ field.errors }}{% else %}{% if field.label %}<label{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if field.name in field.form.optional_fields %} <span class="optional">(facultatif)</span>{% endif %}</label>{% endif %}
+{{ field }}
+{% if field.help_text %}<div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+{{ field.errors }}{% endif %}

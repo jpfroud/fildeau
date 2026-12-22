@@ -26,6 +26,7 @@ from apps.worksites import finance, hours
 from apps.worksites.models import ExtraWorkState
 from tests import factories
 from tests.tables import make
+from tests.worksites import make as worksite_make
 
 pytestmark = pytest.mark.django_db
 
@@ -99,17 +100,28 @@ def test_the_figures_are_those_of_the_financial_card(bureau, sites, name):
 
 
 def test_direction_reads_the_profitability(bureau, direction, sites):
+    """Décision 20 du plan du bureau (lot L5, D-411) : un chiffre pour un chantier terminé ou
+    facturé ; rien (« — ») tant qu'il ne l'est pas, son chiffre changerait à chaque journée."""
     make.hourly_rate(bureau)
     found = _rows(direction, sites)
-    assert found[sites.running.number]["profit"] == make.RUNNING_PROFIT
     assert found[sites.finished.number]["profit"] == make.FINISHED_PROFIT
-    assert found[sites.no_quote.number]["profit"] == Note(
-        "Il manque le montant du devis, les heures du chantier"
+    assert found[sites.billed.number]["profit"] == make.BILLED_PROFIT
+    for name in ("running", "late", "no_quote"):
+        assert found[getattr(sites, name).number]["profit"] is None, name
+
+
+def test_a_finished_site_says_what_is_missing(bureau, direction, sites):
+    site = worksite_make.worksite(bureau, name="Garage Fini", quote_amount=None)
+    make.dated_step(
+        site, bureau, start=sites.today - timedelta(9), end=sites.today - timedelta(8), done=True
+    )
+    assert _rows(direction, sites)[site.number]["profit"] == Note(
+        "Il manque le montant du devis, les heures du chantier, le coût horaire moyen"
     )
 
 
 def test_without_hourly_rate_the_profitability_says_what_is_missing(direction, sites):
-    assert _rows(direction, sites)[sites.running.number]["profit"] == Note(
+    assert _rows(direction, sites)[sites.finished.number]["profit"] == Note(
         "Il manque le coût horaire moyen"
     )
 

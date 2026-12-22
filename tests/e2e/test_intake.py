@@ -22,6 +22,8 @@ DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
 NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
 DETAIL = re.compile(r"/bons/\d+/$")
+# Onglet « Bons reçus » ouvert, avec son nombre s'il y en a un (spec 009, D-175).
+INBOX_TAB = re.compile(r"^Bons reçus( \(\d+\))?$")
 
 pytestmark = pytest.mark.e2e
 
@@ -62,7 +64,8 @@ def _accessible(page: Page) -> None:
 def _inbox(page: Page) -> None:
     """« Bons régie / Demandes » du menu : la liste des bons reçus (spec 009, D-144)."""
     menu(page).get_by_role("link", name="Bons régie / Demandes").click()
-    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Bons régie / Demandes", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text(INBOX_TAB)
 
 
 def _deposit(page: Page, name: str, mime: str, content: bytes) -> None:
@@ -100,8 +103,8 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
-    page.get_by_role("link", name="Créer la demande").click()
-    expect(page.get_by_role("heading", name="Créer la demande")).to_be_visible()
+    page.get_by_role("link", name="Créer l'intervention").click()
+    expect(page.get_by_role("heading", name="Créer l'intervention")).to_be_visible()
     expect(page.locator("#id_street")).to_have_value(street)
     expect(page.locator("#id_number")).to_have_value("7")
     expect(page.locator("#id_postal_code")).to_have_value("1000")
@@ -115,12 +118,12 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     page.locator("#id_contact_name").fill(f"Camille {token}")
     page.locator("#id_contact_phone").fill("000 111 11 11")
     page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier (bon reçu).")
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
 
     expect(page).to_have_url(NUMBER)
     number = NUMBER.search(page.url).group(1)
     expect(
-        page.get_by_text(f"Demande {number} enregistrée, avec le bon en pièce jointe.")
+        page.get_by_text(f"Intervention {number} enregistrée, avec le bon en pièce jointe.")
     ).to_be_visible()
     assert time.monotonic() - started < 60  # SC-001 : moins d'une minute
     expect(page.get_by_text(f"bon-{token}.pdf").first).to_be_visible()
@@ -130,7 +133,7 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     expect(page.locator("main table").get_by_text(f"bon-{token}.pdf")).to_have_count(0)
     page.get_by_role("link", name=re.compile(r"^Traités")).click()
     row = page.get_by_role("row").filter(has_text=f"bon-{token}.pdf")
-    expect(row.get_by_role("link", name=f"Demande {number}")).to_be_visible()
+    expect(row.get_by_role("link", name=f"Intervention {number}")).to_be_visible()
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
@@ -150,7 +153,7 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     page.get_by_role("link", name="Classer sans suite").click()
     page.get_by_label(re.compile("^Motif")).fill("Essai du passage au téléphone")
     page.get_by_role("button", name="Classer sans suite").click()
-    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text(INBOX_TAB)
     expect(page.get_by_text(f"« photo-{token}.jpg » classé sans suite.")).to_be_visible()
     expect(page.locator("main table").get_by_text(f"photo-{token}.jpg")).to_have_count(0)
     assert _no_horizontal_scroll(page)

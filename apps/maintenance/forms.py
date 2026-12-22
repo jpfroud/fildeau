@@ -45,6 +45,7 @@ class WorkerField(forms.ModelMultipleChoiceField):
 
 
 class RuleForm(forms.Form):
+    optional_fields = ("ends_on", "usual_workers")
     location = forms.ModelChoiceField(
         queryset=Location.objects.select_related("building"),
         widget=forms.HiddenInput,
@@ -100,7 +101,7 @@ class RuleForm(forms.Form):
         label="Fin",
         required=False,
         widget=_date_input(),
-        help_text="Facultative : aucune échéance après cette date.",
+        help_text="Aucune échéance après cette date.",
         error_messages={"invalid": "Indiquez une date, par exemple 31.12.2030."},
     )
     lead_days = forms.IntegerField(
@@ -121,8 +122,8 @@ class RuleForm(forms.Form):
         label="Intervenants habituels",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
-        help_text="Facultatifs : cochés d'avance quand le bureau planifie la demande.",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
+        help_text="Cochés d'avance quand le bureau planifie l'intervention.",
         error_messages={"invalid_choice": "Choisissez des intervenants actifs du terrain."},
     )
     version = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)

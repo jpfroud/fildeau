@@ -48,6 +48,8 @@ def _page(request, slug: str):
             "heads": columns.heads(reading.columns, reading.ordering, request.GET),
             "rows": columns.display_rows(page.object_list, reading.columns),
             "total": total,
+            # Réserves des colonnes montrées, sous le tableau (lot L5, décision 20).
+            "notes": [column.note for column in reading.columns if column.note],
             "page": page,
             "count": listing.count_text(page.paginator.count),
             "query": query,

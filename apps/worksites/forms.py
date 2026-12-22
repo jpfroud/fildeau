@@ -470,8 +470,7 @@ class UsualStepsForm(forms.Form):
         label="Étapes habituelles",
         required=False,
         widget=forms.Textarea(attrs={"rows": 6}),
-        help_text="Une étape par ligne, dans l'ordre du chantier : 10 au plus. Elles sont "
-        "proposées cochées à « Nouveau chantier », avec leurs dates à remplir.",
+        help_text="Une étape par ligne, dans l'ordre du chantier : 10 au plus.",
     )
 
 

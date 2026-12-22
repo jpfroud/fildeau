@@ -135,8 +135,9 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
     expect(page).to_have_url(NUMBER)
     number = NUMBER.search(page.url).group(1)
     expect(page.get_by_text(f"Intervention {number} enregistrée et planifiée")).to_be_visible()
-    # Une seule intervention à cette adresse inventée, quoi qu'ait fait le second clic.
-    page.goto(f"{BASE_URL}/interventions/?q={token}")
+    # Une seule intervention à cette adresse inventée, quoi qu'ait fait le second clic ; planifiée,
+    # elle est dans « Suivi » (« À planifier » ne montre que ce qui ne l'est pas, décision 27).
+    page.goto(f"{BASE_URL}/suivi/?q={token}&etat=toutes")
     expect(page.locator("main table.row-table tbody tr")).to_have_count(1)
 
     # Défaut I-1 : au téléphone, le journal met chaque changement en bloc (date, heure et

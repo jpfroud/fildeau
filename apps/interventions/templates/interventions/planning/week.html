@@ -6,7 +6,7 @@
   <div class="planning-bar">
     {% include "interventions/planning/_tabs.html" %}
     {# Nombre des demandes à planifier (D-282, FR-024), comme l'onglet « À planifier (n) ». #}
-    <a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
+    <a class="button secondary" href="{% url 'interventions:list' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
   </div>
   {% if not week.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <div class="card planning-card">

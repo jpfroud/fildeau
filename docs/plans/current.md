@@ -867,7 +867,8 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   carte d'intervention (`interventions/_card.html`) dans les sept listes d'interventions et la recherche,
   deux lignes de 768 à 1023 px (D-132 précisée) ; « Suivi » aujourd'hui d'abord, puis les jours suivants,
   puis les plus anciennes, avec le nombre et « Filtrer » sur une seule ligne au téléphone (D-050) ;
-  « Demandes » limitée à ce qui n'est pas encore planifié (D-144) ; un seul mot, « État », bouton « État
+  « Demandes » limitée à ce qui n'est pas encore planifié (D-144), puis un seul onglet « À planifier » à sa
+  place et à celle de l'ancienne page, qui y renvoie (décision 27, D-144 précisée) ; un seul mot, « État », bouton « État
   et facturation » compris (décision 27 du plan du bureau) ; R-136, « Interventions terminées (n) » au-dessus
   des interventions de « À facturer » (D-049). `l4a-interventions` (lot L4a) est réunie dans `l4a-ios` :
   conflits réglés en gardant les deux côtés ; « Date passée » (D-440) aussi dans la carte ; carte de

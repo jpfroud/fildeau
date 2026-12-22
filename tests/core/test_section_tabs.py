@@ -26,11 +26,11 @@ def _tabs(page: str) -> str:
 @pytest.mark.parametrize(
     ("name", "label", "others"),
     [
-        ("interventions:list", "Demandes", ("planning:to_plan", "directory:index")),
-        ("planning:to_plan", "À planifier", ("interventions:list", "maintenance:list")),
+        # Un seul onglet « À planifier » (décision 27, D-144) : l'ancienne liste « Demandes ».
+        ("interventions:list", "À planifier", ("maintenance:list", "directory:index")),
         # Lot F14 (D-256) : « Entretiens » après « À planifier ».
-        ("maintenance:list", "Entretiens", ("planning:to_plan", "directory:index")),
-        ("directory:index", "Répertoire", ("interventions:list", "planning:to_plan")),
+        ("maintenance:list", "Entretiens", ("interventions:list", "directory:index")),
+        ("directory:index", "Répertoire", ("interventions:list", "maintenance:list")),
         ("billing:tracking", "Suivi", ("billing:to_reschedule", "billing:to_invoice")),
         ("billing:to_reschedule", "À reprogrammer", ("billing:tracking", "billing:to_invoice")),
         ("billing:to_invoice", "À facturer", ("billing:tracking", "billing:to_reschedule")),
@@ -45,6 +45,21 @@ def test_each_office_list_shows_the_tabs_of_its_section(login_client, bureau, na
     assert f'href="{reverse(name)}" aria-current="page">{label}</a>' in tabs
     for other in others:
         assert f'href="{reverse(other)}">' in tabs
+
+
+def test_one_tab_for_what_is_left_to_plan(login_client, bureau):
+    """« Demandes » et « À planifier » montraient les mêmes interventions : un seul onglet
+    (décision 27, D-144), et l'ancienne adresse y renvoie avec sa recherche et sa page."""
+    office = login_client(bureau)
+    tabs = _tabs(office.get(reverse("interventions:list")).content.decode())
+    assert tabs.count(">À planifier") == 1
+    assert ">Demandes<" not in tabs
+    assert reverse("planning:to_plan") not in tabs
+    response = office.get(reverse("planning:to_plan"), {"q": "fuite", "page": "2"})
+    assert response.status_code == 302
+    assert response["Location"] == f"{reverse('interventions:list')}?q=fuite&page=2"
+    bare = office.get(reverse("planning:to_plan"))
+    assert bare["Location"] == reverse("interventions:list")
 
 
 def test_settings_have_their_two_tabs(login_client, direction):
@@ -72,7 +87,7 @@ def test_a_technician_never_gets_office_tabs(rf, technicien):
 def test_lists_replace_the_general_search_by_their_own(login_client, bureau):
     office = login_client(bureau)
     assert 'class="top-search' in office.get(reverse("home")).content.decode()
-    for name in ("interventions:list", "planning:to_plan", "billing:to_invoice"):
+    for name in ("interventions:list", "billing:to_reschedule", "billing:to_invoice"):
         page = office.get(reverse(name)).content.decode()
         assert 'class="top-search' not in page, name
         assert 'class="list-search list-search--bar i-search"' in page, name
@@ -97,8 +112,10 @@ def test_request_list_search_keeps_the_matching_ones(login_client, bureau):
 
 def test_search_without_result_says_so(login_client, bureau):
     factories.intervention(bureau)
-    page = login_client(bureau).get(reverse("planning:to_plan"), {"q": "introuvable"})
-    assert "Aucune demande à planifier ne correspond à « introuvable »." in page.content.decode()
+    page = login_client(bureau).get(reverse("interventions:list"), {"q": "introuvable"})
+    assert (
+        "Aucune intervention à planifier ne correspond à « introuvable » ;" in page.content.decode()
+    )
 
 
 def test_pages_keep_the_search(login_client, bureau, monkeypatch):

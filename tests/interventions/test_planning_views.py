@@ -312,7 +312,7 @@ def test_to_plan_lists_urgent_first_then_the_oldest(office, bureau, technicien):
     recent = _aged(factories.intervention(bureau, description="Récente"), 1)
     urgent = _aged(factories.intervention(bureau, priority="urgent", description="Urgente"), 2)
     planned = factories.planned(bureau, [technicien], MONDAY)
-    page = office.get(reverse("planning:to_plan")).content.decode()
+    page = office.get(reverse("interventions:list")).content.decode()
     assert _order(page, [old, recent, urgent]) == [urgent, old, recent]
     assert planned.number not in page
     assert page.count('class="badge urgent"') == 2  # la carte et la rangée du bureau (R-131)
@@ -332,11 +332,16 @@ def test_to_plan_shows_partial_planning(office, bureau, technicien):
     services.plan_intervention(
         worker_only, appointment=Appointment(), workers=[technicien], version=1, actor=bureau
     )
-    page = office.get(reverse("planning:to_plan")).content.decode()
-    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
-    assert "Sans intervenant" in page
-    assert "Tom Terrain" in page
-    assert "Sans date" in page
+    untouched = factories.intervention(bureau)
+    page = office.get(reverse("interventions:list")).content.decode()
+    # Sous le numéro, au bureau, seulement quand il y a déjà quelque chose (N-G14).
+    assert page.count('<span class="hint">Date fixée, sans intervenant</span>') == 1
+    assert page.count('<span class="hint">Intervenant choisi, sans date</span>') == 1
+    row = page[page.index(f">{untouched.number}</a>") :]
+    row = row[: row.index("</tr>")]
+    assert "Date fixée" not in row and "Intervenant choisi" not in row
+    # La carte du téléphone donne le rendez-vous déjà fixé.
+    assert "<span>14.12.2026, " in page
 
 
 def test_to_plan_is_paginated_by_fifty(office, bureau):
@@ -344,10 +349,23 @@ def test_to_plan_is_paginated_by_fifty(office, bureau):
     requester = factories.requester()
     for _ in range(51):
         factories.intervention(bureau, requester_=requester, location_=location)
-    first = office.get(reverse("planning:to_plan")).content.decode()
-    second = office.get(reverse("planning:to_plan"), {"page": 2}).content.decode()
+    first = office.get(reverse("interventions:list")).content.decode()
+    second = office.get(reverse("interventions:list"), {"page": 2}).content.decode()
     assert first.count('class="number"') == 50
     assert second.count('class="number"') == 1
+
+
+def test_to_plan_empty_says_where_they_come_from(office):
+    """Liste vide (B-F13, D-535) : la carte avec l'icône, la phrase et l'autre source des
+    interventions ; « Nouvelle intervention » n'est qu'une fois, dans la barre."""
+    page = office.get(reverse("interventions:list")).content.decode()
+    assert (
+        '<div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true">'
+        "</span><p>Aucune intervention à planifier. Chaque nouvelle intervention arrive ici,"
+    ) in page
+    inbox = reverse("intake:inbox")
+    assert f'<a class="button secondary" href="{inbox}">Voir les bons reçus</a></div>' in page
+    assert page.count(">Nouvelle intervention</a>") == 1
 
 
 # --- Planning de la semaine -----------------------------------------------------------------
@@ -392,7 +410,7 @@ def test_office_home_shows_the_summary_before_the_week(office, bureau, technicie
     for label in ("Interventions du jour", "Chantiers en cours", "À planifier", "À facturer"):
         assert label in page, label
     assert "Interventions urgentes</span>&nbsp;(0)</h2>" in page
-    assert f'href="{reverse("planning:to_plan")}"' in page
+    assert f'href="{reverse("interventions:list")}"' in page
     assert f'href="{reverse("billing:to_invoice")}"' in page
 
 
@@ -406,7 +424,7 @@ def test_summary_counts_are_on_the_home_page(office, bureau):
 def test_office_navigation_links(office):
     """« Planning » ouvre le mois et la tuile « Aujourd'hui » le jour (002, FR-005, R9)."""
     page = office.get("/").content.decode()
-    assert f'href="{reverse("planning:to_plan")}"' in page
+    assert f'href="{reverse("interventions:list")}"' in page
     assert f'href="{reverse("planning:month")}"' in page
     assert f'href="{reverse("planning:day")}"' in page
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
@@ -22,7 +23,7 @@ from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .forms_planning import NewAppointmentForm, prefill
-from .models import ContactRole, Status, duration_label
+from .models import Assignment, ContactRole, Status, duration_label
 from .planning import name_order
 from .services import PLANNABLE
 
@@ -53,15 +54,25 @@ def request_form_page(request, form, *, template="interventions/request_form.htm
     return render(request, template, context)
 
 
+def with_workers(queryset):
+    """Intervenants affectés, dans l'ordre alphabétique, lus en une requête."""
+    workers = Assignment.objects.select_related("worker").order_by(
+        "worker__last_name", "worker__first_name", "worker__username"
+    )
+    return queryset.prefetch_related(Prefetch("assignments", queryset=workers))
+
+
 @office
 @require_GET
 def intervention_list(request):
-    """Les demandes pas encore planifiées (décision 27 ; les autres sont dans « Suivi ») :
-    urgentes d'abord, puis les plus anciennes (FR-030, D-021)."""
-    interventions = (
+    """Onglet « À planifier » de « Bons régie / Demandes » (décision 27, D-144) : les
+    interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes (FR-030,
+    D-021, US3-1) ; les autres sont dans « Suivi ». Le contact sur place et ses intervenants
+    sont lus avec la liste."""
+    interventions = with_workers(
         interventions_visible_to(request.user)
         .filter(status=Status.A_PLANIFIER)
-        .select_related("requester", "location__building")
+        .select_related("requester", "location__building", "onsite_contact")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)

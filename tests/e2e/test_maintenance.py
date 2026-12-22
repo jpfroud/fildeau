@@ -281,7 +281,7 @@ def test_a_rule_from_the_place_to_the_planning(page: Page, screen: str):
     _daily_pass()
     _daily_pass()
     number = _created(page, rule)
-    page.goto(f"{BASE_URL}/a-planifier/?page=9999")  # la plus récente : dernière page
+    page.goto(f"{BASE_URL}/interventions/?page=9999")  # la plus récente : dernière page
     row = page.locator("main tr").filter(has=page.get_by_role("link", name=number, exact=True))
     expect(row).to_contain_text("Entretien")
     expect(row).to_contain_text(f"Échéance le {due:%d.%m.%Y}")
@@ -398,7 +398,6 @@ def test_long_words_never_scroll_sideways(page: Page):
         f"/interventions/{number}/",
         f"/interventions/{number}/journal/",
         "/interventions/",
-        "/a-planifier/",
         "/",
         f"/planning/?semaine={today.isoformat()}",
         f"/planning/jour/?jour={today.isoformat()}",

@@ -1,0 +1,1 @@
+{% load texts %}{# Ligne en plus de la carte dans « À planifier » (décision 27, N-G14) : le contact sur place et son téléphone, pour fixer la date sans ouvrir la fiche. #}{% with contact=intervention.onsite_contact %}{% if contact %}<span>Contact : {{ contact.name }}{% if contact.phone %} · {{ contact.phone|phone_link }}{% endif %}</span>{% endif %}{% endwith %}

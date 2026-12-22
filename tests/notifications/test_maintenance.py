@@ -93,7 +93,7 @@ def test_one_request_opens_its_detail_several_open_to_plan(committed, requests, 
     note = Notification.objects.filter(recipient=direction).order_by("-pk").first()
     assert note.text == "2 entretiens à planifier"
     assert note.intervention_id is None
-    assert notifications.rows(direction, [note])[0].url == reverse("planning:to_plan")
+    assert notifications.rows(direction, [note])[0].url == reverse("interventions:list")
 
 
 def test_a_failure_opens_the_maintenance_list(committed, requests, direction):

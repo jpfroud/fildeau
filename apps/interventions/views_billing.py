@@ -34,8 +34,7 @@ from .forms_billing import (
 from .forms_field import UNITS
 from .models import AttachmentKind, Intervention, MaterialLine, Status, TimeEntry, duration_label
 from .services import StaleVersionError
-from .views import URGENT_FIRST, visible_intervention
-from .views_planning import with_workers
+from .views import URGENT_FIRST, visible_intervention, with_workers
 
 office = access_policy("office")
 

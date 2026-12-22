@@ -42,8 +42,9 @@ class Tab:
 TABS = {
     "requests": (
         Tab("intake:inbox", "Bons reçus"),
-        Tab("interventions:list", "Demandes"),
-        Tab("planning:to_plan", "À planifier"),
+        # « Demandes » et l'ancienne page « À planifier » avaient le même filtre : un seul onglet
+        # (décision 27) ; /a-planifier/ y renvoie.
+        Tab("interventions:list", "À planifier"),
         Tab("maintenance:list", "Entretiens"),  # F14 (D-256) : après « À planifier »
         Tab("directory:index", "Répertoire"),
     ),
@@ -100,7 +101,7 @@ TABS = {
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
 TAB_COUNTS = {
     "intake:inbox": "nav_orders",
-    "planning:to_plan": "nav_to_plan",
+    "interventions:list": "nav_to_plan",
     "billing:to_reschedule": "nav_to_reschedule",
     # Le nombre de la tuile « À facturer » de l'accueil (G9, D-443) ; pas une alerte.
     "billing:to_invoice": "nav_to_invoice",

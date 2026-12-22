@@ -75,11 +75,11 @@ def world(bureau):
 EVERYTHING = ("plan", "done", "again", "billed")
 # (nom, adresse, paramètres en plus, interventions de la liste parmi celles du monde).
 LISTS = [
-    ("demandes", "interventions:list", {}, ("plan",)),
+    # « Demandes » et « À planifier » : un seul onglet (décision 27), la même liste.
+    ("à planifier", "interventions:list", {}, ("plan",)),
     ("suivi", "billing:tracking", {"etat": "toutes"}, EVERYTHING),
     ("à facturer", "billing:to_invoice", {}, ("done",)),
     ("à reprogrammer", "billing:to_reschedule", {}, ("again",)),
-    ("à planifier", "planning:to_plan", {}, ("plan",)),
     ("rattachement d'un bon", "intake:attach", {}, EVERYTHING),
 ]
 # Ce que ces listes trouvaient avant le lot F8 (``tracking._search``) : références par un

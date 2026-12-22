@@ -8,10 +8,9 @@ planning (D-031, D-035). Fonctionnalité 002 : mois, jour et absences (D-072).
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
-from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -28,23 +27,14 @@ from . import (
     services,
     sites,
     timekeeping,
-    tracking,
 )
 from .access import interventions_visible_to
 from .forms_field import StartForm
 from .forms_planning import AbsenceForm, AppointmentFields, PlanForm
-from .models import Absence, Assignment, Status
-from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
+from .models import Absence, Status
+from .views import visible_intervention
 
 office = access_policy("office")
-
-
-def with_workers(queryset):
-    """Intervenants affectés, dans l'ordre alphabétique, lus en une requête."""
-    workers = Assignment.objects.select_related("worker").order_by(
-        "worker__last_name", "worker__first_name", "worker__username"
-    )
-    return queryset.prefetch_related(Prefetch("assignments", queryset=workers))
 
 
 @access_policy("authenticated")
@@ -210,17 +200,12 @@ def absence_remove(request, absence_id):
 @office
 @require_GET
 def to_plan(request):
-    """Demandes « À planifier » : urgentes d'abord, puis les plus anciennes (US3-1)."""
-    interventions = with_workers(
-        interventions_visible_to(request.user)
-        .filter(status=Status.A_PLANIFIER)
-        .select_related("requester", "location__building")
-        .order_by(URGENT_FIRST, "created_at", "pk")
-    )
-    interventions, text = tracking.searched(interventions, request.GET)
-    page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    context = {"page": page, **tracking.search_context(text)}
-    return render(request, "interventions/planning/to_plan.html", context)
+    """« À planifier » est l'onglet de « Bons régie / Demandes » (décision 27, D-144) :
+    l'ancienne adresse y renvoie, avec sa recherche et sa page."""
+    url = reverse("interventions:list")
+    if request.GET:
+        url = f"{url}?{request.GET.urlencode()}"
+    return redirect(url)
 
 
 def _report(request, intervention, result) -> None:

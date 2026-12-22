@@ -27,7 +27,7 @@ OFFICE_ONLY = (
     "billing:to_invoice",
     "billing:to_reschedule",
     "planning:month",
-    "planning:to_plan",
+    "interventions:list",
     "directory:index",
     "staff:list",
     "fleet:map",
@@ -159,7 +159,7 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
     assert _hrefs(tiles) == [
         reverse("planning:day"),
         reverse("worksites:list") + "?etat=en-cours",
-        reverse("planning:to_plan"),
+        reverse("interventions:list"),
         reverse("billing:to_invoice"),
     ]
 

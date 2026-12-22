@@ -4645,6 +4645,9 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
     border: 1.6px solid transparent;
     border-radius: inherit;
     box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
+    /* Son bord droit s'efface en fondu : un trait net y couperait les lettres du texte. */
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - min(1.6rem, 35%)), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - min(1.6rem, 35%)), transparent);
   }
   .lane .bars > .bar.bar--extended > a.bar-link::after { pointer-events: auto; }
   .lane .bars > .bar--before.bar--extended::before { border-left-width: 0; }
@@ -7295,12 +7298,11 @@ p > .fin-recap-link { padding-inline: 0; }
 
 /* Récapitulatif d'un chantier (lot F7, FR-008) : cartes du style « Noir Premium », montants
    alignés à droite ; imprimé en noir sur blanc par la feuille commune. */
-.fin-recap-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .fin-recap-card { margin: 0 0 1rem; }
 /* Titre en flex (icône) : un nom fait d'un seul mot très long se coupe au lieu de faire défiler la page à 320 px, comme le titre de la fiche (.ws-card-text h2). */
 .fin-recap-card h2.card-title { overflow-wrap: anywhere; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
-.fin-recap-ref { margin-left: 0.4rem; }
+.fin-recap-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
 /* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
 .fin-recap-site-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
 .fin-recap-site-head h2.card-title { flex: 1 1 14rem; margin: 0; }
@@ -7386,10 +7388,40 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-rate-link::before { width: 1rem; height: 1rem; background-color: currentColor; }
 /* Onglet « Coût horaire » de Paramètres (FR-017). */
 .fin-cost-changes { margin-top: 1rem; }
+/* Récapitulatif (R38-1) : étapes et heures côte à côte dès la tablette. Une étape par ligne : son nom,
+   ses dates, le jour où elle a été terminée. */
+.i-layers { --icon: var(--i-layers); }
+.fin-recap-pair { display: grid; gap: 0 1rem; }
+@media (min-width: 48rem) { .fin-recap-pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+.fin-recap-steps { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.fin-recap-steps > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 1rem; padding-top: 0.45rem; border-top: 1px solid var(--edge); }
+.fin-recap-steps > li:first-child { padding-top: 0; border-top: 0; }
+.fin-recap-step { flex: 1 1 12rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fin-recap-dates { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fin-recap-done { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-recap-running { display: none; }
 @media print {
-  .fin-print, .fin-recap-back, .fin-recap-invoice { display: none; }
-  .fin-recap-card { break-inside: avoid-page; border: 1px solid #9aa3ad; box-shadow: none; }
-  .fin-work { break-inside: avoid; }
+  .fin-print, .fin-recap-back, .fin-recap-invoice, .fin-recap-date { display: none; }
+  /* Chaque feuille porte le numéro et le nom du chantier, en tête de tableau, que le navigateur
+     répète, et son propre numéro en bas (R38-9). Une carte passe d'une feuille à l'autre entre deux
+     travaux : elle n'attend plus la feuille suivante pour commencer. */
+  .fin-recap { display: table; width: 100%; table-layout: fixed; }
+  .fin-recap-running { display: table-header-group; break-inside: avoid; }
+  .fin-recap-running > p { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding-bottom: 0.6rem; font-size: 0.85rem; font-weight: 700; }
+  .fin-recap-running > p > :first-child { min-width: 0; overflow-wrap: anywhere; }
+  .fin-recap-running > p > :last-child { white-space: nowrap; }
+  body:has(.fin-recap) { page: recap; }
+  .fin-recap-card { border: 1px solid #9aa3ad; box-shadow: none; }
+  .fin-recap-card > h2, .fin-recap-card > .hint:has(+ .fin-works) { break-after: avoid; }
+  .fin-recap-card:not(:has(> .fin-works)), .fin-work { break-inside: avoid; }
+  .fin-recap-pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  /* Les photos d'un travail à côté de son texte : deux fois moins de feuilles. */
+  .fin-work { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; }
+  .fin-work > * { grid-column: 1; }
+  .fin-work > .ws-note-photos { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; max-width: 14.5rem; margin: 0; }
+}
+@page recap {
+  @bottom-right { content: "Page " counter(page) " sur " counter(pages); font: 9pt Arial, sans-serif; }
 }
 
 /* Onglets Photos, Plans, Documents. */
@@ -7842,6 +7874,11 @@ p > .fin-recap-link { padding-inline: 0; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
+  /* Les icônes sont des fonds, que le papier n'a pas : leur place part avec elles, et les titres comme
+     les textes commencent à la même marge (R38-8). Restent les mots écrits par cette feuille : « · »,
+     le nom d'une colonne, le sens d'un tri (tests/core/test_styles.py). */
+  :not(.dot, td, dt, .tbl-sort)::before, :not(.dot, td, dt, .tbl-sort)::after { content: none !important; }
+  :is(.row-icon, .doc-tile, .rule-icon, .soon-icon, .state-dot):not(img) { border-color: transparent !important; }
   /* Rien à toucher sur une feuille : ni retour, ni onglets, ni vues, ni flèches de période, ni « Voir
      tout ». Sans fond, le carré d'une icône serait vide. */
   .back, .icon-box, .tabs, .section-menu, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }

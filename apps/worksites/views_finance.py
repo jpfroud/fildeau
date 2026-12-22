@@ -10,16 +10,24 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.core.policies import access_policy
 from apps.core.submissions import AlreadyRecordedError, recorded_once
 
 from . import extras, files, finance, sheets, states
+from . import hours as site_hours
 from .forms import DepositForm, ExtraStateForm, ExtraWorkForm, InvoiceForm, LabourCostForm
 from .models import Deposit, ExtraWork, LabourCost, Worksite
-from .views import corrected_worksite, refused, to_detail, visible_worksite
+from .views import (
+    corrected_worksite,
+    refused,
+    save_invoice,
+    to_detail,
+    told_stale,
+    visible_worksite,
+)
 from .views_files import _already, _cancelled, _chosen_step, _page, _sent
 
 office = access_policy("office")
@@ -132,26 +140,44 @@ def extra_remove(request, number, work_id):
 
 
 @office
-@require_GET
+@require_http_methods(["GET", "POST"])
 def recap(request, number):
-    """Récapitulatif d'un chantier « Terminé » ou « Facturé » (FR-008, D-331), imprimable ;
-    sinon retour à la fiche avec un message. Jamais la rentabilité, même pour la Direction."""
-    worksite = visible_worksite(request, number)
+    """Récapitulatif d'un chantier « Terminé » ou « Facturé » (FR-008, D-331, D-676), imprimable :
+    ce qu'il faut pour facturer sans rouvrir la fiche ; sinon retour à la fiche avec un message.
+    Jamais la rentabilité, même pour la Direction. Sa référence de facture s'y enregistre ;
+    refusée, l'erreur reste sous le champ (R38-3, D-677)."""
+    worksite = corrected_worksite(request, number)
     today = timezone.localdate()
     row = sheets.rows(Worksite.objects.filter(pk=worksite.pk), today).get()
     summary = states.summary(row, today)
     if summary.state not in (states.FINISHED, states.INVOICED):
         messages.error(request, finance.RECAP_LATER)
         return to_detail(worksite)
+    form = InvoiceForm(initial=InvoiceForm.initial_for(worksite))
+    if request.method == "POST":
+        form = save_invoice(request, worksite)
+        if form is None:
+            return to_detail(worksite)
+        if told_stale(request, worksite, form):
+            return redirect("worksites:recap", number=worksite.number)
+    hours = site_hours.of(worksite, timezone.now())
+    budget = finance.budget_line(worksite, hours)
     context = {
         "card": sheets.card(row, today, office=True),
         "quote": worksite.quote_amount,
+        "quote_reference": worksite.quote_reference,
+        "steps": sheets.recap_steps(worksite),
+        "hours": hours,
+        "hours_line": finance.hours_line(hours, budget),
+        "budget": budget,
+        "can_complete": request.user.allows("direction"),
         "invoice_reference": worksite.invoice_reference,
         "recap": finance.recap(worksite),
         "today": today,
         # La suite (C-G14) : la référence de la facture à la fin, comme sur la fiche (FR-061).
         "number": worksite.number,
-        "invoice_form": InvoiceForm(initial=InvoiceForm.initial_for(worksite)),
+        "invoice_form": form,
+        "invoice_url": request.path,
         "is_invoiced": worksite.is_invoiced,
         "invoiced": sheets.invoiced_text(worksite),
     }

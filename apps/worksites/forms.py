@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.core import office_files
-from apps.core.search import containing
+from apps.core.search import containing, full_text, matching, words
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
@@ -696,6 +696,9 @@ class UsualStepsForm(SeenMixin, forms.Form):
     )
 
 
+REFERENCE_NEEDED = "Écrivez la référence de la facture."
+
+
 class InvoiceForm(SeenMixin, forms.Form):
     """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
 
@@ -706,6 +709,14 @@ class InvoiceForm(SeenMixin, forms.Form):
     @staticmethod
     def initial_for(worksite) -> dict:
         return {"invoice_reference": worksite.invoice_reference}
+
+    def clean_invoice_reference(self) -> str:
+        """Vide, elle efface la référence d'un chantier facturé ; sinon rien n'est à enregistrer,
+        et c'est dit sous le champ (R38-3, D-677)."""
+        reference = self.cleaned_data["invoice_reference"]
+        if not reference and not self.initial.get("invoice_reference"):
+            raise ValidationError(REFERENCE_NEEDED)
+        return reference
 
 
 class AnnounceForm(SeenMixin, forms.Form):
@@ -1097,20 +1108,26 @@ def team_names(users) -> str:
     return ", ".join(person_name(person) for person in sorted(users, key=written_order))
 
 
-def search_filter(text: str, *, with_client: bool) -> Q:
-    """Recherche de la liste (FR-001), mot à mot : nom, numéro, rue, localité, et le client
-    pour le bureau ; le terrain ne lit pas le client, il ne cherche pas par lui (D-221).
-    Accents et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la
-    recherche globale, qui mène à cette liste."""
+# Ce que lit la recherche d'un chantier (R36-1, R38-11, D-678) : un morceau de ces textes, ou le
+# début du numéro de rue ou du NPA. Le client, le devis et la facture : au bureau seulement (D-221).
+_SEARCHED = ("name", "number", "building__street", "building__city")
+_SEARCHED_BY_THE_OFFICE = ("requester__name", "quote_reference", "invoice_reference")
+_SEARCHED_FROM_THE_START = ("building__number", "building__postal_code")
+_TYPED = re.compile(r"[^\s,;()\"'’«»]+")
+
+
+def search_filter(text: str, *, office: bool) -> Q:
+    """Recherche de la liste (FR-001), mot à mot, dans n'importe quel ordre : nom, numéro, rue et
+    son numéro, NPA, localité ; pour le bureau, aussi le client, le numéro du devis et la
+    référence de facture. Le terrain ne les lit pas : il ne trouve rien par eux (D-221). Accents
+    et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la recherche globale,
+    qui mène à cette liste, et des chantiers de « Tableaux »."""
+    typed = _TYPED.findall(text)
+    if not typed:
+        return Q(pk__in=[])
+    read = full_text(*_SEARCHED, *(_SEARCHED_BY_THE_OFFICE if office else ()))
+    numbers = full_text(*_SEARCHED_FROM_THE_START)
     query = Q()
-    for word in text.split():
-        found = (
-            containing("name", word)
-            | containing("number", word)
-            | containing("building__street", word)
-            | containing("building__city", word)
-        )
-        if with_client:
-            found |= containing("requester__name", word)
-        query &= found
+    for word in typed:
+        query &= containing(read, word) | matching(numbers, words(word))
     return query

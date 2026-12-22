@@ -292,6 +292,35 @@ class StepView:
 
 
 @dataclass(frozen=True)
+class RecapStep:
+    """Une étape du récapitulatif (R38-1, D-676) : son nom, ses dates prévues et le jour où elle
+    a été terminée."""
+
+    position: int
+    label: str
+    dates: str
+    span: str
+    moment: str
+    done: str
+
+
+def recap_steps(worksite: Worksite) -> tuple[RecapStep, ...]:
+    """Étapes gardées d'un chantier terminé, dans l'ordre du chantier (une requête)."""
+    steps = states.ordered(Step.objects.filter(worksite=worksite))
+    return tuple(
+        RecapStep(
+            position=position,
+            label=step.label,
+            dates=states.step_dates(step.start_date, step.end_date),
+            span=states.step_span(step.start_date, step.end_date),
+            moment=step_moment(step),
+            done=done_on(step),
+        )
+        for position, step in enumerate(steps, start=1)
+    )
+
+
+@dataclass(frozen=True)
 class OutlookLine:
     """Une phrase de « où en est le chantier » (lot L5, C-B1) ; ``late`` : écrite en rouge, avec
     son mot (jamais la couleur seule)."""
@@ -486,10 +515,7 @@ class OfficePanel:
     def hours_line(self) -> str:
         """« 45 h 21 sur 120 h (38 %) », ou « 45 h 21 » sans budget (lot L5, C-G16) : une seule
         ligne d'heures, au-dessus des personnes."""
-        budget = self.finance.budget if self.finance else None
-        if budget is not None and budget.use is not None:
-            return f"{budget.done} sur {budget.planned} ({budget.use.percent} %)"
-        return self.hours.total if self.hours else ""
+        return finance.hours_line(self.hours, self.finance.budget if self.finance else None)
 
 
 @dataclass
@@ -558,6 +584,13 @@ def step_moment(step: Step) -> str:
     pas au téléphone (revue GStack, design)."""
     moment = step.moment
     return "" if moment.all_day else moment.when
+
+
+def done_on(step: Step) -> str:
+    """« Terminée le 26.01.2027 » ; vide tant qu'elle ne l'est pas."""
+    if step.done_at is None:
+        return ""
+    return f"Terminée le {timezone.localtime(step.done_at):%d.%m.%Y}"
 
 
 def announced_text(step: Step) -> str:

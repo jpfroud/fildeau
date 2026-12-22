@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.templatetags.texts import unbroken
 from apps.worksites import extras, finance, services
 from apps.worksites import hours as site_hours
 from apps.worksites.models import Deposit, ExtraWorkState, Worksite
@@ -214,7 +215,7 @@ def test_the_budget_line_compares_the_hours_and_writes_the_overrun(office, site)
     _budgeted(site, 80)
     with site_hours.use(FixedHours(SC_MINUTES)):
         hours = _hours(office, site)
-    assert '<p class="ws-hours-line">96 h 30 sur 80 h (121 %)</p>' in hours
+    assert f'<p class="ws-hours-line">{unbroken("96 h 30 sur 80 h (121 %)")}</p>' in hours
     assert '<progress class="fin-budget-bar" max="100" value="121"' in hours
     assert '<p class="fin-over i-alert">Dépassé de 16 h 30</p>' in hours
     assert "fin-budget--over" in hours
@@ -225,14 +226,14 @@ def test_within_the_budget_no_overrun_is_written(office, site):
     _budgeted(site, 100)
     with site_hours.use(FixedHours(45)):
         hours = _hours(office, site)
-    assert '<p class="ws-hours-line">45 min sur 100 h (1 %)</p>' in hours
+    assert f'<p class="ws-hours-line">{unbroken("45 min sur 100 h (1 %)")}</p>' in hours
     assert "Dépassé" not in hours and "fin-budget--over" not in hours
 
 
 def test_without_a_budget_no_line_and_without_hours_no_comparison(office, site):
     with site_hours.use(FixedHours(SC_MINUTES)):
         hours = _hours(office, site)
-    assert '<p class="ws-hours-line">96 h 30</p>' in hours
+    assert f'<p class="ws-hours-line">{unbroken("96 h 30")}</p>' in hours
     assert " sur " not in hours and "fin-budget-bar" not in hours and "Budget" not in hours
     _budgeted(site, 80)
     for provider in (FixedHours(None), None):

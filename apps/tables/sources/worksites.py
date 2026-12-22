@@ -71,7 +71,7 @@ STATES = [
 
 
 class Filters(FilterForm):
-    search_help = "Numéro, nom, client ou lieu."
+    search_help = "Numéro, nom, client, adresse, devis ou facture."
     etat = choice("État", STATES)
     responsable = choice("Responsable", [("", "Tous")])
     retard = forms.BooleanField(label="En retard", required=False)
@@ -107,7 +107,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
     if filters["responsable"]:
         queryset = queryset.filter(manager_id=filters["responsable"])
     if filters["q"]:
-        queryset = queryset.filter(search_filter(filters["q"], with_client=True))
+        queryset = queryset.filter(search_filter(filters["q"], office=True))
     wanted = states.FILTERS[filters["etat"]][1] if filters["etat"] else NOT_CANCELLED
     found = []
     for worksite in queryset.with_progress(today):

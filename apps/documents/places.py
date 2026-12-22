@@ -123,14 +123,10 @@ def _buildings(typed: str):
 
 
 def _worksites(user, typed: str):
-    """La règle de la liste des chantiers (``search_filter``), avec le numéro de la rue en plus ;
-    jamais un chantier annulé, où rien ne s'ajoute."""
+    """La règle de la liste des chantiers (``search_filter`` : numéro, nom, adresse, client, devis,
+    facture) ; jamais un chantier annulé, où rien ne s'ajoute."""
     found = worksites_visible_to(user).filter(cancelled_at__isnull=True)
-    for word in normalize.tokens(typed):
-        found = found.filter(
-            search_filter(word, with_client=True)
-            | starting_with("building__normalized_key", normalize.address_tokens(word))
-        )
+    found = found.filter(search_filter(typed, office=True))
     return found.select_related("building").order_by("-created_at", "-pk")
 
 

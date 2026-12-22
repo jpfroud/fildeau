@@ -287,6 +287,13 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
     return True
 
 
+def same_invoice(worksite: Worksite, reference: str) -> list[str]:
+    """Numéros des autres chantiers facturés avec cette référence, majuscules ignorées : une
+    facture peut en couvrir deux, une faute de frappe aussi (R38-6, D-677)."""
+    others = Worksite.objects.filter(invoice_reference__iexact=reference).exclude(pk=worksite.pk)
+    return list(others.order_by("number").values_list("number", flat=True))
+
+
 def _invoice_journal(worksite: Worksite) -> list[AuditEntry]:
     """Références de facture notées sur ce chantier, de la première à la dernière."""
     return list(

@@ -6,13 +6,18 @@ fichier ; le journal note le tableau, le format, les filtres et le nombre de lig
 contenu ni le texte d'une recherche.
 """
 
+import io
 import re
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
+from openpyxl import load_workbook
 
 from apps.core.models import AuditEntry
+from apps.core.templatetags.texts import MONTHS
 from apps.exports import spreadsheet
 from apps.tables import exporting
 from tests.tables import make
@@ -170,3 +175,22 @@ def test_the_hours_page_and_file_end_with_the_total(office, technicien, technici
         [technicien.display_name, technicien_b.display_name]
     )
     assert list(rows[-1]) == ["Total", 2 * make.FULL_NOVEMBER / 60 + 2, 2, "2 sur 10"]
+
+
+def test_the_hours_of_a_month_name_their_month_in_the_file_and_on_the_sheet(office, trial):
+    """Recette R44-11 (D-654) : « Heures par mois » du mois choisi, exporté plus tard, se nomme
+    « heures-AAAA-MM-equipe » et son onglet dit « Heures <mois> » : deux mois exportés le même jour
+    ne se confondent plus. Les autres tableaux gardent le jour de l'export."""
+    chosen = (timezone.localdate().replace(day=1) - timedelta(days=1)).replace(day=1)
+    url = reverse("tables:export", args=["heures", "xlsx"])
+    response = office.get(url, {"mois": f"{chosen:%Y-%m}"})
+    assert f'filename="heures-{chosen:%Y-%m}-equipe.xlsx"' in response["Content-Disposition"]
+    book = load_workbook(io.BytesIO(response.content), read_only=True)
+    try:
+        assert book.sheetnames == [f"Heures {MONTHS[chosen.month - 1]} {chosen.year}"]
+    finally:
+        book.close()
+    csv = office.get(reverse("tables:export", args=["heures", "csv"]), {"mois": f"{chosen:%Y-%m}"})
+    assert f'filename="heures-{chosen:%Y-%m}-equipe.csv"' in csv["Content-Disposition"]
+    today = timezone.localdate()
+    assert f'filename="chantiers-{today:%Y-%m-%d}.xlsx"' in _export(office)["Content-Disposition"]

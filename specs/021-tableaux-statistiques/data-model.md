@@ -22,7 +22,7 @@ Une ligne par chantier visible du bureau ; par défaut les chantiers en cours, l
 
 | Colonne | Kind | Rôle | Source |
 |---|---|---|---|
-| Numéro, Nom | link | office | fiche du chantier |
+| Nom, Numéro | link | office | fiche du chantier ; le nom d'abord, première colonne fixe (D-437) |
 | Client, Lieu | text | office | fiche |
 | Responsable | text | office | fiche |
 | État | text | office | libellé français de l'état |
@@ -45,10 +45,10 @@ Une ligne par intervention visible du bureau, non annulée, sans aucune pièce j
 
 | Colonne | Kind | Source |
 |---|---|---|
-| Numéro | link | fiche de l'intervention |
+| Numéro | link | fiche de l'intervention ; première colonne fixe (D-437) |
 | Date | date | date d'intervention de « Suivi » : le rendez-vous, sinon la réception de la demande (D-470) |
 | Depuis | days | jours depuis la création de la demande (heure suisse) ; pour une intervention importée, la demande date du jour d'intervention (D-476) |
-| Client, Lieu | text | fiche |
+| Demandeur, Lieu | text | fiche ; « Demandeur », le mot des pages des interventions (D-437) |
 | Travail | text | objet, sinon début de la description, comme « Suivi » (D-470) |
 | État | text | libellé français |
 | Intervenants | text | personnes affectées, dans l'ordre du planning |
@@ -77,9 +77,13 @@ Les éléments de la page « À facturer », lus par les mêmes fournisseurs.
 |---|---|---|
 | Type | text | « Intervention » ou « Chantier » |
 | Numéro | link | fiche |
-| Client, Lieu | text | fiche |
+| Objet ou nom du chantier | text | titre de l'intervention, nom du chantier (D-437) |
+| Demandeur ou client, Lieu | text | fiche |
 | Fin | date | date de fin |
-| Travaux à facturer | int | chantiers seulement |
+| Heures facturables | minutes | interventions : durée comptée, sinon heures saisies (D-437) |
+| Travaux supplémentaires | int | chantiers seulement |
+
+Sous le tableau, un lien vers la page « À facturer », où l'on facture (D-437).
 
 ## Tableau « Entretiens à venir » (US4, FR-008)
 

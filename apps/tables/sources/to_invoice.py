@@ -24,15 +24,19 @@ TABLE = Table(
     title="À facturer",
     columns=(
         Column("type", "Type"),
-        Column("number", "Numéro", "link"),
-        Column("client", "Client"),
-        Column("place", "Lieu"),
+        Column("number", "Numéro", "link", nowrap=True),
+        # G9 : de quoi il s'agit, et ce qui se facture, comme la page « À facturer ».
+        Column("subject", "Objet ou nom du chantier", wide=True),
+        Column("client", "Demandeur ou client"),  # F12 : intervention ou chantier
+        Column("place", "Lieu", wide=True),
         Column("end", "Fin", "date"),
-        Column("works", "Travaux à facturer", "int"),
+        Column("billable", "Heures facturables", "minutes"),
+        Column("works", "Travaux supplémentaires", "int"),
     ),
     sort="end",
     order="asc",
     empty="Rien à facturer pour ces filtres.",
+    related=("billing:to_invoice", "Facturer depuis la page « À facturer »"),
 )
 TYPES = [("", "Tous"), ("interventions", "Interventions"), ("chantiers", "Chantiers")]
 
@@ -48,15 +52,19 @@ def _interventions(user, text: str) -> list[dict]:
         {
             "type": INTERVENTION,
             "number": Link(
-                intervention.number, reverse("interventions:detail", args=[intervention.number])
+                row.intervention.number,
+                reverse("interventions:detail", args=[row.intervention.number]),
             ),
-            "client": intervention.requester.name,
-            "place": intervention_place(intervention.location),
+            "subject": row.intervention.title,
+            "client": row.intervention.requester.name,
+            "place": intervention_place(row.intervention.location),
             # La « Date » de la page « À facturer » : le jour de l'intervention.
-            "end": intervention.intervention_date,
+            "end": row.intervention.intervention_date,
+            # Durée comptée, sinon heures saisies, comme la page « À facturer » (G9).
+            "billable": row.hours.billable or None,
             "works": None,
         }
-        for intervention in found
+        for row in billing.invoice_rows(found)
     ]
 
 
@@ -74,9 +82,11 @@ def _worksites(today: date, text: str) -> list[dict]:
             {
                 "type": WORKSITE,
                 "number": Link(card.number, card.url),
+                "subject": card.name,
                 "client": card.client,
                 "place": card.place,
                 "end": card.last_day,
+                "billable": None,
                 "works": line.billable,
             }
         )

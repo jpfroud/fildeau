@@ -5894,7 +5894,36 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    moins ; les chiffres restent alignés à droite, sur une ligne. */
 .tbl-frame:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tbl th { vertical-align: bottom; }
-.tbl td.tbl-text, .tbl td.tbl-link { min-width: 9rem; overflow-wrap: anywhere; }
+/* G8 et défauts G10, F10 : un texte prend la largeur de ses mots, coupé entre les mots
+   seulement ; le nom et le lieu gardent 12 rem au moins hors du téléphone, 16 rem dès 1440 px,
+   et une adresse tient en deux lignes. Cellules serrées à 0,6 rem de côté : « Sans bon reçu » et
+   « À facturer » tiennent dans leur cadre à 1280 px. La première colonne (le nom d'un chantier,
+   le numéro d'une intervention) reste en vue quand le tableau défile de côté. */
+.tbl :is(th, td) { padding-inline: 0.6rem; }
+.tbl td.tbl-text, .tbl td.tbl-link { overflow-wrap: break-word; }
+.tbl td.tbl-nowrap { white-space: nowrap; }
+@media (min-width: 48rem) {
+  .tbl :is(th, td).tbl-wide { min-width: 12rem; }
+  .tbl :is(th, td):first-child { position: sticky; z-index: 1; left: 0; background-color: var(--surface-2); box-shadow: inset -1px 0 0 var(--edge); }
+}
+@media (min-width: 90rem) {
+  .tbl :is(th, td).tbl-wide { min-width: 16rem; }
+}
+@media print {
+  .tbl :is(th, td):first-child { position: static; background: none; box-shadow: none; }
+}
+.tbl-related { margin: 0.75rem 0 0; }
+/* F12 : un chiffre aligné à droite ne se colle pas au texte de la colonne suivante. */
+.tbl :is(th, td):is(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) + :is(th, td):not(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) { padding-left: 2rem; }
+/* F13 : « Autre format » ouvre un petit menu sous lui, par-dessus la liste. */
+.tbl-export-more { position: relative; }
+.tbl-export-more > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; color: var(--text); font-weight: 700; border: 1px solid var(--edge-strong); border-radius: 12px; cursor: pointer; list-style: none; }
+.tbl-export-more > summary::-webkit-details-marker { display: none; }
+.tbl-export-more > summary::after { content: "▾" / ""; margin-left: 0.5rem; font-size: 0.8em; }
+.tbl-export-more > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tbl-export-menu { position: absolute; z-index: 6; top: calc(100% + 0.35rem); right: 0; min-width: 15rem; padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
+.tbl-export-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 0.6rem; border-radius: 8px; }
+.tbl-export-menu a:hover, .tbl-export-menu a:focus-visible { background: rgba(126, 170, 196, 0.14); }
 .tbl td.tbl-money, .tbl td.tbl-profit, .tbl td.tbl-int, .tbl td.tbl-minutes, .tbl td.tbl-days { text-align: right; white-space: nowrap; }
 .tbl th.tbl-money, .tbl th.tbl-profit, .tbl th.tbl-int, .tbl th.tbl-minutes, .tbl th.tbl-days { text-align: right; }
 .tbl td.tbl-date { white-space: nowrap; }
@@ -5911,8 +5940,17 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl tfoot td { font-weight: 700; border-top: 1px solid var(--edge-strong); }
 /* Une case des filtres garde au-dessus d'elle la place d'un libellé, à la même typographie, pour
    rester au niveau des champs voisins quelle que soit la police. */
-.tbl-filters .tbl-check { display: flex; flex-direction: column; flex: 0 1 12rem; }
 .tbl-filters .tbl-check::before { content: "\200b"; display: block; margin-bottom: 0.35rem; font-weight: 700; }
+/* Tableaux (G7, défaut F9) : la recherche puis des listes à leur largeur, sur une ligne quand
+   elles tiennent (l'aide de la recherche sous son champ) ; une case à cocher sur la ligne des
+   champs : sous la hauteur d'un libellé, à la hauteur d'un champ. */
+.tbl-filters .field-row > .field:not(.grow) { flex: 0 1 auto; }
+.tbl-filters .field-row > .field:not(.grow) > select { width: auto; max-width: 16rem; }
+.tbl-filters .field-row > .field.grow { flex: 1 1 16rem; max-width: 30rem; }
+.tbl-filters .tbl-check { display: flex; flex-direction: column; flex: 0 1 auto; }
+.tbl-filters .tbl-check > .check-line { min-height: 48px; }
+/* Sans script, « Filtrer » ou « Afficher » se voit : en bas de la rangée, sur la ligne des champs. */
+.tbl-filters .field-row > .filter-submit { align-self: flex-end; margin-bottom: 0.55rem; }
 .tbl-empty { color: var(--muted); }
 
 /* Statistiques de la Direction (lot F15, US5, research.md R6) : graphiques SVG lisibles sans
@@ -5923,7 +5961,8 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-bar { fill: var(--accent); }
 .tbl-bar--neg { fill: var(--muted); }
 .tbl-hatch-bg { fill: var(--surface); }
-.tbl-hatch-line { stroke: var(--accent); stroke-width: 3; }
+/* « Terminées » (la seconde série, en hachures) dans le vert de l'application (F14). */
+.tbl-hatch-line { stroke: var(--green); stroke-width: 3; }
 .tbl-value { fill: var(--text); font-size: 11px; font-weight: 700; }
 .tbl-tick { fill: var(--muted); font-size: 11px; }
 .tbl-zero { stroke: var(--text); stroke-width: 1.5; }
@@ -5940,6 +5979,12 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-import-card ul { margin: 0 0 0.75rem; padding-left: 1.1rem; color: var(--muted); }
 .tbl-import-kinds, .tbl-import-form { overflow-wrap: anywhere; }
 .tbl-hint { color: var(--muted); }
+/* F15 : la carte du fichier avant les explications ; ses champs à la largeur de lecture
+   (décision 14), l'aperçu d'un fichier à toute la largeur de la carte. */
+.tbl-import-box { margin-bottom: 1.5rem; }
+.tbl-import-box :is(.field-row, .tbl-hint) { max-width: 46rem; }
+.tbl-import-box > form { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.tbl-import-safe { font-weight: 400; }
 .tbl-import-counts { margin: 1rem 0; }
 
 /* Tuiles des statistiques (planche T046) : icônes en couleur comme celles du tableau de bord

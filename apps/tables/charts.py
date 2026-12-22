@@ -1,29 +1,25 @@
 """Graphiques des statistiques (US5, research.md R6, D-347) : SVG en ligne dessiné par
 ``tables/_chart.html`` ; toute la géométrie est calculée ici, aucun calcul dans le gabarit.
 
-Lisible sans couleur : chaque valeur est écrite au bout de sa barre ; la seconde série est en
+La plus grande valeur remplit la hauteur ou la largeur du graphique (F14) : aucun axe chiffré,
+chaque valeur est écrite au bout de sa barre. Lisible sans couleur : la seconde série est en
 hachures (motif SVG, montré dans la légende) ; l'axe zéro est marqué ; une valeur négative part
 de l'autre côté de l'axe, son signe écrit. Au lecteur d'écran : ``role="img"``, un titre et une
 description, puis le tableau de tous les chiffres (``Figures``).
 """
 
-import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 WIDTH = 640
 COLUMNS_HEIGHT = 220
-STEPS = (1, 2, 5, 10)
 ABSENT = "—"
 LABEL_CHARS = 26  # nom plus long : coupé dans le graphique, entier dans le tableau
 
 
-def nice_max(value: float) -> float:
-    """Échelle arrondie : le plus petit 1, 2 ou 5 × 10ⁿ qui contient la valeur (1 si rien)."""
-    if value <= 0:
-        return 1
-    power = 10 ** math.floor(math.log10(value))
-    return next(step * power for step in STEPS if step * power >= value)
+def scale_of(value: float) -> float:
+    """Échelle du graphique : la plus grande valeur elle-même (F14), 1 s'il n'y a rien."""
+    return value if value > 0 else 1
 
 
 @dataclass(frozen=True)
@@ -92,7 +88,7 @@ def columns(uid: str, title: str, description: str, labels: Sequence[str], serie
     top, bottom, side = 22, 26, 8
     plot = COLUMNS_HEIGHT - top - bottom
     numbers = [float(value) for item in series for value in item.values if value is not None]
-    scale = nice_max(max(numbers, default=0))
+    scale = scale_of(max(numbers, default=0))
     group = (WIDTH - 2 * side) / len(labels)
     width = group * 0.7 / len(series)
     bars, ticks = [], []
@@ -142,8 +138,8 @@ def rows(uid: str, title: str, description: str, labels: Sequence[str], series: 
     height = top + bottom + row * max(len(labels), 1)
     left, right = names, WIDTH - values
     numbers = [float(value) for value in series.values]
-    positive = nice_max(max(numbers, default=0)) if any(n > 0 for n in numbers) else 0
-    negative = nice_max(-min(numbers, default=0)) if any(n < 0 for n in numbers) else 0
+    positive = scale_of(max(numbers, default=0)) if any(n > 0 for n in numbers) else 0
+    negative = scale_of(-min(numbers, default=0)) if any(n < 0 for n in numbers) else 0
     if positive == negative == 0:
         positive = 1
     unit = (right - left) / (positive + negative)

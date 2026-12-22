@@ -420,9 +420,12 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
             "tbl-tile--end",
         ),
     ]
+    counts, delays = _interventions_cards(months, span)
+    # « Rentabilité », le plus attendu, en deuxième (F14).
     cards = [
-        *_interventions_cards(months, span),
-        _hours_card(hours_by_person(chosen, now), span),
+        counts,
         _profit_card(profitability(chosen, today, now), span),
+        delays,
+        _hours_card(hours_by_person(chosen, now), span),
     ]
     return {"period": chosen, "periods": choices(today), "tiles": tiles, "cards": cards}

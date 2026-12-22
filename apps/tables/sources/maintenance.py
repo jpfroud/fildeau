@@ -29,7 +29,7 @@ TABLE = Table(
         Column("state", "État"),  # G13 : « Demande en retard » se voit, comme dans la liste
         Column("subject", "Entretien", "link"),
         Column("created", "Création de la demande", "date"),
-        Column("client", "Client"),
+        Column("client", "Demandeur"),  # F12 : le mot des pages des entretiens
         Column("place", "Lieu"),
         Column("rhythm", "Rythme"),
     ),

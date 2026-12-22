@@ -111,7 +111,7 @@ class Interventions(Kind):
         "N'importez que les interventions qui ne sont pas encore dans Fildeau.",
         "Le client doit être dans le répertoire : importez d'abord le répertoire.",
         "Une intervention déjà présente (même client, même adresse, même date et même travail) "
-        "n'est pas reprise.",
+        "est laissée de côté.",
         "Avec un numéro de facture, l'intervention est « Facturée » ; sans, elle est "
         "« Terminée » et entre dans « À facturer ».",
     )

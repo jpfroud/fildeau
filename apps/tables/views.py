@@ -36,6 +36,7 @@ def _page(request, slug: str):
     if listing.total is not None and reading.rows:
         total = columns.display_rows([listing.total(reading.rows)], reading.columns)[0]
     query = columns.query_without_page(request.GET)
+    form = listing.form.shown(reading.filters)
     return render(
         request,
         "tables/table.html",
@@ -43,7 +44,9 @@ def _page(request, slug: str):
             "title": listing.table.title,
             "table": listing.table,
             "listing": listing,
-            "form": listing.form.shown(reading.filters),
+            "form": form,
+            # Un filtre ou une recherche choisis (G7) : « Effacer les filtres » s'affiche.
+            "filtered": any(request.GET.get(name, "").strip() for name in form.fields),
             "ordering": reading.ordering,
             "heads": columns.heads(reading.columns, reading.ordering, request.GET),
             "rows": columns.display_rows(page.object_list, reading.columns),

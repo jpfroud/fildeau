@@ -11,7 +11,7 @@ stable, croissant ou décroissant, valeurs vides toujours en dernier. Une valeur
 import re
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -42,6 +42,8 @@ class Column:
     sortable: bool = True
     note: str = ""  # phrase sous le tableau quand la colonne est montrée (décision 20)
     tone: str | None = None  # valeur montrée dans une pastille de cette couleur (G10, « Retard »)
+    wide: bool = False  # nom ou lieu : 16 rem au moins, coupé entre les mots (G8)
+    nowrap: bool = False  # numéro : sur une ligne, jamais coupé à ses tirets
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -87,6 +89,8 @@ class Table:
     sort: str
     order: str = "asc"
     empty: str = "Aucune ligne ne correspond à ces filtres."
+    # Page de travail du même nom (G9) : nom d'adresse et texte du lien sous le tableau.
+    related: tuple[str, str] | None = None
 
     def __post_init__(self):
         default = next((column for column in self.columns if column.key == self.sort), None)
@@ -164,6 +168,8 @@ class Cell:
     url: str = ""
     pill: bool = False
     tone: str = ""
+    wide: bool = False
+    nowrap: bool = False
 
 
 def money_text(amount: Decimal) -> str:
@@ -183,6 +189,9 @@ def minutes_text(minutes: int) -> str:
 
 
 def days_text(days: int) -> str:
+    """« Aujourd'hui » pour zéro jour (F12), « 1 jour », « 12 jours »."""
+    if days == 0:
+        return "Aujourd'hui"
     return f"{days} jour" if abs(days) == 1 else f"{days} jours"
 
 
@@ -222,7 +231,14 @@ def cell(column: Column, value) -> Cell:
 
 
 def display_rows(rows: Sequence[dict], columns: Sequence[Column]) -> list[list[Cell]]:
-    return [[cell(column, row.get(column.key)) for column in columns] for row in rows]
+    return [[_shown(column, row.get(column.key)) for column in columns] for row in rows]
+
+
+def _shown(column: Column, value) -> Cell:
+    shown = cell(column, value)
+    if column.wide or column.nowrap:
+        return replace(shown, wide=column.wide, nowrap=column.nowrap)
+    return shown
 
 
 def file_value(column: Column, value) -> str | date | Decimal:

@@ -105,7 +105,7 @@ Lecture groupée des heures des chantiers (D-345) :
 ### Statistiques (US5 ; FR-014 à FR-017 ; D-342, D-347, D-477)
 
 - `stats.py` : période (douze derniers mois civils ou année civile, heure suisse), comptages groupés par mois, dates lues en une requête par série et médianes en Python, heures par personne et rentabilité par les mêmes fonctions que les tableaux ; les interventions importées (entrée de journal `intervention.import`) restent hors des demandées et des délais, en une requête de plus (rang 7, R14).
-- `charts.py` : barres (verticales par mois, horizontales par personne et par chantier), échelle arrondie, valeurs écrites, zéro marqué, négatifs de l'autre côté de l'axe ; aucun calcul dans le gabarit.
+- `charts.py` : barres (verticales par mois, horizontales par personne et par chantier), la plus grande valeur remplit le graphique (F14, D-437), valeurs écrites, zéro marqué, négatifs de l'autre côté de l'axe ; aucun calcul dans le gabarit.
 - Gabarit : SVG avec `role="img"`, `<title>` et `<desc>`, motif de hachures dans `<defs>` pour la seconde série, légende ; tableau des chiffres visible juste après ; tuiles de chiffres du mois en tête, comme la maquette 03.
 
 ### Import (US6 ; FR-018 à FR-026, FR-030 ; D-340, D-343, D-344, D-346, D-349, D-472 à D-479)

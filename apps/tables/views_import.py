@@ -30,9 +30,12 @@ class ImportForm(forms.Form):
         label="Sorte de fichier", choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()]
     )
     fichier = forms.FileField(
-        label="Fichier (.xlsx ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
+        label="Fichier (Excel ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
     )
     jeton = forms.CharField(required=False, widget=forms.HiddenInput)
+
+
+FORMAT_NAMES = {"xlsx": "Excel", "csv": "CSV"}
 
 
 def _cards() -> list[dict]:
@@ -40,8 +43,13 @@ def _cards() -> list[dict]:
         {
             "kind": kind,
             "notes": [*kind.notes, f"Colonnes obligatoires : {', '.join(kind.required)}."],
+            # F15 : « Excel » plutôt que « XLSX ».
             "links": [
-                (fmt, reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}))
+                (
+                    fmt,
+                    reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}),
+                    FORMAT_NAMES.get(fmt, fmt.upper()),
+                )
                 for fmt in templates.FORMATS
             ],
         }

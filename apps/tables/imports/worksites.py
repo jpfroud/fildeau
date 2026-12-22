@@ -79,7 +79,7 @@ class Worksites(Kind):
     notes = (
         "Le client doit être dans le répertoire : importez d'abord le répertoire.",
         "Un chantier déjà présent (même référence du devis, sinon même nom au même immeuble) "
-        "n'est pas repris.",
+        "est laissé de côté.",
         "Le chantier est créé « En préparation », sans étape ni équipe.",
     )
 

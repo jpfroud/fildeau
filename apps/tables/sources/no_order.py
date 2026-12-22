@@ -30,11 +30,11 @@ TABLE = Table(
     slug="sans-bon",
     title="Sans bon reçu",
     columns=(
-        Column("number", "Numéro", "link"),
+        Column("number", "Numéro", "link", nowrap=True),
         Column("date", "Date", "date"),
         Column("since", "Depuis", "days"),
-        Column("client", "Client"),
-        Column("place", "Lieu"),
+        Column("client", "Demandeur"),  # F12 : le mot des pages des interventions
+        Column("place", "Lieu", wide=True),
         Column("work", "Travail"),
         Column("state", "État"),
         Column("workers", "Intervenants"),

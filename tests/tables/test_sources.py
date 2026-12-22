@@ -13,6 +13,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.interventions.counted import billable
 from apps.interventions.models import Status
 from apps.maintenance.models import MaintenanceRule
 from apps.maintenance.models import State as MaintenanceState
@@ -361,6 +362,11 @@ def test_to_invoice_shows_the_items_of_the_to_invoice_page(office, bureau, sites
         1,
     )
     assert site["end"] == sites.today - timedelta(days=15)
+    # G9 : de quoi il s'agit et ce qui se facture, comme la page « À facturer ».
+    assert (done["subject"], site["subject"]) == (ready.done.title, sites.finished.name)
+    assert site["billable"] is None
+    counted = billable(ready.done.time_entries.all(), ready.done.counted_minutes).billable
+    assert done["billable"] == (counted or None)
 
 
 def test_to_invoice_filters(bureau, technicien, sites, ready):

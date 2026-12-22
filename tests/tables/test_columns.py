@@ -253,3 +253,29 @@ def test_a_state_shows_in_its_pill_and_stays_a_word_in_the_file():
     assert columns.steps_text(1, 3) == "1 étape sur 3"
     assert columns.steps_text(2, 3) == "2 étapes sur 3"
     assert columns.steps_text(0, 0) == "Aucune étape"
+
+
+def test_clear_the_filters_shows_only_with_a_filter(boss):
+    """G7 : « Effacer les filtres » seulement quand un filtre ou une recherche est choisi."""
+    page = boss.get("/tableaux/chantiers/").content.decode()
+    assert "Effacer les filtres" not in page and 'class="filter-submit">Filtrer<' in page
+    page = boss.get("/tableaux/chantiers/", {"q": "essai"}).content.decode()
+    assert '· <a href="/tableaux/chantiers/">Effacer les filtres</a>' in page
+
+
+def test_zero_days_reads_today():
+    """F12 : « Aujourd'hui » plutôt que « 0 jours »."""
+    from apps.tables.columns import days_text
+
+    assert [days_text(days) for days in (0, 1, 12)] == ["Aujourd'hui", "1 jour", "12 jours"]
+
+
+def test_the_to_invoice_table_says_what_and_how_much():
+    """G9 : objet ou nom du chantier, heures facturables, travaux supplémentaires, et le lien
+    vers la page « À facturer »."""
+    from apps.tables.sources.to_invoice import TABLE
+
+    labels = [column.label for column in TABLE.columns]
+    assert labels[2:4] == ["Objet ou nom du chantier", "Demandeur ou client"]
+    assert {"Heures facturables", "Travaux supplémentaires"} <= set(labels)
+    assert TABLE.related == ("billing:to_invoice", "Facturer depuis la page « À facturer »")

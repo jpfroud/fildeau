@@ -4,8 +4,9 @@
   <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     <div class="field-row">
       <div class="field"><label for="periode">Période</label><select id="periode" name="periode">{% for value, label in periods %}<option value="{{ value }}"{% if value == period.key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {# G7 : la liste à sa largeur, effet au choix ; le bouton reste pour Entrée et sans script. #}
+      <button type="submit" class="filter-submit">Afficher</button>
     </div>
-    <div class="actions"><button type="submit" class="filter-submit">Afficher</button></div>
   </form>
   <div id="tbl-results">
   <section class="dash-tiles" aria-labelledby="stats-resume">

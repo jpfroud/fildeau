@@ -4,21 +4,25 @@
   <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     <div class="field-row">
       {% for field in form %}<div class="field{% if field.name == 'q' %} grow{% endif %}{% if field.widget_type == 'checkbox' %} tbl-check{% endif %}">{{ field.as_field_group }}</div>{% endfor %}
+      {# Décision 16 et G7 : effet au choix, sans bouton à l'écran ; il reste pour Entrée et sans script. #}
+      <button type="submit" class="filter-submit">Filtrer</button>
     </div>
     {% if ordering.key != table.sort or ordering.order != table.order %}<input type="hidden" name="tri" value="{{ ordering.key }}"><input type="hidden" name="ordre" value="{{ ordering.order }}">{% endif %}
-    <div class="actions">
-      <button type="submit" class="filter-submit">Filtrer</button>
-      <a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>
-    </div>
   </form>
   {# Décision 16 (D-399) : un choix met à jour cette région seule, le formulaire reste tel quel. #}
   <div id="tbl-results">
   <div class="list-head">
-    <p role="status"><strong>{{ count }}</strong></p>
+    {# « Effacer les filtres » seulement s'il y en a un (G7), dans la région mise à jour au choix. #}
+    {# F12 : une seule phrase quand rien ne correspond, au lieu de « 0 entretien » et d'une phrase. #}
+    <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ table.empty }}{% endif %}{% if filtered %} · <a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
     {% if page.paginator.count %}
-      <div class="actions">
-        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter en tableur (.xlsx)</a>
-        <a class="button secondary" href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Exporter en CSV</a>
+      {# F13 : Excel en clair ; le CSV, pour un autre logiciel, dans un menu. #}
+      <div class="actions tbl-exports">
+        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter vers Excel</a>
+        <details class="tbl-export-more">
+          <summary>Autre format</summary>
+          <div class="tbl-export-menu"><a href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Fichier CSV, pour un autre logiciel</a></div>
+        </details>
       </div>
     {% endif %}
   </div>
@@ -26,9 +30,8 @@
     {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
     {% include "tables/_table.html" %}
     {% for head in heads %}{% if head.column.note %}<p class="hint">{{ head.column.note }}</p>{% endif %}{% endfor %}
+    {% if table.related %}<p class="tbl-related"><a href="{% url table.related.0 %}">{{ table.related.1 }}</a></p>{% endif %}
     {% include "interventions/billing/_pages.html" %}
-  {% else %}
-    <p class="tbl-empty">{{ table.empty }}</p>
   {% endif %}
   </div>
 {% endblock %}

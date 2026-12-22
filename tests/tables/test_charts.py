@@ -1,6 +1,7 @@
-"""Graphiques des statistiques (US5, research.md R6, D-347 ; FR-016, SC-006) : échelle
-arrondie, axe zéro, négatifs de l'autre côté de l'axe, valeurs écrites ; SVG accessible sans
-attribut ``style`` ; tableau des chiffres qui reprend toutes les valeurs."""
+"""Graphiques des statistiques (US5, research.md R6, D-347 ; FR-016, SC-006) : la plus grande
+valeur remplit le graphique (F14), axe zéro, négatifs de l'autre côté de l'axe, valeurs
+écrites ; SVG accessible sans attribut ``style`` ; tableau des chiffres qui reprend toutes les
+valeurs."""
 
 import re
 from decimal import Decimal
@@ -12,11 +13,9 @@ from apps.tables import charts
 from apps.tables.columns import money_text
 
 
-@pytest.mark.parametrize(
-    ("value", "scale"), [(0, 1), (0.3, 0.5), (7, 10), (12, 20), (45, 50), (100, 100), (101, 200)]
-)
-def test_the_scale_is_rounded(value, scale):
-    assert charts.nice_max(value) == pytest.approx(scale)
+@pytest.mark.parametrize(("value", "scale"), [(0, 1), (0.3, 0.3), (7, 7), (328, 328)])
+def test_the_largest_value_is_the_scale(value, scale):
+    assert charts.scale_of(value) == pytest.approx(scale)
 
 
 def _months():
@@ -33,7 +32,8 @@ def test_columns_are_drawn_to_scale_from_the_zero_axis():
     chart = _months()
     first, second, third, fourth = chart.bars
     zero_y = chart.zero[1]
-    assert (first.text, third.text) == ("5", "8")  # échelle 10 : la moitié, puis 8 dixièmes
+    assert (first.text, third.text) == ("5", "8")  # échelle 8 : la plus haute remplit tout
+    assert third.y == pytest.approx(22)  # haut de la zone de dessin (F14)
     assert first.y + first.height == third.y + third.height == pytest.approx(zero_y)
     assert third.height / first.height == pytest.approx(8 / 5)
     assert (second.hatched, second.height, second.text) == (True, 0, "0")
@@ -54,7 +54,8 @@ def test_a_negative_value_starts_on_the_other_side_of_the_axis():
     assert gain.x == pytest.approx(zero_x) and not gain.negative
     assert loss.x + loss.width == pytest.approx(zero_x, abs=0.2) and loss.negative  # au dixième
     assert loss.text.startswith("CHF -1") and loss.text_x > zero_x  # signe écrit, lisible
-    assert gain.width / loss.width == pytest.approx(5000 / 2000, rel=0.01)  # échelles 5000, 2000
+    assert gain.width / loss.width == pytest.approx(3000 / 1200.5, rel=0.01)  # valeurs exactes
+    assert gain.x + gain.width == pytest.approx(640 - 100, abs=0.2)  # jusqu'aux chiffres (F14)
 
 
 def test_the_svg_is_accessible_without_style_and_the_table_repeats_every_value():

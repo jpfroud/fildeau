@@ -43,10 +43,12 @@ TABLE = Table(
     slug="chantiers",
     title="Chantiers",
     columns=(
-        Column("number", "Numéro", "link"),
-        Column("name", "Nom", "link"),
+        # Le nom d'abord (G8, défaut G10) : c'est par lui qu'on reconnaît un chantier, et la
+        # première colonne reste en vue quand le tableau défile de côté.
+        Column("name", "Nom", "link", wide=True),
+        Column("number", "Numéro", "link", nowrap=True),
         Column("client", "Client"),
-        Column("place", "Lieu"),
+        Column("place", "Lieu", wide=True),
         Column("manager", "Responsable"),
         Column("state", "État"),
         Column("progress", "Avancement"),

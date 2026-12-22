@@ -101,7 +101,7 @@ def _csv(*rows) -> bytes:
 def _check(page: Page, kind: str, content: bytes) -> None:
     """« Vérifier » : la sorte, le fichier, puis l'aperçu dans sa zone (HTMX)."""
     page.get_by_label(_label("Sorte de fichier")).select_option(kind)
-    files = page.get_by_label(_label("Fichier (.xlsx ou CSV)"))
+    files = page.get_by_label(_label("Fichier (Excel ou CSV)"))
     files.set_input_files({"name": f"{kind}.csv", "mimeType": "text/csv", "buffer": content})
     with page.expect_response(re.compile(r"/tableaux/import/verifier/$")):
         page.get_by_role("button", name="Vérifier").click()
@@ -183,7 +183,7 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     expect(page.locator("th[aria-sort]")).to_have_count(1)
     assert page.goto(f"{page.url}&page=2").status == 200
     with page.expect_download() as download:
-        page.get_by_role("link", name="Exporter en tableur (.xlsx)").click()
+        page.get_by_role("link", name="Exporter vers Excel").click()
     assert download.value.suggested_filename.endswith(".xlsx")
 
     for tab in OFFICE_TABS[1:]:

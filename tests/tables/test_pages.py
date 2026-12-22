@@ -74,8 +74,9 @@ def test_pages_hold_fifty_rows_and_keep_the_query(office, trial):
 def test_an_empty_table_says_so_without_export(office, trial):
     trial(0)
     page = office.get(URL).content.decode()
-    assert "Aucune ligne ne correspond à ces filtres (essai)." in page
-    assert "<strong>0 ligne</strong>" in page
+    # F12 : une seule phrase, dans la ligne du compte, sans « 0 ligne ».
+    assert '<p role="status">Aucune ligne ne correspond à ces filtres (essai).</p>' in page
+    assert "0 ligne" not in page
     assert "Exporter" not in page
     assert "<table" not in page
 

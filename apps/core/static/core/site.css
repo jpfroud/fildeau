@@ -99,7 +99,8 @@
      côtés, un éclat et une pointe de cyan en bas. « --card » réunit les deux. */
   --card-fill:
     linear-gradient(180deg, rgba(84, 140, 172, 0.52) 0, rgba(74, 128, 160, 0.32) 0.35rem, rgba(60, 108, 138, 0.15) 0.75rem, rgba(48, 92, 120, 0.05) 1.2rem, rgba(48, 92, 120, 0) 1.9rem) padding-box,
-    linear-gradient(180deg, #07121a 0, #030c14 2.6rem, #020a11 100%) padding-box;
+    linear-gradient(180deg, #07121a 0, #030c14 2.6rem, var(--card-low) 100%) padding-box;
+  --card-low: #020a11;
   --card-light:
     radial-gradient(62% 0.9rem at 44% 0, #ffffff, rgba(255, 255, 255, 0)) border-box,
     radial-gradient(30% 1.1rem at 62% 100%, rgba(196, 240, 246, 0.95), rgba(196, 240, 246, 0)) border-box,
@@ -113,9 +114,10 @@
   --row-fill: linear-gradient(180deg, #04131c, #000d15 45%, #010f17) padding-box;
   --row-line: linear-gradient(90deg, rgba(112, 152, 172, 0.24), rgba(146, 184, 200, 0.56) 28%, rgba(200, 226, 235, 0.82) 52%, rgba(140, 194, 208, 0.56) 74%, rgba(112, 152, 172, 0.26));
   --row-light: radial-gradient(0.5rem 40% at 100% 58%, rgba(76, 170, 180, 0.6), rgba(76, 170, 180, 0)) border-box, var(--row-line) border-box;
+  /* Cadre des réponses et de la signature du rapport : une rangée au bureau, plus clair au téléphone. */
+  --frame: var(--row-fill), var(--row-light);
   /* Barre du haut du bureau (recherche, cloche, compte) : bord gris clair en haut, bleu-vert en bas. */
   --bar-light: linear-gradient(#010a11, #010a11) padding-box, linear-gradient(180deg, #b6bcbe, #74838f 45%, #5f95a9) border-box;
-  --blue-box: linear-gradient(180deg, #0a4a8a, #06325f);
   --font: "Fildeau Sans", "Fildeau Sans Windows", "Fildeau Sans Android", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Icônes (24 × 24, trait de 2 px, bouts ronds) : la couleur vient de background-color. Celles
@@ -123,7 +125,7 @@
      seul dessin par icône : partout ailleurs, « --icon: var(--i-…) », jamais une copie. */
   --i-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 11.9 12 2.6l10.2 9.3'/%3E%3Cpath d='M4.4 10.3V21.4h5v-6.6h5.2v6.6h5V10.3'/%3E%3C/svg%3E");
   --i-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
-  --i-plus-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
+  --i-plus-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10.6'/%3E%3Cpath d='M12 7.2v9.6M7.2 12h9.6'/%3E%3C/svg%3E");
   --i-plus-square: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
   --i-clipboard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.4' y='3.8' width='17.2' height='18.4' rx='2'/%3E%3Cpath d='M8 1.6v4.2M16 1.6v4.2'/%3E%3Cpath d='M7.6 11h8.8M7.6 16.2h5.4'/%3E%3C/svg%3E");
   --i-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M4.5 6h.01M4.5 12h.01M4.5 18h.01'/%3E%3C/svg%3E");
@@ -137,25 +139,25 @@
   --i-users: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='8.1' rx='3.7' ry='4.1'/%3E%3Cpath d='M5.4 20.4c0-3.8 2.6-6 6.6-6s6.6 2.2 6.6 6z'/%3E%3Cpath d='M7 4.7a3.4 3.4 0 0 0-1.5 6.6C2.9 12.2 1.2 14.3 1.2 17.6h1.8M17 4.7a3.4 3.4 0 0 1 1.5 6.6c2.6.9 4.3 3 4.3 6.3H21'/%3E%3C/svg%3E");
   --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M9.95 4.06 10.23 1.45 13.77 1.45 14.05 4.06 16.16 4.93 18.21 3.29 20.71 5.79 19.07 7.84 19.94 9.95 22.55 10.23 22.55 13.77 19.94 14.05 19.07 16.16 20.71 18.21 18.21 20.71 16.16 19.07 14.05 19.94 13.77 22.55 10.23 22.55 9.95 19.94 7.84 19.07 5.79 20.71 3.29 18.21 4.93 16.16 4.06 14.05 1.45 13.77 1.45 10.23 4.06 9.95 4.93 7.84 3.29 5.79 5.79 3.29 7.84 4.93z'/%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3C/svg%3E");
   --i-sliders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'/%3E%3Ccircle cx='15' cy='6' r='2'/%3E%3Ccircle cx='9' cy='12' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E");
-  --i-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.5 21a7.5 7.5 0 0 1 15 0'/%3E%3C/svg%3E");
+  --i-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='6.7' r='4.6'/%3E%3Cpath d='M2.3 21.7c0-4 4-6.9 9.7-6.9s9.7 2.9 9.7 6.9z'/%3E%3C/svg%3E");
   --i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10.5' rx='2'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
   --i-logout: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='m16 17 5-5-5-5'/%3E%3Cpath d='M21 12H9'/%3E%3C/svg%3E");
-  --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10.4'/%3E%3Cpath d='M12 6.2V12l4.5 2.9'/%3E%3C/svg%3E");
   --i-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 1.8 22.2 6.9 12 12 1.8 6.9z'/%3E%3Cpath d='M3.4 9.9v7.5L12 22.2l8.6-4.8V9.9'/%3E%3Cpath d='M12 12v10.2'/%3E%3Cpath d='M1.8 6.9v2.3l4.8 2.5M22.2 6.9v2.3l-4.8 2.5'/%3E%3C/svg%3E");
-  --i-camera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5A1.5 1.5 0 0 1 4.5 7h3L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5V19a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z'/%3E%3Ccircle cx='12' cy='13.5' r='3.5'/%3E%3C/svg%3E");
+  --i-camera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.9 8.4a2 2 0 0 1 2-2h2.3a1.4 1.4 0 0 0 1.2-.6l1.4-2.2a1.4 1.4 0 0 1 1.2-.6h4a1.4 1.4 0 0 1 1.2.6l1.4 2.2a1.4 1.4 0 0 0 1.2.6h2.3a2 2 0 0 1 2 2v10.7a2 2 0 0 1-2 2H3.9a2 2 0 0 1-2-2z'/%3E%3Ccircle cx='12' cy='13.3' r='4.1'/%3E%3Cpath d='M18.5 9.5h.01'/%3E%3C/svg%3E");
   --i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.9' y='2.5' width='20.2' height='19' rx='2.6'/%3E%3Cg fill='black' stroke-width='1.2'%3E%3Ccircle cx='8.1' cy='8.5' r='1.7'/%3E%3Cpath d='m5 17.6 4.3-5.3 2.9 3 3.3-5.2 3.7 7.5z'/%3E%3C/g%3E%3C/svg%3E");
   --i-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.4 1.9H5.8A1.8 1.8 0 0 0 4 3.7v16.6a1.8 1.8 0 0 0 1.8 1.8h12.4a1.8 1.8 0 0 0 1.8-1.8V7.5z'/%3E%3Cpath d='M14.4 1.9v5.6H20'/%3E%3Cpath d='M8.2 8.4h2.4M8.2 12.8h7.6M8.2 17.2h7.6'/%3E%3C/svg%3E");
   --i-report: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.4 10.4V7.4l-5.5-5.5H4.9a1.8 1.8 0 0 0-1.8 1.8v16.6a1.8 1.8 0 0 0 1.8 1.8h12.7a1.8 1.8 0 0 0 1.8-1.8v-1.3'/%3E%3Cpath d='M13.9 1.9v5.5h5.5'/%3E%3Cpath d='M7 8.4h2.8M7 12.8h6.4M7 17.2h2.4'/%3E%3Cpath d='m12.7 16.7 2.7 2.8 6.6-7.3'/%3E%3C/svg%3E");
-  --i-pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13.5 6.5 4 4'/%3E%3C/svg%3E");
-  --i-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6'/%3E%3Cpath d='m17 3.5 3.5 3.5-8.5 8.5-4.2.7.7-4.2z'/%3E%3C/svg%3E");
+  --i-pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 22 1.4-6L16.3 3.1a2.4 2.4 0 0 1 3.4 0l1.2 1.2a2.4 2.4 0 0 1 0 3.4L8 20.6z'/%3E%3Cpath d='m13.9 5.5 4.6 4.6'/%3E%3C/svg%3E");
+  --i-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.2 3H5a2.6 2.6 0 0 0-2.6 2.6V19A2.6 2.6 0 0 0 5 21.6h13.4A2.6 2.6 0 0 0 21 19v-7.2'/%3E%3Cpath d='m17.9 1.9 4.2 4.2-9.9 9.9-5 .8.8-5z'/%3E%3C/svg%3E");
   --i-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13'/%3E%3Cpath d='M10 11v5.5M14 11v5.5'/%3E%3C/svg%3E");
   --i-paperclip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1L13 4.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6'/%3E%3C/svg%3E");
   --i-check-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.5 2.5L16 9.5'/%3E%3C/svg%3E");
   --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z'/%3E%3C/svg%3E");
-  --i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M21.4 2.6 2.9 10.1c-.8.3-.8 1.4 0 1.7l6.6 2.4 2.4 6.6c.3.8 1.4.8 1.7 0L21.4 2.6zM10.4 13.6l5.2-5.2'/%3E%3C/svg%3E");
+  --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M2.8 3.6v16.8a1.8 1.8 0 0 0 2.7 1.6l15-8.4a1.8 1.8 0 0 0 0-3.2L5.5 2a1.8 1.8 0 0 0-2.7 1.6z'/%3E%3C/svg%3E");
+  --i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M22 1.2 1.7 9.5c-1 .4-1 1.7 0 2.1l5.7 2.3L18.1 5.9 8.2 16.1v5c0 1.1 1.3 1.6 2 .7l2.3-3.5 5.8 3c.9.5 1.9 0 2.1-1L23.4 2.4c.2-1-.6-1.5-1.4-1.2z'/%3E%3C/svg%3E");
   --i-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7'/%3E%3C/svg%3E");
-  --i-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M6.6 3.2h2.6c.5 0 .9.3 1 .8l.8 3.4c.1.4 0 .8-.3 1.1l-1.7 1.6a13.5 13.5 0 0 0 4.9 4.9l1.6-1.7c.3-.3.7-.4 1.1-.3l3.4.8c.5.1.8.5.8 1v2.6c0 1-.8 1.8-1.8 1.8C10.5 21.2 2.8 13.5 2.8 5c0-1 .8-1.8 1.8-1.8z'/%3E%3C/svg%3E");
+  --i-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M2.1 1.9C3 1.2 4.3.9 5.7.9c1 0 1.8.5 2.1 1.5l1.4 4.1c.2.7 0 1.3-.5 1.7L7 9.6c1.3 3.6 3.6 6.4 6.8 8.4l1.7-1.9c.5-.6 1.2-.8 2-.6l4 1.3c1 .3 1.5 1 1.5 2.1 0 2.8-1.8 4.2-4.8 4.2C10 23.1.9 13.6.9 4.5c0-1.1.4-1.9 1.2-2.6z'/%3E%3C/svg%3E");
   --i-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22.3S4 15.7 4 9.7a8 8 0 0 1 16 0c0 6-8 12.6-8 12.6z'/%3E%3Ccircle cx='12' cy='9.7' r='2.5'/%3E%3C/svg%3E");
   --i-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2.5c3.6 4.6 6.5 8.1 6.5 11.5a6.5 6.5 0 0 1-13 0c0-3.4 2.9-6.9 6.5-11.5z'/%3E%3C/svg%3E");
   --i-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4 2 18.2a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9.2v5M12 17.4v.1'/%3E%3C/svg%3E");
@@ -188,26 +190,59 @@
      fichiers statiques réécrit la référence et l'image ne s'affiche plus.
      Bureau, en-tête et menu (s1-13), relevées point par point sur la maquette (L8, unités : ses
      pixels) : un ruban, deux fils presque blancs sur ses bords, un halo flou sans marche.
-     Téléphone (« wave ») : traits superposés, de plus en plus larges et transparents. */
+     Téléphone (« wave », s1-08, unités : px CSS d'un écran de 390) : large et vive aux deux bouts,
+     fine au milieu ; le bas de l'en-tête est à y = 60,4, le halo continue dessous (D-455). */
   --streak-head: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 892 110' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M0 40C12 40.1 48 39.4 72 40.4 96 41.4 120 43.6 144 46 168 48.4 192 51.8 216 55 240 58.2 265.3 62.7 288 65.5 310.7 68.3 332 70.2 352 71.8 372 73.4 386.7 75.2 408 75.2 429.3 75.2 456 73.5 480 72 504 70.5 528 68.2 552 66 576 63.8 600 60.9 624 59 648 57.1 672 55.7 696 54.8 720 53.9 744 53.3 768 53.8 792 54.3 819.3 56.1 840 58 860.7 59.9 883.3 63.8 892 65L892 85C883.3 83.7 860.7 79.5 840 77 819.3 74.5 792 71.6 768 70 744 68.4 720 67.6 696 67.6 672 67.6 648 68.8 624 70 600 71.2 576 73.3 552 74.6 528 75.9 504 77 480 77.6 456 78.1 429.3 78.1 408 77.9 386.7 77.7 372 77.5 352 76.4 332 75.4 310.7 73.6 288 71.6 265.3 69.6 240 66.5 216 64.4 192 62.4 168 60.6 144 59.3 120 58 96 56.5 72 56.8 48 57.1 12 60.3 0 61Z'/%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.013' stop-color='%23012450' stop-opacity='0'/%3E%3Cstop offset='.054' stop-color='%23003a81' stop-opacity='.95'/%3E%3Cstop offset='.103' stop-color='%230160e0'/%3E%3Cstop offset='.161' stop-color='%2300b8fe'/%3E%3Cstop offset='.191' stop-color='%2300e4fc'/%3E%3Cstop offset='.242' stop-color='%230084fd'/%3E%3Cstop offset='.296' stop-color='%230054d2'/%3E%3Cstop offset='.43' stop-color='%230178cf'/%3E%3Cstop offset='.484' stop-color='%2301b456'/%3E%3Cstop offset='.565' stop-color='%230cca00'/%3E%3Cstop offset='.619' stop-color='%233cf901'/%3E%3Cstop offset='.686' stop-color='%2392fc01'/%3E%3Cstop offset='.753' stop-color='%2329f700'/%3E%3Cstop offset='.807' stop-color='%23039500'/%3E%3Cstop offset='.861' stop-color='%23014f01'/%3E%3Cstop offset='.989' stop-color='%23002010' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.009' stop-color='%230271cd' stop-opacity='0'/%3E%3Cstop offset='.054' stop-color='%2301b7f7'/%3E%3Cstop offset='.108' stop-color='%2305f4ff'/%3E%3Cstop offset='.17' stop-color='%23d8ffff'/%3E%3Cstop offset='.242' stop-color='%2300f2fb'/%3E%3Cstop offset='.296' stop-color='%23008cf1'/%3E%3Cstop offset='.377' stop-color='%230a78e8'/%3E%3Cstop offset='.457' stop-color='%23018baf'/%3E%3Cstop offset='.552' stop-color='%232fe805'/%3E%3Cstop offset='.619' stop-color='%23b0ff00'/%3E%3Cstop offset='.68' stop-color='%23faffe0'/%3E%3Cstop offset='.753' stop-color='%23bffa07'/%3E%3Cstop offset='.807' stop-color='%2391f403'/%3E%3Cstop offset='.843' stop-color='%231fc002'/%3E%3Cstop offset='.893' stop-color='%230c6712' stop-opacity='.9'/%3E%3Cstop offset='.955' stop-color='%23032611' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.03' stop-color='%230060d0' stop-opacity='0'/%3E%3Cstop offset='.103' stop-color='%230064e0' stop-opacity='.5'/%3E%3Cstop offset='.176' stop-color='%230078ff'/%3E%3Cstop offset='.283' stop-color='%23005ad0' stop-opacity='.28'/%3E%3Cstop offset='.484' stop-color='%23008a50' stop-opacity='.1'/%3E%3Cstop offset='.574' stop-color='%230a9a10' stop-opacity='.35'/%3E%3Cstop offset='.686' stop-color='%2324d008' stop-opacity='.85'/%3E%3Cstop offset='.809' stop-color='%230a9a08' stop-opacity='.35'/%3E%3Cstop offset='.899' stop-color='%23067008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='12'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='1.6'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' filter='url%28%23l%29' stroke-width='9'/%3E%3Cuse href='%23r' filter='url%28%23m%29' stroke-width='2'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke='url%28%23e%29'%3E%3Cuse href='%23r' filter='url%28%23n%29' stroke-width='3.4' opacity='.85'/%3E%3Cuse href='%23r' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E");
   --streak-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 292 162' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M-9 108.6C1.8 104.7 35.3 92.3 56 85.2 76.7 78.1 95.5 71.8 115 65.8 134.5 59.8 153.7 53.8 173 49.4 192.3 45 211.2 42.3 231 39.2 250.8 36.1 281.8 32.4 292 31L292 46C281.8 47.5 250.8 51.3 231 55 211.2 58.7 192.3 62.8 173 68 153.7 73.2 134.5 78.5 115 86 95.5 93.5 76.7 102.3 56 113 35.3 123.7 1.8 143.8 -9 150Z'/%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='0' stop-color='%23001939'/%3E%3Cstop offset='.12' stop-color='%23003067'/%3E%3Cstop offset='.229' stop-color='%23005ed3'/%3E%3Cstop offset='.284' stop-color='%23008bfe'/%3E%3Cstop offset='.339' stop-color='%2301c6fe'/%3E%3Cstop offset='.404' stop-color='%2300e8fd'/%3E%3Cstop offset='.459' stop-color='%2300e0d8'/%3E%3Cstop offset='.514' stop-color='%2301c84a'/%3E%3Cstop offset='.568' stop-color='%2300e312'/%3E%3Cstop offset='.623' stop-color='%233cf604'/%3E%3Cstop offset='.712' stop-color='%2392f600'/%3E%3Cstop offset='.774' stop-color='%232cf600'/%3E%3Cstop offset='.832' stop-color='%2301a200'/%3E%3Cstop offset='.887' stop-color='%23005e03'/%3E%3Cstop offset='.979' stop-color='%23001a08' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='0' stop-color='%23003f8c'/%3E%3Cstop offset='.065' stop-color='%230165c8'/%3E%3Cstop offset='.12' stop-color='%230096f1'/%3E%3Cstop offset='.175' stop-color='%2300b0fe'/%3E%3Cstop offset='.24' stop-color='%2320ecff'/%3E%3Cstop offset='.336' stop-color='%23f4ffff'/%3E%3Cstop offset='.438' stop-color='%2340feff'/%3E%3Cstop offset='.503' stop-color='%2305fed0'/%3E%3Cstop offset='.61' stop-color='%23d8ffb0'/%3E%3Cstop offset='.685' stop-color='%23f8ffb0'/%3E%3Cstop offset='.76' stop-color='%23eaff40'/%3E%3Cstop offset='.815' stop-color='%239cff10'/%3E%3Cstop offset='.863' stop-color='%234cf008'/%3E%3Cstop offset='.911' stop-color='%231e9808' stop-opacity='.8'/%3E%3Cstop offset='.973' stop-color='%230a4008' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='.103' stop-color='%230058c0' stop-opacity='0'/%3E%3Cstop offset='.212' stop-color='%230070e0' stop-opacity='.45'/%3E%3Cstop offset='.329' stop-color='%230090ff'/%3E%3Cstop offset='.428' stop-color='%230098e8' stop-opacity='.95'/%3E%3Cstop offset='.531' stop-color='%2300b070' stop-opacity='.85'/%3E%3Cstop offset='.685' stop-color='%2318c80c'/%3E%3Cstop offset='.822' stop-color='%230aa008' stop-opacity='.5'/%3E%3Cstop offset='.925' stop-color='%23067008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-80' y='-80' width='452' height='322'%3E%3CfeGaussianBlur stdDeviation='17'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-60' y='-60' width='412' height='282'%3E%3CfeGaussianBlur stdDeviation='6'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-60' y='-60' width='412' height='282'%3E%3CfeGaussianBlur stdDeviation='2'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' y='7' filter='url%28%23l%29' stroke-width='10'/%3E%3Cuse href='%23r' filter='url%28%23m%29' stroke-width='2'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke='url%28%23e%29'%3E%3Cuse href='%23r' filter='url%28%23n%29' stroke-width='4.6' opacity='.7'/%3E%3Cuse href='%23r' stroke-width='2.2'/%3E%3C/g%3E%3C/svg%3E");
-  --streak-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%231a86ff'/%3E%3Cstop offset='.28' stop-color='%2300b8ff'/%3E%3Cstop offset='.5' stop-color='%23096aa0' stop-opacity='.35'/%3E%3Cstop offset='.72' stop-color='%233fe23a'/%3E%3Cstop offset='1' stop-color='%23b6ff2a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none' stroke='url%28%23g%29' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='22' stroke-opacity='.06' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='10' stroke-opacity='.14' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='4.5' stroke-opacity='.4' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='2.2' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3C/g%3E%3C/svg%3E");
+  --streak-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 104' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%23003f80'/%3E%3Cstop offset='.051' stop-color='%23015ba8'/%3E%3Cstop offset='.082' stop-color='%230078d2'/%3E%3Cstop offset='.118' stop-color='%23008cee'/%3E%3Cstop offset='.159' stop-color='%230092f8'/%3E%3Cstop offset='.205' stop-color='%230082ee'/%3E%3Cstop offset='.328' stop-color='%23013d70'/%3E%3Cstop offset='.426' stop-color='%230c1a24'/%3E%3Cstop offset='.615' stop-color='%2312281f'/%3E%3Cstop offset='.695' stop-color='%232a7802'/%3E%3Cstop offset='.769' stop-color='%2362ca00'/%3E%3Cstop offset='.81' stop-color='%2390ee02'/%3E%3Cstop offset='.879' stop-color='%237cde01'/%3E%3Cstop offset='.933' stop-color='%23449f01'/%3E%3Cstop offset='1' stop-color='%231d5601'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%23002a55'/%3E%3Cstop offset='.051' stop-color='%230168bc'/%3E%3Cstop offset='.072' stop-color='%2301a0e6'/%3E%3Cstop offset='.118' stop-color='%230cecfc'/%3E%3Cstop offset='.144' stop-color='%2348f2ff'/%3E%3Cstop offset='.169' stop-color='%230ceaff'/%3E%3Cstop offset='.231' stop-color='%2300a2f6'/%3E%3Cstop offset='.256' stop-color='%230076d0'/%3E%3Cstop offset='.333' stop-color='%2302406e'/%3E%3Cstop offset='.426' stop-color='%23303f4c'/%3E%3Cstop offset='.513' stop-color='%2328343d'/%3E%3Cstop offset='.574' stop-color='%23384e5b'/%3E%3Cstop offset='.61' stop-color='%232a4848'/%3E%3Cstop offset='.633' stop-color='%231e4d18'/%3E%3Cstop offset='.672' stop-color='%23256410'/%3E%3Cstop offset='.708' stop-color='%23469e02'/%3E%3Cstop offset='.759' stop-color='%23a2f406'/%3E%3Cstop offset='.81' stop-color='%23f4fe90'/%3E%3Cstop offset='.836' stop-color='%23ffffff'/%3E%3Cstop offset='.908' stop-color='%23ffffff'/%3E%3Cstop offset='.954' stop-color='%23dcfb24'/%3E%3Cstop offset='.974' stop-color='%23a2f001'/%3E%3Cstop offset='1' stop-color='%2374d404'/%3E%3C/linearGradient%3E%3ClinearGradient id='f' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%230074d0'/%3E%3Cstop offset='.067' stop-color='%2310e4ff'/%3E%3Cstop offset='.092' stop-color='%23a0faff'/%3E%3Cstop offset='.128' stop-color='%23d0fdff'/%3E%3Cstop offset='.154' stop-color='%235cf9ff'/%3E%3Cstop offset='.195' stop-color='%230cf4ff'/%3E%3Cstop offset='.226' stop-color='%2300ccff'/%3E%3Cstop offset='.297' stop-color='%230180cc'/%3E%3Cstop offset='.426' stop-color='%23141f27'/%3E%3Cstop offset='.615' stop-color='%2314301e'/%3E%3Cstop offset='.687' stop-color='%234aa404'/%3E%3Cstop offset='.785' stop-color='%2390e808'/%3E%3Cstop offset='.836' stop-color='%2392f004'/%3E%3Cstop offset='.933' stop-color='%23409e02'/%3E%3Cstop offset='1' stop-color='%231a5000'/%3E%3C/linearGradient%3E%3ClinearGradient id='i' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%230084e0' stop-opacity='.1'/%3E%3Cstop offset='.051' stop-color='%230084e0' stop-opacity='.32'/%3E%3Cstop offset='.103' stop-color='%230088ea' stop-opacity='.95'/%3E%3Cstop offset='.159' stop-color='%230080e0' stop-opacity='.85'/%3E%3Cstop offset='.215' stop-color='%230078d8' stop-opacity='.5'/%3E%3Cstop offset='.282' stop-color='%230068c0' stop-opacity='.22'/%3E%3Cstop offset='.385' stop-color='%230058a0' stop-opacity='0'/%3E%3Cstop offset='.641' stop-color='%23208000' stop-opacity='0'/%3E%3Cstop offset='.733' stop-color='%233cc006' stop-opacity='.22'/%3E%3Cstop offset='.821' stop-color='%2348d00a' stop-opacity='.5'/%3E%3Cstop offset='.872' stop-color='%2348d00a' stop-opacity='.55'/%3E%3Cstop offset='.933' stop-color='%2334a808' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%23248006' stop-opacity='.3'/%3E%3C/linearGradient%3E%3ClinearGradient id='j' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='.692' stop-color='%233cc006' stop-opacity='0'/%3E%3Cstop offset='.815' stop-color='%2366e810' stop-opacity='.95'/%3E%3Cstop offset='.882' stop-color='%235ce00c'/%3E%3Cstop offset='.928' stop-color='%2340b808' stop-opacity='.8'/%3E%3Cstop offset='.964' stop-color='%233cb008' stop-opacity='.35'/%3E%3Cstop offset='1' stop-color='%2338a808' stop-opacity='.12'/%3E%3C/linearGradient%3E%3Cfilter id='k' filterUnits='userSpaceOnUse' x='-20' y='-20' width='430' height='144'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-20' y='-20' width='430' height='144'%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-60' y='-60' width='510' height='224'%3E%3CfeGaussianBlur stdDeviation='12'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-10' y='-10' width='410' height='124'%3E%3CfeGaussianBlur stdDeviation='1.7'/%3E%3C/filter%3E%3Cpath id='r' d='M-6 20.2C7.3 19.9 20.7 21.3 34 23.3 52.7 26 71.3 31.1 90 36.5 110 42.4 130 47.8 150 51.5 167.7 54.8 185.3 56.1 203 56 222.7 55.9 242.3 55 262 51.2 281.3 47.6 300.7 42.3 320 37 345.3 30.1 370.7 22.8 396 19.2L396 34.6C370.7 34.9 345.3 40.1 320 44.5 300.7 47.8 281.3 51.2 262 53.3 242.3 55.5 222.7 56.6 203 56.7 185.3 56.8 167.7 55.8 150 53.7 130 51.3 110 47.1 90 43.8 71.3 40.7 52.7 36.7 34 35.9 20.7 35.4 7.3 36.9 -6 38.3Z'/%3E%3Cpath id='h' d='M-6 20.2C7.3 19.9 20.7 21.3 34 23.3 52.7 26 71.3 31.1 90 36.5 110 42.4 130 47.8 150 51.5 167.7 54.8 185.3 56.1 203 56 222.7 55.9 242.3 55 262 51.2 281.3 47.6 300.7 42.3 320 37 345.3 30.1 370.7 22.8 396 19.2'/%3E%3Cpath id='b' d='M-6 38.3C7.3 36.9 20.7 35.4 34 35.9 52.7 36.7 71.3 40.7 90 43.8 110 47.1 130 51.3 150 53.7 167.7 55.8 185.3 56.8 203 56.7 222.7 56.6 242.3 55.5 262 53.3 281.3 51.2 300.7 47.8 320 44.5 345.3 40.1 370.7 34.9 396 34.6'/%3E%3CclipPath id='c'%3E%3Cuse href='%23r'/%3E%3C/clipPath%3E%3CclipPath id='d'%3E%3Cpath d='M203 56.7C222.7 56.6 242.3 55.5 262 53.3 281.3 51.2 300.7 47.8 320 44.5 345.3 40.1 370.7 34.9 396 34.6V104H203Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url%28%23d%29'%3E%3Cellipse cx='334' cy='44' rx='36' ry='10' fill='%233ca10f' opacity='.64' filter='url%28%23l%29'/%3E%3C/g%3E%3Cg fill='none' stroke-width='8'%3E%3Cuse href='%23b' stroke='url%28%23i%29' filter='url%28%23k%29' opacity='.78'/%3E%3Cuse href='%23h' stroke='url%28%23j%29' filter='url%28%23m%29' opacity='.44'/%3E%3C/g%3E%3Cg clip-path='url%28%23c%29'%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke-width='4' filter='url%28%23n%29' opacity='.65'%3E%3Cuse href='%23h' stroke='url%28%23e%29'/%3E%3Cuse href='%23b' stroke='url%28%23f%29'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke-width='.9'%3E%3Cuse href='%23b' stroke='url%28%23f%29'/%3E%3Cuse href='%23h' stroke='url%28%23e%29'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-/* Au téléphone, les maquettes sont plus « graphite » que bleu nuit (M1, M2). */
+/* Au téléphone, les maquettes sont plus « graphite » que bleu nuit (M1, M2) ; la lumière est mesurée
+   sur s1-08 et s1-09 (D-455). Le bord des cartes : presque éteint, avec un trait clair en haut et en
+   bas, une pointe de cyan à côté et deux reflets bleus sur les côtés ; la bordure de « --edge » passe
+   par-dessus. « --frame » : le cadre clair des réponses et de la signature. */
 @media (max-width: 63.99rem) {
   :root {
-    --bg: #05090d;
-    --bg-low: #0a1218;
+    --bg: #03070a;
+    --bg-low: #050b10;
     --surface: #10191f;
     --surface-2: #162229;
+    --label: #bcd3ea;
     --cyan: #22d3f5;
     --cyan-soft: rgba(34, 211, 245, 0.14);
-    --card: linear-gradient(180deg, rgba(22, 32, 40, 0.95), rgba(14, 22, 28, 0.95));
-    --card-shadow: inset 0 1px 0 var(--sheen), 0 10px 26px rgba(0, 0, 0, 0.45);
+    --sky-text: #4de0fe;
+    --card-fill:
+      radial-gradient(58% 3.4rem at 46% 0, rgba(140, 152, 160, 0.17), rgba(140, 152, 160, 0)) padding-box,
+      linear-gradient(180deg, #131c22 0, #0f181d 2rem, var(--card-low) 100%) padding-box;
+    --card-low: #0c1419;
+    --card-light:
+      radial-gradient(30% 0.8rem at 36% 0, rgba(240, 248, 252, 0.72), rgba(240, 248, 252, 0)) border-box,
+      radial-gradient(11% 0.8rem at 57% 0, rgba(70, 205, 240, 0.55), rgba(70, 205, 240, 0)) border-box,
+      radial-gradient(17% 0.8rem at 80% 0, rgba(84, 156, 194, 0.45), rgba(84, 156, 194, 0)) border-box,
+      radial-gradient(24% 0.8rem at 40% 100%, rgba(140, 196, 226, 0.66), rgba(140, 196, 226, 0)) border-box,
+      radial-gradient(13% 0.8rem at 87% 100%, rgba(84, 164, 208, 0.56), rgba(84, 164, 208, 0)) border-box,
+      radial-gradient(0.8rem 42% at 0 28%, rgba(26, 140, 190, 0.5), rgba(26, 140, 190, 0)) border-box,
+      radial-gradient(0.8rem 28% at 100% 64%, rgba(44, 150, 190, 0.5), rgba(44, 150, 190, 0)) border-box,
+      linear-gradient(180deg, #060c10, #030609) border-box;
+    --card-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.55);
     --row-fill: linear-gradient(180deg, rgba(16, 38, 54, 0.9), rgba(8, 24, 36, 0.9)) padding-box;
     --row-line: linear-gradient(rgba(126, 170, 196, 0.2), rgba(126, 170, 196, 0.2));
     --row-light: var(--row-line) border-box;
+    --frame:
+      linear-gradient(180deg, rgba(20, 33, 43, 0.85), rgba(9, 18, 24, 0.85) 0.8rem, rgba(8, 16, 22, 0.85)) padding-box,
+      linear-gradient(180deg, #0a141b, #0a141b) padding-box,
+      radial-gradient(46% 0.9rem at 46% 100%, rgba(80, 172, 198, 0.95), rgba(80, 172, 198, 0)) border-box,
+      radial-gradient(14% 0.9rem at 90% 100%, rgba(64, 160, 184, 0.9), rgba(64, 160, 184, 0)) border-box,
+      radial-gradient(0.9rem 46% at 0 52%, rgba(84, 173, 194, 0.95), rgba(84, 173, 194, 0)) border-box,
+      radial-gradient(0.9rem 26% at 100% 50%, rgba(26, 119, 153, 0.9), rgba(26, 119, 153, 0)) border-box,
+      linear-gradient(90deg, #47a0b2, #4596aa 46%, #34788c 68%, #274e60 84%, #223c4c) 0 0 / 100% 50% no-repeat border-box,
+      linear-gradient(#1f3a48, #1f3a48) border-box;
+    /* La barre du bas et la carte des photos dessinent ces quatre icônes autrement que le menu du
+       bureau : plus larges, plus hautes et plus rondes (s1-08). */
+    --i-helmet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.3 12.9v-1a8.7 9.3 0 0 1 17.4 0v1'/%3E%3Cpath d='M10.3 3.2v5.3M13.7 3.2v5.3'/%3E%3Cpath d='M1.9 12.9h20.2c.6 0 .8.5.7 1-.7 4-5.2 7-10.8 7s-10.1-3-10.8-7c-.1-.5.1-1 .7-1z'/%3E%3Cpath d='M11.7 16.9h.6'/%3E%3C/svg%3E");
+    --i-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.1 2.2 9.9V21a.9.9 0 0 0 .9.9h6.1v-5a1.8 1.8 0 0 1 1.8-1.8h2a1.8 1.8 0 0 1 1.8 1.8v5h6.1a.9.9 0 0 0 .9-.9V9.9z'/%3E%3C/svg%3E");
+    --i-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.8' rx='2.6'/%3E%3Cpath d='M2.2 9.5h19.6M7.2 1.6v4.4M16.8 1.6v4.4'/%3E%3C/svg%3E");
+    --i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2.9' width='20' height='18.4' rx='2.4'/%3E%3Ccircle cx='7.5' cy='8.3' r='1.1' stroke-width='1.7'/%3E%3Cpath d='m2.8 17.2 6.2-4.6 2.2 2.4 3.9-5.1 6.6 5.8'/%3E%3C/svg%3E");
   }
 }
 
@@ -223,9 +258,9 @@ body {
   line-height: 1.5;
   color: var(--text);
   background-color: var(--bg);
+  /* Téléphone (s1-08) : noir aux bords, un gris très sombre derrière le titre. */
   background-image:
-    radial-gradient(70rem 36rem at 105% -12%, rgba(0, 110, 255, 0.11), transparent 62%),
-    radial-gradient(52rem 34rem at -12% 112%, rgba(0, 190, 255, 0.07), transparent 62%),
+    radial-gradient(22rem 15rem at 54% 8rem, rgba(52, 66, 74, 0.17), rgba(52, 66, 74, 0)),
     linear-gradient(180deg, var(--bg) 0%, var(--bg-low) 100%);
   background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
@@ -383,7 +418,9 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   padding: 0.45rem 0.75rem 1rem;
 }
 .signed-in .brand { position: relative; z-index: 1; }
-/* Traînée lumineuse sous l'en-tête du téléphone (vague bleu → vert). */
+/* Traînée lumineuse sous l'en-tête du téléphone (vague bleu → vert, s1-08). Une seule image de
+   6,5 rem, montrée en deux morceaux qui se suivent : le ruban dans l'en-tête, sous les icônes ; la
+   fin de son halo en haut de la page, derrière les textes. */
 .site-header::after {
   content: "";
   position: absolute;
@@ -391,8 +428,16 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   right: 0;
   bottom: 0;
   height: 2.6rem;
-  background: var(--streak-wave) center / 100% 100% no-repeat;
+  background: var(--streak-wave) 0 -1.175rem / 100% 6.5rem no-repeat;
   pointer-events: none;
+}
+@media screen and (max-width: 63.99rem) {
+  .main-col { background: var(--streak-wave) 0 -3.775rem / 100% 6.5rem no-repeat; }
+}
+/* Page de connexion : le même en-tête à toutes les tailles ; la page le touche, sans marge entre les
+   deux morceaux. */
+@media screen {
+  .signed-out .main-col { display: flow-root; background: var(--streak-wave) 0 -3.775rem / 100% 6.5rem no-repeat; }
 }
 
 .menu-button {
@@ -416,9 +461,9 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
    cloche (haut à 0,6 rem, comme la barre du haut), et l'en-tête assez haut pour que la traînée
    passe sous les icônes, comme s1-08 et s1-09, quel que soit le logo. Avec un logo d'une ligne,
    l'en-tête faisait 75 px : la traînée coupait le ☰, la loupe et la cloche, et le ☰ était 5 px
-   plus bas qu'elles (captures de JP, iPhone, 21.12.2026). À l'écran seulement : une page imprimée
-   plus étroite que 768 px garde son en-tête d'impression. */
-@media screen and (max-width: 47.99rem) {
+   plus bas qu'elles (captures de JP, iPhone, 21.12.2026). Tablette comprise : même en-tête, même
+   traînée (D-455). À l'écran seulement : une page imprimée garde son en-tête d'impression. */
+@media screen and (max-width: 63.99rem) {
   .signed-in .site-header { min-height: calc(0.6rem + 44px + 2.6rem + 0.3rem); }
   .signed-in .menu-button { margin-top: 0.15rem; }
   .signed-in .brand { align-self: start; margin-top: 0.15rem; }
@@ -675,9 +720,11 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .logout::before { width: 1.1rem; height: 1.1rem; }
 
 /* Onglets du téléphone : Accueil, Planning, Chantiers, Profil pour le terrain (s1-08, s1-09).
-   Barre opaque : la page ne se devine pas dessous. L'onglet allumé est une tuile sombre au bas
-   lumineux, comme la maquette (D-145). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la
-   barre fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
+   Barre opaque : la page ne se devine pas dessous ; son bord du haut est arrondi, éclairé de cyan
+   par endroits, et son ombre reste courte pour ne pas éteindre le bouton posé au-dessus. L'onglet
+   ouvert se fond dans la barre : une lueur bleue derrière l'icône et le texte, un trait cyan en bas
+   (D-145, D-455). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la barre fixée
+   flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
 @media (max-width: 47.99rem) {
   body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { display: none; }
 }
@@ -690,10 +737,13 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   display: flex;
   justify-content: space-around;
   gap: 0.25rem;
-  padding: 0.4rem 0.6rem calc(0.4rem + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, #0a1118, #03070b);
-  border-top: 1px solid rgba(126, 170, 196, 0.2);
-  box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.55);
+  padding: 0 0.6rem calc(0.4rem + env(safe-area-inset-bottom));
+  background:
+    linear-gradient(180deg, #0b1a25 0, #08141c 1.1rem, #060f16 2.8rem, #050c12 100%) padding-box,
+    linear-gradient(90deg, #44505c 0, #6c8598 9%, #95f2fc 13%, #5a7f96 17%, #2aa2cc 25%, #21597e 30%, #6dc9e7 40%, #67afd2 50%, #5b8baa 60%, #3b627b 70%, #2d3f4a 80%, #324350 90%, #497391 100%) border-box;
+  border-top: 1px solid transparent;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35);
 }
 /* iPhone (pieges-ios.md 3, 5 et 8) : en paysage, l'encoche et les bords arrondis ne cachent ni
    l'en-tête, ni le contenu, ni les onglets, ni le menu (I-F3, zéro ailleurs) ; une page courte ne
@@ -713,20 +763,26 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   justify-content: center;
   gap: 0.25rem;
   max-width: 7.5rem;
-  min-height: 60px;
+  min-height: calc(60px + 0.4rem);
+  padding-top: 0.4rem;
   color: #eef5fb;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 .tab::before { width: 1.6rem; height: 1.6rem; }
 .tab[aria-current="page"] {
   color: var(--cyan);
-  background: linear-gradient(180deg, #0c2232, #06141e);
-  border-color: rgba(34, 211, 245, 0.22);
-  box-shadow: inset 0 -2px 0 rgba(34, 211, 245, 0.85), 0 7px 16px -7px rgba(34, 211, 245, 0.75), inset 0 0 14px rgba(34, 211, 245, 0.1);
+  font-weight: 650;
+  text-shadow: 0 0 9px rgba(0, 140, 255, 0.85);
+  background:
+    linear-gradient(90deg, rgba(3, 121, 178, 0) 4%, #0279b2 22%, #3ae0f7 50%, #0179b2 78%, rgba(3, 121, 178, 0) 96%) 0 100% / 100% 1px no-repeat,
+    radial-gradient(1.7rem 1.35rem at 50% 1.5rem, rgba(0, 124, 220, 0.34), rgba(0, 124, 220, 0)),
+    radial-gradient(48% 0.75rem at 50% 100%, rgba(0, 124, 220, 0.72), rgba(0, 124, 220, 0)),
+    linear-gradient(180deg, rgba(2, 41, 68, 0) 48%, rgba(2, 44, 76, 0.9)),
+    linear-gradient(180deg, #243440 0, #15222b 0.6rem, #0c1720 1.4rem, #08141c 100%);
 }
 
 .content {
@@ -892,20 +948,46 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
-  /* Traînée lumineuse sous l'en-tête de la page : elle part après la date et finit sous le compte
-     (s1-13, L8) ; elle passe sous le texte, jamais dessus. La boîte compte aussi la place du halo :
-     le ruban occupe le tiers du milieu. */
-  .signed-in .main-col::before {
+  /* Traînée lumineuse de l'en-tête de la page (s1-13, L8). La boîte compte aussi la place du halo : le
+     ruban occupe le tiers du milieu. Elle ne passe derrière aucun texte (D-458) :
+     - tableau de bord : elle part après la date et finit sous le compte ;
+     - titre seul : dessous, à la même place ; elle suit le bas d'un titre de plusieurs lignes ;
+     - ligne de contexte sous le titre : elle part à la fin de cette ligne ; s'il reste moins de
+       14 rem, elle s'éteint ;
+     - conversation : aucune, son en-tête est une carte qui la couperait. */
+  .signed-in .main-col::before,
+  .signed-in .content > :is(h1, .page-head):not(:has(+ .page-date), :has(> .head-context))::after,
+  .signed-in .content > .doc-page > .page-head:not(:has(> .head-context))::after,
+  .signed-in .head-context::after {
     content: "";
     position: absolute;
     z-index: -1;
-    top: 0.95rem;
     left: 12.25rem;
     right: 11.1rem;
     height: 5.27rem;
     background: var(--streak-head) center / 100% 100% no-repeat;
     pointer-events: none;
   }
+  .signed-in .main-col::before { top: 0.95rem; }
+  .signed-in .main-col:not(:has(.page-date)):has(> .content > :is(h1, .page-head), > .content > .doc-page > .page-head)::before,
+  .signed-in .main-col:has(.chat-head)::before { content: none; }
+  .signed-in .content > :is(h1, .page-head):not(:has(+ .page-date), :has(> .head-context))::after,
+  .signed-in .content > .doc-page > .page-head:not(:has(> .head-context))::after { align-self: flex-end; margin-bottom: calc(-1 * var(--streak-drop, 2.87rem)); }
+  .signed-in .head-context::after {
+    position: relative;
+    left: auto;
+    right: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: -2.635rem -6.1rem -2.635rem 0.25rem;
+    background-size: clamp(0px, (100% - 14rem) * 999, 100%) 100%;
+  }
+  /* La place de la traînée sous un titre de plusieurs lignes ; un titre d'une ligne garde sa hauteur. */
+  .signed-in .content > h1:not(:has(+ .page-date)),
+  .signed-in .content > .page-head:not(:has(> .head-context)) > h1,
+  .signed-in .content > .doc-page > .page-head:not(:has(> .head-context)) > h1 { padding-block: 0.5rem; }
+  .signed-in .content > h1 { --streak-drop: 3.37rem; } /* son propre espace en plus */
+  h1[class*="i-"]::before { margin-block: -0.5rem; }
   /* La barre du haut flotte à droite, sur la ligne du titre : le titre prend la place qui
      reste, quelle que soit la largeur de la barre (rôle, écran). Les messages ne passent pas
      dessous (flow-root). */
@@ -989,12 +1071,13 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   .top-search { width: 21.5rem; }
 }
 
-/* Téléphone et tablette : la cloche seule en haut à droite, dans son carré, comme les maquettes
-   de la fiche et du rapport (s1-08, s1-09) ; le compte est sous l'onglet « Profil » (D-145). */
+/* Téléphone et tablette : la cloche en haut à droite, dans son carré gris, comme les maquettes de
+   la fiche et du rapport (s1-08, s1-09), avec la loupe du bureau à côté ; le compte est sous
+   l'onglet « Profil » (D-145). */
 @media (max-width: 63.99rem) {
   .signed-in .topbar { top: 0.6rem; right: 0.75rem; }
   .account-menu { display: none; }
-  .bell {
+  .bell, .search-link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1002,10 +1085,12 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     height: 44px;
     color: #f2f7fb;
     text-decoration: none;
-    background: rgba(1, 12, 21, 0.8);
-    border: 1px solid rgba(150, 190, 215, 0.4);
+    background:
+      linear-gradient(180deg, #1f2528, #15191d) padding-box,
+      linear-gradient(180deg, #5f6468, #3d4246 40%, #262b30) border-box;
+    border: 1px solid transparent;
     border-radius: 12px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
   }
   .bell::before { width: 1.45rem; height: 1.45rem; }
 }
@@ -1062,6 +1147,7 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
     letter-spacing: -0.032em;
     word-spacing: 0.08em;
     overflow-wrap: anywhere;
+    text-wrap: balance; /* sur deux lignes, un numéro (« 2026-0004 ») ne se coupe plus à son trait d'union */
   }
   h1:has(+ .page-date) { margin-top: 0.25rem; }
   h2 { font-size: 1.25rem; }
@@ -1119,6 +1205,8 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 /* Ligne de contexte facultative de l'en-tête (N-G16, D-365) : travail, rue, état, sous le titre et
    alignés sur lui ; discrète, elle dit de quoi parle la page. */
 .page-head:has(> .head-context) { flex-wrap: wrap; row-gap: 0.2rem; }
+/* Le titre reste à côté du bouton « ‹ » : trop long, il passe à la ligne dans sa place. */
+.page-head:has(> .head-context) > h1 { flex-basis: 60%; }
 .head-context { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-width: 0; margin: 0; color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .page-head > .back ~ .head-context { padding-left: calc(44px + 0.75rem); }
 /* Ligne de titre avec bouton retour carré (M1, M2). */
@@ -1141,10 +1229,12 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
   height: 44px;
   color: var(--text);
   text-decoration: none;
-  background: linear-gradient(180deg, #13212b, #0b151c);
-  border: 1px solid var(--edge-strong);
+  background:
+    linear-gradient(180deg, #18222b, #121a20) padding-box,
+    linear-gradient(180deg, #7b8c96, #5c717f 45%, #414e57) border-box;
+  border: 1px solid transparent;
   border-radius: 12px;
-  box-shadow: inset 0 1px 0 var(--sheen);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 .back::before { width: 1.4rem; height: 1.4rem; }
 .back:hover { border-color: rgba(34, 211, 245, 0.6); }
@@ -1489,23 +1579,35 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border-color: #ff6b6b;
   box-shadow: 0 0 12px rgba(255, 50, 60, 0.35);
 }
-/* « Appeler » : pilule à contour vert lumineux (M1). */
-.button.call {
+/* « Appeler » : pilule vert sombre à contour lumineux, deux éclats sur le bord du bas (s1-08) ; même
+   dessin pour les numéros des fiches (« .details »). */
+.button.call, .details a.button[href^="tel:"] {
   --icon: var(--i-phone);
-  color: var(--lime);
-  background: linear-gradient(180deg, #123a07, var(--lime-fill));
-  border-color: #79e01a;
+  color: #8cf205;
+  background:
+    radial-gradient(40% 46% at 80% 100%, rgba(10, 120, 44, 0.75), rgba(10, 120, 44, 0)) padding-box,
+    linear-gradient(180deg, #1b6000 0, #133f00 13%, #0d3000 36%, #092400 62%, #0a2600 80%, #124000 94%, #185200 100%) padding-box,
+    radial-gradient(34% 60% at 88% 100%, #f2ffec, rgba(242, 255, 236, 0)) border-box,
+    radial-gradient(60% 60% at 24% 100%, #e2f606, rgba(226, 246, 6, 0)) border-box,
+    linear-gradient(180deg, #86c40c, #a4e808) border-box;
+  border: 1px solid transparent;
   border-radius: 999px;
-  box-shadow: 0 0 14px rgba(140, 240, 40, 0.35), inset 0 0 8px rgba(140, 240, 40, 0.12);
+  box-shadow: 0 0 9px rgba(96, 200, 10, 0.32);
 }
-/* Grosse pilule pleine largeur (« Démarrer l'intervention », M1 ; « Terminer », M2). */
+/* Grosse pilule pleine largeur (« Démarrer l'intervention », s1-08 ; « Terminer l'intervention »,
+   s1-09) : bleu vif en haut et en bas, plus sombre derrière le texte, bord cyan presque blanc en
+   haut, halo large (D-455). Une seule lumière à toutes les tailles. */
 .button.cta, button.cta {
   width: 100%;
   min-height: 52px;
   font-size: 1.15rem;
+  background:
+    radial-gradient(34% 33% at 68% 0, rgba(0, 236, 255, 0.42), rgba(0, 236, 255, 0)) padding-box,
+    linear-gradient(180deg, #1cccfd 0, #0eb6fd 5%, #03a2fe 11%, #0093fa 18%, #0080e8 27%, #006fd3 36%, #0061bd 46%, #0054aa 56%, #004c9e 67%, #004b9f 75%, #0054b3 82%, #0066d0 89%, #0082f5 95%, #06a2fb 100%) padding-box,
+    linear-gradient(180deg, #e8fdff 0, #5cdcfd 16%, #10b8f4 50%, #0ad0fa 84%, #24ecfd 100%) border-box;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: linear-gradient(180deg, #1f86f2, #0b5ccf 55%, #0a4fbb);
-  box-shadow: 0 0 22px rgba(0, 140, 255, 0.6), 0 0 2px rgba(120, 210, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 2px 1px rgba(0, 96, 200, 0.55), 0 0 12px rgba(0, 120, 255, 0.55), 0 0 30px rgba(0, 110, 255, 0.34), inset 0 0 12px rgba(0, 132, 255, 0.55);
 }
 /* Bouton principal de chaque formulaire (D-366) : la pilule des maquettes, avec sa coche
    (enregistrer), son avion (envoyer) ou son plus (ajouter) ; pleine largeur au téléphone, à sa
@@ -1560,16 +1662,8 @@ form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-nu
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 .actions form { margin: 0; }
 
-/* Téléphone et itinéraire : boutons reconnaissables (vert pour appeler). */
+/* Itinéraire : épingle ; un numéro de téléphone prend le vert d'« Appeler » (.button.call). */
 .details a.button { --icon: var(--i-pin); }
-.details a.button[href^="tel:"] {
-  --icon: var(--i-phone);
-  color: var(--lime);
-  background: linear-gradient(180deg, #123a07, var(--lime-fill));
-  border-color: #79e01a;
-  border-radius: 999px;
-  box-shadow: 0 0 14px rgba(140, 240, 40, 0.35), inset 0 0 8px rgba(140, 240, 40, 0.12);
-}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Tableaux                                                                                   */
@@ -2081,11 +2175,21 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
     box-shadow: 0 0 8px rgba(255, 26, 14, 0.4), inset 0 0 5px rgba(255, 20, 8, 0.6);
   }
 }
-.status {
+/* Pastille d'état (s1-08, s1-10, s1-16) : presque noire au milieu, éclairée par le haut et par le
+   bas, bord vif et halo court (D-456). Chaque teinte ne donne que ses couleurs ; l'état d'une
+   urgence (« .urg-state ») a le même dessin. */
+.status, .urg-state {
+  --glow: 0, 128, 214;
+  --status-fill: #01263d;
+  --status-top: #10aacb;
+  --status-low: #22eaff;
   color: var(--sky-text);
-  background: var(--sky-fill);
-  border: 1px solid rgba(43, 200, 242, 0.75);
-  box-shadow: 0 0 8px rgba(43, 200, 242, 0.3);
+  background:
+    linear-gradient(180deg, rgba(var(--glow), 0.5) 0, rgba(var(--glow), 0.24) 22%, rgba(var(--glow), 0) 54%, rgba(var(--glow), 0.1) 74%, rgba(var(--glow), 0.72) 100%) padding-box,
+    linear-gradient(var(--status-fill), var(--status-fill)) padding-box,
+    linear-gradient(180deg, var(--status-top), var(--status-low)) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 0 8px rgba(var(--glow), 0.32);
 }
 .status {
   display: inline-flex;
@@ -2098,25 +2202,30 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
   font-weight: 700;
   white-space: nowrap;
 }
-.status::before {
+.status::before, .urg-state::before {
   content: "";
+  flex: none;
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 999px;
   background: currentColor;
   box-shadow: 0 0 6px currentColor;
 }
-.status--ok { color: var(--green-text); background: var(--green-fill); border-color: rgba(52, 226, 74, 0.8); box-shadow: 0 0 8px rgba(52, 226, 74, 0.35); }
-.status--ok::before { background: var(--green); }
-.status--warn { color: var(--amber-text); background: var(--amber-fill); border-color: rgba(245, 196, 0, 0.8); box-shadow: 0 0 8px rgba(245, 196, 0, 0.3); }
-.status--warn::before { background: var(--amber); }
-.status--late { color: var(--danger-text); background: #2a0709; border-color: rgba(255, 90, 90, 0.8); box-shadow: 0 0 8px rgba(255, 60, 60, 0.3); }
-.status--late::before { background: #ff4b4b; }
-.status--off { color: var(--muted); background: #0d1a24; border-color: rgba(180, 196, 210, 0.45); box-shadow: none; }
+.status--ok, .urg-state--ok { --glow: 34, 124, 10; --status-fill: #021b05; --status-top: #93d40c; --status-low: #4cc41c; color: #b6f83e; }
+.status--warn, .urg-state--wait { --glow: 122, 88, 6; --status-fill: #1c1603; --status-top: #dcb90c; --status-low: #b28404; color: #ffe96a; }
+.status--warn::before, .urg-state--wait::before { background: #fdc501; }
+.status--late, .urg-state--late, .urg-state--refused { --glow: 168, 24, 28; --status-fill: #210608; --status-top: #ff6c62; --status-low: #da2a30; color: var(--danger-text); }
+.status--late::before, .urg-state--late::before, .urg-state--refused::before { background: #ff4b4b; }
+.status--off { --glow: 104, 118, 126; --status-fill: #1d2326; --status-top: #a4afb4; --status-low: #89959a; color: #eef3f6; box-shadow: none; }
 .status--off::before { box-shadow: none; }
-/* « En cours » : bleu électrique, comme la rubrique ouverte du menu (D-087). */
-.status--live { color: #d6ecff; background: linear-gradient(180deg, #0b3f78, #062a52); border-color: var(--active-edge); box-shadow: 0 0 8px rgba(0, 150, 255, 0.4); }
-.status--live::before { background: #5cc8ff; }
+/* « En cours » : bleu vif, icône cyan et texte blanc (s1-10 ; D-087). */
+.status--live { --glow: 0, 124, 186; --status-fill: #002033; --status-top: #c6f8fd; --status-low: #14e4fb; color: #ffffff; }
+.status--live::before { background: #1fe0ff; }
+/* Au bureau (s1-16), le vert est dans le point et le bord ; le texte est presque blanc. */
+@media (min-width: 64rem) {
+  .status--ok, .urg-state--ok { color: #f4fbe0; }
+  .status--ok::before, .urg-state--ok::before { background: #12ec18; box-shadow: 0 0 6px #12ec18; }
+}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Saisie d'une demande, fiches                                                               */
@@ -2154,19 +2263,21 @@ input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }
 }
 
 /* Choix courts en une rangée de boutons (étiquette d'une photo : Aucune, Avant, Pendant, Après ;
-   T-A3, D-369) : 44 px de haut, le choisi en bleu ; deux par ligne sur un écran très étroit. Le rond
-   reste dans le bouton, pour le clavier et les lecteurs d'écran. */
-div.choice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
-div.choice-row > div { margin: 0; }
+   T-A3, D-369) : 44 px de haut, le choisi en bleu. Quatre par ligne dès 360 px, où chaque mot tient
+   dans son bouton ; en dessous, deux et deux, jamais trois et un. Le rond reste dans le bouton, pour
+   le clavier et les lecteurs d'écran. */
+div.choice-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0; }
+div.choice-row > div { flex: 1 1 clamp(25% - 0.3rem, (22.5rem - 100%) * 999, 50% - 0.2rem); margin: 0; }
 div.choice-row label {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
   min-height: 44px;
   margin: 0;
-  padding: 0.3rem 0.5rem;
+  padding: 0.3rem 0.25rem;
   color: var(--text);
+  font-size: 0.9375rem;
   font-weight: 600;
   background: rgba(4, 16, 26, 0.6);
   border: 1px solid var(--edge);
@@ -2790,7 +2901,8 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 }
 .row-link::before { width: 1.3rem; height: 1.3rem; background-color: var(--cyan); }
 
-/* Carré d'icône bleu arrondi (M1 : devant « Recherche de fuite »). */
+/* Carré d'icône bleu arrondi (s1-08 : devant « Recherche de fuite ») : bleu vif en haut, sombre au
+   milieu, un reflet en bas ; dessin et bord cyan (D-456). */
 .icon-box {
   display: inline-flex;
   align-items: center;
@@ -2798,13 +2910,15 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
   flex: none;
   width: 2.9rem;
   height: 2.9rem;
-  color: #bfe9ff;
-  background: var(--blue-box);
-  border: 1px solid #2a9dff;
-  border-radius: 10px;
-  box-shadow: 0 0 12px rgba(0, 140, 255, 0.4), inset 0 0 10px rgba(80, 180, 255, 0.2);
+  color: #43dcfa;
+  background:
+    linear-gradient(180deg, #0a72c8 0, #0163b4 9%, #005294 28%, #01457d 44%, #013866 64%, #012a4b 80%, #01305a 92%, #023c76 100%) padding-box,
+    linear-gradient(180deg, #7ce6fb, #14b4e6 26%, #06b2ee 70%, #0cc4f8) border-box;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  box-shadow: 0 0 9px rgba(0, 130, 215, 0.55);
 }
-.icon-box::before { width: 1.6rem; height: 1.6rem; }
+.icon-box::before { width: 1.8rem; height: 1.8rem; }
 
 /* Profil */
 .profile-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
@@ -3480,15 +3594,8 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   background: linear-gradient(180deg, transparent, var(--bg) 0.8rem);
 }
 .field-actions form { margin: 0; }
-/* 52 px, la hauteur des grands boutons du document de style (T-E14). */
-.field-actions .button, .field-actions button {
-  width: 100%;
-  min-height: 52px;
-  font-size: 1.2rem;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #1f86f2, #0b5ccf 55%, #0a4fbb);
-  box-shadow: 0 0 22px rgba(0, 140, 255, 0.6), 0 0 2px rgba(120, 210, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
+/* 52 px, la hauteur des grands boutons du document de style (T-E14) ; la lumière vient de « .cta ». */
+.field-actions .button, .field-actions button { width: 100%; min-height: 52px; font-size: 1.2rem; }
 .field-actions .button::before, .field-actions button::before { width: 1.45rem; height: 1.45rem; }
 .field-actions .sending, .field-actions .send-error { margin: 0 0 0.6rem; }
 @media (min-width: 64rem) {
@@ -3539,9 +3646,13 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   font-size: 0.9375rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  background: rgba(1, 10, 18, 0.55);
-  border: 1px solid var(--edge-strong);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0.02)) padding-box,
+    linear-gradient(90deg, #22282b, #20262a 50%, #171c1f) padding-box,
+    linear-gradient(90deg, #5a5f62, #63686b 34%, #4c5155 66%, #60666a) border-box;
+  border: 1px solid transparent;
   border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
 .slot::before { width: 1.1rem; height: 1.1rem; }
 /* Dans la carte du lieu, l'état porte une horloge comme « À réaliser » de la maquette (M1). */
@@ -3570,7 +3681,8 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   font-size: 0.9375rem;
   font-weight: 400;
   text-decoration: none;
-  border-top: 1px solid rgba(126, 170, 196, 0.2);
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(90deg, #4b565c, #5c6468 30%, #787d80 42%, #5c6266 60%, #454c50 80%, #4c555a) 1;
 }
 .route-row::before { flex: none; width: 1.4rem; height: 1.4rem; }
 /* La rue comme la maquette, puis le lieu exact (logement, étage) : il faut trouver la porte. */
@@ -3599,8 +3711,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .content section.media-card { padding: 0.75rem 1rem 0.85rem; }
 h2#documents { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; font-size: 0.9375rem; font-weight: 600; }
 h2#documents::before { width: 1.3rem; height: 1.3rem; }
+.media-card h2#documents::before { background-color: var(--text); }
 /* Vignette d'une photo (D-147) : l'image remplit la tuile, recadrée au centre. */
-.media-tile.media-thumb { padding: 0; overflow: hidden; background: #0b151c; }
+.media-tile.media-thumb { padding: 0; overflow: hidden; background: #0b151c; border-color: rgba(150, 180, 198, 0.6); }
 .media-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .media-tiles { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0; }
 @media (min-width: 40rem) { .media-tiles { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); } }
@@ -3618,15 +3731,14 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  background: linear-gradient(180deg, #13222c, #0b151c);
-  border: 1px solid var(--edge-strong);
+  background: var(--frame);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 .media-tile::before { flex: none; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
 @media (hover: hover) { .media-tile:hover { border-color: rgba(34, 211, 245, 0.6); } }
 .media-name { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.media-tile--add { background: rgba(1, 10, 18, 0.4); border-style: solid; }
 .media-tile--add::before { background-color: var(--text); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
@@ -3703,22 +3815,38 @@ form.htmx-request .sending { display: block; }
   .continue-form:not(:has(input[name="kind"][value="acces_impossible"]:checked)) .continue-access { display: none; }
 }
 
-/* Cartes des interventions du terrain, comme l'accueil du téléphone (s1-07, D-146) : filet
-   lumineux à gauche (bleu : dépannage ; rouge : urgente), nature et créneau, objet en gras, rue ;
+/* Bande lumineuse à gauche d'une carte (s1-07) : 6 px, vive, plus claire sur ses deux bords, prise
+   dans l'arrondi, avec une ombre de sa couleur à l'intérieur (D-457). Elle est peinte derrière une
+   bordure transparente, comme le bord des cartes ; chaque teinte ne donne que ses couleurs. */
+.field-list > li.job, .urg-waiting-link, .chat-row--unread {
+  --band: #0a9cf6;
+  --band-edge: #1cc6ff;
+  --band-shade: 0, 26, 66;
+  --band-glow: 0, 140, 255;
+  --band-card:
+    linear-gradient(90deg, rgba(var(--band-shade), 0.85), rgba(var(--band-shade), 0) 0.7rem) padding-box,
+    var(--card-fill),
+    linear-gradient(90deg, var(--band-edge) 0, var(--band) 2px, var(--band) 4px, var(--band-edge) 6px, rgba(0, 0, 0, 0) 14px) 0 0 / 14px 100% no-repeat border-box,
+    var(--card-light);
+}
+.field-list > li.job.is-urgent, .field-list > li.job.ws-job--late, .urg-waiting-link { --band: #ff3b45; --band-edge: #ff7a72; --band-shade: 56, 4, 10; --band-glow: 255, 60, 70; }
+
+/* Cartes des interventions du terrain, comme l'accueil du téléphone (s1-07, D-146) : bande
+   lumineuse à gauche (bleu : dépannage ; rouge : urgente), nature et créneau, objet en gras, rue ;
    l'image estompée à droite (dessin maison, pas de photo). Toute la carte mène à la fiche
    (lien étiré) ; le bouton vert « Démarrer » passe au-dessus du lien. */
 .field-list { list-style: none; display: grid; gap: 0.55rem; padding: 0; margin: 0 0 1.25rem; }
 .field-list > li.job {
   position: relative;
   overflow: hidden;
-  padding: 0.45rem 2.4rem 0.5rem 0.9rem;
-  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--card);
+  padding: 0.45rem 2.4rem 0.5rem calc(0.9rem - 2px);
+  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--band-card);
   border: 1px solid var(--edge);
-  border-left: 4px solid #2a9dff;
+  border-left: 6px solid transparent;
   border-radius: var(--radius);
-  box-shadow: var(--card-shadow), -3px 0 12px rgba(0, 140, 255, 0.3);
+  box-shadow: var(--card-shadow), -2px 0 8px rgba(var(--band-glow), 0.28);
 }
-.field-list > li.job.has-action { padding-right: 0.9rem; background: var(--card); }
+.field-list > li.job.has-action { padding-right: 0.9rem; background: var(--band-card); }
 .field-list > li.job::before {
   content: "";
   position: absolute;
@@ -3741,9 +3869,7 @@ form.htmx-request .sending { display: block; }
   -webkit-mask: linear-gradient(90deg, transparent, #000 80%);
   mask: linear-gradient(90deg, transparent, #000 80%);
 }
-.field-list > li.job.is-urgent { border-left-color: #ff4b55; box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3); }
-@media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); } }
-@media (hover: hover) { .field-list > li.job.is-urgent:hover { border-left-color: #ff4b55; } }
+@media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; } }
 .job-link { position: relative; display: grid; gap: 0.15rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.45rem -2.4rem -0.5rem -0.9rem; }
 .has-action .job-link::after { right: -0.9rem; bottom: -0.45rem; }
@@ -3755,30 +3881,48 @@ form.htmx-request .sending { display: block; }
 .job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; line-height: 1.3; }
 .job-tags .status { gap: 0.35rem; }
 .job-tags .status::before { width: 0.45rem; height: 0.45rem; }
-.job-kind { display: inline-flex; flex: none; align-items: center; gap: 0.4rem; }
+/* Nature (s1-07) : l'icône claire dans un rond plein, puis le mot dans sa pastille ; le chantier et
+   l'entretien ne changent que l'icône et la teinte (D-457). Le rond dépasse un peu de sa place : la
+   ligne garde sa hauteur. */
+.job-kind {
+  --icon: var(--i-wrench);
+  --kind: #014778;
+  --kind-low: #01568a;
+  --kind-edge: #1192d4;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+}
 .job-kind::before {
   content: "";
-  display: inline-block;
-  width: 1.3rem;
-  height: 1.3rem;
   flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  margin: -0.075rem;
+  background: linear-gradient(180deg, var(--kind-low), var(--kind) 22%, var(--kind) 70%, var(--kind-low));
   border-radius: 999px;
-  background-color: transparent;
-  -webkit-mask: none;
-  mask: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362d6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 6.4a4.2 4.2 0 0 0-5.5 5.3L3.8 17a1.9 1.9 0 0 0 2.7 2.7l5.3-5.3a4.2 4.2 0 0 0 5.3-5.5L14.4 11.6l-2.2-.4-.4-2.2z'/%3E%3C/svg%3E"), linear-gradient(180deg, #0a3a66, #062746);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 0.8rem, 100%;
-  box-shadow: inset 0 0 0 1px rgba(43, 200, 242, 0.6);
+}
+.job-kind::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.15rem;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.5rem;
+  background: #f4fbff;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
 }
 .job-kind span {
   padding: 0 0.5rem;
-  color: #d9efff;
+  color: #ffffff;
   font-size: 0.75rem;
   font-weight: 600;
-  background: rgba(10, 70, 130, 0.55);
-  border: 1px solid rgba(60, 160, 255, 0.55);
+  background: linear-gradient(180deg, var(--kind), var(--kind) 60%, var(--kind-low));
+  border: 1px solid var(--kind-edge);
   border-radius: 999px;
 }
 .job-when { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; color: #eef5fb; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -3791,19 +3935,22 @@ form.htmx-request .sending { display: block; }
 /* « Ajouter des photos » dans la carte d'une intervention en cours (T-E1, D-359). */
 .job-photo .button { width: 100%; }
 .job-photo .button::before { background-color: var(--cyan); }
-/* Vert de la maquette assombri : texte blanc lisible (contraste 4,5:1, WCAG AA). */
+/* Vert vif de la maquette en haut et en bas ; plus sombre derrière le texte blanc, qui reste lisible
+   (contraste 4,5:1, WCAG AA). */
 .job-start .go {
   width: 100%;
   min-height: 44px;
   color: #ffffff;
   font-size: 1rem;
   font-weight: 700;
-  background: linear-gradient(180deg, #3f9a17, #2a740c);
-  border: 1px solid #7ee23f;
+  background:
+    linear-gradient(180deg, #6fbf0f 0, #5aa50c 10%, #48900e 21%, #3b7e0c 32%, #35760b 66%, #3d850a 84%, #52a306) padding-box,
+    linear-gradient(180deg, #cbe6a0, #a4e048 22%, #9ae02c 72%, #aef018) border-box;
+  border: 1px solid transparent;
   border-radius: 12px;
-  box-shadow: 0 0 14px rgba(120, 230, 50, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 12px rgba(120, 230, 50, 0.32);
 }
-@media (hover: hover) { .job-start .go:hover { background: linear-gradient(180deg, #46a81a, #2f7f0e); } }
+@media (hover: hover) { .job-start .go:hover { box-shadow: 0 0 18px rgba(120, 230, 50, 0.5); } }
 .job-start .go::before { width: 1.2rem; height: 1.2rem; }
 /* Le titre de l'intervention sur la fiche du bureau (F1, FR-002). */
 .detail-title { margin: 0.25rem 0 0.5rem; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -3828,7 +3975,7 @@ form.htmx-request .sending { display: block; }
    reste pour les lecteurs d'écran. */
 /* Sans phrases types, le formulaire du compte rendu devient une carte (D-368) : la barre collée en bas
    y prend le fond de la carte, et reste dans son cadre. */
-.content form.request-form:not(:has(fieldset.section)) > .field-actions { margin-inline: 0; background: linear-gradient(180deg, transparent, var(--card) 0.8rem); }
+.content form.request-form:not(:has(fieldset.section)) > .field-actions { margin-inline: 0; background: linear-gradient(180deg, transparent, var(--card-low) 0.8rem); }
 .dictation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.25rem 0 0.75rem; }
 .dictation .button { cursor: pointer; }
 .dictation .hint { margin: 0; }
@@ -3840,16 +3987,37 @@ button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; 
 .photo-label select { min-height: 44px; width: auto; }
 h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 /* « Aujourd'hui » ou « À venir » de l'accueil du téléphone (s1-07), « Jour » ou « Semaine » du
-   planning (T-A8) : deux moitiés, l'une allumée. */
-.switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; margin: 0 0 0.9rem; padding: 0.15rem; background: rgba(5, 13, 19, 0.85); border: 1px solid var(--edge-strong); border-radius: 999px; }
+   planning (T-A8) : deux moitiés, l'une allumée. La moitié allumée va jusqu'au contour (marge
+   négative, la hauteur ne change pas) ; son bleu vif s'arrête au-dessus du texte, qui garde 4,5:1. */
+.switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  margin: 0 0 0.9rem;
+  padding: 0.15rem;
+  background:
+    linear-gradient(180deg, #1c262e, #141d24 60%, #131b22) padding-box,
+    linear-gradient(180deg, #4f585d, #2b343a 45%, #1d262c) border-box;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
 .switch-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; color: #eef5fb; font-size: 1.05rem; font-weight: 600; text-decoration: none; border-radius: 999px; }
 .switch-link::before { width: 1.25rem; height: 1.25rem; }
-.switch-link[aria-current] { color: #ffffff; background: linear-gradient(180deg, #136ad8, #0a4aa8); box-shadow: 0 0 14px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.switch-link[aria-current] {
+  margin: calc(-0.15rem - 1px);
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, #06a6f4 0, #0592e0 12%, #067ecb 24%, #0570b8 35%, #0568ae 65%, #0262aa 88%, #0474bc) padding-box,
+    linear-gradient(180deg, #b8f9fd, #02a3e8 30%, #02a3e8 74%, #28e2f7) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 0 10px rgba(0, 130, 230, 0.4);
+}
 @media (hover: hover) { .switch-link:not([aria-current]):hover { background: rgba(120, 180, 230, 0.08); } }
 .hello .wave { font-weight: 400; }
 /* Dès 1024 px, le titre est une rangée (flex) qui avalait l'espace avant la main (TAB-F3). */
 .hello { column-gap: 0.3em; }
-/* Titres des listes de l'accueil du téléphone : traînée verte à droite du titre. */
+/* Titres des listes de l'accueil du téléphone : trait vert à droite du titre, du plus sombre au
+   presque blanc (s1-07). */
 .field-lists h2, .field-lists h3, .home-block > h2 { display: flex; align-items: center; gap: 0.75rem; margin: 0.9rem 0 0.5rem; font-size: 1.1rem; }
 .field-lists .hint { margin: -0.2rem 0 0.5rem; font-size: 0.85rem; }
 .field-lists h2::after,
@@ -3857,10 +4025,11 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 .home-block > h2::after {
   content: "";
   flex: 1 1 auto;
-  height: 2px;
+  height: 6px;
   min-width: 2rem;
-  background: linear-gradient(90deg, rgba(43, 200, 242, 0), #2bc8f2 30%, #72fd02);
-  box-shadow: 0 0 6px rgba(114, 253, 2, 0.45);
+  background:
+    linear-gradient(90deg, rgba(95, 176, 5, 0), rgba(95, 176, 5, 0.95) 45%, #96e30a 57%, #c6f819 67%, #f0fc78 79%, #aef708 95%, rgba(130, 185, 12, 0.75)) center / 100% 2px no-repeat,
+    linear-gradient(90deg, rgba(90, 190, 10, 0), rgba(110, 215, 10, 0.24) 75%, rgba(110, 215, 10, 0.12));
 }
 
 /* Accueil et « Mon planning » du technicien sur tablette, dès 768 px (TAB-G2, TAB-G5, décision
@@ -3907,6 +4076,18 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   .week-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 
+/* Tuiles de l'accueil du téléphone (s1-07) : graphite, éclairées par leur coin haut gauche ; les
+   chiffres du jour et « Accès rapide » ont le même cadre (D-457). */
+.mini-tile, .quick-link {
+  background:
+    radial-gradient(65% 100% at 8% 0, rgba(62, 96, 138, 0.58), rgba(62, 96, 138, 0.33) 35%, rgba(62, 96, 138, 0.15) 58%, rgba(62, 96, 138, 0)) padding-box,
+    linear-gradient(180deg, #141c24, #10181d 18%, #0e151a 35%, #0e1519 90%, #10191e) padding-box,
+    linear-gradient(90deg, rgba(42, 51, 61, 0) 80%, rgba(42, 51, 61, 0.9)) border-box,
+    linear-gradient(180deg, #7492b0, #5a7089 25%, #445466 60%, #56646f) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
 /* Chiffres du jour du technicien : petites tuiles, la première allumée (accueil du téléphone). */
 .mini-tiles { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
 .mini-tile {
@@ -3918,18 +4099,16 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   min-height: 4.3rem;
   padding: 0.4rem 0.2rem;
   text-align: center;
-  background: linear-gradient(180deg, #17232c, #0e171d);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--radius);
-  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
 }
-.mini-tile::before { width: 1.2rem; height: 1.2rem; margin-bottom: 0.25rem; }
+.mini-tile::before { width: 1.4rem; height: 1.4rem; margin: -0.05rem 0 0.1rem; }
 .mini-tile .count { font-size: 1.3rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mini-tile .label { font-size: 0.65rem; font-weight: 600; line-height: 1.15; }
 .mini-tile.is-on {
-  background: linear-gradient(180deg, #0f5fc2, #0a3f86);
-  border-color: #3aa0ff;
-  box-shadow: 0 0 16px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background:
+    radial-gradient(60% 100% at 5% 0, rgba(0, 150, 245, 0.62), rgba(0, 150, 245, 0.36) 35%, rgba(0, 150, 245, 0.14) 58%, rgba(0, 150, 245, 0)) padding-box,
+    linear-gradient(180deg, #025695 0, #023e69 16%, #023152 48%, #02273f 74%, #02304f 90%, #024378) padding-box,
+    linear-gradient(180deg, #d6fafe, #34d2e4 20%, #12d8fc 78%, #cdf5fd) border-box;
+  box-shadow: 0 0 12px rgba(0, 130, 230, 0.35), inset 0 0 10px rgba(0, 124, 220, 0.45);
 }
 /* Tablette : les tuiles vont jusqu'au bord droit, comme le reste de la page (TAB-F1). */
 @media (min-width: 40rem) {
@@ -3980,10 +4159,6 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   text-decoration: none;
   overflow-wrap: break-word;
   hyphens: manual;
-  background: linear-gradient(180deg, #17232c, #0e171d);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--radius);
-  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 .quick-link::before { width: 1.7rem; height: 1.7rem; background-color: var(--cyan); }
 /* Plus petits téléphones (lot F9) : « Géolocalisation », en quatrième colonne depuis la tuile du
@@ -4037,22 +4212,19 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   min-width: 5.75rem;
   margin: 0;
   padding: 0.4rem 0.75rem;
-  background: linear-gradient(180deg, #08345a, #052540);
-  border: 1px solid #2bc8f2;
+  background:
+    linear-gradient(180deg, #004a80 0, #003862 11%, #012c4d 24%, #00223d 42%, #001d31 62%, #001b2e 78%, #00233b 88%, #013e68 100%) padding-box,
+    linear-gradient(180deg, #069ccf, #0580aa 42%, #05b6e4) border-box;
+  border: 1px solid transparent;
   border-radius: 12px;
-  box-shadow: 0 0 12px rgba(43, 200, 242, 0.3), inset 0 0 10px rgba(43, 200, 242, 0.12);
+  box-shadow: 0 0 10px rgba(0, 120, 190, 0.35);
 }
 .duration-label { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--sky-text); font-size: 0.875rem; font-weight: 600; }
 .duration-label::before { width: 1rem; height: 1rem; }
 .duration-value { font-size: 1.15rem; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 a.duration-add { color: var(--text); text-decoration: none; }
 .duration-add .duration-value { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.18em; }
-.report-box {
-  padding: 0.75rem 0.9rem;
-  background: rgba(1, 10, 18, 0.55);
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-}
+.report-box { padding: 0.75rem 0.9rem; background: var(--frame); border: 1px solid transparent; border-radius: 12px; }
 h2.card-title { display: flex; align-items: center; gap: 0.6rem; }
 h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }
 .content section.report-card { padding: 0.6rem 0.75rem 0.75rem; }
@@ -4063,7 +4235,7 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .visit-form > .section { padding: 0.6rem 0.75rem 0.75rem; }
 /* « Aucun matériel noté » mène à la saisie, « Ajouter » avant le chevron (T-E6). */
 .row-add { margin-left: auto; color: var(--cyan); font-weight: 600; }
-.report-card h2.card-title::before, .report-plain h2.card-title::before, .report-plain h2#materiel::before { width: 1.3rem; height: 1.3rem; }
+.report-card h2.card-title::before, .report-card h2#heures::before, .report-plain h2.card-title::before, .report-plain h2#materiel::before { width: 1.3rem; height: 1.3rem; }
 /* Icônes claires comme la maquette, sauf l'appareil photo (cyan). */
 .report-card h2.i-edit::before, .report-plain h2.card-title::before, .report-plain h2#materiel::before { background-color: var(--text); }
 .report-row { display: flex; align-items: center; gap: 0.5rem; }
@@ -4076,10 +4248,12 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
   justify-content: center;
   width: 44px;
   height: 44px;
-  background: linear-gradient(180deg, #0d2a3d, #081b28);
-  border: 1px solid rgba(43, 200, 242, 0.75);
+  background:
+    linear-gradient(180deg, #122f42 0, #0c1f2d 22%, #06192a 55%, #02213a 100%) padding-box,
+    linear-gradient(180deg, #2fb4d8, #0a96bc 50%, #12a6d6) border-box;
+  border: 1px solid transparent;
   border-radius: 10px;
-  box-shadow: 0 0 10px rgba(43, 200, 242, 0.25);
+  box-shadow: 0 0 8px rgba(0, 130, 190, 0.3);
 }
 .report-edit::before { width: 1.35rem; height: 1.35rem; background-color: var(--cyan); }
 @media (hover: hover) { .report-edit:hover { border-color: var(--cyan); } }
@@ -4109,7 +4283,7 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 /* Matériel et signature : titre et cadre posés sur le fond, sans carte (s1-09). */
 .content section.report-plain { margin: 0.85rem 0 0.65rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
 .report-plain .rows { gap: 0.4rem; margin: 0; }
-.report-plain .rows > li { min-height: 44px; background: rgba(1, 10, 18, 0.45); border-radius: 10px; box-shadow: none; }
+.report-plain .rows > li { min-height: 44px; background: var(--frame); border: 1px solid transparent; border-radius: 10px; box-shadow: none; }
 .report-plain .row-link { min-height: 44px; padding: 0 2.6rem 0 0.9rem; font-size: 0.9375rem; font-weight: 400; }
 
 /* Rapport d'intervention (F1, D-194) : la ligne d'issue du récapitulatif suit l'issue choisie,
@@ -4159,10 +4333,9 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
   display: block;
   width: 100%;
   aspect-ratio: 5 / 2;
-  background: rgba(1, 10, 18, 0.55);
-  border: 1px solid var(--edge-strong);
+  background: var(--frame);
+  border: 1px solid transparent;
   border-radius: 12px;
-  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45);
   touch-action: none;
   cursor: crosshair;
   user-select: none;
@@ -4330,13 +4503,9 @@ button.signature-clear {
   font-weight: 700;
   line-height: 1.3;
   vertical-align: middle;
-  border: 1px solid;
   border-radius: 999px;
 }
-.urg-state::before { content: ""; flex: none; width: 0.45rem; height: 0.45rem; background: currentColor; border-radius: 999px; }
-.urg-state--late, .urg-state--refused { color: var(--danger-text); background: #2a0709; border-color: rgba(255, 90, 90, 0.8); box-shadow: 0 0 8px rgba(255, 60, 60, 0.3); }
-.urg-state--wait { color: var(--amber-text); background: var(--amber-fill); border-color: rgba(245, 196, 0, 0.8); }
-.urg-state--ok { color: var(--green-text); background: var(--green-fill); border-color: rgba(52, 226, 74, 0.8); }
+.urg-state::before { width: 0.45rem; height: 0.45rem; }
 /* Tableau de bord (maquette s1-13) : la pastille « Urgent » de la ligne dit l'état de l'urgence
    envoyée, en bref : rouge sans réponse ou refusée, ambre en attente, verte prise. */
 .urg-badge--late, .urg-badge--refused { color: #ffffff; background: linear-gradient(180deg, #e3303a, #b9141f); box-shadow: 0 0 8px rgba(255, 40, 50, 0.45); }
@@ -4399,17 +4568,17 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   display: grid;
   gap: 0.15rem;
   min-height: 3.25rem;
-  padding: 0.5rem 2.4rem 0.5rem 0.9rem;
+  padding: 0.5rem 2.4rem 0.5rem calc(0.9rem - 2px);
   color: var(--text);
   font-weight: 400;
   text-decoration: none;
-  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--card);
+  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--band-card);
   border: 1px solid var(--edge);
-  border-left: 4px solid #ff4b55;
+  border-left: 6px solid transparent;
   border-radius: var(--radius);
-  box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3);
+  box-shadow: var(--card-shadow), -2px 0 8px rgba(var(--band-glow), 0.28);
 }
-.urg-waiting-link:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: #ff4b55; }
+.urg-waiting-link:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; }
 .urg-waiting-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.45rem; font-weight: 700; }
 .urg-waiting-what .badge { padding: 0 0.5rem; font-size: 0.75rem; }
 .urg-waiting-number { white-space: nowrap; }
@@ -5063,17 +5232,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Accueil du technicien (s1-07) : carte verte « Chantier », « Étape n sur N » et un segment
    par étape (fait et en cours en vert, à venir en gris, en retard en rouge). */
-.field-list > li.job.ws-job { border-left-color: var(--ws-edge); box-shadow: var(--card-shadow), -3px 0 12px rgba(120, 230, 50, 0.3); }
+.field-list > li.job.ws-job:not(.ws-job--late) { --band: #91e804; --band-edge: #b8f430; --band-shade: 2, 16, 8; --band-glow: 120, 230, 50; }
 /* Dessin estompé à droite : un plan d'étage (la maquette montre un plan), pas le robinet. */
 .field-list > li.job.ws-job::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16h112v80H22z'/%3E%3Cpath d='M22 58h48M70 16v28M70 66v30M96 58h38M96 58v-6'/%3E%3Cpath d='M70 44a14 14 0 0 1 14 14'/%3E%3Cpath d='M34 28h24v18H34zM106 70h18v16h-18z' stroke-dasharray='4 4'/%3E%3C/svg%3E");
 }
-.field-list > li.job.ws-job--late { border-left-color: #ff4b55; box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3); }
-.ws-job .job-kind::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4ff3c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18h18'/%3E%3Cpath d='M5 18v-3a7 7 0 0 1 14 0v3'/%3E%3Cpath d='M10 8.5V6h4v2.5'/%3E%3C/svg%3E");
-  box-shadow: inset 0 0 0 1px rgba(126, 226, 63, 0.7);
-}
-.ws-job .job-kind span { color: #e6ffd6; background: rgba(30, 100, 20, 0.6); border-color: rgba(126, 226, 63, 0.65); }
+.ws-job .job-kind { --icon: var(--i-helmet); --kind: #245a06; --kind-low: #2e6a08; --kind-edge: #62ab1c; }
 .ws-job-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-top: 0.2rem; }
 .ws-job-rank { flex: none; color: #eef5fb; font-size: 0.85rem; font-weight: 700; }
 .ws-segments { display: flex; flex: 1 1 8rem; gap: 0.35rem; max-width: 12rem; }
@@ -5103,13 +5267,15 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media (forced-colors: active) {
   .summary .tile::before { background: none; }
   [class*=" i-"]::before, [class^="i-"]::before, .summary .tile::after, .field-menu .button::before,
-  .field-actions .button::before, .field-actions button::before, .details a.button::before,
+  .field-actions .button::before, .field-actions button::before, .details a.button::before, .job-kind::after,
   .logout::before, .brand-mark::before, .menu-icon::before, .nav-close-icon::before, .account-chip::after, .back::before,
   h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, #mon-planning, #recapitulatif, #resume-jour)::before {
     forced-color-adjust: none;
     background: CanvasText;
   }
-  .site-header::after, .side-streak, .signed-in .main-col::before { display: none; }
+  :root { --streak-head: none; }
+  .site-header::after, .side-streak { display: none; }
+  .main-col, .status, .urg-state { background: none; }
   .chip { border-color: CanvasText; }
   .nav-link[aria-current="page"], .tab[aria-current="page"] { border: 2px solid CanvasText; }
   /* Le code QR garde son noir sur blanc : les applications doivent pouvoir le lire. */
@@ -5142,11 +5308,15 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
     --primary-glow: transparent;
     --shadow: none;
     --card: #ffffff;
+    --card-low: #ffffff;
     --card-shadow: none;
+    --streak-head: none;
   }
   body { background: #ffffff; }
+  /* Leur bord est une lumière du fond, qu'une page imprimée laisse de côté : un trait gris à la place. */
+  .status, .urg-state, .slot, .duration, .job-kind span, .report-box, .report-plain .rows > li { color: #000000; background: #ffffff; border-color: #9aa3ad; box-shadow: none; }
   .page.signed-in { display: block; }
-  .site-nav, .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak, .signed-in .main-col::before { display: none; }
+  .site-nav, .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
@@ -5270,7 +5440,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
     border-radius: var(--radius);
     box-shadow: var(--card-shadow);
   }
-  .chat-row--unread { border-left: 4px solid #2a9dff; box-shadow: var(--card-shadow), -3px 0 12px rgba(0, 140, 255, 0.3); }
+  .chat-row--unread { padding-left: calc(0.8rem - 2px); background: var(--band-card); border-left: 6px solid transparent; box-shadow: var(--card-shadow), -2px 0 8px rgba(var(--band-glow), 0.28); }
   .chat-row::after { right: 0.35rem; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; }
   .chat-avatar { width: 2.75rem; height: 2.75rem; font-size: 0.95rem; }
   .chat-row-name { font-size: 1.05rem; }
@@ -5828,15 +5998,10 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 /* Pastille « Entretien » de la famille « Dépannage » (bleu, clé) et « Chantier » (vert,
    casque) : même forme, violet et flèches de la répétition ; le mot est toujours écrit, jamais
    la couleur seule (FR-019). Texte clair sur fond sombre : contraste au-dessus de 4,5:1. */
-.job-kind--maintenance::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4bcff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5'/%3E%3Cpath d='M20.5 3.5v5h-5'/%3E%3C/svg%3E"), linear-gradient(180deg, #3b1f70, #26124b);
-  box-shadow: inset 0 0 0 1px rgba(186, 148, 255, 0.7);
-}
-.job-kind--maintenance span { color: #f3ecff; background: rgba(84, 46, 156, 0.62); border-color: rgba(186, 148, 255, 0.68); }
-/* Carte du téléphone (s1-07) : liseré violet, comme le vert de « Chantier » ; une urgence
+.job-kind--maintenance { --icon: var(--i-refresh); --kind: #44267f; --kind-low: #55319c; --kind-edge: #a67cf5; }
+/* Carte du téléphone (s1-07) : bande violette, comme la verte de « Chantier » ; une urgence
    garde son rouge. */
-.field-list > li.job.is-maintenance { border-left-color: #a77bff; box-shadow: var(--card-shadow), -3px 0 12px rgba(150, 90, 255, 0.35); }
-@media (hover: hover) { .field-list > li.job.is-maintenance:hover { border-left-color: #a77bff; } }
+.field-list > li.job.is-maintenance { --band: #9a6bf5; --band-edge: #c3a4ff; --band-shade: 26, 10, 60; --band-glow: 150, 90, 255; }
 /* « À planifier » : la pastille et « Échéance le … » passent sur deux lignes quand la place
    manque (1024 px), sans élargir la colonne du numéro ni couper « Planifier ». */
 table.row-table td.number .hint.due-hint { white-space: normal; }
@@ -5844,7 +6009,13 @@ table.row-table td.number .hint.due-hint { white-space: normal; }
 /* Titre de la fiche d'une demande : la pastille à distance du numéro. */
 h1 > .job-kind--maintenance { margin-left: 0.6rem; vertical-align: middle; }
 /* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
-.icon-box--maintenance { color: #e6d8ff; background: linear-gradient(180deg, #3b1f70, #26124b); border-color: #a77bff; box-shadow: 0 0 12px rgba(150, 90, 255, 0.45), inset 0 0 10px rgba(186, 148, 255, 0.2); }
+.icon-box--maintenance {
+  color: #e6d8ff;
+  background:
+    linear-gradient(180deg, #6b41c2 0, #5a34a6 9%, #45277f 28%, #371f67 44%, #2c1953 64%, #22133f 80%, #281649 92%, #3a2168 100%) padding-box,
+    linear-gradient(180deg, #dccbff, #a77bff 26%, #9a6bf5 70%, #b08bff) border-box;
+  box-shadow: 0 0 9px rgba(150, 90, 255, 0.5);
+}
 /* Barre du planning et du tableau de bord : violette, même dessin que les barres bleues. */
 .bar--maintenance {
   --bar-core: linear-gradient(180deg, #8a4cf4 0, #7038d8 8%, #5828ae 18%, #44208c 32%, #361874 50%, #361874 64%, #44208c 78%, #5a2ab2 90%, #6c34d0 100%);
@@ -5895,25 +6066,15 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. Les
    deux colonnes de côté de l'en-tête prennent la largeur des deux carrés et de leur écart : le
    logo reste au milieu de l'écran, comme sur s1-07 (deux icônes à droite, logo au milieu), un
-   peu plus petit, et ne les touche jamais (D-209). */
+   peu plus petit, et ne les touche jamais (D-209). Même écart entre le logo et la loupe qu'entre
+   la loupe et la cloche : la goutte du logo ne touche plus le carré (I-12). */
 .search-link { display: none; }
 @media (max-width: 63.99rem) {
   .has-search-link .site-header {
     grid-template-columns: calc(88px + 0.75rem) minmax(0, 1fr) calc(88px + 0.75rem);
+    column-gap: 0.75rem;
   }
-  .search-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    color: #f2f7fb;
-    text-decoration: none;
-    background: rgba(1, 12, 21, 0.8);
-    border: 1px solid rgba(150, 190, 215, 0.4);
-    border-radius: 12px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.45);
-  }
+  .search-link { display: inline-flex; }
   .search-link::before { width: 1.35rem; height: 1.35rem; }
   .search-link[aria-current="page"] { border-color: rgba(34, 211, 245, 0.7); }
 }
@@ -6018,7 +6179,13 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-card .job-title .status { margin-left: auto; }
 /* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
 .doc-box { margin-top: 2rem; }
-.icon-box.doc-box--document { color: #ffc7cb; background: linear-gradient(180deg, #5a1218, #2a070a); border-color: #ff5a64; box-shadow: 0 0 12px rgba(255, 60, 70, 0.4); }
+.icon-box.doc-box--document {
+  color: #ffc7cb;
+  background:
+    linear-gradient(180deg, #b3303a 0, #92222c 9%, #6d151d 28%, #571017 44%, #430b11 64%, #32070b 80%, #3a090e 92%, #52121a 100%) padding-box,
+    linear-gradient(180deg, #ffb9bd, #ff5a64 26%, #f0444f 70%, #ff6d76) border-box;
+  box-shadow: 0 0 9px rgba(255, 60, 70, 0.45);
+}
 .doc-file-name { overflow-wrap: anywhere; }
 .content section.doc-preview { display: grid; gap: 0.7rem; }
 .doc-preview .info-label { margin: 0; }

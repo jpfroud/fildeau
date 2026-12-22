@@ -181,6 +181,19 @@ def test_pages_of_fifty_and_odd_page_numbers_are_ignored(office, firm):
         assert "Page 1 sur 2" in page.content.decode(), odd
 
 
+def test_the_pages_are_also_above_the_list(office, firm):
+    """Décision 9, point 6 de f4 dans « décidé contre fait » : le même changement de page au-dessus
+    de la liste, seulement s'il y a plus d'une page."""
+    for index in range(51):
+        factories.subcontractor(firm, last_name=f"Essai{index:02d}")
+    page = office.get(LIST).content.decode()
+    top = page.index('aria-label="Pages, en haut de la liste"')
+    assert top < page.index('class="staff-list"') < page.index('aria-label="Pages"')
+    assert page.count("Page 1 sur 2") == 2
+    one = office.get(LIST, {"q": "Essai07"}).content.decode()
+    assert "en haut de la liste" not in one and "Page 1 sur" not in one
+
+
 # --- Ajout -----------------------------------------------------------------------------------
 
 

@@ -1,5 +1,6 @@
+{# Pages d'une liste ; avec at_top, le même gabarit au-dessus de la liste (décision 9). #}
 {% if page.has_other_pages %}
-  <nav class="pagination" aria-label="Pages">
+  <nav class="pagination" aria-label="{% if at_top %}Pages, en haut de la liste{% else %}Pages{% endif %}">
     {% if page.has_previous %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
     <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
     {% if page.has_next %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">Suivante →</a>{% endif %}

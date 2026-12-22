@@ -88,6 +88,19 @@ def test_filters_stay_in_the_tabs_the_search_and_the_pages(office, bureau):
     assert 'href="?nature=plan&amp;periode=7j&amp;q=plan"' in text  # première page, sans numéro
 
 
+def test_the_pages_are_also_above_the_list(office, bureau):
+    """Décision 9, point 6 de f4 dans « décidé contre fait » : le même changement de page au-dessus
+    de la liste, seulement s'il y a plus d'une page."""
+    for index in range(26):
+        factories.document(bureau, name=f"plan-{index:02d}.pdf", is_plan=True)
+    page = office.get(URL, {"nature": "plan"}).content.decode()
+    top = page.index('aria-label="Pages, en haut de la liste"')
+    assert top < page.index('class="doc-list"') < page.index('aria-label="Pages"')
+    assert page.count("Page 1 sur 2") == 2
+    one = office.get(URL, {"nature": "plan", "q": "plan-07"}).content.decode()
+    assert "en haut de la liste" not in one and "Page 1 sur" not in one
+
+
 def test_each_row_leads_to_its_place(office, bureau, mine):
     attachment = add_attachment(
         mine, test_files.pdf("schema.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau

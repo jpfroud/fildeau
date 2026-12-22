@@ -60,6 +60,20 @@ def test_without_a_search_the_first_of_each_kind_then_see_all(office, bureau):
     assert "Immeubles (1)" not in full
 
 
+def test_the_pages_of_see_all_are_also_above_the_list(office):
+    """Décision 9, point 6 de f4 dans « décidé contre fait » : « Voir tout » d'une sorte a son
+    changement de page au-dessus de la liste aussi, seulement s'il y a plus d'une page ;
+    « Tout le répertoire » reste une seule fois, en bas."""
+    for index in range(51):
+        factories.requester(name=f"Régie Essai {index:02d} SA")
+    page = office.get(reverse("directory:index"), {"tout": "clients"}).content.decode()
+    top = page.index('aria-label="Pages, en haut de la liste"')
+    assert top < page.index('class="row-list"') < page.index('aria-label="Pages"')
+    assert page.count("Page 1 sur 2") == 2 and page.count("Tout le répertoire</a>") == 1
+    page = office.get(reverse("directory:index"), {"tout": "immeubles"}).content.decode()
+    assert "en haut de la liste" not in page
+
+
 def test_seeing_all_of_an_empty_kind_shows_the_whole_directory(office):
     factories.building(street="Rue Exemple", number="3")
     page = office.get(URL, {"tout": "clients"}).content.decode()

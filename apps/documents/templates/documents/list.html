@@ -56,16 +56,11 @@
   <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>
   {% if page.rows %}
+    {% include "documents/_pages.html" with at_top=True %}
     <ul class="doc-list" aria-describedby="doc-count">
       {% for row in page.rows %}{% include "documents/_row.html" with row=row office=office %}{% endfor %}
     </ul>
-    {% if page.pages > 1 %}
-      <nav class="pagination" aria-label="Pages">
-        {% if previous_url %}<a href="{{ previous_url }}" rel="prev">← Précédente</a>{% endif %}
-        <span>Page {{ page.number }} sur {{ page.pages }}</span>
-        {% if next_url %}<a href="{{ next_url }}" rel="next">Suivante →</a>{% endif %}
-      </nav>
-    {% endif %}
+    {% include "documents/_pages.html" %}
   {% elif filters.any %}
     <p>Aucun fichier ne correspond à ces filtres. <a href="{{ clear_url }}">Tout afficher</a></p>
   {% elif office %}

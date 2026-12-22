@@ -22,6 +22,7 @@
     <a class="button i-plus" href="{% url 'subcontractors:create' %}">Ajouter<span class="visually-hidden"> un sous-traitant</span></a>
   </div>
   {% if rows %}
+    {% include "interventions/billing/_pages.html" with query=page_query at_top=True %}
     <ul class="staff-list">
       {% for row in rows %}{% include "subcontractors/_row.html" %}{% endfor %}
     </ul>

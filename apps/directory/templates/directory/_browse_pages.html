@@ -1,9 +1,9 @@
-{# « Voir tout » d'une sorte du répertoire (V15, D-533) : pages de cinquante, précédente et suivante. #}
+{# « Voir tout » d'une sorte du répertoire (V15, D-533) : pages de cinquante, précédente et suivante ; avec at_top, au-dessus de la liste aussi (décision 9), sans « Tout le répertoire ». #}
 {% if page.has_other_pages %}
-  <nav class="dir-pages" aria-label="Pages">
+  <nav class="dir-pages" aria-label="{% if at_top %}Pages, en haut de la liste{% else %}Pages{% endif %}">
     {% if page.has_previous %}<a href="?tout={{ kind }}&amp;page={{ page.previous_page_number }}">← Précédents</a>{% endif %}
     <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
     {% if page.has_next %}<a href="?tout={{ kind }}&amp;page={{ page.next_page_number }}">Suivants →</a>{% endif %}
   </nav>
 {% endif %}
-<p class="dir-more"><a href="{% url 'directory:index' %}">Tout le répertoire</a></p>
+{% if not at_top %}<p class="dir-more"><a href="{% url 'directory:index' %}">Tout le répertoire</a></p>{% endif %}

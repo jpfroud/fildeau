@@ -43,8 +43,8 @@ NAME_IS_USERNAME = (
 )
 # Rôle changé pour Bureau ou Direction : sessions fermées (D-551, ``views_manage``).
 NEW_OFFICE_ROLE = (
-    "Donner le rôle Bureau ou Direction déconnecte la personne de tous ses appareils : elle se "
-    "reconnecte ensuite."
+    "Donner le rôle Bureau ou Direction déconnecte la personne de tous ses appareils\u00a0: "
+    "elle se reconnecte ensuite."
 )
 # Un gestionnaire de mots de passe ne doit pas prendre le prénom ou le nom pour l'identifiant.
 USERNAME_ATTRS = {"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false"}
@@ -159,8 +159,8 @@ class ProvisionalPasswordForm(forms.Form):
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
         help_text=(
-            "Au moins 12 caractères. À communiquer de vive voix ; il devra être changé dans les "
-            f"{PROVISIONAL_AGE.days} jours."
+            "Au moins 12 caractères. À communiquer de vive voix\u00a0; il devra être changé dans "
+            f"les {PROVISIONAL_AGE.days}\u00a0jours."
         ),
     )
     password2 = forms.CharField(

@@ -68,8 +68,8 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill("autre")
     page.get_by_role("button", name="Ajouter l'employé").click()
     expect(page.get_by_text("retapez le mot de passe provisoire.")).to_be_visible()
-    identical = "Les deux mots de passe ne sont pas identiques."
-    expect(page.locator(".errorlist").get_by_text(identical)).to_be_visible()
+    differ = "Les deux mots de passe ne sont pas les mêmes."
+    expect(page.locator(".errorlist").get_by_text(differ)).to_be_visible()
     expect(page.get_by_label(_label("Fonction (facultatif)"))).to_have_value("Monteuse")
     expect(username).to_have_value(f"e2e.{token}")
     _checked(page)

@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import locked_row
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.worksites.models import Worksite
 
@@ -479,7 +480,7 @@ def movements(request):
 @require_http_methods(["GET", "POST"])
 def stock_settings(request):
     """Paramètres › Dépôt (FR-023, D-293) : « Prévenir la Direction à chaque prise »."""
-    current = StockSettings.load()
+    current = locked_row(request, StockSettings)
     data = request.POST if request.method == "POST" else None
     form = forms.SettingsForm(data, initial={"notify_each_take": current.notify_each_take})
     if form.is_bound and form.is_valid():

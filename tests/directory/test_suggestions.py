@@ -219,7 +219,7 @@ def test_every_field_with_suggestions_follows_the_same_shape():
         assert f'id="{name}" class="suggestions" aria-live="polite"' in written, name
     for path, page in pages.items():
         for lines in re.findall(r'<ul class="suggestion-list">(.*?)</ul>', page, re.S):
-            assert re.search(r'<(button|a)[^>]*class="suggestion"', lines), path
+            assert re.search(r'<(button|a)[^>]*class="suggestion[ "]', lines), path
 
 
 def test_choosing_a_contact_fills_the_picker(office):

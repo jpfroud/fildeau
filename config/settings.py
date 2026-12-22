@@ -199,6 +199,8 @@ AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     # Limites par compte et par adresse, avant toute vérification du mot de passe (T111).
     "apps.accounts.limits.LoginLimitsBackend",
+    # Compte désactivé : reconnu après son mot de passe, pour dire pourquoi il n'entre pas (D-722).
+    "apps.accounts.auth.ClosedAccountBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 

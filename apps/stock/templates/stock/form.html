@@ -11,8 +11,8 @@
   {# Décision 14 (D-368) : ce qui aide à décider au-dessus du formulaire au téléphone, à sa droite dès 1024 px. #}
   <div class="form-with-aid">
   {# Stock avant et après l'ajout ou la correction, mis à jour pendant la saisie (F8, movement.js). #}
-  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel" data-stock-current="{{ article.quantity|unlocalize }}" data-stock-unit="{{ article.unit }}" data-stock-mode="{{ stock_mode }}"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %}{% dot %}article archivé{% endif %}</p><p class="stock-form-after" data-stock-after aria-live="polite"></p></aside>
-  {% elif article %}<aside class="form-aid" aria-label="Stock"><p class="stock-form-current">Stock : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>. Il se change avec « Ajouter du stock » et « Corriger le stock », sur la fiche de l'article.</p></aside>{% endif %}
+  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel" data-stock-current="{{ article.quantity|unlocalize }}" data-stock-unit="{{ article.unit }}" data-stock-units="{{ article.unit|agreed:2 }}" data-stock-mode="{{ stock_mode }}"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|amount:article.unit }}</strong>{% if article.is_archived %}{% dot %}article archivé{% endif %}</p><p class="stock-form-after" data-stock-after aria-live="polite"></p></aside>
+  {% elif article %}<aside class="form-aid" aria-label="Stock"><p class="stock-form-current">Stock : <strong>{{ article.quantity|amount:article.unit }}</strong>. Il se change avec « Ajouter du stock » et « Corriger le stock », sur la fiche de l'article.</p></aside>{% endif %}
   <form method="post" class="request-form stock-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}

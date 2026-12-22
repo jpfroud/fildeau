@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import time
+from pathlib import Path
 
 import pyotp
 import pytest
@@ -100,6 +101,27 @@ def _change_provisional(page: Page, provisional: str, password: str) -> None:
     expect(status.filter(has_text="Votre mot de passe a été modifié.")).to_be_visible()
 
 
+def _keep_the_codes(page: Page, codes: list[str], username: str) -> None:
+    """Les dix codes se gardent d'un geste (R58-9), puis la case, puis « J'ai noté mes codes »."""
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Enregistrer dans un fichier").click()
+    assert download.value.suggested_filename == "codes-de-secours.txt"
+    text = Path(download.value.path()).read_text(encoding="utf-8-sig")
+    assert text.split("\n\n")[1].split("\n") == codes
+    assert username not in text
+    expect(page.get_by_role("status").filter(has_text="Fichier téléchargé")).to_be_visible()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.get_by_role("button", name="Copier les codes").click()
+    expect(page.get_by_role("status").filter(has_text="Codes copiés")).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()").split() == codes
+    done = page.get_by_role("button", name="J'ai noté mes codes")
+    done.click()
+    expect(page.get_by_role("heading", name="Vos codes de secours")).to_be_visible()
+    page.get_by_label("Je les ai gardés dans un endroit sûr").check()
+    done.click()
+    expect(page.get_by_role("heading", name="Vos codes de secours")).to_have_count(0)
+
+
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     username = f"e2e.2fa.{screen}.{secrets.token_hex(3)}"
@@ -151,14 +173,15 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     _accessible(page)
     codes = page.locator(".recovery-codes code").all_inner_texts()
     assert len(codes) == 10
-    page.get_by_role("link", name="J'ai noté mes codes").click()
+    _keep_the_codes(page, codes, username)
     logout(page)
 
     # Connexion suivante : le code de l'application est demandé après le mot de passe.
     _login(page, username, password)
     expect(page.get_by_role("heading", name="Code de vérification")).to_be_visible()
+    expect(page.get_by_label(_label("Code à 6 chiffres"))).to_be_focused()  # R58-8
     _accessible(page)
-    page.get_by_label(_label("Code à 6 chiffres")).fill(totp.at(time.time() + 30))
+    page.keyboard.type(totp.at(time.time() + 30))
     page.get_by_role("button", name="Valider").click()
     home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
     expect(home).to_be_visible()
@@ -168,8 +191,9 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     _login(page, username, password)
     page.get_by_role("link", name="utiliser un code de secours").click()
     expect(page.get_by_role("heading", name="Code de secours")).to_be_visible()
+    expect(page.get_by_label(_label("Code de secours"))).to_be_focused()
     _accessible(page)
-    page.get_by_label(_label("Code de secours")).fill(codes[0].lower())
+    page.keyboard.type(codes[0].lower())
     page.get_by_role("button", name="Valider").click()
     expect(page.get_by_role("status").filter(has_text="il vous en reste 9")).to_be_visible()
     logout(page)

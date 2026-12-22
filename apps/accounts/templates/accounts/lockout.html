@@ -4,6 +4,6 @@
   <h1>Connexion bloquée</h1>
   {# La même page pour un compte qui n'existe pas (D-713). Dans l'application installée, il n'y a ni adresse ni flèche : le bouton est la seule sortie. #}
   <p role="alert">Trop d'essais de connexion pour ce compte depuis ce réseau. Pour votre sécurité, la connexion est bloquée 15&nbsp;minutes{% if until %}, jusqu'à&nbsp;{{ until|date:"H:i" }}{% endif %}.</p>
-  <p>Réessayez ensuite. Pour entrer tout de suite, demandez à la direction de vous débloquer.</p>
+  <p>Réessayez ensuite. Pour entrer tout de suite, demandez à la Direction de vous débloquer.</p>
   <p><a class="button cta" href="{% url 'accounts:login' %}">Revenir à la connexion</a></p>
 {% endblock %}

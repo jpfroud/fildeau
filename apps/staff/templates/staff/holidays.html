@@ -5,24 +5,28 @@
   <h1 class="page-title i-gear">Paramètres</h1>
   {# Onglet de la rubrique « Paramètres » du menu (D-144) ; spec 010, FR-013 et FR-014. #}
   <div class="list-bar">{% section_tabs %}</div>
-  <p class="hint">Ces jours sont fermés au planning et ne comptent pas dans les vacances.</p>
-  {# A-F21 (D-394) : la règle d'abord ; les cas particuliers, repliés. #}
-  <details class="hint-more"><summary class="i-chevron-right">Jours fériés communaux, demi-journées, report du dimanche</summary><p class="hint">Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p></details>
-  {% if not canton %}<p class="notice">Canton pas encore choisi : aucun jour férié n'est connu, et le planning n'affiche « Disponible » pour personne.</p>{% endif %}
+  {% if not canton %}<p class="notice">Canton pas encore choisi&nbsp;: aucun jour férié n'est connu, et le planning n'affiche « Disponible » pour personne.</p>{% endif %}
   <section aria-labelledby="jours-feries">
     {# L'année change avec les deux flèches rondes des congés et des soldes (B-F3, D-612). #}
     <div class="week-head emp-year-head">{% include "staff/_year_nav.html" with title="Jours fériés" place=canton_name anchor="jours-feries" %}</div>
-    <form method="post" action="{% url 'staff:holidays' %}?annee={{ year }}" novalidate>
-      {% csrf_token %}
-      {% if form.errors %}
-        <div class="errors" role="alert"><p>Les jours fériés ne sont pas enregistrés&nbsp;: corrigez les éléments signalés.</p></div>
-      {% endif %}
-      <div class="field emp-canton{% if form.canton.errors %} has-error{% endif %}">{{ form.canton.as_field_group }}</div>
-      {% if canton %}
-        <div class="field{% if form.observed.errors %} has-error{% endif %}">{{ form.observed.as_field_group }}</div>
-        <p class="hint">Un jour décoché est travaillé, cette année et les suivantes.</p>
-      {% endif %}
-      <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
+    <form method="post" action="{% url 'staff:holidays' %}?annee={{ year }}" class="set-split" novalidate>
+      {% csrf_token %}{{ form.seen }}
+      {% include "core/_form_refused.html" with told="Les jours fériés ne sont pas enregistrés : corrigez les éléments signalés." %}
+      <div class="set-help">
+        <p>Ces jours sont fermés au planning et ne comptent pas dans les vacances.</p>
+        {# A-F21 (D-394) : la règle d'abord ; les cas particuliers, repliés. #}
+        <details class="hint-more"><summary class="i-chevron-right">Jours fériés communaux, demi-journées, report du dimanche</summary><p class="hint">Vérifiez la liste de votre canton&nbsp;; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué&nbsp;: ajoutez-le en fermeture au besoin.</p></details>
+      </div>
+      <div class="set-fields">
+        <div class="field emp-canton{% if form.canton.errors %} has-error{% endif %}">{{ form.canton.as_field_group }}</div>
+      </div>
+      <div>
+        {% if canton %}
+          <div class="field{% if form.observed.errors %} has-error{% endif %}">{{ form.observed.as_field_group }}</div>
+          <p class="hint">Un jour décoché est travaillé, cette année et les suivantes.</p>
+        {% endif %}
+        <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
+      </div>
     </form>
   </section>
   <section aria-labelledby="fermetures">

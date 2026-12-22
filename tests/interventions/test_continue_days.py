@@ -239,3 +239,42 @@ def test_continue_is_refused_on_the_last_day(clock, tom, job, technicien):
     job.refresh_from_db()
     assert job.status == Status.PLANIFIEE
     assert not Visit.objects.filter(intervention=job).exists()
+
+
+def _card(client, intervention) -> str:
+    """La carte de l'intervention sur l'accueil du téléphone."""
+    page = _page(client.get(reverse("home")))
+    found = re.search(
+        rf'<li class="job[^"]*">(?:(?!</li>).)*?{intervention.number}.*?</li>', page, re.S
+    )
+    assert found, "carte absente de l'accueil"
+    return found.group(0)
+
+
+def test_the_home_card_of_the_second_day_resumes_then_shows_the_running_time(
+    clock, tom, job, technicien_b, login_client, bureau
+):
+    """Recette R14-2 : le deuxième matin, rien ne tourne : le bouton vert « Reprendre le
+    travail » sur la carte ; une fois reparti, « En cours depuis 07:40 » et « Terminer » ; le
+    temps lancé par un collègue dit son nom."""
+    _start(tom, job)
+    clock.set(_moment(MONDAY, 17))
+    _finish(tom, job, MONDAY, "08:00", "17:00")
+
+    clock.set(_moment(TUESDAY, 7, 30))
+    card = _card(tom, job)
+    assert 'class="go i-play">Reprendre le travail' in card
+    assert "En cours depuis" not in card
+    assert card.index("Reprendre le travail") < card.index("Ajouter des photos")  # FR-040
+
+    clock.set(_moment(TUESDAY, 7, 40))
+    _start(tom, job)
+    card = _card(tom, job)
+    assert "En cours depuis 07:40" in card
+    assert f'href="{_url("hours", job)}?terminer=1"' in card
+    assert "Reprendre le travail" not in card
+
+    clock.set(_moment(TUESDAY, 9))
+    job.assignments.create(worker=technicien_b, assigned_by=bureau)
+    lou = login_client(technicien_b)
+    assert "En cours depuis 07:40 (Tom Terrain)" in _card(lou, job)

@@ -7,7 +7,7 @@
       <li class="ws-note ws-extra">
         {% if office %}<p class="fin-extra-state"><span class="status status--{{ work.tone }}">{% if work.reference %}<span>{{ work.state_label }} <span class="doc-ref">{{ work.reference }}</span></span>{% else %}{{ work.state_label }}{% endif %}</span>{% if work.note %}<span class="status status--late">{{ work.note }}</span>{% endif %}</p>{% endif %}
         <p class="ws-note-text">{{ work.text|linebreaksbr }}</p>
-        <p class="hint">{{ work.author }}{% dot %}{{ work.at|date:"d.m.Y à H:i" }}{% if work.step_label %}{% dot %}étape « {{ work.step_label }} »{% endif %}</p>
+        <p class="hint">{{ work.author }}{% dot %}{{ work.at|date:"d.m.Y à H:i" }}{% if work.step_label %}{% dot %}étape «&nbsp;{{ work.step_label }}&nbsp;»{% endif %}</p>
         {% if work.photos %}
           <ul class="ws-note-photos">
             {% for photo in work.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a></li>{% endfor %}

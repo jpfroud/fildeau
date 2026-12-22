@@ -1,10 +1,10 @@
 """Groupe « Chantiers » de la recherche globale (lot F8 ; R6, FR-020, D-283).
 
 Même règle et mêmes droits que la liste des chantiers sur « Tous », vers laquelle mène « Voir
-tout » : chaque mot est un morceau du nom, du numéro, de la rue, de la localité ou du client
-(bureau seulement, D-221), accents ignorés. Le nombre et les dix premiers en une lecture : les
-chantiers non annulés d'abord, les plus récents en tête (l'état d'un chantier se calcule sur
-ses étapes ; la liste, elle, trie par état).
+tout » (``forms.search_filter``) : nom, numéro, adresse entière et, pour le bureau seulement
+(D-221), client, devis et facture ; accents ignorés. Le nombre et les dix premiers en une
+lecture : les chantiers non annulés d'abord, les plus récents en tête (l'état d'un chantier se
+calcule sur ses étapes ; la liste, elle, trie par état).
 """
 
 from urllib.parse import urlencode
@@ -12,11 +12,26 @@ from urllib.parse import urlencode
 from django.db.models import Count, F, Window
 from django.urls import reverse
 
-from apps.core.search import SHOWN, Group, Hit
+from apps.core.search import SHOWN, Group, Hit, fold
 
 from .access import worksites_visible_to
 from .forms import search_filter
 from .sheets import place_of
+
+
+def _reference(worksite, text: str) -> str:
+    """« facture RE-2027-0031 » ou « devis DE-2026-0147 » quand c'est elle qui a été tapée : le
+    bureau voit pourquoi ce chantier est là (R38-11). Jamais appelée pour le terrain."""
+    typed = fold(" ".join(text.split()))
+    if len(typed) < 3:
+        return ""
+    for label, reference in (
+        ("facture", worksite.invoice_reference),
+        ("devis", worksite.quote_reference),
+    ):
+        if typed in fold(reference):
+            return f"{label} {reference}"
+    return ""
 
 
 class WorksiteSearch:
@@ -30,7 +45,7 @@ class WorksiteSearch:
         office = user.allows("office")
         found = (
             worksites_visible_to(user)
-            .filter(search_filter(text, with_client=office))
+            .filter(search_filter(text, office=office))
             .select_related("building", "requester")
             .order_by(F("cancelled_at").desc(nulls_first=True), "-created_at", "-pk")
         )
@@ -42,6 +57,8 @@ class WorksiteSearch:
             detail = [place_of(worksite.building)]
             if office:
                 detail.append(worksite.requester.name)
+                if reference := _reference(worksite, text):
+                    detail.append(reference)
             if worksite.cancelled_at:
                 detail.append("annulé")
             hits.append(

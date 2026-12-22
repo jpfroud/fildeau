@@ -1,7 +1,7 @@
 {% load texts %}{# Un travail supplémentaire du récapitulatif : description, date, auteur, étape, « Noté après la facture » s'il y a lieu (D-673), et ses photos (chargées tout de suite, pour l'impression). #}
 <li class="fin-work">
   <p class="fin-work-text">{{ work.text|linebreaksbr }}</p>
-  <p class="hint">{{ work.author }}{% dot %}{{ work.at|date:"d.m.Y" }}{% if work.step_label %}{% dot %}étape « {{ work.step_label }} »{% endif %}{% if work.note %} <span class="status status--late">{{ work.note }}</span>{% endif %}</p>
+  <p class="hint">{{ work.author }}{% dot %}{{ work.at|date:"d.m.Y" }}{% if work.step_label %}{% dot %}étape «&nbsp;{{ work.step_label }}&nbsp;»{% endif %}{% if work.note %} <span class="status status--late">{{ work.note }}</span>{% endif %}</p>
   {% if work.photos %}
     <ul class="ws-note-photos">
       {% for photo in work.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" decoding="async"></a></li>{% endfor %}

@@ -225,12 +225,12 @@ def test_the_settings_tabs_stay_open_on_wider_screens(page: Page, width: int, ro
     assert tabs["scrolls"] is False and tabs["page"] <= 0, tabs
 
 
-@pytest.mark.parametrize("width", [440, 390, 375, 360, 320])
+@pytest.mark.parametrize("width", [600, 544, 440, 390, 375, 360, 320])
 @pytest.mark.parametrize(("address", "count"), [("repertoire/", 4), ("tableaux/chantiers/", 5)])
 def test_every_tab_of_a_section_shows_on_phone(page: Page, address: str, count: int, width: int):
-    """R-10, D-406 : les quatre onglets de « Bons régie / Demandes » (« Bons reçus » avec un nombre
-    à deux chiffres) et les cinq de « Tableaux » pour le bureau se voient tous, sur deux rangées au
-    plus (trois pour « Tableaux » à 320 px) ; aucun texte ne sort de son onglet."""
+    """R-10, D-406 : les quatre onglets de « Bons régie / Demandes » (deux avec un nombre à trois
+    chiffres) et les cinq de « Tableaux » pour le bureau se voient tous, sur deux rangées au plus
+    (trois pour « Tableaux » à 320 px) ; aucun texte ne sort de son onglet."""
     page.set_viewport_size({"width": width, "height": 844})
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/{address}")
@@ -239,7 +239,8 @@ def test_every_tab_of_a_section_shows_on_phone(page: Page, address: str, count: 
     expect(page.locator("nav.section-tabs a")).to_have_count(count)
     if count == 4:
         page.evaluate(
-            "document.querySelector('nav.section-tabs a').textContent = 'Bons reçus (12)'"
+            "const [first, second] = document.querySelectorAll('nav.section-tabs a');"
+            "first.textContent = 'Bons reçus (128)'; second.textContent = 'À planifier (128)';"
         )
     tabs = page.evaluate(TABS, "nav.section-tabs")
     rows = 3 if (count, width) == (5, 320) else 2

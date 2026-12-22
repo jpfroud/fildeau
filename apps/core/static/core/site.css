@@ -1461,6 +1461,9 @@ table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem
   table.journal tr::before { order: 2; }
   table.journal tr::after { order: 4; }
   table.journal td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: break-word; }
+  /* Cellule vide : ni place ni écart avant la suivante, sauf l'« après » d'une valeur effacée. */
+  table.journal td:empty { display: none; }
+  table.journal td:nth-child(5):not(:empty) + td:empty { display: block; }
   table.journal td:nth-child(1) { order: 1; color: var(--muted); white-space: nowrap; }
   table.journal td:nth-child(2) { order: 1; font-weight: 700; }
   table.journal td:nth-child(3), table.journal td:nth-child(4) { order: 3; margin-top: 0.2rem; }
@@ -1468,6 +1471,9 @@ table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem
   table.journal td:nth-child(5) { color: var(--muted); }
   table.journal td:nth-child(4):not(:empty)::before { content: "· "; content: "· " / ""; color: var(--muted); }
   table.journal td:nth-child(5):not(:empty) + td:not(:empty)::before { content: "→ "; content: "→ " / ""; color: var(--muted); }
+  /* Valeur effacée : « avant → (vide) », jamais l'ancienne valeur seule, qu'on lirait comme
+     celle du moment. */
+  table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vide)"; content: "→ (vide)" / ""; color: var(--muted); }
 }
 
 /* Listes du bureau en rangées (M5, D-132) : chaque ligne est une carte arrondie (icône ronde,

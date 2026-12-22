@@ -143,9 +143,11 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 - [X] T029 [P] Menaces TM-095 (journée d'autrui vue par un mauvais compte), TM-096 (double envoi et notifications) et TM-097 (paramètres d'adresse détournés) dans `docs/security/threat-model.md`
 - [X] T030 [P] Section L4a de `docs/plans/current.md` (état, essais réellement passés, « Pour JP » : rien d'attendu côté serveur) et décisions éventuelles D-465 à D-469 dans `docs/project/decisions.md`
-- [ ] T031 Parcours à la main de `specs/023-intervention-en-une-fois/quickstart.md` et captures « après » à 390, 820, 1180, 1280 et 1440 px dans `passe-bureau/l4a/apres/` du dossier de notes partagé (jamais dans Git)
+- [X] T031 Parcours à la main de `specs/023-intervention-en-une-fois/quickstart.md` et captures « après » à 390, 820, 1180, 1280 et 1440 px dans `passe-bureau/l4a/apres/` du dossier de notes partagé (jamais dans Git)
+  - Fait (22.12.2026) : 25 captures « après » (nouvelle intervention, partie « Rendez-vous » préremplie, « Planifier » avec « Heures précises », journal), aucune page ne défile de côté, cibles d'au moins 44 px à 390. Les étapes 1 à 8 du parcours sont couvertes par les essais nommés (unitaires de `test_create_once.py` et `test_workers_day.py`, E2E de `tests/e2e/test_create_once.py`) ; pas de parcours au navigateur fait à la main en plus.
 - [ ] T032 Contrôles avant l'envoi : `ruff check` et `ruff format --check`, essais des applications touchées (`tests/interventions`, `tests/notifications`, E2E touchés), Gitleaks sur un clone nu, aucun nom ni chemin local dans les lignes ajoutées, aucun nom tiré des maquettes
-- [ ] T033 Revue GStack du diff (`/gstack-review`), constats intégrés à ces documents, puis PR selon la consigne de la session principale
+- [X] T033 Revue GStack du diff (`/gstack-review`), constats intégrés à ces documents, puis PR selon la consigne de la session principale
+  - Fait (22.12.2026) : un constat informatif corrigé (journal au téléphone, valeur effacée), voir `plan.md`, « GSTACK REVIEW REPORT » ; PR en brouillon vers `affichage-groupe`, sans fusion automatique, comme L1.
 
 ---
 

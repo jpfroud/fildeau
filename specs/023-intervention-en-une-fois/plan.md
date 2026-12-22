@@ -348,5 +348,6 @@ Approval readiness: PASS (R0 à R4, décisions automatiques autorisées par la c
 
 - **OUTSIDE COVERAGE:** codex, plan-review, unavailable (Codex absent ; repli natif sans rapport complet en cinq minutes), aucune constatation retenue.
 - **VERDICT:** aucune revue CLEAR ; les 23 constatations de la revue technique sont reprises en tâches (T1 à T4) et dans le plan d'essais — eng review required.
+- **Revue du code** (`/gstack-review`, 22.12.2026, diff de `l4a-interventions` depuis la tête de L1) : un constat informatif, corrigé : au téléphone, une valeur effacée du journal se lisait comme la valeur du moment ; elle se lit désormais « avant → (vide) », et une cellule vide ne décale plus la suivante. Vérifié par l'E2E au téléphone (intervenant retiré dans « Planifier »). Audit des cas limites sans autre constat ; voix extérieure indisponible (Codex absent).
 
 NO UNRESOLVED DECISIONS

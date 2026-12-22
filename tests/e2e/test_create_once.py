@@ -140,11 +140,24 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
     # Défaut I-1 : au téléphone, le journal met chaque changement en bloc (date, heure et
     # personne, puis l'action, puis avant → après), sans couper la date.
     page.goto(f"{BASE_URL}/interventions/{number}/journal/")
-    row = page.locator("table.journal tbody tr").first
+    row = (
+        page.locator("table.journal tbody tr")
+        .filter(has=page.locator("td:nth-child(6):not(:empty)"))
+        .first
+    )
     when, action, after = (row.locator("td").nth(index) for index in (0, 2, 5))
     if screen == "telephone":
         assert when.evaluate(ONE_LINE) == 1
         assert when.bounding_box()["y"] < action.bounding_box()["y"] < after.bounding_box()["y"]
+        # Une valeur effacée se lit « avant → (vide) », pas comme la valeur du moment : on
+        # retire l'intervenant dans « Planifier ».
+        page.goto(f"{BASE_URL}/interventions/{number}/planifier/")
+        page.locator("#workers-day input[name='workers']:checked").uncheck()
+        page.get_by_role("button", name="Enregistrer le planning").click()
+        expect(page).to_have_url(NUMBER)
+        page.goto(f"{BASE_URL}/interventions/{number}/journal/")
+        erased = page.locator("table.journal tbody td:nth-child(5):not(:empty) + td:empty").first
+        assert "(vide)" in erased.evaluate("cell => getComputedStyle(cell, '::before').content")
     _no_side_scroll(page)
 
 

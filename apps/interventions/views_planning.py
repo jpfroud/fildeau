@@ -197,7 +197,8 @@ def absence_list(request):
         form = AbsenceForm(request.POST)
         if form.is_valid():
             try:
-                added = absences.add_absence(actor=request.user, **form.cleaned_data)
+                # La personne est prévenue (constat R28-11, D-642).
+                added = absences.add_absence(actor=request.user, tell=True, **form.cleaned_data)
             except ValidationError as error:
                 form.add_error(None, error)
             else:
@@ -257,7 +258,7 @@ def absence_remove(request, absence_id):
         found = Absence.objects.filter(pk=absence_id)
         worker_id = found.values_list("worker_id", flat=True).first()
     try:
-        removed = absences.remove_absence(absence_id, actor=request.user)
+        removed = absences.remove_absence(absence_id, actor=request.user, tell=True)
     except Absence.DoesNotExist:
         raise Http404 from None
     except ValidationError as error:

@@ -11,24 +11,30 @@
 """
 
 import re
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from html import unescape
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import SiteSettings, WorkingDay
-from apps.interventions import agenda, away, planning, schedules
+from apps.interventions import agenda, away, meetings, planning, planning_person, schedules
 from apps.interventions.appointments import Appointment
 from apps.interventions.models import Absence
 from apps.interventions.schedules import HalfDays
+from apps.worksites.models import Step
+from apps.worksites.provider import PROVIDER
 from tests import factories
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
 TODAY = date(2026, 12, 13)  # un dimanche
 MONDAY = date(2026, 12, 14)
 TUESDAY, WEDNESDAY = MONDAY + timedelta(days=1), MONDAY + timedelta(days=2)
+SITE_CSS = Path(__file__).parents[2] / "apps/core/static/core/site.css"
 
 
 @pytest.fixture(autouse=True)
@@ -311,3 +317,104 @@ def test_a_bar_with_free_halves_after_it_is_extended_and_one_without_is_tight(
     html = html.content.decode()
     assert 'class="bar at-7 span-1 dat-7 dsp-2 bar--tight"' in html
     assert re.search(r'class="bar at-1 span-\d+ dat-1 dsp-2 bar--extended fill-1"', html)
+
+
+# Étape terminée avant sa date (recette R33-10, D-672) ------------------------------------------
+
+
+def test_a_step_finished_early_frees_the_next_days(hours, login_client, direction, technicien):
+    """Terminée le mardi, une étape prévue du lundi au vendredi s'arrête au mardi au planning, avec
+    sa coche (``done``) ; dès le mercredi, la personne est libre dans « Qui est disponible » et
+    l'étape n'est plus dans ses jours à venir. La règle est ``Step.last_day`` (D-672)."""
+    site = make.worksite(direction, name="Villa des Essais", team=[technicien])
+    friday = MONDAY + timedelta(days=4)
+    step = make.step(
+        site, direction, label="Gros œuvre", start=MONDAY, end=friday, team=[technicien]
+    )
+    finished = timezone.make_aware(datetime.combine(TUESDAY, time(16)))
+    Step.objects.filter(pk=step.pk).update(done_at=finished, done_by=direction)
+    week = planning.office_week(MONDAY, today=WEDNESDAY, lane_px=planning.WEEK_LANE_PX)
+    [row] = [row for row in week.rows if row.worker == technicien]
+    [bar] = [bar for bar in row.bars if bar.site]
+    assert (bar.start, bar.halves, bar.site.end, bar.site.done) == (1, 4, TUESDAY, True)
+    by_day = {shown.day: shown for shown in week.by_day}
+    assert by_day[TUESDAY].sites and not by_day[WEDNESDAY].sites
+    day = agenda.day(WEDNESDAY)
+    [worker] = [found for found in day.workers if found.marker.worker == technicien]
+    assert not any("Sur chantier" in line.text for line in worker.lines)
+    assert PROVIDER.field(technicien, WEDNESDAY).ahead == ()
+    page = login_client(direction).get(reverse("planning:week"), {"semaine": "2026-12-14"})
+    page = unescape(page.content.decode())
+    assert "ws-bar--done" in page and "i-check-circle" in page and "· Terminée" in page
+    # Rouverte, elle reprend sa fin prévue.
+    Step.objects.filter(pk=step.pk).update(done_at=None, done_by=None)
+    week = planning.office_week(MONDAY, today=WEDNESDAY, lane_px=planning.WEEK_LANE_PX)
+    [row] = [row for row in week.rows if row.worker == technicien]
+    [bar] = [bar for bar in row.bars if bar.site]
+    assert (bar.site.end, bar.site.done) == (friday, False)
+
+
+# Les chantiers du jour dans la liste du jour (recette R25-2) ---------------------------------
+
+
+def test_the_day_list_shows_the_steps_of_the_day_in_green(
+    hours, login_client, direction, bureau, technicien
+):
+    """La liste du jour montre tout le travail du jour, chantiers compris, comme la semaine : une
+    rangée verte par étape, à son moment (« Matin » avant « Journée », R-32), avec son équipe ;
+    « Qui est disponible » les dit toujours sous le nom de chacun."""
+    site = make.worksite(direction, name="Villa des Essais", team=[technicien])
+    team = [technicien]
+    make.step(site, direction, label="Gros œuvre", start=MONDAY, end=WEDNESDAY, team=team)
+    morning = make.step(site, direction, label="Sanitaire", start=TUESDAY, team=team)
+    Step.objects.filter(pk=morning.pk).update(slot="matin")
+    view = agenda.day(TUESDAY, today=MONDAY)
+    shown = [
+        (visit.when, visit.site.step, [m.worker for m in visit.people]) for visit in view.visits
+    ]
+    assert shown == [("Matin", "Sanitaire", [technicien]), ("Journée", "Gros œuvre", [technicien])]
+    page = login_client(bureau).get(reverse("planning:day"), {"jour": TUESDAY.isoformat()})
+    page = unescape(page.content.decode())
+    assert page.count('<span class="bar visit-bar ws-bar">') == 2
+    assert "Villa des Essais – Gros œuvre" in page and "Étape 1 sur 2" in page
+    assert "Aucun rendez-vous ce jour." not in page
+
+
+# Offres à rendre dans la semaine (recette R26-4) ---------------------------------------------
+
+
+def test_the_week_shows_the_offers_to_hand_in(hours, login_client, bureau, technicien):
+    """Tout ce qu'on note se voit au planning : l'offre à rendre a une rangée à elle en tête de la
+    grille, au jour où elle est à rendre, et vient en tête de son jour au téléphone, qui ne dit
+    plus « Rien de planifié » ; le planning d'une personne ne la montre pas (elle n'a personne)."""
+    offer = meetings.create_meeting(
+        actor=bureau,
+        people=[],
+        title="Rénovation Exemple",
+        kind="offre",
+        start_date=WEDNESDAY,
+        end_date=None,
+        slot="",
+        start_time=None,
+        end_time=None,
+        place="",
+        note="",
+    ).meeting
+    week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
+    assert week.offer_bars == [(5, offer)]
+    by_day = {shown.day: shown for shown in week.by_day}
+    assert by_day[WEDNESDAY].offers == (offer,)
+    assert by_day[WEDNESDAY].summary.startswith("1 offre à rendre")
+    page = login_client(bureau).get(reverse("planning:week"), {"semaine": MONDAY.isoformat()})
+    page = unescape(page.content.decode())
+    assert '<tr class="offers-row">' in page
+    assert 'class="bar meeting-bar offer-bar at-5 span-2 dat-5 dsp-2 bar--tight"' in page
+    assert "Offre à rendre – Rénovation Exemple" in page
+    # Au bureau comme sur tablette, chaque barre a sa place dans la feuille de style : une classe
+    # sans règle la remettait au lundi.
+    places = set(re.findall(r"\b(?:at|span|dat|dsp)-\d+\b", page))
+    styles = SITE_CSS.read_text(encoding="utf-8")
+    assert places and {place for place in places if f".{place} {{" not in styles} == set()
+    query = {"semaine": MONDAY.isoformat(), planning_person.PARAM: technicien.pk}
+    mine = login_client(bureau).get(reverse("planning:week"), query)
+    assert "Rénovation Exemple" not in mine.content.decode()

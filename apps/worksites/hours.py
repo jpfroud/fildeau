@@ -36,6 +36,17 @@ class LeftOut:
 
 
 @dataclass(frozen=True)
+class WorkedDay:
+    """Un jour d'une personne sur un chantier (R17-1, D-683) : « 6 h 30 », et ce qui l'explique
+    (« 1 h 30 d'intervention retirée », « journée partagée entre 2 chantiers »)."""
+
+    day: date
+    minutes: int
+    text: str
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class WorksiteHours:
     """« 22 h 30 » en tout, et (nom, « 7 h 30 ») par personne, par nom.
 
@@ -43,12 +54,21 @@ class WorksiteHours:
     et la rentabilité. ``None`` par défaut : un fournisseur qui ne le donne pas laisse le
     suivi financier écrire « Heures pas disponibles », jamais 0 h (revue technique, 1.4).
     ``left_out`` : les personnes dont des jours manquent à ce total, par nom (D-675).
+    ``days`` : les jours comptés de chacune, dans l'ordre de ``people`` ; ils font exactement ses
+    heures (D-683).
     """
 
     total: str
     people: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     minutes: int | None = None
     left_out: tuple[LeftOut, ...] = ()
+    days: tuple[tuple[WorkedDay, ...], ...] = field(default=(), compare=False, repr=False)
+
+    @property
+    def rows(self) -> tuple[tuple[str, str, tuple[WorkedDay, ...]], ...]:
+        """(nom, « 7 h 30 », ses jours) ; aucun jour quand le fournisseur ne les donne pas."""
+        days = self.days or ((),) * len(self.people)
+        return tuple((*person, found) for person, found in zip(self.people, days, strict=True))
 
 
 class EmptyProvider:

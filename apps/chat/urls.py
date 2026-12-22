@@ -33,5 +33,6 @@ urlpatterns = [
     path("<int:pk>/archiver/", views.archive, name="archive"),
     path("<int:pk>/reactiver/", views.reactivate, name="reactivate"),
     path("fichiers/<int:pk>/", views_conversation.file, name="file"),
+    path("fichiers/<int:pk>/voir/", views_conversation.photo_open, name="photo_open"),
     path("fichiers/<int:pk>/vignette/", views_conversation.thumb, name="thumb"),
 ]

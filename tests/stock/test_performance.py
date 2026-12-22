@@ -5,7 +5,8 @@ chantier et 40 prises du jour du technicien : la liste du bureau (avec une reche
 « À racheter »), la fiche de l'article le plus chargé, les mouvements (tous, puis les prises du
 chantier), la recherche du téléphone, la page de la prise (avec « Mes prises du jour », sans puis
 avec un article choisi) et l'encadré de la fiche du chantier lisent la base autant de fois
-qu'avec quelques lignes, et chacun répond en moins d'une seconde (après une première lecture).
+qu'avec quelques lignes, et chacun répond en moins d'une seconde (après une première lecture),
+que PostgreSQL ait ses statistiques ou non.
 """
 
 import datetime
@@ -20,8 +21,11 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import User
+from apps.interventions.models import Intervention
 from apps.stock import services
 from apps.stock.models import Article, Family, Kind, Movement
+from apps.worksites.models import Step, Worksite
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -33,6 +37,11 @@ SITE_TAKES = 2_000  # prises pour le chantier
 TODAY_TAKES = 40  # prises du jour du technicien
 SECOND = 1.0
 HTMX = {"HX-Request": "true", "HX-Target": "take-results"}
+# Ce que PostgreSQL croit d'une table quand ses statistiques n'ont pas suivi : jamais relevées
+# (base restaurée), ou relevées pendant qu'un envoi l'emplissait (des pages, aucune ligne vue).
+# Un plan prévu pour une ligne relisait alors tout un index à chaque mouvement : 20 secondes.
+NEVER, TOO_EARLY = "jamais relevées", "relevées trop tôt"
+READ_TABLES = (Movement, Article, Family, Worksite, Step, Intervention, User)
 
 
 def _take(actor, article, quantity="1", **target) -> Movement:
@@ -91,6 +100,7 @@ def _pages(item, site) -> dict:
             {"type": "prises", "chantier": site.number},
             {},
         ),
+        "mouvements cherchés": ("office", reverse("stock:movements"), {"q": "essai"}, {}),
         "recherche du téléphone": ("field", take, {"q": "essai"}, HTMX),
         "prise et prises du jour": ("field", take, {}, {}),
         "prise d'un article": ("field", take, {"article": item.pk, "chantier": site.number}, {}),
@@ -194,6 +204,26 @@ def _load(bureau, technicien, technicien_b, item, site) -> None:
     Movement.objects.bulk_create(rows, batch_size=2_000)
 
 
+def _believe(state: str) -> None:
+    """Met les statistiques des tables lues par le dépôt dans cet état, le temps de l'essai."""
+    with connection.cursor() as cursor:
+        for table in (model._meta.db_table for model in READ_TABLES):
+            cursor.execute("SELECT pg_clear_relation_stats('public', %s)", [table])
+            cursor.execute(
+                "SELECT pg_clear_attribute_stats('public', %s, attname::text, false)"
+                " FROM pg_attribute WHERE attrelid = %s::regclass AND attnum > 0"
+                " AND NOT attisdropped",
+                [table, table],
+            )
+            if state == TOO_EARLY:
+                cursor.execute(
+                    "SELECT pg_restore_relation_stats('schemaname', 'public', 'relname', %s::text,"
+                    " 'relpages', (pg_relation_size(%s::regclass) / 8192)::integer,"
+                    " 'reltuples', 0::real)",
+                    [table, table],
+                )
+
+
 def test_every_depot_screen_reads_the_same_and_answers_within_a_second(
     login_client, bureau, technicien, technicien_b, shelf, site
 ):
@@ -208,4 +238,9 @@ def test_every_depot_screen_reads_the_same_and_answers_within_a_second(
         name: (few[name][0], reads) for name, (reads, _) in many.items() if reads != few[name][0]
     }
     assert not more, f"lectures en plus (peu, beaucoup) : {more}"
+    for state in (NEVER, TOO_EARLY):
+        _believe(state)
+        for name, (_, seconds) in _reads(clients, pages).items():
+            if seconds >= SECOND:
+                slow[f"{name} (statistiques {state})"] = round(seconds, 3)
     assert not slow, f"plus d'une seconde : {slow}"

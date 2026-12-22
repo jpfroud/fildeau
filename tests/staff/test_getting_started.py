@@ -6,11 +6,14 @@ d'elle-même quand tout est fait (ni bouton pour la masquer, ni migration). Le B
 terrain ne la voient jamais.
 """
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.accounts.models import TwoFactor
 from apps.core.models import SiteSettings, WorkingDay
 from apps.staff.models import LeaveEntitlement, StaffSettings
 
@@ -72,6 +75,46 @@ def test_the_card_shrinks_then_goes_away_once_everything_is_set(
     SiteSettings.objects.filter(pk=1).update(absences_tracked=True)
     page = _home(client)
     assert CARD not in page and "À faire pour démarrer" not in page
+
+
+def test_the_two_factor_deadline_of_the_reader_comes_first(login_client, direction):
+    """P50-3 (D-720) : sept jours pour l'activer, puis plus rien d'autre ne s'ouvre ; la liste de
+    la mise en route la demande donc en premier, avec sa date. Celle d'une autre personne n'y est
+    pas, et la ligne part dès qu'elle est active."""
+    _empty_base()
+    deadline = timezone.now() + timedelta(days=6)
+    TwoFactor.objects.create(user=direction, deadline=deadline)
+    client = login_client(direction)
+    page = _home(client)
+    line = (
+        f"Activer votre double authentification avant le {timezone.localtime(deadline):%d.%m}</a>"
+    )
+    assert page.count(line) == 2
+    assert page.index(line) < page.index("Saisir le nom de l&#x27;entreprise")
+    TwoFactor.objects.filter(user=direction).update(
+        deadline=None, secret="jeton-fictif", confirmed_at=timezone.now()
+    )
+    assert "Activer votre double authentification" not in _home(client)
+
+
+def test_only_the_two_factor_line_when_everything_else_is_set(login_client, direction, technicien):
+    """Une nouvelle personne de la Direction, dans une entreprise déjà réglée : la carte revient
+    avec cette seule ligne."""
+    SiteSettings.objects.update_or_create(
+        pk=1, defaults={"company_name": "Exemple Sanitaire SA", "absences_tracked": True}
+    )
+    WorkingDay.objects.get_or_create(weekday=0)
+    StaffSettings.objects.update_or_create(pk=1, defaults={"canton": "GE"})
+    LeaveEntitlement.objects.create(
+        employee=technicien, year=2026, days=Decimal("25"), updated_by=direction
+    )
+    client = login_client(direction)
+    assert CARD not in _home(client)
+    TwoFactor.objects.create(user=direction, deadline=timezone.now() + timedelta(days=6))
+    page = _home(client)
+    card = page[page.index(CARD) :]
+    card = card[: card.index("</section>")]
+    assert card.count("<li>") == 1 and "Activer votre double authentification" in card
 
 
 @pytest.mark.parametrize("reader", ["bureau", "technicien"])

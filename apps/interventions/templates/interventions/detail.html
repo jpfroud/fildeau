@@ -66,7 +66,7 @@
     {% if hours_prompt %}
       <div class="notice" role="status">
         <p>Travail déjà fait : les heures de {{ hours_prompt.names }} ne sont pas ajoutées à {{ hours_prompt.several|yesno:"leur,sa" }} semaine.</p>
-        <a class="button" href="{% url 'interventions:hours' intervention.number %}">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
+        <a class="button" href="{% url 'interventions:hours' intervention.number %}?fait=1">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
       </div>
     {% endif %}
     </div>
@@ -266,16 +266,18 @@
             {% else %}
               {# Une photo montre sa vignette à gauche, le nom et les détails à droite, ses commandes dessous (liste t1, V4) ; la vignette double le lien du nom, hors du clavier. #}
               <li{% if attachment.has_thumbnail %} class="att-photo"{% endif %}>
-                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% url 'attachments:serve' attachment.pk %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
-                <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
-                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% url 'attachments:photo_open' attachment.pk %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
+                <a class="name" href="{% if attachment.kind == "photo" %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}">{{ attachment.original_name }}</a>
+                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}{% if attachment.has_prices %}{% dot %}Contient des prix{% endif %}</span>
                 <div class="att-commands">
                 {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
+                {% if attachment.visible_to_field or not attachment.has_prices %}
                 <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
                   {% csrf_token %}
                   <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">
                   <button type="submit" class="secondary">{% if attachment.visible_to_field %}Masquer au technicien{% else %}Montrer au technicien{% endif %}<span class="visually-hidden"> : {{ attachment.original_name }}</span></button>
                 </form>
+                {% endif %}
                 <a class="button secondary" href="{% url 'attachments:remove' attachment.pk %}">Retirer<span class="visually-hidden"> {{ attachment.original_name }}</span></a>
                 </div>
               </li>
@@ -314,6 +316,8 @@
         <div class="file-pair add-file">
           <div class="field{% if add_form.work_order_file.errors %} has-error{% endif %}">{{ add_form.work_order_file.as_field_group }}</div>
           <div class="field{% if add_form.documents.errors %} has-error{% endif %}">{{ add_form.documents.as_field_group }}</div>
+          <div class="field">{{ add_form.has_prices.as_field_group }}</div>
+          <div class="field{% if add_form.visibility.errors %} has-error{% endif %}">{{ add_form.visibility.as_field_group }}</div>
           {% for tile in filed_actions %}<div class="field"><a class="file-tile i-folder" href="{{ tile.url }}"><span class="file-tile-label">Document à ranger</span><span class="file-tile-status">plan, notice, contrat…</span></a><div class="helptext">Rangé dans «&nbsp;Documents&nbsp;», avec cette intervention.</div></div>{% endfor %}
         </div>
         <div class="field{% if add_form.work_order_ref.errors %} has-error{% endif %}">{{ add_form.work_order_ref.as_field_group }}</div>

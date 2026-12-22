@@ -9,6 +9,7 @@ from datetime import date
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.core.audit import record
 
@@ -76,16 +77,21 @@ def namesakes(kind: str, name: str) -> int:
     return Requester.objects.filter(kind=kind, name_key=key).count() if key else 0
 
 
-def find_or_create_requester(*, kind, name, actor, phone="", email=""):
+def find_or_create_requester(*, kind, name, actor, phone="", email="", address=""):
     """Demandeur repris s'il est le seul de ce type et de ce nom, sinon créé (D-023)."""
     matches = list(Requester.objects.filter(kind=kind, name_key=normalize.name_key(name))[:2])
     if len(matches) > 1:
         raise ValidationError(NAMESAKES)
     if matches:
-        _complete(matches[0], actor=actor, object_type="requester", phone=phone, email=email)
+        details = {"phone": phone, "email": email, "address": address}
+        _complete(matches[0], actor=actor, object_type="requester", **details)
         return matches[0], False
     requester = Requester.objects.create(
-        kind=kind, name=name.strip(), phone=phone.strip(), email=email.strip()
+        kind=kind,
+        name=name.strip(),
+        phone=phone.strip(),
+        email=email.strip(),
+        address=address.strip(),
     )
     record(
         "requester.create",
@@ -203,43 +209,86 @@ def set_concierge(building: Building, *, actor, person=None, name="", phone="") 
     return bool(journal_changes(building, before, actor=actor, object_type="building"))
 
 
-def current_occupancy(location) -> Occupancy | None:
-    return location.occupancies.filter(end_date__isnull=True).select_related("person").first()
+def current_occupants(locations, day: date | None = None) -> dict[int, Occupancy]:
+    """L'occupant du jour de plusieurs lieux, en une lecture : ``{n° du lieu: occupation}``.
+
+    Un lieu où personne n'habite ce jour-là n'y est pas ; ``day`` : aujourd'hui, heure suisse."""
+    rows = (
+        Occupancy.objects.on(day or timezone.localdate())
+        .filter(location__in=locations)
+        .select_related("person")
+        .order_by("start_date", "pk")
+    )
+    return {row.location_id: row for row in rows}
+
+
+def current_occupancy(location, day: date | None = None) -> Occupancy | None:
+    """L'occupant du jour : entré, pas encore sorti (constat R09-2, D-777)."""
+    return current_occupants([location], day).get(location.pk)
+
+
+def next_occupancy(location, day: date | None = None) -> Occupancy | None:
+    """Le prochain occupant annoncé : « À partir du 01.03.2027 : Mme Exemple »."""
+    announced = location.occupancies.upcoming(day or timezone.localdate())
+    return announced.select_related("person").order_by("start_date", "pk").first()
 
 
 def check_new_occupant(location, start_date: date) -> None:
-    """Refus d'un nouvel occupant arrivé avant l'occupant actuel (D-024)."""
+    """Refus d'un nouvel occupant arrivé avant le dernier entré (D-024)."""
     if location.kind != LocationKind.LOGEMENT:
         raise ValidationError("Seul un logement a des occupants.")
-    current = current_occupancy(location)
-    if current and start_date < current.start_date:
+    today = timezone.localdate()
+    last = location.occupancies.entered(today).order_by("-start_date", "-pk").first()
+    if last and start_date < last.start_date:
+        left = last.end_date is not None and last.end_date <= today
         raise ValidationError(
-            "La date d'entrée ne peut pas précéder celle de l'occupant actuel "
-            f"({current.start_date:%d.%m.%Y})."
+            f"La date d'entrée ne peut pas précéder celle de l'occupant "
+            f"{'précédent' if left else 'actuel'} ({last.start_date:%d.%m.%Y})."
         )
+
+
+def _set_date(occupancy: Occupancy, field: str, day: date | None, *, action: str, actor) -> None:
+    """Une date d'entrée ou de sortie, au journal avec l'ancienne quand il y en avait une."""
+    old = getattr(occupancy, field)
+    setattr(occupancy, field, day)
+    occupancy.save(update_fields=[field])
+    record(
+        action,
+        actor=actor,
+        object_type="occupancy",
+        object_id=occupancy.pk,
+        field=field,
+        old_value=f"{old:%d.%m.%Y}" if old else "",
+        new_value=f"{day:%d.%m.%Y}" if day else "",
+    )
 
 
 @transaction.atomic
 def record_occupant(*, location, person, start_date: date, actor) -> Occupancy:
-    """Nouvel occupant : l'occupation en cours est close à sa date d'entrée (D-024)."""
+    """Nouvel occupant : celui qui habite là ce jour-là sort à sa date d'entrée (D-024) ; jusque-là,
+    il reste l'occupant. Un occupant déjà annoncé pour plus tard garde son jour d'entrée (D-777) :
+
+        A ──────────────┤ B ──▶        C entre avant B :    A ─────┤ C ────┤ B ──▶
+    """
     # Le logement verrouillé : deux enregistrements simultanés ne s'entremêlent pas.
     location = Location.objects.select_for_update().get(pk=location.pk)
     check_new_occupant(location, start_date)
-    current = current_occupancy(location)
-    if current and current.person_id == person.pk:
-        return current
-    if current:
-        current.end_date = start_date
-        current.save(update_fields=["end_date"])
-        record(
-            "occupancy.end",
-            actor=actor,
-            object_type="occupancy",
-            object_id=current.pk,
-            field="end_date",
-            new_value=f"{start_date:%d.%m.%Y}",
-        )
-    occupancy = Occupancy.objects.create(location=location, person=person, start_date=start_date)
+    there = current_occupancy(location, start_date)
+    if there and there.person_id == person.pk:
+        return there
+    after = next_occupancy(location, start_date)
+    if there:
+        _set_date(there, "end_date", start_date, action="occupancy.end", actor=actor)
+    if after and after.person_id == person.pk:
+        # Déjà annoncée, elle entre plus tôt : sa date change, jamais deux lignes à son nom.
+        _set_date(after, "start_date", start_date, action="occupancy.update", actor=actor)
+        return after
+    occupancy = Occupancy.objects.create(
+        location=location,
+        person=person,
+        start_date=start_date,
+        end_date=after.start_date if after else None,
+    )
     record(
         "occupancy.start",
         actor=actor,
@@ -252,13 +301,17 @@ def record_occupant(*, location, person, start_date: date, actor) -> Occupancy:
 
 @transaction.atomic
 def occupy_if_vacant(*, location, person, start_date: date, actor) -> None:
-    """Contact « occupant » d'un logement sans occupant : il en devient l'occupant (D-024)."""
+    """Contact « occupant » d'un logement sans occupant : il en devient l'occupant (D-024).
+    Annoncé pour plus tard, il garde sa date d'entrée : un appel ne la change pas (D-777)."""
     if location.kind != LocationKind.LOGEMENT:
         return
     # Vérifié sous le verrou du logement : un appel simultané ne remplace pas l'occupant.
     location = Location.objects.select_for_update().get(pk=location.pk)
-    if current_occupancy(location) is None:
-        record_occupant(location=location, person=person, start_date=start_date, actor=actor)
+    if current_occupancy(location, start_date) is not None:
+        return
+    if location.occupancies.upcoming(start_date).filter(person=person).exists():
+        return
+    record_occupant(location=location, person=person, start_date=start_date, actor=actor)
 
 
 def erase_person_details(person: Person, *, actor) -> None:

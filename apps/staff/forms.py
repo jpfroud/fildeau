@@ -16,6 +16,7 @@ from django.utils.html import format_html
 from apps.accounts.forms import AccountCreateForm, propose_username, require_names
 from apps.core.seen import SeenMixin
 from apps.core.working_hours import SHORT_DAYS, company_hours
+from apps.directory.forms import PhoneField
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.colors import initials
@@ -59,7 +60,7 @@ class CardFields(forms.Form):
     optional_fields = ("job_title", "work_phone", "work_email", "start_date")
 
     job_title = forms.CharField(label="Fonction", max_length=60, required=False)
-    work_phone = forms.CharField(
+    work_phone = PhoneField(
         label="Téléphone professionnel",
         max_length=30,
         required=False,
@@ -432,9 +433,12 @@ class ClosureForm(forms.Form):
         return cleaned
 
 
-class RetentionForm(forms.Form):
+class RetentionForm(SeenMixin, forms.Form):
     """Durée de conservation (FR-019, FR-032) : absences et congés comptés depuis leur dernier
-    jour, documents d'un employé depuis la désactivation de son compte."""
+    jour, documents d'un employé depuis la désactivation de son compte. ``confirmed`` : les
+    nombres lus sur la question d'une durée qui efface (D-711)."""
+
+    not_seen = ("confirmed",)
 
     retention_years = forms.TypedChoiceField(
         label="Durée de conservation",
@@ -445,6 +449,7 @@ class RetentionForm(forms.Form):
         + [(years, f"{years} ans") for years in RETENTION_YEARS],
         help_text="Tant qu'aucune durée n'est choisie, rien n'est effacé.",
     )
+    confirmed = forms.CharField(required=False, widget=forms.HiddenInput)
 
 
 def year_from(value, *, today: date | None = None) -> int:

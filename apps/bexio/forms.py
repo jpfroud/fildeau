@@ -2,6 +2,8 @@
 
 from django import forms
 
+from apps.directory.forms import PhoneField
+
 
 class ContactCreateForm(forms.Form):
     """Contact créé dans bexio à partir de la fiche d'un demandeur (FR-012), relu par le bureau."""
@@ -29,7 +31,7 @@ class ContactCreateForm(forms.Form):
     )
     city = forms.CharField(label="Localité", max_length=100, required=False)
     mail = forms.EmailField(label="E-mail", required=False)
-    phone = forms.CharField(label="Téléphone", max_length=50, required=False)
+    phone = PhoneField(label="Téléphone", max_length=50, required=False)
     confirm = forms.BooleanField(
         label="Créer quand même : aucun de ces contacts n'est le bon",
         required=False,

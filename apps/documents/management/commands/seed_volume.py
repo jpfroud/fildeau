@@ -37,7 +37,9 @@ from django.utils import timezone
 
 from apps.accounts.models import Role, User
 from apps.core.guards import refuse_if_protected
+from apps.core.office_files import CONTENT_TYPES, JPEG, PNG, WEBP
 from apps.core.uploads import PDF
+from apps.core.video import MOV, MP4
 from apps.directory import normalize
 from apps.directory.models import (
     COMMON_PLACES,
@@ -69,7 +71,7 @@ from apps.worksites.models import DocumentKind as WorksiteKind
 from apps.worksites.models import Photo as WorksitePhoto
 from apps.worksites.models import Step, Worksite, WorksiteCounter
 
-from ...files import CONTENT_TYPES, FOLDER, JPEG, MOV, MP4, PNG, WEBP
+from ...files import FOLDER
 from ...models import Document, Target
 
 DEFAULT_SEED = 288  # D-288

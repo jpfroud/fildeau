@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import reopen, sentences
 from apps.interventions.access import interventions_assigned_to
 from apps.interventions.models import Intervention, duration_label
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
@@ -26,9 +27,9 @@ authenticated = access_policy("authenticated")
 office = access_policy("office")
 direction = access_policy("direction")
 
-STALE_DISPATCH = (
+STALE_DISPATCH = reopen(
     "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
-    "envoyée. Rechargez la page pour voir la dernière version, puis envoyez-la de nouveau."
+    "envoyée. Envoyez-la de nouveau depuis sa dernière version."
 )
 NO_LONGER_CURRENT = "Cette urgence n'est plus en cours."
 
@@ -67,8 +68,11 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
-                for alert in [*sent.conflicts, *sent.absences]:
-                    messages.warning(request, str(alert))
+                # Une phrase pour chaque alerte, comme le planning (constat R16-1).
+                for conflict in sent.conflicts:
+                    messages.warning(request, conflict.message())
+                for alert in sent.absences:
+                    messages.warning(request, alert)
             else:
                 proposal = urgent.propose_to_team(
                     intervention,
@@ -129,7 +133,7 @@ def resend(request, pk):
     try:
         urgent.resend(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(request, f"Urgence {found.intervention.number} renvoyée.")
     return redirect("interventions:detail", found.intervention.number)
@@ -142,7 +146,7 @@ def withdraw(request, pk):
     try:
         urgent.withdraw(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(
             request,

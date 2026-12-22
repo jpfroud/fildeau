@@ -18,7 +18,7 @@ Une valeur absente s'écrit « — » à l'écran et laisse la cellule vide dans
 
 ## Tableau « Chantiers » (US1, FR-003, FR-004)
 
-Une ligne par chantier visible du bureau ; par défaut les chantiers en cours, les annulés seulement avec leur filtre.
+Une ligne par chantier visible du bureau ; par défaut les chantiers actifs (en préparation, en cours), les autres avec leur filtre ou « Voir tous » (recette R55-4, D-658).
 
 | Colonne | Kind | Rôle | Source |
 |---|---|---|---|
@@ -102,10 +102,10 @@ Période : les douze derniers mois civils (par défaut) ou une année civile ; u
 
 | Série | Valeurs par mois | Règle |
 |---|---|---|
-| Interventions demandées | nombre | création de la demande dans le mois, sans les interventions importées (entrée `intervention.import`, D-477) |
-| Interventions terminées | nombre | première entrée du journal `intervention.status` vers « Terminée » dans le mois ; une intervention importée n'y est jamais comptée, même remise à facturer après l'import (D-477) |
-| Délai d'intervention | médiane en jours (au dixième) et nombre compté | de la création à la première entrée `assignment.start` (D-342) ; sans les importées (D-477) |
-| Délai de fin | médiane en jours (au dixième) et nombre compté | de la création à la première entrée vers « Terminée » (D-342) ; sans les importées (D-477) |
+| Interventions demandées | nombre | jour de la demande dans le mois, ou jour du rendez-vous s'il est plus tôt (travail saisi après coup) ; une intervention importée, le jour de son travail (D-656) |
+| Interventions terminées | nombre | jour de la première entrée du journal `intervention.status` vers « Terminée », ou dernier jour du rendez-vous s'il est plus tôt (saisie après coup, fermeture tardive) ; une intervention importée, le jour de son travail, même remise à facturer après l'import (D-656) |
+| Délai d'intervention | médiane en jours (au dixième) et nombre compté | de la création à la première entrée `assignment.start` (D-342) ; sans les importées ni les travaux saisis après coup, rendez-vous avant le jour de la demande (D-656) |
+| Délai de fin | médiane en jours (au dixième) et nombre compté | de la création à la première entrée vers « Terminée » (D-342) ; sans les importées ni les travaux saisis après coup (D-656) |
 | Heures par personne | total de la période, en minutes | heures effectuées (lot F6), comme le tableau « Heures par mois » |
 | Rentabilité des chantiers terminés | montant par chantier terminé dans la période | règle du lot F7 ; sans coût horaire : la phrase « Coût horaire pas encore réglé » remplace le graphique |
 

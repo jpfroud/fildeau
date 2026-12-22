@@ -91,11 +91,12 @@ def test_file_name_is_sanitised(login_client, bureau, sent):
 
 @pytest.fixture
 def assigned_files(bureau, technicien):
-    """Intervention planifiée pour le technicien : bon caché, plan visible, photo retirée."""
+    """Intervention planifiée pour le technicien : bon caché, plan montré par le bureau (D-643),
+    photo retirée."""
     request_ = factories.planned(bureau, [technicien], date(2026, 12, 14))
     hidden = attachments.add_attachment(request_, files.pdf("bon.pdf"), kind="bon", actor=bureau)
     shown = attachments.add_attachment(
-        request_, files.image("plan.png"), kind="document", actor=bureau
+        request_, files.image("plan.png"), kind="document", actor=bureau, shown=True
     )
     removed = attachments.add_attachment(
         request_, files.image("ancien.png"), kind="document", actor=bureau

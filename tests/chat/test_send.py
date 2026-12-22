@@ -17,8 +17,7 @@ from PIL import Image
 
 from apps.chat import display, files, notify, services
 from apps.chat.models import Message, MessageFile
-from apps.core import video
-from apps.documents import services as documents
+from apps.core import office_files, video
 from apps.notifications.models import Kind as NotificationKind
 from apps.notifications.models import Notification
 from tests import factories, videos
@@ -261,6 +260,8 @@ def test_a_missing_or_reused_token_asks_to_reload(login_client, technicien, bure
     )
     assert response.status_code == 400
     assert json.loads(response.content)["errors"] == [services.STALE_FORM]
+    # Le script ajoute « Ouvrir la dernière version » (liste C2, R26-7).
+    assert json.loads(response.content)["latest"] is True
 
 
 def test_sending_to_an_archived_group_is_409(login_client, direction, technicien, group):
@@ -355,7 +356,7 @@ def test_200_megabytes_at_most_per_sending_with_the_message_of_documents(media, 
         heavy.append(upload)
     with pytest.raises(ValidationError) as found:
         _post(group, technicien, uploads=heavy)
-    assert found.value.messages == [documents.TOO_LARGE]
+    assert found.value.messages == [video.TOO_LARGE]
     assert _stored(media) == []
 
 
@@ -366,5 +367,5 @@ def test_an_unknown_type_gets_the_message_of_the_shared_rule(media, technicien, 
         _post(group, technicien, uploads=[SimpleUploadedFile("note.txt", b"simple texte")])
     assert found.value.messages == [video.UNKNOWN.format(name="note.txt")]
     with pytest.raises(ValidationError) as in_documents:
-        documents._check(SimpleUploadedFile("note.txt", b"simple texte"))
-    assert in_documents.value.messages == [documents.UNKNOWN.format(name="note.txt")]
+        office_files.check(SimpleUploadedFile("note.txt", b"simple texte"))
+    assert in_documents.value.messages == [office_files.UNKNOWN.format(name="note.txt")]

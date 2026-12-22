@@ -106,3 +106,11 @@ def invoice_header(context):
     from ..extensions import invoice_header as header
 
     return header(context.get("request"))
+
+
+@register.simple_tag
+def break_data() -> str:
+    """Les pauses de midi de l'entreprise, jour par jour, pour hours.js (recette R10-6)."""
+    from apps.interventions import breaks
+
+    return breaks.page_data()

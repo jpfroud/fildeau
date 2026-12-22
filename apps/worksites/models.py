@@ -18,8 +18,8 @@ from django.db.models import Count, F, Max, Min, Q
 from django.db.models.functions import Coalesce, Greatest, Least, TruncDate
 from django.utils import timezone
 
+from apps.core.office_files import CONTENT_TYPES, IMAGES, SPREADSHEETS, VIDEOS, size_valid
 from apps.core.templatetags.texts import chf_text
-from apps.core.uploads import EXTENSIONS
 from apps.directory.models import Building, Requester
 from apps.interventions.appointments import AppointmentSlot, StepMoment, slot_errors
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
@@ -754,7 +754,8 @@ class Document(models.Model):
 
     Visible par l'équipe seulement si le bureau le choisit (toujours pour un envoi de l'équipe,
     que le bureau peut cacher), et jamais s'il contient des prix (formulaire et contrainte de
-    la base).
+    la base). Mêmes fichiers que dans la rubrique « Documents » (``office_files``, D-694) : une
+    vidéo ou un tableur n'est jamais un plan, un tableur reste au bureau.
     """
 
     worksite = models.ForeignKey(
@@ -774,7 +775,8 @@ class Document(models.Model):
     label = models.CharField("libellé", max_length=MAX_LABEL, blank=True)
     file = models.FileField("fichier", max_length=200)
     original_name = models.CharField("nom d'origine", max_length=120)
-    content_type = models.CharField("type", max_length=30)
+    # 100 caractères : le type d'un classeur .xlsx en a 65 (D-694 ; 30 avant).
+    content_type = models.CharField("type", max_length=100)
     size = models.PositiveIntegerField("taille (octets)")
     has_prices = models.BooleanField("contient des prix", default=False)
     team_visible = models.BooleanField("visible par l'équipe", default=False)
@@ -804,12 +806,19 @@ class Document(models.Model):
                 condition=Q(kind__in=DocumentKind.values), name="worksites_document_kind_valid"
             ),
             models.CheckConstraint(
-                condition=Q(content_type__in=sorted(EXTENSIONS)),
+                condition=Q(content_type__in=sorted(CONTENT_TYPES)),
                 name="worksites_document_content_type_valid",
             ),
+            models.CheckConstraint(condition=size_valid(), name="worksites_document_size_valid"),
             models.CheckConstraint(
-                condition=Q(size__gt=0) & Q(size__lte=MAX_ATTACHMENT_SIZE),
-                name="worksites_document_size_valid",
+                condition=~Q(
+                    kind=DocumentKind.PLAN, content_type__in=sorted(VIDEOS | SPREADSHEETS)
+                ),
+                name="worksites_document_plan_is_drawn",
+            ),
+            models.CheckConstraint(
+                condition=~Q(team_visible=True, content_type__in=sorted(SPREADSHEETS)),
+                name="worksites_document_spreadsheet_office_only",
             ),
             # Un document à prix n'est jamais montré à l'équipe (D-227, TM-027).
             models.CheckConstraint(
@@ -828,6 +837,24 @@ class Document(models.Model):
     @property
     def title(self) -> str:
         return self.label or self.original_name
+
+    @property
+    def is_video(self) -> bool:
+        return self.content_type in VIDEOS
+
+    @property
+    def is_spreadsheet(self) -> bool:
+        return self.content_type in SPREADSHEETS
+
+    @property
+    def look(self) -> str:
+        """Sorte du fichier, comme dans la rubrique « Documents » (D-615) : ``plan``, ``video``,
+        ``photo`` ou ``document``."""
+        if self.kind == DocumentKind.PLAN:
+            return "plan"
+        if self.is_video:
+            return "video"
+        return "photo" if self.content_type in IMAGES else "document"
 
     @property
     def is_removed(self) -> bool:

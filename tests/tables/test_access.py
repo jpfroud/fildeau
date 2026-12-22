@@ -160,13 +160,14 @@ def test_direction_reads_the_profitability_on_screen_and_in_both_files(boss, bur
     """Décision 20 (lot L5, D-411) : le chiffre des chantiers terminés ou facturés, « — » pour
     les autres, la réserve sous le tableau ; le fichier garde les nombres."""
     make.hourly_rate(bureau)
-    page = boss.get(WORKSITES).content.decode()
+    # Recette R55-4 (D-658) : les chantiers terminés et facturés sont hors de la vue par défaut.
+    page = boss.get(WORKSITES, {"etat": "tous"}).content.decode()
     assert ">Rentabilité</a></th>" in page
     # Montants écrits « CHF 16'504.00 » (lot L1, D-391), l'apostrophe échappée dans la page.
     assert "CHF 16&#x27;504.00" in page and "CHF 48&#x27;064.00" in page
     assert "46&#x27;534" not in page  # le chantier en cours : « — »
     assert f'<p class="hint tbl-note">{escape(finance.PROFIT_RESERVE)}</p>' in page
-    for extension, text in _files(boss):
+    for extension, text in _files(boss, etat="tous"):
         assert "Rentabilité" in text, extension
         assert "16504" in text and "48064" in text, extension
         assert "46534.5" not in text, extension
@@ -175,9 +176,9 @@ def test_direction_reads_the_profitability_on_screen_and_in_both_files(boss, bur
 def test_a_loss_is_written_in_words_on_screen_and_as_a_number_in_the_file(boss, bureau, sites):
     Worksite.objects.filter(pk=sites.finished.pk).update(quote_amount=Decimal("1000.00"))
     make.hourly_rate(bureau)  # 2 400 min × 87,40 ÷ 60 = 3 496,00 : perte de 2 496,00
-    page = boss.get(WORKSITES).content.decode()
+    page = boss.get(WORKSITES, {"etat": "tous"}).content.decode()
     assert '<td class="tbl-profit" data-label="Rentabilité">Perte de CHF 2&#x27;496.00</td>' in page
-    for extension, text in _files(boss):
+    for extension, text in _files(boss, etat="tous"):
         assert "-2496" in text, extension
 
 

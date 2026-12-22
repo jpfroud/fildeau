@@ -1,17 +1,20 @@
 """Formulaires de la rubrique « Documents » (lot F8 ; FR-004 à FR-008, D-285, D-289).
 
-Le rattachement se choisit parmi des choix proposés par la page (jamais un identifiant libre) :
-depuis la rubrique, « Entreprise » ou « Intervention (n°) » avec son numéro ; depuis une
-fiche, l'objet et ses parents. Le service refait chaque contrôle.
+Le rattachement se choisit parmi des choix proposés par la page : depuis une fiche, l'objet et
+ses parents ; depuis la rubrique, « Notre entreprise », ou une intervention, un chantier ou un
+immeuble trouvé en tapant (``places``, D-692), relu ici sous les droits de la personne. Le
+service refait chaque contrôle.
 """
 
 from django import forms
 
+from apps.core.office_files import ACCEPT, HINT
 from apps.interventions.forms import MultipleFileField, MultipleFileInput
 from apps.interventions.models import Intervention
+from apps.worksites.models import Worksite
 
+from . import places as search
 from . import targets
-from .files import ACCEPT
 from .models import MAX_LABEL
 from .services import PRICES_STAY_IN_OFFICE
 
@@ -19,26 +22,23 @@ OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
 # Qui verra un document montré à l'équipe (lot L5, C-G2, FR-034 ; règles de ``access``).
-# Une phrase selon le rattachement possible (R-64) : la rubrique (« Entreprise » ou
-# « Intervention (n°) »), une adresse (immeuble, lieu), une intervention et son adresse.
+# Une phrase selon le rattachement possible (R-64) : la rubrique, une adresse (immeuble, lieu),
+# une intervention et son adresse.
 WHO_SEES = (
-    "Montré à l'équipe : pour notre entreprise, tous les techniciens ; pour une intervention, "
-    "ceux qui y travaillent."
+    "Montré à l'équipe : pour notre entreprise, tous les techniciens ; sinon, ceux qui "
+    "travaillent à cet endroit."
 )
 WHO_SEES_PLACE = "Montré à l'équipe : les techniciens qui travaillent à cette adresse."
 WHO_SEES_JOB = (
     "Montré à l'équipe : les techniciens de cette intervention ; sur l'immeuble ou le lieu, "
     "ceux qui travaillent à cette adresse."
 )
-# Une ligne, même au téléphone (R-63, D-409) : ce qui se choisit et la limite qu'on dépasse le plus
-# souvent. Les autres limites sont dites par le message de refus (``files``, ``services``).
-FILES_HINT = "PDF, photo, tableur, ou vidéo de 50 Mo au plus."
 
 
-def rubric_choices() -> list:
-    """Depuis la rubrique : l'entreprise, ou une intervention par son numéro."""
+def rubric_choices(label: str) -> list:
+    """Depuis la rubrique : l'entreprise, ou un objet trouvé en tapant (``label``)."""
     # « Notre entreprise » (C-G12, décision 23) : ailleurs, « Entreprise » est une autre société.
-    return [(targets.COMPANY, "Notre entreprise"), (targets.NUMBER, "Intervention (n°)")]
+    return [(targets.COMPANY, "Notre entreprise"), (targets.SEARCH, label)]
 
 
 class DocumentForm(forms.Form):
@@ -48,13 +48,12 @@ class DocumentForm(forms.Form):
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": "Choisissez où ranger le document."},
     )
-    numero = forms.CharField(
-        label="Numéro de l'intervention",
-        required=False,
-        max_length=20,
-        help_text="Par exemple 2026-0012.",
-        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
+    # « Rattaché à » en tapant (D-692) : la clé de la ligne touchée, ou le texte tapé. Le gabarit
+    # ``_place.html`` dessine les deux.
+    recherche = forms.CharField(
+        label="Numéro, rue ou nom", required=False, max_length=search.MAX_TYPED
     )
+    choix = forms.CharField(required=False, max_length=40, widget=forms.HiddenInput)
     # Ordre et mots communs avec le formulaire d'un chantier (C-G11) : fichiers, plan ou
     # document, titre, contient des prix, qui le voit ; « Rattaché à » reste ici (D-538).
     plan = forms.BooleanField(
@@ -81,16 +80,22 @@ class DocumentForm(forms.Form):
         help_text=WHO_SEES,
     )
 
-    def __init__(self, *args, places=None, rubric=None, **kwargs):
-        """``places`` : l'objet d'une fiche et ses parents (``targets.with_parents``) ;
-        ``rubric`` : ajoute « Entreprise » et « Intervention (n°) » (par défaut, seulement
-        sans ``places``). Le premier choix est coché d'emblée, sauf valeur initiale donnée."""
+    # « Ajouter » range aussi dans un chantier ; un document déjà rangé n'y passe pas (D-289).
+    worksites = True
+
+    def __init__(self, *args, user, places=None, rubric=None, **kwargs):
+        """``user`` : la personne, dont les droits limitent la recherche ; ``places`` : l'objet
+        d'une fiche et ses parents (``targets.with_parents``) ; ``rubric`` : ajoute « Notre
+        entreprise » et la recherche (par défaut, seulement sans ``places``). Le premier choix est
+        coché d'emblée, sauf valeur initiale donnée."""
         super().__init__(*args, **kwargs)
+        self.user = user
         self.places = {targets.key(place): place for place in places or []}
         rubric = not self.places if rubric is None else rubric
         choices = [(key, targets.label(place)) for key, place in self.places.items()]
         if rubric:
-            choices += [choice for choice in rubric_choices() if choice[0] not in self.places]
+            offered = rubric_choices(self.search_label())
+            choices += [choice for choice in offered if choice[0] not in self.places]
         self.fields["rattachement"].choices = choices
         self.fields["rattachement"].initial = self.initial.get("rattachement", choices[0][0])
         # Un seul rattachement possible (A-F24) : une phrase le dit au lieu d'un rond déjà coché ;
@@ -99,10 +104,13 @@ class DocumentForm(forms.Form):
         if self.single_place:
             self.fields["rattachement"].widget = forms.HiddenInput()
         if not rubric:
-            del self.fields["numero"]
+            del self.fields["recherche"], self.fields["choix"]
         if self.places:
             jobs = any(isinstance(place, Intervention) for place in self.places.values())
             self.fields["visibilite"].help_text = WHO_SEES_JOB if jobs else WHO_SEES_PLACE
+
+    def search_label(self) -> str:
+        return "Intervention, chantier ou immeuble"
 
     def clean(self):
         cleaned = super().clean()
@@ -113,19 +121,34 @@ class DocumentForm(forms.Form):
             cleaned["target"] = self.places[choice]
         elif choice == targets.COMPANY:
             cleaned["target"] = None
-        elif choice == targets.NUMBER:
-            cleaned["target"] = self._intervention(cleaned.get("numero", ""))
+        elif choice == targets.SEARCH and "recherche" in cleaned:
+            target, refusal = search.read(
+                self.user,
+                key=cleaned.get("choix", ""),
+                typed=cleaned["recherche"],
+                worksites=self.worksites,
+            )
+            if refusal:
+                self.add_error("recherche", refusal)
+            cleaned["target"] = target
         return cleaned
 
-    def _intervention(self, number: str):
-        number = "".join(number.split())
-        if not number:
-            self.add_error("numero", "Tapez le numéro de l'intervention.")
-            return None
-        found = Intervention.objects.filter(number=number).first()
-        if found is None:
-            self.add_error("numero", f"Aucune intervention ne porte le numéro « {number} ».")
-        return found
+    @property
+    def picker(self):
+        """« Rattaché à » en tapant, tel que la page le montre : la ligne touchée reste après un
+        refus ailleurs dans le formulaire ; sinon le texte tapé, ses lignes et le refus."""
+        errors = self.errors.get("recherche", [])
+        key = self["choix"].value() if self.is_bound else ""
+        target = search.find(self.user, key) if key else None
+        if isinstance(target, Worksite) and not self.worksites:
+            target = None
+        return search.picker(
+            self.user,
+            target=target,
+            typed=self["recherche"].value() if self.is_bound else "",
+            errors=errors,
+            worksites=self.worksites,
+        )
 
     @property
     def team_visible(self) -> bool:
@@ -135,12 +158,12 @@ class DocumentForm(forms.Form):
 class AddForm(DocumentForm):
     fichiers = MultipleFileField(
         label="Choisir des fichiers",
-        help_text=FILES_HINT,
+        help_text=HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
         widget=MultipleFileInput(attrs={"accept": ACCEPT, "class": "upload-files"}),
     )
 
-    field_order = ["fichiers", "rattachement", "numero", "plan", "libelle", "prix", "visibilite"]
+    field_order = ["fichiers", "rattachement", "recherche", "plan", "libelle", "prix", "visibilite"]
 
     def clean_fichiers(self):
         files = self.cleaned_data.get("fichiers") or []
@@ -150,8 +173,11 @@ class AddForm(DocumentForm):
 
 
 class EditForm(DocumentForm):
-    """Modifier un document (FR-008) : son rattachement, ses parents, l'entreprise ou une
-    autre intervention par son numéro ; « C'est un plan » seulement pour un PDF ou une image."""
+    """Modifier un document (FR-008) : son rattachement, ses parents, l'entreprise, ou une autre
+    intervention ou un autre immeuble trouvé en tapant ; « C'est un plan » seulement pour un PDF
+    ou une image."""
+
+    worksites = False
 
     def __init__(self, *args, document, **kwargs):
         current = document.target
@@ -171,3 +197,6 @@ class EditForm(DocumentForm):
             # Un tableur reste au bureau (D-489) : un autre choix envoyé est refusé.
             self.fields["visibilite"].choices = [(OFFICE_ONLY, "Bureau seulement")]
             self.fields["visibilite"].help_text = "Un tableur n'est jamais montré à l'équipe."
+
+    def search_label(self) -> str:
+        return "Autre intervention ou immeuble" if self.places else "Intervention ou immeuble"

@@ -21,16 +21,16 @@
     <div class="field-row aligned pair">
       <div class="field narrow{% if picker.errors.floor %} has-error{% endif %}">
         <label for="id_floor">Étage</label>
-        <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true"{% endif %}{% if picker.building %}
+        <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true" aria-describedby="id_floor_error"{% endif %}{% if picker.building %}
           hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.floor %}
+        {% include "directory/pickers/errors.html" with errors=picker.errors.floor error_for="floor" %}
       </div>
       <div class="field grow{% if picker.errors.designation %} has-error{% endif %}">
         {# Libellé court qui suit la nature choisie, sans script (feuille commune, D-468). #}
         <label for="id_designation"><span class="for-lodging">N° ou nom du logement</span><span class="for-common">Emplacement</span></label>
-        <input type="text" id="id_designation" name="designation" value="{{ picker.values.designation }}" maxlength="100" autocomplete="off" list="common-places"{% if picker.errors.designation %} aria-invalid="true"{% endif %}{% if picker.building %}
+        <input type="text" id="id_designation" name="designation" value="{{ picker.values.designation }}" maxlength="100" autocomplete="off" list="common-places"{% if picker.errors.designation %} aria-invalid="true" aria-describedby="id_designation_error"{% endif %}{% if picker.building %}
           hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.designation %}
+        {% include "directory/pickers/errors.html" with errors=picker.errors.designation error_for="designation" %}
       </div>
     </div>
   {% endif %}

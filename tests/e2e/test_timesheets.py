@@ -369,6 +369,11 @@ def test_the_hours_page_reads_the_duration_and_the_lunch_break(new_context):
     phone.get_by_label(_label("Fin")).fill("11:46")
     expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_hidden()
     expect(phone.get_by_text("Durée à enregistrer : 46 min", exact=True)).to_be_visible()
+    # 12:00–13:00 pile : la pause n'est pas dépassée, rien n'est proposé (relecture).
+    phone.get_by_label(_label("Début")).fill("12:00")
+    phone.get_by_label(_label("Fin")).fill("13:00")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_hidden()
+    expect(phone.get_by_text("Durée à enregistrer : 1 h", exact=True)).to_be_visible()
     _no_office_word(phone)
 
 

@@ -1,6 +1,6 @@
 // Heures d'un jour (recettes R10-6 et R10-7) : sous le début et la fin, la durée qui sera
-// enregistrée se lit pendant la saisie (« 46 min ») ; une plage qui contient toute la pause de midi de
-// l'entreprise la dit (« Pause de 12:00 à 13:00 comprise ») et coche d'avance « Retirer la
+// enregistrée se lit pendant la saisie (« 46 min ») ; une plage qui dépasse des deux côtés la pause de
+// midi de l'entreprise la dit (« Pause de 12:00 à 13:00 comprise ») et coche d'avance « Retirer la
 // pause », une seule fois, tant que la personne n'y a pas touché. Le serveur refait le calcul.
 (() => {
   const toMinutes = (value) => {
@@ -46,7 +46,7 @@
       const range = JSON.parse(pause.dataset.break || "{}")[weekday(box)];
       const covered =
         range && start !== null && end !== null &&
-        start <= toMinutes(range[0]) && end >= toMinutes(range[1]);
+        start < toMinutes(range[0]) && end > toMinutes(range[1]);
       if (covered) {
         pause.querySelector("[data-break-text]").textContent =
           `Pause de ${range[0]} à ${range[1]} comprise`;

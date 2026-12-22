@@ -374,6 +374,30 @@ def test_the_report_removes_the_lunch_break_when_ticked(clock, tom, planned, tec
     ]
 
 
+def test_the_report_keeps_a_noon_to_one_job_whole(clock, tom, planned, technicien):
+    """Relecture de R10-6 sur le rapport : une urgence de 12:00 à 13:00 pile garde son heure,
+    même « Retirer la pause » envoyée cochée."""
+    WorkingDay.objects.update_or_create(
+        weekday=DAY.weekday(),
+        defaults={
+            "morning_start": time(7, 30),
+            "morning_end": time(12),
+            "afternoon_start": time(13),
+            "afternoon_end": time(17),
+        },
+    )
+    clock.set(_moment(DAY, 12))
+    _start(tom, planned)
+    clock.set(_moment(DAY, 13))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(
+        planned, hours_timer=reference, hours_start="12:00", hours_end="13:00", hours_break="on"
+    )
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    mine = TimeEntry.objects.filter(intervention=planned, worker=technicien)
+    assert [(e.start_time, e.end_time) for e in mine] == [(time(12), time(13))]
+
+
 @pytest.mark.parametrize(
     "times", [{"hours_start": "11:00", "hours_end": "10:00"}, {"hours_start": "", "hours_end": ""}]
 )

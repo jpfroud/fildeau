@@ -6093,6 +6093,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-image-link { display: block; }
 .doc-preview-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
 .doc-preview-actions .button { min-height: 44px; }
+/* Gestes dans la grande carte du document (C-G13) : sous le titre, avant la carte des faits. */
+.doc-card > .doc-preview-actions { margin-top: 0.9rem; }
+.doc-card > .doc-card-hint { margin: 0.6rem 0 0; }
 .doc-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Tableau de bord (s1-13, lot F8) : tuile « Documents récents » (icône de document sur le carré
    bleu) ; bloc « Documents récents » : icône de la nature sur un carré arrondi (PDF rouge,

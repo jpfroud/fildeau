@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ document.title }}{% endblock %}
 {% block content %}
-  {# Fiche d'un document en cartes C2 comme la fiche de dépannage (s1-08) : la nature en titre de page comme « Dépannage », le nom dans la grande carte avec l'icône et la visibilité, puis le rattachement, l'ajout, le fichier et l'aperçu ; « Télécharger » toujours ; « Modifier » et « Retirer » au bureau. Une vidéo se lit sur place et se télécharge toujours (R5). #}
+  {# Fiche d'un document (C-G13, point 1 de f4 dans « décidé contre fait ») : la nature en titre de page comme « Dépannage » ; la grande carte porte le nom, l'icône, la visibilité et les gestes (ouvrir ou télécharger ; Modifier et Retirer au bureau) ; une seule carte de faits à trois colonnes ; l'aperçu seulement pour une image ou une vidéo. « Télécharger » toujours ; une vidéo se lit sur place et se télécharge toujours (R5). #}
   <div class="page-head doc-head">
     <a class="back" href="{% url 'documents:list' %}"><span class="visually-hidden">Retour aux documents</span></a>
     <h1 class="i-folder">{{ nature_label }}</h1>
@@ -13,53 +13,44 @@
       <h2 id="doc-title">{{ document.title }}</h2>
       {% if office %}<span class="doc-head-flags"><span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% if document.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endif %}
     </div>
-  </section>
-
-  <section class="info-card i-pin" aria-labelledby="doc-target">
-    <div class="info-body">
-      <h2 id="doc-target" class="info-label">Rattaché à</h2>
-      <p>{% if target_url %}<a href="{{ target_url }}">{{ target_label }}</a>{% else %}{{ target_label }}{% endif %}</p>
-    </div>
-  </section>
-
-  <section class="info-card i-calendar" aria-labelledby="doc-added">
-    <div class="info-body">
-      <h2 id="doc-added" class="info-label">Ajouté</h2>
-      <p>Le {{ document.uploaded_at|date:"d.m.Y" }} à {{ document.uploaded_at|time:"H:i" }}, par {{ author }}</p>
-    </div>
-  </section>
-
-  <section class="info-card i-file" aria-labelledby="doc-file">
-    <div class="info-body">
-      <h2 id="doc-file" class="info-label">Fichier</h2>
-      <p class="doc-file-name">{{ document.original_name }} · {{ document.size|filesizeformat }}</p>
-    </div>
-  </section>
-
-  <section class="media-card doc-preview" aria-labelledby="doc-preview">
-    <h2 id="doc-preview" class="info-label">Aperçu</h2>
-    {% if document.is_video %}
-      <video class="doc-video" controls preload="metadata" playsinline src="{{ file_url }}"></video>
-      <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger la vidéo</a></p>
-    {% elif document.is_spreadsheet %}
+    {% if document.is_spreadsheet %}
       {# Tableur (lot L5, rang 18, D-489) : jamais affiché dans la page, toujours téléchargé. #}
-      <p class="hint">Aperçu impossible pour un tableur : téléchargez-le, puis ouvrez-le dans Excel.</p>
-      <p class="doc-preview-actions"><a class="button" href="{{ download_url }}">Télécharger</a></p>
-    {% elif document.is_image %}
-      <a class="doc-image-link" href="{{ file_url }}"><img class="doc-image" src="{{ file_url }}" alt="{{ document.title }}" loading="lazy" decoding="async"></a>
-      <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger</a></p>
-    {% else %}
-      <p class="doc-preview-actions">
+      <p class="hint doc-card-hint">Aperçu impossible pour un tableur : téléchargez-le, puis ouvrez-le dans Excel.</p>
+    {% endif %}
+    <div class="doc-preview-actions doc-actions">
+      {% if document.is_video %}
+        <a class="button secondary" href="{{ download_url }}">Télécharger la vidéo</a>
+      {% elif document.is_spreadsheet %}
+        <a class="button" href="{{ download_url }}">Télécharger</a>
+      {% elif document.is_image %}
+        <a class="button secondary" href="{{ download_url }}">Télécharger</a>
+      {% else %}
         <a class="button" href="{{ file_url }}" target="_blank" rel="noopener">Ouvrir le PDF<span class="visually-hidden"> (nouvel onglet)</span></a>
         <a class="button secondary" href="{{ download_url }}">Télécharger</a>
-      </p>
-    {% endif %}
+      {% endif %}
+      {% if office %}
+        <a class="button secondary i-edit" href="{% url 'documents:edit' document.pk %}">Modifier</a>
+        <a class="button secondary i-trash" href="{% url 'documents:remove' document.pk %}">Retirer</a>
+      {% endif %}
+    </div>
   </section>
 
-  {% if office %}
-    <div class="actions doc-actions">
-      <a class="button secondary i-edit" href="{% url 'documents:edit' document.pk %}">Modifier</a>
-      <a class="button secondary i-trash" href="{% url 'documents:remove' document.pk %}">Retirer</a>
-    </div>
+  <section class="card doc-facts" aria-label="Rattachement, ajout et fichier">
+    <dl class="ws-facts">
+      <div><dt>Rattaché à</dt><dd>{% if target_url %}<a href="{{ target_url }}">{{ target_label }}</a>{% else %}{{ target_label }}{% endif %}</dd></div>
+      <div><dt>Ajouté</dt><dd>Le {{ document.uploaded_at|date:"d.m.Y" }} à {{ document.uploaded_at|time:"H:i" }}, par {{ author }}</dd></div>
+      <div><dt>Fichier</dt><dd class="doc-file-name">{{ document.original_name }} · {{ document.size|filesizeformat }}</dd></div>
+    </dl>
+  </section>
+
+  {% if document.is_video or document.is_image %}
+    <section class="media-card doc-preview" aria-labelledby="doc-preview">
+      <h2 id="doc-preview" class="info-label">Aperçu</h2>
+      {% if document.is_video %}
+        <video class="doc-video" controls preload="metadata" playsinline src="{{ file_url }}"></video>
+      {% else %}
+        <a class="doc-image-link" href="{{ file_url }}"><img class="doc-image" src="{{ file_url }}" alt="{{ document.title }}" loading="lazy" decoding="async"></a>
+      {% endif %}
+    </section>
   {% endif %}
 {% endblock %}

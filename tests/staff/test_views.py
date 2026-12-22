@@ -258,7 +258,7 @@ def test_the_direction_completes_the_card(login_client, direction, technicien):
     page = client.get(response.url).content.decode()
     assert "Monteur sanitaire" in page and "80 %" in page and "01.03.2022" in page
     assert 'href="tel:+41220000000"' in page
-    assert '<a href="mailto:tom%2Bpro@exemple.test">tom+pro@exemple.test</a>' in page
+    assert '<a href="mailto:tom%2Bpro@exemple.test">tom+pro<wbr>@exemple.test</a>' in page
 
 
 def test_the_office_writes_from_the_card_and_a_missing_address_shows_nothing(

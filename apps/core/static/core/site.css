@@ -1919,7 +1919,8 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 @media (pointer: coarse) {
   /* Au doigt : téléphone et e-mail se touchent sur 44 px. */
   .emp-phone, .emp-email { margin: 0; }
-  .emp-phone a, .emp-email a { display: inline-flex; align-items: center; min-height: 44px; }
+  .emp-phone a { display: inline-flex; align-items: center; min-height: 44px; }
+  .emp-email a { display: inline-block; padding-block: 0.65rem; }
 }
 .emp-email a { min-width: 0; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
 .emp-email a:hover { text-decoration: underline; }

@@ -12,6 +12,7 @@ from apps.core.templatetags.texts import (
     chf_text,
     de,
     long_date,
+    mail_link,
     period_text,
     phone_link,
     tel_href,
@@ -69,6 +70,17 @@ def test_a_phone_number_is_a_link_shown_as_written():
 
 
 @pytest.mark.django_db
+def test_an_email_is_a_link_that_only_breaks_before_the_at_sign():
+    """D-420 : dans une colonne étroite, « tom.terrain » puis « @exemple.test », jamais au milieu
+    d'un mot ; l'adresse envoyée au logiciel de courrier reste entière."""
+    assert mail_link(" tom+pro@exemple.test ") == (
+        '<a href="mailto:tom%2Bpro@exemple.test">tom+pro<wbr>@exemple.test</a>'
+    )
+    assert mail_link("") == mail_link(None) == mail_link("sans arobase") == ""
+    page = Template("{% load texts %}{{ address|mail_link }}")
+    assert "&lt;b&gt;<wbr>@exemple.test" in page.render(Context({"address": "<b>@exemple.test"}))
+
+
 def test_the_iphone_no_longer_guesses_phone_numbers(client, login_client, bureau):
     """Sans cette balise, Safari prenait « 2026-0145 » pour un numéro à appeler (A-G1, T-E4)."""
     assert FORMAT_DETECTION in client.get(reverse("accounts:login")).content.decode()

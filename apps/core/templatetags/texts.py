@@ -2,7 +2,8 @@
 
 Un numéro de téléphone écrit dans une page est toujours un vrai lien « tel: » (D-378) : la page
 dit à l'iPhone de ne rien deviner (``format-detection``), sinon il prenait « 2026-0145 » pour un
-numéro à appeler.
+numéro à appeler. Une adresse e-mail est un lien « mailto: », coupé au besoin avant « @ »
+(D-420).
 
 Un montant s'écrit à la suisse, à l'écran comme dans les champs : « CHF 21'500.00 », apostrophe
 entre les milliers et point avant les centimes (D-391). Django l'échappe en « &#x27; » dans le
@@ -21,6 +22,7 @@ pas en fin de ligne (D-425).
 
 import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from urllib.parse import quote
 
 from django import template
 from django.utils.html import format_html
@@ -51,6 +53,17 @@ def phone_link(number) -> str:
     if not href:
         return ""
     return format_html('<a class="tel" href="{}">{}</a>', href, str(number).strip())
+
+
+@register.filter
+def mail_link(address) -> str:
+    """L'adresse e-mail en lien « mailto: » ; trop longue pour sa ligne, elle se coupe avant « @ »
+    plutôt qu'au milieu d'un mot (D-420). Vide sans adresse (``|default`` ensuite)."""
+    text = str(address or "").strip()
+    name, at, host = text.rpartition("@")
+    if not at:
+        return ""
+    return format_html('<a href="mailto:{}">{}<wbr>@{}</a>', quote(text, safe="@"), name, host)
 
 
 def swiss_amount(value) -> str:

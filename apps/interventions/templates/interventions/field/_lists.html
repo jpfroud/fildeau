@@ -1,9 +1,9 @@
 {# « Mon planning » de l'intervenant (D-035) : jamais de demandeur ni de facturation. #}
 <{{ heading }} id="aujourdhui">Aujourd'hui</{{ heading }}>
 {% if field_lists.today or field_lists.sites_today %}
+  {# Même ordre que l'accueil (D-359, s1-07). #}
   <ul class="field-list">
-    {% for card in field_lists.sites_today %}{% include "interventions/field/_site_card.html" %}{% endfor %}
-    {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
+    {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu aujourd'hui.</p>

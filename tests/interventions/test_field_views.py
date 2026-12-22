@@ -160,7 +160,7 @@ def test_my_planning_shows_my_week_only(field, bureau, technicien, technicien_b,
     assert "Semaine du 14.12.2026 au 20.12.2026" in page
     assert _detail(assigned) in page
     assert _detail(later) in page
-    assert "14:00–15:30" in page
+    assert "14:00 – 15:30" in page  # espaces autour du tiret (T-E13, D-359)
     assert someone_else.number not in page
     assert next_week.number not in page
     assert "?semaine=2026-12-07" in page

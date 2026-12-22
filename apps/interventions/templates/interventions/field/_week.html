@@ -6,9 +6,9 @@
 </nav>
 {% for day in field_week.days %}
   <{{ day_heading }} class="day">{{ day.day|date:"l d.m.Y"|capfirst }}</{{ day_heading }}>
+  {# Aujourd'hui dans l'ordre de l'accueil (D-359) ; un autre jour, les étapes puis les interventions par heure. #}
   <ul class="field-list">
-    {% for card in day.sites %}{% include "interventions/field/_site_card.html" %}{% endfor %}
-    {% for entry in day.entries %}{% include "interventions/field/_entry.html" %}{% endfor %}
+    {% for item in day.items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
   </ul>
 {% empty %}
   <p>Aucune intervention prévue cette semaine.</p>

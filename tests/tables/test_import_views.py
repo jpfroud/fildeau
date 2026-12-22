@@ -23,7 +23,7 @@ def _template(client, kind, fmt):
 
 
 @pytest.mark.parametrize("fmt", ["xlsx", "csv"])
-@pytest.mark.parametrize("slug", ["repertoire", "chantiers", "articles"])
+@pytest.mark.parametrize("slug", list(flow.KINDS))
 def test_each_template_reads_back_with_exactly_its_columns(boss, slug, fmt):
     response = _template(boss, slug, fmt)
     assert response.status_code == 200 and response["Cache-Control"] == "no-store"
@@ -66,11 +66,13 @@ def _check(client, *rows, **extra):
     return client.post(reverse("tables:import_check"), data, **extra)
 
 
-def test_the_import_page_shows_the_three_kinds_and_their_templates(boss):
+def test_the_import_page_shows_each_kind_and_its_templates(boss):
     page = boss.get(reverse("tables:import")).content.decode()
-    for title in ("Répertoire", "Chantiers", "Articles du dépôt"):
-        assert title in page
-    assert reverse("tables:import_template", kwargs={"kind": "articles", "fmt": "csv"}) in page
+    assert "Interventions sans bon" in page  # quatrième sorte (lot L7, FR-030)
+    for kind in flow.KINDS.values():
+        assert kind.title in page
+        for fmt in ("xlsx", "csv"):
+            assert reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}) in page
     assert templates.LIMITS in page
 
 

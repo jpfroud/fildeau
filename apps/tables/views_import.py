@@ -78,7 +78,7 @@ def _received(request):
 @direction
 @require_GET
 def page(request):
-    """Page d'import : les trois sortes, leurs modèles et les limites."""
+    """Page d'import : chaque sorte (``flow.KINDS``), ses modèles et les limites."""
     return _render(request, ImportForm())
 
 

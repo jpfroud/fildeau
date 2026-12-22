@@ -34,6 +34,7 @@ OFFICE_PAGES = [
 DIRECTION_PAGES: list[tuple[str, dict, str]] = [
     ("tables:stats", {}, "get"),
     ("tables:import_template", {"kind": "articles", "fmt": "xlsx"}, "get"),
+    ("tables:import_template", {"kind": "interventions", "fmt": "csv"}, "get"),
     ("tables:import", {}, "get"),
     ("tables:import_check", {}, "post"),
     ("tables:import_run", {}, "post"),

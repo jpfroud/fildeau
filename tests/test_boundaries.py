@@ -304,6 +304,22 @@ FORBIDDEN = {
     # tableaux (lot F15, qu'aucune app n'importe) et aucune ne l'importe ; seuls les liens de
     # SUBCONTRACTOR_LINKS nomment ses routes.
     "subcontractors": ("apps.tables",),
+    # bexio (lot F13, spec 022, D-385) : au-dessus de tout ; il lit le répertoire, le planning et
+    # « À facturer », les chantiers et leurs acomptes ; aucune app ne l'importe (test plus bas) et
+    # seuls les liens de BEXIO_LINKS nomment ses routes.
+    "bexio": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.notifications",
+        "apps.documents",
+        "apps.fleet",
+        "apps.stock",
+        "apps.tables",
+        "apps.subcontractors",
+    ),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
@@ -337,6 +353,10 @@ EXPORT_BUTTONS = {
         "exports:list_xlsx",
     ],
     "interventions/templates/interventions/detail.html": ["exports:report_pdf"],
+    # bexio (spec 022, FR-024) : le lien « Rapport PDF » d'une ligne préparée et de la page de
+    # préparation, pour l'envoi depuis bexio (D-380).
+    "bexio/templates/bexio/_intervention_note.html": ["exports:report_pdf"],
+    "bexio/templates/bexio/draft.html": ["exports:report_pdf"],
 }
 
 # Liens des couches inférieures vers les pages des employés (lot F4) : seuls endroits où elles
@@ -383,6 +403,10 @@ NOTIFICATION_LINKS = {
 WORKSITE_LINKS = {
     "core/sections.py": ["worksites:list"],
     "core/templates/base.html": ["worksites:list"],
+    # bexio (spec 022) : « À vérifier dans bexio » mène à la fiche d'un chantier sorti de la liste.
+    "bexio/templates/bexio/_invoice_header.html": ["worksites:detail"],
+    # « Utiliser ce devis » rouvre « Nouveau chantier » avec ses valeurs de départ (R10).
+    "bexio/quotes.py": ["worksites:create"],
 }
 
 # Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la
@@ -470,6 +494,8 @@ TABLE_LINKS = {
 # La couche du haut (lot F11) : elle lit toutes les apps et nomme leurs routes (liste fermée du
 # sous-traitant) ; les tests des liens ne portent que sur les apps du dessous.
 TOP = {"subcontractors"}
+# Lot F13 : seul l'onglet « bexio » de Paramètres nomme une route de bexio hors de l'app.
+BEXIO_LINKS = {"core/sections.py": ["bexio:settings"]}
 
 # Liens des autres apps vers les pages des sous-traitants (lot F11) : l'onglet « Sous-traitants »
 # de la rubrique « Chantiers » et la rubrique de son accueil (D-304) ; la route ``home`` mène à
@@ -730,3 +756,50 @@ def test_only_the_subcontractors_call_the_linked_group_services():
     ), callers
     # Le test ne passe pas à vide : la réconciliation des groupes les appelle bien.
     assert "subcontractors/groups.py" in callers
+
+
+def test_no_app_imports_bexio_and_only_its_tab_names_its_routes():
+    """bexio est la couche du haut (lot F13, D-385) : aucune app ne l'importe ; seuls les liens
+    de BEXIO_LINKS nomment ses routes ; il s'inscrit lui-même dans les registres du dessous."""
+    offenders = [
+        f"{path.relative_to(APPS.parent)} → {name}"
+        for path in APPS.rglob("*.py")
+        if "bexio" not in path.relative_to(APPS).parts[:1]
+        for name in _imports(path)
+        if name.startswith("apps.bexio")
+    ]
+    assert offenders == []
+    others = sorted({path.name for path in APPS.iterdir() if path.is_dir()} - {"bexio"})
+    assert _named(others, r"bexio:\w+") == BEXIO_LINKS
+
+
+def _bexio_files_matching(pattern: str) -> list[str]:
+    return sorted(
+        path.relative_to(APPS).as_posix()
+        for path in APPS.rglob("*.py")
+        if "migrations" not in path.parts and re.search(pattern, path.read_text(encoding="utf-8"))
+    )
+
+
+def test_only_the_connection_module_touches_the_bexio_connection_table():
+    """Revue RV0 (lot F13) : seul ``bexio/connection.py`` lit et écrit la connexion ; les jetons
+    n'ont qu'une porte."""
+    assert _bexio_files_matching(r"\bConnection\.objects\b") == ["bexio/connection.py"]
+
+
+def test_only_the_bexio_client_opens_a_network_connection():
+    """Research.md R6 (lot F13) : un seul accès au réseau, avec ses délais et ses tailles."""
+    network = r"(?m)^\s*(from|import) (http\.client|socket|urllib\.request|requests|httpx)\b"
+    found = [name for name in _bexio_files_matching(network) if name.startswith("bexio/")]
+    assert found == ["bexio/client.py"]
+
+
+def test_only_the_bexio_sync_marks_invoices_by_system():
+    """Revue RV2 (lot F13) : le passage à « Facturée » sans la saisie du bureau n'a qu'un
+    appelant, la relecture de bexio ; les deux services le définissent."""
+    callers = [
+        name
+        for name in _bexio_files_matching(r"\binvoice_by_system\(")
+        if name not in ("interventions/billing.py", "worksites/services.py")
+    ]
+    assert callers == ["bexio/sync.py"], callers

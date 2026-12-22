@@ -9,7 +9,8 @@ contrat ne change pas.
 Depuis le lot F11, la fiche d'une entreprise a son propre registre (``register_company``) : le
 bloc « Sous-traitants » vient de l'app des sous-traitants, que le répertoire n'importe pas.
 Depuis le lot L5 (D-490), la fiche d'un demandeur a le sien (``register_requester`` : ses
-interventions) et celle d'un immeuble reçoit aussi ses chantiers (``register``).
+interventions, ses chantiers et, quand bexio est activé, son contact bexio : lot F13) et celle
+d'un immeuble reçoit aussi ses chantiers (``register``).
 """
 
 from collections.abc import Callable
@@ -54,4 +55,10 @@ def register_requester(provider: Provider) -> Provider:
 
 
 def requester_blocks(request, requester) -> list[SafeString]:
-    return [provider(request, requester=requester) for provider in _requester_providers]
+    """Blocs de la fiche d'un demandeur, dans l'ordre des apps ; un bloc vide ne compte pas (sans
+    activation, bexio n'écrit rien et la fiche reste la même : lot F13, revue RV7)."""
+    return [
+        block
+        for block in (provider(request, requester=requester) for provider in _requester_providers)
+        if block
+    ]

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Contact bexio · {{ requester.name }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:requester' requester.pk %}">← {{ requester.name }}</a></p>
+  <h1>Contact bexio de {{ requester.name }}</h1>
+  <div class="bx-page">
+    {# Recherche d'un contact existant (spec 022, US3, FR-010, FR-011) : aucun choix automatique ; le lien n'existe qu'après un choix explicite. #}
+    <form method="get" class="card stack bx-search" role="search">
+      <div class="field">
+        <label for="bx-contact-q">Nom du contact dans bexio</label>
+        <input type="search" id="bx-contact-q" name="q" value="{{ query }}" minlength="2" maxlength="100" aria-describedby="bx-contact-help">
+        <p class="hint" id="bx-contact-help">Une partie du nom suffit ; 20 contacts au plus sont montrés.</p>
+      </div>
+      <div class="actions"><button type="submit" class="secondary">Chercher</button></div>
+    </form>
+    {% if contacts is not None %}
+      {% if contacts %}
+        <form method="post" action="{% url 'bexio:contact_link' requester.pk %}" class="card stack">
+          {% csrf_token %}
+          <fieldset class="bx-choices">
+            <legend>Contacts trouvés ({{ contacts|length }})</legend>
+            {% if homonyms %}<p class="notice" role="status">Plusieurs contacts portent le même nom : vérifiez l'adresse et le numéro avant de choisir.</p>{% endif %}
+            {% for contact in contacts %}
+              <label class="bx-choice"><input type="radio" name="contact" value="{{ contact.id }}" required> <span><strong>{{ contact.name }}</strong> <span class="hint">n° {{ contact.nr|default:"—" }}{% if contact.address %} · {{ contact.address }}{% endif %}{% if contact.mail %} · {{ contact.mail }}{% endif %}</span>{% if contact.homonym %} <span class="badge">Homonyme</span>{% endif %}</span></label>
+            {% endfor %}
+          </fieldset>
+          <div class="actions"><button type="submit">Relier à ce contact</button></div>
+        </form>
+      {% else %}
+        <p class="notice">Aucun contact bexio ne porte ce nom.</p>
+      {% endif %}
+    {% endif %}
+    <p><a class="button secondary i-plus" href="{% url 'bexio:contact_create' requester.pk %}">Créer le contact dans bexio</a></p>
+  </div>
+{% endblock %}

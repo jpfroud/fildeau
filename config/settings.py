@@ -102,6 +102,9 @@ INSTALLED_APPS = [
     "apps.notifications",
     # Sous-traitants (lot F11, spec 018) : la couche du haut, aucune app ne l'importe.
     "apps.subcontractors",
+    # bexio (lot F13, spec 022, D-385) : au-dessus de tout, aucune app ne l'importe ; muet sans
+    # activation (BEXIO_ENABLED) et inscrit dans les registres des apps du dessous.
+    "apps.bexio",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -307,6 +310,24 @@ FLEET_TRACKER_SECRET = (
     _tracker_secret if len(_tracker_secret) >= FLEET_TRACKER_SECRET_MIN_LENGTH else ""
 )
 del _tracker_secret
+
+# bexio (lot F13, D-386, research.md R2 et R11) : identifiants de l'application posés sur le
+# serveur dans config/bexio.env (runbook, « bexio : activation »), jamais dans Git, la base ni un
+# journal. Sans les deux, rien de bexio n'existe : ni adresse, ni élément à l'écran, ni requête.
+BEXIO_CLIENT_ID = os.environ.get("BEXIO_CLIENT_ID", "").strip()
+BEXIO_CLIENT_SECRET = os.environ.get("BEXIO_CLIENT_SECRET", "").strip()
+BEXIO_ENABLED = bool(BEXIO_CLIENT_ID and BEXIO_CLIENT_SECRET)
+# Faux bexio du kit local seulement (research.md R11) : origine vue par le serveur et origine
+# vue par le navigateur. Refusées sur un environnement aux données réelles.
+BEXIO_KIT_ORIGIN = os.environ.get("BEXIO_KIT_ORIGIN", "").strip()
+BEXIO_KIT_BROWSER_ORIGIN = os.environ.get("BEXIO_KIT_BROWSER_ORIGIN", "").strip()
+for _kit_name, _kit_value in (
+    ("BEXIO_KIT_ORIGIN", BEXIO_KIT_ORIGIN),
+    ("BEXIO_KIT_BROWSER_ORIGIN", BEXIO_KIT_BROWSER_ORIGIN),
+):
+    if _kit_value and DATA_PROTECTED:
+        raise ImproperlyConfigured(f"{_kit_name} est interdit sur un environnement protégé.")
+del _kit_name, _kit_value
 
 LOGGING = {
     "version": 1,

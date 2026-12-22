@@ -22,7 +22,7 @@ from django.utils.html import format_html
 from apps.accounts.models import Role
 from apps.core.search import containing
 from apps.core.templatetags.texts import swiss_amount
-from apps.directory.models import Building
+from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 from apps.interventions.attachments import MAX_FILES
@@ -301,6 +301,35 @@ class WorksiteForm(DirectoryChoices, forms.Form):
             )
             self.fields["cover_upload"].label = "Ajouter une autre photo"
             self.order_fields([*self.fields])
+
+    # Valeurs de départ de « Nouveau chantier » (spec 022, R1, R10) : nom de l'adresse → champ.
+    START = {
+        "nom": "name",
+        "devis": "quote_reference",
+        "montant": "quote_amount",
+        "client": "requester_id",
+    }
+
+    @classmethod
+    def start_values(cls, query) -> dict:
+        """Valeurs de départ lues dans l'adresse : chacune passe par son champ, une valeur
+        invalide est ignorée ; rien n'est enregistré (la page reste un formulaire vide)."""
+        fields = cls().fields
+        found = {}
+        for key, name in cls.START.items():
+            raw = str(query.get(key, "")).strip()
+            if not raw:
+                continue
+            try:
+                value = fields[name].clean(raw)
+            except ValidationError:
+                continue
+            if isinstance(value, str):
+                value = " ".join(value.split())
+            if name == "requester_id" and not Requester.objects.filter(pk=value).exists():
+                continue
+            found[name] = value
+        return found
 
     @staticmethod
     def initial_for(worksite) -> dict:

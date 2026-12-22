@@ -1,7 +1,14 @@
-def content_security_policy(img_sources: tuple[str, ...] = ()) -> str:
-    """Politique de contenu de Fildeau. ``img_sources`` : origines d'images ajoutées pour une
-    seule page, posées par sa vue (fond de carte de la carte du jour, lot F12, D-319) ; rien
-    d'autre ne s'élargit."""
+def content_security_policy(
+    img_sources: tuple[str, ...] = (), form_targets: tuple[str, ...] = ()
+) -> str:
+    """Politique de contenu de Fildeau, élargie pour une seule page par sa vue :
+
+    - ``img_sources`` : origines d'images (fond de carte de la carte du jour, lot F12, D-319) ;
+    - ``form_targets`` : origines où un formulaire de la page peut mener, redirection comprise
+      (départ de l'autorisation bexio, lot F13, revue RV1 : Chrome applique ``form-action`` à
+      la redirection qui suit l'envoi).
+
+    Rien d'autre ne s'élargit."""
     return "; ".join(
         [
             "default-src 'self'",
@@ -12,7 +19,7 @@ def content_security_policy(img_sources: tuple[str, ...] = ()) -> str:
             "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'none'",
-            "form-action 'self'",
+            " ".join(["form-action 'self'", *form_targets]),
             "frame-ancestors 'none'",
         ]
     )

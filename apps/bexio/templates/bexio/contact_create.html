@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Créer le contact bexio · {{ requester.name }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:requester' requester.pk %}">← {{ requester.name }}</a></p>
+  <h1>Créer le contact dans bexio</h1>
+  <div class="bx-page">
+    {# Création à partir de la fiche (spec 022, FR-012) : valeurs de départ relues par le bureau ; les homonymes sont cherchés d'abord. #}
+    <p class="hint">Ces informations partent dans bexio, où elles servent aux factures. Vérifiez-les avant de créer le contact.</p>
+    {% if homonyms %}
+      <section class="card stack bx-homonyms" aria-labelledby="bx-homonyms">
+        <h2 class="card-title" id="bx-homonyms">Déjà dans bexio sous ce nom</h2>
+        <ul class="plain-list">{% for contact in homonyms %}<li><strong>{{ contact.name }}</strong> <span class="hint">n° {{ contact.nr|default:"—" }}{% if contact.address %} · {{ contact.address }}{% endif %}</span></li>{% endfor %}</ul>
+        <p><a href="{% url 'bexio:contact_search' requester.pk %}?q={{ form.name.value|urlencode }}">Relier plutôt à l'un d'eux</a></p>
+      </section>
+    {% endif %}
+    <form method="post" class="card stack" novalidate>
+      {% csrf_token %}
+      {% include "core/form.html" %}
+      <div class="actions"><button type="submit">Créer et relier</button></div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,5 +1,5 @@
-{% load texts %}
-{# Carte « Suivi financier » (spec 020, FR-014, FR-016, FR-018 ; D-332 à D-334) dans la colonne du bureau, jamais pour le terrain. La rentabilité n'existe que pour la Direction : pour le Bureau, ``card.profit`` vaut None et aucun coût horaire n'est lu (TM-081). Montants « CHF 12'000.00 » (filtre chf, D-391). Lot L5 : carte à elle (C-B1), budget d'heures dans la carte « Heures » (C-G16), rentabilité selon la décision 20 (C-B2). #}
+{% load texts worksite_hooks %}
+{# Carte « Suivi financier » (spec 020, FR-014, FR-016, FR-018 ; D-332 à D-334) dans la colonne du bureau, jamais pour le terrain. La rentabilité n'existe que pour la Direction : pour le Bureau, ``card.profit`` vaut None et aucun coût horaire n'est lu (TM-081). Montants « CHF 12'000.00 » (filtre chf, D-391). Lot L5 : carte à elle (C-B1), budget d'heures dans la carte « Heures » (C-G16), rentabilité selon la décision 20 (C-B2). Lot F13 : sous un acompte, sa facture bexio (worksite_deposit_notes). #}
 {% with card=office.finance %}
 <section class="card fin-card" id="suivi-financier" aria-labelledby="suivi-financier-titre">
   <h2 id="suivi-financier-titre" class="card-title i-receipt">Suivi financier</h2>
@@ -11,7 +11,7 @@
   <h3 class="fin-sub">Acomptes ({{ card.deposits|length }})</h3>
   {% if card.deposits %}
     <ul class="fin-deposits">
-      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <details class="remove"><summary class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></summary><form method="post" action="{{ line.remove_url }}">{% csrf_token %}<p>Retirer l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}{% if line.reference %}, réf. {{ line.reference }}{% endif %} ? Il sort des totaux ; il serait à ressaisir.</p><div class="actions"><button type="submit" class="danger">Retirer l'acompte</button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}</li>{% endfor %}
+      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <details class="remove"><summary class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></summary><form method="post" action="{{ line.remove_url }}">{% csrf_token %}<p>Retirer l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}{% if line.reference %}, réf. {{ line.reference }}{% endif %} ? Il sort des totaux ; il serait à ressaisir.</p><div class="actions"><button type="submit" class="danger">Retirer l'acompte</button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}{% worksite_deposit_notes line.pk %}</li>{% endfor %}
     </ul>
   {% else %}
     <p class="hint">Aucun acompte.</p>

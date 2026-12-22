@@ -28,7 +28,6 @@ les adresses.
 """
 
 import base64
-import functools
 import hashlib
 import hmac
 import secrets
@@ -36,9 +35,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pyotp
-from cryptography.fernet import Fernet, InvalidToken
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.conf import settings
 from django.contrib.auth import login as auth_login
 from django.db import transaction
@@ -52,6 +48,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.debug import sensitive_variables
 from pyotp.exceptions import OTPVerificationError
 
+from apps.core import sealing
 from apps.core.audit import record
 from apps.core.models import AuditEntry
 from apps.core.site_settings import current_settings
@@ -104,43 +101,24 @@ _TOTP_INFO = b"fildeau/two-factor/totp-secret/v1"
 _RECOVERY_INFO = b"fildeau/two-factor/recovery-code/v1"
 
 
-class Unreadable(Exception):
-    """Aucune clé ne lit le secret (clé secrète changée sans garder l'ancienne)."""
+Unreadable = sealing.Unreadable
 
 
-# --- Clés et chiffrement (D-161) -----------------------------------------------------------
+# --- Clés et chiffrement (D-161 ; scellement partagé avec bexio, revue RV6 du lot F13) ------
 
-
-@functools.lru_cache(maxsize=16)
-@sensitive_variables()
-def _derive(secret_key: str, info: bytes) -> bytes:
-    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info).derive(
-        secret_key.encode()
-    )
-
-
-def _secret_keys() -> list[str]:
-    return [settings.SECRET_KEY, *settings.SECRET_KEY_FALLBACKS]
-
-
-def _fernets() -> list[Fernet]:
-    return [Fernet(base64.urlsafe_b64encode(_derive(key, _TOTP_INFO))) for key in _secret_keys()]
+_derive = sealing.derive
+_secret_keys = sealing.secret_keys
 
 
 @sensitive_variables()
 def _encrypt(plain: str) -> str:
-    return _fernets()[0].encrypt(plain.encode()).decode()
+    return sealing.seal(_TOTP_INFO, plain)
 
 
 @sensitive_variables()
 def _decrypt(token: str) -> tuple[str, bool]:
     """Le secret en clair, et vrai s'il a fallu une ancienne clé (à rechiffrer)."""
-    for index, fernet in enumerate(_fernets()):
-        try:
-            return fernet.decrypt(token.encode()).decode(), index > 0
-        except InvalidToken:
-            continue
-    raise Unreadable
+    return sealing.unseal(_TOTP_INFO, token)
 
 
 @sensitive_variables()

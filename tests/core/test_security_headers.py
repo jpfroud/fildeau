@@ -5,7 +5,11 @@ from django.http import HttpResponse
 from django.test import Client, RequestFactory
 
 from apps.core.http import client_ip, client_network
-from apps.core.middleware import CONTENT_SECURITY_POLICY, SecurityHeadersMiddleware
+from apps.core.middleware import (
+    CONTENT_SECURITY_POLICY,
+    SecurityHeadersMiddleware,
+    content_security_policy,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -77,6 +81,17 @@ def test_the_policy_of_other_pages_is_unchanged_byte_for_byte(technicien, bureau
     ):
         assert response["Content-Security-Policy"] == LITERAL_POLICY
         assert response["Permissions-Policy"] == LITERAL_PERMISSIONS
+
+
+def test_form_targets_widen_form_action_only():
+    """Lot F13, revue RV1 : seule la page de départ de l'autorisation bexio élargit
+    `form-action`, et rien d'autre ; sans argument, la politique reste celle de toujours."""
+    assert content_security_policy() == LITERAL_POLICY
+    assert content_security_policy(form_targets=()) == LITERAL_POLICY
+    widened = content_security_policy(form_targets=("https://auth.example.com",))
+    assert widened == LITERAL_POLICY.replace(
+        "form-action 'self'", "form-action 'self' https://auth.example.com"
+    )
 
 
 def test_csp_forbids_inline_scripts_and_framing():

@@ -6357,3 +6357,54 @@ details.remove > form .actions { margin: 0; }
 /* A-F21 (D-394) : les cas particuliers d'une règle, repliés sous elle. */
 details.hint-more { margin: 0 0 0.75rem; }
 details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+
+/* bexio (lot F13, spec 022) : onglet de Paramètres, contact d'un demandeur, préparation d'un
+   brouillon, notes d'« À facturer » et de la carte « Suivi financier », devis acceptés de
+   « Nouveau chantier ». Classes bx- seulement ; les cartes, boutons, champs et avis restent
+   ceux du socle. Tout nom, numéro ou texte venu de bexio passe à la ligne (pire cas à 320 px). */
+.bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; margin-top: 0.35rem; font-size: 0.875rem; overflow-wrap: break-word; min-width: 0; }
+/* Coupée entre les mots : `anywhere` laissait un tableau réduire la colonne à une lettre (QA du
+   kit, 22.12.2026). L'ancre du retour de « Préparer » garde la ligne visible sous l'en-tête. */
+.bx-note[id] { scroll-margin-top: 6rem; }
+/* Largeur d'un formulaire simple (décision 14 de la passe bureau : 46rem), dans l'onglet, les pages
+   de bexio et les blocs posés dans « Nouveau chantier » et la fiche d'un demandeur. */
+.bx-connection, .bx-article, .bx-page, .bx-quotes, .bx-requester { max-width: 46rem; }
+.bx-draft { color: var(--sky-text); }
+.bx-flag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; overflow-wrap: break-word; }
+.bx-link { color: var(--accent); font-weight: 600; }
+.bx-header-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.bx-header-row .card-title { margin: 0; }
+.bx-refresh { margin: 0; }
+.bx-subtitle { margin: 0.5rem 0 0; font-size: 1rem; color: var(--label); }
+.bx-problems, .bx-lines { overflow-wrap: anywhere; }
+.bx-state { margin: 0; }
+.bx-ok strong { color: var(--green-text); }
+.bx-facts { display: grid; gap: 0.5rem; margin: 0; }
+.bx-facts > div { display: grid; gap: 0.1rem; }
+.bx-facts dt { color: var(--label); font-size: 0.875rem; }
+.bx-facts dd { margin: 0; overflow-wrap: anywhere; }
+.bx-scopes { margin: 0; padding-left: 1.25rem; }
+.bx-scopes li { margin: 0.25rem 0; }
+.bx-confirm > summary { list-style: none; cursor: pointer; width: fit-content; }
+.bx-confirm > summary::-webkit-details-marker { display: none; }
+.bx-confirm[open] > summary { margin-bottom: 0.75rem; }
+.bx-choices { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.bx-choices > legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
+.bx-choice { display: flex; gap: 0.6rem; align-items: flex-start; min-height: 2.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; overflow-wrap: anywhere; min-width: 0; }
+.bx-choice:has(input:checked) { border-color: var(--active-edge); background: var(--accent-soft); }
+.bx-choice input { flex: none; margin: 0.2rem 0 0; accent-color: var(--primary-edge); }
+.bx-quote-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.bx-quote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.bx-quote:first-child { border-top: 0; padding-top: 0; }
+.bx-quote > .hint { grid-column: 1; margin: 0; }
+.bx-use { grid-column: 2; grid-row: 1 / span 2; }
+.fin-deposit .bx-deposit { flex-basis: 100%; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.bx-deposit .bx-flag { margin-left: 0.25rem; }
+.bx-when { font-size: 0.8125rem; }
+@media (max-width: 40rem) {
+  .bx-quote { grid-template-columns: minmax(0, 1fr); }
+  .bx-use { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+@media (pointer: coarse) {
+  .bx-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}

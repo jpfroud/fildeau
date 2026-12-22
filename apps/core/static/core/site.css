@@ -1,7 +1,7 @@
 /* Fildeau : look « Noir Premium », quasi identique aux maquettes du client
-   (docs/design/look-noir-premium.md ; D-079 à D-086, D-450 à D-459). Fond et cartes presque
-   noirs, bords qui accrochent la lumière, bleu électrique pour l'action, vert néon pour réussir et
-   appeler, traînées lumineuses bleu → vert, icônes au trait.
+   (docs/design/look-noir-premium.md ; D-079 à D-086, D-450 à D-459, D-604 à D-608). Fond et cartes
+   presque noirs, bords qui accrochent la lumière, bleu électrique pour l'action, vert néon pour
+   réussir et appeler, traînées lumineuses bleu → vert, icônes au trait.
    Contrastes calculés : texte 15 à 18:1, textes secondaires au-dessus de 9:1, boutons et
    pastilles au moins 4,5:1, bordures des champs au moins 3:1 ; focus jaune ; cibles tactiles
    d'au moins 44 px (FR-051). Police servie par l'application (font-src 'self', D-450) ; aucun
@@ -89,6 +89,11 @@
   /* Rond rouge d'un nombre (menu, onglets, cloche, accès rapide, discussions) : éclairé par le
      haut, assez sombre derrière le chiffre blanc (4,5 pour 1 au moins, I-19). */
   --count-disc: linear-gradient(180deg, #f8221c, #e40807 28%, #de0405);
+  /* Rond d'une personne (s1-13) : disque noir éclairé par le haut ; dessous vient l'anneau, à sa
+     couleur (« --chip », D-073). */
+  --person-disc:
+    radial-gradient(circle at 50% 8%, #3a4853, #1d2932 58%, #111a21) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.2)) border-box;
   --danger: #d81f2a;
   --danger-text: #ff8a85;
   --danger-soft: rgba(255, 70, 70, 0.13);
@@ -226,15 +231,22 @@
   /* Le fourgon : « Géolocalisation », « Encore à son nom » et la recherche (D-540). */
   --i-van: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
+  /* Une seule taille au bout d'une rangée ou d'une carte qui s'ouvre (T-A34, D-607), entre celles de
+     s1-07 et de s1-16 ; 1 rem seulement derrière un texte (« Voir tout », s1-13). */
+  --chevron-size: 1.5rem;
 
   /* Traînées lumineuses (bleu électrique → cyan → vert néon), effacées aux deux bouts. Dans ces
      images, les parenthèses de « url(#g) » restent encodées (%28, %29) : sinon l'empreinte des
      fichiers statiques réécrit la référence et l'image ne s'affiche plus.
-     Bureau, en-tête et menu (s1-13), relevées point par point sur la maquette (L8, unités : ses
-     pixels) : un ruban, deux fils presque blancs sur ses bords, un halo flou sans marche.
+     En-tête du bureau (s1-13, s1-14, s1-16, D-607), relevé colonne par colonne : un ruban en deux
+     moitiés, la bleue puis la verte, qui se rejoignent en un fil au point le plus bas ; la page dit
+     où (« --streak-low »). Il naît et s'éteint sans bord ; le filet clair ne se voit qu'au plus vif.
+     Menu (s1-13, L8, unités : ses pixels) : un ruban, deux fils presque blancs sur ses bords, un
+     halo flou sans marche.
      Téléphone (« wave », s1-08, unités : px CSS d'un écran de 390) : large et vive aux deux bouts,
      fine au milieu ; le bas de l'en-tête est à y = 60,4, le halo continue dessous (D-455). */
-  --streak-head: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 892 110' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M0 40C12 40.1 48 39.4 72 40.4 96 41.4 120 43.6 144 46 168 48.4 192 51.8 216 55 240 58.2 265.3 62.7 288 65.5 310.7 68.3 332 70.2 352 71.8 372 73.4 386.7 75.2 408 75.2 429.3 75.2 456 73.5 480 72 504 70.5 528 68.2 552 66 576 63.8 600 60.9 624 59 648 57.1 672 55.7 696 54.8 720 53.9 744 53.3 768 53.8 792 54.3 819.3 56.1 840 58 860.7 59.9 883.3 63.8 892 65L892 85C883.3 83.7 860.7 79.5 840 77 819.3 74.5 792 71.6 768 70 744 68.4 720 67.6 696 67.6 672 67.6 648 68.8 624 70 600 71.2 576 73.3 552 74.6 528 75.9 504 77 480 77.6 456 78.1 429.3 78.1 408 77.9 386.7 77.7 372 77.5 352 76.4 332 75.4 310.7 73.6 288 71.6 265.3 69.6 240 66.5 216 64.4 192 62.4 168 60.6 144 59.3 120 58 96 56.5 72 56.8 48 57.1 12 60.3 0 61Z'/%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.013' stop-color='%23012450' stop-opacity='0'/%3E%3Cstop offset='.054' stop-color='%23003a81' stop-opacity='.95'/%3E%3Cstop offset='.103' stop-color='%230160e0'/%3E%3Cstop offset='.161' stop-color='%2300b8fe'/%3E%3Cstop offset='.191' stop-color='%2300e4fc'/%3E%3Cstop offset='.242' stop-color='%230084fd'/%3E%3Cstop offset='.296' stop-color='%230054d2'/%3E%3Cstop offset='.43' stop-color='%230178cf'/%3E%3Cstop offset='.484' stop-color='%2301b456'/%3E%3Cstop offset='.565' stop-color='%230cca00'/%3E%3Cstop offset='.619' stop-color='%233cf901'/%3E%3Cstop offset='.686' stop-color='%2392fc01'/%3E%3Cstop offset='.753' stop-color='%2329f700'/%3E%3Cstop offset='.807' stop-color='%23039500'/%3E%3Cstop offset='.861' stop-color='%23014f01'/%3E%3Cstop offset='.989' stop-color='%23002010' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.009' stop-color='%230271cd' stop-opacity='0'/%3E%3Cstop offset='.054' stop-color='%2301b7f7'/%3E%3Cstop offset='.108' stop-color='%2305f4ff'/%3E%3Cstop offset='.17' stop-color='%23d8ffff'/%3E%3Cstop offset='.242' stop-color='%2300f2fb'/%3E%3Cstop offset='.296' stop-color='%23008cf1'/%3E%3Cstop offset='.377' stop-color='%230a78e8'/%3E%3Cstop offset='.457' stop-color='%23018baf'/%3E%3Cstop offset='.552' stop-color='%232fe805'/%3E%3Cstop offset='.619' stop-color='%23b0ff00'/%3E%3Cstop offset='.68' stop-color='%23faffe0'/%3E%3Cstop offset='.753' stop-color='%23bffa07'/%3E%3Cstop offset='.807' stop-color='%2391f403'/%3E%3Cstop offset='.843' stop-color='%231fc002'/%3E%3Cstop offset='.893' stop-color='%230c6712' stop-opacity='.9'/%3E%3Cstop offset='.955' stop-color='%23032611' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.03' stop-color='%230060d0' stop-opacity='0'/%3E%3Cstop offset='.103' stop-color='%230064e0' stop-opacity='.5'/%3E%3Cstop offset='.176' stop-color='%230078ff'/%3E%3Cstop offset='.283' stop-color='%23005ad0' stop-opacity='.28'/%3E%3Cstop offset='.484' stop-color='%23008a50' stop-opacity='.1'/%3E%3Cstop offset='.574' stop-color='%230a9a10' stop-opacity='.35'/%3E%3Cstop offset='.686' stop-color='%2324d008' stop-opacity='.85'/%3E%3Cstop offset='.809' stop-color='%230a9a08' stop-opacity='.35'/%3E%3Cstop offset='.899' stop-color='%23067008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='12'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='1.6'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' filter='url%28%23l%29' stroke-width='9'/%3E%3Cuse href='%23r' filter='url%28%23m%29' stroke-width='2'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke='url%28%23e%29'%3E%3Cuse href='%23r' filter='url%28%23n%29' stroke-width='3.4' opacity='.85'/%3E%3Cuse href='%23r' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  --streak-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 110' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M0 44.8c10-.4 40-2 60-2.5 20-.5 42-.8 60-.2 18 .6 31 2 48 3.7 17 1.7 33 3.7 52 6.4 19 2.7 40 6.8 60 10 20 3.2 40 7.2 60 9.4 20 2.2 50 3.1 60 3.7L400 76.7c-10-.4-40-.8-60-2.3-20-1.5-40-4.3-60-6.5-20-2.2-41-5-60-6.8-19-1.8-35-3.2-52-4.2-17-1-30-1.8-48-1.6-18 .2-40 1.8-60 3-20 1.2-50 3.3-60 4z'/%3E%3ClinearGradient id='a'%3E%3Cstop offset='0' stop-color='%23002a66' stop-opacity='0'/%3E%3Cstop offset='.1' stop-color='%23002e70' stop-opacity='.22'/%3E%3Cstop offset='.2' stop-color='%23003a8c' stop-opacity='.6'/%3E%3Cstop offset='.29' stop-color='%23004ab8' stop-opacity='.95'/%3E%3Cstop offset='.36' stop-color='%230258d8'/%3E%3Cstop offset='.41' stop-color='%230278fc'/%3E%3Cstop offset='.45' stop-color='%2302a8ff'/%3E%3Cstop offset='.49' stop-color='%2300dcfc'/%3E%3Cstop offset='.515' stop-color='%2300e8fe'/%3E%3Cstop offset='.555' stop-color='%2300b0fd'/%3E%3Cstop offset='.6' stop-color='%23028afe'/%3E%3Cstop offset='.65' stop-color='%23006cf8'/%3E%3Cstop offset='.73' stop-color='%230058d0'/%3E%3Cstop offset='.82' stop-color='%23004eb8'/%3E%3Cstop offset='.93' stop-color='%230060a8'/%3E%3Cstop offset='1' stop-color='%23048c70'/%3E%3C/linearGradient%3E%3ClinearGradient id='b'%3E%3Cstop offset='.08' stop-color='%230058ac' stop-opacity='0'/%3E%3Cstop offset='.21' stop-color='%230374ce' stop-opacity='.6'/%3E%3Cstop offset='.31' stop-color='%2304b0f8'/%3E%3Cstop offset='.41' stop-color='%2310e8ff'/%3E%3Cstop offset='.455' stop-color='%2350f8ff'/%3E%3Cstop offset='.49' stop-color='%23f0ffff'/%3E%3Cstop offset='.525' stop-color='%2388fcff'/%3E%3Cstop offset='.56' stop-color='%2318f0ff'/%3E%3Cstop offset='.63' stop-color='%2304d8f8'/%3E%3Cstop offset='.7' stop-color='%2304a4f0'/%3E%3Cstop offset='.78' stop-color='%230488ec'/%3E%3Cstop offset='.85' stop-color='%230474cc'/%3E%3Cstop offset='.92' stop-color='%230468b4'/%3E%3Cstop offset='1' stop-color='%23049880'/%3E%3C/linearGradient%3E%3ClinearGradient id='h'%3E%3Cstop offset='.15' stop-color='%230060d0' stop-opacity='0'/%3E%3Cstop offset='.32' stop-color='%230064e0' stop-opacity='.35'/%3E%3Cstop offset='.48' stop-color='%230084ff' stop-opacity='.75'/%3E%3Cstop offset='.62' stop-color='%230068dc' stop-opacity='.35'/%3E%3Cstop offset='.85' stop-color='%230058b8' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23007050' stop-opacity='.04'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-40' y='-40' width='480' height='190'%3E%3CfeGaussianBlur stdDeviation='10'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-40' y='-40' width='480' height='190'%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' filter='url%28%23l%29' stroke-width='7'/%3E%3Cuse href='%23r' filter='url%28%23m%29' opacity='.8'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29' stroke='url%28%23b%29' stroke-width='1.1'/%3E%3C/svg%3E");
+  --streak-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 350 110' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M0 75.3c8-.2 33-.3 49-1.4 16-1 33-3.1 49-4.9 16-1.8 33-4 49-5.8 16-1.8 33-3.7 49-5 16-1.3 32-2.1 49-2.6 17-.5 36-.6 53-.4 18 .2 43 1.3 52 1.5L350 70.5c-9-.5-34-2.5-52-3.2-18-.7-36-1.2-53-1.2-17-0-33 .4-49 1.1-16 .7-33 2-49 3.1-16 1.1-33 2.5-49 3.5-16 1-33 2.2-49 2.7-16 .5-41 .2-49 .2z'/%3E%3ClinearGradient id='a'%3E%3Cstop offset='0' stop-color='%23048c70'/%3E%3Cstop offset='.08' stop-color='%23049030'/%3E%3Cstop offset='.16' stop-color='%2308b404'/%3E%3Cstop offset='.24' stop-color='%2322ec00'/%3E%3Cstop offset='.32' stop-color='%2350f800'/%3E%3Cstop offset='.4' stop-color='%239cfc08'/%3E%3Cstop offset='.45' stop-color='%2388fc04'/%3E%3Cstop offset='.51' stop-color='%2354fa00'/%3E%3Cstop offset='.57' stop-color='%2322e400'/%3E%3Cstop offset='.64' stop-color='%2308b000'/%3E%3Cstop offset='.72' stop-color='%23047400' stop-opacity='.9'/%3E%3Cstop offset='.82' stop-color='%23034800' stop-opacity='.6'/%3E%3Cstop offset='1' stop-color='%23002800' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='b'%3E%3Cstop offset='0' stop-color='%23049880'/%3E%3Cstop offset='.08' stop-color='%2306a434'/%3E%3Cstop offset='.17' stop-color='%2338d008'/%3E%3Cstop offset='.24' stop-color='%2378f804'/%3E%3Cstop offset='.31' stop-color='%23ccfc10'/%3E%3Cstop offset='.36' stop-color='%23fcffa0'/%3E%3Cstop offset='.41' stop-color='%23ffffff'/%3E%3Cstop offset='.46' stop-color='%23f8ffc8'/%3E%3Cstop offset='.51' stop-color='%23d8f828'/%3E%3Cstop offset='.6' stop-color='%23b0f808'/%3E%3Cstop offset='.68' stop-color='%2380e004' stop-opacity='.95'/%3E%3Cstop offset='.77' stop-color='%23309808' stop-opacity='.75'/%3E%3Cstop offset='.88' stop-color='%23105c06' stop-opacity='.35'/%3E%3Cstop offset='1' stop-color='%23042c08' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h'%3E%3Cstop offset='0' stop-color='%23007050' stop-opacity='.05'/%3E%3Cstop offset='.2' stop-color='%230a8a10' stop-opacity='.2'/%3E%3Cstop offset='.4' stop-color='%2318b808' stop-opacity='.66'/%3E%3Cstop offset='.54' stop-color='%231cc008' stop-opacity='.72'/%3E%3Cstop offset='.7' stop-color='%230a8a08' stop-opacity='.42'/%3E%3Cstop offset='.86' stop-color='%23055c08' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%23044008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-40' y='-40' width='480' height='190'%3E%3CfeGaussianBlur stdDeviation='10'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-40' y='-40' width='480' height='190'%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' filter='url%28%23l%29' stroke-width='7'/%3E%3Cuse href='%23r' filter='url%28%23m%29' opacity='.8'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29' stroke='url%28%23b%29' stroke-width='1.1'/%3E%3C/svg%3E");
   --streak-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 292 162' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M-9 108.6C1.8 104.7 35.3 92.3 56 85.2 76.7 78.1 95.5 71.8 115 65.8 134.5 59.8 153.7 53.8 173 49.4 192.3 45 211.2 42.3 231 39.2 250.8 36.1 281.8 32.4 292 31L292 46C281.8 47.5 250.8 51.3 231 55 211.2 58.7 192.3 62.8 173 68 153.7 73.2 134.5 78.5 115 86 95.5 93.5 76.7 102.3 56 113 35.3 123.7 1.8 143.8 -9 150Z'/%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='0' stop-color='%23001939'/%3E%3Cstop offset='.12' stop-color='%23003067'/%3E%3Cstop offset='.229' stop-color='%23005ed3'/%3E%3Cstop offset='.284' stop-color='%23008bfe'/%3E%3Cstop offset='.339' stop-color='%2301c6fe'/%3E%3Cstop offset='.404' stop-color='%2300e8fd'/%3E%3Cstop offset='.459' stop-color='%2300e0d8'/%3E%3Cstop offset='.514' stop-color='%2301c84a'/%3E%3Cstop offset='.568' stop-color='%2300e312'/%3E%3Cstop offset='.623' stop-color='%233cf604'/%3E%3Cstop offset='.712' stop-color='%2392f600'/%3E%3Cstop offset='.774' stop-color='%232cf600'/%3E%3Cstop offset='.832' stop-color='%2301a200'/%3E%3Cstop offset='.887' stop-color='%23005e03'/%3E%3Cstop offset='.979' stop-color='%23001a08' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='0' stop-color='%23003f8c'/%3E%3Cstop offset='.065' stop-color='%230165c8'/%3E%3Cstop offset='.12' stop-color='%230096f1'/%3E%3Cstop offset='.175' stop-color='%2300b0fe'/%3E%3Cstop offset='.24' stop-color='%2320ecff'/%3E%3Cstop offset='.336' stop-color='%23f4ffff'/%3E%3Cstop offset='.438' stop-color='%2340feff'/%3E%3Cstop offset='.503' stop-color='%2305fed0'/%3E%3Cstop offset='.61' stop-color='%23d8ffb0'/%3E%3Cstop offset='.685' stop-color='%23f8ffb0'/%3E%3Cstop offset='.76' stop-color='%23eaff40'/%3E%3Cstop offset='.815' stop-color='%239cff10'/%3E%3Cstop offset='.863' stop-color='%234cf008'/%3E%3Cstop offset='.911' stop-color='%231e9808' stop-opacity='.8'/%3E%3Cstop offset='.973' stop-color='%230a4008' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='.103' stop-color='%230058c0' stop-opacity='0'/%3E%3Cstop offset='.212' stop-color='%230070e0' stop-opacity='.45'/%3E%3Cstop offset='.329' stop-color='%230090ff'/%3E%3Cstop offset='.428' stop-color='%230098e8' stop-opacity='.95'/%3E%3Cstop offset='.531' stop-color='%2300b070' stop-opacity='.85'/%3E%3Cstop offset='.685' stop-color='%2318c80c'/%3E%3Cstop offset='.822' stop-color='%230aa008' stop-opacity='.5'/%3E%3Cstop offset='.925' stop-color='%23067008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-80' y='-80' width='452' height='322'%3E%3CfeGaussianBlur stdDeviation='17'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-60' y='-60' width='412' height='282'%3E%3CfeGaussianBlur stdDeviation='6'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-60' y='-60' width='412' height='282'%3E%3CfeGaussianBlur stdDeviation='2'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' y='7' filter='url%28%23l%29' stroke-width='10'/%3E%3Cuse href='%23r' filter='url%28%23m%29' stroke-width='2'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke='url%28%23e%29'%3E%3Cuse href='%23r' filter='url%28%23n%29' stroke-width='4.6' opacity='.7'/%3E%3Cuse href='%23r' stroke-width='2.2'/%3E%3C/g%3E%3C/svg%3E");
   --streak-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 104' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%23003f80'/%3E%3Cstop offset='.051' stop-color='%23015ba8'/%3E%3Cstop offset='.082' stop-color='%230078d2'/%3E%3Cstop offset='.118' stop-color='%23008cee'/%3E%3Cstop offset='.159' stop-color='%230092f8'/%3E%3Cstop offset='.205' stop-color='%230082ee'/%3E%3Cstop offset='.328' stop-color='%23013d70'/%3E%3Cstop offset='.426' stop-color='%230c1a24'/%3E%3Cstop offset='.615' stop-color='%2312281f'/%3E%3Cstop offset='.695' stop-color='%232a7802'/%3E%3Cstop offset='.769' stop-color='%2362ca00'/%3E%3Cstop offset='.81' stop-color='%2390ee02'/%3E%3Cstop offset='.879' stop-color='%237cde01'/%3E%3Cstop offset='.933' stop-color='%23449f01'/%3E%3Cstop offset='1' stop-color='%231d5601'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%23002a55'/%3E%3Cstop offset='.051' stop-color='%230168bc'/%3E%3Cstop offset='.072' stop-color='%2301a0e6'/%3E%3Cstop offset='.118' stop-color='%230cecfc'/%3E%3Cstop offset='.144' stop-color='%2348f2ff'/%3E%3Cstop offset='.169' stop-color='%230ceaff'/%3E%3Cstop offset='.231' stop-color='%2300a2f6'/%3E%3Cstop offset='.256' stop-color='%230076d0'/%3E%3Cstop offset='.333' stop-color='%2302406e'/%3E%3Cstop offset='.426' stop-color='%23303f4c'/%3E%3Cstop offset='.513' stop-color='%2328343d'/%3E%3Cstop offset='.574' stop-color='%23384e5b'/%3E%3Cstop offset='.61' stop-color='%232a4848'/%3E%3Cstop offset='.633' stop-color='%231e4d18'/%3E%3Cstop offset='.672' stop-color='%23256410'/%3E%3Cstop offset='.708' stop-color='%23469e02'/%3E%3Cstop offset='.759' stop-color='%23a2f406'/%3E%3Cstop offset='.81' stop-color='%23f4fe90'/%3E%3Cstop offset='.836' stop-color='%23ffffff'/%3E%3Cstop offset='.908' stop-color='%23ffffff'/%3E%3Cstop offset='.954' stop-color='%23dcfb24'/%3E%3Cstop offset='.974' stop-color='%23a2f001'/%3E%3Cstop offset='1' stop-color='%2374d404'/%3E%3C/linearGradient%3E%3ClinearGradient id='f' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%230074d0'/%3E%3Cstop offset='.067' stop-color='%2310e4ff'/%3E%3Cstop offset='.092' stop-color='%23a0faff'/%3E%3Cstop offset='.128' stop-color='%23d0fdff'/%3E%3Cstop offset='.154' stop-color='%235cf9ff'/%3E%3Cstop offset='.195' stop-color='%230cf4ff'/%3E%3Cstop offset='.226' stop-color='%2300ccff'/%3E%3Cstop offset='.297' stop-color='%230180cc'/%3E%3Cstop offset='.426' stop-color='%23141f27'/%3E%3Cstop offset='.615' stop-color='%2314301e'/%3E%3Cstop offset='.687' stop-color='%234aa404'/%3E%3Cstop offset='.785' stop-color='%2390e808'/%3E%3Cstop offset='.836' stop-color='%2392f004'/%3E%3Cstop offset='.933' stop-color='%23409e02'/%3E%3Cstop offset='1' stop-color='%231a5000'/%3E%3C/linearGradient%3E%3ClinearGradient id='i' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='0' stop-color='%230084e0' stop-opacity='.1'/%3E%3Cstop offset='.051' stop-color='%230084e0' stop-opacity='.32'/%3E%3Cstop offset='.103' stop-color='%230088ea' stop-opacity='.95'/%3E%3Cstop offset='.159' stop-color='%230080e0' stop-opacity='.85'/%3E%3Cstop offset='.215' stop-color='%230078d8' stop-opacity='.5'/%3E%3Cstop offset='.282' stop-color='%230068c0' stop-opacity='.22'/%3E%3Cstop offset='.385' stop-color='%230058a0' stop-opacity='0'/%3E%3Cstop offset='.641' stop-color='%23208000' stop-opacity='0'/%3E%3Cstop offset='.733' stop-color='%233cc006' stop-opacity='.22'/%3E%3Cstop offset='.821' stop-color='%2348d00a' stop-opacity='.5'/%3E%3Cstop offset='.872' stop-color='%2348d00a' stop-opacity='.55'/%3E%3Cstop offset='.933' stop-color='%2334a808' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%23248006' stop-opacity='.3'/%3E%3C/linearGradient%3E%3ClinearGradient id='j' gradientUnits='userSpaceOnUse' x2='390'%3E%3Cstop offset='.692' stop-color='%233cc006' stop-opacity='0'/%3E%3Cstop offset='.815' stop-color='%2366e810' stop-opacity='.95'/%3E%3Cstop offset='.882' stop-color='%235ce00c'/%3E%3Cstop offset='.928' stop-color='%2340b808' stop-opacity='.8'/%3E%3Cstop offset='.964' stop-color='%233cb008' stop-opacity='.35'/%3E%3Cstop offset='1' stop-color='%2338a808' stop-opacity='.12'/%3E%3C/linearGradient%3E%3Cfilter id='k' filterUnits='userSpaceOnUse' x='-20' y='-20' width='430' height='144'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-20' y='-20' width='430' height='144'%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-60' y='-60' width='510' height='224'%3E%3CfeGaussianBlur stdDeviation='12'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-10' y='-10' width='410' height='124'%3E%3CfeGaussianBlur stdDeviation='1.7'/%3E%3C/filter%3E%3Cpath id='r' d='M-6 20.2C7.3 19.9 20.7 21.3 34 23.3 52.7 26 71.3 31.1 90 36.5 110 42.4 130 47.8 150 51.5 167.7 54.8 185.3 56.1 203 56 222.7 55.9 242.3 55 262 51.2 281.3 47.6 300.7 42.3 320 37 345.3 30.1 370.7 22.8 396 19.2L396 34.6C370.7 34.9 345.3 40.1 320 44.5 300.7 47.8 281.3 51.2 262 53.3 242.3 55.5 222.7 56.6 203 56.7 185.3 56.8 167.7 55.8 150 53.7 130 51.3 110 47.1 90 43.8 71.3 40.7 52.7 36.7 34 35.9 20.7 35.4 7.3 36.9 -6 38.3Z'/%3E%3Cpath id='h' d='M-6 20.2C7.3 19.9 20.7 21.3 34 23.3 52.7 26 71.3 31.1 90 36.5 110 42.4 130 47.8 150 51.5 167.7 54.8 185.3 56.1 203 56 222.7 55.9 242.3 55 262 51.2 281.3 47.6 300.7 42.3 320 37 345.3 30.1 370.7 22.8 396 19.2'/%3E%3Cpath id='b' d='M-6 38.3C7.3 36.9 20.7 35.4 34 35.9 52.7 36.7 71.3 40.7 90 43.8 110 47.1 130 51.3 150 53.7 167.7 55.8 185.3 56.8 203 56.7 222.7 56.6 242.3 55.5 262 53.3 281.3 51.2 300.7 47.8 320 44.5 345.3 40.1 370.7 34.9 396 34.6'/%3E%3CclipPath id='c'%3E%3Cuse href='%23r'/%3E%3C/clipPath%3E%3CclipPath id='d'%3E%3Cpath d='M203 56.7C222.7 56.6 242.3 55.5 262 53.3 281.3 51.2 300.7 47.8 320 44.5 345.3 40.1 370.7 34.9 396 34.6V104H203Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url%28%23d%29'%3E%3Cellipse cx='334' cy='44' rx='36' ry='10' fill='%233ca10f' opacity='.64' filter='url%28%23l%29'/%3E%3C/g%3E%3Cg fill='none' stroke-width='8'%3E%3Cuse href='%23b' stroke='url%28%23i%29' filter='url%28%23k%29' opacity='.78'/%3E%3Cuse href='%23h' stroke='url%28%23j%29' filter='url%28%23m%29' opacity='.44'/%3E%3C/g%3E%3Cg clip-path='url%28%23c%29'%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke-width='4' filter='url%28%23n%29' opacity='.65'%3E%3Cuse href='%23h' stroke='url%28%23e%29'/%3E%3Cuse href='%23b' stroke='url%28%23f%29'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke-width='.9'%3E%3Cuse href='%23b' stroke='url%28%23f%29'/%3E%3Cuse href='%23h' stroke='url%28%23e%29'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -334,7 +346,7 @@ body {
 }
 
 a { color: var(--accent); text-underline-offset: 0.18em; }
-a:hover { text-decoration-thickness: 2px; }
+@media (hover: hover) { a:hover { text-decoration-thickness: 2px; } }
 
 :focus-visible {
   outline: 3px solid var(--focus);
@@ -508,7 +520,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   border-radius: 12px;
   box-shadow: none;
 }
-.menu-button:hover { background: rgba(255, 255, 255, 0.06); border: 0; box-shadow: none; }
+@media (hover: hover) { .menu-button:hover { background: rgba(255, 255, 255, 0.06); border: 0; box-shadow: none; } }
 .menu-icon { --icon: var(--i-menu); display: inline-flex; }
 .menu-icon::before { width: 1.6rem; height: 1.6rem; }
 /* Téléphone (passe d'affichage, D-351) : le ☰ et le logo sur la ligne de la loupe et de la
@@ -603,7 +615,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   border-radius: 12px;
   box-shadow: none;
 }
-.nav-close:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(34, 211, 245, 0.6); box-shadow: none; }
+@media (hover: hover) { .nav-close:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(34, 211, 245, 0.6); box-shadow: none; } }
 .nav-close-icon { --icon: var(--i-x); display: inline-flex; }
 .nav-close-icon::before { width: 1.4rem; height: 1.4rem; }
 
@@ -622,7 +634,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .nav-link::before { width: 1.4rem; height: 1.4rem; background-color: #e8f1f8; }
-.nav-link:hover { background: rgba(120, 180, 230, 0.07); }
+@media (hover: hover) { .nav-link:hover { background: rgba(120, 180, 230, 0.07); } }
 /* Rubrique ouverte : cernée de bleu lumineux (M5). */
 .nav-link[aria-current="page"] {
   color: #ffffff;
@@ -769,7 +781,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   border-radius: 10px;
 }
 .account-link::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
-.account-link:hover { background: rgba(120, 180, 230, 0.08); }
+@media (hover: hover) { .account-link:hover { background: rgba(120, 180, 230, 0.08); } }
 .logout { --icon: var(--i-logout); }
 .logout::before { width: 1.1rem; height: 1.1rem; }
 
@@ -804,9 +816,9 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 /* iPhone (pieges-ios.md 3, 5 et 8) : en paysage, l'encoche et les bords arrondis ne cachent ni
    l'en-tête, ni le contenu, ni les onglets, ni le menu (I-F3, zéro ailleurs) ; une page courte ne
    défile plus sous la barre de Safari (I-F5 : 100svh, la hauteur visible barres comprises) ; le
-   toucher teinte en cyan au lieu du rectangle gris (I-F4). Les survols des écrans du technicien et
-   des notifications n'existent qu'avec un vrai pointeur (« hover: hover ») : l'iPhone les gardait
-   après un toucher (I-F4, pieges-ios.md 7) ; aux autres familles de faire de même chez elles. */
+   toucher teinte en cyan au lieu du rectangle gris (I-F4). Un survol n'existe qu'avec un vrai
+   pointeur, « @media (hover: hover) », dans toutes les feuilles : l'iPhone le gardait après un
+   toucher (I-F4, pieges-ios.md 7, D-607 ; tests/core/test_styles.py le vérifie). */
 html { -webkit-tap-highlight-color: rgba(34, 211, 245, 0.16); }
 body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .tabbar { padding-left: calc(0.6rem + env(safe-area-inset-left)); padding-right: calc(0.6rem + env(safe-area-inset-right)); }
@@ -1005,45 +1017,67 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
-  /* Traînée lumineuse de l'en-tête de la page (s1-13, L8). La boîte compte aussi la place du halo : le
-     ruban occupe le tiers du milieu. Elle ne passe derrière aucun texte (D-458) :
-     - tableau de bord : elle part après la date et finit sous le compte ;
-     - titre seul : dessous, à la même place ; elle suit le bas d'un titre de plusieurs lignes ;
+  /* Traînée lumineuse de l'en-tête de la page (s1-13, s1-14, s1-16, L8, D-607). La boîte compte aussi
+     la place du halo : le ruban occupe le tiers du milieu. « --streak-low » : où le bleu devient vert,
+     au point le plus bas ; « --streak-room » : 0 quand la place manque. Elle ne passe derrière aucun
+     texte (D-458) :
+     - tableau de bord et accueils : elle part à la fin de la date, « Jeudi 4 juin 2026 » comme
+       « Dimanche 20 décembre 2026 » (D-604), déjà vive (la boîte commence 5 rem plus tôt, le masque
+       cache ce début), et finit sous le compte ;
+     - titre seul : elle naît dessous, invisible à gauche ; elle suit le bas d'un titre de plusieurs
+       lignes ;
      - ligne de contexte sous le titre : elle part à la fin de cette ligne ; s'il reste moins de
        14 rem, elle s'éteint ;
      - conversation : aucune, son en-tête est une carte qui la couperait. */
   .signed-in .main-col::before,
   .signed-in .content > :is(h1, .page-head):not(:has(+ .page-date), :has(> .head-context))::after,
   .signed-in .content > .doc-page > .page-head:not(:has(> .head-context))::after,
-  .signed-in .head-context::after {
+  .signed-in :is(.head-context, .page-date)::after {
+    --streak-low: 53%;
+    --streak-room: 100%;
     content: "";
     position: absolute;
     z-index: -1;
-    left: 12.25rem;
+    left: 7rem;
     right: 11.1rem;
     height: 5.27rem;
-    background: var(--streak-head) center / 100% 100% no-repeat;
+    background:
+      var(--streak-blue) 0 0 / min(var(--streak-room), var(--streak-low) + 1px) 100% no-repeat,
+      var(--streak-green) 100% 0 / min(var(--streak-room), 100% - var(--streak-low)) 100% no-repeat;
     pointer-events: none;
   }
   .signed-in .main-col::before { top: 0.95rem; }
-  .signed-in .main-col:not(:has(.page-date)):has(> .content > :is(h1, .page-head), > .content > .doc-page > .page-head)::before,
-  .signed-in .main-col:has(.chat-head)::before { content: none; }
+  .signed-in .main-col:has(.page-date, .chat-head, > .content > :is(h1, .page-head), > .content > .doc-page > .page-head)::before { content: none; }
   .signed-in .content > :is(h1, .page-head):not(:has(+ .page-date), :has(> .head-context))::after,
-  .signed-in .content > .doc-page > .page-head:not(:has(> .head-context))::after { align-self: flex-end; margin-bottom: calc(-1 * var(--streak-drop, 2.87rem)); }
-  .signed-in .head-context::after {
+  .signed-in .content > .doc-page > .page-head:not(:has(> .head-context))::after { align-self: flex-end; margin-bottom: calc(-1 * var(--streak-drop, 2.57rem)); }
+  .signed-in :is(.head-context, .page-date)::after {
+    --streak-room: clamp(0px, (100% - 14rem) * 999, 100%);
     position: relative;
     left: auto;
     right: auto;
     flex: 1 1 0;
     min-width: 0;
     margin: -2.635rem -6.1rem -2.635rem 0.25rem;
-    background-size: clamp(0px, (100% - 14rem) * 999, 100%) 100%;
+  }
+  /* La ligne de la date passe sous la barre du haut, qui flotte jusqu'à 3 px plus bas qu'elle : sans
+     cette marge, elle se rangeait à sa gauche et la traînée s'arrêtait avant la recherche. */
+  .signed-in .page-date { display: flex; align-items: center; }
+  .signed-in .page-date::after {
+    margin-inline: -5.35rem 10.6rem;
+    -webkit-mask: linear-gradient(90deg, transparent 5.1rem, #000 6.4rem);
+    mask: linear-gradient(90deg, transparent 5.1rem, #000 6.4rem);
+  }
+  .signed-in .main-col:has(.page-date) > .topbar { margin-bottom: -0.5rem; }
+  /* Écran étroit (s1-16, 1024 px) : le vert est plus court que le bleu. */
+  @media (max-width: 79.99rem) {
+    .signed-in .content > :is(h1, .page-head):not(:has(+ .page-date), :has(> .head-context))::after,
+    .signed-in .content > .doc-page > .page-head:not(:has(> .head-context))::after { --streak-low: 64%; left: 9rem; right: 9rem; }
   }
   /* La place de la traînée sous un titre de plusieurs lignes ; un titre d'une ligne garde sa hauteur. */
   .signed-in .content > h1:not(:has(+ .page-date)),
   .signed-in .content > .page-head:not(:has(> .head-context)) > h1,
   .signed-in .content > .doc-page > .page-head:not(:has(> .head-context)) > h1 { padding-block: 0.5rem; }
-  .signed-in .content > h1 { --streak-drop: 3.37rem; } /* son propre espace en plus */
+  .signed-in .content > h1 { --streak-drop: 3.07rem; } /* son propre espace en plus */
   h1[class*="i-"]::before { margin-block: -0.5rem; }
   /* La barre du haut flotte à droite, sur la ligne du titre : le titre prend la place qui
      reste, quelle que soit la largeur de la barre (rôle, écran). Les messages ne passent pas
@@ -1089,7 +1123,7 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     border-radius: 9px;
   }
   .bell::before { width: 1.35rem; height: 1.35rem; }
-  .bell:hover, .account-chip:hover { border-color: rgba(34, 211, 245, 0.6); }
+  @media (hover: hover) { .bell:hover, .account-chip:hover { border-color: rgba(34, 211, 245, 0.6); } }
   .account-chip {
     gap: 0.55rem;
     min-height: 38px;
@@ -1116,6 +1150,12 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   .tabbar { display: none; }
   .content { padding: 1.5rem 1.75rem 3rem; }
   .signed-in .content { max-width: none; padding: 0.1rem 0.5rem 2rem; }
+}
+/* Très grand écran (D-F1 du bureau, D-607) : au-delà de 1920 px, l'en-tête et le contenu gardent
+   ensemble la largeur qu'ils ont à 1920 px, contre le menu : l'état d'une rangée reste près du nom.
+   Le planning et la carte prennent toute la place (décision 14). */
+@media (min-width: 120.01rem) {
+  .signed-in .main-col:not(:has(> .content > :is(.planning-bar, [class="week-head"], .day-map))) { max-width: 106rem; }
 }
 /* Grand écran : la recherche s'élargit jusqu'à la largeur de la maquette (344 px à 1280 px). */
 @media (min-width: 72rem) {
@@ -1311,7 +1351,7 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 .back::before { width: 1.4rem; height: 1.4rem; }
-.back:hover { border-color: rgba(34, 211, 245, 0.6); }
+@media (hover: hover) { .back:hover { border-color: rgba(34, 211, 245, 0.6); } }
 @media (min-width: 64rem) {
   .page-head { min-height: 3.25rem; margin: 0 0 1.5rem; }
 }
@@ -1428,7 +1468,16 @@ div.errors ul:empty { display: none; }
 }
 .notice p { margin: 0.25rem 0; }
 
+/* Une phrase d'aide et le bloc qu'elle annonce (formulaire, liste, champs) : le même espace partout, du
+   téléphone au grand écran (A-F5, B-F9, D-607) ; deux phrases qui se suivent restent ensemble. « :where » :
+   une rubrique règle encore le sien. */
 .hint { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0; }
+p.hint:where(:has(+ :not(p, .hint-more, .button))) { margin-bottom: 0.9rem; }
+/* Au bureau, 70 à 80 caractères par ligne au plus (D-F1, D-607), sans laisser un mot seul sur la
+   dernière ; au téléphone et sur une tablette tenue droite, toute la largeur (R-130). */
+@media (min-width: 64rem) {
+  p.hint:not(.ts-refusal), .field .helptext { max-width: 28rem; text-wrap: pretty; }
+}
 .inactive { color: var(--muted); }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -1514,10 +1563,6 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: var(--form
 /* Le libellé remplit la rangée de 44 px : tout le texte coche, au doigt (FR-025, D-208). */
 .field .check-line > label { align-self: stretch; display: flex; align-items: center; min-width: 0; margin: 0; }
 .field .check-line ~ :is(.helptext, .errorlist) { margin-top: 0; padding-left: 2.2rem; }
-@media (max-width: 47.99rem) {
-  /* Le paragraphe d'introduction d'une page s'écarte du premier libellé (« Type », D-353). */
-  main > p.hint { margin-bottom: 0.9rem; }
-}
 
 input[type="text"], input[type="password"], input[type="email"], input[type="tel"],
 input[type="search"], input[type="date"], input[type="time"], input[type="month"],
@@ -1660,7 +1705,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   transition: box-shadow 120ms ease;
 }
 /* Au survol, plus de halo ; chaque autre sorte de bouton redit le sien, à sa couleur. */
-.button:hover, button:hover { box-shadow: 0 0 20px rgba(0, 150, 255, 0.85), var(--primary-inner); }
+@media (hover: hover) { .button:hover, button:hover { box-shadow: 0 0 20px rgba(0, 150, 255, 0.85), var(--primary-inner); } }
 .button::before, button::before { width: 1.2rem; height: 1.2rem; }
 /* Écran tactile, quelle que soit sa largeur (décision 17 du plan du bureau ; FR-025, D-208) : 44 px
    pour chaque commande. Une tablette couchée prend la mise en page du bureau, mais se touche du
@@ -1699,7 +1744,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border: 1px solid transparent;
   box-shadow: none;
 }
-.button.secondary:hover, button.secondary:hover { border-color: rgba(34, 211, 245, 0.6); box-shadow: 0 0 12px rgba(34, 211, 245, 0.2); }
+@media (hover: hover) { .button.secondary:hover, button.secondary:hover { border-color: rgba(34, 211, 245, 0.6); box-shadow: 0 0 12px rgba(34, 211, 245, 0.2); } }
 /* Ajouter, dans une carte (s1-14, « + Nouvelle demande ») : bleu nuit, bord cyan, « plus » cyan. */
 .button.secondary.i-plus, button.secondary.i-plus {
   background:
@@ -1710,7 +1755,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   box-shadow: 0 0 9px rgba(0, 110, 180, 0.6), inset 0 0 0.6rem rgba(0, 90, 180, 0.8);
 }
 .button.secondary.i-plus::before, button.secondary.i-plus::before { background-color: var(--cyan); }
-.button.secondary.i-plus:hover, button.secondary.i-plus:hover { border-color: transparent; box-shadow: 0 0 16px rgba(0, 140, 220, 0.8), inset 0 0 0.6rem rgba(0, 90, 180, 0.8); }
+@media (hover: hover) { .button.secondary.i-plus:hover, button.secondary.i-plus:hover { border-color: transparent; box-shadow: 0 0 16px rgba(0, 140, 220, 0.8), inset 0 0 0.6rem rgba(0, 90, 180, 0.8); } }
 /* Supprimer, refuser (s1-14, croix des demandes en attente) : rouge sombre, bord rouge vif. */
 .button.danger, button.danger, .emp-decide > details.remove > summary {
   color: #ffffff;
@@ -1720,7 +1765,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border: 1px solid transparent;
   box-shadow: none;
 }
-:is(.button.danger, button.danger, .emp-decide > details.remove > summary):hover { box-shadow: 0 0 14px rgba(255, 40, 40, 0.55); }
+@media (hover: hover) { :is(.button.danger, button.danger, .emp-decide > details.remove > summary):hover { box-shadow: 0 0 14px rgba(255, 40, 40, 0.55); } }
 /* Accepter, terminer (s1-14, coche des demandes en attente) : vert sombre, bord vert vif, halo. */
 .ws-done, .emp-accept, button.i-check-circle:not(.cta) {
   color: #ffffff;
@@ -1730,7 +1775,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border: 1px solid transparent;
   box-shadow: 0 0 9px rgba(10, 150, 10, 0.45);
 }
-.ws-done:hover, .emp-accept:hover, button.i-check-circle:not(.cta):hover { box-shadow: 0 0 16px rgba(60, 200, 20, 0.6); }
+@media (hover: hover) { .ws-done:hover, .emp-accept:hover, button.i-check-circle:not(.cta):hover { box-shadow: 0 0 16px rgba(60, 200, 20, 0.6); } }
 /* « Appeler » : pilule vert sombre à contour lumineux, deux éclats sur le bord du bas (s1-08) ; même
    dessin pour les numéros des fiches (« .details »). */
 .button.call, .details a.button[href^="tel:"] {
@@ -1746,7 +1791,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border-radius: 999px;
   box-shadow: 0 0 9px rgba(96, 200, 10, 0.32);
 }
-.button.call:hover, .details a.button[href^="tel:"]:hover { box-shadow: 0 0 16px rgba(96, 200, 10, 0.6); }
+@media (hover: hover) { .button.call:hover, .details a.button[href^="tel:"]:hover { box-shadow: 0 0 16px rgba(96, 200, 10, 0.6); } }
 /* Grosse pilule pleine largeur (« Démarrer l'intervention », s1-08 ; « Terminer l'intervention »,
    s1-09) : bleu vif en haut et en bas, plus sombre derrière le texte, bord cyan presque blanc en
    haut, halo large (D-455). Une seule lumière à toutes les tailles. */
@@ -1762,7 +1807,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border-radius: 999px;
   box-shadow: 0 0 2px 1px rgba(0, 96, 200, 0.55), 0 0 12px rgba(0, 120, 255, 0.55), 0 0 30px rgba(0, 110, 255, 0.34), inset 0 0 12px rgba(0, 132, 255, 0.55);
 }
-.button.cta:hover, button.cta:hover { box-shadow: 0 0 2px 1px rgba(0, 96, 200, 0.55), 0 0 18px rgba(0, 132, 255, 0.8), 0 0 36px rgba(0, 110, 255, 0.45), inset 0 0 12px rgba(0, 132, 255, 0.55); }
+@media (hover: hover) { .button.cta:hover, button.cta:hover { box-shadow: 0 0 2px 1px rgba(0, 96, 200, 0.55), 0 0 18px rgba(0, 132, 255, 0.8), 0 0 36px rgba(0, 110, 255, 0.45), inset 0 0 12px rgba(0, 132, 255, 0.55); } }
 /* Bouton principal de chaque formulaire (D-366) : la pilule des maquettes, avec sa coche
    (enregistrer), son avion (envoyer) ou son plus (ajouter) ; pleine largeur au téléphone, à sa
    largeur naturelle dès la tablette. */
@@ -1796,7 +1841,7 @@ button:disabled { opacity: 0.6; cursor: progress; }
 }
 .file-tile::before { width: 2rem; height: 2rem; background-color: var(--cyan); }
 .file-tile > input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.file-tile:hover { border-color: rgba(34, 211, 245, 0.9); }
+@media (hover: hover) { .file-tile:hover { border-color: rgba(34, 211, 245, 0.9); } }
 .file-tile:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .file-tile > .file-tile-label { margin: 0; color: inherit; cursor: pointer; }
 .file-tile-status { color: var(--muted); font-size: 0.9rem; font-weight: 400; overflow-wrap: anywhere; }
@@ -1854,7 +1899,7 @@ thead th {
   text-transform: uppercase;
 }
 tbody tr:last-child > * { border-bottom: 0; }
-tbody tr:hover > * { background: rgba(120, 180, 230, 0.04); }
+@media (hover: hover) { tbody tr:hover > * { background: rgba(120, 180, 230, 0.04); } }
 td a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
 table.totals { max-width: 24rem; margin-top: 0.75rem; }
 table.totals caption { text-align: left; font-weight: 700; padding: 0.25rem 0; }
@@ -1911,10 +1956,10 @@ table.row-table tbody tr { background: var(--list-fill) 50% 0 / calc(100% - 2 * 
 table.row-table tbody td:first-child { background: var(--list-fill), var(--list-corner), var(--list-left) 0 0 / var(--radius) 100% no-repeat border-box, var(--cell-light); border-left: 1px solid var(--list-edge); border-radius: var(--radius) 0 0 var(--radius); }
 table.row-table tbody td:last-child { background: var(--list-fill), var(--list-right) 100% 0 / var(--radius) 100% no-repeat border-box, var(--cell-light); border-right: 1px solid var(--list-edge); border-radius: 0 var(--radius) var(--radius) 0; }
 table.row-table tbody tr:last-child > * { border-bottom: 1px solid var(--list-edge); }
-table.row-table tbody tr:hover > * { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); }
+@media (hover: hover) { table.row-table tbody tr:hover > * { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); } }
 table.row-table td.number { white-space: nowrap; }
 table.row-table td.number a, .row-name a { min-height: 2rem; color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
-table.row-table td.number a:hover, .row-name a:hover { color: var(--cyan); text-decoration: underline; }
+@media (hover: hover) { table.row-table td.number a:hover, .row-name a:hover { color: var(--cyan); text-decoration: underline; } }
 table.row-table tbody td { font-size: 0.9375rem; line-height: 1.35; }
 table.row-table .hint { margin: 0; font-size: 0.85rem; }
 table.row-table .status { white-space: nowrap; }
@@ -2069,10 +2114,10 @@ a.row-go {
   width: 2.25rem;
   min-height: 2.25rem;
   margin-top: -1.125rem;
-  background: var(--chevron) center / 1.7rem no-repeat;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
   border-radius: 8px;
 }
-a.row-go:hover { background-color: rgba(34, 211, 245, 0.12); }
+@media (hover: hover) { a.row-go:hover { background-color: rgba(34, 211, 245, 0.12); } }
 table.row-table .button { min-height: 2.5rem; white-space: nowrap; }
 /* Résultats en rangées (répertoire, M5) : toute la ligne est le lien, chevron à droite. */
 .row-list { display: grid; gap: 0.55rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
@@ -2097,9 +2142,9 @@ a.row-card::after {
   width: 2rem;
   height: 2rem;
   margin-top: -1rem;
-  background: var(--chevron) center / 1.7rem no-repeat;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
-a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
+@media (hover: hover) { a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); } }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
 /* Fiche d'un client : une adresse e-mail longue passe à la ligne (lot L5, C-G7). */
 .dir-email { overflow-wrap: anywhere; }
@@ -2175,6 +2220,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   /* Une ligne à elle, jusqu'au bord droit des cartes (I-10 : elle s'arrêtait à 24 rem, avant le
      bord, sur Documents et Chantiers). */
   .list-search--bar { flex: 1 1 100%; }
+  /* L'action (« Ajouter un employé », « Nouveau chantier ») aussi (A-F3, D-607) ; deux actions se
+     partagent la ligne (« Nouvel article », « J'ai pris »). */
+  .list-bar > .button { flex: 1 1 40%; margin-left: 0; }
 }
 /* Au bureau (s1-16, D-459) : champ presque noir, au bord clair en haut et bleu-vert en bas ; loupe et
    « plus » à la taille de la maquette. */
@@ -2224,9 +2272,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   width: 2rem;
   height: 2rem;
   margin-top: -1rem;
-  background: var(--chevron) center / 1.7rem no-repeat;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
-.person:hover { border-color: rgba(34, 211, 245, 0.5); }
+@media (hover: hover) { .person:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .person-avatar {
   display: inline-flex;
   align-items: center;
@@ -2245,6 +2293,18 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .person-role { overflow: hidden; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .person .status { justify-self: start; min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
 .person .status::before { width: 0.68rem; height: 0.68rem; }
+/* Sans photo (B-F15, D-608) : le rond du planning, à la couleur de la personne, partout où elle est
+   nommée (employés, heures, urgences, sous-traitants, discussions) ; gris pour qui n'a pas de
+   couleur au planning, éteint pour un compte désactivé. */
+:is(.person-avatar, .emp-portrait, .chat-who).person-ring {
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow: 0 1px 2px #000000;
+  background: var(--person-disc), linear-gradient(var(--chip, #8fa3b3), var(--chip, #8fa3b3)) border-box;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+:is(.person--off, .chat-member--off) .person-ring { --chip: #566775; }
 .person--off .person-title, .person--off .person-avatar { color: var(--muted); }
 /* Au bureau, le nom et la fonction aux tailles de s1-16, pour toutes les listes en rangées
    (« html » : ces règles passent avant celles des rubriques, plus bas dans la feuille). */
@@ -2272,8 +2332,35 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   border-radius: var(--radius);
   box-shadow: var(--card-shadow), var(--tile-glow);
 }
+/* Au bureau, à la souris (D-F4, D-608) : quand l'équipe dépasse l'écran, la liste défile dans son cadre
+   et les quatre tuiles restent sous elle, à l'écran, comme sur s1-16 ; toujours des rangées entières,
+   cinq au moins (huit à 1280 × 720). Au doigt, la page défile comme les autres. La barre se loge dans la
+   marge de la page ; les rangées gardent la largeur des tuiles (« 100cqw », la largeur de leur boîte,
+   qui n'a pas de classe pendant une recherche), avec elle ou sans elle. */
+@media screen and (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+  div:has(> .staff-list + .staff-tiles) { container-type: inline-size; margin-bottom: -0.85rem; }
+  .staff-list:has(+ .staff-tiles) {
+    --row: 3.705rem; /* une rangée et l'espace qui la suit */
+    grid-template-columns: 100cqw;
+    max-height: max(18.3rem, 100vh - 16.5rem);
+    max-height: calc(max(5 * var(--row), round(down, 100vh - 15.3rem, var(--row))) - 0.33rem + 1px);
+    margin-right: -0.5rem;
+    overflow: hidden auto;
+  }
+  .staff-list:has(+ .staff-tiles)::-webkit-scrollbar { width: 0.5rem; }
+  .staff-list:has(+ .staff-tiles)::-webkit-scrollbar-thumb {
+    background: rgba(140, 195, 222, 0.45) padding-box;
+    border: 2px solid transparent;
+    border-radius: 999px;
+  }
+  .staff-list:has(+ .staff-tiles) .person:focus-visible { outline-offset: -3px; }
+  /* Firefox : sa propre barre fine. */
+  @supports not selector(::-webkit-scrollbar) {
+    .staff-list:has(+ .staff-tiles) { scrollbar-color: rgba(140, 195, 222, 0.5) transparent; scrollbar-width: thin; }
+  }
+}
 .staff-tile::before { width: 2.1rem; height: 2.1rem; background-color: var(--cyan); }
-.staff-tile:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); }
+@media (hover: hover) { .staff-tile:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); } }
 @media (max-width: 48rem) {
   .person { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; }
   .person .status { grid-column: 2; }
@@ -2447,7 +2534,7 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
   .emp-email a { display: inline-block; padding-block: 0.65rem; }
 }
 .emp-email a { min-width: 0; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
-.emp-email a:hover { text-decoration: underline; }
+@media (hover: hover) { .emp-email a:hover { text-decoration: underline; } }
 /* « En congé jusqu'au 24.12 » (FR-026, D-421) : la colonne de la pastille prend la place libre à sa
    droite ; son bord gauche ne bouge pas (72 % de la rangée, s1-16). Trop étroite, elle passe à la
    ligne dans la pastille. */
@@ -2495,7 +2582,6 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 .emp-balance:has(+ .emp-right-missing) { margin-bottom: 0; }
 .emp-balance + .emp-right-missing { margin-block: 1rem; }
 .emp-right-missing + * { margin-top: 0; }
-.emp-panels form > .hint:has(+ .field-row) { margin-bottom: 0.75rem; }
 /* Ce qui manque sur la fiche (E-G4) : en clair, souligné quand la Direction peut le compléter. */
 .emp-phone a.emp-missing, .emp-facts a.emp-missing { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.2em; }
 span.emp-missing { color: var(--muted); }
@@ -2558,7 +2644,7 @@ div:is(.chat-pick, .pick-list) label { overflow-wrap: anywhere; }
 .emp-open .row-label > .hint { display: block; margin: 0.15rem 0 0; text-align: left; }
 .emp-open-card > .emp-open { margin-bottom: 0; }
 .emp-open-group > :last-child { margin-bottom: 0; }
-.emp-open-group > .hint { margin: 0 0 0.6rem; }
+.emp-open-group > .hint { margin-top: 0; }
 /* Modifier la fiche (E-G10, B-F15) : chaque couleur avec le repère de la personne au planning. */
 div.choice-row.emp-colors { grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr)); }
 div.choice-row.emp-colors label { justify-content: flex-start; }
@@ -2580,7 +2666,7 @@ div.choice-row.emp-colors label { justify-content: flex-start; }
 .emp-line-text > .emp-line-note { flex: 0 1 auto; }
 .emp-line-name { justify-self: start; font-weight: 700; }
 a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem; color: var(--text); text-decoration: none; }
-a.emp-line-name:hover { color: var(--cyan); }
+@media (hover: hover) { a.emp-line-name:hover { color: var(--cyan); } }
 .emp-line-when { display: contents; }
 :is(.emp-line-moment, .emp-line-note), .emp-line--past .emp-line-text { color: var(--muted); }
 .emp-line-act { justify-self: end; }
@@ -2644,14 +2730,11 @@ a.emp-line-name:hover { color: var(--cyan); }
   .emp-holidays label { min-height: 44px; }
   .hint-more > summary { padding-block: 0.7rem; }
 }
-/* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte. */
-.page-title.i-gear ~ p.hint:not(:has(+ .hint-more)) { margin-bottom: 0.9rem; }
 .fin-cost-changes, .phrase-card { max-width: var(--form-width); }
 /* Profil, notifications et double authentification : la largeur de lecture des formulaires, la même
    pour toutes leurs cartes (TAB-F6, R-76). */
 .profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .ntf-alone, .ntf-activate, .ntf-activate + section { max-width: var(--form-width); }
 /* Horaires de l'entreprise (E-F5, D-428) : à droite de chaque jour, ce qu'il suit. */
-.other-days > .hint { margin-bottom: 0.75rem; }
 .other-days summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; list-style: none; }
 .other-days summary::-webkit-details-marker { display: none; }
 .other-days summary::before { width: 0.8rem; height: 0.8rem; }
@@ -2675,7 +2758,7 @@ a.emp-line-name:hover { color: var(--cyan); }
 .phrase-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 .is-inactive .phrase-text { color: var(--muted); }
 .phrase-edit { color: var(--cyan); font-size: 0.9375rem; font-weight: 600; }
-.phrase-open:hover .phrase-edit { text-decoration: underline; }
+@media (hover: hover) { .phrase-open:hover .phrase-edit { text-decoration: underline; } }
 .phrase-moves { display: grid; grid-template-columns: 44px 44px; gap: 0.4rem; }
 .phrase-moves form { margin: 0; }
 .phrase-down { grid-column: 2; }
@@ -2698,7 +2781,7 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
    nombres alignés à droite. Les rôles ARIA du gabarit gardent le tableau aux lecteurs d'écran. */
 .emp-balances-card, .emp-rights-card { container-type: inline-size; }
 :is(.emp-balances, .emp-rights) :is(th, td) { min-width: 0; padding: 0; color: inherit; font-size: inherit; font-weight: inherit; letter-spacing: normal; line-height: 1.35; text-align: left; text-transform: none; vertical-align: middle; background: none; border: 0; }
-:is(.emp-balances, .emp-rights) tbody tr:hover > * { background: none; }
+@media (hover: hover) { :is(.emp-balances, .emp-rights) tbody tr:hover > * { background: none; } }
 :is(.emp-balances, .emp-rights), :is(.emp-balances, .emp-rights) > tbody { display: block; margin: 0; }
 :is(.emp-balances, .emp-rights) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :is(.emp-balances, .emp-rights) > tbody > tr { position: relative; display: grid; gap: 0.15rem 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--edge); }
@@ -2712,13 +2795,14 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 .emp-balances .emp-left { color: var(--cyan); font-weight: 700; }
 /* La rangée entière ouvre les congés de la personne ; le lien garde son seul arrêt au clavier. */
 .emp-balances .emp-who a { min-height: 0; color: var(--text); font-weight: 700; text-decoration: none; }
-.emp-balances .emp-who a::after { content: ""; position: absolute; inset: 0; background: var(--chevron) right 0.45rem / 1.5rem no-repeat; border-radius: 8px; }
-.emp-balances > tbody > tr:hover { background: rgba(34, 211, 245, 0.06); }
-.emp-balances > tbody > tr:hover .emp-who a { color: var(--cyan); }
+.emp-balances .emp-who a::after { content: ""; position: absolute; inset: 0; background: var(--chevron) right 0.45rem / var(--chevron-size) no-repeat; border-radius: 8px; }
+@media (hover: hover) {
+  .emp-balances > tbody > tr:hover { background: rgba(34, 211, 245, 0.06); }
+  .emp-balances > tbody > tr:hover .emp-who a { color: var(--cyan); }
+}
 .emp-balances .emp-who a:focus-visible { outline: none; }
 .emp-balances .emp-who a:focus-visible::after { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .emp-rights > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.35rem; padding: 0.7rem 0; }
-.emp-rights-card > .hint { margin-bottom: 0.6rem; }
 .emp-rights .emp-who { grid-column: 1; }
 .emp-rights .emp-num { grid-column: 2; text-align: right; }
 .emp-rights > tbody .emp-num { color: var(--muted); font-size: 0.9rem; }
@@ -2766,7 +2850,7 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
   }
   table.row-table tbody td, table.row-table tbody td:first-child, table.row-table tbody td:last-child,
   table.row-table tbody tr:last-child > * { padding: 0.15rem 0.9rem; background: none; border: 0; border-radius: 0; }
-  table.row-table tbody tr:hover > * { background: none; }
+  @media (hover: hover) { table.row-table tbody tr:hover > * { background: none; } }
   table.row-table td.row-end { position: static; padding-right: 3rem; }
   /* La flèche est au milieu de la carte : toutes ses lignes lui laissent la place, pas seulement la
      dernière (R-2). */
@@ -2983,7 +3067,7 @@ div.choice-row label {
   border-radius: 10px;
   cursor: pointer;
 }
-div.choice-row label:hover { border-color: rgba(34, 211, 245, 0.45); }
+@media (hover: hover) { div.choice-row label:hover { border-color: rgba(34, 211, 245, 0.45); } }
 div.choice-row label:has(input:checked) { color: #fff; background: rgba(10, 70, 130, 0.55); border-color: var(--active-edge); }
 div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 
@@ -3064,7 +3148,6 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 .picker:not(:has(input[name="location_kind"][value="partie_commune"]:checked)) .for-common { display: none; }
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
-fieldset.appointment > p.hint { margin-bottom: 0.9rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }
 /* Le premier et le dernier élément d'une carte n'ajoutent pas leur marge (D-405) : l'espace du bas
    égale celui du haut, que la carte finisse par un champ, une rangée de champs, des cases, un texte
@@ -3110,8 +3193,13 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .list-head p, .list-head .actions { margin: 0; }
 /* Pages d'erreur : une carte avec son icône ronde (D-133). */
 .notice-card { display: flex; align-items: flex-start; gap: 0.25rem; max-width: 42rem; }
-.notice-card .row-icon { width: 3rem; height: 3rem; }
-.notice-card .row-icon::before { width: 1.45rem; height: 1.45rem; }
+:is(.notice-card, .empty-state) .row-icon { width: 3rem; height: 3rem; }
+:is(.notice-card, .empty-state) .row-icon::before { width: 1.45rem; height: 1.45rem; }
+/* Liste vide (B-F13, C-F14, D-606) : la même carte dans toutes les rubriques, sobre : l'icône de la
+   rubrique dans son rond, une phrase, puis l'action suivante quand il y en a une ; le tout au milieu. */
+.card.empty-state { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 1.75rem 1.25rem; text-align: center; }
+.empty-state > .row-icon { margin: 0; }
+.empty-state > p { max-width: 34rem; margin: 0; }
 .notice-card p { margin: 0.35rem 0 0.75rem; }
 .notice-card p:last-child { margin-bottom: 0.15rem; }
 /* Formulaires simples du bureau (comptes, mot de passe, réglages) : en carte, comme la
@@ -3151,7 +3239,7 @@ button.suggestion {
   font-weight: 400;
   box-shadow: none;
 }
-button.suggestion:hover { background: var(--accent-soft); box-shadow: none; }
+@media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
 
 /* Détails : étiquettes en bleu clair au-dessus des valeurs (M1). */
 dl.details { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: 0.75rem 1.25rem; }
@@ -3248,7 +3336,21 @@ dl.details dd { margin: 0; }
   border: 1px solid var(--edge-strong);
   border-radius: 12px;
 }
-.pagination a:hover, .week-nav a:hover, .tabs a:hover { border-color: rgba(34, 211, 245, 0.6); }
+@media (hover: hover) { .pagination a:hover, .week-nav a:hover, .tabs a:hover { border-color: rgba(34, 211, 245, 0.6); } }
+/* Changement de page au-dessus d'une liste (décision 9, A-G23, D-606) : celui qui a son double plus
+   bas, plus petit que lui. Au téléphone, les deux tiennent sur une rangée, d'un bord à l'autre, le
+   compteur au milieu ; il passe au-dessus des boutons quand la place manque (320 px, dans une carte). */
+.pagination:has(~ .pagination) { gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; font-size: 0.9375rem; }
+.pagination:has(~ .pagination) a { min-height: 2.25rem; padding: 0 0.8rem; }
+@media (max-width: 47.99rem) {
+  .pagination, .pagination:has(~ .pagination) { container-type: inline-size; gap: 0.4rem; font-size: 0.9375rem; }
+  .pagination a, .pagination:has(~ .pagination) a { flex: none; padding: 0 0.7rem; white-space: nowrap; }
+  .pagination > span { flex: 1 1 0; min-width: min-content; overflow-wrap: normal; text-align: center; }
+  @container (max-width: 17.5rem) {
+    .pagination > span { order: -1; flex: 1 0 100%; }
+    .pagination > a:last-child { margin-left: auto; }
+  }
+}
 
 /* Historique des demandes d'une fiche, et blocs des fiches du répertoire (lot L5, C-G7) : même marge ;
    seul l'historique porte la classe .history, que les parcours lisent. */
@@ -3360,7 +3462,7 @@ dl.details dd { margin: 0; }
   -webkit-mask: var(--icon) center / var(--tile-icon) no-repeat;
   mask: var(--icon) center / var(--tile-icon) no-repeat;
 }
-.summary a.tile:hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 15px rgba(var(--tile-near), 0.6), inset 0 0 20px rgba(var(--tile-far), 0.9); }
+@media (hover: hover) { .summary a.tile:hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 15px rgba(var(--tile-near), 0.6), inset 0 0 20px rgba(var(--tile-far), 0.9); } }
 .summary .label { grid-area: label; align-self: end; color: #f2f7fb; font-size: 0.9375rem; font-weight: 400; line-height: 1.2; }
 .summary .count { grid-area: count; align-self: start; display: block; font-size: 1.8rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 /* L'ombre noire derrière les textes de la maquette : le mot reste lisible sur la lueur. */
@@ -3494,7 +3596,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
     border: 1px solid rgba(96, 134, 152, 0.55);
     border-radius: 10px;
   }
-  .dash-planning .week-nav a.week-step:hover { background: #13324a; border-color: var(--cyan); }
+  @media (hover: hover) { .dash-planning .week-nav a.week-step:hover { background: #13324a; border-color: var(--cyan); } }
   .dash-planning .week-nav a.week-step::before { width: 0.85rem; height: 0.85rem; }
   .dash-planning .segmented, .dash-planning .today-link {
     background:
@@ -3516,7 +3618,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
     border: 1.6px solid transparent;
     box-shadow: 0 0 8px rgba(0, 128, 226, 0.7), inset 0 0 7px rgba(0, 122, 234, 0.75);
   }
-  .dash-planning :is(.segmented a, .today-link):hover { border-color: rgba(8, 226, 250, 0.7); }
+  @media (hover: hover) { .dash-planning :is(.segmented a, .today-link):hover { border-color: rgba(8, 226, 250, 0.7); } }
 }
 .dash-planning .table-wrap { margin: 0 -0.2rem; }
 /* « Voir tout » des urgentes (D-207) : le chevron seul, à droite du titre ; le mot reste lu. Le
@@ -3551,7 +3653,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 @media (min-width: 64rem) {
   .dash-row { border-width: 1.6px; }
 }
-.dash-row:hover { border-color: rgba(34, 211, 245, 0.55); }
+@media (hover: hover) { .dash-row:hover { border-color: rgba(34, 211, 245, 0.55); } }
 .dash-row::before { width: 1.25rem; height: 1.25rem; background-color: #f4f9fc; }
 .dash-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 /* « position: relative » : le texte caché pour les lecteurs d'écran d'un titre coupé reste dans
@@ -3578,15 +3680,16 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 .dash-row--urgent .dash-row-title { grid-area: title; font-size: 0.8125rem; line-height: 1.3; }
 .dash-row--urgent .dash-row-sub { grid-area: sub; min-width: 0; font-size: 0.78rem; line-height: 1.3; }
 .dash-row--urgent .badge { grid-area: badge; padding: 0 0.4rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
-/* Le chevron près du bord, à 8 px du badge (s1-13) : ils se touchaient. */
+/* Le chevron près du bord, à 8 px du badge (s1-13) : ils se touchaient ; petit comme celui de « Voir
+   tout », dans la carte voisine (D-607). */
 .dash-row--urgent::after {
   content: "";
   position: absolute;
-  right: 0.1rem;
+  right: 0.15rem;
   top: 50%;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin-top: -0.55rem;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.5rem;
   background: var(--chevron) center / contain no-repeat;
 }
 h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color: #ff3b47; }
@@ -3603,7 +3706,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .dash-rows--today { gap: 0; overflow: hidden; background: var(--row-fill), var(--row-light); border: 1.6px solid transparent; border-radius: 10px; }
 .dash-rows--today .dash-row { gap: 0.7rem; min-height: 1.875rem; padding: 0.1rem 0.3rem 0.1rem 0.55rem; font-size: 0.8125rem; background: none; border: 0; border-radius: 0; }
 .dash-rows--today > li + li .dash-row { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
-.dash-rows--today .dash-row:hover { background: rgba(34, 120, 180, 0.18); }
+@media (hover: hover) { .dash-rows--today .dash-row:hover { background: rgba(34, 120, 180, 0.18); } }
 .dash-rows--today .dash-row::before { width: 1.06rem; height: 1.06rem; }
 .dash-rows--today .dash-row-title { font-size: 0.8125rem; font-weight: 400; }
 .dash-row-when { flex: none; color: #ffffff; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
@@ -3652,11 +3755,11 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .rows > li::after {
   content: "";
   position: absolute;
-  right: 0.85rem;
+  right: 0.7rem;
   top: 50%;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: -0.625rem;
+  width: var(--chevron-size);
+  height: var(--chevron-size);
+  margin-top: calc(var(--chevron-size) / -2);
   background: var(--chevron) center / contain no-repeat;
 }
 .rows--links > li { padding: 0; }
@@ -3720,7 +3823,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
   background: radial-gradient(circle, #0f212e 0 14px, rgba(150, 190, 215, 0.55) 14.5px 15.5px, transparent 16px);
 }
 .week-nav a.week-step::before { width: 1.05rem; height: 1.05rem; }
-.week-nav a.week-step:hover { background: radial-gradient(circle, #13324a 0 14px, var(--cyan) 14.5px 15.5px, transparent 16px); }
+@media (hover: hover) { .week-nav a.week-step:hover { background: radial-gradient(circle, #13324a 0 14px, var(--cyan) 14.5px 15.5px, transparent 16px); } }
 .segmented {
   display: inline-flex;
   padding: 3px;
@@ -3748,7 +3851,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
   box-shadow: 0 0 10px rgba(0, 150, 255, 0.5), inset 0 0 8px rgba(0, 140, 255, 0.25);
 }
 .today-link { min-height: 44px; background: rgba(1, 12, 21, 0.7); border-color: var(--edge-strong); border-radius: 12px; }
-.segmented a:hover, .today-link:hover { border-color: rgba(34, 211, 245, 0.6); }
+@media (hover: hover) { .segmented a:hover, .today-link:hover { border-color: rgba(34, 211, 245, 0.6); } }
 /* Téléphone : choix segmentés de 44 px au doigt (D-357), après la règle de base de 38 px. */
 @media (max-width: 47.99rem) {
   .segmented a { min-height: 44px; }
@@ -3769,7 +3872,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
   text-decoration: none;
   border-bottom: 2px solid transparent;
 }
-.filter-links a:hover { color: #e8f1f8; border-bottom-color: var(--edge-strong); }
+@media (hover: hover) { .filter-links a:hover { color: #e8f1f8; border-bottom-color: var(--edge-strong); } }
 .filter-links a[aria-current] { color: var(--cyan); border-bottom-color: var(--cyan); }
 /* Formulaire et ce qui aide à décider (décision 14, D-368) : le solde, le reste à facturer, ce qui est
    déjà noté ou la journée de la personne se lisent au-dessus du formulaire au téléphone, à sa droite
@@ -3826,7 +3929,7 @@ table.planning thead th.today {
 }
 table.planning tbody th[scope="row"] { padding: 0.3rem 0.5rem; font-size: 0.875rem; font-weight: 700; vertical-align: middle; }
 table.planning tbody tr:last-child > * { border-bottom: 0; }
-table.planning tbody tr:hover > * { background: none; }
+@media (hover: hover) { table.planning tbody tr:hover > * { background: none; } }
 .worker { display: inline-flex; align-items: center; gap: 0.55rem; }
 /* Repère rond de l'intervenant, à sa couleur (D-073), comme l'avatar de la maquette. */
 table.planning th[scope="row"] .chip {
@@ -3841,6 +3944,8 @@ table.planning th[scope="row"] .chip {
   font-size: 0.72rem;
   box-shadow: 0 0 0 2px rgba(1, 12, 21, 0.9), 0 0 8px rgba(120, 190, 255, 0.25);
 }
+/* Quatre signes (« SamE », D-547) étaient coupés aux deux bouts du rond (D-608). */
+table.planning th[scope="row"] .chip small { font-size: 0.75em; }
 /* Au bureau (s1-13) : disque noir éclairé par le haut, initiales blanches ; la couleur de la
    personne (D-073) en fait le tour, en fin anneau. La ligne garde ses 36 px. */
 @media (min-width: 64rem) {
@@ -3853,10 +3958,7 @@ table.planning th[scope="row"] .chip {
     font-weight: 600;
     letter-spacing: -0.02em;
     text-shadow: 0 1px 2px #000000;
-    background:
-      radial-gradient(circle at 50% 8%, #3a4853, #1d2932 58%, #111a21) padding-box,
-      linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.2)) border-box,
-      linear-gradient(var(--chip), var(--chip)) border-box;
+    background: var(--person-disc), linear-gradient(var(--chip), var(--chip)) border-box;
     border: 1.6px solid transparent;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 1px 4px rgba(0, 0, 0, 0.8);
   }
@@ -3954,7 +4056,7 @@ table.planning td.lane {
 }
 .bar--urgent .bar-meta { color: #ffe1e3; }
 .bar-urgent { font-weight: 700; }
-.bar:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(var(--bar-near), 0.6); }
+@media (hover: hover) { .bar:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(var(--bar-near), 0.6); } }
 a.bar-link {
   display: flex;
   align-items: center;
@@ -4184,7 +4286,7 @@ table.month .day-link {
   font-weight: 400;
   text-decoration: none;
 }
-table.month .day-link:hover { background: rgba(120, 180, 230, 0.06); }
+@media (hover: hover) { table.month .day-link:hover { background: rgba(120, 180, 230, 0.06); } }
 table.month .day-number { font-size: 0.9rem; font-weight: 700; }
 table.month .chips { display: flex; flex-wrap: wrap; gap: 2px; }
 table.month .chip { padding: 0 0.15rem; font-size: 0.7rem; }
@@ -4606,9 +4708,9 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
   position: absolute;
   right: 0;
   top: 50%;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: -0.625rem;
+  width: var(--chevron-size);
+  height: var(--chevron-size);
+  margin-top: calc(var(--chevron-size) / -2);
   background: var(--chevron) center / contain no-repeat;
 }
 @media (hover: hover) { .route-row:hover { color: var(--cyan); } }
@@ -4760,7 +4862,7 @@ form.htmx-request .sending { display: block; }
   position: relative;
   overflow: hidden;
   padding: 0.35rem 2.4rem 0.4rem calc(0.9rem - 2px);
-  background: var(--chevron) no-repeat right center / 1.5rem, var(--band-card);
+  background: var(--chevron) no-repeat right center / var(--chevron-size), var(--band-card);
   border: 1px solid var(--edge);
   border-left: 6px solid transparent;
   border-radius: var(--radius);
@@ -4796,7 +4898,7 @@ form.htmx-request .sending { display: block; }
   .has-action :is(.job-top, .job-subject, .job-addr) { margin-right: 2.4rem; }
 }
 .job-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; margin-top: 0.15rem; }
-.job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; line-height: 1.3; }
+.job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.75rem; line-height: 1.3; }
 .job-tags .status { gap: 0.35rem; }
 .job-tags .status::before { width: 0.45rem; height: 0.45rem; }
 /* Nature (s1-07) : l'icône claire dans un rond plein, puis le mot dans sa pastille ; le chantier et
@@ -5019,12 +5121,14 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   justify-content: flex-start;
   gap: 0.1rem;
   min-height: 4.3rem;
-  padding: 0.4rem 0.2rem;
+  padding: 0.4rem 0.1rem;
   text-align: center;
 }
 .mini-tile::before { width: 1.4rem; height: 1.4rem; margin: -0.05rem 0 0.1rem; }
 .mini-tile .count { font-size: 1.3rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mini-tile .label { font-size: 0.65rem; font-weight: 500; line-height: 1.15; }
+/* 12 px au moins (décision 10, T-A35, D-607) ; serrés d'un rien, « Heures du jour » et « Pas
+   terminées » restent sur une ligne dès 390 px, comme sur s1-07. */
+.mini-tile .label { font-size: 0.75rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; }
 .mini-tile.i-calendar { --icon: var(--i-calendar-days); }
 .mini-tile.is-on {
   background:
@@ -5056,11 +5160,10 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
    et elle couvrait sa voisine à 320 px ; à cette taille, le nom se coupe dans sa tuile. */
 a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration: none; }
 @media (max-width: 22rem) {
-  .mini-tile { padding-inline: 0.1rem; }
   .mini-tile .label { overflow-wrap: anywhere; hyphens: auto; }
 }
 @media (hover: hover) { a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); } }
-.mini-tile .tile-flag { margin-top: 0.15rem; padding: 0 0.35rem; color: #ffffff; font-size: 0.6rem; font-weight: 700; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
+.mini-tile .tile-flag { margin-top: 0.15rem; padding: 0 0.35rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
 /* Actions de l'accueil : « Nouvelle intervention » (bureau), « Ajouter des photos » (en cours). */
 .home-actions { display: grid; gap: 0.5rem; margin: 0 0 1.1rem; }
 /* « Accès rapide » (comme l'accueil du téléphone de la Direction, s1-17) : quatre tuiles par
@@ -5089,15 +5192,16 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 }
 .quick-link::before { width: 1.7rem; height: 1.7rem; background-color: var(--cyan); }
 /* Plus petits téléphones (lot F9) : « Géolocalisation », en quatrième colonne depuis la tuile du
-   dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, un peu plus petit. */
+   dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, à 12 px comme ailleurs
+   (décision 10, D-607), les lettres un peu plus serrées. */
 @media (max-width: 22rem) {
-  .quick-link { padding-inline: 0.1rem; font-size: 0.7rem; overflow-wrap: anywhere; }
+  .quick-link { padding-inline: 0; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 }
 /* Cinq tuiles (technicien) : une seule rangée au téléphone aussi (R-104, D-409) ; aux plus petits
    écrans, trois puis deux, comme les onglets (D-406). */
 @media (max-width: 39.99rem) {
-  .quick-grid:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
-  .quick-grid:has(> :nth-child(5):last-child) .quick-link { padding-inline: 0.1rem; font-size: clamp(0.6875rem, 2.9vw, 0.75rem); }
+  .quick-grid:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
+  .quick-grid:has(> :nth-child(5):last-child) .quick-link { padding-inline: 0; letter-spacing: -0.02em; }
 }
 @media (max-width: 22.99rem) {
   .quick-grid:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -5401,7 +5505,7 @@ button.signature-clear {
   color: var(--text);
   font-weight: 400;
   text-decoration: none;
-  background: var(--chevron) no-repeat right 0.75rem center / 1.1rem, var(--card);
+  background: var(--chevron) no-repeat right 0.55rem center / var(--chevron-size), var(--card);
   border: 1px solid var(--edge);
   border-left: 4px solid rgba(126, 170, 196, 0.35);
   border-radius: var(--radius-sm);
@@ -5409,7 +5513,7 @@ button.signature-clear {
 }
 @media (hover: hover) { .ntf-link:hover { border-color: rgba(34, 211, 245, 0.55); } }
 .ntf-item--unread .ntf-link { border-left-color: var(--cyan); }
-.ntf-item--urgent .ntf-link, .ntf-item--urgent .ntf-link:hover { border-left-color: #ff4b55; }
+.ntf-item--urgent .ntf-link { border-left-color: #ff4b55; }
 /* L'objet du travail en titre, puis ce qui arrive (type, numéro, jour) et la rue (T-A27) ; le
    point des non lues dans sa propre colonne, à gauche de toutes les lignes, vide une fois lue. */
 .ntf-link { grid-template-columns: 0.55rem minmax(0, 1fr); column-gap: 0.6rem; }
@@ -5462,7 +5566,7 @@ button.signature-clear {
    ligne dès 1280 px de large (sur deux, plus étroit). */
 .dash-row--urgent .urg-badge { padding: 0 0.3rem; font-size: 0.66rem; letter-spacing: 0; }
 .dash-row--urgent:has(.urg-badge) { column-gap: 0.4rem; }
-.job-tags .urg-state { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
+.job-tags .urg-state { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.75rem; }
 .visit-state .urg-state { margin-right: 0.25rem; }
 /* Planning du mois : l'urgence du jour, en bref, sous le numéro du jour. */
 table.month .month-urgent {
@@ -5504,7 +5608,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border: 1px solid #ff6b72;
   box-shadow: 0 0 14px rgba(255, 40, 50, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
-.button.urg-send:hover, button.urg-send:hover { background: linear-gradient(180deg, #ef3a44, #c51822); box-shadow: 0 0 18px rgba(255, 40, 50, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+@media (hover: hover) { .button.urg-send:hover, button.urg-send:hover { background: linear-gradient(180deg, #ef3a44, #c51822); box-shadow: 0 0 18px rgba(255, 40, 50, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3); } }
 
 /* Urgences à traiter, en tête de « Mon planning » et de l'accueil du téléphone (FR-026) : un
    titre comme « Mes interventions du jour », puis une carte courte par urgence (trait rouge,
@@ -5520,13 +5624,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   color: var(--text);
   font-weight: 400;
   text-decoration: none;
-  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--band-card);
+  background: var(--chevron) no-repeat right 0.55rem center / var(--chevron-size), var(--band-card);
   border: 1px solid var(--edge);
   border-left: 6px solid transparent;
   border-radius: var(--radius);
   box-shadow: var(--card-shadow), -2px 0 8px rgba(var(--band-glow), 0.28);
 }
-.urg-waiting-link:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; }
+@media (hover: hover) { .urg-waiting-link:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; } }
 .urg-waiting-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.45rem; font-weight: 700; }
 .urg-waiting-what .badge { padding: 0 0.5rem; font-size: 0.75rem; }
 .urg-waiting-number { white-space: nowrap; }
@@ -5580,7 +5684,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-switch-item input, .urg-person > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
 .urg-switch-item input:checked + label { margin: calc(-0.15rem - 1px); color: #ffffff; background: var(--choice); border: 1px solid transparent; box-shadow: 0 0 10px rgba(0, 130, 230, 0.5); }
-.urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); }
+@media (hover: hover) { .urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); } }
 .urg-switch-item input:focus-visible + label, .urg-person > input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
 .urg-form:has(input[name="mode"][value="team"]:checked) :is(.urg-designated, .urg-for-designated) { display: none; }
 .urg-form:not(:has(input[name="mode"][value="team"]:checked)) .urg-for-team { display: none; }
@@ -5597,7 +5701,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border: 2px solid rgba(150, 190, 215, 0.75);
   border-radius: 999px;
 }
-.urg-person:hover .person--pick { border-color: rgba(34, 211, 245, 0.5); }
+@media (hover: hover) { .urg-person:hover .person--pick { border-color: rgba(34, 211, 245, 0.5); } }
 .urg-person > input:checked + .person--pick {
   background: linear-gradient(180deg, rgba(10, 58, 100, 0.97), rgba(6, 34, 60, 0.97));
   border-color: var(--cyan);
@@ -5964,7 +6068,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border: 0;
   box-shadow: none;
 }
-.ws-inline-form .link-button:hover { color: #9fe0ff; background: none; box-shadow: none; }
+@media (hover: hover) { .ws-inline-form .link-button:hover { color: #9fe0ff; background: none; box-shadow: none; } }
 .ws-add-step { margin: 0 0 0.9rem; }
 
 /* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et
@@ -6012,7 +6116,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
     linear-gradient(180deg, #b7dc45, #4ba00d 18%, #15a81a 42%, #05b80d 62%, #4cb004 84%, #a4cf1e) border-box;
   box-shadow: 0 0 8px rgba(20, 130, 10, 0.35), inset 0 0 6px rgba(10, 120, 20, 0.35);
 }
-.ws-action:hover { border-color: #8cc8ff; }
+@media (hover: hover) { .ws-action:hover { border-color: #8cc8ff; } }
 /* Lot L5 (I-5, vu dans le vrai Safari d'iPhone) : au téléphone, deux tuiles par rangée, pour
    qu'aucun mot ne soit coupé (à quatre par rangée, « do-cument » et « supplémen-taires », lot
    F7) ; une tuile seule sur sa rangée en prend toute la largeur (terrain : trois tuiles). Dès la
@@ -6218,12 +6322,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   padding: 0.5rem 2.4rem 0.5rem 0.55rem;
   color: var(--text);
   text-decoration: none;
-  background: var(--chevron) no-repeat right 0.8rem center / 1rem, var(--card);
+  background: var(--chevron) no-repeat right 0.55rem center / var(--chevron-size), var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
 }
-.ws-row:hover { border-color: rgba(34, 211, 245, 0.55); }
+@media (hover: hover) { .ws-row:hover { border-color: rgba(34, 211, 245, 0.55); } }
 .ws-row .ws-photo { aspect-ratio: 16 / 10; border-radius: 8px; }
 /* Lot L5 (C-G6, TAB-G12, B-G16) : nom et adresse entiers, sur deux lignes au besoin ; dates
    et client (derrière son icône, bureau seulement, FR-001) sur une ligne quand ils tiennent ;
@@ -6305,7 +6409,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 /* Un cadre, un trait de lumière entre les lignes (s1-13, lot L8). */
 .ws-running-rows > li + li { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
-.ws-running-row:hover { background: rgba(8, 226, 250, 0.07); }
+@media (hover: hover) { .ws-running-row:hover { background: rgba(8, 226, 250, 0.07); } }
 .ws-running-row .ws-photo { grid-area: photo; aspect-ratio: 16 / 10; border-radius: 7px; }
 /* Le nom coupé au besoin, jamais « En retard » écrit à sa suite (FR-030). */
 .ws-running-name { grid-area: name; display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
@@ -6320,7 +6424,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-deadline-rows { grid-auto-rows: minmax(max-content, 2rem); gap: 0; background: var(--row-fill), var(--row-light); border: 1.6px solid transparent; border-radius: 10px; }
 .dash-row.ws-deadline { gap: 0.5rem; height: 100%; min-height: 1.7rem; padding: 0 0.35rem 0 0.4rem; background: var(--row-mark) left / 4px 100% no-repeat; border: 0; border-radius: 0; }
 .ws-deadline-rows > li + li { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
-.dash-row.ws-deadline:hover { background-color: rgba(34, 120, 180, 0.18); }
+@media (hover: hover) { .dash-row.ws-deadline:hover { background-color: rgba(34, 120, 180, 0.18); } }
 .ws-deadline .dash-row-title { font-size: 0.8125rem; }
 .ws-deadline-icon { display: inline-flex; flex: none; }
 .ws-deadline-icon::before { width: 1.45rem; height: 1.45rem; background-color: #96ff0a; }
@@ -6355,7 +6459,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border-bottom-width: 2px;
   box-shadow: 0 0 7px rgba(var(--bar-near), 0.7), inset 0 0 4px rgba(60, 200, 0, 0.4);
 }
-.ws-bar.ws-bar--late:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(60, 200, 0, 0.6); }
+@media (hover: hover) { .ws-bar.ws-bar--late:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(60, 200, 0, 0.6); } }
 .chip.ws-chip { border-color: var(--ws-edge); }
 .availability .ws-site { color: #c6ff9a; }
 
@@ -6366,7 +6470,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    dessus (le plan reste sombre sous les lettres claires) ; le chevron se dessine par-dessus. */
 .field-list > li.job.ws-job::before {
   width: 6.9rem;
-  background: var(--chevron) no-repeat right center / 1.5rem, url("art/plan.svg") no-repeat right center / cover;
+  background: var(--chevron) no-repeat right center / var(--chevron-size), url("art/plan.svg") no-repeat right center / cover;
   -webkit-mask: linear-gradient(90deg, transparent, #000 65%);
   mask: linear-gradient(90deg, transparent, #000 65%);
 }
@@ -6383,7 +6487,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-segment--late { background: #ff4b4b; box-shadow: 0 0 6px rgba(255, 60, 60, 0.5); }
 /* L'étape de la carte, pas encore commencée : en contour (T-A9, D-359). */
 .ws-segment--next { background: transparent; box-shadow: inset 0 0 0 2px #7ee23f; }
-.ws-job-steps .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
+.ws-job-steps .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.75rem; }
 
 /* Onglets d'une rubrique : le nombre rouge « À reprogrammer » à côté du mot (D-220). Au téléphone,
    les trois d'« Interventions » tiennent sans défiler, nombres à deux chiffres compris (I-17) : la
@@ -6436,7 +6540,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 /* « bexio » fait onze pages : sur une tablette étroite, des marges un peu plus courtes les gardent
    sur deux rangées ; sinon, « bexio » en prend une troisième pour elle seule. */
-@media (min-width: 48rem) and (max-width: 50rem) {
+@media (min-width: 48rem) and (max-width: 52rem) {
   .section-menu > .tabs a { padding: 0 0.8rem; }
 }
 /* « Chantiers terminés » et « Travaux ajoutés après la facture » au téléphone (retouche du
@@ -6490,8 +6594,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, #mon-planning, #recapitulatif, #resume-jour)::before {
     forced-color-adjust: none;
     background: CanvasText;
+    background-color: CanvasText !important; /* avant la couleur propre à une icône : blanche, elle ne se voyait plus */
   }
-  :root { --streak-head: none; }
+  :root { --streak-blue: none; --streak-green: none; }
   .site-header::after, .side-streak { display: none; }
   .main-col, .status, .urg-state { background: none; }
   /* Fonds où la flèche (une image) accompagne la lumière de la carte : le navigateur les gardait
@@ -6600,9 +6705,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   width: 2rem;
   height: 2rem;
   margin-top: -1rem;
-  background: var(--chevron) center / 1.7rem no-repeat;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
-.chat-row:hover { border-color: rgba(34, 211, 245, 0.5); }
+@media (hover: hover) { .chat-row:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .chat-avatar {
   flex: none;
   display: inline-flex;
@@ -6647,7 +6752,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .chat-muted::before { width: 1rem; height: 1rem; background-color: var(--muted); }
 .chat-archived { margin: 1.25rem 0 0; }
 .chat-archived > summary { min-height: 44px; padding: 0.6rem 0 0.4rem; color: var(--muted); font-weight: 700; cursor: pointer; }
-.chat-archived > .hint { margin: 0 0 0.6rem; }
+.chat-archived > .hint { margin-top: 0; }
 .chat-tag {
   display: inline-flex;
   align-items: center;
@@ -6763,7 +6868,7 @@ div:is(.chat-pick, .pick-list) label {
   border-radius: 10px;
   cursor: pointer;
 }
-div:is(.chat-pick, .pick-list) label:hover { border-color: rgba(34, 211, 245, 0.45); }
+@media (hover: hover) { div:is(.chat-pick, .pick-list) label:hover { border-color: rgba(34, 211, 245, 0.45); } }
 div:is(.chat-pick, .pick-list) label:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); }
 /* Même case que la case seule d'un formulaire (« En dehors des heures de travail », TAB-F13). */
 div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; }
@@ -6799,7 +6904,7 @@ div.photo-pick label.photo-choice {
   border-radius: 12px;
   cursor: pointer;
 }
-div.photo-pick label.photo-choice:hover { border-color: rgba(34, 211, 245, 0.45); }
+@media (hover: hover) { div.photo-pick label.photo-choice:hover { border-color: rgba(34, 211, 245, 0.45); } }
 div.photo-pick label.photo-choice:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); box-shadow: 0 0 0 1px var(--active-edge); }
 div.photo-pick label.photo-choice:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 div.photo-pick input[type="radio"] { position: absolute; top: 0.45rem; left: 0.45rem; width: 1.2rem; height: 1.2rem; margin: 0; }
@@ -6871,7 +6976,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   box-shadow: inset 0 1px 0 var(--sheen);
 }
 .chat-tool::before, button.chat-tool::before { width: 1.35rem; height: 1.35rem; }
-.chat-tool:hover, button.chat-tool:hover { border-color: rgba(34, 211, 245, 0.6); box-shadow: inset 0 1px 0 var(--sheen); }
+@media (hover: hover) { .chat-tool:hover, button.chat-tool:hover { border-color: rgba(34, 211, 245, 0.6); box-shadow: inset 0 1px 0 var(--sheen); } }
 .chat-tool--muted, button.chat-tool--muted { color: var(--muted); }
 .chat-muted-hint { margin: 0 0 0.6rem; font-size: 0.875rem; }
 .chat-notice {
@@ -6898,7 +7003,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   border: 1px solid var(--edge-strong);
   border-radius: 999px;
 }
-.chat-jump a:hover { border-color: rgba(34, 211, 245, 0.6); }
+@media (hover: hover) { .chat-jump a:hover { border-color: rgba(34, 211, 245, 0.6); } }
 .chat-messages { display: flex; flex-direction: column; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
 .chat-day { display: flex; justify-content: center; margin: 0.55rem 0 0.15rem; }
 .chat-day span { padding: 0.15rem 0.8rem; color: #dbe6ee; font-size: 0.8125rem; font-weight: 600; background: rgba(126, 170, 196, 0.14); border: 1px solid var(--edge); border-radius: 999px; }
@@ -6952,7 +7057,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 /* Vignettes de taille fixe : la page ne saute pas quand elles arrivent. */
 .chat-photo { display: block; flex: none; width: 8.5rem; height: 8.5rem; overflow: hidden; background: #061420; border: 1px solid var(--edge-strong); border-radius: 10px; }
 .chat-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.chat-photo:hover { border-color: rgba(34, 211, 245, 0.7); }
+@media (hover: hover) { .chat-photo:hover { border-color: rgba(34, 211, 245, 0.7); } }
 .chat-doc {
   display: inline-flex;
   align-items: center;
@@ -6967,7 +7072,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   border-radius: 10px;
 }
 .chat-doc::before { flex: none; width: 1.2rem; height: 1.2rem; background-color: var(--cyan); }
-.chat-doc:hover { border-color: rgba(34, 211, 245, 0.7); }
+@media (hover: hover) { .chat-doc:hover { border-color: rgba(34, 211, 245, 0.7); } }
 /* Nom entier, sur plusieurs lignes au besoin : un nom coupé ne dit plus quel document c'est. */
 .chat-doc-name { flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .chat-doc-size { flex: none; color: var(--muted); font-size: 0.8rem; }
@@ -6989,7 +7094,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 }
 .chat-actions > summary::-webkit-details-marker { display: none; }
 .chat-actions > summary::before { width: 1.15rem; height: 1.15rem; }
-.chat-actions > summary:hover { background: rgba(255, 255, 255, 0.12); }
+@media (hover: hover) { .chat-actions > summary:hover { background: rgba(255, 255, 255, 0.12); } }
 .chat-actions[open] > summary { float: right; }
 .chat-retract { clear: both; margin: 0.35rem 0 0.15rem; padding: 0.55rem 0.65rem; color: var(--text); background: rgba(2, 14, 24, 0.9); border: 1px solid var(--edge-strong); border-radius: 10px; }
 .chat-retract p { margin: 0 0 0.5rem; font-size: 0.875rem; }
@@ -7042,7 +7147,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   cursor: pointer;
 }
 .chat-attach { color: var(--cyan); background: linear-gradient(180deg, #13212b, #0b151c); border: 1px solid var(--edge-strong); }
-.chat-attach:hover { border-color: rgba(34, 211, 245, 0.6); }
+@media (hover: hover) { .chat-attach:hover { border-color: rgba(34, 211, 245, 0.6); } }
 .chat-attach::before { width: 1.4rem; height: 1.4rem; }
 .chat-send::before, button.chat-send::before { width: 1.35rem; height: 1.35rem; margin-left: -0.1rem; }
 /* Fichiers choisis, préparation des photos et erreurs : au-dessus du champ. */
@@ -7119,7 +7224,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   background: none;
   border: 0;
 }
-:is(.ts-people, .ts-days) tbody tr:hover > * { background: none; }
+@media (hover: hover) { :is(.ts-people, .ts-days) tbody tr:hover > * { background: none; } }
 :is(.ts-people, .ts-days) td a { display: inline; min-height: 0; }
 :is(.ts-people, .ts-days) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :is(.ts-people, .ts-days) thead th { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
@@ -7144,9 +7249,9 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-person .person-avatar { flex: none; }
 .ts-person .person-title { white-space: normal; overflow-wrap: anywhere; }
 .ts-person .person-role { white-space: normal; overflow-wrap: anywhere; }
-.ts-person:hover .person-title { color: var(--cyan); text-decoration: underline; }
+@media (hover: hover) { .ts-person:hover .person-title { color: var(--cyan); text-decoration: underline; } }
 .ts-asks { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 -0.35rem 3.75rem; text-decoration: none; }
-.ts-asks:hover .badge { border-color: var(--amber-text); text-decoration: underline; }
+@media (hover: hover) { .ts-asks:hover .badge { border-color: var(--amber-text); text-decoration: underline; } }
 .ts-row :is(.ts-state, .ts-do) { grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; justify-self: end; align-self: start; min-height: 3.05rem; }
 .ts-row--waits .ts-state, .ts-row:not(.ts-row--waits) .ts-do, :is(.ts-total, .ts-extra) { display: none; }
 .ts-do form { margin: 0; }
@@ -7472,7 +7577,7 @@ table.row-table td.number .hint.due-hint { white-space: normal; }
 .place-list { display: grid; gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .place-building { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
 a.suggestion { display: flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
-a.suggestion:hover { background: var(--accent-soft); }
+@media (hover: hover) { a.suggestion:hover { background: var(--accent-soft); } }
 a.suggestion:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 /* Aperçu du rythme pendant la saisie, et échéances de la fiche. */
 .rule-preview { margin-top: 0.5rem; padding: 0.75rem 0.9rem; background: rgba(8, 24, 36, 0.75); border: 1px solid var(--line); border-radius: var(--radius-sm); }
@@ -7589,9 +7694,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   width: 2rem;
   height: 2rem;
   margin-top: -1rem;
-  background: var(--chevron) center / 1.7rem no-repeat;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
-.doc-row:hover { border-color: rgba(34, 211, 245, 0.5); }
+@media (hover: hover) { .doc-row:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .doc-tile {
   display: inline-flex;
   align-items: center;
@@ -7665,7 +7770,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   border: 1.6px solid transparent;
   border-radius: var(--radius-sm);
 }
-.doc-recent-row:hover { border-color: rgba(34, 211, 245, 0.55); }
+@media (hover: hover) { .doc-recent-row:hover { border-color: rgba(34, 211, 245, 0.55); } }
 /* Icône par sorte de fichier, comme la maquette : PDF en document rouge à coin plié marqué
    « PDF », éclairé en haut et en bas ; image et vidéo en dessin cyan, halo bleu. */
 .doc-recent-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; }
@@ -7725,10 +7830,11 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .stock-family-add { max-width: 32rem; margin: 0 0 1.2rem; }
 .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr) auto; padding-right: 1rem; }
 .stock-family-row::after { content: none; }
-.stock-family-row:hover { border-color: rgba(150, 190, 215, 0.32); }
+@media (hover: hover) { .stock-family-row:hover { border-color: rgba(150, 190, 215, 0.32); } }
 .stock-family-row .person-title a { color: var(--text); text-decoration: none; }
 /* Le nom mène aux articles de la famille : souligné au survol et au focus, comme un lien. */
-.stock-family-row .person-title a:hover, .stock-family-row .person-title a:focus-visible { text-decoration: underline; }
+.stock-family-row .person-title a:focus-visible { text-decoration: underline; }
+@media (hover: hover) { .stock-family-row .person-title a:hover { text-decoration: underline; } }
 .stock-family-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .stock-family-actions form { margin: 0; }
 .stock-family-actions .button, .stock-family-actions button { min-height: 44px; }
@@ -7802,7 +7908,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
 }
-.take-item:hover { border-color: rgba(34, 211, 245, 0.5); }
+@media (hover: hover) { .take-item:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .take-item:focus-visible, .take-family:focus-visible, .take-choice:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .take-item .take-name { grid-column: 1; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
 .take-item .take-meta { grid-column: 1; color: #d4e0e9; font-size: 0.875rem; overflow-wrap: anywhere; }
@@ -7836,7 +7942,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   box-shadow: var(--card-shadow), var(--tile-glow);
   overflow-wrap: anywhere;
 }
-.take-family:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); }
+@media (hover: hover) { .take-family:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); } }
 .content section.take-chosen { padding: 1rem 1rem 0.85rem; }
 .take-chosen .take-name { margin: 0; font-size: 1.375rem; line-height: 1.2; overflow-wrap: anywhere; }
 .take-chosen .take-meta { margin: 0.6rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
@@ -7913,7 +8019,8 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl th.tbl-money, .tbl th.tbl-int, .tbl th.tbl-minutes, .tbl th.tbl-days { text-align: right; }
 .tbl td.tbl-date { white-space: nowrap; }
 .tbl a.tbl-sort { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; color: inherit; text-decoration: none; }
-.tbl a.tbl-sort:hover, .tbl a.tbl-sort:focus-visible { color: var(--text); text-decoration: underline; }
+.tbl a.tbl-sort:focus-visible { color: var(--text); text-decoration: underline; }
+@media (hover: hover) { .tbl a.tbl-sort:hover { color: var(--text); text-decoration: underline; } }
 /* La flèche se voit ; le sens du tri est lu par aria-sort. */
 .tbl th[aria-sort="ascending"] a.tbl-sort::after { content: "▲" / ""; font-size: 0.7em; }
 .tbl th[aria-sort="descending"] a.tbl-sort::after { content: "▼" / ""; font-size: 0.7em; }
@@ -8088,7 +8195,6 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 /* Faits dans une carte : la liste d'une fiche, sans second cadre dans le premier. */
 dl.details.bx-facts { padding: 0; background: none; border: 0; box-shadow: none; }
 dl.details.bx-facts:not(:last-child) { margin-bottom: 1rem; }
-.bx-page > .hint { margin-bottom: 0.9rem; }
 .bx-lines { margin: 0; overflow-wrap: anywhere; }
 .bx-lines > li:first-child { margin-top: 0; }
 .bx-report { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 0; }
@@ -8151,9 +8257,11 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
     border-width: 0 1px;
   }
   /* À la souris, la rangée et sa ligne s'éclairent ensemble, d'où que vienne le pointeur. */
-  table.row-table tbody tr:has(+ tr.row-below:hover) > td { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); }
-  table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td,
-  table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td::before { background: rgb(11, 31, 45); border-color: rgba(34, 211, 245, 0.4); }
+  @media (hover: hover) {
+    table.row-table tbody tr:has(+ tr.row-below:hover) > td { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); }
+    table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td,
+    table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td::before { background: rgb(11, 31, 45); border-color: rgba(34, 211, 245, 0.4); }
+  }
 }
 @media (max-width: 48rem) {
   table.row-table tbody tr:has(+ tr.row-below) { margin-bottom: 0; padding-bottom: 0.2rem; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }

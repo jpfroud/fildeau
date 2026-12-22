@@ -9,8 +9,9 @@ Deux fichiers variables (graisses 400 à 800), dans apps/core/static/core/fonts/
   fildeau-sans-narrow.woff2  contours resserrés à 82 % : les autres textes du bureau. Un contour
                              resserré perd l'épaisseur de ses traits : la graisse la lui rend.
 Ce qui est fait à la police : lettres utiles seulement, axe optique fixé, graisses de l'application
-calées sur celles des maquettes, crénage gardé, chiffres de même largeur (« tabular-nums ») un peu
-moins espacés, lettres resserrées pour le second fichier. Rien n'est redessiné.
+calées sur celles des maquettes, crénage gardé, sauf autour du point et de la virgule des nombres,
+chiffres de même largeur (« tabular-nums ») un peu moins espacés, apostrophe du clavier montrée
+courbe comme sur les maquettes, lettres resserrées pour le second fichier. Rien n'est redessiné.
 
 Rejouer la fabrique depuis zéro (rend les octets du dépôt, sinon code 1) :
   docker run --rm -v "$PWD:/depot" -w /depot python:3.14-slim-trixie sh -c \\
@@ -80,6 +81,10 @@ FEATURES = ["kern", "tnum"]
 # Largeur de ces chiffres (sur 2048) : celle des chiffres d'Apple dans Safari, 4 % de moins que
 # chez Inter ; dates, heures et montants tiennent ainsi dans les mêmes colonnes.
 FIGURE_WIDTH = 1270
+# L'apostrophe du clavier (U+0027) prend le dessin de l'apostrophe typographique (U+2019), celle des
+# maquettes : « Aujourd’hui », « CHF 21’500.00 » (D-605). Les textes ne changent pas : la recherche,
+# la copie, les exports et les lecteurs d'écran gardent U+0027.
+DRAWN_AS = {0x27: 0x2019}
 
 
 def source():
@@ -120,6 +125,7 @@ def build(original, weights, ratio=1.0):
     limits = {"opsz": OPTICAL_SIZE, "wght": (lightest, lightest, boldest)}
     font = instancer.instantiateVariableFont(font, limits)
     tighten_figures(font)
+    loosen_dates(font)
     if ratio != 1:
         squeeze(font, ratio)
     remap(font, weights)
@@ -129,6 +135,9 @@ def build(original, weights, ratio=1.0):
 
 def reduce(font):
     """Lettres utiles seulement, sans les réglages d'écran d'avant les écrans fins."""
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap |= {code: table.cmap[drawn] for code, drawn in DRAWN_AS.items()}
     figures = {font.getBestCmap()[ord(figure)] for figure in "0123456789"}
     for table in figure_tables(font):  # Inter élargit aussi l'espace, le point et les signes
         table.mapping = {name: to for name, to in table.mapping.items() if name in figures}
@@ -166,6 +175,30 @@ def tighten_figures(font):
         metrics[name] = (FIGURE_WIDTH, glyph.xMin)
 
 
+def loosen_dates(font):
+    """Inter glisse le point sous le 7 : « 07.12 » se lisait « 0712 ». Il garde sa place (D-605)."""
+    for value in date_pairs(font):
+        value.XAdvance = 0
+        if hasattr(value, "XAdvDevice"):
+            del value.XAdvDevice
+
+
+def date_pairs(font):
+    """Le crénage non nul entre un chiffre et le point ou la virgule, dans les deux sens."""
+    names = font.getBestCmap()
+    figures = {names[ord(sign)] for sign in "0123456789"}
+    points = {names[ord(sign)] for sign in ".,…"}  # une seule classe chez Inter
+    for lookup in font["GPOS"].table.LookupList.Lookup:
+        for table in lookup.SubTable:
+            for first, second, value in pair_values(getattr(table, "ExtSubTable", table)):
+                if not value.XAdvance and not getattr(value, "XAdvDevice", None):
+                    continue
+                if (figures & first and points & second) or (points & first and figures & second):
+                    if not first | second <= figures | points:
+                        sys.exit("crénage inattendu : une lettre dans la classe d'un chiffre")
+                    yield value
+
+
 def squeeze(font, ratio):
     """Resserre lettres, chasses et crénage ; les hauteurs ne changent pas."""
     glyphs, metrics = font["glyf"], font["hmtx"].metrics
@@ -192,7 +225,7 @@ def squeeze(font, ratio):
     # Chasses et crénage : que des valeurs horizontales, dans la police et dans ses variations.
     for lookup in font["GPOS"].table.LookupList.Lookup:
         for table in lookup.SubTable:
-            for value in pair_values(getattr(table, "ExtSubTable", table)):
+            for _, _, value in pair_values(getattr(table, "ExtSubTable", table)):
                 value.XAdvance = otRound(value.XAdvance * ratio)
     for store in (font["HVAR"].table.VarStore, font["GDEF"].table.VarStore):
         for data in store.VarData:
@@ -201,16 +234,24 @@ def squeeze(font, ratio):
 
 
 def pair_values(table):
-    """Les valeurs du crénage, lettre par lettre ou par classes de lettres."""
+    """Le crénage, par lettre ou par classe : premières lettres, secondes lettres, valeur."""
+    records, covered = [], table.Coverage.glyphs
     if table.Format == 1:
-        records = [record for pairs in table.PairSet for record in pairs.PairValueRecord]
+        for first, pairs in zip(covered, table.PairSet, strict=True):
+            records += [({first}, {pair.SecondGlyph}, pair) for pair in pairs.PairValueRecord]
     else:
-        records = [record for first in table.Class1Record for record in first.Class2Record]
-    for record in records:
+        before, after = table.ClassDef1.classDefs, table.ClassDef2.classDefs
+        seconds = [set() for _ in table.Class1Record[0].Class2Record]
+        for name, number in after.items():
+            seconds[number].add(name)
+        for number, row in enumerate(table.Class1Record):
+            first = {name for name in covered if before.get(name, 0) == number}
+            records += [(first, *pair) for pair in zip(seconds, row.Class2Record, strict=True)]
+    for first, second, record in records:
         if record.Value2 is not None or vars(record.Value1).keys() - {"XAdvance", "XAdvDevice"}:
             sys.exit("crénage inattendu : une valeur n'est pas une chasse")
         if hasattr(record.Value1, "XAdvance"):
-            yield record.Value1
+            yield first, second, record.Value1
 
 
 def remap(font, weights):
@@ -261,6 +302,10 @@ def control(name, data):
     missing = [f"U+{code:04X}" for code in CHARACTERS if code not in table]
     if missing:
         sys.exit(f"{name} : lettres absentes {' '.join(missing)}")
+    if any(table[code] != table[drawn] for code, drawn in DRAWN_AS.items()):
+        sys.exit(f"{name} : l'apostrophe du clavier garde son dessin droit")
+    if list(date_pairs(font)):
+        sys.exit(f"{name} : un chiffre et le point d'une date sont rapprochés")
     figures = {name: to for part in figure_tables(font) for name, to in part.mapping.items()}
     stems = {}
     for weight in WEIGHTS:

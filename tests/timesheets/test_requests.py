@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.core.models import AuditEntry
-from apps.timesheets import corrections, weeks
+from apps.timesheets import corrections, views, weeks
 from apps.timesheets.models import CorrectionRequest, RequestStatus
 from tests import factories, pages
 
@@ -235,6 +235,20 @@ def test_pending_first_then_answered_and_withdrawn(clock, login_client, directio
     assert "Retirée" in page
     assert reverse("timesheets:request_answer", args=[pending.pk]) in page
     assert reverse("timesheets:request_answer", args=[answered.pk]) not in page
+
+
+def test_the_pages_change_above_the_list_too(clock, login_client, direction, worker, monkeypatch):
+    """D-606 : au-dessus de la liste et sous elle, chacun à son nom ; rien quand tout y tient."""
+    client = login_client(direction)
+    url = reverse("timesheets:requests")
+    for offset in (0, 1, 2):
+        _ask(worker, day=WEEK + timedelta(days=offset))
+    assert "Page 1 sur" not in _page(client.get(url))
+    monkeypatch.setattr(views, "REQUESTS_PER_PAGE", 2)
+    page = _page(client.get(url))
+    names = ['aria-label="Pages, en haut de la liste"', "Répondre", 'aria-label="Pages"']
+    assert [page.index(name) for name in names] == sorted(page.index(name) for name in names)
+    assert page.count('href="?page=2">Suivante →</a>') == 2
 
 
 def test_the_week_pages_show_the_pending_requests(clock, login_client, direction, worker):

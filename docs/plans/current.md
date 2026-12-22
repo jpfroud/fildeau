@@ -869,13 +869,14 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
-## Lot L8 : lumière, police et règles communes des maquettes (22.12.2026, D-450 à D-459, D-405 à D-409) — branche locale, sans PR
+## Lot L8 : lumière, police et règles communes des maquettes (22.12.2026, D-450 à D-459, D-405 à D-409, D-604 à D-608) — branche locale, sans PR
 
 Demandé par la session principale : au premier coup d'œil, chaque écran doit ressembler à sa maquette (s1-13 et s1-16
 au bureau, s1-07 à s1-10 au téléphone). Branche `look-lumiere` (copie `fildeau-lumiere`) depuis `affichage-groupe`
 (`ab29343`) ; elle contient `affichage-groupe-2` (`394f6c7` : L1, L2, L3 et L5), `l4a-interventions` (`4c55b92`,
-spécifications 023 et 026) et `l6-employes` (`38d2fb9`, complet). Ce lot est seul à tenir l'aspect : les autres lots y
-seront fusionnés, puis une dernière passe portera sur l'ensemble.
+spécifications 023 et 026) et `l6-employes` (`38d2fb9`, complet). Ce lot est seul à tenir l'aspect. Depuis le contrôle
+« décidé / fait », il ne fusionne plus d'autre lot : chacun finit ses points dans sa branche et y fusionne
+`look-lumiere`.
 
 - **Fait** : police « Fildeau Sans » tirée d'Inter, en deux largeurs, avec sa recette rejouable (D-450, D-451) ;
   tailles du bureau et place des barres du planning (D-452) ; lumière du bureau, du téléphone et de la tablette
@@ -895,21 +896,41 @@ seront fusionnés, puis une dernière passe portera sur l'ensemble.
   large que son téléphone (D-468) ; « Corriger les heures » en liste, ses gestes ne sortent plus du cadre au téléphone ;
   « Mes heures » : les interventions d'un jour côte à côte, chacune dans sa cible de 44 px (au doigt, toucher le bas
   d'un numéro ouvrait le suivant, D-357).
-- **Vérifié** : captures relues à côté des maquettes ; 124 pages réunies sans erreur ni défilement de côté à 320, 390,
-  820 et 1280 px, et leurs cibles mesurées au doigt (téléphone, iPad debout et couché) ; Direction, technicien et
-  sous-traitant ; papier et couleurs forcées, clairs et sombres. Unitaires : toute la suite en quatre parties, les
-  employés, les heures et les interventions juste avant le dernier commit de L6, puis 705 essais ciblés après lui.
-  Parcours au navigateur dans l'ordre et les polices de la CI : 236 réussis sur 243 au premier passage, les sept autres
-  corrigés (cinq attentes d'essai, deux fois le même vrai défaut de « Mes heures ») et repassés, un nouveau. ruff,
-  `makemigrations --check`, Bandit, Gitleaks. Pas encore : vrai Safari, revue indépendante.
+- **Contrôle « décidé / fait »** (D-604 à D-608) : date des accueils en toutes lettres ; dans la police, apostrophe
+  courbe et point des dates bien détaché (« 07.12.2026 » se lisait « 0712.2026 ») ; carte « liste vide » et changement
+  de page au-dessus d'une liste, que les autres lots emploient tels quels ; traînée du bureau fine, née sous le titre ;
+  chevrons de 24 px, 12 px au moins à l'accueil du téléphone, aides détachées du bloc suivant, survol réservé à un vrai
+  pointeur, largeur tenue au-delà de 1920 px. « Employés » : les quatre tuiles restent à l'écran, la liste défile dans
+  son cadre ; rond du planning partout où il n'y a pas de photo. « Changer mon mot de passe » n'ouvre plus le clavier
+  tout seul ; « Activer sur cet appareil » en grande pilule ; « Heures supplémentaires » dans l'export des heures.
+- **Vérifié avant ce contrôle** : captures relues à côté des maquettes ; 124 pages réunies sans erreur ni défilement de
+  côté à 320, 390, 820 et 1280 px, et leurs cibles mesurées au doigt (téléphone, iPad debout et couché) ; Direction,
+  technicien et sous-traitant ; papier et couleurs forcées, clairs et sombres. Unitaires : toute la suite en quatre
+  parties, les employés, les heures et les interventions juste avant le dernier commit de L6, puis 705 essais ciblés
+  après lui. Parcours au navigateur dans l'ordre et les polices de la CI : 236 réussis sur 243 au premier passage, les
+  sept autres corrigés (cinq attentes d'essai, deux fois le même vrai défaut de « Mes heures ») et repassés, un nouveau.
+  ruff, `makemigrations --check`, Bandit, Gitleaks.
+- **Vérifié ensuite** : unitaires des applications touchées (socle, comptes, employés, heures, notifications, discussion,
+  interventions, sous-traitants, véhicules), environ 5 000, puis 833 rejoués après la dernière retouche de la police ;
+  les 245 parcours au navigateur en deux groupes, dans les polices de la CI (un essai corrigé : il supposait quatorze
+  comptes, les autres parcours en créent). 124 pages sans erreur ni défilement de côté à 320, 390, 820 et 1280 px ;
+  cibles au doigt à 390 et 1180 px : rien de plus que « Vu, laissé ». Police avant et après, 117 pages à six largeurs :
+  aucun texte coupé, treize vues avec une ligne de plus, aucune à 440 ni à 1280 px. Planches refaites et regardées face
+  à s1-07, s1-08, s1-09, s1-10, s1-13, s1-14 et s1-16 (hors de Git). ruff, Bandit, Gitleaks. Pas encore : vrai Safari,
+  suite unitaire complète, revue indépendante.
 - **Vu, laissé** : cibles de 20 à 24 px au doigt dans le planning du jour et les barres de la semaine (L4b), la
   géolocalisation, les familles et mouvements du dépôt et l'import des Tableaux (L7) ; « · » seuls du planning du jour
   (L4b) ; de 769 à 800 px de large, « À facturer » et « Suivi » dépassent de 14 et 26 px dans leur propre cadre, qui
-  défile (`l4a-ios` y met des cartes).
-- **Suite** : `l4b-planning`, L7, `l4a-ios`, les spécifications 024 et 025 et F13, chacun au commit donné par la session
-  principale, fusionnés dans cette branche ; dernière passe, puis suite complète, Safari réel, revue et PR. À redessiner
-  alors : barres d'absence et cases vides de L4b, choix de F13 ; à passer à `{% dot %}` : les écrans de L4b et de L7
-  (`NEXT_LOTS` de `tests/core/test_texts.py`).
+  défile (`l4a-ios` y met des cartes) ; en couleurs forcées claires, les chevrons restent pâles.
+- **En fusionnant `look-lumiere`** : changement de page `{% include "interventions/billing/_pages.html" with at_top=True %}`
+  avant la liste et sans `at_top` après, `stock/_pages.html` de même (« Suivante → » y est deux fois pour un essai) ;
+  page vide par `<div class="card empty-state">` ; rond d'une personne par `{% person_ring x %}` ; largeur d'une carte par
+  `var(--form-width)`, jamais `46rem` ; `:hover` dans `@media (hover: hover)` et chevrons avec `var(--chevron-size)`
+  (`tests/core/test_styles.py` le refuse sinon) ; `{% dot %}` pour les écrans de L4b et de L7 (`NEXT_LOTS` de
+  `tests/core/test_texts.py`) ; `notifications/0010_hours_changed` dépend de `0009_crew_kinds` quand 024 arrive.
+- **Suite** : passage dans le vrai Safari sur cette branche ; puis, quand `l4b-planning`, L7, `l4a-ios`, 024, 025 et F13
+  l'ont reprise, dernière passe sur l'ensemble (barres d'absence et cases vides de L4b, choix de F13), suite complète,
+  revue indépendante et PR.
 - **Reprendre** : kit `.local/kit-lumiere/` (port 8812 : `look.sh start`, `reload`, `stop` ; `serie.sh` pour une série
   de captures, `DOIGT=1` pour un écran tactile ; `e2e-run.sh` comme la CI).
 

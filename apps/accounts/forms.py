@@ -86,6 +86,9 @@ class NewPasswordForm(PasswordChangeForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # A-F23 (D-608) : le clavier du téléphone ne s'ouvre plus dès l'arrivée, il cachait la
+        # moitié du formulaire ; le « autofocus » vient de Django.
+        self.fields["old_password"].widget.attrs.pop("autofocus", None)
         self.fields["new_password1"].help_text = RULES_IN_ONE_LINE
         # A-F21 (D-394) : au lieu de « Saisissez le même mot de passe que précédemment… ».
         self.fields["new_password2"].help_text = "Retapez le nouveau mot de passe."

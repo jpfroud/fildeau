@@ -4,7 +4,7 @@
 {% block content %}
   {# Accueil du sous-traitant (maquette s1-07 ; R9, FR-016) : la structure et les classes de l'accueil du technicien, réduites à ses étapes de chantier. Ni interventions, ni heures, ni « Démarrer » ; jamais de prix ni de client. #}
   <h1 class="hello">Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
-  <p class="page-date">{{ today|long_day|capfirst }}</p>
+  <p class="page-date">{{ today|full_day|capfirst }}</p>
   <ul class="mini-tiles" aria-label="Mes chiffres du jour">
     <li class="mini-tile is-on i-helmet"><span class="count">{{ lists.site_count }}</span> <span class="label">Chantier{% if lists.site_count > 1 %}s{% endif %}</span></li>
     <li class="mini-tile i-check-circle"><span class="count">{{ lists.late_count }}</span> <span class="label">Pas terminées</span></li>

@@ -11,6 +11,12 @@ register = template.Library()
 FULL_SIZE = 3
 
 
+@register.filter
+def framed(mark) -> str:
+    """Une pastille dans son rond : plus de trois signes, écrits plus petit."""
+    return format_html("<small>{}</small>", mark) if len(mark) > FULL_SIZE else mark
+
+
 @register.simple_tag(takes_context=True)
 def person_initials(context, person) -> str:
     """Pastille d'un collègue, la même que sur les autres pages ; l'équipe se lit une fois par
@@ -21,5 +27,4 @@ def person_initials(context, person) -> str:
         team = team_initials()
         if request is not None:
             request.team_initials = team
-    mark = team[person.pk]
-    return format_html("<small>{}</small>", mark) if len(mark) > FULL_SIZE else mark
+    return framed(team[person.pk])

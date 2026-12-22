@@ -221,6 +221,25 @@ def test_a_date_has_one_long_form_and_a_period_says_from_and_to():
     assert page == "Lundi 21.12.2026 · Du 21.12.2026 au 03.01.2027 · le 21.12.2026 · []"
 
 
+def test_only_a_home_writes_its_date_in_full():
+    """s1-07, s1-13 (D-604) : « Mardi 17 novembre 2026 » sous le titre des accueils, « 1er » au
+    début d'un mois ; un autre gabarit garde « Lundi 21.12.2026 »."""
+    page = Template(
+        "{% load texts %}{{ a|full_day|capfirst }} · {{ b|full_day }} · [{{ none|full_day }}]"
+    ).render(Context({"a": date(2026, 11, 17), "b": date(2026, 12, 1), "none": None}))
+    assert page == "Mardi 17 novembre 2026 · mardi 1er décembre 2026 · []"
+    templates = Path(settings.BASE_DIR, "apps").glob("*/templates/**/*.html")
+    assert {
+        path.as_posix().split("/templates/")[1]
+        for path in templates
+        if "|full_day" in path.read_text(encoding="utf-8")
+    } == {
+        "interventions/home.html",
+        "interventions/_home_phone.html",
+        "subcontractors/home.html",
+    }
+
+
 def test_a_phone_card_writes_a_short_period_where_the_hours_would_be():
     """s1-07 (D-457) : « 16.11 – 24.11 » en haut à droite de la carte, comme « 10:00 – 15:30 »."""
     page = Template(

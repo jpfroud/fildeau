@@ -233,7 +233,8 @@ def test_the_report_has_one_drawing_everywhere(field, mine):
     page = _page(field, _url("report", mine))
     assert '<h1 class="i-pen">Compte rendu</h1>' in page
     visit = _page(field, _url("visit", mine))
-    assert '<h2 id="travaux" class="card-title i-pen">Compte rendu</h2>' in visit
+    # « Travaux effectués » (D-404) avec le dessin du compte rendu (D-598).
+    assert '<h2 id="travaux" class="card-title i-pen">Travaux effectués</h2>' in visit
     assert f'<h1 class="i-report">{REPORT_TITLE}</h1>' in visit
 
 

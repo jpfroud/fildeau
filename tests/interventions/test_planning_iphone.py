@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from apps.interventions import agenda, planning
 from apps.interventions.absences import add_absence
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -82,7 +82,7 @@ def test_a_step_over_the_weekend_says_the_days_of_each_week(bureau, technicien):
 def test_the_week_page_writes_the_days_of_a_step(office, bureau, technicien):
     site = make.worksite(bureau, name="Villa des Essais", team=[technicien])
     make.step(site, bureau, label="Dépose", start=MONDAY, end=WEDNESDAY, team=[technicien])
-    page = office.get(reverse("planning:week")).content.decode()
+    page = pages.as_read(office.get(reverse("planning:week")).content.decode())
     # Écrits dans la barre (lus partout, montrés au téléphone) et dans son infobulle.
     assert f"{site.number}</span> · du lundi 14.12 au mercredi 16.12 · Étape 1 sur 1" in page
     assert f"· {site.number} · du lundi 14.12 au mercredi 16.12 · Étape 1 sur 1" in page

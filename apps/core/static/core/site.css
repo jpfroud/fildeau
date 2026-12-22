@@ -4245,7 +4245,8 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Rang 13 : une absence à la semaine et au tableau de bord, en barre grise en pointillé comme le
    repère « absent » du mois (.chip--absent) : « Congé » ou « Absent », jamais le motif ; ni lien,
    ni halo, ni survol ; au téléphone, ses jours et son moment sous le libellé, comme les autres. */
-.bar.away-bar, .bar.away-bar:hover { background: transparent; border-style: dashed; border-color: var(--muted); box-shadow: none; }
+.bar.away-bar { background: transparent; border-style: dashed; border-color: var(--muted); box-shadow: none; }
+@media (hover: hover) { .bar.away-bar:hover { background: transparent; border-style: dashed; border-color: var(--muted); box-shadow: none; } }
 .away-in { display: flex; align-items: center; gap: 0.4rem; min-width: 0; height: 100%; padding: 0 0.45rem; color: var(--muted); font-size: 0.78rem; font-weight: 600; line-height: 1.2; }
 @media (max-width: 47.99rem) {
   .away-in { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
@@ -5657,7 +5658,7 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 .activity::before { grid-row: 1 / span 3; width: 1.35rem; height: 1.35rem; background-color: var(--cyan); }
 .activity > span { grid-column: 2; min-width: 0; }
 /* Chaque ligne s'ouvre : sa flèche à droite, comme les autres rangées (A-F15, look-c n° 15). */
-.activity { padding-right: 2.4rem; background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--card); }
+.activity { padding-right: 2.4rem; background: var(--chevron) no-repeat right 0.75rem center / var(--chevron-size), var(--card); }
 @media (hover: hover) { .activity:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .activity-text { font-weight: 700; }
 .activity-job { overflow: hidden; color: #dbe6ee; font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -5933,7 +5934,7 @@ button.signature-clear {
   border: 0;
   box-shadow: none;
 }
-.ntf-read-all .link-button:hover { color: #9fe0ff; background: none; }
+@media (hover: hover) { .ntf-read-all .link-button:hover { color: #9fe0ff; background: none; } }
 /* Liste en pleine largeur, comme les autres listes (décision 14, N-F6). */
 .ntf-list { display: grid; gap: 0.5rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
 .ntf-link {
@@ -8676,7 +8677,7 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 .i-meeting { --icon: var(--i-meeting); }
 /* Barre de la semaine, du tableau de bord et de la vue du jour : ses demi-journées exactes. */
 .bar.meeting-bar, a.day-item--meeting { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
-.bar.meeting-bar:hover { border-color: #b6fff4; box-shadow: 0 0 14px rgba(40, 220, 200, 0.8), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+@media (hover: hover) { .bar.meeting-bar:hover { border-color: #b6fff4; box-shadow: 0 0 14px rgba(40, 220, 200, 0.8), inset 0 0 6px rgba(160, 255, 240, 0.3); } }
 .meeting-tag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.6rem; color: #dcfff9; font-size: 0.8125rem; font-weight: 600; background: rgba(10, 90, 80, 0.6); border: 1px solid rgba(111, 240, 222, 0.65); border-radius: 999px; }
 .meeting-tag::before { width: 0.95rem; height: 0.95rem; }
 /* Quand la barre du planning passe à la ligne, « À planifier » et « Nouvelle intervention »
@@ -8708,7 +8709,7 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 .meeting-offers { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 a.meeting-offer-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 44px; padding: 0.35rem 0.8rem; color: var(--text); text-decoration: none; background: rgba(8, 24, 36, 0.75); border: 1px solid rgba(111, 240, 222, 0.55); border-radius: var(--radius-sm); }
 a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: var(--meeting-edge); }
-a.meeting-offer-link:hover { border-color: var(--meeting-edge); }
+@media (hover: hover) { a.meeting-offer-link:hover { border-color: var(--meeting-edge); } }
 .meeting-offer-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 /* Carte du terrain (s1-07) : liseré et pastille turquoise, dessin d'un calendrier à droite. */
 .field-list > li.job.meeting-job { border-left-color: var(--meeting-edge); box-shadow: var(--card-shadow), -3px 0 12px rgba(40, 220, 200, 0.3); }
@@ -8724,7 +8725,7 @@ a.meeting-offer-link:hover { border-color: var(--meeting-edge); }
 .my-meetings { margin: 0 0 1rem; }
 .my-meetings-list { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
 a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.75rem; min-height: 44px; padding: 0.3rem 0.6rem; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
-a.my-meeting:hover { background: var(--accent-soft); }
+@media (hover: hover) { a.my-meeting:hover { background: var(--accent-soft); } }
 .my-meeting-when { flex: none; color: #9ff5e8; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .my-meeting-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 /* Fiche, formulaire et retrait : un mot long passe à la ligne, jamais de défilement de côté. */

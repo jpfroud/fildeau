@@ -164,7 +164,7 @@ def test_the_report_reads_in_the_order_and_words_of_s1_09(field, planned):
     page = field.get(_url("visit", planned)).content.decode()
     marks = [
         'class="recap-card"',
-        '<h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>',
+        '<h2 id="travaux" class="card-title i-pen">Travaux effectués</h2>',  # dessin : D-598
         'id="photos-passage"',
         'id="materiel"',
         'id="heures"',

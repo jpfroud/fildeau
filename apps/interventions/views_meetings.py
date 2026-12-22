@@ -33,6 +33,7 @@ def _initial(request, today) -> dict:
     if (
         person.isascii()
         and person.isdigit()
+        and len(person) <= 9  # « 9 » × 5000 ne se convertit pas (D-558)
         and meetings.proposed_people().filter(pk=int(person)).exists()
     ):
         initial["people"] = [int(person)]

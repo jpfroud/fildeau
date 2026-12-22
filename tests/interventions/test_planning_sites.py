@@ -14,7 +14,7 @@ from apps.interventions.absences import planning_alerts
 from apps.interventions.models import Absence, Status
 from apps.worksites import late, services
 from apps.worksites.provider import deadlines
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -163,7 +163,9 @@ def test_on_site_is_never_available(site, bureau, technicien, technicien_b):
 
 def test_day_page_links_the_worksite(office, site, bureau, technicien):
     make.step(site, bureau, start=MONDAY, team=[technicien])
-    page = office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
+    page = pages.as_read(
+        office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
+    )
     url = reverse("worksites:detail", args=[site.number])
     assert (
         f'<li class="ws-site">Sur chantier : Villa des Essais – Gros œuvre · <a href="{url}">'

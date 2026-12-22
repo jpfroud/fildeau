@@ -164,7 +164,8 @@ def test_leave_still_comes_first(company_hours, bureau, direction, technicien):
         decided_by=direction,
         decided_at=timezone.now(),
     )
-    assert _state(technicien, MONDAY, 10, 15).label == "En congé"
+    # Sa fin écrite (lot L6, FR-026) : le congé finit ce jour.
+    assert _state(technicien, MONDAY, 10, 15).label == "En congé aujourd'hui"
 
 
 # Jusqu'à quand (lot L6, FR-026, D-421) ----------------------------------------------------------

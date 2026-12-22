@@ -678,7 +678,7 @@ def test_a_waiting_card_says_the_work_then_the_street_then_the_number(
     """Décision 7 (look-c n° 9) : le travail en titre, la rue, le numéro en petit."""
     designated = request_for(subject="Robinet qui fuit")
     _send(designated, technicien, bureau)
-    page = login_client(technicien).get(reverse("home")).content.decode()
+    page = pages.as_read(login_client(technicien).get(reverse("home")).content.decode())
     card = page[page.index('class="urg-waiting-link"') :]
     card = card[: card.index("</a>")]
     work = card.index('<span class="urg-waiting-work">Robinet qui fuit</span>')

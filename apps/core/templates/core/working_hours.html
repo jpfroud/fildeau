@@ -29,6 +29,8 @@
           <div class="hour-pair">{% for field in pair %}<div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>{% endfor %}</div>
         {% endfor %}
       </div>
+      {# Une faute de frappe se voit au total (D-714) ; à côté d'une saisie refusée, celui d'avant tromperait. #}
+      {% if total and not form.errors %}<p class="hours-total">{{ total }}</p>{% endif %}
     </fieldset>
     <fieldset class="section other-days">
       <legend>Jours aux horaires différents</legend>

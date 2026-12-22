@@ -1,6 +1,7 @@
 """Travaux supplémentaires (spec 020, US1 et US2 ; D-330, D-331 ; tâches T009, T012, T014,
 T015). Comptes, chantiers et descriptions fictifs."""
 
+import re
 import threading
 
 import pytest
@@ -141,8 +142,11 @@ def test_the_form_preselects_only_an_active_step_of_this_site(field, site, step,
     gone = make.step(site, bureau, label="Retirée")
     services.remove_step(gone, actor=bureau)
     for value in (other.pk, gone.pk, "abc", ""):
+        # Jamais une autre : à sa place, celle où la personne travaille (D-681).
         page = field.get(url, {"etape": value}).content.decode()
-        assert chosen not in page
+        assert re.findall(r'<option value="(\d+)" selected>', page) == [str(step.pk)]
+        assert f'<option value="{other.pk}"' not in page
+        assert f'<option value="{gone.pk}"' not in page
         assert f'value="{other.pk}"' not in page and f'value="{gone.pk}"' not in page
 
 

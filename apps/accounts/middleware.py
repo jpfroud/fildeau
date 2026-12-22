@@ -170,9 +170,10 @@ class TwoFactorPolicyMiddleware:
     """Délai de la double authentification d'un compte du bureau (D-162, ``two_factor``).
 
     Ne concerne que les sessions ouvertes par mot de passe pendant le délai (repère de
-    session) : rappel au plus une fois par jour, jamais dans une réponse partielle ; passé la
-    date limite et toujours sans application, seules l'activation, le changement de mot de
-    passe, la déconnexion, le logo de l'en-tête et les pages publiques restent ouverts.
+    session) : le rappel reste à l'accueil jusqu'à l'activation (D-720), ailleurs il se lit une
+    fois par jour au plus, jamais dans une réponse partielle ; passé la date limite et toujours
+    sans application, seules l'activation, le changement de mot de passe, la déconnexion, le logo
+    de l'en-tête et les pages publiques restent ouverts.
     """
 
     def __init__(self, get_response):
@@ -190,18 +191,19 @@ class TwoFactorPolicyMiddleware:
         # écrirait dans la session, qui serait prolongée ; la page suivante le fait. Ni avant le
         # changement d'un mot de passe provisoire, qui passe d'abord.
         quiet = htmx or sessions.is_passive_view(view_func) or user.must_change_password
+        match = request.resolver_match
+        name = match.view_name if match is not None else ""
         decision, deadline = two_factor.session_policy(
-            request, can_remind=request.method == "GET" and not quiet
+            request, can_remind=request.method == "GET" and not quiet, always=name == "home"
         )
         if decision == "remind":
             messages.warning(request, two_factor.reminder_text(deadline))
             return None
         if decision != "restrict":
             return None
-        if getattr(view_func, "access_policy", None) == "public":
-            return None
-        match = request.resolver_match
-        if match is not None and match.view_name in TWO_FACTOR_ALLOWED_VIEWS:
+        if getattr(view_func, "access_policy", None) == "public" or (
+            name in TWO_FACTOR_ALLOWED_VIEWS
+        ):
             return None
         if htmx:
             return HttpResponseClientRedirect(reverse("accounts:two_factor"))

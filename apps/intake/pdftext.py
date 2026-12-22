@@ -23,6 +23,7 @@ CPU_SECONDS = 10
 MAX_INPUT = 21 * 1024 * 1024  # 20 Mo (contrôle du dépôt) et une marge
 MAX_PAGES = 5
 MAX_CHARS = 50_000
+PAGE = "\f"  # entre deux pages : la description d'un bon s'arrête à la fin de sa page
 # Plafonds de décompression de pypdf (75 Mo par défaut), abaissés : un bon tient en 20 Mo.
 DECOMPRESSED = 20_000_000
 LIMITS = {
@@ -80,12 +81,12 @@ def read(data: bytes) -> dict:
     parts: list[str] = []
     size = 0
     for index in range(min(pages, MAX_PAGES)):
-        text = reader.pages[index].extract_text() or ""
+        text = (reader.pages[index].extract_text() or "").replace(PAGE, "\n")
         parts.append(text[: MAX_CHARS - size])
         size += len(parts[-1])
         if size >= MAX_CHARS:
             break
-    text = "\n".join(parts)[:MAX_CHARS]
+    text = PAGE.join(parts)[:MAX_CHARS]
     result.update(pages=pages, text=text, status=FOUND if text.strip() else NO_TEXT)
     return result
 

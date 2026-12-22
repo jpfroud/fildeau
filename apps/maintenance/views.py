@@ -106,19 +106,22 @@ def _typed_address(request) -> dict:
     return {"street": typed}
 
 
-def _page(request, form, *, rule=None, location=None):
+def _page(request, form, *, rule=None, location=None, due=None):
     """Formulaire de saisie ou de modification. Sans lieu choisi : d'abord le choix du lieu,
     seul (recherche de l'adresse, lieux connus de l'immeuble) ; « Ajouter cette adresse » :
-    l'adresse et le lieu saisis dans le formulaire, comme pour une demande (D-431)."""
+    l'adresse et le lieu saisis dans le formulaire, comme pour une demande (D-431). ``due`` : la
+    prochaine échéance envoyée, recomptée si le rythme a changé (D-776)."""
     context = {"form": form, "rule": rule, "location": location, "new_place": form.new_place}
     if location is None and not form.new_place:
         typed, places = _places(request)
         context |= {"typed": typed, "places": places}
     else:
         values = forms.preview_values(form.data if form.is_bound else _initial(form))
+        if rule is not None:
+            context["proposed_due"] = due.proposed if due else form.initial.get("next_due")
         context |= {
             "requester": form.requester_picker(),
-            "preview": _preview_context(values, rule),
+            "preview": _preview_context(values, rule, note=due.note if due else ""),
             "preview_fields": forms.PREVIEW_FIELDS,
         }
         if form.new_place:
@@ -176,8 +179,9 @@ def create(request):
     return _page(request, form, location=location)
 
 
-def _preview_context(values, rule=None) -> dict | None:
-    """Rythme en toutes lettres et trois prochaines échéances avec leur jour de création.
+def _preview_context(values, rule=None, *, note: str = "") -> dict | None:
+    """Rythme en toutes lettres et trois prochaines échéances avec leur jour de création ;
+    ``note`` dit d'où vient la première quand le rythme change (D-776).
 
     Sur la page de modification, rythme et prochaine échéance inchangés : la série reste
     celle de l'entretien (départ d'origine, échéances servies), comme à l'enregistrement
@@ -202,10 +206,12 @@ def _preview_context(values, rule=None) -> dict | None:
             )
             since = rule.counts_from
         else:
-            served = set()
+            # Série changée : comptée d'aujourd'hui, une échéance déjà servie n'y revient pas.
+            served = services.served_dates(rule, since=timezone.localdate())
     return {
         "rhythm": schedule.describe(values["every"], values["unit"]),
         "steps": schedule.upcoming(rhythm, since, served),
+        "note": note,
         # Jour de création déjà arrivé : la demande vient au passage suivant (spec, cas limites).
         "today": timezone.localdate(),
     }
@@ -216,11 +222,20 @@ def _preview_context(values, rule=None) -> dict | None:
 def preview(request):
     """Fragment de l'aperçu : lit les cinq champs du rythme, et le numéro de l'entretien sur la
     page de modification ; rien d'autre (revue technique R15)."""
-    rule = None
-    pk = pickers.parse_id(request.GET.get("entretien"))
+    query, rule, due = request.GET, None, None
+    pk = pickers.parse_id(query.get("entretien"))
     if pk is not None:
         rule = MaintenanceRule.objects.filter(pk=pk).first()
-    context = {"preview": _preview_context(forms.preview_values(request.GET), rule)}
+    if rule is not None:
+        due = forms.next_due(query, rule, today=timezone.localdate())
+        query = forms.with_next_due(query, due)
+    note = due.note if due else ""
+    context = {"preview": _preview_context(forms.preview_values(query), rule, note=note)}
+    if due and due.moved:
+        # Le champ suit le rythme pendant la frappe : lui et son champ caché, hors bande.
+        field = forms.RuleForm(initial={"next_due": due.value}, rule=rule)["next_due"]
+        context["moved_due"] = field.as_widget(attrs={"hx-swap-oob": "true"})
+        context["proposed_due"] = due.proposed
     return render(request, "maintenance/_preview.html", context)
 
 
@@ -274,7 +289,9 @@ def edit(request, pk):
     today = timezone.localdate()
     initial = forms.RuleForm.initial_for(rule, next_due=services.next_due(rule))
     if request.method == "POST":
-        form = forms.RuleForm(request.POST, rule=rule, initial=initial, today=today)
+        due = forms.next_due(request.POST, rule, today=today)
+        posted = forms.with_next_due(request.POST, due)
+        form = forms.RuleForm(posted, rule=rule, initial=initial, today=today)
         if form.is_valid():
             data = form.cleaned_data
             try:
@@ -307,12 +324,13 @@ def edit(request, pk):
                 )
                 messages.error(request, error.message)
                 return _page(request, fresh, rule=rule, location=rule.location)
-            messages.success(
-                request, "Entretien modifié." if changed else "Aucun changement à enregistrer."
-            )
+            done = "Entretien modifié."
+            if due.note:
+                done = f"{done} Prochaine échéance le {due.value:%d.%m.%Y}, {due.note}."
+            messages.success(request, done if changed else "Aucun changement à enregistrer.")
             return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
-        return _page(request, form, rule=rule, location=location)
+        return _page(request, form, rule=rule, location=location, due=due)
     # « Changer de lieu » : la recherche du lieu ; un lieu choisi (``?lieu=``) remplace l'ancien ;
     # « Ajouter cette adresse » (D-431) : une adresse et un lieu saisis, créés à l'enregistrement.
     if forms.NEW_PLACE in request.GET:

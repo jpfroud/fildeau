@@ -12,6 +12,8 @@ personnes qui écrivent la même chose, n'effacent rien : ils passent.
     requester = locked(request, Requester.objects.all(), pk=pk)
     form = RequesterForm(request.POST or None, instance=requester)
 
+Une page de « Paramètres » prend sa seule ligne par ``locked_row(request, StaffSettings)``.
+
 Le formulaire reçoit les valeurs enregistrées (``instance`` ou ``initial``) à l'envoi aussi : c'est
 à elles que l'empreinte se compare, sous le verrou de ``locked``. Une page ouverte avant la mise à
 jour n'a pas d'empreinte : sa saisie passe comme avant (D-071). Essai commun : ``tests/seen.py``.
@@ -25,9 +27,36 @@ from django.core.files import File
 from django.db.models import Model
 from django.shortcuts import get_object_or_404
 from django.utils.crypto import salted_hmac
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import SafeData, SafeString
 
 LATEST = "Ouvrir la dernière version"
+
+
+class Reopen(SafeString):
+    """Phrase d'un refus qui finit par le lien « Ouvrir la dernière version ». Elle n'a aucune
+    valeur à insérer : ``%`` (les messages d'erreur de Django) la rend telle quelle, lien gardé."""
+
+    def __mod__(self, values):
+        return self
+
+
+def reopen(text: str) -> Reopen:
+    """Après un refus, une page rechargée renverrait l'envoi : la phrase finit par un lien qui
+    rouvre la page, dans sa dernière version (liste C2 : R26-7, R27-5 ; D-665)."""
+    return Reopen(format_html('{} <a href="">{}</a>', text, LATEST))
+
+
+def sentences(messages) -> str:
+    """Les phrases d'un refus bout à bout. Avec un lien (« Ouvrir la dernière version »), elles
+    restent du HTML sûr, les autres échappées ; sans lien, du texte simple, échappé à
+    l'affichage."""
+    messages = list(messages)
+    if not any(isinstance(message, SafeData) for message in messages):
+        return " ".join(str(message) for message in messages)
+    return format_html_join(" ", "{}", ((message,) for message in messages))
+
+
 STALE = (
     "Cette page a changé depuis que vous l'avez ouverte{}. Rien n'est enregistré, pour ne pas "
     "effacer la correction de quelqu'un d'autre. <a href=\"{}\">{}</a>"
@@ -41,6 +70,15 @@ def locked(request, queryset, **lookup):
     if request.method == "POST":
         queryset = queryset.select_for_update(of=("self",))
     return get_object_or_404(queryset, **lookup)
+
+
+def locked_row(request, model):
+    """Un réglage de l'entreprise : sa seule ligne (pk = 1), verrouillée pour un envoi comme par
+    ``locked`` ; une ligne neuve, pas enregistrée, tant que personne ne l'a réglé."""
+    rows = model.objects.filter(pk=1)
+    if request.method == "POST":
+        rows = rows.select_for_update()
+    return rows.first() or model(pk=1)
 
 
 def _plain(value) -> str:

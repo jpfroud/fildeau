@@ -54,6 +54,9 @@ class SiteSpan:
     total: int
     segments: tuple[str, ...] = ()
     late: bool = False
+    # Étape terminée (recette R33-10) : ``end`` est alors le jour où elle l'a été, si c'est avant
+    # sa fin prévue (``Step.last_day``, D-672) ; la barre s'y arrête, avec une coche.
+    done: bool = False
     # Moment de l'étape (spec 024) : « Toute la journée » sans fournisseur ni précision.
     moment: StepMoment = field(default_factory=StepMoment)
     # L'intervenant (compte) de la ligne, lu avec l'étape : repères du mois et du jour.

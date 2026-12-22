@@ -15,7 +15,7 @@
           <div class="chat-files">
             {% for item in found %}
               {% if item.is_photo %}
-                <a class="chat-photo" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><img src="{% url 'chat:thumb' item.pk %}" alt="Photo {{ forloop.counter }}, ouvrir en grand" loading="lazy"></a>
+                <a class="chat-photo" href="{% url 'chat:photo_open' item.pk %}"><img src="{% url 'chat:thumb' item.pk %}" alt="Photo {{ forloop.counter }}, ouvrir en grand" loading="lazy"></a>
               {% elif item.is_video %}
                 <figure class="chat-video">
                   <video class="chat-video-player" controls preload="none" playsinline src="{% url 'chat:file' item.pk %}" aria-label="Vidéo {{ item.original_name }}"></video>

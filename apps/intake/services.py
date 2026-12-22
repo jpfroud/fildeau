@@ -271,7 +271,9 @@ def _copy_to_attachment(order: ReceivedOrder, intervention, *, actor):
         )
 
 
-def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> list:
+def _move_file(
+    order: ReceivedOrder, intervention, *, actor, documents=(), shown=None, has_prices=False
+) -> list:
     """Copie du bon et des autres documents en pièces jointes, après les écritures de la base.
 
     Une seule copie du bon reste (FR-022) : son fichier de « bons reçus » est effacé après la
@@ -281,7 +283,9 @@ def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> li
     try:
         attachment = _copy_to_attachment(order, intervention, actor=actor)
         written.append(attachment.file.name)
-        others = attachments.add_all(intervention, documents, actor=actor)
+        others = attachments.add_all(
+            intervention, documents, actor=actor, shown=shown, has_prices=has_prices
+        )
         written += [other.file.name for other in others]
         order.attachment = attachment
         order.file = ""
@@ -295,8 +299,11 @@ def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> li
 
 
 @transaction.atomic
-def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
-    """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes.
+def create_request(
+    order: ReceivedOrder, data: dict, documents=(), *, actor, shown=None, has_prices=False
+):
+    """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes ;
+    « Montré au technicien » et « Contient des prix » valent pour les autres documents (D-643).
 
     Retourne la demande et les pièces jointes ajoutées (le bon d'abord, s'il a un fichier ; une
     ligne « aucune pièce jointe » n'en a pas, D-449)."""
@@ -312,9 +319,10 @@ def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
         object_id=order.pk,
         new_value=intervention.number,
     )
+    chosen = {"shown": shown, "has_prices": has_prices}
     if not order.has_file:
-        return intervention, attachments.add_all(intervention, documents, actor=actor)
-    return intervention, _move_file(order, intervention, actor=actor, documents=documents)
+        return intervention, attachments.add_all(intervention, documents, actor=actor, **chosen)
+    return intervention, _move_file(order, intervention, actor=actor, documents=documents, **chosen)
 
 
 @transaction.atomic

@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Company, Role, User
 from apps.chat.models import Group, Kind, Membership, Message, MessageFile
+from apps.core import office_files
 from apps.directory.models import Building, Location, Person, Requester
 from apps.documents import files as document_files
 from apps.documents.models import Document
@@ -196,7 +197,7 @@ def document(
     """Document de la rubrique (lot F8) enregistré sous documents/ ; rattaché à l'entreprise et
     « Bureau seulement » par défaut, comme un ajout sans choix (D-280). ``size`` force la taille
     annoncée (contraintes de la base) ; les tests des règles passent par le service."""
-    if content_type in document_files.CONTENT_TYPES:
+    if content_type in office_files.CONTENT_TYPES:
         disk_name = document_files.generated_name(content_type)
     else:  # type que la base refuse (tests des contraintes)
         disk_name = f"documents/2026/{uuid.uuid4().hex}.bin"

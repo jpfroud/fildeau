@@ -161,7 +161,9 @@ KINDS = {
         "Nouvelle demande de congé{facts}", "Nouvelle demande de congé", TO_LEAVE_REVIEW
     ),
     Kind.LEAVE_CANCELLED: KindInfo("Congé annulé{facts}", "Congé annulé", TO_LEAVE_REVIEW),
-    Kind.LEAVE_DECISION: KindInfo("Congé{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
+    # Texte entier composé par leave.py : « Congé accepté : … », « Absence ajoutée : … » (constat
+    # R28-11, D-642) ; vers l'appareil, le geste seul (push.LEAVE_DEVICE, D-641).
+    Kind.LEAVE_DECISION: KindInfo("{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
     # Ni nom de groupe ni texte de message vers l'appareil (FR-015, SC-007) ; le nom du groupe se
     # lit à l'affichage de la cloche, pour un membre seulement.
     Kind.CHAT_MESSAGE: KindInfo("Nouveau message", "Nouveau message", TO_CHAT),

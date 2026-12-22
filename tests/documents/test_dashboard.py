@@ -138,16 +138,16 @@ def test_the_dashboard_reads_at_most_two_more_times(office, bureau, technicien):
     assert len(with_documents) - len(without) <= 2
 
 
-def test_rows_lead_to_their_place(bureau, technicien):
+def test_rows_open_their_file(bureau, technicien):
     job = factories.planned(bureau, [technicien], planning.today())
     filed = factories.document(bureau, label="Rangé")
-    add_attachment(job, test_files.pdf("piece.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau)
+    piece = add_attachment(
+        job, test_files.pdf("piece.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
+    )
     rows = catalog.latest(bureau, catalog.Filters(), 3)
     urls = {row.title: row.url for row in rows}
     assert urls["Rangé"] == reverse("documents:detail", args=[filed.pk])
-    assert (
-        urls["piece.pdf"] == reverse("interventions:detail", args=[job.number]) + "#pieces-jointes"
-    )
+    assert urls["piece.pdf"] == reverse("documents:attachment", args=[piece.pk])
 
 
 def test_the_block_says_the_worksite_or_the_street(office, bureau, technicien):

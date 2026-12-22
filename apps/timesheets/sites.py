@@ -18,6 +18,9 @@ lecture groupée du lot F15, research.md R2).
    à 16 h par jour : il additionne des parts de journées et des heures notées.
 5. Les personnes sans date d'entrée dont un jour prévu tombe avant la création de leur compte :
    ce jour ne compte pas, et le relevé le dit (``left_out``, D-675).
+6. Chaque jour compté se lit avec ce qui l'explique (``_Share``, « Voir les jours », R17-1, D-683) :
+   l'arrondi se fait sur la suite des jours, ils font donc exactement le total de la personne.
+   ``worker_days`` donne les mêmes parts pour la semaine d'une personne.
 
 Partage d'une journée d'équipe entre chantiers (D-271), par exemple :
 
@@ -35,6 +38,7 @@ quels que soient le nombre de chantiers, d'étapes, de personnes et de jours.
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from fractions import Fraction
 from itertools import pairwise
@@ -46,8 +50,8 @@ from django.utils import timezone
 
 from apps.interventions import planning
 from apps.interventions.appointments import StepMoment
-from apps.worksites.hours import LeftOut, WorksiteHours
-from apps.worksites.models import Step, step_last_day
+from apps.worksites.hours import LeftOut, WorkedDay, WorksiteHours
+from apps.worksites.models import Step, Worksite, step_last_day
 
 from . import days, rules
 from .models import Overtime
@@ -152,6 +156,103 @@ def _part(worked: int, site_id: int, sites: dict[int, list], free, day_hours) ->
     return worked * mine / sum(end - start for start, end in free)
 
 
+@dataclass(frozen=True)
+class _Share:
+    """Part d'un chantier dans la journée d'une personne : ses minutes exactes, ce que les
+    interventions lui ont retiré, les chantiers du jour, le moment de ses étapes ce jour-là, et
+    les heures supplémentaires notées pour lui."""
+
+    worked: Fraction = Fraction(0)
+    removed: Fraction = Fraction(0)
+    sites: int = 1
+    moments: tuple[str, ...] = ()
+    noted: int = 0
+
+    @property
+    def minutes(self) -> Fraction:
+        return self.worked + self.noted
+
+    def notes(self, *, today: bool) -> tuple[str, ...]:
+        """Ce qui explique ce compte, du plus général au plus précis."""
+        found = list(self.moments)
+        if self.sites > 1:
+            found.append(f"journée partagée entre {self.sites} chantiers")
+        if removed := _rounded(self.removed):
+            found.append(f"{rules.hours_text(removed)} d'intervention retirée")
+        if self.noted:
+            found.append(f"dont {rules.hours_text(self.noted)} en plus")
+        if today:
+            found.append("jusqu'à maintenant")
+        return tuple(found)
+
+
+def _share(counted: rules.DayCount, site_id: int, sites: dict[int, list], day_hours):
+    """La part d'un chantier dans une journée comptée ; None sans journée de base, ou si l'étape ne
+    couvre aucune de ses heures. Retiré par les interventions : ce qu'elle aurait eu sans elles."""
+    if not counted.base:
+        return None
+    live = counted.live or counted
+    whole = _part(counted.base, site_id, sites, live.ranges, day_hours)
+    left = max(0, counted.base - counted.inside)
+    worked = _part(left, site_id, sites, live.free, day_hours) if left else Fraction(0)
+    if not whole and not worked:
+        return None
+    moments = {moment.in_a_sentence for moment in sites.get(site_id, ()) if not moment.all_day}
+    return _Share(worked, max(Fraction(0), whole - worked), max(1, len(sites)), (*sorted(moments),))
+
+
+@dataclass(frozen=True)
+class SiteDay:
+    """Un chantier dans la journée d'une personne : son nom, sa page, les heures qui lui
+    reviennent et ce qui les explique (les mots de « Voir les jours »)."""
+
+    number: str
+    name: str
+    url: str
+    minutes: int
+    text: str
+    notes: tuple[str, ...]
+
+
+def worker_days(worker, first: date, last: date, *, now=None, sheet=None) -> dict:
+    """Chantiers de chaque journée d'une personne, du ``first`` au ``last`` et jusqu'à maintenant,
+    par jour : ``{jour: (SiteDay, …)}``, un jour sans chantier compté absent (R17-1, D-683). Le
+    calcul de la fiche d'un chantier (``_share``) ; les heures supplémentaires notées pour un
+    chantier se lisent déjà dans la journée (``DayCount.items``) et ne sont pas reprises ici.
+    ``sheet`` : la feuille de ces jours, si la page l'a déjà lue (``days.read``)."""
+    now = timezone.localtime(now or timezone.now())
+    last = min(last, now.date())
+    if first > last:
+        return {}
+    sharing = _sharing({worker.pk}, first, last, sorted(planning.open_days(first, last)))
+    if not sharing:
+        return {}
+    sheet = sheet or days.read([worker], first, last, now=now)
+    names = Worksite.objects.in_bulk({site_id for found in sharing.values() for site_id in found})
+    result = {}
+    for (user_id, day), sites in sorted(sharing.items(), key=lambda item: item[0][1]):
+        counted = sheet.day(user_id, day)
+        lines = []
+        for site_id in sorted(sites, key=lambda pk: (names[pk].name.casefold(), pk)):
+            share = _share(counted, site_id, sites, sheet.hours.get(day.weekday()))
+            if share is None:
+                continue
+            minutes = _rounded(share.minutes)
+            lines.append(
+                SiteDay(
+                    number=names[site_id].number,
+                    name=names[site_id].name,
+                    url=reverse("worksites:detail", args=[names[site_id].number]),
+                    minutes=minutes,
+                    text=rules.hours_text(minutes),
+                    notes=share.notes(today=day == now.date()),
+                )
+            )
+        if lines:
+            result[day] = tuple(lines)
+    return result
+
+
 class SiteHours:
     """Fournisseur inscrit dans ``apps.worksites.hours`` (D-265)."""
 
@@ -185,19 +286,18 @@ class SiteHours:
                     for start, end, user_id in steps[site_id]
                     for day in _between(opened, start, min(end, last))
                 }
-        noted: dict[int, dict[int, int]] = defaultdict(dict)
-        for site_id, worker_id, minutes in (
+        noted = list(
             Overtime.objects.filter(worksite_id__in=by_id, removed_at__isnull=True)
-            .values("worksite_id", "worker_id")
+            .values("worksite_id", "worker_id", "day")
             .annotate(noted=Sum("minutes"))
-            .values_list("worksite_id", "worker_id", "noted")
-        ):
-            noted[site_id][worker_id] = minutes
+            .values_list("worksite_id", "worker_id", "day", "noted")
+        )
         team = {user_id for found in team_days.values() for user_id, _day in found}
-        every = {user_id for found in noted.values() for user_id in found}
+        every = {user_id for _site, user_id, _day, _minutes in noted}
         people = {user.pk: user for user in get_user_model().objects.filter(pk__in=team | every)}
-        shares: dict[int, dict[int, Fraction]] = {
-            site_id: defaultdict(Fraction) for site_id in by_id
+        # Par chantier, puis par personne : ce que chaque jour lui donne.
+        shares: dict[int, dict[int, dict[date, _Share]]] = {
+            site_id: defaultdict(dict) for site_id in by_id
         }
         left_out: dict[int, dict[int, date]] = defaultdict(dict)
         counted_days = [day for found in team_days.values() for _user_id, day in found]
@@ -208,35 +308,54 @@ class SiteHours:
             for site_id, found in team_days.items():
                 for user_id, day in found:
                     counted = sheet.day(user_id, day)
-                    worked = max(0, counted.base - counted.inside)
-                    if worked:
-                        free = (counted.live or counted).free
-                        hours = sheet.hours.get(day.weekday())
-                        shares[site_id][user_id] += _part(
-                            worked, site_id, sharing[user_id, day], free, hours
-                        )
+                    hours = sheet.hours.get(day.weekday())
+                    share = _share(counted, site_id, sharing[user_id, day], hours)
+                    if share is not None:
+                        shares[site_id][user_id][day] = share
+                    if counted.base:
                         continue
                     employed = sheet.employments[user_id]
                     before = day < employed.first and not employed.dated
                     if before and days.counts(people[user_id], employed, day):
                         left_out[site_id][user_id] = employed.first
-        for site_id, found in noted.items():
-            for user_id, minutes in found.items():
-                shares[site_id][user_id] += minutes
+        for site_id, user_id, day, minutes in noted:
+            found = shares[site_id][user_id]
+            found[day] = replace(found.get(day, _Share()), noted=minutes)
         return {
-            site_id: _hours(shares[site_id], people, left_out.get(site_id, {})) for site_id in by_id
+            site_id: _hours(shares[site_id], people, left_out.get(site_id, {}), today=now.date())
+            for site_id in by_id
         }
 
 
-def _hours(shares: dict[int, Fraction], people: dict, left_out: dict) -> WorksiteHours:
-    lines = sorted(
-        (planning.name_order(people[pk]), people[pk].display_name, _rounded(share))
-        for pk, share in shares.items()
+def _worked_days(found: dict[date, _Share], today: date) -> tuple[WorkedDay, ...]:
+    """Les jours d'une personne, dans l'ordre. Chacun prend la suite de l'arrondi du précédent :
+    ensemble, ils font exactement ses heures."""
+    lines, exact, told = [], Fraction(0), 0
+    for day, share in sorted(found.items()):
+        exact += share.minutes
+        minutes = _rounded(exact) - told
+        told += minutes
+        text = rules.hours_text(minutes)
+        lines.append(WorkedDay(day, minutes, text, share.notes(today=day == today)))
+    return tuple(lines)
+
+
+def _hours(shares: dict, people: dict, left_out: dict, *, today: date) -> WorksiteHours:
+    worked = {
+        pk: sum((share.minutes for share in found.values()), Fraction())
+        for pk, found in shares.items()
+    }
+    order = sorted(
+        (pk for pk, minutes in worked.items() if _rounded(minutes)),
+        key=lambda pk: (planning.name_order(people[pk]), people[pk].display_name),
     )
-    total = _rounded(sum(shares.values(), Fraction()))
+    total = _rounded(sum(worked.values(), Fraction()))
     return WorksiteHours(
         total=rules.hours_text(total),
-        people=tuple((name, rules.hours_text(minutes)) for _key, name, minutes in lines if minutes),
+        people=tuple(
+            (people[pk].display_name, rules.hours_text(_rounded(worked[pk]))) for pk in order
+        ),
+        days=tuple(_worked_days(shares[pk], today) for pk in order),
         # Le même total en minutes (lot F7, D-337) : budget d'heures et rentabilité.
         minutes=total,
         left_out=tuple(

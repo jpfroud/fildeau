@@ -78,7 +78,7 @@
         <ul class="media-tiles">
           {% for attachment in files %}
             {% if attachment.has_thumbnail %}
-              <li><a class="media-tile media-thumb" href="{% url 'attachments:serve' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
+              <li><a class="media-tile media-thumb" href="{% url 'attachments:photo_open' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
             {% else %}
               <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
             {% endif %}
@@ -164,14 +164,14 @@
       <div class="field-actions">
         {% if timer %}
           <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
-        {% elif intervention.status == "en_cours" %}
-          {# Temps arrêté, rapport pas encore envoyé (constat R10-2) : la suite est le rapport ; « Reprendre » vient en second. #}
-          <a class="button cta i-report" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>
+        {% elif intervention.status == "en_cours" or open_hours %}
+          {# Temps arrêté ou heures saisies depuis le dernier rapport signé, rapport pas encore envoyé (constats R10-1, R10-2) : la suite est la fin du travail et la signature ; « Reprendre le travail » vient en second. Les heures d'un passage déjà signé ne comptent pas : à la visite suivante, « Démarrer l'intervention ». #}
+          <a class="button cta i-report" href="{% url 'field:visit' intervention.number %}">Terminer et faire signer</a>
           <form class="resume" method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
             {% csrf_token %}
             {{ start_form.token }}
             {% include "interventions/field/_send.html" %}
-            <button type="submit" class="secondary i-play">Reprendre<span class="visually-hidden"> l'intervention</span></button>
+            <button type="submit" class="secondary i-play">Reprendre le travail</button>
           </form>
         {% else %}
           <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>

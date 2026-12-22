@@ -23,6 +23,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.core.seen import reopen
+
 from .models import FormSubmission
 
 ARRIVED = "Déjà enregistré : votre premier envoi était bien arrivé."
@@ -35,8 +37,8 @@ def already(what: str) -> str:
 
 
 ALREADY = already("vérifiez ici et ajoutez ce qui manque")  # la page montre ce qui est enregistré
-USED_ELSEWHERE = (
-    "Ce formulaire a déjà servi pour un autre envoi. Rechargez la page, puis recommencez."
+USED_ELSEWHERE = reopen(
+    "Ce formulaire a déjà servi pour un autre envoi : recommencez depuis sa dernière version."
 )
 
 

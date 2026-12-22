@@ -112,6 +112,8 @@ def test_a_file_from_before_is_refused_a_new_one_served(subcontractor_client, te
     old_photo = MessageFile.objects.get(original_name="ancienne-photo.jpg")
     assert subcontractor_client.get(reverse("chat:file", args=[old_pdf.pk])).status_code == 403
     assert subcontractor_client.get(reverse("chat:thumb", args=[old_photo.pk])).status_code == 403
+    large = reverse("chat:photo_open", args=[old_photo.pk])
+    assert subcontractor_client.get(large).status_code == 403
     new = factories.chat_message(arrived, technicien, text="")
     new_pdf = factories.chat_file(new, name="nouveau-plan.pdf")
     new_photo = factories.chat_file(

@@ -8,7 +8,7 @@ Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans ê
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556) : 403 avec la raison |
+| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (429, 15 min, jamais prolongé par un essai) : page « Connexion bloquée » avec l'heure de la fin (D-712, D-713) ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié et la même heure, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556) : 403 avec la raison |
 | `/deconnexion/` | POST | authenticated | Ferme la session, retour à la connexion |
 | `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai ; après 5 essais faux du mot de passe actuel, 429 avec l'heure de reprise (D-555) |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; depuis L2 : résumé et planning pour le bureau, « Mon planning » pour un intervenant ; voir L2) |
@@ -16,7 +16,8 @@ Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans ê
 | `/comptes/nouveau/` | GET, POST | direction | Création avec mot de passe provisoire ; depuis D-427, renvoie vers `/employes/nouveau/` |
 | `/comptes/<id>/` | GET, POST | direction | Modifier rôle, nom, « intervient sur le terrain » ; rôle Bureau ou Direction donné : sessions fermées (D-551) ; dit jusqu'à quand vaut un mot de passe provisoire (D-556) |
 | `/comptes/<id>/desactiver/`, `/comptes/<id>/reactiver/` | POST | direction | Une Direction ne peut pas se désactiver elle-même ; ce qui reste au nom de la personne est montré avant (010, FR-040) |
-| `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire valable 30 jours, `must_change_password` vrai, sessions fermées, attente du mot de passe actuel levée, appareils retirés des notifications (010, FR-041) |
+| `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire valable 30 jours, `must_change_password` vrai, sessions fermées, attente du mot de passe actuel levée, connexion débloquée (D-712), appareils retirés des notifications (010, FR-041) |
+| `/comptes/<id>/debloquer/` | POST | direction | « Débloquer » après trop de mots de passe faux (D-713) ; sans effet ni journal si rien n'est bloqué |
 | `/comptes/<id>/fermer-sessions/` | POST | direction | Pose `sessions_revoked_at` : toute session ouverte avant est refusée (revue D6) ; appareils retirés des notifications (010, FR-041) |
 | `/healthz` | GET | public | Voir `health.md` |
 | `/static/…` | GET | public | Fichiers statiques (whitenoise) |

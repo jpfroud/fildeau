@@ -13,6 +13,7 @@ urlpatterns = [
     path("recherche/", core_views.search_page, name="search"),
     path("reglages/", views_settings.site_settings, name="site_settings"),
     path("reglages/logo/", views_settings.site_logo, name="site_logo"),
+    path("reglages/logo/papier/", views_settings.site_logo_paper, name="site_logo_paper"),
     path("reglages/horaires/", views_settings.working_hours, name="working_hours"),
     path("reglages/phrases-types/", include("apps.interventions.urls_phrases")),
     # Coût horaire moyen (lot F7, spec 020) : onglet de Paramètres, la Direction seulement.

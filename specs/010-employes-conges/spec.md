@@ -289,8 +289,8 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 
 **Conservation (US5)**
 
-- **FR-019**: La Direction DOIT pouvoir choisir la durée de conservation (2, 3, 5 ou 10 ans) ; sans choix, rien NE DOIT être effacé.
-- **FR-020**: La purge de chaque nuit DOIT effacer les demandes de congé, les absences du planning (retirées ou non) dont le dernier jour est plus ancien que la durée, et les droits annuels des années terminées depuis plus longtemps ; elle DOIT noter les nombres au journal, sans autre donnée.
+- **FR-019**: La Direction DOIT pouvoir choisir la durée de conservation (2, 3, 5 ou 10 ans) ; sans choix, rien NE DOIT être effacé. Une durée qui efface quelque chose dès la prochaine nuit NE DOIT être enregistrée qu'après une question qui dit combien de congés, d'absences, de droits annuels et de documents partiront pour toujours ; ces nombres DOIVENT être ceux de la purge de la nuit (FR-020, FR-032), relus à la réponse (D-711).
+- **FR-020**: La purge de chaque nuit DOIT effacer les demandes de congé, les absences du planning (retirées ou non) dont le dernier jour est plus ancien que la durée, et les droits annuels des années terminées depuis plus longtemps ; elle DOIT noter les nombres au journal, sans autre donnée. L'écran de la durée DOIT toujours dire ce que la prochaine nuit effacera et ce que la dernière a effacé, en nombres seulement (D-711).
 
 **E-mail et date de retour (US7, lot L6)**
 
@@ -331,7 +331,7 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 - **FR-022**: Les migrations DOIVENT être additives et compatibles avec la version en service (ADR-0002, D-071) ; aucune migration dans `apps/interventions`.
 - **FR-023**: Les écrans DOIVENT reprendre les composants du look (C1) sans renommer de classe partagée ; les nouvelles classes DOIVENT commencer par `emp-` ; CSP stricte (aucun style ni script en ligne), français simple, accessibilité (axe sans violation au bureau et au téléphone).
 - **FR-024**: `notify_leave_decision(leave, event, actor)` DOIT être le seul point d'appel des notifications de congé, documenté pour F2, sans effet dans ce lot.
-- **FR-025**: La Direction DOIT voir, en haut de son tableau de bord (bureau et téléphone), une carte « À faire pour démarrer » qui ne liste que les réglages encore manquants, dans l'ordre de la mise en route (nom de l'entreprise, horaires, canton des jours fériés, premier employé de terrain, droits de vacances, case « absences tenues dans Fildeau »), une ligne et un lien chacun ; la carte disparaît d'elle-même quand tout est fait (rien d'enregistré, ni bouton pour la masquer) ; le Bureau et le terrain ne la voient jamais *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-532).
+- **FR-025**: La Direction DOIT voir, en haut de son tableau de bord (bureau et téléphone), une carte « À faire pour démarrer » qui ne liste que les réglages encore manquants, dans l'ordre de la mise en route (sa propre double authentification et sa date, D-720 ; nom de l'entreprise, horaires, canton des jours fériés, premier employé de terrain, droits de vacances, case « absences tenues dans Fildeau »), une ligne et un lien chacun ; la carte disparaît d'elle-même quand tout est fait (rien d'enregistré, ni bouton pour la masquer) ; le Bureau et le terrain ne la voient jamais *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-532).
 
 ### Key Entities
 

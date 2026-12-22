@@ -142,11 +142,30 @@ def test_stale_activation_tab_cannot_swap_an_active_phone(clock, login_client, e
 def test_daily_reminder_shows_once_a_day_and_never_in_partial_pages(login_client, bureau):
     client = login_client(bureau)
     _set_deadline(client, bureau, timezone.now() + timedelta(days=3))
-    partial = client.get("/", HTTP_HX_REQUEST="true")
+    page = reverse("interventions:list")
+    partial = client.get(page, HTTP_HX_REQUEST="true")
     assert "Activez la double authentification" not in partial.content.decode()
-    first = client.get("/").content.decode()
+    first = client.get(page).content.decode()
     assert "Activez la double authentification avant le" in first
-    assert "Activez la double authentification" not in client.get("/").content.decode()
+    assert "Activez la double authentification" not in client.get(page).content.decode()
+
+
+def test_the_reminder_stays_on_the_home_page_until_it_is_done(login_client, enroll, bureau):
+    """P50-3 (D-720) : à l'accueil, la phrase jaune et sa date ne partent pas après la première
+    page du jour ; une seule fois par affichage, et plus rien une fois l'application active."""
+    client = login_client(bureau)
+    deadline = timezone.now() + timedelta(days=3)
+    _set_deadline(client, bureau, deadline)
+    said = f"Activez la double authentification avant le {two_factor.local_datetime(deadline)}"
+    client.get(reverse("interventions:list"))  # le rappel du jour est déjà donné ailleurs
+    for _ in range(3):
+        page = client.get("/")
+        # Une fois sous le titre du bureau, une fois sous « Bonjour » au téléphone.
+        assert _text(page).count(said) == 2
+        assert len(page.context["messages"]) == 1
+    assert "Activez la double" not in _text(client.get("/", HTTP_HX_REQUEST="true"))
+    enroll(bureau)
+    assert "Activez la double authentification" not in _text(client.get("/"))
 
 
 def test_reminder_stops_once_the_app_is_active_from_another_session(login_client, enroll, bureau):
@@ -204,9 +223,10 @@ def test_session_opened_before_the_lot_gets_its_week_at_its_first_request(bureau
     son délai part de sa première requête, comme à une connexion, et n'est fixé qu'une fois."""
     client = Client()
     client.force_login(bureau)
-    assert "Activez la double authentification avant le" in _text(client.get("/"))
+    page = reverse("interventions:list")
+    assert "Activez la double authentification avant le" in _text(client.get(page))
     assert TwoFactor.objects.get(user=bureau).deadline > timezone.now() + timedelta(days=6)
-    assert "Activez la double authentification" not in _text(client.get("/"))  # une fois par jour
+    assert "Activez la double authentification" not in _text(client.get(page))  # une fois par jour
     other = Client()
     other.force_login(bureau)
     other.get("/")

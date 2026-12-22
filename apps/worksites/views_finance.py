@@ -28,7 +28,7 @@ from .views import (
     told_stale,
     visible_worksite,
 )
-from .views_files import _already, _cancelled, _chosen_step, _page, _sent
+from .views_files import _already, _page, _sent, accepted, not_open, proposed_step, shut
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
@@ -50,14 +50,14 @@ def extra_add(request, number):
     """Travail écrit ou dicté, étape et photos facultatives (FR-001) ; « À classer » ; aucune
     notification (D-330). Retour à l'onglet « Étapes »."""
     worksite = visible_worksite(request, number)
-    if _cancelled(request, worksite):
-        return to_detail(worksite)
+    reason = shut(request, worksite)
     if request.method != "POST":
-        step = _chosen_step(worksite, request.GET.get("etape"))
-        form = ExtraWorkForm(worksite=worksite, initial={"step": step.pk if step else None})
+        if reason:
+            return not_open(request, worksite, reason)
+        form = ExtraWorkForm(worksite=worksite, initial={"step": proposed_step(request, worksite)})
         return _page(request, FORM, worksite, form)
     form = ExtraWorkForm(request.POST, request.FILES, worksite=worksite)
-    if not form.is_valid():
+    if not accepted(form, reason):
         return _page(request, FORM, worksite, form)
     data = form.cleaned_data
     try:
@@ -72,7 +72,7 @@ def extra_add(request, number):
     except AlreadyRecordedError:
         return _already(request, worksite)
     except ValidationError as error:
-        form.add_error(None, error)
+        form.refuse(error)
         return _page(request, FORM, worksite, form)
     messages.success(request, "Travail supplémentaire enregistré.")
     return _sent(request, worksite)

@@ -21,8 +21,20 @@
     {% endif %}
     {% if office.hours %}
       {% if office.hours.people %}
+        {# « Voir les jours » (R17-1, D-683) : de quoi vérifier ce total et l'expliquer au client. #}
         <ul class="ts-site-people">
-          {% for name, text in office.hours.people %}<li><span class="ts-site-name">{{ name }}</span> <span class="ts-site-value">{{ text }}</span></li>{% endfor %}
+          {% for name, text, days in office.hours.rows %}
+            <li><span class="ts-site-name">{{ name }}</span> <span class="ts-site-value">{{ text }}</span>
+              {% if days %}
+                <details class="hint-more ts-site-more">
+                  <summary class="i-chevron-right">Voir les jours<span class="visually-hidden"> de {{ name }}</span></summary>
+                  <ul class="ts-site-days">
+                    {% for day in days %}<li><span>{{ day.day|short_period:day.day }}</span> <strong>{{ day.text }}</strong>{% for note in day.notes %} <span class="hint">{{ note }}</span>{% endfor %}</li>{% endfor %}
+                  </ul>
+                </details>
+              {% endif %}
+            </li>
+          {% endfor %}
         </ul>
       {% else %}
         <p class="hint">Aucune heure pour l'instant.</p>

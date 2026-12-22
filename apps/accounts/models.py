@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.normalize import NAME_KEY_LENGTH, name_key
 
-from . import devices
+from . import devices, lockout
 
 
 class Role(models.TextChoices):
@@ -234,8 +234,9 @@ class User(AbstractUser):
     def set_provisional_password(self, password: str) -> None:
         """Mot de passe provisoire donné par le bureau ou la Direction : à changer à la
         connexion suivante, dans les 30 jours (D-556) ; toute session ouverte est fermée (revue
-        technique R1), les appareils quittent les notifications (D-541) et l'attente du mot de
-        passe actuel, s'il y en a une, est levée (D-555)."""
+        technique R1), les appareils quittent les notifications (D-541), et la personne entre
+        aussitôt : l'attente du mot de passe actuel est levée (D-555), la connexion débloquée
+        (D-712)."""
         self.set_password(password)
         self.must_change_password = True
         self.provisional_since = timezone.now()
@@ -248,6 +249,7 @@ class User(AbstractUser):
             "password_failures",
             "last_password_failure_at",
         )
+        lockout.forget(self.username)
 
     @property
     def is_office(self) -> bool:

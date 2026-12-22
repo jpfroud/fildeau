@@ -26,22 +26,24 @@
   {% if location.is_logement %}
     <section class="dir-block" aria-labelledby="location-occupants">
       <h2 id="location-occupants">Occupants</h2>
+      {# Un occupant annoncé pour plus tard n'est pas l'occupant actuel (D-777). #}
+      {% for later in announced %}<p>À partir du {{ later.start_date|date:"d.m.Y" }} : <a href="{% url 'directory:person' later.person.pk %}">{{ later.person.name }}</a></p>{% endfor %}
       {% if occupancies %}
         <div class="table-wrap">
           <table>
             <thead><tr><th scope="col">Occupant</th><th scope="col">Entrée</th><th scope="col">Sortie</th></tr></thead>
             <tbody>
-              {% for occupancy in occupancies %}
+              {% for row in occupancies %}
                 <tr>
-                  <td><a href="{% url 'directory:person' occupancy.person.pk %}">{{ occupancy.person.name }}</a></td>
-                  <td>{{ occupancy.start_date|date:"d.m.Y" }}</td>
-                  <td>{{ occupancy.end_date|date:"d.m.Y"|default:"Occupant actuel" }}</td>
+                  <td><a href="{% url 'directory:person' row.person.pk %}">{{ row.person.name }}</a></td>
+                  <td>{{ row.start_date|date:"d.m.Y" }}</td>
+                  <td>{% if row == occupancy %}Occupant actuel{% if row.end_date %}, jusqu'au {{ row.end_date|date:"d.m.Y" }}{% endif %}{% else %}{{ row.end_date|date:"d.m.Y" }}{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-      {% else %}
+      {% elif not announced %}
         <p class="hint">Aucun occupant enregistré.</p>
       {% endif %}
     </section>

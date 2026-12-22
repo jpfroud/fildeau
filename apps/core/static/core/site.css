@@ -3667,7 +3667,9 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .visit-proof > legend.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }
 /* Zone de signature (core/signature.js, D-192) : cadre 5:2, assez grand pour un pouce sur un
    écran de 390 px ; le doigt y trace au lieu de faire défiler la page. */
-.signature-pad { position: relative; margin: 0.75rem 0 0.35rem; }
+/* Au plus 30rem (480 × 192 px, la forme de D-192 gardée) : sur une tablette, le cadre faisait la
+   moitié de l'écran et repoussait le récapitulatif hors de la vue (TAB-G15). */
+.signature-pad { position: relative; max-width: 30rem; margin: 0.75rem 0 0.35rem; }
 .signature-pad[hidden] { display: none; }
 .signature-canvas {
   display: block;
@@ -3697,6 +3699,13 @@ button.signature-clear {
 }
 /* Le grand bouton du rapport, comme la maquette (s1-09). */
 .visit-form button.cta { max-width: 36rem; min-height: 48px; margin-top: 0.5rem; font-size: 1.1rem; }
+/* Rapport sur tablette, dès 768 px (TAB-G15, D-400) : le récapitulatif à gauche ; l'issue, la
+   signature et le bouton à droite, visibles ensemble : le client voit ce qu'il signe. Au
+   téléphone, une colonne, dans l'ordre de s1-09. */
+@media (min-width: 48rem) {
+  .visit-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; align-items: start; }
+  .visit-page > * { min-width: 0; }
+}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Double authentification (lot T2, D-169) : activation, codes de secours, état au profil.   */

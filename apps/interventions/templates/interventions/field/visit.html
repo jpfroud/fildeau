@@ -20,76 +20,80 @@
 
   {# Les corbeilles des photos sont des formulaires : le récapitulatif reste hors du formulaire du rapport (pas de formulaire dans un formulaire) ; la ligne d'issue suit le choix par .visit-page (site.css). #}
   <div class="visit-page">
-    {# Ce que le client voit et atteste (FR-005, FR-006) : ni prix, ni facturation, ni motif. #}
-    <section class="recap-card" aria-labelledby="recapitulatif">
-      <h2 id="recapitulatif" class="visually-hidden">Récapitulatif pour le client</h2>
-      <div class="recap-place i-wrench">
-        <p class="recap-title">{% if summary.title %}{{ summary.title }}{% else %}Intervention {{ summary.number }}{% endif %}</p>
-        <p class="recap-address i-pin">{{ summary.address }}</p>
-        {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
-        {# Suit l'issue choisie plus bas, sans script (site.css). #}
-        <p class="outcome-line"><span class="outcome-none">Issue à choisir plus bas</span><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
-      </div>
-      <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>
-    </section>
+    {# Tablette, dès 768 px (TAB-G15, D-400) : le récapitulatif à gauche ; l'issue, la signature et le bouton à droite, visibles ensemble : le client voit ce qu'il signe. Au téléphone, une colonne, dans l'ordre de s1-09. #}
+    <div class="visit-summary">
+      {# Ce que le client voit et atteste (FR-005, FR-006) : ni prix, ni facturation, ni motif. #}
+      <section class="recap-card" aria-labelledby="recapitulatif">
+        <h2 id="recapitulatif" class="visually-hidden">Récapitulatif pour le client</h2>
+        <div class="recap-place i-wrench">
+          <p class="recap-title">{% if summary.title %}{{ summary.title }}{% else %}Intervention {{ summary.number }}{% endif %}</p>
+          <p class="recap-address i-pin">{{ summary.address }}</p>
+          {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
+          {# Suit l'issue choisie plus bas, sans script (site.css). #}
+          <p class="outcome-line"><span class="outcome-none">Issue à choisir plus bas</span><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
+        </div>
+        <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>
+      </section>
 
-    {# Heures du passage (F1) : carte comme « Travaux effectués » (T026), une ligne par saisie. #}
-    <section class="report-card visit-hours" aria-labelledby="heures">
-      <div class="card-head">
-        <h2 id="heures" class="card-title i-clock">Heures</h2>
-        <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin">Saisir<span class="visually-hidden"> des heures</span></a>
-      </div>
-      {% if summary.hours %}
-        <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
-        {% if summary.totals|length > 1 %}
-          <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
+      {# Heures du passage (F1) : carte comme « Travaux effectués » (T026), une ligne par saisie. #}
+      <section class="report-card visit-hours" aria-labelledby="heures">
+        <div class="card-head">
+          <h2 id="heures" class="card-title i-clock">Heures</h2>
+          <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin">Saisir<span class="visually-hidden"> des heures</span></a>
+        </div>
+        {% if summary.hours %}
+          <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
+          {% if summary.totals|length > 1 %}
+            <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
+          {% endif %}
+        {% else %}
+          <p>Aucune heure saisie{% if has_visits %} depuis le dernier passage{% endif %}.</p>
         {% endif %}
-      {% else %}
-        <p>Aucune heure saisie{% if has_visits %} depuis le dernier passage{% endif %}.</p>
-      {% endif %}
-    </section>
+      </section>
 
-    <section class="report-card" aria-labelledby="travaux">
-      <h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>
-      <div class="report-row">
-        <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
-        <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>
-      </div>
-    </section>
+      <section class="report-card" aria-labelledby="travaux">
+        <h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>
+        <div class="report-row">
+          <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
+          <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>
+        </div>
+      </section>
 
-    <section class="report-card" aria-labelledby="photos-passage">
-      <h2 id="photos-passage" class="card-title i-camera">Photos ({{ summary.photos }})</h2>
-      <ul class="media-tiles">
-        {% for photo, removable in photos %}
-          <li class="thumb-item">
-            {% if photo.has_thumbnail %}
-              <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
-            {% else %}
-              <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
-            {% endif %}
-            {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
-          </li>
-        {% endfor %}
-        <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}?retour=fin">Ajouter une photo</a></li>
-      </ul>
-    </section>
-
-    <section class="report-plain" aria-labelledby="materiel">
-      <h2 id="materiel">Matériel utilisé</h2>
-      {% if summary.material %}
-        <ul class="rows rows--links">
-          {% for row in summary.material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">{{ row.used_label }}<span class="visually-hidden"> : modifier le matériel</span></a></li>{% endfor %}
+      <section class="report-card" aria-labelledby="photos-passage">
+        <h2 id="photos-passage" class="card-title i-camera">Photos ({{ summary.photos }})</h2>
+        <ul class="media-tiles">
+          {% for photo, removable in photos %}
+            <li class="thumb-item">
+              {% if photo.has_thumbnail %}
+                <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
+              {% else %}
+                <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
+              {% endif %}
+              {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
+            </li>
+          {% endfor %}
+          <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}?retour=fin">Ajouter une photo</a></li>
         </ul>
-      {% else %}
-        <p>Aucun matériel noté.</p>
-      {% endif %}
-    </section>
+      </section>
 
-    {% if warnings %}
-      <div class="notice" role="note">
-        <ul class="plain-list">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
-      </div>
-    {% endif %}
+      <section class="report-plain" aria-labelledby="materiel">
+        <h2 id="materiel">Matériel utilisé</h2>
+        {% if summary.material %}
+          <ul class="rows rows--links">
+            {% for row in summary.material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">{{ row.used_label }}<span class="visually-hidden"> : modifier le matériel</span></a></li>{% endfor %}
+          </ul>
+        {% else %}
+          <p>Aucun matériel noté.</p>
+        {% endif %}
+      </section>
+
+      {# Ce qui manque au récapitulatif (heures, compte rendu) : sous lui, dans sa colonne sur une tablette ; l'issue, la signature et le bouton restent ensemble à l'écran à côté (TAB-G15). #}
+      {% if warnings %}
+        <div class="notice" role="note">
+          <ul class="plain-list">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+        </div>
+      {% endif %}
+    </div>
 
     {# Photo facultative du motif : envoi plus long, comme l'écran des photos (D-151). #}
     <form method="post" action="{% url 'field:visit' intervention.number %}" enctype="multipart/form-data" class="visit-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>

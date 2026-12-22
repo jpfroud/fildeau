@@ -125,6 +125,34 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
     assert 'enctype="multipart/form-data"' in page
 
 
+def _inside(page: str, opening: str, mark: str) -> bool:
+    """``mark`` vient avant la fin de la division ouverte par ``opening``."""
+    head = page[page.index(opening) : page.index(mark)]
+    return head.count("<div") > head.count("</div>")
+
+
+def test_tablet_columns_keep_the_order_of_the_mockup(field, planned):
+    """TAB-G15 (D-400) : le récapitulatif et ce qui lui manque dans une colonne ; l'issue, la
+    signature et le bouton dans l'autre, visibles ensemble. Dans la page, l'ordre de s1-09."""
+    page = field.get(_url("visit", planned)).content.decode()
+    summary = '<div class="visit-summary">'
+    inside = ('class="recap-card"', 'id="heures"', 'id="travaux"', 'id="photos-passage"')
+    for mark in (*inside, 'id="materiel"', "Aucune heure n&#x27;est saisie."):
+        assert _inside(page, summary, mark), mark
+    assert not _inside(page, summary, 'class="visit-form"')
+    marks = [
+        summary,
+        'class="recap-card"',
+        'id="materiel"',
+        'class="visit-form"',
+        'name="outcome"',
+        'name="proof"',
+        "Terminer et envoyer le rapport",
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+
+
 def test_the_page_shows_no_price_billing_or_contact(field, planned):
     page = field.get(_url("visit", planned)).content.decode()
     hidden = ("BON-7788", "Dominique", "000 333", "CHF", "Prix", "factur", "Régie")

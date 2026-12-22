@@ -1388,6 +1388,8 @@ div.errors {
   font-weight: 600;
 }
 div.errors p { margin: 0.25rem 0; }
+/* Liste des champs en erreur vide (seule la phrase d'un filtre caché) : rien à montrer ni à lire. */
+div.errors ul:empty { display: none; }
 
 .notice {
   margin: 1rem 0;
@@ -2576,10 +2578,11 @@ dl.details dd { margin: 0; }
   }
   /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande, téléphone
      puis e-mail d'un client) : chacun sa ligne de 44 px, sinon la marge de l'un couvrirait le bas du
-     texte de l'autre. Chez le technicien, « Appeler » double déjà le numéro : sa carte reste celle
-     de la maquette. */
+     texte de l'autre. Un lien seul sous son libellé a sa règle avec les cartes (`.info-body`) : elle
+     n'agrandit pas la carte. Chez le technicien, « Appeler » double déjà le numéro : sa carte reste
+     celle de la maquette. */
   dl.details dd > a:not(.button), .ws-facts dd > a:not(.button),
-  .info-body > p > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
+  .info-body > p:not(.info-label + p:last-child) > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
   .checks > div > label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
@@ -3947,6 +3950,11 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .content h2.info-label { margin: 0; color: var(--label); font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
 .info-card .button.call { flex: none; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
 .info-card .button.call::before { width: 1.15rem; height: 1.15rem; }
+/* Téléphone (D-357) : le lien seul d'une carte, sous son libellé (la régie d'un immeuble, l'immeuble
+   d'un logement), touché sur 44 px par sa marge intérieure ; la carte ne grandit pas. */
+@media (max-width: 47.99rem) {
+  .info-body > .info-label + p:last-child > a:only-child:not(.button) { padding-block: calc((44px - 1.1em) / 2); }
+}
 /* Documents et photos en tuiles (M1, M2) ; « Ajouter une photo » en contour. */
 .content section.media-card { padding: 0.75rem 1rem 0.85rem; }
 h2#documents { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; font-size: 0.9375rem; font-weight: 600; }

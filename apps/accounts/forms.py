@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.formats import time_format
 
 from apps.core.audit import record
+from apps.core.seen import SeenMixin
 
 from . import limits, two_factor, waiting
 from .models import (
@@ -258,7 +259,10 @@ class AccountCreateForm(forms.ModelForm):
         return user
 
 
-class AccountUpdateForm(forms.ModelForm):
+class AccountUpdateForm(SeenMixin, forms.ModelForm):
+    """« Compte et accès » : une correction n'efface plus celle qu'une autre Direction vient
+    d'enregistrer, ni ne rend un rôle retiré (recette R48-7, D-661)."""
+
     class Meta:
         model = User
         fields = ["first_name", "last_name", "role", "is_field_worker"]

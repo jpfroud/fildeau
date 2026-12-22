@@ -16,7 +16,7 @@ class TimesheetsConfig(AppConfig):
         from apps.staff import hours
         from apps.worksites import hours as worksite_hours
 
-        from .open_work import weeks
+        from .open_work import corrections, weeks
         from .provider import CARDS, KEEPER
         from .sites import PROVIDER
 
@@ -25,3 +25,4 @@ class TimesheetsConfig(AppConfig):
         worksite_hours.register(PROVIDER)
         # Semaines à valider avant un départ (lot L6, D-540).
         open_work.register(open_work.WEEKS, weeks)
+        open_work.register(open_work.CORRECTIONS, corrections)  # recette R48-3

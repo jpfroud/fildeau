@@ -12,8 +12,8 @@ service) : une erreur annule le geste.
   60 caractères avec son suffixe « (2) »… si le nom est pris, chaque essai dans un point de
   sauvegarde), avec le responsable, l'équipe par défaut et les équipes des étapes (comptes
   actifs du personnel) ; ensuite les sous-traitants suivent les étapes, et un employé qui
-  arrive au chantier est ajouté (cahier de recette V6) ; aucun employé n'est retiré tout seul,
-  ni rajouté après un retrait : ils se gèrent à la main (FR-027).
+  arrive au chantier est ajouté (cahier de recette V6, D-624) ; aucun employé n'est retiré tout
+  seul, ni rajouté après un retrait : ils se gèrent à la main (FR-027).
 - Le lien n'est jamais retiré : un chantier annulé perd ses sous-traitants et retrouve le même
   groupe s'il est rétabli. Un groupe archivé suit toujours les étapes (cloisonnement, TM-074).
 

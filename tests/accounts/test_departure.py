@@ -13,9 +13,9 @@ from apps.accounts import open_work
 from apps.fleet import services as fleet
 from apps.fleet.models import Vehicle
 from apps.interventions import closures
-from apps.interventions.models import Status
+from apps.interventions.models import Meeting, Status
 from apps.staff.models import Employee, LeaveRequest, LeaveStatus
-from apps.timesheets.models import WeekValidation
+from apps.timesheets.models import CorrectionRequest, RequestStatus, WeekValidation
 from apps.worksites import services as worksites
 from apps.worksites.models import Worksite
 from tests import factories
@@ -375,7 +375,8 @@ def test_reading_costs_the_same_whatever_the_number(
 ):
     _everything(leaving, direction, technicien_b)
     factories.chat_group(direction, leaving, technicien_b)
-    with django_assert_num_queries(11):
+    # Rendez-vous et demandes de correction (R48-3, D-652) : une lecture chacun.
+    with django_assert_num_queries(13):
         open_work.of(leaving)
     site = Worksite.objects.get(name="Villa des Essais")
     for number in range(3):
@@ -384,7 +385,11 @@ def test_reading_costs_the_same_whatever_the_number(
         factories.chat_group(direction, leaving, technicien_b)
         factories.planned(direction, [leaving], TODAY + timedelta(days=10 + number))
         sites.step(site, direction, label=f"Étape {number}", start=TODAY, team=[leaving])
-    with django_assert_num_queries(11):
+        _meeting(direction, f"Atelier {number}", TODAY + timedelta(days=10 + number), [leaving])
+        CorrectionRequest.objects.create(
+            worker=leaving, day=TODAY - timedelta(days=1 + number), message=f"Demande {number}"
+        )
+    with django_assert_num_queries(13):
         open_work.of(leaving)
 
 
@@ -526,3 +531,88 @@ def test_the_registry_keeps_order_and_ignores_what_is_empty(technicien):
         open_work.register(1, full)  # inscrite deux fois : une seule ligne
         assert len(open_work.of(technicien)) == 1
     assert "a" not in _groups(technicien)
+
+
+def _meeting(direction, title, day, people, **fields):
+    kind = fields.pop("kind", "atelier")
+    meeting = Meeting.objects.create(
+        title=title,
+        kind=kind,
+        slot=fields.pop("slot", "" if kind == "offre" else "journee"),
+        start_date=day,
+        end_date=day,
+        created_by=direction,
+        **fields,
+    )
+    meeting.people.set(people)
+    return meeting
+
+
+def test_meetings_to_come_and_pending_corrections_stay_in_his_name(
+    direction, leaving, technicien_b
+):
+    """Recette R48-3 (D-652) : un rendez-vous « Atelier ou dépôt » à venir, une offre pas encore
+    rendue et une demande de correction en attente restent à son nom, avec la page où chacun se
+    règle ; un rendez-vous passé, retiré ou d'un autre, une offre rendue, une demande traitée ou
+    retirée n'y sont pas."""
+    today = timezone.localdate()
+    later = today + timedelta(days=13)
+    workshop = _meeting(direction, "Atelier du dépôt", later, [leaving, technicien_b])
+    offer = _meeting(direction, "Offre de la cuisine", later, [leaving], kind="offre")
+    _meeting(direction, "Atelier passé", today - timedelta(days=2), [leaving])
+    _meeting(
+        direction,
+        "Atelier retiré",
+        later,
+        [leaving],
+        removed_at=timezone.now(),
+        removed_by=direction,
+    )
+    _meeting(direction, "Atelier du collègue", later, [technicien_b])
+    _meeting(
+        direction,
+        "Offre rendue",
+        later,
+        [leaving],
+        kind="offre",
+        handed_at=timezone.now(),
+        handed_by=direction,
+    )
+    pending = CorrectionRequest.objects.create(
+        worker=leaving, day=today - timedelta(days=1), message="Il manque une heure mardi"
+    )
+    for status, fields in (
+        (RequestStatus.ANSWERED, {"answered_at": timezone.now(), "answered_by": direction}),
+        (RequestStatus.WITHDRAWN, {"withdrawn_at": timezone.now()}),
+    ):
+        CorrectionRequest.objects.create(
+            worker=leaving,
+            day=today - timedelta(days=1),
+            message="Déjà réglée",
+            status=status,
+            **fields,
+        )
+
+    groups = _groups(leaving)
+    meetings = groups["rendez-vous"]
+    assert (meetings.count, meetings.label) == (2, "rendez-vous à venir")
+    assert [(item.text, item.url) for item in meetings.items] == [
+        ("Atelier du dépôt", reverse("planning:meeting", args=[workshop.pk])),
+        ("Offre de la cuisine", reverse("planning:meeting", args=[offer.pk])),
+    ]
+    assert "Atelier ou dépôt" in meetings.items[0].detail
+    corrections = groups["corrections"]
+    assert (corrections.count, corrections.label) == (1, "demande de correction en attente")
+    assert [(item.text, item.url, item.detail) for item in corrections.items] == [
+        (
+            f"Demande de correction du {pending.day:%d.%m.%Y}",
+            reverse("timesheets:request_answer", args=[pending.pk]),
+            "Il manque une heure mardi",
+        )
+    ]
+    # Le collègue garde son rendez-vous partagé ; il n'a aucune demande.
+    assert [item.text for item in _groups(technicien_b)["rendez-vous"].items] == [
+        "Atelier du dépôt",
+        "Atelier du collègue",
+    ]
+    assert "corrections" not in _groups(technicien_b)

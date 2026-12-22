@@ -195,8 +195,13 @@ def test_finish_offers_the_same_hours_to_the_whole_active_team(
         (technicien, 90),
     ]
     assert fieldwork.running_timer(planned) is None
-    # Chacun reste libre de décocher : « Ajouter des heures » reste à chacun (FR-023).
-    assert "Démarrer l'intervention" in _page(tom.get(_url("detail", planned)))
+    # Temps arrêté, rapport pas encore envoyé : la grande action est le rapport, « Reprendre »
+    # vient en second (constat R10-2) ; « Ajouter des heures » reste à chacun (FR-023).
+    page = _page(tom.get(_url("detail", planned)))
+    actions = page[page.index('class="field-actions"') :]
+    assert 'class="button cta i-report"' in actions
+    assert actions.index("Rapport d'intervention") < actions.index("Reprendre")
+    assert "Démarrer l'intervention" not in page
 
 
 def test_a_second_finish_is_refused_and_records_nothing(
@@ -427,7 +432,8 @@ def test_a_removed_starter_takes_the_timer_away(clock, bureau, tom, lou, planned
     )
     assert fieldwork.running_timer(planned) is None
     page = _page(lou.get(_url("detail", planned)))
-    assert "Démarrer l'intervention" in page
+    # Commencée, sans temps qui tourne : le rapport d'abord, « Reprendre » ensuite (R10-2).
+    assert "Reprendre" in page
     assert "Démarrée par" not in page
 
 

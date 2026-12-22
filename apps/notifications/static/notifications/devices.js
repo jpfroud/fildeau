@@ -113,6 +113,33 @@
     });
   }
 
+  // Empreinte SHA-256 (hexadécimale) d'une adresse d'envoi, comme celles que donne la page.
+  function digest(text) {
+    return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buffer) {
+      return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+        return ("0" + byte.toString(16)).slice(-2);
+      }).join("");
+    });
+  }
+
+  // L'appareil qu'on tient, déjà inscrit (sa souscription est dans la liste de la personne) :
+  // la page le dit à la place du bouton (constat R58-1). Sinon, rien ne change.
+  function showActive(zone) {
+    var known = (zone.getAttribute("data-endpoints") || "").split(" ").filter(Boolean);
+    if (!known.length || window.Notification.permission !== "granted" || !(window.crypto && window.crypto.subtle)) {
+      return;
+    }
+    navigator.serviceWorker.getRegistration("/").then(function (registration) {
+      return registration ? registration.pushManager.getSubscription() : null;
+    }).then(function (subscription) {
+      return subscription ? digest(subscription.endpoint) : "";
+    }).then(function (hash) {
+      if (hash && known.indexOf(hash) !== -1) {
+        showState(zone, "active");
+      }
+    }).catch(function () {});
+  }
+
   function setup(zone) {
     if (zone.getAttribute("data-ready") === "1" || !zone.getAttribute("data-key")) {
       return;
@@ -135,6 +162,7 @@
     button.addEventListener("click", function () {
       activate(zone);
     });
+    showActive(zone);
   }
 
   function start(root) {

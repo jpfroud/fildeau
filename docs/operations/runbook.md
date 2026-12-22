@@ -446,9 +446,9 @@ Rien de nouveau ne tourne sur le serveur : aucune tâche, aucun minuteur, aucune
 
 **Premier usage, par la Direction** (gestes dans l'application, aucune commande) : « Paramètres › Coût horaire », saisir le coût horaire moyen (salaire et charges d'une heure, le même pour tous). Sans lui, la carte « Suivi financier » écrit ce qui manque, avec le lien vers cet onglet.
 
-**Classer un travail supplémentaire** : fiche du chantier › onglet « Étapes » › bloc « Travaux supplémentaires » : « À facturer » ou « Non facturable » ; le classement se change jusqu'à la facture. Un travail ne se modifie pas : on le retire et on le note de nouveau.
+**Classer un travail supplémentaire** : fiche du chantier › onglet « Étapes » › bloc « Travaux supplémentaires » : « Classer à facturer » ou « Classer non facturable » ; le classement se change jusqu'à la facture. Sur un chantier facturé, un travail noté ou décidé après la facture se classe encore, aussi « Compris dans la facture » (D-673). Un travail ne se modifie pas : on le retire et on le note de nouveau.
 
-**Rouvrir la facturation** (classer un travail noté après la facture, retirer un acompte d'un chantier facturé) : effacer la référence de la facture sur la fiche (le chantier revient dans « À facturer »), faire le geste, puis saisir de nouveau la référence. Chaque geste reste au journal et dans l'historique du chantier.
+**Rouvrir la facturation** (corriger un travail classé avant la facture, retirer un acompte d'un chantier facturé) : effacer la référence de la facture sur la fiche (le chantier revient dans « À facturer »), faire le geste, puis saisir de nouveau la même référence : elle garde sa date (D-673). Chaque geste reste au journal et dans l'historique du chantier.
 
 **Acomptes** : carte « Suivi financier » › « Ajouter un acompte » (montant en saisie suisse, date, référence bexio en simple texte, sans échange avec bexio) ; « Retirer » le sort des totaux, il reste au journal.
 

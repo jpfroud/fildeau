@@ -18,7 +18,7 @@ from apps.core.submissions import AlreadyRecordedError, recorded_once
 
 from . import extras, files, finance, sheets, states
 from .forms import DepositForm, ExtraStateForm, ExtraWorkForm, InvoiceForm, LabourCostForm
-from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Worksite
+from .models import Deposit, ExtraWork, LabourCost, Worksite
 from .views import corrected_worksite, refused, to_detail, visible_worksite
 from .views_files import _already, _cancelled, _chosen_step, _page, _sent
 
@@ -70,14 +70,14 @@ def extra_add(request, number):
     return _sent(request, worksite)
 
 
-def _classified_meanwhile(request, work) -> bool:
+def _classified_meanwhile(request, worksite, work) -> bool:
     """Quelqu'un a classé ce travail depuis que cette fiche du bureau est ouverte : sa décision
     est dite, rien ne la remplace sans avoir été lue (D-671). Jamais au terrain, qui n'apprend
     pas l'état d'un travail (D-330)."""
-    form = ExtraStateForm(request.POST, initial={"state": work.state})
+    form = ExtraStateForm(request.POST, initial={"state": extras.reading(worksite, work)})
     if form.is_valid():
         return False
-    state = work.get_state_display()
+    state = extras.label(worksite, work)
     messages.error(
         request,
         f"Quelqu'un vient de classer ce travail « {state} » : rien n'est changé. Vérifiez, puis "
@@ -89,20 +89,23 @@ def _classified_meanwhile(request, work) -> bool:
 @office
 @require_POST
 def extra_classify(request, number, work_id):
-    """« À facturer » ou « Non facturable » (FR-004) ; même état : rien n'est écrit."""
+    """« À facturer », « Non facturable » ou, sur un chantier facturé, « Compris dans la facture »
+    (FR-004, D-673) ; même décision : rien n'est écrit."""
     worksite = corrected_worksite(request, number)
     work = _work(worksite, work_id)
-    state = request.POST.get("state", "")
-    if state not in extras.CLASSES:
-        messages.error(request, "Choisissez « À facturer » ou « Non facturable ».")
+    choice = request.POST.get("state", "")
+    if choice not in extras.GESTURES:
+        messages.error(request, "Choisissez « Classer à facturer » ou « Classer non facturable ».")
         return to_detail(worksite)
-    if _classified_meanwhile(request, work):
+    if _classified_meanwhile(request, worksite, work):
         return to_detail(worksite)
     try:
-        if extras.classify(work, state, actor=request.user):
-            label = ExtraWorkState(state).label
+        if extras.classify(work, choice, actor=request.user):
+            work.refresh_from_db()
             messages.success(
-                request, f"Travail « {extras.excerpt(work.text)} » classé « {label} »."
+                request,
+                f"Travail « {extras.excerpt(work.text)} » classé "
+                f"« {extras.label(worksite, work)} ».",
             )
     except ValidationError as error:
         refused(request, error)
@@ -116,7 +119,7 @@ def extra_remove(request, number, work_id):
     chantier n'est ni annulé ni facturé ; 403 pour une autre personne ; ses photos restent."""
     worksite = corrected_worksite(request, number)
     work = _work(worksite, work_id)
-    if request.user.allows("office") and _classified_meanwhile(request, work):
+    if request.user.allows("office") and _classified_meanwhile(request, worksite, work):
         return to_detail(worksite)
     try:
         if extras.remove(work, actor=request.user):

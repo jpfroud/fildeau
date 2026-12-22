@@ -16,6 +16,8 @@ lecture groupée du lot F15, research.md R2).
    (spec 024, D-498, ``_part``) ; « Toute la journée » partout : à parts égales.
 4. Plus les heures supplémentaires gardées notées pour ce chantier. Le total n'est pas plafonné
    à 16 h par jour : il additionne des parts de journées et des heures notées.
+5. Les personnes sans date d'entrée dont un jour prévu tombe avant la création de leur compte :
+   ce jour ne compte pas, et le relevé le dit (``left_out``, D-675).
 
 Partage d'une journée d'équipe entre chantiers (D-271), par exemple :
 
@@ -39,11 +41,12 @@ from itertools import pairwise
 
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.interventions import planning
 from apps.interventions.appointments import StepMoment
-from apps.worksites.hours import WorksiteHours
+from apps.worksites.hours import LeftOut, WorksiteHours
 from apps.worksites.models import Step, step_last_day
 
 from . import days, rules
@@ -196,6 +199,7 @@ class SiteHours:
         shares: dict[int, dict[int, Fraction]] = {
             site_id: defaultdict(Fraction) for site_id in by_id
         }
+        left_out: dict[int, dict[int, date]] = defaultdict(dict)
         counted_days = [day for found in team_days.values() for _user_id, day in found]
         if counted_days:
             first, last = min(counted_days), max(counted_days)
@@ -211,13 +215,20 @@ class SiteHours:
                         shares[site_id][user_id] += _part(
                             worked, site_id, sharing[user_id, day], free, hours
                         )
+                        continue
+                    employed = sheet.employments[user_id]
+                    before = day < employed.first and not employed.dated
+                    if before and days.counts(people[user_id], employed, day):
+                        left_out[site_id][user_id] = employed.first
         for site_id, found in noted.items():
             for user_id, minutes in found.items():
                 shares[site_id][user_id] += minutes
-        return {site_id: _hours(shares[site_id], people) for site_id in by_id}
+        return {
+            site_id: _hours(shares[site_id], people, left_out.get(site_id, {})) for site_id in by_id
+        }
 
 
-def _hours(shares: dict[int, Fraction], people: dict) -> WorksiteHours:
+def _hours(shares: dict[int, Fraction], people: dict, left_out: dict) -> WorksiteHours:
     lines = sorted(
         (planning.name_order(people[pk]), people[pk].display_name, _rounded(share))
         for pk, share in shares.items()
@@ -228,6 +239,10 @@ def _hours(shares: dict[int, Fraction], people: dict) -> WorksiteHours:
         people=tuple((name, rules.hours_text(minutes)) for _key, name, minutes in lines if minutes),
         # Le même total en minutes (lot F7, D-337) : budget d'heures et rentabilité.
         minutes=total,
+        left_out=tuple(
+            LeftOut(people[pk].display_name, left_out[pk], reverse("staff:edit", args=[pk]))
+            for pk in sorted(left_out, key=lambda pk: planning.name_order(people[pk]))
+        ),
     )
 
 

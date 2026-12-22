@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.core.models import WorkingDay
 from apps.interventions import absences, agenda, meetings, planning
 from apps.interventions.models import Meeting
+from apps.notifications import services as alerts
 from apps.notifications import urgent
 from apps.notifications.models import Kind, Notification
 from apps.staff.models import LeaveRequest, LeaveStatus
@@ -92,7 +93,7 @@ def test_a_bar_covers_exactly_its_half_days(bureau, technicien):
 
 def test_a_lengthened_intervention_bar_keeps_its_real_length_in_full(bureau, technicien):
     """Décision 28 : deux heures le lundi matin ne prennent pas l'air d'une demi-journée de plus ;
-    la rallonge du libellé est marquée (``fill``), la page la dessine en contour pâle."""
+    la rallonge du libellé est marquée (``fill``), la page n'y dessine que le texte (D-633)."""
     factories.planned(bureau, [technicien], MONDAY, "heure", start_time=time(8), end_time=time(10))
     bar = row_of(planning.office_week(MONDAY), technicien).bars[0]
     assert (bar.start, bar.length, bar.fill) == (1, 1, 1)
@@ -385,21 +386,46 @@ def test_a_new_place_is_told_a_new_title_is_not(login_client, bureau, technicien
         assert kinds(person) == [Kind.MEETING_ADDED, Kind.MEETING_MOVED]
 
 
-def test_a_person_taken_off_a_meeting_loses_its_title_place_and_link(
+def test_a_person_taken_off_a_meeting_keeps_what_they_knew_without_the_link(
     login_client, bureau, technicien, technicien_b
 ):
-    """Relecture de f4 n° 11 : ôtée d'un rendez-vous qui continue, la personne reçoit « Rendez-vous
-    retiré » avec son jour et son moment ; sa cloche ne dit plus ni le titre, ni le lieu, ni le
-    lien (TM-100 : elle ne peut plus l'ouvrir)."""
+    """Relecture de f4 n° 11, constat R26-6 (D-625) : ôtée d'un rendez-vous qui continue, la
+    personne reçoit « Rendez-vous retiré » avec son jour et son moment ; sa cloche garde le titre
+    et le lieu qu'elle connaissait, sans le lien (TM-100 : elle ne peut plus l'ouvrir), et
+    jamais ce qui change au même enregistrement ni après."""
     meeting = note(bureau, [technicien, technicien_b], title="Séance du toit")
     values = {name: getattr(meeting, name) for name in meetings.FIELDS}
+    values.update(title="Séance renommée", place="Route Fictive 12")
     meetings.update_meeting(meeting.pk, actor=bureau, version=1, people=[technicien_b], **values)
     assert kinds(technicien) == [Kind.MEETING_ADDED, Kind.MEETING_REMOVED]
-    assert kinds(technicien_b) == [Kind.MEETING_ADDED]
-    bell = login_client(technicien).get(reverse("notifications:list")).content.decode()
-    assert "Séance du toit" not in bell and "Chemin Fictif 4" not in bell
-    assert reverse("planning:meeting", args=[meeting.pk]) not in bell
-    assert "Rendez-vous retiré" in bell and "de 10:00 à 11:30" in bell
+    assert kinds(technicien_b) == [Kind.MEETING_ADDED, Kind.MEETING_MOVED]
+    page = login_client(technicien).get(reverse("notifications:list")).content.decode()
+    assert "Séance du toit" in page and "Chemin Fictif 4" in page
+    assert "Séance renommée" not in page and "Route Fictive 12" not in page
+    assert reverse("planning:meeting", args=[meeting.pk]) not in page
+    assert "Rendez-vous retiré" in page and "de 10:00 à 11:30" in page
+
+
+def test_a_new_place_says_so_and_the_first_alert_keeps_the_old_one(bureau, technicien):
+    """Constat R26-5 (D-625) : « déplacé » dit ce qui change, le jour et l'heure ou le lieu ;
+    chaque alerte garde le lieu de son envoi, la première l'ancien, la dernière le nouveau."""
+    meeting = note(bureau, [technicien])
+    values = {name: getattr(meeting, name) for name in meetings.FIELDS}
+    values["start_time"], values["end_time"] = time(14), time(15)
+    meetings.update_meeting(meeting.pk, actor=bureau, version=1, people=[technicien], **values)
+    values["place"] = "Route Fictive 12, Exempleville"
+    meetings.update_meeting(meeting.pk, actor=bureau, version=2, people=[technicien], **values)
+    notes = Notification.objects.filter(recipient=technicien).order_by("pk")
+    rows = alerts.rows(technicien, notes)
+    assert (
+        "de 14:00 à 15:00" in rows[1].notification.text and "lieu" not in rows[1].notification.text
+    )
+    assert rows[2].notification.text == "Rendez-vous déplacé : nouveau lieu"
+    assert [row.place for row in rows] == [
+        "Chemin Fictif 4",
+        "Chemin Fictif 4",
+        "Route Fictive 12, Exempleville",
+    ]
 
 
 def test_a_visit_becoming_an_offer_tells_its_people_it_is_gone(bureau, technicien):

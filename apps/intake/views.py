@@ -307,6 +307,9 @@ def initial_for(order: ReceivedOrder) -> dict:
         ("contact_name", order.proposed_contact_name),
         ("contact_role", order.proposed_contact_role),
         ("contact_phone", order.proposed_contact_phone),
+        # Concierge lu sur le bon, en plus du contact (spéc. 023, FR-024, FR-025, D-618).
+        ("concierge_name", order.proposed_concierge_name),
+        ("concierge_phone", order.proposed_concierge_phone),
         ("floor", order.proposed_floor),
         ("description", description),
     ):

@@ -105,7 +105,7 @@ def test_a_work_noted_after_the_invoice_is_flagged(office, site, step, bureau, t
     to_classify = page[page.index("fin-recap-to-classify") :]
     assert "Fuite fictive après la facture" in to_classify
     assert "Noté après la facture" in to_classify
-    assert "Facture FA-ESSAI-4" in page
+    assert 'Facture <span class="doc-ref">FA-ESSAI-4</span>' in page
 
 
 def test_the_excess_and_a_missing_quote_are_written(office, bureau):

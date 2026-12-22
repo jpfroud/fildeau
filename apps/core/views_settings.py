@@ -8,7 +8,13 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .policies import access_policy
 from .site_settings import SiteSettingsForm, current_settings, save_settings
 from .uploads import content_type_for
-from .working_hours import WorkingHoursForm, company_hours, initial_values, save_working_hours
+from .working_hours import (
+    WorkingHoursForm,
+    company_hours,
+    initial_values,
+    lock_settings,
+    save_working_hours,
+)
 
 
 @access_policy("direction")
@@ -48,6 +54,9 @@ def site_logo(request):
 @require_http_methods(["GET", "POST"])
 def working_hours(request):
     """Horaires de l'entreprise et confirmation des absences (FR-016) : la Direction seulement."""
+    if request.method == "POST":
+        # Un second envoi au même instant attend le premier, puis s'y compare (D-661).
+        lock_settings()
     form = WorkingHoursForm(request.POST or None, initial=initial_values())
     if request.method == "POST" and form.is_valid():
         if save_working_hours(form.cleaned_data, actor=request.user):

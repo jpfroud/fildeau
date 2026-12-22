@@ -136,7 +136,9 @@ LABELS = [
     "Dépannage – Boulevard du Vieux-Pont 118",
 ]
 BAR_SIZES = """(labels) => {
-  const bar = document.querySelector('td.lane .bar:not(.ws-bar, .bar--before, .bar--after)');
+  // Une barre d'une ligne : une barre étroite écrit sur deux lignes, plus petit (D-633).
+  const bar = document.querySelector(
+    'td.lane .bar:not(.ws-bar, .bar--before, .bar--after, .bar--tight)');
   bar.style.gridColumn = '1 / -1';  // large : l'icône et le libellé entier se voient
   const link = bar.querySelector('a.bar-link');
   const place = bar.querySelector('.bar-place');

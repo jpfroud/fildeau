@@ -68,6 +68,13 @@ class Filters(FilterForm):
         return self.cleaned_data["mois"] or self.fields["mois"].initial
 
 
+def period(filters: dict) -> tuple[str, str]:
+    """Le mois choisi, dans le nom du fichier et sur l'onglet de la feuille, puisque le fichier
+    part à la paie (recette R44-11, D-654) : « 2026-12-equipe », « Heures décembre 2026 »."""
+    first = date.fromisoformat(f"{filters['mois']}-01")
+    return f"{first:%Y-%m}-equipe", f"Heures {MONTHS[first.month - 1]} {first.year}"
+
+
 def people(first: date, last: date) -> list:
     """Personnes suivies, et celles qui ont des heures saisies ce mois-là."""
     entered = Q(time_entries__day__range=(first, last), time_entries__removed_at__isnull=True)

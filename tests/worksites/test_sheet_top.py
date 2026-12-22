@@ -172,22 +172,28 @@ def test_the_field_never_reads_the_facts_nor_the_office_cards(field, bureau, tec
 
 
 def test_the_page_has_two_columns_and_the_history_under_the_steps(office, field, bureau):
-    """C-B1, TAB-G8 : le chantier et ses étapes, puis la colonne des ajouts et des cartes du
-    bureau, puis l'historique ; au téléphone, cet ordre est celui de la page (D-229)."""
+    """C-B1, D-610 : le chantier et ses étapes, puis la colonne des cartes du bureau, puis
+    l'historique ; plus étroit que 1024 px, cet ordre est celui de la page (D-229). La rangée des
+    ajouts est écrite aux deux places, sous les étapes et en tête de la colonne : la feuille
+    commune n'en montre jamais qu'une (essai au navigateur : tests/e2e/test_finance.py)."""
     site = make.worksite(bureau, name="Villa Colonnes")
     make.step(site, bureau, start=date(2026, 12, 14), end=date(2026, 12, 18))
     page = office.get(_detail(site)).content.decode()
     order = [
         '<div class="ws-main">',
         'id="ws-steps-title"',
-        '<div class="ws-side">',
         'class="ws-actions"',
+        '<div class="ws-side">',
         'id="suivi-financier"',
         'id="ws-people-title"',
         'id="ws-history-title"',
     ]
     found = [page.index(marker) for marker in order]
     assert found == sorted(found)
+    for tab in ("", "?onglet=photos", "?onglet=plans", "?onglet=documents"):
+        main, side = office.get(_detail(site) + tab).content.decode().split('<div class="ws-side">')
+        assert main.count('class="ws-actions"') == side.count('class="ws-actions"') == 1, tab
+        assert side.index('class="ws-actions"') < side.index('id="suivi-financier"')
     responsable = reverse("worksites:edit", args=[site.number]) + "#id_manager"
     assert f'<dd><a href="{responsable}">À choisir</a></dd>' in page
 
@@ -212,16 +218,22 @@ def test_the_field_adds_right_under_the_steps_in_one_column(field, bureau, techn
 
 def test_the_two_add_buttons_of_the_documents_tab_name_their_place(office, bureau):
     """Relecture iOS du groupe 2, R-4 (D-538) : sur l'onglet « Documents » d'un chantier, le bloc
-    de l'immeuble propose « Ajouter à l'immeuble », la rangée des ajouts « Ajouter un document »
-    (au chantier) ; le formulaire de l'immeuble dit où ajouter un fichier du chantier, et celui
-    de la rubrique « Documents » aussi."""
+    de l'immeuble propose « Ajouter à l'immeuble », la rangée des ajouts « Ajouter au chantier »
+    (D-610 ; lu « Ajouter un document au chantier ») ; le formulaire de l'immeuble dit où ajouter
+    un fichier du chantier, et celui de la rubrique « Documents » aussi. Sur l'onglet « Plans »,
+    pareil ; ailleurs, sans l'immeuble à côté, « Ajouter un document »."""
     site = make.worksite(bureau, name="Villa Deux Boutons")
     page = unescape(office.get(_detail(site) + "?onglet=documents").content.decode())
     building_add = f"{reverse('documents:add')}?chantier={site.number}"
     assert f'href="{building_add}">Ajouter à l\'immeuble</a>' in page
-    assert page.count(">Ajouter un document</a>") == 1
     site_add = reverse("worksites:document_add", args=[site.number])
-    assert f'href="{site_add}">Ajouter un document</a>' in page
+    words = '<span>Ajouter <span class="visually-hidden">un document </span>au chantier</span></a>'
+    assert page.count(f'href="{site_add}">{words}') == 2
+    assert ">Ajouter un document</a>" not in page
+    plans = unescape(office.get(_detail(site) + "?onglet=plans").content.decode())
+    assert plans.count(f'href="{site_add}?nature=plan">{words}') == 2
+    steps = unescape(office.get(_detail(site)).content.decode())
+    assert steps.count(f'href="{site_add}">Ajouter un document</a>') == 2
     form = unescape(office.get(building_add).content.decode())
     assert "Ici, le fichier va sur l'immeuble." in form and f'href="{site_add}"' in form
     general = unescape(office.get(reverse("documents:add")).content.decode())

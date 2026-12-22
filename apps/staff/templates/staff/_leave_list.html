@@ -10,6 +10,9 @@
         {% if show_name %}<p class="emp-leave-kind i-plane">{{ row.leave|leave_kind }}</p>{% endif %}
         <p>{{ row.leave|leave_when }}, <span class="emp-days">{% if row.counts %}{{ row.days|days }} pris sur le solde{% else %}pas pris sur le solde{% endif %}</span></p>
         {% for line in row.after %}<p class="emp-after{% if line.missing %} emp-after--short{% endif %}">{% include "staff/_year_after.html" with direction=decide %}</p>{% endfor %}
+        {% if row.busy %}{# Recette R46-4 (D-649) : le travail déjà prévu ces jours-là, avant d'accepter et tant qu'il reste à redonner. #}
+        <p class="emp-after emp-after--short">Déjà prévu ces jours-là :</p>
+        <ul class="emp-busy">{% for work in row.busy %}<li><a href="{{ work.url }}">{{ work.label|capfirst }}</a>, {{ work.when }}</li>{% endfor %}</ul>{% endif %}
         {% if show_note and row.leave.note %}<p class="hint">Remarque : {{ row.leave.note }}</p>{% endif %}
         {% if show_note and row.leave.decision_note %}<p class="hint">Motif : {{ row.leave.decision_note }}</p>{% endif %}
       </div>

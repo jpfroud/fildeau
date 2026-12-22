@@ -19,7 +19,8 @@
     <section class="card stack fin-cost-changes" aria-labelledby="fin-cost-changes">
       <div class="card-head"><h2 class="card-title i-list" id="fin-cost-changes">Changements</h2></div>
       <ul class="ws-history">
-        {% for entry in changes %}<li><span class="ws-history-text">{% if entry.old_value %}{{ entry.old_value }} → {% endif %}{{ entry.new_value }}</span> <span class="hint">{% if entry.old_value %}modifié{% else %}montant saisi{% endif %} le {{ entry.at|date:"d.m.Y à H:i" }}{% if entry.actor %} par {{ entry.actor.display_name }}{% endif %}</span></li>{% endfor %}
+        {# Le premier montant est saisi, les suivants modifiés (R-82, D-548) ; la date et l'auteur sur leur ligne, comme l'historique d'un chantier (B-G9). #}
+        {% for entry in changes %}<li><span class="ws-history-text">{% if entry.old_value %}Montant modifié : {{ entry.old_value }} → {% else %}Montant saisi : {% endif %}{{ entry.new_value }}</span><span class="hint ws-history-when">{{ entry.at|date:"d.m.Y à H:i" }}{% if entry.actor %}{% dot %}{{ entry.actor.display_name }}{% endif %}</span></li>{% endfor %}
       </ul>
     </section>
   {% endif %}

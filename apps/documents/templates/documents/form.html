@@ -27,7 +27,7 @@
       <div class="field{% if form.rattachement.errors %} has-error{% endif %}">{{ form.rattachement.as_field_group }}</div>
     {% endif %}
     {# Relecture iOS du groupe 2, R-4 (D-538) : « Rattaché à » ne propose aucun chantier ; dire où ajouter un fichier du chantier. #}
-    {% if not document %}{% if origin.worksite_add_url %}<p class="hint doc-site-hint">Ici, le fichier va sur l'immeuble. Pour le chantier lui-même : <a href="{{ origin.worksite_add_url }}">« Ajouter un document » sur sa fiche</a>.</p>{% else %}<p class="hint doc-site-hint">Un plan ou un document de chantier s'ajoute depuis la fiche du chantier.</p>{% endif %}{% endif %}
+    {% if not document %}{% if origin.worksite_add_url %}<p class="hint doc-site-hint">Ici, le fichier va sur l'immeuble. Pour le chantier lui-même : <a href="{{ origin.worksite_add_url }}">Ajouter au chantier</a>.</p>{% else %}<p class="hint doc-site-hint">Un plan ou un document de chantier s'ajoute depuis la fiche du chantier.</p>{% endif %}{% endif %}
     {# Numéro : seulement avec « Intervention (n°) » (feuille commune, D-368), et toujours avec une erreur. #}
     {% if form.numero %}<div class="field doc-number{% if form.numero.errors %} has-error{% endif %}">{{ form.numero.as_field_group }}</div>{% endif %}
     {# Même ordre que sur un chantier (C-G11) : plan ou document, titre, prix, qui le voit. #}

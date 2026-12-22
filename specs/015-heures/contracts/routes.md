@@ -18,9 +18,9 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 | Méthode | Adresse | Nom | Politique | Rôle |
 |---|---|---|---|---|
 | GET | `/heures/` | `timesheets:week` | office | semaine de tous ; semaine passée par défaut ; pour la Direction, boutons « Valider » et « Valider la semaine pour tous (n) » |
-| POST | `/heures/valider/` | `timesheets:validate_all` | direction | champ `semaine` ; valide chaque personne de la semaine pas encore validée ; message récapitulatif (validées, refusées avec leur raison) |
+| POST | `/heures/valider/` | `timesheets:validate_all` | direction | champ `semaine` ; valide chaque personne de la semaine pas encore validée, sauf avant son entrée ou après son départ (D-611) ; message récapitulatif (validées, refusées avec leur raison) |
 | GET | `/heures/<id>/` | `timesheets:person` | office + objet | fiche des heures d'une personne suivie ou qui l'a été (sinon 404) ; `?semaine=` (passée par défaut), `?mois=` (carte et export) ; historique de la semaine (validations et réouvertures) |
-| POST | `/heures/<id>/valider/` | `timesheets:validate` | direction + objet | champ `semaine` ; refus avec la raison (pas terminée, horaires, canton, compte désactivé ou hors du terrain) ; déjà validée : information |
+| POST | `/heures/<id>/valider/` | `timesheets:validate` | direction + objet | champ `semaine` ; refus avec la raison (pas terminée, horaires, canton, compte désactivé ou hors du terrain) ; déjà validée, avant l'entrée ou après le départ (D-611) : information |
 | POST | `/heures/<id>/rouvrir/` | `timesheets:reopen` | direction + objet | champ `semaine` ; seulement une semaine validée ; refus pour un compte désactivé ou hors du terrain |
 | GET, POST | `/heures/<id>/supplementaires/` | `timesheets:overtime_add` | office + objet | jour, durée, chantier facultatif, remarque |
 | POST | `/heures/supplementaires/<pk>/retirer/` | `timesheets:overtime_remove` | office | heure supplémentaire gardée ; refus si sa semaine est validée |

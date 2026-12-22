@@ -8,6 +8,7 @@ ignorés (``apps.core.search.containing``) ; jamais un article archivé hors du 
 """
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from django.db.models import Count, Exists, F, OuterRef, Q
 from django.utils import timezone
@@ -145,7 +146,7 @@ LIST_SIZE = 50
 FILTERS = (
     ("tous", "Tous"),
     ("a-racheter", "À racheter"),
-    ("negatif", "Stock négatif"),
+    ("negatif", "Négatif"),  # R-90 : « Archivés » ne passe plus seul à la ligne au téléphone
     ("archives", "Archivés"),
 )
 DEFAULT_FILTER = "tous"
@@ -154,11 +155,14 @@ _COUNTED = {"tous": "all", "a-racheter": "low", "negatif": "negative", "archives
 
 
 def list_filter(key: str) -> Q:
-    """« À racheter » : actif, avec un seuil, au seuil ou en dessous, négatifs compris ; un
-    article archivé n'apparaît et ne compte que dans « Archivés » (data-model.md)."""
+    """« À racheter » : actif, avec un seuil, au seuil ou en dessous, et tout stock négatif,
+    même sans seuil : c'est la liste des achats (G3) ; un article archivé n'apparaît et ne compte
+    que dans « Archivés » (data-model.md)."""
     active = Q(archived_at__isnull=True)
     if key == "a-racheter":
-        return active & Q(threshold__isnull=False, quantity__lte=F("threshold"))
+        return active & (
+            Q(threshold__isnull=False, quantity__lte=F("threshold")) | Q(quantity__lt=0)
+        )
     if key == "negatif":
         return active & Q(quantity__lt=0)
     if key == "archives":
@@ -184,6 +188,24 @@ class Page:
     def has_next(self) -> bool:
         return self.number < self.pages
 
+    # Ce que lit le gabarit commun des pages (interventions/billing/_pages.html), comme sur une
+    # page de Django : le dépôt n'a plus sa copie (décision 9, D-606).
+    @property
+    def has_other_pages(self) -> bool:
+        return self.pages > 1
+
+    @property
+    def previous_page_number(self) -> int:
+        return self.number - 1
+
+    @property
+    def next_page_number(self) -> int:
+        return self.number + 1
+
+    @property
+    def paginator(self) -> SimpleNamespace:
+        return SimpleNamespace(num_pages=self.pages)
+
 
 def _bounds(total: int, number: int) -> tuple[int, int]:
     pages = max(1, -(-total // LIST_SIZE))
@@ -194,10 +216,15 @@ def _slice(number: int) -> slice:
     return slice((number - 1) * LIST_SIZE, number * LIST_SIZE)
 
 
-def office_list(text: str = "", key: str = DEFAULT_FILTER, number: int = 1) -> Page:
+def office_list(
+    text: str = "", key: str = DEFAULT_FILTER, number: int = 1, family: Family | None = None
+) -> Page:
     """Liste du bureau, par famille puis par nom : les nombres des quatre filtres en une
     lecture (la recherche comprise), puis la page demandée (SC-007)."""
     articles = searched(Article.objects.all(), text)
+    if family is not None:
+        # Le lien d'une famille montre cette famille exactement, pas une recherche de son nom (F7).
+        articles = articles.filter(family=family)
     counted = articles.aggregate(
         **{_COUNTED[name]: Count("pk", filter=list_filter(name)) for name, _ in FILTERS}
     )
@@ -214,8 +241,25 @@ def office_list(text: str = "", key: str = DEFAULT_FILTER, number: int = 1) -> P
     return Page(rows, total, number, pages, counts)
 
 
+# Fiche d'un article (décision 9) : les dix derniers mouvements, les autres derrière « Voir tout ».
+LATEST = 10
+
+
+def latest_article_movements(article: Article) -> Page:
+    """Les dix derniers mouvements d'un article et leur nombre (fiche, décision 9) ; le même
+    nombre de lectures quel que soit l'historique."""
+    found = Movement.objects.filter(article=article)
+    rows = list(
+        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
+            :LATEST
+        ]
+    )
+    return Page(rows, found.count())
+
+
 def article_movements(article: Article, number: int = 1) -> Page:
-    """Mouvements d'un article, du plus récent au plus ancien, par pages (fiche, FR-020)."""
+    """Mouvements d'un article, du plus récent au plus ancien, par pages (« Voir tout » de la
+    fiche, FR-020)."""
     found = Movement.objects.filter(article=article)
     total = found.count()
     number, pages = _bounds(total, number)
@@ -249,14 +293,22 @@ MOVEMENT_TYPES = (
 )
 
 
-def movements(kind: str = "", worksite=None, number: int = 1) -> Page:
-    """Tous les mouvements, du plus récent au plus ancien, par pages de 50 ; filtrés par type
-    et par chantier (encadré de la fiche d'un chantier). Lectures fixes (SC-007)."""
+def _moved(worksite=None, text: str = ""):
+    """Mouvements d'un chantier et des articles cherchés (G14 : nom, famille ou emplacement)."""
     found = Movement.objects.all()
-    if kind:
-        found = found.filter(kind=kind)
     if worksite is not None:
         found = found.filter(worksite=worksite)
+    if text.split():
+        found = found.filter(article__in=searched(Article.objects.all(), text))
+    return found
+
+
+def movements(kind: str = "", worksite=None, number: int = 1, text: str = "") -> Page:
+    """Tous les mouvements, du plus récent au plus ancien, par pages de 50 ; filtrés par type,
+    par chantier (encadré de la fiche d'un chantier) et par article. Lectures fixes (SC-007)."""
+    found = _moved(worksite, text)
+    if kind:
+        found = found.filter(kind=kind)
     total = found.count()
     number, pages = _bounds(total, number)
     rows = list(
@@ -267,9 +319,7 @@ def movements(kind: str = "", worksite=None, number: int = 1) -> Page:
     return Page(rows, total, number, pages)
 
 
-def movement_counts(worksite=None) -> dict[str, int]:
+def movement_counts(worksite=None, text: str = "") -> dict[str, int]:
     """Nombre de mouvements de chaque type, pour les filtres (décision 16) : une lecture."""
-    found = Movement.objects.all()
-    if worksite is not None:
-        found = found.filter(worksite=worksite)
+    found = _moved(worksite, text)
     return dict(found.order_by().values_list("kind").annotate(total=Count("pk")))

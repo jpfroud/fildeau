@@ -34,7 +34,7 @@ def test_only_the_messages_after_the_last_shown(login_client, bureau, technicien
     first = factories.chat_message(group, bureau, text="Déjà affiché")
     second = factories.chat_message(group, bureau, text="Nouveau")
     payload = _poll(login_client(technicien), group, apres=first.id, depuis=first.id)
-    assert set(payload) == {"html", "last", "more", "retracted", "writable", "notice"}
+    assert set(payload) == {"html", "last", "more", "retracted", "thumbs", "writable", "notice"}
     assert "Nouveau" in payload["html"] and "Déjà affiché" not in payload["html"]
     assert payload["last"] == second.id
     assert payload["more"] is False

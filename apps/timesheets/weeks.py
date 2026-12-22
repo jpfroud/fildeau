@@ -7,10 +7,11 @@ une saisie et une validation simultanées passent l'une après l'autre (la saisi
 relevé, ou elle est refusée), deux validations simultanées n'en enregistrent qu'une (la
 seconde voit la première). Aucune ``IntegrityError`` n'est attrapée (revue technique, 1.3).
 
-**Refus** (FR-013) : semaine pas terminée, horaires non saisis, canton non choisi, compte
-désactivé ou qui n'intervient plus, chronomètre démarré un jour de la semaine qui tourne encore
-sur une intervention de la personne (revue technique, R1). Une demande de correction en
-attente n'empêche rien.
+**Refus** (FR-013) : semaine pas terminée, horaires non saisis, canton non choisi, semaine
+entièrement avant l'entrée ou après le départ de la personne (D-611), compte désactivé ou qui
+n'intervient plus, chronomètre démarré un jour de la semaine qui tourne encore sur une
+intervention de la personne (revue technique, R1). Une demande de correction en attente
+n'empêche rien.
 
 La validation ne notifie personne (FR-009) ; la réouverture prévient la personne, dont les heures
 peuvent de nouveau changer (lot L6, D-543, FR-041) ; les deux vont au journal.
@@ -42,6 +43,7 @@ ACCOUNT = "account"
 TIMER = "timer"
 ALREADY = "already"
 NOT_VALIDATED = "not_validated"
+NOT_DUE = "not_due"
 
 
 @dataclass(frozen=True)
@@ -95,11 +97,17 @@ CANTON_REFUSAL = Refusal(
 
 
 def common_refusals(
-    monday: date, today: date, *, hours_set: bool, holidays_known: bool
+    monday: date,
+    today: date,
+    *,
+    hours_set: bool,
+    holidays_known: bool,
+    employment: days.Employment | None = None,
 ) -> list[Refusal]:
-    """Ce qui empêche de valider cette semaine pour tout le monde."""
+    """Ce qui empêche de valider cette semaine pour tout le monde ; avec ``employment``, pour cette
+    personne (la dernière semaine d'un compte fermé se valide dès son départ, D-647)."""
     found = []
-    if not finished(monday, today):
+    if not (employment.finished(monday, today) if employment else finished(monday, today)):
         found.append(_ongoing(monday))
     if not hours_set:
         found.append(HOURS_REFUSAL)
@@ -122,6 +130,13 @@ def _account_refusal(person) -> Refusal:
     )
 
 
+def _not_due_refusal(person, outside: str) -> Refusal:
+    return Refusal(
+        NOT_DUE,
+        f"La semaine {de(person.display_name)} est {outside.lower()} : rien à valider.",
+    )
+
+
 def _timer_refusal(started: datetime, number: str) -> Refusal:
     when = timezone.localtime(started)
     return Refusal(
@@ -136,7 +151,7 @@ def person_refusals(people, monday: date) -> dict[int, Refusal]:
     """Ce qui empêche de valider la semaine de chacune de ces personnes (une requête)."""
     found: dict[int, Refusal] = {}
     for person in people:
-        if not days.tracked(person):
+        if not days.may_validate(person, monday):
             found[person.pk] = _account_refusal(person)
     running = fieldwork.running_starts(
         [person.pk for person in people if person.pk not in found],
@@ -165,12 +180,22 @@ def validate(person_ids, monday: date, *, actor, now: datetime | None = None) ->
     people = sorted(accounts, key=name_order)
     sunday = monday + timedelta(days=6)
     sheet = days.read(people, monday, sunday, now=now)
-    common = _sheet_refusals(monday, sheet)
-    if common:
-        return [Outcome(person, False, common[0]) for person in people]
     refusals = person_refusals(people, monday)
     outcomes = []
     for person in people:
+        if outside := sheet.employments[person.pk].outside(monday):
+            outcomes.append(Outcome(person, False, _not_due_refusal(person, outside)))
+            continue
+        common = common_refusals(
+            monday,
+            sheet.today,
+            hours_set=sheet.hours_set,
+            holidays_known=sheet.holidays_known,
+            employment=sheet.employments[person.pk],
+        )
+        if common:
+            outcomes.append(Outcome(person, False, common[0]))
+            continue
         if sheet.validation(person.pk, monday) is not None:
             already = f"La semaine {de(person.display_name)} est déjà validée."
             outcomes.append(Outcome(person, False, Refusal(ALREADY, already)))
@@ -209,7 +234,7 @@ def reopen(person_id: int, monday: date, *, actor, now: datetime | None = None) 
     if not accounts:
         return Refusal(NOT_VALIDATED, "Cette personne n'existe plus.")
     person = accounts[0]
-    if not days.tracked(person):
+    if not days.may_validate(person, monday):
         return _account_refusal(person)
     validation = WeekValidation.objects.filter(
         worker=person, monday=monday, reopened_at__isnull=True
@@ -363,13 +388,15 @@ def week_rows(monday: date, *, now: datetime) -> Week:
     for person in people:
         week = sheet.week(person.pk, monday)
         validation = sheet.validation(person.pk, monday)
+        state = week_state(monday, today, validation, sheet.employments[person.pk])
+        asked = validation is None and state.due
         rows.append(
             Row(
                 person=person,
                 days=tuple(DayView(day, day.day == today, day.day > today) for day in week),
                 totals=rules.totals(week),
-                state=week_state(monday, today, validation),
-                refusal=None if validation is not None else refusals.get(person.pk),
+                state=state,
+                refusal=refusals.get(person.pk) if asked else None,
                 pending=pending.get(person.pk, 0),
                 differs=tuple(differing_days(week)),
             )

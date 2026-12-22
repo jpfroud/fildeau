@@ -1,7 +1,7 @@
 """Qui voit un document, en mots (lot L5, C-G2).
 
 Un document à prix reste « Bureau seulement » : la pastille le dit, avec la petite marque
-« prix » à côté (lue « Contient des prix » par un lecteur d'écran), sur la liste, sur sa fiche et
+« Prix » à côté (lue « Contient des prix » par un lecteur d'écran), sur la liste, sur sa fiche et
 dans l'onglet « Documents » d'un chantier. « Montré à l'équipe » partout, jamais « Visible par
 l'équipe ». Sous le choix de la visibilité, une phrase dit qui verra le document. Le terrain ne
 voit ni pastille ni marque. Données fictives.
@@ -18,7 +18,10 @@ from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
-MARK = '<span class="doc-price-mark"><span class="visually-hidden">Contient des </span>prix</span>'
+MARK = (
+    '<span class="doc-price-mark"><span class="visually-hidden">Contient des prix</span>'
+    '<span aria-hidden="true">Prix</span></span>'
+)
 # Aide et pastilles écrites dans le gabarit : l'apostrophe reste telle quelle.
 WHO_SEES = (
     "Montré à l'équipe : pour l'entreprise, tous les techniciens ; pour une intervention, ceux "
@@ -86,7 +89,9 @@ def test_the_worksite_tab_uses_the_same_words(office, bureau):
         )
     detail = reverse("worksites:detail", args=[site.number])
     page = office.get(detail, {"onglet": "documents"}).content.decode()
-    assert "Visible par l" not in page and ">Contient des prix<" not in page
+    assert "Visible par l" not in page
+    # « Contient des prix » : lu par un lecteur d'écran seulement, une fois, dans la marque.
+    assert page.count("Contient des prix") == page.count(MARK) == 1
     priced = _row(page, "devis-fictif.pdf")
     assert "Bureau seulement" in priced and MARK in priced
     assert "Montré à l'équipe" in _row(page, "schema-fictif.pdf")

@@ -13,7 +13,6 @@ Rien n'est jamais supprimé (FR-045, B-77) : une intervention annulée garde son
 ses intervenants, ses heures, son matériel et ses pièces jointes.
 """
 
-import re
 from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
@@ -28,16 +27,9 @@ from .appointments import Appointment
 from .counted import Billable, billable
 from .models import Intervention, Status, TimeEntry, duration_label
 from .services import StaleVersionError
+from .text import clean_reference  # règle de la saisie (D-045), reprise par l'import
 
-MAX_REFERENCE = 40
 MAX_REASON = fieldwork.MAX_REASON
-# Lettres et chiffres (accents compris), espaces et - / . _ # ; d'abord une lettre ou un chiffre :
-# jamais = + - @ en tête, qu'un tableur lirait comme une formule (export de L5, D-045).
-REFERENCE = re.compile(r"[^\W_][\w \-/.#]*")
-REFERENCE_FORMAT = (
-    "Référence : lettres, chiffres, espaces et - / . _ #, en commençant par une lettre ou un "
-    "chiffre."
-)
 STALE_STATUS = (
     "Cette intervention a changé pendant que vous la regardiez : rien n'est enregistré. Voici "
     "son état actuel ; votre saisie est gardée. Vérifiez, puis renvoyez si elle est toujours juste."
@@ -165,18 +157,6 @@ class Outcome:
 def actions_for(status) -> list[Transition]:
     """Actions du bureau possibles depuis ce statut, dans l'ordre de la page."""
     return [transition for transition in TRANSITIONS.values() if status in transition.sources]
-
-
-def clean_reference(text) -> str:
-    """Référence de la facture bexio : espaces en trop retirés, casse gardée (D-045)."""
-    reference = " ".join(str(text).split())
-    if not reference:
-        raise ValidationError("Indiquez la référence de la facture bexio.")
-    if len(reference) > MAX_REFERENCE:
-        raise ValidationError(f"La référence fait {MAX_REFERENCE} caractères au plus.")
-    if not REFERENCE.fullmatch(reference):
-        raise ValidationError(REFERENCE_FORMAT)
-    return reference
 
 
 def clean_reason(text) -> str:

@@ -12,6 +12,7 @@ from django.urls import reverse
 from apps.core.models import WorkingDay
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment
+from apps.staff.models import Employee
 from apps.timesheets import corrections, weeks
 from apps.timesheets.models import CorrectionRequest, WeekValidation
 from tests import factories
@@ -20,6 +21,9 @@ from .conftest import AFTER_WEEK, WEEK, at, entered, fictitious_week, hours_entr
 
 WEEK_URL = "/heures/"
 ALL_URL = "/heures/valider/"
+BEFORE_ENTRY = '<span class="status status--off">Avant l\'entrée</span>'
+AFTER_LEAVING = '<span class="status status--off">Après le départ</span>'
+TO_VALIDATE = '<span class="status status--warn">À valider</span>'
 
 
 def _person_url(person) -> str:
@@ -79,7 +83,14 @@ def test_everyone_is_validated_only_after_a_confirmation(
     """« Valider la semaine pour tous » vient après la liste et ouvre une page de confirmation
     qui nomme les personnes à 0 h et celles qui attendent une correction (D-377) ; rien n'est
     validé avant l'envoi de cette page."""
-    entered(worker_b, WEEK + timedelta(days=7))  # pas encore entrée : 0 h cette semaine
+    add_absence(  # en congé toute la semaine : 0 h, mais à valider
+        worker=worker_b,
+        start_date=WEEK,
+        end_date=WEEK + timedelta(days=4),
+        period="journee",
+        reason="conge",
+        actor=direction,
+    )
     corrections.create(worker, day=WEEK + timedelta(days=1), message="Oubli du mardi")
     client = login_client(direction)
     page = _page(client.get(WEEK_URL))
@@ -99,6 +110,93 @@ def test_everyone_is_validated_only_after_a_confirmation(
     assert not WeekValidation.objects.exists()
     _post(client, ALL_URL)
     assert WeekValidation.objects.filter(monday=WEEK, reopened_at__isnull=True).count() == 2
+
+
+def test_a_week_before_the_entry_is_not_to_validate(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """D-611 : une semaine entièrement avant l'entrée est grise, sans bouton ; « Valider la semaine
+    pour tous » ne la compte pas, ne la nomme pas et ne la valide pas."""
+    entered(worker_b, WEEK + timedelta(days=7))
+    client = login_client(direction)
+    page = _page(client.get(WEEK_URL))
+    assert page.count(TO_VALIDATE) == 1 and page.count(BEFORE_ENTRY) == 1
+    assert f'action="/heures/{worker.pk}/valider/"' in page
+    assert f'action="/heures/{worker_b.pk}/valider/"' not in page
+    assert "Valider la semaine pour tous (1)" in page
+    confirm = _page(client.get(f"{ALL_URL}?semaine=2026-12-21"))
+    assert "La semaine sera validée pour 1 personne." in confirm
+    assert "Lou Lavabo" not in confirm
+    for reader in (client, login_client(bureau)):
+        sheet = _page(reader.get(_person_url(worker_b)))
+        assert BEFORE_ENTRY in sheet and "Rien à valider." in sheet
+        assert "Valider la semaine" not in sheet and "La Direction valide" not in sheet
+    page = _page(_post(client, ALL_URL))
+    assert "1 semaine validée : Tom Terrain." in page
+    assert "Lou Lavabo est" not in page
+    assert WeekValidation.objects.get().worker == worker
+
+
+@pytest.mark.parametrize("offset", [3, 6], ids=["jeudi", "dimanche"])
+def test_the_week_of_the_entry_is_to_validate(clock, login_client, direction, worker, offset):
+    """À cheval sur l'entrée : la semaine se valide comme les autres (D-611)."""
+    entered(worker, WEEK + timedelta(days=offset))
+    client = login_client(direction)
+    page = _page(client.get(WEEK_URL))
+    assert TO_VALIDATE in page and "Valider la semaine pour tous (1)" in page
+    page = _page(_post(client, f"/heures/{worker.pk}/valider/"))
+    assert "1 semaine validée : Tom Terrain." in page
+
+
+def test_a_week_after_the_departure_is_not_to_validate(clock, login_client, direction, worker):
+    """Parti le vendredi : sa dernière semaine se valide sans rouvrir le compte (recette R48,
+    D-647) ; la suivante n'attend plus rien (D-611)."""
+    worker.is_active = False
+    worker.save(update_fields=["is_active"])
+    # Date posée par la purge de la nuit qui suit : le dernier jour est la veille.
+    Employee.objects.filter(user=worker).update(inactive_since=WEEK + timedelta(days=5))
+    clock(at(WEEK + timedelta(days=15)))
+    client = login_client(direction)
+    last = _page(client.get(_person_url(worker), {"semaine": "2026-12-21"}))
+    assert TO_VALIDATE in last and "réactivez-le d'abord" not in last
+    assert "ses journées comptent jusqu'à son dernier jour, le 25.12.2026" in last
+    gone = _page(client.get(_person_url(worker), {"semaine": "2026-12-28"}))
+    assert AFTER_LEAVING in gone and "Rien à valider." in gone
+    assert "réactivez-le d'abord" not in gone and "Valider la semaine" not in gone
+    page = _page(_post(client, f"/heures/{worker.pk}/valider/", WEEK + timedelta(days=7)))
+    assert "La semaine de Tom Terrain est après le départ : rien à valider." in page
+    assert not WeekValidation.objects.exists()
+
+
+def test_a_typed_address_never_validates_a_week_before_the_entry(
+    clock, login_client, direction, worker, worker_b
+):
+    """Le serveur suit la même règle que l'écran, pour une personne comme pour toutes (D-611)."""
+    entered(worker, WEEK + timedelta(days=7))
+    entered(worker_b, WEEK + timedelta(days=8))
+    client = login_client(direction)
+    page = _page(_post(client, f"/heures/{worker.pk}/valider/"))
+    assert "La semaine de Tom Terrain est avant l'entrée : rien à valider." in page
+    nothing = "Personne n'a d'heures à valider cette semaine."
+    assert "Valider la semaine pour tous" not in _page(client.get(WEEK_URL))
+    assert nothing in _page(client.get(f"{ALL_URL}?semaine=2026-12-21", follow=True))
+    page = _page(_post(client, ALL_URL))
+    assert nothing in page and "rien à valider" not in page
+    assert not WeekValidation.objects.exists()
+
+
+def test_a_validated_week_stays_so_when_the_entry_moves_later(
+    clock, login_client, direction, worker
+):
+    """La date d'entrée corrigée après coup ne change pas une semaine validée (FR-016) ; rouverte,
+    elle n'est plus à valider."""
+    client = login_client(direction)
+    _post(client, f"/heures/{worker.pk}/valider/")
+    entered(worker, WEEK + timedelta(days=7))
+    page = _page(client.get(_person_url(worker)))
+    assert '<span class="status status--ok">Validée</span>' in page
+    page = _page(_post(client, f"/heures/{worker.pk}/rouvrir/"))
+    assert BEFORE_ENTRY in page and f'action="/heures/{worker.pk}/valider/"' not in page
 
 
 def test_a_validated_week_is_reopened_with_its_history(clock, login_client, direction, worker):
@@ -263,7 +361,8 @@ def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
     page = _page(client.get(WEEK_URL))
     assert "Tom Terrain" not in page and "Lou Lavabo" in page
     page = _page(client.get(_person_url(worker)))
-    assert "est désactivé ou n'intervient plus sur le terrain" in page
+    # Recette R48 (D-647) : ses semaines se valident sans rouvrir le compte.
+    assert "est désactivé : ses journées comptent jusqu'à son dernier jour" in page
     assert "18:00–19:00" in page
 
 

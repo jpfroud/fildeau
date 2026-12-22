@@ -116,7 +116,8 @@ def test_removed_document_is_gone_for_everyone(office, field, site, bureau):
 
 def test_removing_a_plan_or_a_document_asks_first(office, site, bureau):
     """Le retrait efface le fichier : un toucher ouvre d'abord une page de confirmation (D-376),
-    et « Modifier » et « Retirer » restent côte à côte, dans un même bloc."""
+    dans une carte comme les autres, « Annuler » sous le bouton rouge (D-614) ; « Modifier » et
+    « Retirer » restent côte à côte, dans un même bloc."""
     plan = _add(site, bureau, "schema.pdf", kind=DocumentKind.PLAN, visible=True)
     url = reverse("worksites:document_remove", args=[site.number, plan.pk])
     detail = reverse("worksites:detail", args=[site.number])
@@ -127,7 +128,7 @@ def test_removing_a_plan_or_a_document_asks_first(office, site, bureau):
     page = office.get(url).content.decode()
     assert f"Retirer « {plan.title} » ?" in page
     assert "Le plan n'apparaîtra plus dans le chantier et son fichier sera effacé." in page
-    assert '<form method="post" class="request-form">' in page and "Retirer le plan" in page
+    assert '<form method="post" class="stack card">' in page and "Retirer le plan" in page
     assert f'href="{detail}?onglet=plans">Annuler' in page
     plan.refresh_from_db()
     assert plan.removed_at is None
@@ -218,16 +219,20 @@ SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "c
 
 def test_a_plan_has_the_plan_icon_and_each_file_its_arrow(office, bureau):
     """T-A33 (f4 2, n° 2 de « trois petits restes ») : sur l'onglet « Plans », l'icône de plan
-    au lieu de celle d'un fichier ou d'une image ; chaque fichier ouvert d'un lien a sa
-    flèche. L'onglet « Documents » garde ses icônes."""
+    au lieu de celle d'un fichier ; chaque fichier ouvert d'un lien a sa flèche. Une seule icône
+    et une seule couleur par sorte (D-615) : le rond de la rubrique « Documents », tel quel."""
     site = make.worksite(bureau)
     _add(site, bureau, "plan-rez.pdf", kind=DocumentKind.PLAN)
     _add(site, bureau, "devis-fictif.pdf")
     detail = reverse("worksites:detail", args=[site.number])
     plans = office.get(detail, {"onglet": "plans"}).content.decode()
-    assert '<a class="ws-doc-link i-plan"' in plans and "ws-doc-link i-file" not in plans
     documents = office.get(detail, {"onglet": "documents"}).content.decode()
-    assert '<a class="ws-doc-link i-file"' in documents
+    rubric = office.get(reverse("documents:list")).content.decode()
+    plan = '<span class="doc-tile doc-tile--plan i-plan" aria-hidden="true"></span>'
+    document = '<span class="doc-tile doc-tile--document i-file" aria-hidden="true"></span>'
+    assert plan in plans and document not in plans
+    assert document in documents and plan not in documents
+    assert plan in rubric and document in rubric
     css = SITE_CSS.read_text(encoding="utf-8")
     assert ".ws-doc-link::after {" in css
     assert "var(--chevron)" in css.split(".ws-doc-link::after {", 1)[1].split("}", 1)[0]

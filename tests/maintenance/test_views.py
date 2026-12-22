@@ -7,11 +7,11 @@ import pytest
 from django.contrib.messages import get_messages
 from django.urls import reverse
 
-from apps.directory.models import Requester
+from apps.directory.models import Building, Location, LocationKind, Requester
 from apps.maintenance import services
 from apps.maintenance.forms import RuleForm
 from apps.maintenance.models import MaintenanceRule, State
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -60,7 +60,7 @@ def test_the_office_saves_a_rule_from_the_location_page(login_client, bureau, pl
     assert response["Location"] == reverse("maintenance:detail", args=[rule.pk])
     assert (rule.first_due, rule.counts_from, rule.created_by) == (D(2027, 9, 15), today, bureau)
     assert (rule.location, rule.requester, rule.state) == (place, agency, State.ACTIVE)
-    detail = office.get(response["Location"]).content.decode()
+    detail = pages.as_read(office.get(response["Location"]).content.decode())
     assert "Tous les ans" in detail
     assert "Échéance le <strong>15.09.2027</strong> · demande prévue le 16.08.2027" in detail
     assert "Entretien enregistré" in detail  # journal
@@ -76,7 +76,7 @@ def test_the_detail_says_tomorrow_morning_for_a_creation_day_already_come(
     suivant du serveur (spec, cas limites), la fiche ne montre pas une date passée."""
     rule = factories.maintenance_rule(bureau, first_due=D(2027, 7, 20), counts_from=today)
     url = reverse("maintenance:detail", args=[rule.pk])
-    detail = login_client(bureau).get(url).content.decode()
+    detail = pages.as_read(login_client(bureau).get(url).content.decode())
     assert "Échéance le <strong>20.07.2027</strong> · demande au plus tard demain matin" in detail
     assert "prévue le 20.06.2027" not in detail
 
@@ -113,6 +113,7 @@ def test_without_a_place_the_page_asks_for_one(login_client, bureau, place, toda
         ({"unit": "decade"}, "unit", "Choisissez l'unité."),
         ({"requester_id": "", "requester_name": ""}, "requester_name", "Indiquez le demandeur."),
         ({"requester_id": "999999"}, "requester_id", "plus dans le répertoire"),
+        ({"location": ""}, "location", "Choisissez le lieu de l'entretien."),
     ],
 )
 def test_each_mistake_is_said_next_to_its_field(
@@ -281,3 +282,185 @@ def test_a_late_rule_is_edited_without_changing_its_date(login_client, bureau, r
         D(2027, 8, 31),
         D(2027, 8, 31),
     )
+
+
+# « Ajouter cette adresse » (V-B2, décision 22 du plan bureau, D-431) ---------------------------
+
+
+def _new_address(agency, **changes):
+    """Entretien à une adresse que Fildeau ne connaît pas : les champs de « Nouvelle demande »."""
+    data = {
+        "nouvelle": "1",
+        "requester_id": agency.pk,
+        "street": "Rue des Bains",
+        "number": "12",
+        "postal_code": "1205",
+        "city": "Genève",
+        "location_kind": LocationKind.PARTIE_COMMUNE,
+        "designation": "Chaufferie",
+        "subject": "Contrôle de la chaudière",
+        "description": "Ramonage et réglage du brûleur.",
+        "every": "1",
+        "unit": "year",
+        "next_due": "2027-09-15",
+        "ends_on": "",
+        "lead_days": "30",
+    }
+    data.update(changes)
+    return data
+
+
+def test_the_search_offers_to_add_an_address_or_a_place(login_client, bureau, place, today):
+    office = login_client(bureau)
+    unknown = office.get(reverse("maintenance:create"), {"adresse": "Rue des Bains 12"})
+    page = unknown.content.decode()
+    assert "Aucun immeuble du répertoire" in page and "Ajouter cette adresse" in page
+    assert "?nouvelle=1&amp;adresse=Rue%20des%20Bains%2012" in page
+    known = office.get(reverse("maintenance:create"), {"adresse": place.building.street_line})
+    assert f"?nouvelle=1&amp;immeuble={place.building.pk}" in known.content.decode()
+    # « Ajouter un lieu dans cet immeuble » : l'immeuble choisi, sa régie proposée comme demandeur.
+    inside = office.get(
+        reverse("maintenance:create"), {"nouvelle": "1", "immeuble": place.building.pk}
+    ).content.decode()
+    assert f'name="building_id" value="{place.building.pk}"' in inside
+    assert f'name="requester_id" value="{place.building.managing_agency_id}"' in inside
+    assert 'name="street"' not in inside
+    form = office.get(
+        reverse("maintenance:create"), {"nouvelle": "1", "adresse": "Rue des Bains 12"}
+    ).content.decode()
+    assert 'id="picker-building"' in form and 'id="picker-location"' in form
+    assert 'name="street" value="Rue des Bains"' in form
+    assert 'name="number" value="12"' in form
+    assert '<input type="hidden" name="nouvelle" value="1">' in form
+    assert 'name="location" value=' not in form
+    # G1 : « mois » d'abord et choisi au départ, jamais « jours ».
+    assert '<option value="month" selected>mois</option>' in form
+    assert form.index('value="month"') < form.index('value="day"')
+
+
+@pytest.mark.parametrize(
+    ("typed", "street", "number"),
+    [
+        ("Rue des Bains 12a", "Rue des Bains", "12a"),
+        ("Rue des Bains 12 a", "Rue des Bains", "12 a"),
+        ("Route 66 3", "Route 66", "3"),
+        ("Rue des Bains", "Rue des Bains", ""),
+        ("12", "12", ""),
+        ("a" + " " * 98 + "b", "a" + " " * 98 + "b", ""),  # revue CodeQL : rien de lent
+    ],
+)
+def test_the_typed_address_gives_the_street_and_its_number(
+    login_client, bureau, typed, street, number
+):
+    """« Ajouter cette adresse » (D-431) : le numéro, avec ou sans sa lettre, vient de la fin."""
+    form = (
+        login_client(bureau)
+        .get(reverse("maintenance:create"), {"nouvelle": "1", "adresse": typed})
+        .content.decode()
+    )
+    assert f'name="street" value="{street}"' in form
+    assert f'name="number" value="{number}"' in form
+
+
+def test_a_rule_at_a_new_address_creates_its_building_and_place_once(
+    login_client, bureau, agency, today
+):
+    office = login_client(bureau)
+    buildings, places = Building.objects.count(), Location.objects.count()
+    response = office.post(reverse("maintenance:create"), _new_address(agency))
+    rule = MaintenanceRule.objects.get()
+    assert response.status_code == 302
+    location = rule.location
+    assert (location.building.street, location.building.number) == ("Rue des Bains", "12")
+    assert location.building.managing_agency == agency  # immeuble d'une régie (D-025)
+    assert (location.kind, location.designation) == (LocationKind.PARTIE_COMMUNE, "Chaufferie")
+    office.post(reverse("maintenance:create"), _new_address(agency, street=" rue des bains "))
+    assert (Building.objects.count(), Location.objects.count()) == (buildings + 1, places + 1)
+    assert MaintenanceRule.objects.filter(location=location).count() == 2
+
+
+def test_a_new_place_in_a_known_building(login_client, bureau, place, agency, today):
+    data = _new_address(
+        agency,
+        building_id=place.building.pk,
+        street="",
+        number="",
+        postal_code="",
+        city="",
+        location_kind=LocationKind.LOGEMENT,
+        floor="3",
+        designation="App. 31",
+    )
+    login_client(bureau).post(reverse("maintenance:create"), data)
+    location = MaintenanceRule.objects.get().location
+    assert location.building == place.building and location.pk != place.pk
+    assert (location.floor, location.designation) == ("3", "App. 31")
+
+
+@pytest.mark.parametrize(
+    ("changes", "field", "message"),
+    [
+        ({"street": "  "}, "street", "Indiquez la rue."),
+        ({"postal_code": "12"}, "postal_code", "Le NPA compte 4 chiffres"),
+        ({"city": ""}, "city", "Indiquez la localité."),
+        ({"designation": ""}, "designation", "Indiquez l'emplacement de la partie commune."),
+        ({"building_id": "999999"}, "building_id", "plus dans le répertoire"),
+    ],
+)
+def test_a_new_address_is_checked_like_a_request(
+    login_client, bureau, agency, today, changes, field, message
+):
+    buildings = Building.objects.count()
+    response = login_client(bureau).post(
+        reverse("maintenance:create"), _new_address(agency, **changes)
+    )
+    assert response.status_code == 200
+    assert message in response.context["form"].errors[field][0]
+    assert 'id="picker-building"' in response.content.decode()  # la saisie reste à l'écran
+    assert Building.objects.count() == buildings and not MaintenanceRule.objects.exists()
+
+
+def test_a_rule_moves_to_a_new_address(login_client, bureau, rule, today):
+    office = login_client(bureau)
+    url = reverse("maintenance:edit", args=[rule.pk])
+    page = office.get(url, {"changer": "1", "adresse": "Rue des Bains 12"}).content.decode()
+    assert "?changer=1&amp;nouvelle=1&amp;adresse=Rue%20des%20Bains%2012" in page
+    form = office.get(url, {"changer": "1", "nouvelle": "1"}).content.decode()
+    assert 'id="picker-building"' in form and 'value="Détartrage du chauffe-eau"' in form
+    data = _new_address(
+        rule.requester,
+        subject=rule.subject,
+        description=rule.description,
+        every=str(rule.every),
+        unit=rule.unit,
+        next_due="2027-08-31",
+        version=str(rule.version),
+    )
+    office.post(url, data)
+    rule.refresh_from_db()
+    assert (rule.location.building.street, rule.location.designation) == (
+        "Rue des Bains",
+        "Chaufferie",
+    )
+
+
+def test_the_rule_sheet_reads_once_and_marks_the_final_gesture(login_client, bureau, rule):
+    """F10 : le rythme une fois, « Demandeur » en lien, une deuxième carte titrée,
+    « Arrêter définitivement » en contour rouge, une icône de calendrier."""
+    office = login_client(bureau)
+    page = pages.as_read(office.get(reverse("maintenance:detail", args=[rule.pk])).content.decode())
+    requester = reverse("directory:requester", args=[rule.requester.pk])
+    assert f'<a href="{requester}">{rule.requester.name}</a>' in page
+    assert '<h2 id="entretien-details" class="card-title">Entretien</h2>' in page
+    assert 'class="button danger-outline"' in page and ">Arrêter définitivement</a>" in page
+    assert 'class="page-title i-calendar rule-heading"' in page
+    # V-F10 : le même calendrier sur la saisie, la modification et l'arrêt, jamais « recharger ».
+    for url in (
+        reverse("maintenance:create"),
+        reverse("maintenance:edit", args=[rule.pk]),
+        reverse("maintenance:stop", args=[rule.pk]),
+    ):
+        form = office.get(url).content.decode()
+        assert 'class="page-title i-calendar"' in form and "i-refresh" not in form, url
+    status = page[page.index('<p class="detail-status">') :]
+    assert "<dt>Rythme</dt>" in page and "· enregistré le" in status.split("</p>")[0]

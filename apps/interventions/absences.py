@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.templatetags.texts import de
 
-from . import closures, meetings, planning, sites
+from . import closures, meetings, planned, planning, sites
 from .access import check_office
 from .appointments import SHORT, Appointment, StepMoment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
@@ -198,6 +198,12 @@ def _work_alerts(absence: Absence) -> list[str]:
                 f"Attention : {absence.worker.display_name} a l'intervention "
                 f"{assignment.intervention.number} {_days(days)} ({appointment.when()})."
             )
+    # Recette R28-7 et R46-1 (D-648) : ses étapes de chantier, comme ses interventions.
+    for work in planned.site_steps(absence.worker, absence.start_date, absence.end_date):
+        alerts.append(
+            f"Attention : {absence.worker.display_name} est dans l'équipe de {work.label} "
+            f"{_days(list(work.days))}."
+        )
     return alerts + meetings.meeting_alerts(span, {absence.worker_id: absence.worker.display_name})
 
 

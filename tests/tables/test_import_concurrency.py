@@ -13,8 +13,9 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.directory import services
+from apps.interventions.models import InterventionCounter
 from apps.stock.models import Article
-from apps.tables.imports import articles, flow, worksites
+from apps.tables.imports import articles, flow, interventions, worksites
 from apps.worksites.models import WorksiteCounter
 from tests.tables import files
 
@@ -91,3 +92,38 @@ def test_the_check_keeps_no_lock_from_one_line_to_the_next(make_user, monkeypatc
     assert preview.ok and len(preview.new) == 2
     assert taken == [{"value": True}]
     assert WorksiteCounter.objects.get(year=year).last_number == 0  # aucun numéro à blanc
+
+
+def _lock_intervention_counter():
+    with transaction.atomic():
+        year = timezone.localdate().year
+        InterventionCounter.objects.select_for_update(nowait=True).get(year=year)
+    return True
+
+
+def test_the_check_of_interventions_keeps_no_counter_lock(make_user, monkeypatch):
+    """Lot L7 (D-476, R12) : l'essai à blanc d'une intervention de l'année ne garde pas le
+    compteur des interventions d'une ligne à l'autre et ne consomme aucun numéro."""
+    user = make_user("direction.import", role="direction")
+    services.find_or_create_requester(kind="regie", name="Régie Exemple SA", actor=user)
+    year = timezone.localdate().year
+    InterventionCounter.objects.create(year=year, last_number=0)
+    today = timezone.localdate().strftime("%d.%m.%Y")
+    head = ("Type de client", "Nom du client", "Rue", "NPA", "Localité", "Travail")
+    place = ("Régie", "Régie Exemple SA", "Chemin des Essais", "1200", "Genève")
+    rows = [(*head, "Date d'intervention")]
+    rows += [(*place, work, today) for work in ("Mitigeur changé.", "Joint refait.")]
+    taken = []
+    create = interventions.KIND.create
+
+    def watched(row, *, actor):
+        if row["description"] == "Joint refait.":  # la ligne d'avant est déjà annulée
+            taken.extend(_together(_lock_intervention_counter))
+        create(row, actor=actor)
+
+    monkeypatch.setattr(interventions.KIND, "create", watched)
+    with transaction.atomic():
+        preview = flow.verify(interventions.KIND, "i.csv", files.csv_bytes(rows), user)
+    assert preview.ok and len(preview.new) == 2
+    assert taken == [{"value": True}]
+    assert InterventionCounter.objects.get(year=year).last_number == 0

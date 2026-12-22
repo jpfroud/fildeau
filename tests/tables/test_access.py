@@ -40,6 +40,7 @@ OFFICE_PAGES = [
 DIRECTION_PAGES: list[tuple[str, dict, str]] = [
     ("tables:stats", {}, "get"),
     ("tables:import_template", {"kind": "articles", "fmt": "xlsx"}, "get"),
+    ("tables:import_template", {"kind": "interventions", "fmt": "csv"}, "get"),
     ("tables:import", {}, "get"),
     ("tables:import_check", {}, "post"),
     ("tables:import_run", {}, "post"),
@@ -175,7 +176,7 @@ def test_a_loss_is_written_in_words_on_screen_and_as_a_number_in_the_file(boss, 
     Worksite.objects.filter(pk=sites.finished.pk).update(quote_amount=Decimal("1000.00"))
     make.hourly_rate(bureau)  # 2 400 min × 87,40 ÷ 60 = 3 496,00 : perte de 2 496,00
     page = boss.get(WORKSITES).content.decode()
-    assert '<td class="tbl-money">Perte de CHF 2&#x27;496.00</td>' in page
+    assert '<td class="tbl-profit" data-label="Rentabilité">Perte de CHF 2&#x27;496.00</td>' in page
     for extension, text in _files(boss):
         assert "-2496" in text, extension
 

@@ -68,14 +68,26 @@ def test_settings_have_their_two_tabs(login_client, direction):
     assert f'href="{reverse("site_settings")}">Entreprise</a>' in tabs
 
 
-def test_more_than_five_pages_unfold_from_a_line_with_the_open_one(login_client, direction):
-    """I-22, D-406 : au téléphone, une ligne au nom de la page ouverte ; ailleurs, cachée."""
-    page = login_client(direction).get(reverse("working_hours")).content.decode()
+@pytest.mark.parametrize(
+    ("name", "opened", "counted", "section"),
+    [
+        ("working_hours", "Horaires", "réglages", "Paramètres"),
+        ("tables:worksites", "Chantiers", "pages", "Tableaux"),
+    ],
+)
+def test_more_than_five_pages_unfold_from_a_line_with_the_open_one(
+    login_client, direction, name, opened, counted, section
+):
+    """I-22, D-406 : au téléphone, une ligne au nom de la page ouverte ; ailleurs, cachée. Les
+    paramètres se comptent en réglages : « Horaires … 11 pages » se lisait comme si cette page en
+    avait onze (D-615)."""
+    page = login_client(direction).get(reverse(name)).content.decode()
     menu = page[page.index('<details class="section-menu">') : page.index("</nav>\n  </details>")]
     line = menu[: menu.index("</summary>")]
     links = menu.count("<a href=")
-    assert "Page ouverte : </span>Horaires<" in line and f"{links} pages" in line and links > 5
-    assert '<nav class="tabs section-tabs" aria-label="Paramètres">' in menu
+    assert f"Page ouverte : </span>{opened}<" in line and f"{links} {counted}" in line
+    assert links > 5
+    assert f'<nav class="tabs section-tabs" aria-label="{section}">' in menu
 
 
 def test_five_pages_stay_in_view(login_client, direction):

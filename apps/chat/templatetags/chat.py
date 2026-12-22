@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django import template
@@ -12,10 +13,33 @@ register.filter("linkify", linkify)
 register.filter("short", short_name)
 
 
+# Nom d'un groupe de chantier, « numéro · nom du chantier » (D-308) : « CH-2026-003 · Villa ».
+WORKSITE_NAME = re.compile(r"^(?P<number>[A-Z]{1,4}-\d{4}-\d{2,}) · (?P<name>\S.*)$")
+
+
+def split_name(name) -> tuple[str, str]:
+    """(nom, numéro) d'un groupe : le nom du chantier d'abord, son numéro à part (relecture du
+    vrai Safari d'iPhone, R-6) ; un autre nom reste entier, sans numéro."""
+    text = str(name or "")
+    found = WORKSITE_NAME.match(text)
+    return (found["name"], found["number"]) if found else (text, "")
+
+
+@register.filter
+def group_title(name) -> str:
+    return split_name(name)[0]
+
+
+@register.filter
+def group_number(name) -> str:
+    return split_name(name)[1]
+
+
 @register.filter
 def group_initials(name) -> str:
-    """Pastille d'un groupe : initiales des deux premiers mots (« Chantier Rive » : « CR »)."""
-    words = [word for word in str(name or "").split() if word[:1].isalnum()]
+    """Pastille d'un groupe : initiales des deux premiers mots du nom (« Chantier Rive » : « CR »),
+    jamais du numéro d'un chantier (R-66)."""
+    words = [word for word in split_name(name)[0].split() if word[:1].isalnum()]
     if not words:
         return "#"
     if len(words) == 1:

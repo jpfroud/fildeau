@@ -182,9 +182,11 @@ def restore(pk, *, actor) -> Vehicle:
 
 SETTINGS_TYPE = "fleet_settings"
 INFORMED_LABEL = "Information écrite des employés"
+# Lu par la Direction (V-G15, D-439) : aucun mot d'informaticien ; la marche à suivre pour la
+# personne qui gère Fildeau reste dans le runbook (« Positions des véhicules : activation »).
 UNARMED = (
-    "Le secret du fournisseur des traceurs n'est pas posé sur le serveur : la réception reste "
-    "coupée (runbook, « Positions des véhicules : activation »)."
+    "Positions des véhicules : pas encore en service. Il faut d'abord choisir un fournisseur de "
+    "traceurs, puis demander à la personne qui gère Fildeau de le brancher."
 )
 
 

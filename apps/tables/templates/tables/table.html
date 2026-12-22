@@ -1,34 +1,47 @@
 {% extends "tables/base.html" %}
+{% load texts %}{# Décision 15 (D-140) : pas de recherche générale sur une page qui a la sienne. #}
+{% block top_search %}{% endblock %}
 {% block table %}
   {# Un tableau du bureau (lot F15, FR-009, FR-010) : filtres et recherche dans l'adresse, nombre de lignes filtrées, tableau trié par ses titres, pages de 50 lignes, exports de toute la liste filtrée. #}
-  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
+  {# Téléphone et tablette, jusqu'à 1023 px (R-17, D-354, décision 13, R-113 : la règle commune des listes) : filtres repliés derrière « Filtrer », avec le nombre de filtres appliqués (une valeur invalide est remplacée, jamais signalée). Dès 1024 px, toujours affichés (site.css). #}
+  <details class="filters-fold">
+  <summary class="button secondary">Filtrer<span id="filters-active">{% if active %}<span aria-hidden="true"> ({{ active }})</span><span class="visually-hidden"> : {{ active }} filtre{{ active|pluralize }} choisi{{ active|pluralize }}</span>{% endif %}</span></summary>
+  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active">
     <div class="field-row">
       {% for field in form %}<div class="field{% if field.name == 'q' %} grow{% endif %}{% if field.widget_type == 'checkbox' %} tbl-check{% endif %}">{{ field.as_field_group }}</div>{% endfor %}
+      {# Décision 16 et G7 : effet au choix, sans bouton à l'écran ; il reste pour Entrée et sans script. #}
+      <button type="submit" class="filter-submit">Filtrer</button>
     </div>
     {% if ordering.key != table.sort or ordering.order != table.order %}<input type="hidden" name="tri" value="{{ ordering.key }}"><input type="hidden" name="ordre" value="{{ ordering.order }}">{% endif %}
-    <div class="actions">
-      <button type="submit" class="filter-submit">Filtrer</button>
-      <a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>
-    </div>
   </form>
+  </details>
   {# Décision 16 (D-399) : un choix met à jour cette région seule, le formulaire reste tel quel. #}
   <div id="tbl-results">
   <div class="list-head">
-    <p role="status"><strong>{{ count }}</strong></p>
-    {% if page.paginator.count %}
-      <div class="actions">
-        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter en tableur (.xlsx)</a>
-        <a class="button secondary" href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Exporter en CSV</a>
-      </div>
-    {% endif %}
+    {# « Effacer les filtres » seulement s'il y en a un (G7), dans la région mise à jour au choix. #}
+    {# F12 : une seule phrase quand rien ne correspond, au lieu de « 0 entretien » et d'une phrase. #}
+    {% if page.paginator.count %}<p role="status"><strong>{{ count }}</strong>{% if filtered %}{% dot %}<a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>{% endif %}
   </div>
   {% if page.paginator.count %}
-    {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     {% include "tables/_table.html" %}
     {% for note in notes %}<p class="hint tbl-note">{{ note }}</p>{% endfor %}
+    {% if table.related %}<p class="tbl-related"><a href="{% url table.related.0 %}">{{ table.related.1 }}</a></p>{% endif %}
     {% include "interventions/billing/_pages.html" %}
+    {# Exports sous la liste, avec leur phrase d'aide (relecture de l'iPad, R-113 : comme le Suivi). F13 : Excel en clair ; le CSV, pour un autre logiciel, dans un menu. #}
+    <div class="list-exports">
+      <div class="actions tbl-exports">
+        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter vers Excel</a>
+        <details class="tbl-export-more">
+          <summary>Autre format</summary>
+          <div class="tbl-export-menu"><a href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Fichier CSV, pour un autre logiciel</a></div>
+        </details>
+      </div>
+      {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
+    </div>
   {% else %}
-    <p class="tbl-empty">{{ table.empty }}</p>
+    {# Liste vide (D-606) : la carte commune, une seule phrase toujours annoncée (F12), « Effacer les filtres » dans la carte s'il y en a un. #}
+    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span><p>{{ empty }}</p>{% if filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% endif %}</div>
   {% endif %}
   </div>
 {% endblock %}

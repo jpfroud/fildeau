@@ -86,23 +86,7 @@ NOT_SHOWN = re.compile(
 # « · base 8 h » a sa propre case, toujours à droite de la nature du jour.
 OWN_CELL = {"timesheets/_day.html"}
 # Écrans refaits par des lots pas encore réunis ici : la balise y est posée à leur fusion.
-NEXT_LOTS = {
-    "chat/conversation.html",
-    "chat/members.html",
-    "fleet/_place.html",
-    "fleet/map.html",
-    "fleet/reception.html",
-    "fleet/vehicle.html",
-    "fleet/vehicles.html",
-    "maintenance/_row.html",
-    "maintenance/detail.html",
-    "maintenance/form.html",
-    "stock/_movement.html",
-    "stock/_row.html",
-    "stock/article.html",
-    "stock/form.html",
-    "tables/import.html",
-}
+NEXT_LOTS: set[str] = set()
 
 
 def test_no_separator_is_written_by_hand():

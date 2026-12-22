@@ -72,6 +72,7 @@ def test_the_office_forms_of_an_intervention_can_be_left(office, job):
     """Formulaires où « Annuler » manquait (relecture sur iPhone, R-70)."""
     for url in (
         reverse("intake:upload"),
+        reverse("intake:dismiss", args=[factories.received_order().pk]),
         reverse("interventions:create"),
         reverse("notifications:dispatch", args=[job.number]),
         *(

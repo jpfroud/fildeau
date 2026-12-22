@@ -106,6 +106,7 @@
 - [x] T041 Revue de sécurité dédiée (TM-050 à TM-054), puis `/gstack-review` (contrat vérifié) ; corrections avec leurs tests : aucune faille retenue, aucun défaut, `SKILL_CONTRACT_MET`
 - [x] T042 QA dans le navigateur (`/gstack-qa`) sur le kit local, bureau et téléphone : 9 parcours, un défaut corrigé (ISSUE-001, voir « Convergence »), score 93 → 95
 - [x] T043 Fusion de `refs/remotes/origin/main` juste avant la PR (branche déjà à jour, `main` à `74e140b`), numéro de la migration des notifications vérifié (`0005_maintenance` après `0004_worksite_late`, `makemigrations --check`, plan « Rollout ») ; Gitleaks sur un clone neuf (aucune fuite), contrôle des noms réels (rien à regarder), poussée avec refspec explicite, PR, CodeQL lu et corrigé, branche à jour avec `main`, `gh pr merge --auto --merge` ; rapport avec « Pour JP »
+- [x] T044 Relecture du 22.12.2026 (lot L7) : fiche d'un entretien en dix demandes et dix lignes de journal, puis « Voir tout » sur la même page, le lien d'une carte gardant l'autre ouverte (décision 9) ; listes vides en carte avec le calendrier, une phrase et l'action suivante (B-F13) ; le calendrier sur « Nouvel entretien », « Modifier l'entretien » et « Arrêter l'entretien » (V-F10) : `apps/maintenance/views.py`, `display.py`, `templates/maintenance/detail.html`, `list.html`, `form.html`, `stop.html`
 
 ## Dependencies & Execution Order
 

@@ -141,6 +141,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 - **Adresse modifiée** (immeuble corrigé) : la nouvelle adresse est convertie à son tour ; l'ancienne conversion ne sert plus à ce lieu.
 - **Beaucoup de lieux** (une trentaine) : la carte cadre tous les repères ; la liste reste lisible ; la conversion des adresses nouvelles est bornée en nombre et en temps par ouverture, le reste se fait à l'ouverture suivante.
 - **Fond de carte indisponible** : la liste du jour reste complète et utilisable ; la page dit que la carte ne s'affiche pas.
+- **Feuille de style lente ou cadre qui change de taille** (vrai iPad, relecture R-110 du 22.12.2026 : la carte ne se dessinait que sur 52 px en haut de son cadre) : les styles de la carte sont dans l'en-tête de la page, et la carte recalcule sa taille chaque fois que son cadre change ; elle remplit toujours tout son cadre.
 - **Navigateur sans scripts** : la liste du jour suffit ; aucune information n'existe seulement sur la carte.
 - **Intervention annulée ou déplacée** après l'ouverture de la page : la page suivante (ou son rechargement) suit le planning du moment.
 - **Intervention sur plusieurs jours** : elle est un lieu de chaque jour qu'elle couvre, comme au planning.

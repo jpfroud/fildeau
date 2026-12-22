@@ -21,7 +21,7 @@ from apps.staff.models import Employee
 from apps.staff.search import EmployeeSearch
 from apps.worksites import files
 from apps.worksites.models import DocumentKind
-from tests import factories
+from tests import factories, pages
 from tests import files as test_files
 from tests.conftest import PASSWORD, post_login
 from tests.worksites import make
@@ -205,7 +205,7 @@ def test_7_groups_and_members_are_unchanged_for_the_staff(
     for user in (bureau, technicien):
         client = login_client(user)
         assert "Equipe Membres" in client.get(reverse("chat:groups")).content.decode()
-    manager_page = login_client(bureau).get(members_url).content.decode()
+    manager_page = pages.as_read(login_client(bureau).get(members_url).content.decode())
     assert "Tom Terrain" in manager_page and "Technicien · ajouté par" in manager_page
     assert "Retirer" in manager_page and "Ajouter des membres" in manager_page
     member_page = login_client(technicien).get(members_url).content.decode()

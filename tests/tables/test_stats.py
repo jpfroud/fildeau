@@ -60,10 +60,11 @@ def test_the_period_is_twelve_months_or_a_calendar_year(value, first, key):
     assert chosen.last == date(chosen.first.year, 12, 31)
 
 
-def test_the_current_year_stops_at_the_current_month(direction):
+def test_january_reads_january_only(direction):
     """V-G12 (relecture du bureau) : en janvier 2027, « Année 2027 » montrait douze mois, dont
     onze à venir à zéro, et la tuile « Demandes – Décembre 2027 : 0 ». Elle s'arrête au mois en
-    cours ; une année passée garde ses douze mois."""
+    cours ; une année passée garde ses douze mois. Le mois se lit une fois, au-dessus des tuiles
+    (G11)."""
     january = date(2027, 1, 4)
     chosen = stats.period("2027", january)
     assert chosen.months == (date(2027, 1, 1),)
@@ -72,8 +73,8 @@ def test_the_current_year_stops_at_the_current_month(direction):
     assert len(stats.period("2026", TODAY).months) == 12  # en décembre : toute l'année
     # La page elle-même, sans avancer l'horloge de la connexion (session, double authentification).
     shown = stats.page(direction, chosen, january, timezone.make_aware(datetime(2027, 1, 4, 10)))
-    labels = [tile.label for tile in shown["tiles"]]
-    assert labels[:2] == ["Demandes – Janvier 2027", "Terminées – Janvier 2027"]
+    assert shown["month"] == "Janvier 2027"
+    assert [tile.label for tile in shown["tiles"]][:2] == ["Demandes", "Terminées"]
     cards = repr(shown["cards"])
     assert "écembre 2027" not in cards
     assert "en janvier 2027" in cards
@@ -117,6 +118,31 @@ def test_delays_are_medians_in_tenths_of_a_day_with_their_count(bureau, directio
         if m.first == date(2026, 10, 1)
     )
     assert october.start_delay == stats.Delay(None, 0)
+
+
+@pytest.mark.parametrize("count", [3, 30])
+def test_imported_interventions_are_neither_requested_nor_timed(
+    bureau, direction, count, django_assert_num_queries
+):
+    """D-477 : une intervention importée (journal « Importée ») n'est ni demandée, ni terminée,
+    ni dans les délais, même remise à facturer après l'import (« Facturée » puis « Terminée ») ;
+    les autres comptent comme avant ; une requête de plus, quel que soit leur nombre."""
+    created = _at(2026, 11, 2)
+    followed = _request(bureau, created)
+    _journal(followed, stats.STARTED, created + timedelta(hours=24))
+    _journal(followed, stats.STATUS, created + timedelta(hours=48), "Terminée")
+    for _ in range(count):
+        imported = _request(bureau, created)
+        _journal(imported, stats.IMPORTED, _at(2026, 12, 1))
+        _journal(imported, stats.STATUS, _at(2026, 12, 3), "Terminée")  # remise à facturer
+    with django_assert_num_queries(4):
+        months = stats.interventions(direction, stats.period("", TODAY))
+    november = next(month for month in months if month.first == date(2026, 11, 1))
+    december = next(month for month in months if month.first == date(2026, 12, 1))
+    assert (november.requested, november.finished) == (1, 1)
+    assert (december.requested, december.finished) == (0, 0)
+    assert november.start_delay == stats.Delay(Decimal("1.0"), 1)
+    assert november.end_delay == stats.Delay(Decimal("2.0"), 1)
 
 
 def test_hours_by_person_equal_the_monthly_table(bureau, technicien, technicien_b, team_hours):
@@ -186,3 +212,50 @@ def test_the_second_series_shows_its_hatching(boss):
     html = boss.get(reverse("tables:stats")).content.decode()
     hatched = re.findall(r'<rect class="([^"]*)"[^>]*fill="url\(#[^"]*-hachures\)"', html)
     assert hatched and set(hatched) == {"tbl-bar--hatched"}
+
+
+def test_the_current_year_stops_at_the_current_month():
+    """G12 : dès janvier, l'année en cours ne montre pas les mois à venir à zéro ; une année
+    passée garde ses douze mois."""
+    march = date(2027, 3, 15)
+    chosen = stats.period("2027", march)
+    assert chosen.months == (date(2027, 1, 1), date(2027, 2, 1), date(2027, 3, 1))
+    assert chosen.last == date(2027, 3, 31)
+    assert len(stats.period("2026", march).months) == 12
+
+
+def test_delays_are_said_in_plain_words(bureau, direction):
+    """G11, R-15 et relecture du 22.12.2026 : le mois une fois au-dessus des tuiles, des titres
+    courts (« Délai jusqu'à la fin ») et une valeur avec son unité, jamais « médiane » ; deux
+    colonnes de nombres aux titres distincts ; une phrase au lieu d'un graphique vide."""
+    for day in (2, 3):
+        request = _request(bureau, _at(2026, 11, day))
+        _journal(request, stats.STATUS, _at(2026, 11, day + 2), "Terminée")
+    chosen = stats.period("2026", TODAY)
+    found = stats.page(direction, chosen, TODAY, timezone.now())
+    assert found["month"] == "Décembre 2026"
+    labels = [tile.label for tile in found["tiles"]]
+    assert labels == ["Demandes", "Terminées", "Délai avant le début", "Délai jusqu'à la fin"]
+    assert "médiane" not in " ".join(labels)
+    delays = next(card for card in found["cards"] if card.title == "Délais par mois")
+    assert delays.figures.headers[2:5:2] == ("Interventions démarrées", "Interventions terminées")
+    short = ("Délai avant le début", "Délai jusqu'à la fin")  # les titres des tuiles
+    assert delays.figures.headers[1:4:2] == short
+    assert tuple(label for label, _hatched in delays.chart.legend) == short
+    november = next(row for row in delays.figures.rows if row[0] == "Novembre 2026")
+    assert (november[1], november[3]) == ("—", "2 jours")  # le délai avec son unité
+    assert stats._delay_words(stats.Delay(Decimal("0.0"), 1)) == "le jour même"
+    assert stats._delay_words(stats.Delay(Decimal("1.5"), 1)) == "1,5 jour"
+    for median, count, unit in (
+        ("0.0", "", "le jour même"),
+        ("1.0", "1", "jour"),
+        ("1.5", "1,5", "jour"),
+        ("2.5", "2,5", "jours"),
+    ):
+        tile = stats._delay_tile(stats.Delay(Decimal(median), 2), "Délai", "tbl-tile--end")
+        assert (tile.count, tile.unit) == (count, unit), median
+    assert stats._delay_tile(stats.Delay(None, 0), "Délai", "x").count == "—"
+    empty = stats.page(direction, stats.period("2025", TODAY), TODAY, timezone.now())
+    assert next(card for card in empty["cards"] if card.title == "Délais par mois").note == (
+        stats.NO_DELAY
+    )

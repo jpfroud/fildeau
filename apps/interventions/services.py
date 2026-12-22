@@ -305,7 +305,9 @@ def _check_new_workers(workers) -> None:
 
 
 @transaction.atomic
-def plan_intervention(intervention, *, appointment, workers, version, actor) -> PlanningResult:
+def plan_intervention(
+    intervention, *, appointment, workers, version, actor, cause: str = ""
+) -> PlanningResult:
     """Rendez-vous et intervenants d'une demande, journalisés (FR-031, FR-034, D-032, D-033).
 
     Planifiée dès qu'elle a une date et au moins un intervenant ; sinon, ou si on retire la
@@ -315,13 +317,17 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     reprogrammée : avec une date et un intervenant, elle repasse « Planifiée », sinon rien n'est
     enregistré ; son motif reste (D-035, D-044). Les chevauchements sont rendus comme des
     alertes : ils ne bloquent pas (FR-033) ; de même pour un intervenant absent (FR-013, R3).
+    ``cause`` est transmise aux auditeurs du planning : vide pour « Planifier », ``ALREADY_DONE``
+    pour un travail déjà fait noté en une fois (spéc. 023).
     """
     check_office(actor)
     appointment.validate()
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
         raise StaleVersionError(STALE_PLANNING)
-    return _plan_locked(current, appointment=appointment, workers=workers, actor=actor)
+    return _plan_locked(
+        current, appointment=appointment, workers=workers, actor=actor, cause=cause
+    )
 
 
 def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:

@@ -24,8 +24,8 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 **Purpose**: base à jour et état « avant » des écrans touchés
 
-- [ ] T001 Vérifier que `l4a-interventions` contient la dernière tête de `l1-surete-mots` (fusion 8568847, puis toute correction de L1 suivante) et que `git status` est propre dans la copie `fildeau-l4a`
-- [ ] T002 [P] Prendre les captures « avant » de « Nouvelle intervention » et de « Planifier » à 390, 820, 1180, 1280 et 1440 px (kit local, données fictives `seed_demo`) dans le dossier de notes partagé `passe-bureau/l4a/avant/` (jamais dans Git)
+- [X] T001 Vérifier que `l4a-interventions` contient la dernière tête de `l1-surete-mots` (fusion 8568847, puis toute correction de L1 suivante) et que `git status` est propre dans la copie `fildeau-l4a`
+- [X] T002 [P] Prendre les captures « avant » de « Nouvelle intervention » et de « Planifier » à 390, 820, 1180, 1280 et 1440 px (kit local, données fictives `seed_demo`) dans le dossier de notes partagé `passe-bureau/l4a/avant/` (jamais dans Git)
 
 ---
 
@@ -35,10 +35,10 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 **⚠️ CRITICAL**: aucun récit ne commence avant la fin de cette phase
 
-- [ ] T003 [P] Écrire les essais de la cause `ALREADY_DONE` dans `tests/notifications/test_planning.py` : `changes()` ne rend rien pour cette cause ; les causes `""` et `URGENT` gardent leur comportement (contrat de non-régression)
-- [ ] T004 Ajouter `ALREADY_DONE` dans `apps/interventions/extensions.py` et la condition dans `apps/notifications/planning.py` (`changes()` et `on_planning_changed`, qui ne ferme pas les urgences pour cette cause) jusqu'à ce que T003 passe
-- [ ] T005 Écrire l'essai de `plan_intervention(…, cause=…)` dans `tests/interventions/test_create_once.py` : la cause arrive à `extensions.planning_changed` ; sans cause, comportement inchangé
-- [ ] T006 Ajouter le paramètre `cause=""` à `plan_intervention` dans `apps/interventions/services.py` et le passer à `_plan_locked` (déjà prévu pour `plan_urgent`) ; les essais existants de la planification restent verts sans changement d'attente
+- [X] T003 [P] Écrire les essais de la cause `ALREADY_DONE` dans `tests/notifications/test_planning.py` : `changes()` ne rend rien pour cette cause ; les causes `""` et `URGENT` gardent leur comportement (contrat de non-régression)
+- [X] T004 Ajouter `ALREADY_DONE` dans `apps/interventions/extensions.py` et la condition dans `apps/notifications/planning.py` (`changes()` et `on_planning_changed`, qui ne ferme pas les urgences pour cette cause) jusqu'à ce que T003 passe
+- [X] T005 Écrire l'essai de `plan_intervention(…, cause=…)` dans `tests/interventions/test_create_once.py` : la cause arrive à `extensions.planning_changed` ; sans cause, comportement inchangé
+- [X] T006 Ajouter le paramètre `cause=""` à `plan_intervention` dans `apps/interventions/services.py` et le passer à `_plan_locked` (déjà prévu pour `plan_urgent`) ; les essais existants de la planification restent verts sans changement d'attente
 - [ ] T007 Extraire `AppointmentFields` (jours, moment, heures, intervenants, `clean()` qui construit l'`Appointment`) de `PlanForm` dans `apps/interventions/forms_planning.py` ; `PlanForm` en hérite avec son `version` et son préremplissage. Contrat de non-régression (plan.md, « 3. Essais ») : `tests/interventions/test_absences.py`, `test_continue_reasons.py`, `test_office_fieldwork.py`, `test_field_rights.py`, `test_billing_lists.py`, `tests/e2e/test_forms_frame.py` verts sans changement d'attente
 - [ ] T008 [P] Ajouter `agenda.parse_day(value)` dans `apps/interventions/agenda.py` (même règle que `day_from`, mais `None` si la valeur est fausse ou absente) et ses essais dans `tests/interventions/test_workers_day.py`
 

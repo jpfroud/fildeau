@@ -84,6 +84,21 @@ Relevées sur le code de la branche `f15-tableaux` (21.12.2026), exécutées dan
 | Rien du fichier gardé ni montré (TM-089) | `tests/tables/test_import_upload.py` (réception en mémoire, aucun fichier temporaire), `tests/tables/test_import_flow.py` (journal `import.done` en nombres seulement) | Oui (CI) |
 | Écrans accessibles, sans défilement de côté | `tests/e2e/test_tables.py` (axe-core au bureau et au téléphone, 320 px avec le pire cas fixe) | Oui (CI) |
 
+## Lot F13 (bexio, spécification 022) : preuves des menaces TM-090 à TM-094
+
+Relevées sur le code de la branche `f13-bexio` (22.12.2026), exécutées dans le kit local du lot, contre le faux bexio du dépôt ; la CI de la PR les rejoue. Aucun appel à la vraie API de bexio.
+
+| Contrôle | Preuve | Bloquant |
+|---|---|---|
+| Sans secrets, rien de bexio (FR-060) | `tests/bexio/test_disabled.py` : chaque adresse du lot en 404, même avec une connexion gardée ; pages identiques à aujourd'hui, sans aucune requête de plus ; garde automatique des essais contre toute connexion réseau | Oui (CI) |
+| Jetons scellés, jamais lus ailleurs (TM-090) | `tests/bexio/test_tokens.py`, `test_connect.py` (jetons chiffrés en base, renouvellement sérialisé, `invalid_grant` : « Connexion à renouveler ») ; `test_failures.py` : canari, de faux jetons et le texte brut de bexio cherchés dans les pages, les messages, le journal, les journaux techniques et les brouillons | Oui (CI) |
+| Retour d'autorisation sûr (TM-091) | `tests/bexio/test_connect.py` : `state` faux, expiré, d'une autre personne ou rejoué ; refus dans bexio ; Direction seule ; `test_tokens.py` : droits incomplets refusés | Oui (CI) |
+| Rien de bexio au terrain ni au sous-traitant ; onglet à la Direction (TM-092) | `tests/bexio/test_access.py` : chaque adresse `bexio:*` lue dans le résolveur, 403 au technicien et au sous-traitant (activé ou non), 403 au Bureau sur l'onglet ; pages du terrain relues après un brouillon, une relecture et un acompte ; `tests/test_access_inventory.py` | Oui (CI) |
+| Adresses fixes et contrat (TM-093) | `tests/bexio/test_client.py` (origines admises, délais, tailles, erreurs sans texte de bexio) ; `test_settings.py` (remplacement du kit refusé sur un environnement protégé) ; `test_contract.py` et contrôle après chaque essai du dossier : méthode, hôte, chemin, paramètres, en-têtes et champs de chaque demande | Oui (CI) |
+| Pas de doublon, pas de bannissement, pas de blocage (TM-094) | `tests/bexio/test_drafts.py`, `test_worksite_drafts.py` (deux clics, deux personnes, réponse perdue : un brouillon) ; `test_failures.py` (lent, injoignable, 503, 429 et pause commune, 401, 15 s par geste, autres pages sans appel) ; `test_sync.py`, `test_deposits.py` (passes bornées, lecture seule) | Oui (CI) |
+| Parcours réel dans un navigateur | `tests/e2e/test_bexio.py` (job e2e : application reliée au faux sur 8001) : autorisation sans refus de la politique de contenu, brouillon préparé, axe-core au bureau et au téléphone, 320 px | Oui (CI) |
+| Commande de nuit | `tests/ops/` : `fildeau bexio-sync` en production seulement, ligne `RESULT bexio …` exigée ; service et minuteur à 05:30 | Oui (CI) |
+
 ## Exceptions (EXC-01 proposée ; EXC-02 approuvée le 18.12.2026)
 
 | ID / contrôle | CVE ou risque | Justification + impact/exposition | Mitigation | Responsable | Approbateur et date | Expiration / revalidation |

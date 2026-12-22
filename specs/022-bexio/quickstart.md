@@ -32,8 +32,8 @@ Attendu : tout passe ; couverture totale au-dessus du seuil (85 %).
 ## Dans le navigateur (kit, port 8807)
 
 1. `bash look.sh start` dans le kit `outils-f13` (README du kit) : il démarre le faux bexio du dépôt (`tests/bexio_fake.py`, conteneur `fildeau-f13-bexio`, page d'autorisation sur http://localhost:8808), puis l'application sur le port 8807 avec des identifiants visiblement factices, `BEXIO_KIT_ORIGIN` et `BEXIO_KIT_BROWSER_ORIGIN`. Pilotage du faux : `/_kit/mode?value=down` (ou `slow`, `maintenance`, `rate_limited`, rien pour revenir), `/_kit/status?id=…&value=9`, `/_kit/invoices`, `/_kit/contact?name=…`.
-2. Direction (Camille Exemple) : Paramètres → « bexio » → « Relier bexio » → page d'autorisation du faux → « Autoriser » ; l'onglet montre « Relié au compte bexio Exemple Sanitaire SA » ; choisir l'article de main-d'œuvre.
-3. Bureau (Sacha Exemple) : fiche du demandeur « Exemple Gérance SA » → « Relier un contact » → choisir le contact ; « À facturer » → « Préparer dans bexio » → relire ce qui sera envoyé → « Préparer » ; la ligne montre le numéro du brouillon.
+2. Direction (Camille Exemple) : Paramètres → « bexio » → « Relier bexio » → page d'autorisation du faux → « Autoriser » ; l'onglet montre « Relié à Exemple Sanitaire SA » ; choisir l'article de main-d'œuvre.
+3. Bureau (Sacha Exemple) : fiche du demandeur « Exemple Gérance SA » → « Relier à un contact bexio » → choisir le contact → « Relier à ce contact » ; « À facturer » → « Préparer dans bexio » → relire ce qui sera envoyé → « Préparer dans bexio » ; la ligne montre le numéro du brouillon.
 4. Faire passer le brouillon à « émise » dans le faux, puis « Relire bexio maintenant » : l'intervention passe « Facturée » avec le numéro.
 5. Régler le faux sur « en panne » : « Préparer » répond en 15 secondes au plus avec un message clair ; « Planning » et la fiche d'une intervention s'ouvrent normalement.
 6. Technicien (Noé Rivière) : aucune trace de bexio ; chaque adresse du lot répond 403.

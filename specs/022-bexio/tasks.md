@@ -397,7 +397,7 @@
   - planches côte à côte des écrans du lot avec les écrans voisins du bureau (kit 8807, `planches-f13`) ;
   - vu sur l'iPhone simulé (workflow « iOS Safari » de la passe mobile, notes `passe-mobile/`) ;
   - corrections.
-- [ ] T051 [P] Documentation :
+- [X] T051 [P] Documentation :
   - `docs/project/decisions.md` : D-385 à D-389 ;
   - `docs/security/threat-model.md` : TM-090 à TM-094 ;
   - `docs/security/controls.md`, `docs/architecture/overview.md`, `docs/plans/backlog.md` (F13) ;

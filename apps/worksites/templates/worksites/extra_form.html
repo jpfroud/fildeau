@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Travail supplémentaire{% endblock %}
+{% block title %}Ajouter un travail supplémentaire{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
-    <h1 class="i-helmet">Travaux supplémentaires</h1>
+    <h1 class="i-helmet">Ajouter un travail supplémentaire</h1>{# C-F10 : ce que fait la page #}
   </div>
   {# Travail écrit ou dicté (micro du clavier), étape et photos facultatives, comme une observation (spec 020, FR-001) ; aucune notification (D-330). Jamais d'état ni de montant ici : le bureau le classe à part. #}
   <form method="post" class="stack ws-form" enctype="multipart/form-data" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
@@ -18,6 +18,6 @@
     </div>
     <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-send">Enregistrer le travail</button> <a class="button secondary" href="{% url 'worksites:detail' number %}">Annuler</a></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le travail</button> <a class="button secondary" href="{% url 'worksites:detail' number %}">Annuler</a></div>
   </form>
 {% endblock %}

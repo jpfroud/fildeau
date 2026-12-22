@@ -548,3 +548,30 @@ def test_with_a_mouse_neither_camera_nor_keyboard_microphone(field, site, step, 
     rule = css.split("@media (hover: hover) and (pointer: fine) {", 1)[1].split("}", 1)[0]
     assert ".file-pair > .touch-only" in rule and ".dictate > .helptext" in rule
     assert "display: none" in rule
+
+
+@pytest.mark.parametrize(
+    ("name", "button"),
+    [
+        (
+            "worksites:photo_add",
+            '<button type="submit" class="cta i-send">Envoyer les photos</button>',
+        ),
+        (
+            "worksites:observation_add",
+            '<button type="submit" class="cta i-check">Enregistrer l&#x27;observation</button>',
+        ),
+        (
+            "worksites:extra_add",
+            '<button type="submit" class="cta i-check">Enregistrer le travail</button>',
+        ),
+    ],
+)
+def test_each_form_says_what_it_does_with_its_icon(field, site, step, name, button):
+    """Points 20 et 21 de f4 : « Ajouter un travail supplémentaire » pour titre (C-F10) ; la
+    coche pour enregistrer, l'avion pour envoyer (décision 5)."""
+    page = field.get(reverse(name, args=[site.number])).content.decode()
+    assert button in page.replace("Enregistrer l'observation", "Enregistrer l&#x27;observation")
+    if name == "worksites:extra_add":
+        assert '<h1 class="i-helmet">Ajouter un travail supplémentaire</h1>' in page
+        assert "<title>Ajouter un travail supplémentaire" in page

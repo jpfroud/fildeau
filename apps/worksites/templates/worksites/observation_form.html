@@ -18,6 +18,6 @@
     </div>
     <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-send">Enregistrer l'observation</button> <a class="button secondary" href="{% url 'worksites:detail' number %}">Annuler</a></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'observation</button> <a class="button secondary" href="{% url 'worksites:detail' number %}">Annuler</a></div>
   </form>
 {% endblock %}

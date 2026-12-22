@@ -75,7 +75,9 @@ def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, 
     """La tuile « Travaux supplémentaires » de la fiche, puis le formulaire (FR-001)."""
     page.goto(f"{BASE_URL}{sheet}")
     page.locator("a.ws-action--extra").click()
-    expect(page.get_by_role("heading", name="Travaux supplémentaires", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="Ajouter un travail supplémentaire", exact=True)
+    ).to_be_visible()  # C-F10, point 20 de f4
     # C-F8 (point 19 de f4) : avec une souris, ni « Prendre une photo » ni l'aide du micro.
     expect(page.get_by_text("Le micro du clavier permet de la dicter.")).to_be_hidden()
     expect(page.locator(".file-pair > .touch-only")).to_be_hidden()

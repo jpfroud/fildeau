@@ -364,7 +364,7 @@ def test_the_end_screen_offers_access_reasons_and_an_optional_photo(field, plann
         assert re.search(rf'<input[^>]*name="access"[^>]*value="{value}"', page)
         assert label in page
     assert re.search(r'<input type="file" name="photo"[^>]*data-reduce=""', page)
-    assert "Photo (facultative)" in page
+    assert 'Photo <span class="optional">(facultatif)</span>' in page
     assert '"timeout": 600000' in page
     assert 'class="field continue-access' in page
 

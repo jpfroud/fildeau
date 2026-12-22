@@ -63,8 +63,10 @@ def _created(response) -> Intervention:
 
 def test_the_form_is_a_single_screen(office):
     page = office.get(URL).content.decode()
-    for legend in ("Demandeur", "Lieu", "Contact sur place", "Demande", "Facture"):
+    for legend in ("Demandeur", "Lieu", "Demande", "Facture"):
         assert f"<legend>{legend}</legend>" in page
+    # Partie facultative : « (facultatif) » invariable après sa légende (D-364).
+    assert '<legend>Contact sur place <span class="optional">(facultatif)</span></legend>' in page
     # La demande seule dans le contenu ; la recherche et la déconnexion sont dans l'enveloppe.
     main = page[page.index('<main id="contenu"') : page.index("</main>")]
     assert main.count("<form") == 1

@@ -70,7 +70,7 @@ TILES = re.compile(r"^https://wmts\.geo\.admin\.ch/")
 # rangées des listes (toute la rangée d'un lieu ou d'un véhicule ouvre sa fiche), liens de retour et
 # sous la liste, champs, commandes de la carte. Les repères ont leur équivalent dans la liste.
 TARGETS = (
-    "a.button, button, .tabs a, .vehicle-back a, .vehicle-retired-link a, a.vehicle-row, "
+    "a.button, button, .tabs a, a.back, .vehicle-retired-link a, a.vehicle-row, "
     "li.day-place, li.day-vehicle, summary, select, textarea, .field.check label, "
     ".leaflet-control-zoom a, a.leaflet-popup-close-button, "
     "input:not([type=hidden]):not([type=radio]):not([type=checkbox])"
@@ -363,7 +363,7 @@ def test_without_script_the_list_is_complete(page: Page):
     day = _day(_token())
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/geolocalisation/")
-    expect(page.get_by_role("heading", name="Carte du jour", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Géolocalisation", exact=True)).to_be_visible()
     for place in day:
         row = page.locator(f"#{place['id']}")
         expect(row).to_contain_text(place["subject"])
@@ -399,15 +399,17 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
     soon, later = _in_days(10), _in_days(400)
     _login(page, "bureau.demo")
     _open_vehicles(page)
-    expect(page.get_by_role("heading", name="Véhicules", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Véhicules")
     _accessible(page)
 
     started = time.monotonic()
     page.get_by_role("link", name="Ajouter un véhicule").click()
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"ge {digits}")
-    page.get_by_label(_label("Conducteur habituel")).select_option(label="Démo Technicien")
-    page.get_by_label(_label("Prochaine expertise")).fill(soon.isoformat())
+    page.get_by_label(_label("Conducteur habituel (facultatif)")).select_option(
+        label="Démo Technicien"
+    )
+    page.get_by_label(_label("Prochaine expertise (facultatif)")).fill(soon.isoformat())
     page.get_by_role("button", name="Ajouter le véhicule").click()
     expect(page.get_by_text("Véhicule ajouté.")).to_be_visible()
     assert time.monotonic() - started < 60  # SC-008
@@ -424,7 +426,7 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
     page.set_viewport_size(OFFICE if screen == "bureau" else PHONE)
 
     page.get_by_role("link", name="Modifier").click()
-    page.get_by_label(_label("Prochaine expertise")).fill(later.isoformat())
+    page.get_by_label(_label("Prochaine expertise (facultatif)")).fill(later.isoformat())
     page.get_by_role("button", name="Enregistrer").click()
     expect(page.get_by_text("Véhicule enregistré.")).to_be_visible()
     expect(status).to_contain_text("À jour")
@@ -479,7 +481,7 @@ def test_each_screen_has_44_px_targets_and_holds_at_320_px(page: Page):
     page.get_by_role("link", name="Ajouter un véhicule").click()
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
-    page.get_by_label(_label("Identifiant du traceur")).fill(f"{WIDE}{digits}")
+    page.get_by_label(_label("Identifiant du traceur (facultatif)")).fill(f"{WIDE}{digits}")
     screen("ajout d'un véhicule")
     page.get_by_role("button", name="Ajouter le véhicule").click()
     expect(page.get_by_text("Véhicule ajouté.")).to_be_visible()

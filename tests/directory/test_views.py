@@ -259,5 +259,5 @@ def test_refused_correction_shows_the_saved_name(office):
     )
     page = response.content.decode()
     assert response.status_code == 200
-    assert "<h1>Régie Enregistrée</h1>" in page
+    assert '<h1 class="i-clipboard">Régie Enregistrée</h1>' in page
     assert 'value="Nom Pas Enregistré"' in page  # la saisie reste à corriger

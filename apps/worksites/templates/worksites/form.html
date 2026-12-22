@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-  {% if number %}<p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }}</a></p>{% endif %}
-  <h1>{{ title }}</h1>
+  <div class="page-head">
+    {% if number %}<a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ number }}</span></a>{% else %}<a class="back" href="{% url 'worksites:list' %}"><span class="visually-hidden">Retour aux chantiers</span></a>{% endif %}
+    <h1 class="i-helmet">{{ title }}</h1>
+  </div>
   {# Fiche d'un chantier (FR-002) : client et lieu choisis dans le répertoire ou saisis, comme pour une demande (D-023) ; devis, responsable, équipe par défaut et photo. #}
   <form method="post" class="request-form ws-form" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
@@ -53,7 +55,7 @@
     </fieldset>
 
     <div class="actions">
-      <button type="submit">{% if number %}Enregistrer le chantier{% else %}Créer le chantier{% endif %}</button>
+      <button type="submit" class="cta {% if number %}i-check{% else %}i-plus{% endif %}">{% if number %}Enregistrer le chantier{% else %}Créer le chantier{% endif %}</button>
       <a class="button secondary" href="{% if number %}{% url 'worksites:detail' number %}{% else %}{% url 'worksites:list' %}{% endif %}">Annuler</a>
     </div>
   </form>

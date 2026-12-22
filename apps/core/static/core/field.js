@@ -258,3 +258,33 @@
     }
   }, true);
 })();
+
+// Tuile des fichiers et des photos (D-367) : écrit sous le nom du champ ce qui est choisi (le nom
+// du fichier, ou leur nombre), à la place du texte du navigateur, caché sous la tuile.
+(function () {
+  "use strict";
+  function describe(input) {
+    var tile = input.closest(".file-tile");
+    var line = tile && tile.querySelector("[data-file-status]");
+    if (!line) {
+      return;
+    }
+    var photo = line.getAttribute("data-file-status") === "photo";
+    var count = input.files ? input.files.length : 0;
+    if (!count) {
+      line.textContent = photo ? "Aucune photo choisie" : "Aucun fichier choisi";
+    } else if (count === 1) {
+      line.textContent = input.files[0].name;
+    } else {
+      line.textContent = count + (photo ? " photos choisies" : " fichiers choisis");
+    }
+  }
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.matches && input.matches(".file-tile input[type=file]")) {
+      describe(input);
+    }
+  });
+  // Retour en arrière : le navigateur peut garder les fichiers choisis.
+  Array.prototype.forEach.call(document.querySelectorAll(".file-tile input[type=file]"), describe);
+})();

@@ -1,21 +1,32 @@
-{# Panneau du bureau (D-221) : client, devis, responsable, équipe, facture, annulation, historique. Jamais inclus pour le terrain : ``sheet.office`` n'existe que pour le bureau. #}
-<section class="card ws-office" aria-labelledby="ws-office-title">
-  <div class="card-head">
-    <h2 id="ws-office-title" class="card-title i-building">Bureau</h2>
-    {% if not office.is_cancelled %}<a class="button secondary i-edit" href="{% url 'worksites:edit' number %}">Modifier la fiche</a>{% endif %}
-  </div>
-  <dl class="ws-facts">
-    <div><dt>Client</dt><dd>{{ office.client }}{% if office.client_phone %}<br><a href="tel:{{ office.client_phone|cut:' ' }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
-    <div><dt>Devis (bexio)</dt><dd>{{ office.quote_reference|default:"—" }}{% if office.quote_amount is not None %}<br>CHF {{ office.quote_amount|floatformat:"2g" }}{% endif %}</dd></div>
-    <div><dt>Responsable</dt><dd>{{ office.manager|default:"—" }}</dd></div>
-    <div><dt>Équipe par défaut</dt><dd>{{ office.team|default:"—" }}</dd></div>
-  </dl>
+{# Panneau du bureau (D-221), en cartes de la colonne de droite (lot L5, C-B1, C-G16) : suivi financier, heures, client et équipe, facture, annulation. L'historique est à part (_history_card.html). Jamais inclus pour le terrain : ``sheet.office`` n'existe que pour le bureau. #}
+{% if office.finance %}{% include "worksites/_finance_card.html" %}{% endif %}
 
-  {% if office.hours %}
-    {# Total des heures jusqu'à maintenant (lot F6, FR-032, D-264) : parts des journées de l'équipe et heures supplémentaires notées pour ce chantier. Bureau seulement. #}
-    <div class="ts-site-hours">
-      <h3 class="ws-sub i-clock">Heures jusqu'à maintenant</h3>
-      <p class="ts-site-total">{{ office.hours.total }}</p>
+{% if office.finished or office.is_invoiced %}
+  <section class="card ws-invoice-card" aria-labelledby="ws-invoice-title">
+    <h2 id="ws-invoice-title" class="card-title i-file">Facture</h2>
+    <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
+      {% csrf_token %}
+      <div class="field">{{ invoice_form.invoice_reference.as_field_group }}</div>
+      <p class="hint">{% if office.is_invoiced %}Facturé {{ office.invoiced }}. Effacée, la référence remet le chantier dans « À facturer ».{% else %}Terminé : il reste dans « À facturer » jusqu'à la saisie de sa référence.{% endif %}</p>
+      <button type="submit">Enregistrer la référence</button>
+    </form>
+  </section>
+{% endif %}
+
+{% with budget=office.finance.budget %}
+{% if office.hours or budget %}
+  {# Heures du chantier jusqu'à maintenant (lot F6, FR-032, D-264) et budget d'heures (FR-016, D-333) : une seule ligne « 45 h 21 sur 120 h (38 %) », puis les personnes (lot L5, C-G16). Bureau seulement. #}
+  <section class="card ws-hours{% if budget.use.over %} fin-budget--over{% endif %}" aria-labelledby="ws-hours-title">
+    <h2 id="ws-hours-title" class="card-title i-clock">Heures</h2>
+    {% if office.hours %}<p class="ws-hours-line">{{ office.hours_line }}</p>{% endif %}
+    {% if budget.use %}
+      <progress class="fin-budget-bar" max="100" value="{{ budget.use.percent }}" aria-label="Part du budget d'heures consommée">{{ budget.use.percent }}&nbsp;%</progress>
+      {% if budget.use.over %}<p class="fin-over i-alert">Dépassé de {{ budget.over }}</p>{% endif %}
+    {% elif budget %}
+      <p>Budget : {{ budget.planned }}.</p>
+      <p class="hint">Heures pas disponibles : la comparaison ne se fait pas.</p>
+    {% endif %}
+    {% if office.hours %}
       {% if office.hours.people %}
         <ul class="ts-site-people">
           {% for name, text in office.hours.people %}<li><span class="ts-site-name">{{ name }}</span> <span class="ts-site-value">{{ text }}</span></li>{% endfor %}
@@ -23,35 +34,27 @@
       {% else %}
         <p class="hint">Aucune heure pour l'instant.</p>
       {% endif %}
-      <p class="hint">Chaque journée de l'équipe se partage entre ses chantiers du jour ; les heures supplémentaires notées pour ce chantier s'y ajoutent.</p>
-    </div>
-  {% endif %}
-
-  {% if office.finance %}{% include "worksites/_finance_card.html" %}{% endif %}
-
-  {% if office.finished or office.is_invoiced %}
-    <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
-      {% csrf_token %}
-      <div class="field">{{ invoice_form.invoice_reference.as_field_group }}</div>
-      <p class="hint">{% if office.is_invoiced %}Facturé {{ office.invoiced }}. Effacée, la référence remet le chantier dans « À facturer ».{% else %}Terminé : il reste dans « À facturer » jusqu'à la saisie de sa référence.{% endif %}</p>
-      <button type="submit">Enregistrer la référence</button>
-    </form>
-  {% endif %}
-
-  <div class="ws-office-actions">
-    {% if office.is_cancelled %}
-      <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit">Réactiver le chantier</button></form>
-    {% elif not office.is_invoiced %}
-      <form method="post" action="{% url 'worksites:cancel' number %}">{% csrf_token %}<button type="submit" class="secondary">Annuler le chantier</button></form>
+      <p class="hint">Heures jusqu'à maintenant. Chaque journée de l'équipe se partage entre ses chantiers du jour ; les heures supplémentaires notées pour ce chantier s'y ajoutent.</p>
     {% endif %}
-  </div>
+  </section>
+{% endif %}
+{% endwith %}
 
-  <h3 class="ws-sub">Historique</h3>
-  {% if office.history %}
-    <ul class="ws-history">
-      {% for line in office.history %}<li><span class="ws-history-text">{{ line.text }}</span> <span class="hint">{{ line.at|date:"d.m.Y à H:i" }} · {{ line.who }}</span></li>{% endfor %}
-    </ul>
-  {% else %}
-    <p class="hint">Aucun changement pour l'instant.</p>
-  {% endif %}
+<section class="card ws-people" aria-labelledby="ws-people-title">
+  <h2 id="ws-people-title" class="card-title i-users">Client et équipe</h2>
+  <dl class="ws-facts">
+    <div><dt>Client</dt><dd>{{ office.client }}{% if office.client_phone %}<br><a href="tel:{{ office.client_phone|cut:' ' }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
+    <div><dt>Devis (bexio)</dt><dd>{{ office.quote_reference|default:"—" }}</dd></div>
+    <div><dt>Responsable</dt><dd>{% if office.manager %}{{ office.manager }}{% elif office.is_cancelled %}Aucun{% else %}<a href="{% url 'worksites:edit' number %}#id_manager">À choisir</a>{% endif %}</dd></div>
+    <div><dt>Équipe par défaut</dt><dd>{{ office.team|default:"—" }}</dd></div>
+  </dl>
+  {% if not office.is_cancelled %}<p class="ws-people-edit"><a class="button secondary i-edit" href="{% url 'worksites:edit' number %}">Modifier la fiche</a></p>{% endif %}
 </section>
+
+<div class="ws-office-actions">
+  {% if office.is_cancelled %}
+    <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit">Réactiver le chantier</button></form>
+  {% elif not office.is_invoiced %}
+    <form method="post" action="{% url 'worksites:cancel' number %}">{% csrf_token %}<button type="submit" class="secondary">Annuler le chantier</button></form>
+  {% endif %}
+</div>

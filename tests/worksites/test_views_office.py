@@ -2,10 +2,11 @@
 chaque adresse du bureau refuse le technicien (403)."""
 
 import re
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
@@ -297,15 +298,17 @@ def test_office_rows_show_the_client(office, bureau):
     assert f'<span class="ws-row-client">{client} {make.CLIENT}</span>' in page
 
 
-def test_a_late_worksite_says_so_on_the_list_and_the_sheet(office, bureau):
-    today = make.today()
+def test_a_late_worksite_says_so_on_the_list_and_the_sheet(office, bureau, monkeypatch):
+    """Lot L5 (C-B1) : la fiche nomme l'étape en retard, sa fin prévue et le retard en jours."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 15, 9, 0, tzinfo=UTC))
     site = make.worksite(bureau, name="Villa Retard")
-    make.step(site, bureau, start=today - timedelta(days=5), end=today - timedelta(days=2))
+    make.step(site, bureau, label="Colonnes", start=date(2026, 12, 7), end=date(2026, 12, 11))
     page = office.get(reverse("worksites:list")).content.decode()
     assert '<span class="status status--late ws-state">En retard</span>' in page
     sheet = office.get(_detail(site)).content.decode()
     assert '<span class="status status--late ws-state">En retard</span>' in sheet
-    assert '<p class="ws-late-note i-alert">En retard : ' in sheet
+    late = "En retard : Colonnes, fin prévue le 11.12.2026 (4 jours de retard)."
+    assert f'<li class="ws-outlook-late i-alert">{late}</li>' in sheet
 
 
 def test_the_office_reads_each_finish_and_reopening(office, bureau, technicien):

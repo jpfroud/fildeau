@@ -121,7 +121,8 @@ def _budget(page: Page, sheet: str, hours: str) -> None:
     page.goto(f"{BASE_URL}{sheet}modifier/")
     page.get_by_label(_label("Budget d'heures (facultatif)")).fill(hours)
     page.get_by_role("button", name="Enregistrer le chantier").click()
-    expect(page.locator("#suivi-financier")).to_contain_text("Budget d'heures")
+    # Lot L5 (C-G16) : une seule ligne d'heures, « … sur 80 h (…) », dans la carte « Heures ».
+    expect(page.locator(".ws-hours-line")).to_contain_text(f" sur {hours} h (")
 
 
 def _set_rate(page: Page, amount: str) -> None:
@@ -190,7 +191,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     expect(card).to_contain_text(f"réf. AC-{token}")
     expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3.000,50"))
     expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41.999,50"))
-    expect(card.locator(".fin-counts")).to_contain_text("À facturer")
+    expect(card).to_contain_text("En plus du devis : 1 travail supplémentaire à facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")
     for path in (sheet, f"{sheet}?onglet=etapes", f"{sheet}acomptes/nouveau/", f"{sheet}modifier/"):
@@ -206,7 +207,10 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     profit = page.locator(".fin-profit")
     expect(profit).to_contain_text("Rentabilité")
     expect(profit).to_contain_text("Main-d'œuvre à CHF 65,00 de l'heure")
-    expect(profit).to_contain_text("% du devis")
+    # Décision 20 (lot L5, C-B2) : chantier en cours, la réserve avant le montant.
+    expect(profit).to_contain_text("Rentabilité à ce jour")
+    expect(profit).to_contain_text("Sans le matériel ni les heures à venir.")
+    expect(profit).not_to_contain_text("% du devis")
     _screen_ok(page, sheet, screen)
     logout(page)
 

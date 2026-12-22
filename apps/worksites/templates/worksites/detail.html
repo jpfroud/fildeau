@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Chantier {{ sheet.card.number }}{% endblock %}
 {% block content %}
-  {# Fiche d'un chantier : plan de la maquette s1-10 dessiné comme la fiche de référence s1-08 (C2, D-229) ; même fiche au bureau et au téléphone (FR-011). Le bureau a en plus son panneau (client, devis, responsable, équipe, facture, historique) : il n'est jamais dans le contexte d'une page du terrain (D-221). #}
+  {# Fiche d'un chantier : plan de la maquette s1-10 dessiné comme la fiche de référence s1-08 (C2, D-229) ; même fiche au bureau et au téléphone (FR-011). Le bureau a en plus ses cartes (trois faits du haut, suivi financier, heures, client et équipe, facture, historique) : elles ne sont jamais dans le contexte d'une page du terrain (D-221). Lot L5 (C-B1, TAB-G8) : dès la tablette, deux colonnes, le chantier et ses étapes à gauche, les ajouts et les cartes du bureau à droite. #}
   {% with card=sheet.card office=sheet.office %}
   <div class="page-head field-head ws-head">
     <a class="back" href="{% url 'worksites:list' %}"><span class="visually-hidden">Retour aux chantiers</span></a>
@@ -10,6 +10,8 @@
   </div>
   {% if office.is_cancelled %}<p class="notice">Chantier annulé {{ office.cancelled }} : il reste lisible, rien ne s'y ajoute avant sa réactivation.</p>{% endif %}
 
+  <div class="ws-layout">
+  <div class="ws-main">
   <section class="ws-card" aria-labelledby="ws-name">
     <div class="ws-card-top">
       {% include "worksites/_photo.html" with card=card %}
@@ -20,11 +22,20 @@
         <p class="ws-line i-calendar">{{ card.period }}</p>
       </div>
     </div>
+    {% if office.facts %}
+      <dl class="ws-key-facts">
+        {% for fact in office.facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}{% if fact.alert %} <span class="ws-key-alert i-alert">{{ fact.alert }}</span>{% endif %}</dd></div>{% endfor %}
+      </dl>
+    {% endif %}
     <div class="ws-overall">
       <span class="ws-overall-label">Avancement global</span>
       {% include "worksites/_progress.html" with card=card %}
     </div>
-    {% if card.late %}<p class="ws-late-note i-alert">En retard : une étape n'est pas terminée après sa date de fin.</p>{% endif %}
+    {% if sheet.outlook %}
+      <ul class="ws-outlook">
+        {% for line in sheet.outlook %}<li{% if line.late %} class="ws-outlook-late i-alert"{% endif %}>{{ line.text }}</li>{% endfor %}
+      </ul>
+    {% endif %}
   </section>
 
   <nav class="ws-tabs" aria-label="Contenu du chantier">
@@ -48,7 +59,7 @@
     <section class="ws-steps-block" aria-labelledby="ws-steps-title">
       <h2 id="ws-steps-title" class="visually-hidden">Étapes</h2>
       {% if sheet.steps %}
-        <ol class="ws-steps">
+        <ol class="ws-steps{% if office %} ws-steps--office{% endif %}">
           {% for step in sheet.steps %}{% include "worksites/_step.html" %}{% endfor %}
         </ol>
       {% else %}
@@ -64,16 +75,23 @@
     {# Lot F9 : le matériel pris au dépôt pour ce chantier (encadré inscrit pour « Étapes »). #}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% endif %}
+  </div>
 
-  {% if not sheet.closed %}
-    <nav class="ws-actions" aria-label="Ajouter au chantier">
-      <a class="ws-action ws-action--photo i-camera" href="{% url 'worksites:photo_add' number %}">Ajouter des photos</a>
-      {% if office %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_add' number %}{% if tab == 'plans' %}?nature=plan{% endif %}">Ajouter un document</a>{% endif %}
-      <a class="ws-action ws-action--note i-pen" href="{% url 'worksites:observation_add' number %}">Observation / Remarque</a>
-      {% if not user.is_subcontractor %}<a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplé&shy;mentaires</a>{% endif %}
-    </nav>
+  {% if not sheet.closed or office %}
+    <div class="ws-side">
+      {% if not sheet.closed %}
+        <nav class="ws-actions" aria-label="Ajouter au chantier">
+          <a class="ws-action ws-action--photo i-camera" href="{% url 'worksites:photo_add' number %}">Ajouter des photos</a>
+          {% if office %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_add' number %}{% if tab == 'plans' %}?nature=plan{% endif %}">Ajouter un document</a>{% endif %}
+          <a class="ws-action ws-action--note i-pen" href="{% url 'worksites:observation_add' number %}">Observation / Remarque</a>
+          {% if not user.is_subcontractor %}<a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplé&shy;mentaires</a>{% endif %}
+        </nav>
+      {% endif %}
+      {% if office %}{% include "worksites/_office_panel.html" %}{% endif %}
+    </div>
   {% endif %}
 
-  {% if office %}{% include "worksites/_office_panel.html" %}{% endif %}
+  {% if office %}{% include "worksites/_history_card.html" %}{% endif %}
+  </div>
   {% endwith %}
 {% endblock %}

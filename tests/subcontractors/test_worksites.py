@@ -99,7 +99,8 @@ def test_the_record_is_the_field_record(subcontractor_client, bureau, subcontrac
         assert response.status_code == 200, tab
         page = response.content.decode()
         assert tab not in ("", "etapes") or "Carrelage" in page, tab
-        assert 'id="ws-office-title"' not in page, tab
+        for marker in make.OFFICE_MARKERS:
+            assert marker not in page, (tab, marker)
         assert "Documents de l&#x27;immeuble" not in page, tab
         pages.assert_absent(page, HIDDEN, tab)
 

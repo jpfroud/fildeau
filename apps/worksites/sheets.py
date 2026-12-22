@@ -244,6 +244,9 @@ class StepView:
     can_act: bool
     team: str = ""  # bureau seulement
     done_by: str = ""  # bureau seulement
+    # Début et fin, pour la ligne « En cours : …, jusqu'au … » de la carte (lot L5, C-B1).
+    start: date | None = None
+    end: date | None = None
     # Rangée de gestes (photo, observation…) : le bureau partout, le terrain sur l'étape en
     # cours, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
     gestures: bool = False
@@ -273,6 +276,98 @@ class StepView:
 
 
 @dataclass(frozen=True)
+class OutlookLine:
+    """Une phrase de « où en est le chantier » (lot L5, C-B1) ; ``late`` : écrite en rouge, avec
+    son mot (jamais la couleur seule)."""
+
+    text: str
+    late: bool = False
+
+
+def late_days(days: int) -> str:
+    return "1 jour de retard" if days == 1 else f"{days} jours de retard"
+
+
+def done_text(done: int, total: int) -> str:
+    """« 1 étape sur 3 terminée. », « Aucune des 3 étapes n'est terminée. », « Les 3 étapes
+    sont terminées. » (une seule étape : « L'étape est terminée. »)."""
+    if done == total:
+        return "L'étape est terminée." if total == 1 else f"Les {total} étapes sont terminées."
+    if done == 0:
+        if total == 1:
+            return "L'étape n'est pas terminée."
+        return f"Aucune des {total} étapes n'est terminée."
+    plural = "s" if done > 1 else ""
+    return f"{done} étape{plural} sur {total} terminée{plural}."
+
+
+def outlook(steps: list, today: date, *, active: bool = True) -> tuple[OutlookLine, ...]:
+    """Où en est le chantier et ce qui suit, pour tous ceux qui voient la fiche (lot L5, C-B1) :
+    « 1 étape sur 3 terminée. », l'étape en cours (ou en retard) et sa fin, puis la suivante
+    et son début. Aucune étape : rien (la frise le dit). Un chantier terminé ou facturé
+    (``active`` faux) n'a que la première phrase. Ni prix ni facturation."""
+    if not steps:
+        return ()
+    done = sum(1 for step in steps if step.is_done)
+    lines = [OutlookLine(done_text(done, len(steps)))]
+    if not active:
+        return tuple(lines)
+    for step in steps:
+        if step.state == states.LATE:
+            lines.append(
+                OutlookLine(
+                    f"En retard : {step.label}, fin prévue le {step.end:%d.%m.%Y} "
+                    f"({late_days((today - step.end).days)}).",
+                    late=True,
+                )
+            )
+        elif step.state == states.CURRENT:
+            lines.append(OutlookLine(f"En cours : {step.label}, jusqu'au {step.end:%d.%m.%Y}."))
+    upcoming = next((step for step in steps if step.state == states.TODO), None)
+    if upcoming is not None:
+        word = "Ensuite" if len(lines) > 1 else "Prochaine étape"
+        lines.append(OutlookLine(f"{word} : {upcoming.label}, dès le {upcoming.start:%d.%m.%Y}."))
+    return tuple(lines)
+
+
+@dataclass(frozen=True)
+class Focus:
+    """Étape à suivre d'un chantier de la liste (lot L5, C-G6) : la première non terminée qui
+    finit le plus tôt, son rang, et son retard écrit."""
+
+    text: str
+    late_text: str = ""
+
+
+def focus(worksites, today: date) -> dict[str, Focus]:
+    """Étape à suivre de chaque chantier, par numéro, en une requête quel que soit leur
+    nombre : « Étape 2 sur 3 : Colonnes et attentes, jusqu'au 24.12 » ; en retard, « Fin
+    prévue le 20.12, 2 jours de retard ». Un chantier sans étape ouverte n'en a pas."""
+    numbers = {worksite.pk: worksite.number for worksite in worksites}
+    found: dict[str, list] = {}
+    for step in Step.objects.filter(worksite_id__in=list(numbers), removed_at__isnull=True):
+        found.setdefault(numbers[step.worksite_id], []).append(step)
+    result = {}
+    for number, steps in found.items():
+        ordered = states.ordered(steps)
+        open_ = [step for step in ordered if step.done_at is None]
+        if not open_:
+            continue
+        step = min(open_, key=lambda item: (item.end_date, item.start_date, item.pk))
+        rank = ordered.index(step) + 1
+        text = f"Étape {rank} sur {len(ordered)} : {step.label}, jusqu'au {step.end_date:%d.%m}"
+        if step.start_date > today:
+            text = f"Étape {rank} sur {len(ordered)} : {step.label}, dès le {step.start_date:%d.%m}"
+        late_text = ""
+        if step.end_date < today:
+            late_text = (
+                f"Fin prévue le {step.end_date:%d.%m}, {late_days((today - step.end_date).days)}"
+            )
+        result[number] = Focus(text, late_text)
+    return result
+
+
+@dataclass(frozen=True)
 class DocumentView:
     pk: int
     title: str
@@ -290,6 +385,37 @@ class HistoryLine:
     at: datetime
     who: str
     text: str
+
+
+@dataclass(frozen=True)
+class KeyFact:
+    """Un des trois faits du haut de la fiche (lot L5, C-B1, comme l'en-tête de s1-14) : devis,
+    reste à facturer (ou la facture), heures. Bureau seulement : dans ``OfficePanel``."""
+
+    label: str
+    value: str
+    alert: str = ""  # dépassement du budget d'heures, écrit en mots
+
+
+def key_facts(worksite: Worksite, card, hours) -> tuple[KeyFact, ...]:
+    """Les trois faits, tirés de la carte « Suivi financier » déjà calculée (aucune requête)."""
+    quote = card.quote
+    facts = [KeyFact("Devis", finance.chf(quote) if quote is not None else "À saisir")]
+    if worksite.is_invoiced:
+        facts.append(KeyFact("Facture", worksite.invoice_reference))
+    elif card.balance.remaining is None:
+        facts.append(KeyFact("Reste à facturer", "—"))
+    else:
+        facts.append(KeyFact("Reste à facturer", finance.chf(card.balance.remaining)))
+    budget = card.budget
+    if budget is not None and budget.use is not None:
+        over = f"Dépassé de {budget.over}" if budget.use.over else ""
+        facts.append(KeyFact("Heures", f"{budget.done} sur {budget.planned}", over))
+    elif hours is not None:
+        facts.append(KeyFact("Heures", hours.total))
+    else:
+        facts.append(KeyFact("Heures", "—"))
+    return tuple(facts)
 
 
 @dataclass(frozen=True)
@@ -313,6 +439,17 @@ class OfficePanel:
     hours: site_hours.WorksiteHours | None = None
     # Carte « Suivi financier » (lot F7) ; sa rentabilité n'existe que pour la Direction.
     finance: finance.FinanceCard | None = None
+    # Haut de la fiche (lot L5, C-B1) : devis, reste à facturer, heures.
+    facts: tuple = field(default_factory=tuple)
+
+    @property
+    def hours_line(self) -> str:
+        """« 45 h 21 sur 120 h (38 %) », ou « 45 h 21 » sans budget (lot L5, C-G16) : une seule
+        ligne d'heures, au-dessus des personnes."""
+        budget = self.finance.budget if self.finance else None
+        if budget is not None and budget.use is not None:
+            return f"{budget.done} sur {budget.planned} ({budget.use.percent} %)"
+        return self.hours.total if self.hours else ""
 
 
 @dataclass
@@ -333,6 +470,8 @@ class Sheet:
     # (``ExtraWorkView``) ou du bureau (``OfficeExtraWorkView``) selon la personne.
     extras: list = field(default_factory=list)
     extras_frozen: str = ""  # bureau : le refus écrit d'un chantier facturé (D-331)
+    # Où en est le chantier et ce qui suit (lot L5, C-B1), pour tous : jamais de prix.
+    outlook: tuple = field(default_factory=tuple)
 
 
 # Action du journal sans libellé à elle : jamais sa clé brute à l'écran (planche f7-6) ; chaque
@@ -488,12 +627,26 @@ def _when(at, who) -> str:
 
 
 def office_panel(
-    worksite: Worksite, steps: dict, *, finished: bool, works=(), direction: bool = False
+    worksite: Worksite,
+    steps: dict,
+    *,
+    finished: bool,
+    works=(),
+    direction: bool = False,
+    progress: int = 0,
 ) -> OfficePanel:
     """Panneau du bureau ; ``works`` : tous les travaux supplémentaires du chantier, retirés
     compris (l'historique les nomme, la carte compte ceux qui restent)."""
     names = {work.pk: extra_works.excerpt(work.text) for work in works}
     hours = site_hours.of(worksite, timezone.now())
+    money = finance.card(
+        worksite,
+        works=works,
+        hours=hours,
+        finished=finished,
+        direction=direction,
+        progress=progress,
+    )
     return OfficePanel(
         client=worksite.requester.name,
         client_phone=worksite.requester.phone,
@@ -509,9 +662,8 @@ def office_panel(
         is_cancelled=worksite.is_cancelled,
         is_invoiced=worksite.is_invoiced,
         hours=hours,
-        finance=finance.card(
-            worksite, works=works, hours=hours, finished=finished, direction=direction
-        ),
+        finance=money,
+        facts=key_facts(worksite, money, hours),
     )
 
 
@@ -657,8 +809,13 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 announced_note=step.announced_note if step.announced_end else "",
                 can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,
+                start=step.start_date,
+                end=step.end_date,
             )
         )
+    lines = ()
+    if summary.state != states.CANCELLED:
+        lines = outlook(step_views, today, active=summary.is_active)
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
     shown_documents = [_document_view(worksite, item, office=office) for item in documents]
     return Sheet(
@@ -677,9 +834,11 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             finished=summary.state in (states.FINISHED, states.INVOICED),
             works=works,
             direction=user.allows("direction"),
+            progress=summary.progress,
         )
         if office
         else None,
+        outlook=lines,
         # Sous-traitant (lot F11, FR-009) : aucun travail supplémentaire, qui mène à la
         # facturation (lot F7).
         extras=[

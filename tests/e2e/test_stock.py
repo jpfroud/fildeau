@@ -132,7 +132,8 @@ def _family(page: Page, name: str) -> None:
 def _article(page: Page, family: str, name: str, *, start: str, threshold: str, place="") -> str:
     """« Nouvel article » en tête de la liste ; renvoie l'adresse de sa fiche."""
     page.goto(f"{BASE_URL}/depot/")
-    page.locator("main").get_by_role("link", name="Nouvel article").click()
+    # Le bouton de la barre de la liste : la carte d'une liste vide le répète (B-F13).
+    page.locator(".list-bar").get_by_role("link", name="Nouvel article").click()
     expect(page.get_by_role("heading", name="Nouvel article")).to_be_visible()
     page.get_by_label(_label("Famille")).select_option(label=family)
     page.get_by_label(_label("Nom")).fill(name)

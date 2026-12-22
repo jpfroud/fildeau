@@ -457,7 +457,7 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
     _accessible(page)
 
     started = time.monotonic()
-    page.get_by_role("link", name="Ajouter un véhicule").click()
+    page.locator(".list-bar").get_by_role("link", name="Ajouter un véhicule").click()
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"ge {digits}")
     page.get_by_label(_label("Conducteur habituel (facultatif)")).select_option(
@@ -532,7 +532,7 @@ def test_each_screen_has_44_px_targets_and_holds_at_320_px(page: Page):
 
     _login(page, "direction.demo")
     _open_vehicles(page)
-    page.get_by_role("link", name="Ajouter un véhicule").click()
+    page.locator(".list-bar").get_by_role("link", name="Ajouter un véhicule").click()
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
     page.get_by_label(_label("Identifiant du traceur (facultatif)")).fill(f"{WIDE}{digits}")
@@ -616,7 +616,7 @@ def test_a_test_position_is_received_shown_then_refused_after_the_cut(
         _open_vehicles(page)
         page.get_by_role("link", name="Positions des véhicules").click()
         expect(page.get_by_role("heading", name="Positions des véhicules")).to_be_visible()
-        expect(page.locator(".reception-details dd").first).to_have_text("en place")
+        expect(page.locator(".reception-details dd").first).to_have_text("branché")
         expect(page.locator(".detail-status")).to_contain_text("Réception coupée")
         _accessible(page)
         page.get_by_label(_label("Employés informés par écrit le")).fill(date.today().isoformat())

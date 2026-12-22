@@ -51,9 +51,11 @@ jobs:
       fail-fast: false
       matrix:
         # 440 × 956 : l'écran du téléphone de JP ; 402 (iPhone 17) et 375 (le plus étroit d'iOS 26).
+        # Branche « …ipad… » : le téléphone de JP et une tablette (iPad Air 11 pouces, 820 × 1180).
         device: >-
           ${{ fromJSON(inputs.devices || (contains(github.ref_name, 'appareils')
           && '["iPhone 17 Pro Max", "iPhone 17", "iPhone SE (3rd generation)"]'
+          || contains(github.ref_name, 'ipad') && '["iPhone 17 Pro Max", "iPad Air 11-inch (M3)"]'
           || '["iPhone 17 Pro Max"]')) }}
         role: >-
           ${{ fromJSON(inputs.roles || (contains(github.ref_name, 'preuve') && '["tous"]'

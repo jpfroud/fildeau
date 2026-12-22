@@ -299,10 +299,11 @@ def test_office_rows_show_the_client(office, bureau):
 
 
 def test_the_list_counts_its_worksites_and_names_the_active_filter(office, bureau):
-    """C-G5 et C-G6 : « Actifs » (décision 23) et le total au-dessus de la liste."""
+    """C-G5 et C-G6 : « Actifs » (décision 23) et le total au-dessus de la liste ; chaque
+    filtre dit aussi son nombre (lot L2, décision 16)."""
     make.worksite(bureau, name="Villa Une")
     page = office.get(reverse("worksites:list")).content.decode()
-    assert '<a href="?etat=actifs" aria-current="page">Actifs</a>' in page
+    assert '<a href="?etat=actifs" aria-current="page">Actifs (1)</a>' in page
     assert '<p class="ws-count" id="ws-count">1 chantier</p>' in page
     make.worksite(bureau, name="Villa Deux")
     page = office.get(reverse("worksites:list")).content.decode()

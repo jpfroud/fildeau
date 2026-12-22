@@ -198,7 +198,8 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     # « Ajouter un document » : l'immeuble est déjà choisi, « Bureau seulement » aussi.
     box.get_by_role("link", name="Ajouter un document").click()
     expect(page.get_by_role("heading", name="Ajouter un document")).to_be_visible()
-    expect(page.get_by_label(f"Immeuble : {building}", exact=True)).to_be_checked()
+    # Un seul lieu possible : une phrase à la place d'un seul rond coché (C-G13, point 17 de f4).
+    expect(page.locator("p.doc-single-place")).to_have_text(f"Rattaché à : Immeuble : {building}")
     expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
     _screen_ok(page, screen)
     page.get_by_label(_label("Fichiers")).set_input_files(
@@ -363,7 +364,9 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
         _rows(page, text).click()
         expect(page).to_have_url(re.compile(place))
     expect(page.get_by_role("heading", name=f"consigne-{token}.pdf")).to_be_visible()
-    expect(page.locator("#doc-target + p")).to_have_text(f"Intervention {number}")
+    # La fiche en deux cartes (point 1 de f4) : « Rattaché à » est une ligne de ses faits.
+    target = page.locator("xpath=//dt[normalize-space()='Rattaché à']/following-sibling::dd[1]")
+    expect(target).to_have_text(f"Intervention {number}")
     _screen_ok(page, screen)
     logout(page)
 

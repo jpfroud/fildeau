@@ -167,7 +167,8 @@ def _worksites(page: Page) -> None:
 
 def _create(page: Page, token: str, name: str) -> str:
     _worksites(page)
-    page.locator("main").get_by_role("link", name="Nouveau chantier").click()
+    # Une liste vide a aussi « Nouveau chantier » dans sa carte (D-535) : celui de l'en-tête.
+    page.locator("main").get_by_role("link", name="Nouveau chantier").first.click()
     expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
     page.get_by_label(_label("Nom du chantier")).fill(name)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"Famille {token}")
@@ -534,7 +535,8 @@ def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
     _login(page, "bureau.demo")
     _worksites(page)
-    page.locator("main").get_by_role("link", name="Nouveau chantier").click()
+    # Une liste vide a aussi « Nouveau chantier » dans sa carte (D-535) : celui de l'en-tête.
+    page.locator("main").get_by_role("link", name="Nouveau chantier").first.click()
     name = page.get_by_label(_label("Nom du chantier"))
     name.fill(f"Villa {token}")
     with page.expect_popup() as opened:

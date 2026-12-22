@@ -7,17 +7,19 @@ pour la fiche, « worksite_step » pour une étape. À appeler dans une requête
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.interventions.appointments import AppointmentSlot
 
 from . import late, notify, signals, states
-from .models import Step, Worksite, WorksiteCounter
+from .models import ExtraWork, Step, Worksite, WorksiteCounter
 
 INVOICED = (
     "Ce chantier est facturé : ses étapes ne changent plus. Effacez d'abord la référence de "
@@ -26,6 +28,9 @@ INVOICED = (
 # Au terrain, le même refus sans parler de facture (D-221) : « Terminé » seulement.
 FROZEN_FOR_FIELD = "Ce chantier est terminé : ses étapes ne changent plus."
 INVOICED_CODE = "invoiced"
+# De la fiche, ce sur quoi la facture a été faite (R38-2, D-674).
+SHEET_FROZEN = "Chantier facturé : effacez d'abord la référence de facture."
+FROZEN_FIELDS = ("quote_reference", "quote_amount", "hours_budget")
 CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
 STEP_DONE = "Une étape terminée ne se retire pas : rouvrez-la d'abord."
 STEP_USED = (
@@ -171,14 +176,18 @@ def create_worksite(*, actor, name, requester, building, team=(), **details) -> 
 def update_worksite(worksite: Worksite, *, actor, team=None, **values) -> list[str]:
     """Fiche modifiée ; une entrée au journal par élément changé. Rend les éléments changés.
 
-    Refusé sur un chantier annulé (D-224) ; permis sur un chantier facturé (sa fiche, pas
-    ses étapes)."""
+    Refusé sur un chantier annulé (D-224) ; sur un chantier facturé, le devis et le budget
+    d'heures ne changent plus (D-674), le reste de la fiche oui."""
     current = _locked(worksite)
     if current.is_cancelled:
         raise ValidationError(CANCELLED)
     unknown = set(values) - set(WORKSITE_FIELDS)
     if unknown:
         raise ValueError(sorted(unknown))
+    if current.is_invoiced:
+        frozen = [name for name in FROZEN_FIELDS if name in values]
+        if changed := [name for name in frozen if values[name] != getattr(current, name)]:
+            raise ValidationError(dict.fromkeys(changed, SHEET_FROZEN))
     cover = values.get("cover")
     # Relue sous le verrou, que le retrait d'une photo prend aussi : retirée pendant que la fiche
     # était ouverte, elle n'est pas choisie.
@@ -246,7 +255,9 @@ def restore(worksite: Worksite, *, actor) -> bool:
 
 
 def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None = None) -> bool:
-    """Référence de facture saisie, corrigée ou effacée sur un chantier terminé (FR-061)."""
+    """Référence de facture saisie, corrigée ou effacée sur un chantier terminé (FR-061). Corrigée,
+    c'est la même facture : sa date et ce qu'elle comprend ne changent pas. Effacée, puis la même
+    remise : elle retrouve sa date (D-673)."""
     reference = " ".join(str(reference or "").split())
     current = _locked(worksite)
     if current.is_cancelled:
@@ -257,11 +268,11 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
     old = current.invoice_reference
     if old == reference:
         return False
-    current.invoice_reference = reference
-    if reference:
-        current.invoiced_at, current.invoiced_by = timezone.now(), actor
-    else:
+    if not reference:
         current.invoiced_at = current.invoiced_by = None
+    elif not old:
+        _open_invoice(current, reference, actor)
+    current.invoice_reference = reference
     current.full_clean(exclude=["number", "team"])
     current.save(update_fields=["invoice_reference", "invoiced_at", "invoiced_by", "updated_at"])
     record(
@@ -276,13 +287,66 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
     return True
 
 
+def _invoice_journal(worksite: Worksite) -> list[AuditEntry]:
+    """Références de facture notées sur ce chantier, de la première à la dernière."""
+    return list(
+        AuditEntry.objects.filter(
+            object_type="worksite", object_id=str(worksite.pk), field="invoice_reference"
+        )
+        .select_related("actor")
+        .order_by("at", "pk")
+    )
+
+
+def _first_noted(journal: list[AuditEntry], reference: str):
+    """Moment et auteur de la facture qui porte cette référence, ou ``None`` si elle n'a jamais
+    été notée ici. Une référence corrigée est encore la même facture."""
+    known, opened = {}, None
+    for entry in journal:
+        name = entry.new_value.casefold()
+        if not (entry.old_value and opened):
+            opened = known.get(name, (entry.at, entry.actor))
+        if name:
+            known[name] = opened
+        else:
+            opened = None
+    return known.get(reference.casefold())
+
+
+def _open_invoice(current: Worksite, reference: str, actor, *, since=None) -> None:
+    """Facture notée sur un chantier qui n'en a pas (D-673). Nouvelle : du jour, elle comprend les
+    travaux classés « À facturer », sauf ceux notés ou classés après ``since`` (brouillon bexio
+    préparé avant). La même remise après avoir été effacée : elle retrouve sa date et son auteur
+    (première saisie au journal) et ce qu'elle comprenait, sans ce qui est venu depuis."""
+    works = ExtraWork.objects.filter(worksite=current, removed_at__isnull=True)
+    journal = _invoice_journal(current)
+    noted = _first_noted(journal, reference)
+    if noted is None:
+        current.invoiced_at, current.invoiced_by = timezone.now(), actor
+        works.update(after_invoice=False)
+    else:
+        current.invoiced_at, current.invoiced_by = noted[0], noted[1] or actor
+        since = journal[-1].at
+    if since is not None:
+        later = Q(created_at__gt=since) | Q(classified_at__gt=since)
+        works.filter(later).update(after_invoice=True)
+
+
 @transaction.atomic
-def invoice_by_system(worksite: Worksite, reference: str, *, prepared_by, today=None) -> bool:
+def invoice_by_system(
+    worksite: Worksite,
+    reference: str,
+    *,
+    prepared_by,
+    prepared_at: datetime | None = None,
+    today=None,
+) -> bool:
     """Chantier « facturé » d'après bexio (spec 022, FR-030 ; revue RV2) : relecture seule.
 
     Mêmes règles que ``set_invoice`` : chantier terminé et non annulé, sinon refusé ; une
     référence déjà saisie à la main n'est jamais remplacée (rend faux) ; ``invoiced_by`` est la
-    personne qui a préparé le brouillon ; journal « Système » (sans auteur).
+    personne qui a préparé le brouillon ; journal « Système » (sans auteur). Un travail noté ou
+    classé après ``prepared_at`` n'était pas dans le brouillon : il reste à facturer (D-673).
     """
     reference = " ".join(str(reference or "").split())
     current = _locked(worksite)
@@ -293,8 +357,8 @@ def invoice_by_system(worksite: Worksite, reference: str, *, prepared_by, today=
         raise ValidationError(NOT_FINISHED)
     if current.invoice_reference:
         return False
+    _open_invoice(current, reference, prepared_by, since=prepared_at)
     current.invoice_reference = reference
-    current.invoiced_at, current.invoiced_by = timezone.now(), prepared_by
     current.full_clean(exclude=["number", "team"])
     current.save(update_fields=["invoice_reference", "invoiced_at", "invoiced_by", "updated_at"])
     record(

@@ -182,7 +182,9 @@ def requester_update(request, pk):
 @require_GET
 @back.remembered("Retour à l'immeuble")
 def building(request, pk):
-    building = get_object_or_404(Building.objects.select_related("managing_agency"), pk=pk)
+    building = get_object_or_404(
+        Building.objects.select_related("managing_agency", "concierge"), pk=pk
+    )
     context = {
         "building": building,
         "locations": search.locations(building),
@@ -195,11 +197,28 @@ def building(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def building_update(request, pk):
-    building = locked(request, Building.objects.all(), pk=pk)
-    form, saved = _edit(request, building, BuildingForm, object_type="building")
-    if saved:
-        return redirect("directory:building", pk=building.pk)
-    return render(request, "directory/building_form.html", {"building": building, "form": form})
+    """Adresse et régie, élément par élément au journal, puis le concierge (D-617) ; refusée
+    si elle effaçait la correction de quelqu'un d'autre, concierge compris (D-661)."""
+    building = locked(request, Building.objects.select_related("concierge"), pk=pk)
+    before = services.snapshot(building, BuildingForm.Meta.fields)
+    form = BuildingForm(request.POST or None, instance=building)
+    if request.method == "POST":
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+                changed = services.journal_changes(
+                    building, before, actor=request.user, object_type="building"
+                )
+                moved = services.set_concierge(building, actor=request.user, **form.concierge())
+            if changed or moved:
+                messages.success(request, "Modifications enregistrées.")
+            else:
+                messages.info(request, "Aucune modification.")
+            return redirect("directory:building", pk=building.pk)
+        # La validation a déjà recopié la saisie dans la fiche : la page montre l'enregistré.
+        building.refresh_from_db()
+    context = {"building": building, "form": form, "concierge": form.concierge_picker()}
+    return render(request, "directory/building_form.html", context)
 
 
 @office
@@ -279,7 +298,13 @@ def person(request, pk):
     occupancies = person.occupancies.select_related("location__building").order_by(
         "-start_date", "-pk"
     )
-    return render(request, "directory/person.html", {"person": person, "occupancies": occupancies})
+    context = {
+        "person": person,
+        "occupancies": occupancies,
+        # « Concierge de … » (demande A10, D-616).
+        "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
+    }
+    return render(request, "directory/person.html", context)
 
 
 @office

@@ -3,6 +3,7 @@
 Chacun ne voit que ses notifications et ses appareils : ceux d'un autre donnent 404.
 """
 
+import hashlib
 from pathlib import Path
 
 from django.contrib import messages
@@ -76,9 +77,15 @@ def read_all(request):
 def devices(request):
     """Appareils de la personne (FR-004, FR-005) et activation de celui qu'elle tient."""
     found = push.keys()
+    devices = list(Device.objects.filter(user=request.user))
     context = {
-        "devices": Device.objects.filter(user=request.user),
+        "devices": devices,
         "public_key": found.public if found else "",
+        # Empreintes des adresses d'envoi, jamais les adresses : le script reconnaît l'appareil
+        # qu'on tient déjà inscrit et le dit, sans le bouton « Activer » (constat R58-1).
+        "endpoints": " ".join(
+            hashlib.sha256(device.endpoint.encode()).hexdigest() for device in devices
+        ),
     }
     return render(request, "notifications/devices.html", context)
 

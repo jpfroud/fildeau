@@ -6,7 +6,8 @@ ces messages (tests/test_boundaries.py, WORKSITE_DOORS). Appelé après la valid
 l'enregistrement, avec un changement par personne et par chantier : un ``notify`` par personne
 (jamais l'auteur). Vers l'appareil, le type et le numéro seulement ; à la cloche, les étapes
 composées par ``worksites`` (rang, libellé, dates, moment), ou leur nombre quand elles ne
-tiennent pas dans la place de la cloche (revue technique, RV6).
+tiennent pas dans la place de la cloche (revue technique, RV6) ; le nom et la rue du chantier,
+gardés à part, s'y lisent aussi (D-625, qui remplace D-495 dans la cloche).
 """
 
 import logging

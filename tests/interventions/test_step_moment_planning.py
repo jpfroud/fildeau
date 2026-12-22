@@ -296,7 +296,7 @@ def _step(site, actor, worker, slot, start, end=None, times=(None, None), label=
 def _bars(worker):
     week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
     row = next(row for row in week.rows if row.worker == worker)
-    # Vraie durée (``halves``) : la rallonge pâle d'une demi-barre n'est pas du temps (décision 28).
+    # Vraie durée (``halves``) : la rallonge d'une demi-barre n'est pas du temps (décision 28).
     return [(bar.start, bar.halves, bar.before, bar.after) for bar in row.bars if bar.site]
 
 
@@ -304,12 +304,15 @@ def _bars(worker):
 def test_a_morning_step_is_a_half_bar_each_morning(site, bureau, technicien):
     _step(site, bureau, technicien, MATIN, MONDAY, MONDAY + timedelta(days=2))
     # Lundi, mardi et mercredi matin, une demi-journée chacun : son temps n'est jamais allongé
-    # dans l'après-midi libre (RV1) ; le nom du chantier passe dans une rallonge pâle sur cet
-    # après-midi (décision 28, réunion de 024 et de 025), comme pour un rendez-vous.
+    # dans l'après-midi libre (RV1) ; le nom du chantier déborde sur cet après-midi, dans une
+    # rallonge sans cadre ni fond (décision 28, D-633), comme pour un rendez-vous.
     assert _bars(technicien) == [(1, 1, False, False), (3, 1, False, False), (5, 1, False, False)]
     week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
     row = next(row for row in week.rows if row.worker == technicien)
-    assert [(bar.span, bar.fill) for bar in row.bars if bar.site] == [(2, 1)] * 3
+    # Lundi et mardi, la rallonge s'arrête au matin suivant ; mercredi, le nom peut déborder plus
+    # loin sur les demi-journées libres (D-633).
+    spans = [(bar.span, bar.fill) for bar in row.bars if bar.site]
+    assert spans[:2] == [(2, 1)] * 2 and spans[2][0] >= 2 and spans[2][1] == 1
 
 
 @pytest.mark.django_db
@@ -359,6 +362,39 @@ def test_a_partial_step_covers_the_halves_it_touches(
 
 
 @pytest.mark.django_db
+def test_whole_days_of_hours_make_one_bar_and_count_each_day_once(site, bureau, technicien):
+    """Recette R23-11 (D-634) : des heures qui prennent le matin et l'après-midi, sur des jours qui
+    se suivent, font une seule barre, comme une étape de toute la journée, au lieu d'une barre par
+    jour où il ne restait que les heures. Un mercredi dont le matin va jusqu'à 16:00 n'en prend
+    que le matin : sa barre coupe la suite en deux. La semaine au téléphone compte la personne
+    une fois par jour."""
+    _set_hours()
+    WorkingDay.objects.filter(weekday=2).update(
+        morning_end=time(16), afternoon_start=None, afternoon_end=None
+    )
+    friday = MONDAY + timedelta(days=4)
+    _step(site, bureau, technicien, HEURE, MONDAY, friday, times=(time(10), time(15, 30)))
+    assert _bars(technicien) == [(1, 4, False, False), (5, 1, False, False), (7, 4, False, False)]
+    week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
+    row = next(row for row in week.rows if row.worker == technicien)
+    days = [MONDAY + timedelta(days=n) for n in range(5)]
+    assert [(bar.run, bar.day) for bar in row.bars if bar.site] == [
+        (tuple(days[:2]), None),
+        ((days[2],), days[2]),
+        (tuple(days[3:]), None),
+    ]
+    assert [bar.days for bar in row.bars if bar.site] == [
+        "du lundi 14.12 au mardi 15.12",
+        "",
+        "du jeudi 17.12 au vendredi 18.12",
+    ]
+    by_day = {shown.day: shown for shown in week.by_day}
+    for day in days:
+        [step] = by_day[day].sites
+        assert [marker.name for marker in step.people] == ["Tom Terrain"]
+
+
+@pytest.mark.django_db
 def test_the_arrows_stay_on_the_first_and_the_last_half_bar(site, bureau, technicien):
     _step(site, bureau, technicien, MATIN, THURSDAY_BEFORE, TUESDAY_AFTER)
     bars = _bars(technicien)
@@ -386,16 +422,18 @@ def test_the_week_page_writes_the_moment_and_keeps_it_whole_in_the_tooltip(
 ):
     _step(site, bureau, technicien, HEURE, MONDAY, times=(time(10), time(15, 30)))
     page = pages.as_read(login_client(bureau).get(reverse("planning:week")).content.decode())
-    assert re.search(r'<li class="bar ws-bar at-1 span-2">', page)
+    # Sa journée en plein, le libellé dans la rallonge (D-633) ; sous 1024 px, son jour entier.
+    bar = r'<li class="bar ws-bar at-1 span-([3-9]|1[0-4]) dat-1 dsp-2 bar--extended fill-2">'
+    assert re.search(bar, page)
     title = "Chantier Villa des Essais – Gros œuvre · Lundi 14.12 · 10:00–15:30"
     assert f'title="{title} · {site.number} ·' in page
-    # Écrit en tête de la barre, visible sur l'ordinateur aussi ; le jour dit au téléphone quelle
-    # barre est celle de quel jour (revue GStack, design). Des heures précises restent écrites
-    # même dans une barre côte à côte (revue GStack, passe 3).
-    # Le « · » qui annonce le chantier part avec son nom quand la barre est étroite : les heures
-    # restent entières (QA de la spec 024, ISSUE-001).
-    when = '<span class="bar-when"><span class="stp-when">10:00–15:30</span></span>'
-    assert f'<span class="bar-kind">Chantier · </span>{when}<span class="bar-site"> · Villa' in page
+    # Le chantier d'abord, ses heures ensuite, visibles sur l'ordinateur aussi (recette R23-11,
+    # D-634) ; le jour dit au téléphone quelle barre est celle de quel jour (revue GStack, design).
+    # Sur la tablette, le moment passe en deuxième ligne (R24-8).
+    when = '<span class="bar-when"> · <span class="stp-when">10:00–15:30</span></span>'
+    site_name = '<span class="bar-site">Villa des Essais – Gros œuvre</span>'
+    assert f'<span class="bar-kind">Chantier </span>{site_name}{when}</span>' in page
+    assert '<span class="bar-time" aria-hidden="true">10:00–15:30</span>' in page
     assert 'Lundi 14.12 · <span class="bar-num">' in page
 
 
@@ -412,10 +450,10 @@ def test_a_half_bar_says_its_half_by_its_place_and_keeps_precise_hours(
     tuesday = MONDAY + timedelta(days=1)
     _step(site, bureau, technicien, HEURE, tuesday, times=(time(7, 30), time(11)))
     page = pages.as_read(login_client(bureau).get(reverse("planning:week")).content.decode())
-    half = '<span class="bar-when bar-when--half"><span class="stp-when">Matin</span> · </span>'
-    precise = '<span class="bar-when"><span class="stp-when">07:30–11:00</span></span>'
-    assert f'{half}<span class="bar-site">Villa' in page
-    assert f'{precise}<span class="bar-site"> · Villa' in page
+    half = '<span class="bar-when bar-when--half"> · <span class="stp-when">Matin</span></span>'
+    precise = '<span class="bar-when"> · <span class="stp-when">07:30–11:00</span></span>'
+    assert f"Gros œuvre</span>{half}" in page
+    assert f"Gros œuvre</span>{precise}" in page
 
 
 # Jour, mois et avertissement de D-275 (FR-010, FR-011, FR-024, R6) ---------------------------

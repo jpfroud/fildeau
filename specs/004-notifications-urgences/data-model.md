@@ -12,6 +12,8 @@ Nouvelle app `notifications`, migration `notifications/0001_initial` additive (q
 | `dispatch` | → `UrgentDispatch`, nul, CASCADE | envoi d'urgence lié |
 | `leave` | → congé de `staff`, nul, SET_NULL | congé lié (D-188, D-215) ; vide si le congé a été effacé |
 | `text` | texte 200 | texte de la cloche : type, numéro, au besoin jour et heure ou prénom et initiale d'un employé ; jamais de prix, de facturation, de motif d'annulation ou d'« À poursuivre » (FR-027), ni d'adresse ou d'objet (lus à l'affichage, selon les droits du moment) |
+| `title` | texte 200, vide par défaut | titre que la personne connaissait à l'envoi : objet de l'intervention, titre du rendez-vous ou nom du chantier ; la cloche le montre tel quel, même après un changement ou un retrait ; jamais vers l'appareil (D-625, migration d'ajouts `0012_snapshot`) |
+| `place` | texte 200, vide par défaut | rue (et logement) connue à l'envoi, même règle (D-625) |
 | `created_at` | date et heure | défaut maintenant |
 | `read_at` | date et heure, nulle | lue le |
 

@@ -163,7 +163,23 @@ def test_an_ended_access_keeps_him_and_a_disabled_account_is_absent(
     assert noa.pk not in members_of(group)
 
 
-def test_employees_are_managed_by_hand_after_the_creation(
+def test_an_employee_added_to_a_step_joins_the_group(
+    heard, bureau, technicien_b, subcontractor, site
+):
+    """Constat R45-5, V6 du cahier (D-624) : un employé ajouté à une étape après la création du
+    groupe y entre, prévenu comme tout ajout (aucune nouvelle sorte d'alerte) ; retiré de sa
+    dernière étape, il y reste : le bureau l'enlève s'il le veut."""
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    group = group_of(site)
+    step = make.step(site, bureau, label="Faïence", team=[technicien_b])
+    assert technicien_b.pk in members_of(group)
+    assert technicien_b in heard["added"]
+    assert Message.objects.filter(group=group, event=Event.ADDED, subject=technicien_b).exists()
+    worksite_services.remove_step(step, actor=bureau)
+    assert technicien_b.pk in members_of(group)
+
+
+def test_an_employee_the_office_took_out_does_not_come_back_alone(
     bureau, technicien, technicien_b, subcontractor, noa, site
 ):
     make.step(site, bureau, label="Carrelage", team=[subcontractor])

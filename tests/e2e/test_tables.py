@@ -81,6 +81,11 @@ INTERVENTIONS = (*DIRECTORY, "Travail", "Date d'intervention", "N° de facture")
 DONE = re.compile(r"créée?, 0 déjà présente?s")
 FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return !!f && "
 FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
+# R-16 (vrai Safari d'iPhone) : au téléphone, une carte par ligne, le tableau ne défile plus de
+# côté ; chaque valeur porte le titre de sa colonne. Au bureau, il défile dans son cadre (F10).
+ROWS_ARE_CARDS = "(() => { const r = document.querySelector('.tbl-cards tbody tr'); return !!r "
+ROWS_ARE_CARDS += "&& getComputedStyle(r).display === 'flex' "
+ROWS_ARE_CARDS += "&& !!r.querySelector('td[data-label]'); })()"
 
 
 def _tab(page: Page, name: str):
@@ -117,7 +122,8 @@ def _import(page: Page, kind: str, content: bytes) -> None:
     _check(page, kind, content)
     expect(page.locator(".tbl-import-errors")).to_have_count(0)
     page.get_by_role("button", name="Importer").click()
-    expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
+    # V13 : après des chantiers, la page dit combien attendent leurs étapes (?importe=chantiers).
+    expect(page).to_have_url(re.compile(r"/tableaux/import/(\?importe=chantiers)?$"))
     expect(page.get_by_text(DONE)).to_be_visible()
 
 
@@ -171,8 +177,9 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     page.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
     row = page.locator(".tbl tbody tr", has_text=token)
     expect(row).to_contain_text(client)
+    assert page.evaluate(FRAME_SCROLLS)  # au bureau, le tableau défile dans son cadre (F10)
     page.set_viewport_size({"width": 375, "height": 812})
-    assert page.evaluate(FRAME_SCROLLS)
+    assert page.evaluate(ROWS_ARE_CARDS)  # au téléphone, une carte par ligne (R-16)
     _fits(page, DESK)
     page.get_by_label(_label("En retard")).check()
     expect(page).to_have_url(re.compile("retard=on"))
@@ -277,7 +284,8 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     for n in range(4):
         expect(billed.filter(has_text=f"F-{token}-{n}")).to_have_count(1)
     if screen == "telephone":
-        assert page.evaluate(FRAME_SCROLLS)
+        assert page.evaluate(ROWS_ARE_CARDS)
+        expect(found.first.locator('td[data-label="État"]')).to_have_text("Terminée")
     _fits(page, back)
     assert errors == []
 
@@ -287,8 +295,8 @@ def test_tables_screens_are_accessible_and_fit(page: Page, screen):
     _login(page, "bureau.demo")
     for path in OFFICE_PATHS:
         _screen_ok(page, path, screen)
-        if screen == "telephone" and page.locator(".tbl-frame").count():
-            assert page.evaluate(FRAME_SCROLLS), path
+        if screen == "telephone" and page.locator(".tbl-cards tbody tr").count():
+            assert page.evaluate(ROWS_ARE_CARDS), path
     logout(page)
     _login(page, "direction.demo")
     for path in DIRECTION_PATHS:

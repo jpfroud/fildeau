@@ -46,7 +46,8 @@ TABLE = Table(
     empty="Aucune intervention sans bon de travail pour ces filtres.",
     nothing="Aucune intervention pour l'instant.",
 )
-SINCE = [("", "Toutes"), *((str(days), f"Plus de {days} jours") for days in (7, 14, 30))]
+# R-89 : « Sans bon depuis : N'importe quand », pas « Toutes ».
+SINCE = [("", "N'importe quand"), *((str(days), f"Plus de {days} jours") for days in (7, 14, 30))]
 # Jamais les annulées (FR-005) : leur état n'est pas un choix du filtre. Par défaut, « À
 # traiter » comme « Suivi » : sans les closes (D-471) ; « Toutes » les reprend.
 CLOSED = (Status.FACTUREE, Status.NON_FACTURABLE)

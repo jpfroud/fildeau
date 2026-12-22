@@ -5968,7 +5968,10 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 }
 .tbl-related { margin: 0.75rem 0 0; }
 /* F12 : un chiffre aligné à droite ne se colle pas au texte de la colonne suivante. */
-.tbl :is(th, td):is(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) + :is(th, td):not(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) { padding-left: 2rem; }
+/* Au bureau seulement : au téléphone, une ligne est une carte (R-16). */
+@media (min-width: 48rem) {
+  .tbl :is(th, td):is(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) + :is(th, td):not(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) { padding-left: 2rem; }
+}
 /* F13 : « Autre format » ouvre un petit menu sous lui, par-dessus la liste. */
 .tbl-export-more { position: relative; }
 .tbl-export-more > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; color: var(--text); font-weight: 700; border: 1px solid var(--edge-strong); border-radius: 12px; cursor: pointer; list-style: none; }
@@ -5986,6 +5989,29 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 @media (min-width: 64rem) {
   .tbl td a { min-height: 0; }
 }
+/* R-87 : sous 64 rem, le lien garde sa cible de 44 px, mais son texte en haut, au niveau du reste
+   de la rangée (il était 9 à 10 px plus bas). */
+.tbl td a { align-items: flex-start; }
+/* R-16 (vrai Safari d'iPhone : trois colonnes visibles sur huit, 8 000 px) : au téléphone, une
+   carte par ligne ; le nom ou le numéro en titre, puis chaque valeur précédée du titre de sa
+   colonne, à la suite ; une valeur absente omise. Les titres de colonne (le tri) restent au
+   bureau. */
+@media (max-width: 47.99rem) {
+  .tbl-frame:has(> .tbl-cards) { overflow: visible; border: 0; background: none; box-shadow: none; }
+  .tbl-cards, .tbl-cards :is(tbody, tfoot) { display: block; width: 100%; }
+  .tbl-cards thead { display: none; }
+  .tbl-cards tr { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0 0 0.6rem; padding: 0.7rem 0.9rem; background: var(--surface-2); border: 1px solid var(--edge); border-radius: 12px; }
+  .tbl-cards td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  .tbl-cards td:not(:first-child) { font-size: 0.9375rem; line-height: 1.4; }
+  /* Un lien coule avec le texte (un mot très long passe à la ligne) ; sa cible du doigt garde
+     44 px de haut sans écarter les lignes de la carte. */
+  .tbl-cards td a { display: inline; min-height: 0; padding-block: 0.6rem; }
+  .tbl-cards td.tbl-absent { display: none; }
+  .tbl-cards td:first-child { flex: 1 1 100%; font-size: 1.0625rem; font-weight: 700; }
+  .tbl-cards td:not(:first-child)::before { content: attr(data-label) " : "; color: var(--muted); font-weight: 400; }
+  .tbl-cards td:not(:first-child).tbl-money, .tbl-cards td:not(:first-child).tbl-profit { font-weight: 700; }
+  .tbl-cards .tbl-total { border-color: var(--edge-strong); }
+}
 .tbl a.tbl-sort { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; color: inherit; text-decoration: none; }
 .tbl a.tbl-sort:hover, .tbl a.tbl-sort:focus-visible { color: var(--text); text-decoration: underline; }
 /* La flèche se voit ; le sens du tri est lu par aria-sort. */
@@ -5995,6 +6021,12 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 /* Une case des filtres garde au-dessus d'elle la place d'un libellé, à la même typographie, pour
    rester au niveau des champs voisins quelle que soit la police. */
 .tbl-filters .tbl-check::before { content: "\200b"; display: block; margin-bottom: 0.35rem; font-weight: 700; }
+/* R-88 : au téléphone, les champs l'un sous l'autre ; une case suit le champ d'au-dessus, sans la
+   place vide d'un libellé (50 px). */
+@media (max-width: 47.99rem) {
+  .tbl-filters .tbl-check::before { content: none; }
+  .tbl-filters .tbl-check > .check-line { min-height: 44px; }
+}
 /* Tableaux (G7, défaut F9) : la recherche puis des listes à leur largeur, sur une ligne quand
    elles tiennent (l'aide de la recherche sous son champ) ; une case à cocher sur la ligne des
    champs : sous la hauteur d'un libellé, à la hauteur d'un champ. */
@@ -6012,6 +6044,26 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-stat { margin-top: 1rem; }
 .tbl-chart { margin: 0 0 0.75rem; }
 .tbl-chart-svg { display: block; width: 100%; max-width: 48rem; height: auto; }
+/* R-15 (vrai Safari d'iPhone : textes à 6 px, tableaux de 4 000 px) : au téléphone, la variante
+   d'une rangée par libellé, 320 de large, textes de 16 (12 px au moins à 320 px), et les chiffres
+   repliés sous « Voir les chiffres ». Au bureau, le graphique large et ses chiffres affichés
+   (D-347), sans le bouton, comme les filtres repliés (D-354). */
+.tbl-chart-phone { display: none; }
+@media (max-width: 47.99rem) {
+  .tbl-chart-wide { display: none; }
+  .tbl-chart-phone { display: block; }
+  .tbl-chart-phone :is(.tbl-tick, .tbl-value) { font-size: 16px; }
+}
+.tbl-figures-fold { margin: 0 0 0.5rem; }
+.tbl-figures-fold > summary { list-style: none; }
+.tbl-figures-fold > summary::-webkit-details-marker { display: none; }
+.tbl-figures-fold[open] > summary { margin-bottom: 0.6rem; }
+@media (min-width: 48rem) {
+  @supports selector(::details-content) {
+    .tbl-figures-fold > summary { display: none; }
+    .tbl-figures-fold::details-content { display: block; content-visibility: visible; }
+  }
+}
 .tbl-bar { fill: var(--accent); }
 .tbl-bar--neg { fill: var(--muted); }
 .tbl-hatch-bg { fill: var(--surface); }

@@ -128,6 +128,8 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 
 ### Edge Cases
 
+- Tableau lu au téléphone (vrai Safari d'iPhone, R-16, R-17, 22.12.2026) : une carte par ligne, le nom ou le numéro en titre, puis chaque valeur précédée du titre de sa colonne, une valeur absente omise ; les filtres repliés derrière « Filtrer (n) », n filtres appliqués, comme « Suivi » et « Documents ». Le tri par les titres de colonne reste au bureau.
+- Petits textes (R-87 à R-89) : le lien d'une rangée au niveau du reste de la rangée ; une case à cocher des filtres suit le champ d'au-dessus au téléphone ; « Sans bon depuis : N'importe quand » ; plus de 999 heures groupées par milliers (« 1'964 h 19 ») ; zéro jour se dit « Aujourd'hui » (déjà depuis F12).
 - Tableau vide (aucun chantier, aucune intervention sans bon) : une phrase simple remplace le tableau ; l'export donne un fichier avec les seuls titres de colonnes. La phrase distingue « rien encore » (rien du tout, quels que soient les filtres : « Aucun chantier pour l'instant. ») de « rien pour ces filtres » (des lignes existent, les filtres les cachent) ; elle n'affirme jamais ce qu'elle ne sait pas (« Sans bon reçu » ne dit plus que tout a son bon quand il n'y a rien) (cahier de recette, 22.12.2026).
 - Beaucoup de lignes : le tableau se lit par pages ; l'export prend toutes les lignes filtrées, jusqu'à une limite annoncée.
 - Chantier annulé : absent par défaut, visible avec le filtre « Annulés » ; facturé : « Facturé » et plus de reste à facturer.
@@ -164,7 +166,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 
 - **FR-014**: L'onglet « Statistiques » DOIT être réservé à la Direction : refusé au Bureau et au terrain, côté serveur.
 - **FR-015**: Il DOIT montrer, sur les douze derniers mois par défaut : interventions par mois (demandées, terminées), délais par mois (médiane en jours de la création de la demande au premier « Démarrer », et de la création au premier passage à « Terminée », avec le nombre compté, D-342), heures par personne, rentabilité des chantiers terminés (règle du lot F7). Les interventions importées (FR-030) n'entrent ni dans les demandées ni dans les délais (D-477).
-- **FR-016**: Chaque graphique DOIT se lire sans couleur (valeurs écrites, motifs ou libellés) et DOIT être suivi du tableau de ses chiffres, lisible au lecteur d'écran.
+- **FR-016**: Chaque graphique DOIT se lire sans couleur (valeurs écrites, motifs ou libellés) et DOIT être suivi du tableau de ses chiffres, lisible au lecteur d'écran. Complété le 22.12.2026 (relecture du vrai Safari d'iPhone, R-15) : au téléphone, chaque graphique est redessiné une rangée par libellé, ses textes à 12 px au moins, et le tableau de ses chiffres se replie sous « Voir les chiffres » ; au bureau, les chiffres restent affichés ; les délais se disent « Attente avant le début du travail » et « Attente jusqu'à la fin du travail ».
 - **FR-017**: La période DOIT pouvoir changer (douze derniers mois, année civile) ; un mois sans donnée vaut zéro.
 
 **Import (reprise des fichiers actuels)**

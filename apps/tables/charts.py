@@ -5,7 +5,12 @@ La plus grande valeur remplit la hauteur ou la largeur du graphique (F14) : aucu
 chaque valeur est écrite au bout de sa barre. Lisible sans couleur : la seconde série est en
 hachures (motif SVG, montré dans la légende) ; l'axe zéro est marqué ; une valeur négative part
 de l'autre côté de l'axe, son signe écrit. Au lecteur d'écran : ``role="img"``, un titre et une
-description, puis le tableau de tous les chiffres (``Figures``).
+description, puis le tableau de tous les chiffres (``Figures``), replié sous « Voir les
+chiffres ».
+
+Au téléphone (relecture du vrai Safari d'iPhone, R-15), le graphique de 640 de large rendait ses
+textes à 6 px environ : chaque graphique a sa variante ``phone``, une rangée par libellé et une
+barre par série, 320 de large et des textes de 16 (12 px au moins sur un écran de 320 px).
 """
 
 from collections.abc import Callable, Sequence
@@ -15,6 +20,8 @@ WIDTH = 640
 COLUMNS_HEIGHT = 220
 ABSENT = "—"
 LABEL_CHARS = 26  # nom plus long : coupé dans le graphique, entier dans le tableau
+PHONE_WIDTH = 320
+PHONE_CHAR = 9.6  # largeur d'un caractère de 16 au plus (0,6 em), pour réserver la place
 
 
 def scale_of(value: float) -> float:
@@ -64,6 +71,7 @@ class Chart:
     ticks: tuple[Tick, ...]
     zero: tuple[float, float, float, float]  # axe zéro : x1, y1, x2, y2
     legend: tuple[tuple[str, bool], ...] = ()  # (nom de la série, hachures)
+    phone: Chart | None = None  # même graphique, dessiné pour le téléphone (R-15)
 
     @property
     def hatched(self) -> bool:
@@ -123,7 +131,16 @@ def columns(uid: str, title: str, description: str, labels: Sequence[str], serie
     )
     zero = (side, top + plot, WIDTH - side, top + plot)
     return Chart(
-        uid, title, description, WIDTH, COLUMNS_HEIGHT, tuple(bars), tuple(ticks), zero, legend
+        uid,
+        title,
+        description,
+        WIDTH,
+        COLUMNS_HEIGHT,
+        tuple(bars),
+        tuple(ticks),
+        zero,
+        legend,
+        phone(uid, title, description, labels, series),
     )
 
 
@@ -168,4 +185,77 @@ def rows(uid: str, title: str, description: str, labels: Sequence[str], series: 
         )
         ticks.append(Tick(left - 8, round(y + row / 2 + 4, 1), _short(label), "end"))
     zero = (round(zero_x, 1), top, round(zero_x, 1), height - bottom)
-    return Chart(uid, title, description, WIDTH, height, tuple(bars), tuple(ticks), zero)
+    return Chart(
+        uid,
+        title,
+        description,
+        WIDTH,
+        height,
+        tuple(bars),
+        tuple(ticks),
+        zero,
+        phone=phone(uid, title, description, labels, [series]),
+    )
+
+
+def phone(uid: str, title: str, description: str, labels: Sequence[str], series) -> Chart:
+    """Variante du téléphone (R-15) : par libellé (mois, personne, chantier), une ligne de texte
+    puis une barre par série, la seconde en hachures. Chaque valeur s'écrit au bout de sa ligne, à
+    droite, sans jamais toucher une barre ; le libellé commence juste après l'axe zéro, qu'il ne
+    croise jamais. Une valeur négative part à gauche de l'axe."""
+    texts = [_text(item, value) for item in series for value in item.values]
+    values = min(200, round(max((len(text) for text in texts), default=1) * PHONE_CHAR) + 10)
+    head, bar, gap, after, top, left = 20, 14, 5, 10, 4, 2
+    row = head + bar * len(series) + gap * (len(series) - 1) + after
+    height = top * 2 + row * max(len(labels), 1)
+    right = PHONE_WIDTH - values
+    numbers = [float(value) for item in series for value in item.values if value is not None]
+    positive = scale_of(max(numbers, default=0)) if any(n > 0 for n in numbers) else 0
+    negative = scale_of(-min(numbers, default=0)) if any(n < 0 for n in numbers) else 0
+    if positive == negative == 0:
+        positive = 1
+    unit = (right - left) / (positive + negative)
+    zero_x = left + negative * unit
+    room = max(4, int((PHONE_WIDTH - zero_x - 6) // PHONE_CHAR))
+    bars, ticks = [], []
+    for index, label in enumerate(labels):
+        y0 = top + index * row
+        short = label if len(label) <= room else f"{label[: room - 1]}…"
+        ticks.append(Tick(round(zero_x + 6, 1), y0 + 15, short, "start"))
+        for rank, item in enumerate(series):
+            value = item.values[index]
+            number = 0.0 if value is None else float(value)
+            width = abs(number) * unit
+            x = zero_x if number >= 0 else zero_x - width
+            y = y0 + head + rank * (bar + gap)
+            bars.append(
+                Bar(
+                    round(x, 1),
+                    y,
+                    round(width, 1),
+                    bar,
+                    rank == 1,
+                    number < 0,
+                    _text(item, value),
+                    PHONE_WIDTH - 1,
+                    y + 12,
+                    "end",
+                )
+            )
+    legend = (
+        tuple((item.label, rank == 1) for rank, item in enumerate(series))
+        if len(series) > 1
+        else ()
+    )
+    zero = (round(zero_x, 1), top, round(zero_x, 1), height - top)
+    return Chart(
+        f"{uid}-tel",
+        title,
+        description,
+        PHONE_WIDTH,
+        height,
+        tuple(bars),
+        tuple(ticks),
+        zero,
+        legend,
+    )

@@ -297,18 +297,18 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
             charts.columns(
                 "stat-delais",
                 delays,
-                f"Barres par mois de la demande, {span} : délai en général (la valeur du milieu), "
-                "en jours, avant le premier « Démarrer », et en hachures jusqu'au passage à "
-                "« Terminée ». Les chiffres suivent dans le tableau.",
+                f"Barres par mois de la demande, {span} : attente en général (la valeur du "
+                "milieu), en jours, avant le début du travail, et en hachures jusqu'à la fin du "
+                "travail. Les chiffres suivent dans le tableau.",
                 labels,
                 [
                     charts.Series(
-                        "Avant le début",
+                        "Attente avant le début du travail",
                         tuple(month.start_delay.median for month in months),
                         days_text,
                     ),
                     charts.Series(
-                        "Jusqu'à la fin",
+                        "Attente jusqu'à la fin du travail",
                         tuple(month.end_delay.median for month in months),
                         days_text,
                     ),
@@ -318,10 +318,10 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
                 f"{delays} en jours, en général, {span}",
                 (
                     "Mois de la demande",
-                    "Avant le début",
-                    "Comptées pour le début",
-                    "Jusqu'à la fin",
-                    "Comptées pour la fin",
+                    "Attente avant le début du travail",
+                    "Interventions démarrées",
+                    "Attente jusqu'à la fin du travail",
+                    "Interventions terminées",
                 ),
                 tuple(
                     (
@@ -375,7 +375,8 @@ def _profit_card(found: Profits | None, span: str) -> Card:
         missing = f"{found.missing} {sites_word} sans chiffre : il manque le devis ou les heures."
     if not found.sites:
         return Card(title, note=missing or NO_SITE)
-    labels = [f"{site.number} · {site.name}" for site in found.sites]
+    # R-15 et R-66 : le nom du chantier d'abord, coupé au téléphone ; le numéro le suit.
+    labels = [f"{site.name} · {site.number}" for site in found.sites]
     series = charts.Series("Rentabilité", tuple(site.amount for site in found.sites), profit_text)
     return Card(
         title,
@@ -411,12 +412,14 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
         Tile(str(latest.finished), f"Terminées – {latest.label}", "tbl-tile--finished"),
         Tile(
             _delay_text(latest.start_delay),
-            f"Délai avant le début, en général – {latest.label}{_counted(latest.start_delay)}",
+            f"Attente avant le début du travail, en général – {latest.label}"
+            f"{_counted(latest.start_delay)}",
             "tbl-tile--start",
         ),
         Tile(
             _delay_text(latest.end_delay),
-            f"Délai jusqu'à la fin, en général – {latest.label}{_counted(latest.end_delay)}",
+            f"Attente jusqu'à la fin du travail, en général – {latest.label}"
+            f"{_counted(latest.end_delay)}",
             "tbl-tile--end",
         ),
     ]

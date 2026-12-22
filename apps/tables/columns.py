@@ -172,6 +172,11 @@ class Cell:
     tone: str = ""
     wide: bool = False
     nowrap: bool = False
+    label: str = ""  # titre de la colonne, écrit devant la valeur au téléphone (R-16)
+
+    @property
+    def absent(self) -> bool:
+        return self.text == ABSENT
 
 
 def money_text(amount: Decimal) -> str:
@@ -186,8 +191,15 @@ def profit_text(amount: Decimal) -> str:
 
 
 def minutes_text(minutes: int) -> str:
-    """« 96 h 30 », « 45 min » ou « 0 h » (même écriture que les heures du lot F6)."""
-    return duration_label(minutes) if minutes else "0 h"
+    """« 96 h 30 », « 45 min » ou « 0 h » (même écriture que les heures du lot F6) ; les heures
+    groupées par milliers, « 1'964 h 19 » (R-89)."""
+    if not minutes:
+        return "0 h"
+    hours, rest = divmod(minutes, 60)
+    if hours < 1000:
+        return duration_label(minutes)
+    grouped = f"{hours:,}".replace(",", "'")
+    return f"{grouped} h {rest:02d}" if rest else f"{grouped} h"
 
 
 def days_text(days: int) -> str:
@@ -237,10 +249,7 @@ def display_rows(rows: Sequence[dict], columns: Sequence[Column]) -> list[list[C
 
 
 def _shown(column: Column, value) -> Cell:
-    shown = cell(column, value)
-    if column.wide or column.nowrap:
-        return replace(shown, wide=column.wide, nowrap=column.nowrap)
-    return shown
+    return replace(cell(column, value), wide=column.wide, nowrap=column.nowrap, label=column.label)
 
 
 def file_value(column: Column, value) -> str | date | Decimal:

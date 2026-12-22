@@ -77,3 +77,56 @@ def test_the_svg_is_accessible_without_style_and_the_table_repeats_every_value()
         assert f">{bar.text}</text>" in svg
     for value in ("Octobre 2026", "5", "0"):
         assert f">{value}</t" in html.split("<table", 1)[1]
+
+
+def _texts_fit(chart):
+    """Aucune valeur ni libellé ne sort du graphique ni ne touche une barre : estimation large
+    d'un caractère (``PHONE_CHAR``), valeurs alignées sur le bord droit."""
+    for bar in chart.bars:
+        assert bar.anchor == "end" and bar.text_x <= chart.width
+        assert (
+            bar.x >= 0 and bar.x + bar.width + 4 <= bar.text_x - len(bar.text) * charts.PHONE_CHAR
+        )
+    for tick in chart.ticks:
+        assert tick.x + len(tick.text) * charts.PHONE_CHAR <= chart.width + charts.PHONE_CHAR
+        assert tick.x > chart.zero[0]  # le libellé ne croise jamais l'axe zéro
+
+
+def test_each_chart_has_a_phone_variant_with_one_row_per_label():
+    """R-15 (vrai Safari d'iPhone : textes à 6 px) : variante de 320 de large, une ligne de texte
+    puis une barre par série et par libellé, les mêmes valeurs écrites."""
+    chart = _months()
+    phone = chart.phone
+    assert (phone.uid, phone.width) == ("essai-mois-tel", charts.PHONE_WIDTH)
+    assert [bar.text for bar in phone.bars] == [bar.text for bar in chart.bars]
+    assert [tick.text for tick in phone.ticks] == ["oct. 26", "nov. 26"]
+    assert phone.legend == chart.legend and phone.phone is None
+    first, second, third, _fourth = phone.bars
+    assert third.y > second.y > first.y and second.hatched
+    assert third.width / first.width == pytest.approx(8 / 5, rel=0.01)  # au dixième
+    _texts_fit(phone)
+
+
+def test_the_phone_variant_keeps_losses_and_long_names_inside():
+    names = ["Rénovation complète de la salle de bain · CH-1", "Atelier · CH-2"]
+    series = charts.Series("Rentabilité", (Decimal("16504"), Decimal("-1200.50")), money_text)
+    phone = charts.rows("essai-chantiers", "Rentabilité", "Une barre.", names, series).phone
+    gain, loss = phone.bars
+    zero_x = phone.zero[0]
+    assert gain.x == pytest.approx(zero_x) and loss.x + loss.width == pytest.approx(zero_x, abs=0.2)
+    assert phone.ticks[0].text.endswith("…") and phone.ticks[1].text == names[1]
+    _texts_fit(phone)
+
+
+def test_the_chart_html_has_both_drawings_and_the_figures_fold():
+    chart = _months()
+    figures = charts.Figures(
+        "Interventions par mois", ("Mois", "Demandées"), (("Octobre 2026", "5"),)
+    )
+    html = render_to_string("tables/_chart.html", {"chart": chart, "figures": figures})
+    assert html.count('<svg class="tbl-chart-svg"') == 2
+    assert html.count('id="essai-mois-titre"') == html.count('id="essai-mois-tel-titre"') == 1
+    assert '<pattern id="essai-mois-tel-hachures"' in html
+    fold = html.split('<details class="tbl-figures-fold">', 1)[1]
+    assert fold.startswith('\n  <summary class="button secondary">Voir les chiffres</summary>')
+    assert "<table" in fold

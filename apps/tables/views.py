@@ -47,6 +47,13 @@ def _page(request, slug: str):
             "form": form,
             # Un filtre ou une recherche choisis (G7) : « Effacer les filtres » s'affiche.
             "filtered": any(request.GET.get(name, "").strip() for name in form.fields),
+            # R-17 : le nombre de filtres appliqués, sur « Filtrer » au téléphone.
+            "active": sum(
+                1
+                for name, field in form.fields.items()
+                if reading.filters.get(name) not in (None, "", False)
+                and reading.filters.get(name) != field.initial
+            ),
             "ordering": reading.ordering,
             "heads": columns.heads(reading.columns, reading.ordering, request.GET),
             "rows": columns.display_rows(page.object_list, reading.columns),

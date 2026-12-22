@@ -127,7 +127,9 @@ def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
     params = {"tri": "remaining", "ordre": "desc"}
     page = office.get(reverse("tables:worksites"), params).content.decode()
     shown = re.findall(
-        r'<td class="tbl-link tbl-nowrap"><a href="/chantiers/[^"]+">([^<]+)</a></td><td', page
+        r'<td class="tbl-link tbl-nowrap" data-label="[^"]*">'
+        r'<a href="/chantiers/[^"]+">([^<]+)</a></td><td',
+        page,
     )
     rows = make.sheet_rows(_export(office, **params).content)
     # Le nom d'abord (G8), puis le numéro : le fichier suit l'ordre des colonnes de la page.
@@ -149,7 +151,7 @@ def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
 
 def test_the_hours_page_and_file_end_with_the_total(office, technicien, technicien_b, team_hours):
     page = office.get(reverse("tables:hours"), {"mois": "2026-11"}).content.decode()
-    assert '<tr class="tbl-total"><td class="tbl-link">Total</td>' in page
+    assert '<tr class="tbl-total"><td class="tbl-link" data-label="Personne">Total</td>' in page
     assert '<option value="2026-11" selected>Novembre 2026</option>' in page
     data = office.get(reverse("tables:export", args=["heures", "xlsx"]), {"mois": "2026-11"})
     rows = make.sheet_rows(data.content)

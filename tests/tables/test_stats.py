@@ -190,7 +190,8 @@ def test_the_current_year_stops_at_the_current_month():
 
 
 def test_delays_are_said_in_plain_words(bureau, direction):
-    """G11 : « Délai avant le début, en général – Novembre 2026 (2 interventions) » et non une
+    """G11 et R-15 : « Attente avant le début du travail, en général – Novembre 2026
+    (2 interventions) » et non une
     médiane ; deux colonnes de nombres aux titres distincts ; une phrase au lieu d'un graphique
     vide."""
     for day in (2, 3):
@@ -199,10 +200,10 @@ def test_delays_are_said_in_plain_words(bureau, direction):
     chosen = stats.period("2026", TODAY)
     found = stats.page(direction, chosen, TODAY, timezone.now())
     end = found["tiles"][3]
-    assert end.label.startswith("Délai jusqu'à la fin, en général – ")
+    assert end.label.startswith("Attente jusqu'à la fin du travail, en général – ")
     assert "médiane" not in " ".join(tile.label for tile in found["tiles"])
     delays = next(card for card in found["cards"] if card.title == "Délais par mois")
-    assert delays.figures.headers[2:5:2] == ("Comptées pour le début", "Comptées pour la fin")
+    assert delays.figures.headers[2:5:2] == ("Interventions démarrées", "Interventions terminées")
     november = stats.Delay(Decimal("2.0"), 2)
     assert stats._counted(november) == " (2 interventions)"
     assert stats._counted(stats.Delay(None, 0)) == ""

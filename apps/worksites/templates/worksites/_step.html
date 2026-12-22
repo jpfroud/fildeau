@@ -12,11 +12,18 @@
       {% if step.announced_gap %}<p class="ws-line ws-announced-gap i-alert">{{ step.announced_gap }}</p>{% endif %}
       {% if step.announced_note %}<p class="hint ws-announced-note">{{ step.announced_note }}</p>{% endif %}
     {% endif %}
+    {# Tous ses jours sont fermés (R28-2, D-684) : elle reste au planning, « Fermé » (D-629), et doit être déplacée. #}
+    {% if step.shut %}<p class="ws-line ws-shut i-alert">{{ step.shut }}</p>{% endif %}
     <div class="ws-step-state"><span class="status status--{{ step.tone }}">{{ step.state_label }}</span>{% if not sheet.frozen and not office and not step.working and step.can_act %}
       <form class="ws-inline-form" method="post" action="{% if step.is_done %}{% url 'worksites:step_reopen' number step.pk %}{% else %}{% url 'worksites:step_done' number step.pk %}{% endif %}">{% csrf_token %}<button type="submit" class="link-button">{% if step.is_done %}Rouvrir{% else %}Terminer{% endif %}<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
     {% endif %}</div>
     {% if office %}
-      <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %}{% dot %}terminée {{ step.done_by }}{% endif %}</p>
+      {% if step.team or not step.outsiders %}<p class="hint">Équipe : {{ step.team|default:"personne" }}</p>{% endif %}
+      {# Un sous-traitant par ligne, avec son entreprise (R39-2) et, s'il finit avant l'étape, son accès (R40-4, D-684). #}
+      {% for person in step.outsiders %}
+        <p class="hint ws-outsider">Sous-traitant : {{ person.name }} ({{ person.company }}){% if person.access %}{% dot %}<span class="ws-access">{{ person.access }}</span>{% dot %}<a href="{{ person.url }}">Prolonger l'accès<span class="visually-hidden"> {{ person.name|de }}</span></a>{% endif %}</p>
+      {% endfor %}
+      {% if step.done_by %}<p class="hint">Terminée {{ step.done_by }}</p>{% endif %}
     {% endif %}
     {% if step.gestures %}
       <div class="ws-step-actions">

@@ -20,6 +20,7 @@ urlpatterns = [
     path(f"{ONE}/reactiver/", views.restore, name="restore"),
     path(f"{ONE}/facture/", views.invoice, name="invoice"),
     path(f"{ONE}/etapes/nouvelle/", views.step_add, name="step_add"),
+    path(f"{ONE}/etapes/equipe/", views.step_team, name="step_team"),
     path(f"{STEP}/modifier/", views.step_edit, name="step_edit"),
     path(f"{STEP}/retirer/", views.step_remove, name="step_remove"),
     path(f"{STEP}/terminer/", views.step_done, name="step_done"),

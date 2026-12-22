@@ -391,16 +391,17 @@
   Array.prototype.forEach.call(document.querySelectorAll("input[data-office-only]"), apply);
 })();
 
-/* Intervenants avec la journée de chacun (spéc. 023) : la liste revient du serveur quand le
-   premier jour change. Une case cochée ou décochée pendant ce temps reste comme la personne
-   l'a laissée : la réponse ne connaît que les cases cochées au moment de la demande. */
+/* Intervenants avec la journée de chacun (spéc. 023), équipe d'une étape de chantier (D-684) : la
+   liste revient du serveur quand un jour change. Une case cochée ou décochée pendant ce temps
+   reste comme la personne l'a laissée : la réponse ne connaît que les cases cochées au moment de
+   la demande. */
 (function () {
   "use strict";
 
   var chosen = null;
 
   function boxes(list) {
-    return list ? list.querySelectorAll("input[name='workers']") : [];
+    return list ? list.querySelectorAll("input[name='workers'], input[name='team']") : [];
   }
 
   document.addEventListener("htmx:beforeSwap", function (event) {

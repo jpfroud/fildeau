@@ -8,6 +8,7 @@ from django.db.models.functions import Lower, Now
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.core.normalize import NAME_KEY_LENGTH, name_key
 
 from . import devices, lockout
@@ -36,6 +37,8 @@ SUBCONTRACTOR_POLICIES = frozenset({"authenticated", "subcontractor", "worksite"
 REFUSED_CODE = "refused"
 ACCESS_ENDED = "Votre accès a pris fin le {}. Demandez au bureau de le prolonger."
 ACCOUNT_CLOSED = "Ce compte est désactivé\u00a0: demandez {}."
+# Au journal, « Mettre fin à l'accès » : fermé tout de suite, la veille devient son dernier jour.
+END_ACCESS = "subcontractor.end_access"
 PROVISIONAL_AGE = timedelta(days=30)
 PROVISIONAL_ENDED = (
     "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les "
@@ -48,6 +51,21 @@ COMPANY_NAME_EMPTY = "Indiquez le nom de l'entreprise."
 
 def normalize_username(value) -> str:
     return (value or "").strip().lower()
+
+
+def access_end_days(people) -> dict[int, date]:
+    """Jour où l'accès de chaque sous-traitant a pris fin, tel qu'il se lit (recette R40-6, D-685) :
+    celui du geste « Mettre fin à l'accès », où il travaillait encore ; sinon son dernier jour. Une
+    lecture du journal pour tous."""
+    ends = {person.pk: person.access_ends_on for person in people if person.access_ends_on}
+    gestures = AuditEntry.objects.filter(
+        action=END_ACCESS, object_type="account", object_id__in=[str(pk) for pk in ends]
+    )
+    closed = {
+        (int(pk), timezone.localdate(at)) for pk, at in gestures.values_list("object_id", "at")
+    }
+    after = {pk: day + timedelta(days=1) for pk, day in ends.items()}
+    return {pk: after[pk] if (pk, after[pk]) in closed else ends[pk] for pk in ends}
 
 
 class FildeauUserQuerySet(models.QuerySet):
@@ -178,7 +196,7 @@ class User(AbstractUser):
 
     def access_ended_message(self) -> str:
         """« Votre accès a pris fin le 31.12.2026. Demandez au bureau de le prolonger. »"""
-        return ACCESS_ENDED.format(self.access_ends_on.strftime("%d.%m.%Y"))
+        return ACCESS_ENDED.format(access_end_days([self])[self.pk].strftime("%d.%m.%Y"))
 
     @property
     def provisional_until(self) -> datetime | None:

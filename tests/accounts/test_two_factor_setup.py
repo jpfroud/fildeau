@@ -1,6 +1,7 @@
 """Activation, changement de téléphone, codes de secours et délai en session (US4, US5)."""
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
@@ -114,7 +115,8 @@ def test_right_code_activates_and_shows_ten_recovery_codes_once(clock, login_cli
     shown = response.context["codes"]
     assert len(shown) == 10
     content = response.content.decode()
-    assert all(code in content for code in shown)
+    # Une seule fois dans la page : « Copier » et « Enregistrer » partent de la liste (R58-9).
+    assert all(content.count(code) == 1 for code in shown)
     record = TwoFactor.objects.get(user=bureau)
     assert record.confirmed_at is not None and record.pending_secret == ""
     assert record.deadline is None
@@ -345,6 +347,27 @@ def test_pages_for_an_active_app_send_others_to_the_activation(login_client, bur
     for url in (REPLACE_URL, CODES_URL):
         response = client.get(url)
         assert response.status_code == 302 and response.url == TWO_FACTOR_URL
+
+
+# Codes de secours gardés (R58-9, D-724) -------------------------------------------------------
+
+
+def test_the_codes_are_kept_before_leaving_the_page(clock, login_client, bureau):
+    """« J'ai noté mes codes » se touchait sans les avoir gardés : une case le demande d'abord. Le
+    fichier ne dit pas à qui sont les codes, et l'envoi ne transmet rien."""
+    client = login_client(bureau)
+    client.get(TWO_FACTOR_URL)
+    code = code_for(pending_secret(bureau))
+    page = _text(client.post(TWO_FACTOR_URL, {"action": "activate", "code": code}))
+    (form,) = re.findall(r'<form class="codes-done".*?</form>', page, re.DOTALL)
+    assert '<input type="checkbox" id="codes-kept" required>' in form
+    assert "Je les ai gardés dans un endroit\u00a0sûr" in form
+    assert form.index('id="codes-kept"') < form.index("J'ai noté mes codes")
+    assert ' method="get" action="/"' in form and " name=" not in form
+    (kept,) = re.findall(r'<ol class="recovery-codes"[^>]*>', page)
+    today = f"{timezone.localdate():%d.%m.%Y}"
+    assert f'data-title="Fildeau, codes de secours du {today}"' in kept
+    assert bureau.username not in kept and bureau.display_name not in kept
 
 
 # Nouveaux codes de secours ------------------------------------------------------------------

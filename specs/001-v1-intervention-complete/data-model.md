@@ -15,7 +15,7 @@ Noms de code en anglais, libellés en français. Clés primaires entières auto-
 | `must_change_password` | booléen | Vrai après création ou réinitialisation par la Direction |
 | `provisional_since` | horodatage (migration `accounts/0004`) | Mot de passe provisoire donné le ; ne compte que tant que `must_change_password` est vrai, 30 jours (D-556). Heure de la migration pour les comptes déjà créés, remplie par la base elle-même si la version précédente écrit un compte |
 | `password_failures`, `last_password_failure_at` | petit entier positif (0) et horodatage, nullable (migration `accounts/0004`) | Essais faux de suite du mot de passe actuel, demandé pour le changer : attente de D-555 ; remis à zéro par un essai juste ou un nouveau mot de passe provisoire |
-| `is_active` | booléen | Faux = connexion et sessions refusées ; l'historique reste attribué |
+| `is_active` | booléen | Faux = connexion et sessions refusées, la raison dite après le mot de passe juste seulement (D-722) ; l'historique reste attribué |
 | `sessions_revoked_at` | horodatage, nullable | Posé par « Fermer les sessions », par la réinitialisation du mot de passe et quand le compte reçoit le rôle Bureau ou Direction (D-551) ; toute session ouverte avant est refusée (revue D6) |
 | `email` | texte, facultatif | Non utilisé en V1 |
 | `is_staff`, `is_superuser` | booléens hérités | Faux pour tous les comptes de l'interface ; administration Django désactivée sur le dev partagé |
@@ -28,7 +28,7 @@ Invariants : un compte `technicien` n'a jamais accès aux écrans du bureau, que
 |---|---|---|
 | `at` | horodatage | Défaut : maintenant |
 | `actor` | FK User, nullable | Nul pour une action système (commande, migration) |
-| `action` | texte court | Ex. `account.create`, `account.role_change`, `account.deactivate`, `account.password_reset`, `account.sessions_closed` ; `auth.login_refused` (bon mot de passe d'un compte qui n'entre plus, avec la raison, D-556), `auth.current_password_failed` et `auth.current_password_throttled` (essai faux du mot de passe actuel, essai refusé par l'attente avec l'heure de reprise, D-555) ; en L1+ `intervention.update`, `attachment.remove`… |
+| `action` | texte court | Ex. `account.create`, `account.role_change`, `account.deactivate`, `account.password_reset`, `account.sessions_closed` ; `auth.login_refused` (bon mot de passe d'un compte qui n'entre plus, avec la raison, D-556 ; compte désactivé compris, D-722), `auth.current_password_failed` et `auth.current_password_throttled` (essai faux du mot de passe actuel, essai refusé par l'attente avec l'heure de reprise, D-555) ; en L1+ `intervention.update`, `attachment.remove`… |
 | `object_type`, `object_id` | texte, texte | Objet concerné |
 | `field` | texte, facultatif | Élément modifié |
 | `old_value`, `new_value` | texte, facultatif | Jamais de mot de passe ni de secret |

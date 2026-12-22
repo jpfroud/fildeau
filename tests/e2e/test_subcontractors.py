@@ -181,7 +181,8 @@ def _activate_two_factor(page: Page) -> pyotp.TOTP:
     page.get_by_label(_label("Code à 6 chiffres")).fill(totp.now())
     page.get_by_role("button", name="Activer").click()
     expect(page.get_by_role("heading", name="Vos codes de secours")).to_be_visible()
-    page.get_by_role("link", name="J'ai noté mes codes").click()
+    page.get_by_label("Je les ai gardés dans un endroit sûr").check()
+    page.get_by_role("button", name="J'ai noté mes codes").click()
     return totp
 
 

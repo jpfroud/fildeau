@@ -5,7 +5,6 @@ cette liste, si bien qu'un rôle ou un droit ajouté à la main n'a aucun effet 
 """
 
 from django import forms
-from django.contrib.auth import password_validation
 from django.utils import timezone
 
 from apps.accounts.forms import (
@@ -13,6 +12,7 @@ from apps.accounts.forms import (
     NAME_IS_USERNAME,
     USERNAME_ATTRS,
     ProvisionalPasswordForm,
+    check_passwords,
     fill_username,
     follow_names,
     is_username,
@@ -198,20 +198,13 @@ class SubcontractorCreateForm(SubcontractorForm):
     def clean(self):
         fill_username(self, "identifiant", "prenom", "nom")
         cleaned = super().clean()
-        first, second = cleaned.get("mot_de_passe1"), cleaned.get("mot_de_passe2")
-        if first and second and first != second:
-            self.add_error("mot_de_passe2", "Les deux mots de passe ne sont pas identiques.")
-        elif first:
-            someone = User(
-                username=cleaned.get("identifiant") or "",
-                first_name=cleaned.get("prenom") or "",
-                last_name=cleaned.get("nom") or "",
-                email=cleaned.get("email") or "",
-            )
-            try:
-                password_validation.validate_password(first, someone)
-            except forms.ValidationError as error:
-                self.add_error("mot_de_passe1", error)
+        someone = User(
+            username=cleaned.get("identifiant") or "",
+            first_name=cleaned.get("prenom") or "",
+            last_name=cleaned.get("nom") or "",
+            email=cleaned.get("email") or "",
+        )
+        check_passwords(self, "mot_de_passe1", "mot_de_passe2", someone)
         return cleaned
 
     def values(self) -> dict:

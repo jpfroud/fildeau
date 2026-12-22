@@ -345,7 +345,10 @@ def test_username_and_password_follow_the_account_rules(office, firm, technicien
     different = office.post(
         CREATE, form_data(entreprise=str(firm.pk), mot_de_passe2=PROVISIONAL + "x")
     )
-    assert "Les deux mots de passe ne sont pas identiques." in different.content.decode()
+    assert "Les deux mots de passe ne sont pas les mêmes." in different.content.decode()
+    both = office.post(CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="court"))
+    errors = both.context["form"].errors
+    assert "trop court" in errors["mot_de_passe1"][0] and "mot_de_passe2" in errors
     weak = office.post(
         CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="12345", mot_de_passe2="12345")
     )

@@ -65,8 +65,12 @@ def test_the_week_is_one_table_of_seven_days(clock, worker, bureau, login_client
     fictitious_week(worker, bureau)
     page = _page(login_client(worker).get(URL, {"semaine": "2026-12-21"}))
     table = page[page.index('<table class="ts-days ts-days--ask"') : page.index("</table>")]
-    for header in ("Jour", "Nature", "Journée de base", "Interventions", "Total"):
+    for header in ("Jour", "Nature", "Interventions", "Total"):
         assert f">{header}</th>" in table
+    # Un mot court sur tablette, le nom entier pour un lecteur d'écran (TAB-G5, D-615).
+    for full, short in (("Journée de base", "Base"), ("Heures supplémentaires", "Suppl.")):
+        assert f'<span class="ts-head-full">{full}</span>' in table
+        assert f'<span class="ts-head-short" aria-hidden="true">{short}</span></th>' in table
     assert table.count('<tr id="j-') == 7
     assert '<th scope="row" role="rowheader" class="ts-day-name">Jeudi 24.12</th>' in table
     assert table.count('ts-day-total">—</td>') == 4

@@ -1,10 +1,14 @@
 """Fichiers des messages (D-234, research.md R5, TM-036) : les contrôles des pièces jointes de la
-V1, puis la chaîne des photos du terrain.
+V1, puis la chaîne des photos du terrain ; les vidéos avec les règles de « Documents » (lot L7,
+D-P1 : règle partagée ``core.video``, D-P10).
 
-1. ``check_all`` : chaque fichier reconnu sur son contenu (PDF, ou image JPEG, PNG, WebP dont
-   l'en-tête est lu sans rien décoder), extension cohérente, 20 Mo au plus, conseil pour le HEIC.
+1. ``check_all`` : 200 Mo au plus par envoi ; chaque fichier reconnu sur son contenu (PDF, ou
+   image JPEG, PNG, WebP dont l'en-tête est lu sans rien décoder ; vidéo MP4 ou MOV dont la
+   structure est vérifiée), extension cohérente, 20 Mo au plus (50 Mo pour une vidéo), conseil
+   pour le HEIC.
 2. ``prepare`` : une photo est réduite (tournée, 2048 px, JPEG sans métadonnées, un décodage à
-   la fois) ; un PDF est gardé tel quel. Appelé seulement après les contrôles (D-065).
+   la fois) ; un PDF ou une vidéo est gardé tel quel. Appelé seulement après les contrôles
+   (D-065).
 3. ``write`` : écriture sous ``discussions/<année>/<nom aléatoire>`` ; un échec efface les
    fichiers de cet envoi déjà écrits. ``delete_after_commit`` : effacement d'un message retiré,
    seulement si sa transaction aboutit.
@@ -16,11 +20,12 @@ from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
 
-from apps.core.uploads import PDF, CheckedFile, check_file, generated_name, save_upload
+from apps.core import video
+from apps.core.uploads import PDF, CheckedFile, generated_name, save_upload
 from apps.interventions import photos
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
-from .models import MAX_FILES
+from .models import MAX_FILES, VIDEOS
 
 FOLDER = "discussions"
 TOO_MANY = f"Joignez {MAX_FILES} fichiers au plus par message."
@@ -35,9 +40,10 @@ class Prepared:
 
 
 def check(uploaded) -> CheckedFile:
-    """Contrôle d'une pièce jointe de la V1 ; pour une image, son en-tête aussi."""
-    checked = check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE)
-    if checked.content_type != PDF:
+    """Contrôle d'une vidéo (structure, 50 Mo) ou d'une pièce jointe de la V1 ; pour une image,
+    son en-tête aussi."""
+    checked = video.check_upload(uploaded, max_size=MAX_ATTACHMENT_SIZE)
+    if checked.content_type != PDF and checked.content_type not in VIDEOS:
         checked = photos.check(uploaded)  # dimensions annoncées, rien n'est décodé
     return checked
 
@@ -46,6 +52,7 @@ def check_all(uploads) -> list[CheckedFile]:
     """Chaque fichier contrôlé ; tous les refus d'un coup, dans l'ordre des fichiers."""
     if len(uploads) > MAX_FILES:
         raise ValidationError(TOO_MANY)
+    video.check_total(uploads)  # 200 Mo en tout, avant de lire le moindre contenu
     checked, errors = [], []
     for uploaded in uploads:
         try:
@@ -58,10 +65,11 @@ def check_all(uploads) -> list[CheckedFile]:
 
 
 def prepare(uploads, checked: list[CheckedFile]) -> list[Prepared]:
-    """Photos réduites, PDF tels quels ; serveur occupé : les photos suivantes n'attendent pas."""
+    """Photos réduites, PDF et vidéos tels quels ; serveur occupé : les photos suivantes
+    n'attendent pas."""
     prepared = []
     for uploaded, found in zip(uploads, checked, strict=True):
-        if found.content_type == PDF:
+        if found.content_type == PDF or found.content_type in VIDEOS:
             prepared.append(Prepared(uploaded, found))
         else:
             reduced = photos.reduce(uploaded)
@@ -74,12 +82,20 @@ def write(prepared: list[Prepared]) -> list[tuple[str, CheckedFile]]:
     written: list[tuple[str, CheckedFile]] = []
     try:
         for item in prepared:
-            name = save_upload(generated_name(FOLDER, item.checked), item.content)
+            name = save_upload(_stored_name(item.checked), item.content)
             written.append((name, item.checked))
     except Exception:
         delete([name for name, _ in written])
         raise
     return written
+
+
+def _stored_name(checked: CheckedFile) -> str:
+    """Nom tiré au hasard ; l'extension d'une vidéo vient de son type reconnu (revue Q1)."""
+    kind = checked.content_type
+    return generated_name(
+        FOLDER, checked, extension=video.extension(kind) if kind in VIDEOS else ""
+    )
 
 
 def delete(names) -> None:

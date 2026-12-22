@@ -79,7 +79,13 @@ def preview(message, *, viewer) -> str:
         body = Truncator(" ".join(message.text.split())).chars(PREVIEW_LENGTH)
     else:
         found = list(message.files.all())
-        body = "Photo" if found and found[0].is_photo else "Document"
+        first = found[0] if found else None
+        if first is not None and first.is_photo:
+            body = "Photo"
+        elif first is not None and first.is_video:
+            body = "Vidéo"
+        else:
+            body = "Document"
     who = "Vous" if message.author_id == viewer.pk else short_name(message.author)
     return f"{who} : {body}"
 

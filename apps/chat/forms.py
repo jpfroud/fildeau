@@ -5,18 +5,37 @@ from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
 from django.utils.text import Truncator
 
-from apps.interventions.forms import (
-    ACCEPTED_FILES,
-    FILES_HINT,
-    MultipleFileField,
-    MultipleFileInput,
-)
+from apps.core.uploads import MEGABYTE, TOO_LARGE_FILE
+from apps.core.video import EXTENSIONS as VIDEO_TYPES
+from apps.core.video import MAX_TOTAL_SIZE, TOO_LARGE, TOO_LARGE_VIDEO, VIDEO_MAX_SIZE
+from apps.interventions.forms import ACCEPTED_FILES, MultipleFileField, MultipleFileInput
+from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 from .models import MAX_NAME, MAX_TEXT
 from .services import clean_name
 
 # Caractères du nom du groupe dans le champ d'écriture (G2) : deux lignes au plus à 320 px.
 PLACEHOLDER_NAME = 24
+# Fichiers d'un message : ceux de la V1 et les vidéos MP4 et MOV (lot L7, D-P1).
+VIDEO_CHOICES = [*VIDEO_TYPES, *(ext for kind in VIDEO_TYPES.values() for ext in kind)]
+ACCEPTED = ",".join([ACCEPTED_FILES, *VIDEO_CHOICES])
+FILES_HINT = "Photo ou PDF (20 Mo au plus), vidéo MP4 ou MOV (50 Mo au plus) ; 200 Mo par envoi."
+
+
+def size_limits() -> dict[str, str]:
+    """Limites et messages des tailles, rendus dans le champ des fichiers : la page refuse avant
+    l'envoi, avec les mots du serveur, qui garde tous ses contrôles (revue R10, D-P8)."""
+    return {
+        "data-max-file": str(MAX_ATTACHMENT_SIZE),
+        "data-max-video": str(VIDEO_MAX_SIZE),
+        "data-max-total": str(MAX_TOTAL_SIZE),
+        "data-video-types": ",".join(VIDEO_CHOICES),
+        "data-too-large-file": TOO_LARGE_FILE.format(
+            name="{name}", limit=f"{MAX_ATTACHMENT_SIZE // MEGABYTE} Mo"
+        ),
+        "data-too-large-video": TOO_LARGE_VIDEO,
+        "data-too-large-total": TOO_LARGE,
+    }
 
 
 def active_accounts(*, other_than=()):
@@ -88,8 +107,8 @@ class AddMembersForm(forms.Form):
 
 
 class MessageForm(forms.Form):
-    """Zone d'écriture : texte, fichiers (préparés au téléphone, ``data-reduce``) et jeton
-    d'envoi de la page (research.md R7)."""
+    """Zone d'écriture : texte, fichiers (photos préparées au téléphone, ``data-reduce`` ;
+    tailles contrôlées avant l'envoi, D-P8) et jeton d'envoi de la page (research.md R7)."""
 
     text = forms.CharField(
         label="Message",
@@ -103,7 +122,7 @@ class MessageForm(forms.Form):
         label="Joindre",
         required=False,
         help_text=FILES_HINT,
-        widget=MultipleFileInput(attrs={"accept": ACCEPTED_FILES, "data-reduce": ""}),
+        widget=MultipleFileInput(attrs={"accept": ACCEPTED, "data-reduce": "", **size_limits()}),
     )
     token = forms.UUIDField(widget=forms.HiddenInput)
     apres = forms.IntegerField(required=False, min_value=0, widget=forms.HiddenInput)

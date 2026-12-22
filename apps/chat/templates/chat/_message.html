@@ -1,4 +1,4 @@
-{% load chat %}{# Un message (FR-007) : séparateur de jour porté par le message qui ouvre un jour (revue R9) ; ligne d'information ; bulle avec initiales, auteur, texte (liens sûrs, FR-010), photos (vignettes ouvertes en grand) et PDF (nom et taille), heure ; menu « Actions du message » pour retirer le sien (FR-012). #}
+{% load chat %}{# Un message (FR-007) : séparateur de jour porté par le message qui ouvre un jour (revue R9) ; ligne d'information ; bulle avec initiales, auteur, texte (liens sûrs, FR-010), photos (vignettes ouvertes en grand), PDF (nom et taille) et vidéos (lecteur qui ne charge rien avant « Lire », lot L7, D-P7), heure ; menu « Actions du message » pour retirer le sien (FR-012). #}
 {% if message.day %}<li class="chat-day" data-day="{{ message.created_at|date:'Y-m-d' }}"><span>{{ message.day }}</span></li>{% endif %}
 {% if message.is_event %}
   <li class="chat-event" id="m{{ message.pk }}" data-id="{{ message.pk }}" data-date="{{ message.created_at|date:'Y-m-d' }}"><span>{{ message.line }} · <time datetime="{{ message.created_at|date:'c' }}">{{ message.time }}</time></span></li>
@@ -16,6 +16,11 @@
             {% for item in found %}
               {% if item.is_photo %}
                 <a class="chat-photo" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><img src="{% url 'chat:thumb' item.pk %}" alt="Photo {{ forloop.counter }}, ouvrir en grand" loading="lazy"></a>
+              {% elif item.is_video %}
+                <figure class="chat-video">
+                  <video class="chat-video-player" controls preload="none" playsinline src="{% url 'chat:file' item.pk %}" aria-label="Vidéo {{ item.original_name }}"></video>
+                  <figcaption><a class="chat-doc i-video" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><span class="chat-doc-name">{{ item.original_name }}</span> <span class="chat-doc-size">Vidéo, {{ item.size|filesizeformat }}</span></a></figcaption>
+                </figure>
               {% else %}
                 <a class="chat-doc i-file" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><span class="chat-doc-name">{{ item.original_name }}</span> <span class="chat-doc-size">PDF, {{ item.size|filesizeformat }}</span></a>
               {% endif %}

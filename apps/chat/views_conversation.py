@@ -11,12 +11,13 @@ import uuid
 from django.contrib import messages
 from django.core.cache import caches
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from apps.accounts import sessions
+from apps.core import ranges
 from apps.core.policies import access_policy
 from apps.interventions import photos
 
@@ -256,18 +257,15 @@ def _file_of(request, pk) -> MessageFile:
 
 
 @authenticated
-@require_GET
+@require_safe
 def file(request, pk):
-    """Photo ou PDF d'un message (TM-036) : type reconnu à l'envoi, jamais deviné, sans cache."""
+    """Photo, PDF ou vidéo d'un message (TM-036) : type reconnu à l'envoi, jamais deviné, sans
+    cache, affiché dans le navigateur ; servi par plages (l'iPhone lit une vidéo par plages,
+    lot L7, D-P1), ``HEAD`` compris (``core.ranges``, comme « Documents », D-P10)."""
     item = _file_of(request, pk)
-    try:
-        handle = item.file.open("rb")
-    except FileNotFoundError:
-        raise Http404 from None
-    response = FileResponse(handle, content_type=item.content_type, filename=item.original_name)
-    response["Cache-Control"] = "no-store"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
+    return ranges.response(
+        request, item.file, content_type=item.content_type, filename=item.original_name
+    )
 
 
 @sessions.passive_view

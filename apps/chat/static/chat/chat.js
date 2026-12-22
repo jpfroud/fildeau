@@ -14,7 +14,9 @@
      n'a pas été arrêté avant : la garde de core/field.js retient l'envoi pendant la
      préparation des photos ; le FormData est construit au moment de l'envoi.
    - Un envoi abouti ne vide que ce qui est parti : le texte écrit ou les fichiers choisis
-     pendant l'envoi restent (revue GStack). */
+     pendant l'envoi restent (revue GStack).
+   - Les tailles sont contrôlées avant l'envoi, avec les limites et les messages que le serveur
+     a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-P8). */
 (function () {
   "use strict";
 
@@ -388,6 +390,38 @@
     var errors = compose.querySelector("[data-errors]");
     var send = compose.querySelector(".chat-send");
     var tokenField = compose.querySelector("input[name=token]");
+    var sendingLine = compose.querySelector("[data-sending]");
+
+    /* Tailles contrôlées avant l'envoi (revue R10, D-P8) : limites et messages viennent du
+       serveur, dans le champ ; rien ne part au-delà, le texte reste. Le serveur refait tout. */
+    var tooLarge = function () {
+      if (!files || !files.files.length) {
+        return [];
+      }
+      var maxFile = Number(files.getAttribute("data-max-file"));
+      var maxVideo = Number(files.getAttribute("data-max-video"));
+      var maxTotal = Number(files.getAttribute("data-max-total"));
+      if (!maxFile || !maxVideo || !maxTotal) {
+        return [];
+      }
+      var videoTypes = (files.getAttribute("data-video-types") || "").split(",");
+      var chosenFiles = Array.prototype.slice.call(files.files);
+      var sum = chosenFiles.reduce(function (total, file) { return total + file.size; }, 0);
+      if (sum > maxTotal) {
+        return [files.getAttribute("data-too-large-total")];
+      }
+      var messages = [];
+      chosenFiles.forEach(function (file) {
+        var dot = file.name.lastIndexOf(".");
+        var extension = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
+        var video = videoTypes.indexOf(file.type) >= 0 || videoTypes.indexOf(extension) >= 0;
+        if (file.size > (video ? maxVideo : maxFile)) {
+          var message = files.getAttribute(video ? "data-too-large-video" : "data-too-large-file");
+          messages.push(message.replace("{name}", file.name));
+        }
+      });
+      return messages;
+    };
 
     var showErrors = function (messages) {
       if (!errors) {
@@ -425,6 +459,9 @@
 
     if (files) {
       files.addEventListener("change", showChosen);
+      files.addEventListener("change", function () {
+        showErrors([]);  // les refus d'avant parlaient d'un autre choix
+      });
     }
 
     /* Entrée envoie au pointeur fin (souris) ; Maj+Entrée va à la ligne ; au téléphone,
@@ -455,9 +492,17 @@
         text.focus();
         return;
       }
+      var refused = tooLarge();
+      if (refused.length) {
+        showErrors(refused);
+        return;
+      }
       sending = true;
       if (send) {
         send.disabled = true;
+      }
+      if (sendingLine && files && files.files.length) {
+        sendingLine.hidden = false;  // « Envoi en cours… » jusqu'à la réponse (D-P8)
       }
       var data = new FormData(compose);
       data.set("apres", String(last));
@@ -494,6 +539,9 @@
         showErrors([FAILED]);
       }).finally(function () {
         sending = false;
+        if (sendingLine) {
+          sendingLine.hidden = true;
+        }
         if (send && !stopped) {
           send.disabled = false;
         }

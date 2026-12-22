@@ -1593,10 +1593,10 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: var(--form
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
 }
-/* « Nouvelle intervention » et sa correction (spéc. 023, D-468) : trois groupes dans l'ordre du
-   téléphone. Dès 1024 px, deux colonnes : qui et où, puis pièces jointes et facture à gauche ; la
-   demande et son rendez-vous à droite, sur la hauteur des deux groupes de gauche (la rangée du
-   second groupe prend le reste, il suit donc le premier sans vide). Seulement le formulaire en
+/* « Nouvelle intervention » et sa correction (spéc. 023, D-468, D-792) : trois groupes dans l'ordre
+   du téléphone. Dès 1024 px, deux colonnes : qui et où, puis la facture à gauche ; la demande, son
+   rendez-vous et ses pièces jointes à droite, sur la hauteur des deux groupes de gauche (la rangée
+   du second groupe prend le reste, il suit donc le premier sans vide). Seulement le formulaire en
    groupes : les autres formulaires « request-form » gardent leur carte de 46 rem. */
 @media (min-width: 64rem) {
   .content form.request-form:has(> .request-what) {

@@ -432,6 +432,8 @@ WORKSITE_LINKS = {
     "bexio/templates/bexio/_invoice_header.html": ["worksites:detail"],
     # « Utiliser ce devis » rouvre « Nouveau chantier » avec ses valeurs de départ (R10).
     "bexio/quotes.py": ["worksites:create"],
+    # « Voir les jours » d'une personne mène à chacun de ses chantiers (D-683).
+    "timesheets/sites.py": ["worksites:detail"],
 }
 
 # Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la

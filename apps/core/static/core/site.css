@@ -2439,8 +2439,9 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 @media (min-width: 48.01rem) {
   .staff-list .person { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 2.5rem; }
 }
-/* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui. */
-.worker-away { display: block; margin-top: 0.15rem; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
+/* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui ; la marge
+   droite de la case lui revient, sinon sa date passait seule à la ligne. */
+.worker-away { display: block; margin: 0.15rem -0.3rem 0 0; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
 /* Cinquième tuile de la fiche, « Documents » (Direction, D-422) : une ligne de cinq ; au téléphone,
    sous les quatre autres, sur toute la largeur. */
 .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }

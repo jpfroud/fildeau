@@ -26,6 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.audit import record
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 from apps.core.templatetags.texts import de
 from apps.interventions import colors, planned
 from apps.interventions.absences import with_reasons
@@ -196,8 +197,10 @@ def employee_new(request):
 @require_http_methods(["GET", "POST"])
 def employee_edit(request, pk):
     """Fiche, couleur de planning et photo d'un employé, en un enregistrement (Direction, FR-005,
-    FR-006, D-427). La photo est contrôlée et réduite avant toute écriture, l'ancienne effacée."""
-    user = _staff_user(pk)
+    FR-006, D-427). La photo est contrôlée et réduite avant toute écriture, l'ancienne effacée.
+    Verrouillée pour un envoi, la fiche lue ensuite : une correction n'efface plus celle d'une
+    autre Direction (recette R49-4, D-661)."""
+    user = locked(request, User.objects.staff(), pk=pk)
     employee, color = employee_of(user), _color_of(user)
     form = EmployeeForm(
         request.POST if request.method == "POST" else None,
@@ -502,7 +505,9 @@ def _entitlement_values(row: LeaveEntitlement | None) -> dict:
 def _entitlement_form(user, year: int, data=None) -> EntitlementForm:
     row = LeaveEntitlement.objects.filter(employee=user, year=year).first()
     initial = {"year": year, "carryover": 0, **_entitlement_values(row)}
-    return EntitlementForm(data, initial=initial)
+    form = EntitlementForm(data, initial=initial)
+    form.latest_url = f"{reverse('staff:employee_leave', args=[user.pk])}?annee={year}"
+    return form
 
 
 def _employee_leave_page(request, user, year: int, *, form=None, status=200):
@@ -544,10 +549,11 @@ def employee_leave(request, pk):
 @require_POST
 def entitlement(request, pk):
     """Droit annuel et report d'une année (FR-017), au journal."""
-    user = _staff_user(pk, employee=False)
-    form = EntitlementForm(request.POST)
+    user = locked(request, User.objects.staff(), pk=pk)
+    # Comparé au droit enregistré : celui d'une autre Direction n'est pas effacé (R46-13).
+    year = year_from(request.POST.get("year"))
+    form = _entitlement_form(user, year, request.POST)
     if not form.is_valid():
-        year = year_from(request.POST.get("year"))
         return _employee_leave_page(request, user, year, form=form)
     data = form.cleaned_data
     if leave.save_entitlement(
@@ -729,6 +735,9 @@ def entitlements(request):
     year = year_from(request.POST.get("year") if posted else request.GET.get("annee"))
     people = list(_active_staff())
     ids = [person.pk for person in people]
+    if posted:
+        # Un second envoi au même instant attend le premier, puis s'y compare (R46-13, D-661).
+        list(User.objects.filter(pk__in=ids).order_by("pk").select_for_update())
     rights = {
         row.employee_id: row
         for row in LeaveEntitlement.objects.filter(year=year, employee_id__in=ids)
@@ -741,6 +750,7 @@ def entitlements(request):
             prefix=f"e{person.pk}",
             initial=_entitlement_values(rights.get(person.pk)),
         )
+        form.latest_url = f"{reverse('staff:entitlements')}?annee={year}"
         lines.append(EntitlementLine(person, form, previous[person.pk]))
     invalid = [line for line in lines if posted and not line.form.is_valid()]
     if posted and not invalid:
@@ -1001,8 +1011,9 @@ def closure_remove(request, closure_id):
 @direction_only
 @require_http_methods(["GET", "POST"])
 def schedule(request, pk):
-    """Jours de travail d'une personne à partir d'une date ; l'historique reste, au journal."""
-    user = _employee_user(request, pk)
+    """Jours de travail d'une personne à partir d'une date ; l'historique reste, au journal.
+    Verrouillé pour un envoi : une correction n'efface plus celle d'une autre Direction (R46-13)."""
+    user = locked(request, User.objects.staff(), pk=pk)
     today = _today()
     form = WorkScheduleForm(
         request.POST or None,

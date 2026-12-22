@@ -8571,8 +8571,10 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .ts-items { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; }
   .ts-items > li:has(> .ts-item-number) { display: grid; }
   .ts-items > li:not(:has(> .ts-item-number)) { flex-basis: 100%; }
-  .ts-items > li > .ts-item-number { grid-area: 1 / 1; min-height: 44px; }
-  .ts-item-number ~ .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
+  /* Recette R43-1 : seul un numéro lien partage sa case de 44 px avec l'heure ; le numéro d'un
+     chantier (heures en plus, sans lien) a sa ligne, le texte la suivante, jamais l'un sur l'autre. */
+  .ts-items > li > a.ts-item-number { grid-area: 1 / 1; min-height: 44px; }
+  a.ts-item-number ~ .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
   .ts-items > li:has(> .ts-item-work) { grid-template: auto 1fr / auto minmax(0, 1fr); column-gap: 0.5rem; }
   .ts-items > li > .ts-item-work { grid-area: 1 / 2 / span 2; }
   .ts-items > li > .ts-item-work + .dot { display: none; }

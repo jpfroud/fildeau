@@ -44,6 +44,8 @@ TIMER = "timer"
 ALREADY = "already"
 NOT_VALIDATED = "not_validated"
 NOT_DUE = "not_due"
+# Recette R41-3 (D-651) : les heures ont changé depuis que la page les montrait.
+CHANGED = "changed"
 
 
 @dataclass(frozen=True)
@@ -166,14 +168,26 @@ def person_refusals(people, monday: date) -> dict[int, Refusal]:
 # Validation et réouverture -------------------------------------------------------------------
 
 
+def _changed(shown: int, total: int) -> Refusal:
+    return Refusal(
+        CHANGED,
+        f"Les heures ont changé depuis l'affichage : {rules.hours_text(shown)}, maintenant "
+        f"{rules.hours_text(total)}. Relisez-les.",
+    )
+
+
 def _summary(person, monday: date, week: list[rules.DayCount]) -> str:
     return rules.week_summary(person.display_name, monday, week)
 
 
 @transaction.atomic
-def validate(person_ids, monday: date, *, actor, now: datetime | None = None) -> list[Outcome]:
+def validate(
+    person_ids, monday: date, *, actor, now: datetime | None = None, seen=None
+) -> list[Outcome]:
     """Valide la semaine du ``monday`` de chaque personne pas encore validée : relevé figé et
-    journal. Un résultat par personne, dans l'ordre des noms."""
+    journal. Un résultat par personne, dans l'ordre des noms. ``seen`` : le total affiché de
+    chaque personne (minutes) quand la page s'est ouverte ; s'il a changé depuis, sa semaine
+    n'est pas validée et le refus dit l'ancien et le nouveau total (recette R41-3, D-651)."""
     check_direction(actor)
     now = timezone.localtime(now or timezone.now())
     accounts = guard.lock_accounts(person_ids)
@@ -204,6 +218,10 @@ def validate(person_ids, monday: date, *, actor, now: datetime | None = None) ->
             outcomes.append(Outcome(person, False, refusals[person.pk]))
             continue
         week = sheet.week(person.pk, monday)
+        total = rules.totals(week).total
+        if seen and person.pk in seen and seen[person.pk] != total:
+            outcomes.append(Outcome(person, False, _changed(seen[person.pk], total)))
+            continue
         WeekValidation.objects.create(
             worker=person,
             monday=monday,

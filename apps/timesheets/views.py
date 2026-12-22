@@ -233,7 +233,8 @@ def validate_all(request):
         messages.error(request, "Semaine introuvable : rien n'est validé.")
         return redirect("timesheets:week")
     people = [person.pk for person in weeks.tracked_people()]
-    outcomes = weeks.validate(people, monday, actor=request.user)
+    seen = _shown(request.POST, {pk: f"total-{pk}" for pk in people})
+    outcomes = weeks.validate(people, monday, actor=request.user, seen=seen)
     # Avant l'entrée ou après le départ, la semaine n'était pas proposée : rien à en dire (D-611).
     _report(
         request,
@@ -275,8 +276,21 @@ def validate(request, pk):
     if monday is None:
         messages.error(request, "Semaine introuvable : rien n'est validé.")
         return redirect("timesheets:person", person.pk)
-    _report(request, weeks.validate([person.pk], monday, actor=request.user))
+    seen = _shown(request.POST, {person.pk: "total"})
+    _report(request, weeks.validate([person.pk], monday, actor=request.user, seen=seen))
     return redirect(_week_url("timesheets:person", monday, person.pk))
+
+
+def _shown(post, names: dict[int, str]) -> dict[int, int]:
+    """Total affiché de chaque personne (minutes) quand la page s'est ouverte (R41-3, D-651) ;
+    une page ouverte avant la mise à jour n'en envoie pas : sa validation passe comme avant."""
+    found = {}
+    for pk, name in names.items():
+        value = post.get(name, "")
+        # « ² » passe isdigit() mais pas int() : chiffres décimaux seulement, six au plus.
+        if value.isdecimal() and len(value) <= 6:
+            found[pk] = int(value)
+    return found
 
 
 @access_policy("direction")

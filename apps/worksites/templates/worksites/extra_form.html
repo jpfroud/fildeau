@@ -7,7 +7,7 @@
   </div>
   {# Travail écrit ou dicté (micro du clavier), étape et photos facultatives, comme une observation (spec 020, FR-001) ; aucune notification (D-330). Jamais d'état ni de montant ici : le bureau le classe à part. #}
   <form method="post" class="stack ws-form" enctype="multipart/form-data" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
-    {% csrf_token %}
+    {% csrf_token %}{{ form.token }}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>Le travail n'est pas enregistré : corrigez les éléments signalés.</p></div>{% endif %}
     <div class="field{% if form.step.errors %} has-error{% endif %}">{{ form.step.as_field_group }}</div>
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
@@ -18,6 +18,6 @@
     </div>
     <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-send">Enregistrer le travail</button></div>
+    <div class="actions"><button type="submit" class="cta i-send">Enregistrer le travail</button> <a class="button secondary" href="{% url 'worksites:detail' number %}" hx-boost="false">Annuler</a></div>
   </form>
 {% endblock %}

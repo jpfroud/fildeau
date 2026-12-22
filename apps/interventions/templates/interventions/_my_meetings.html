@@ -1,4 +1,4 @@
-{# « Mes rendez-vous » de l'accueil du bureau et de la Direction (spécification 025, FR-010, R12) : à qui figure sur un rendez-vous d'aujourd'hui ou des 14 jours suivants, cinq au plus ; chacun mène à sa fiche. Jamais pour qui intervient aussi sur le terrain : son accueil du terrain les montre déjà. #}
+{% load texts %}{# « Mes rendez-vous » de l'accueil du bureau et de la Direction (spécification 025, FR-010, R12) : à qui figure sur un rendez-vous d'aujourd'hui ou des 14 jours suivants, cinq au plus ; chacun mène à sa fiche. Jamais pour qui intervient aussi sur le terrain : son accueil du terrain les montre déjà. #}
 {% if side %}
 {# Au tableau de bord, sous « Échéances chantiers » (retouche 3 de look-c) : des rangées serrées comme les urgentes, la sorte et le titre sur une ligne (entiers dans l'infobulle et pour les lecteurs d'écran), puis le jour et l'heure. #}
 <section class="card my-meetings" aria-labelledby="{{ heading_id }}">
@@ -7,7 +7,7 @@
   </div>
   <ul class="dash-rows my-meeting-rows">
     {% for card in my_meetings %}
-      <li><a class="dash-row dash-row--meeting i-meeting" href="{% url 'planning:meeting' card.meeting.pk %}" title="{{ card.meeting.get_kind_display }} – {{ card.meeting.title }} · {{ card.days|capfirst }} · {{ card.when }}"><span class="dash-row-text"><span class="dash-row-title">{{ card.meeting.get_kind_display }} – {{ card.meeting.title }}</span> <span class="dash-row-sub">{{ card.days|capfirst }} · {{ card.when }}</span></span></a></li>
+      <li><a class="dash-row dash-row--meeting i-meeting" href="{% url 'planning:meeting' card.meeting.pk %}" title="{{ card.meeting.get_kind_display }} – {{ card.meeting.title }} · {{ card.days|capfirst }} · {{ card.when }}"><span class="dash-row-text"><span class="dash-row-title">{{ card.meeting.get_kind_display }} – {{ card.meeting.title }}</span> <span class="dash-row-sub">{{ card.days|capfirst }}{% dot %}{{ card.when }}</span></span></a></li>
     {% endfor %}
   </ul>
 </section>
@@ -16,7 +16,7 @@
   <h2 id="{{ heading_id }}" class="card-title i-meeting">Mes rendez-vous</h2>
   <ul class="my-meetings-list">
     {% for card in my_meetings %}
-      <li><a class="my-meeting" href="{% url 'planning:meeting' card.meeting.pk %}"><span class="my-meeting-when">{{ card.days|capfirst }} · {{ card.when }}</span> <span class="my-meeting-what">{{ card.meeting.get_kind_display }} – {{ card.meeting.title }}</span></a></li>
+      <li><a class="my-meeting" href="{% url 'planning:meeting' card.meeting.pk %}"><span class="my-meeting-when">{{ card.days|capfirst }}{% dot %}{{ card.when }}</span> <span class="my-meeting-what">{{ card.meeting.get_kind_display }} – {{ card.meeting.title }}</span></a></li>
     {% endfor %}
   </ul>
 </section>

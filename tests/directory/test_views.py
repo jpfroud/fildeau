@@ -123,6 +123,18 @@ def test_location_correction(office):
     assert (logement.floor, logement.designation) == ("3", "31")
 
 
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [("logement", "N° ou nom du logement"), ("partie_commune", "Emplacement")],
+)
+def test_location_page_says_the_short_label_of_its_kind(office, kind, label):
+    """Le libellé court de la nature du lieu, comme dans « Nouvelle intervention » (D-468)."""
+    place = factories.location(kind=kind, designation="Buanderie")
+    page = office.get(reverse("directory:location_update", args=[place.pk])).content.decode()
+    assert f'<label for="id_designation">{label}</label>' in page
+    assert "N° ou désignation du logement" not in page
+
+
 def test_person_details_correction_is_journaled_without_values(office, bureau):
     person = factories.person(phone="000 000 00 00")
     response = office.post(
@@ -148,7 +160,7 @@ def test_person_details_can_be_erased(office):
 def test_requester_correction_journal_hides_contact_details(office):
     requester = factories.requester(phone="000 000 00 00")
     response = office.post(
-        reverse("directory:requester", args=[requester.pk]),
+        reverse("directory:requester_update", args=[requester.pk]),
         {
             "kind": "regie",
             "name": "Régie Fictive et Associés SA",
@@ -236,7 +248,7 @@ def test_common_part_keeps_its_place(office):
 def test_unchanged_record_writes_no_journal(office):
     requester = factories.requester(phone="000 000 00 00")
     response = office.post(
-        reverse("directory:requester", args=[requester.pk]),
+        reverse("directory:requester_update", args=[requester.pk]),
         {
             "kind": requester.kind,
             "name": requester.name,
@@ -254,10 +266,32 @@ def test_unchanged_record_writes_no_journal(office):
 def test_refused_correction_shows_the_saved_name(office):
     requester = factories.requester(name="Régie Enregistrée")
     response = office.post(
-        reverse("directory:requester", args=[requester.pk]),
+        reverse("directory:requester_update", args=[requester.pk]),
         {"kind": requester.kind, "name": "Nom Pas Enregistré", "email": "pas-une-adresse"},
     )
     page = response.content.decode()
     assert response.status_code == 200
-    assert '<h1 class="i-clipboard">Régie Enregistrée</h1>' in page
+    assert "Retour à la fiche Régie Enregistrée" in page  # la fiche garde l'enregistré
     assert 'value="Nom Pas Enregistré"' in page  # la saisie reste à corriger
+
+
+def test_the_search_lists_only_the_groups_it_found(office):
+    """Lot L5 (C-G18) : seuls les groupes trouvés, avec leur nombre ; les autres sur une ligne ;
+    « Clients et régies » (décision 23) ; « Modifier », jamais « Corriger » (C-G19)."""
+    agency = factories.requester("Régie Fictive des Pins", kind="regie")
+    building = factories.building(street="Avenue des Pins", number="12", managing_agency=agency)
+    page = office.get(reverse("directory:index"), {"q": "pins"}).content.decode()
+    assert "<h2>Clients et régies (1)</h2>" in page and "<h2>Immeubles (1)</h2>" in page
+    assert "<h2>Personnes" not in page and "<h2>Entreprises" not in page
+    assert (
+        '<p class="hint dir-empty">Rien trouvé parmi : personnes, entreprises sous-traitantes.</p>'
+        in page
+    )
+    main = page.split("</form>")[1]
+    assert "Aucun" not in main and "Demandeurs" not in main
+    nothing = office.get(reverse("directory:index"), {"q": "zzz"}).content.decode()
+    assert "Aucun résultat pour « zzz »" in nothing and "<h2>" not in nothing.split("</form>")[1]
+    short = office.get(reverse("directory:index"), {"q": "z"}).content.decode()
+    assert "Tapez au moins deux lettres." in short
+    sheet = office.get(reverse("directory:building", args=[building.pk])).content.decode()
+    assert "Modifier l'adresse ou la régie" in sheet and "Corriger" not in sheet

@@ -5,8 +5,13 @@ Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Le passa
 demandes urgentes, dont une planifiée aujourd'hui, un chantier commencé avec une étape à finir et
 un plan rangé sur ce chantier ; puis il remplit chaque bloc jusqu'à son nombre de lignes le plus
 grand en copiant ses lignes dans la page (comme tests/e2e/test_exports.py). La page ne défile
-pas ; la colonne de droite garde la hauteur du planning et montre ses lignes en entier ; le titre
-des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
+pas et le planning montre six employés en entier ; avec plus d'employés, sa carte grandit et rien
+n'est coupé (D-454). La colonne de droite garde la hauteur du planning et montre ses lignes en
+entier ; le titre des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
+Imprimée, la page est en noir sur blanc, logo compris (D-459).
+
+Barres du planning : la place comptée pour un libellé est celle qu'il prend vraiment (D-452) ; une
+étape de chantier en retard reste verte, bordée de rouge (D-453, B-G2).
 """
 
 import re
@@ -17,7 +22,8 @@ from datetime import timedelta
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import new_request
+from apps.interventions import planning as planning_module
+from tests.e2e.shell import REAL_LETTERS, new_request
 from tests.e2e.test_planning import (
     BASE_URL,
     NUMBER,
@@ -60,17 +66,29 @@ FILL = """(list, count) => {
   }
   return shown().length;
 }"""
+# Le planning de même : ``count`` lignes copiées ou retirées, un rendez-vous chacune.
+PLANNING_ROWS = 6
+FILL_PLANNING = """(body, count) => {
+  while (body.rows.length > count) body.lastElementChild.remove();
+  while (body.rows.length < count) body.append(body.rows[0].cloneNode(true));
+  for (const row of body.rows) {
+    for (const bar of [...row.querySelectorAll('.bar')].slice(1)) bar.remove();
+  }
+}"""
 MEASURE = """() => {
   const box = (selector) => document.querySelector(selector).getBoundingClientRect();
   const title = document.querySelector('#urgentes');
   const count = document.createRange();
   count.selectNodeContents(title.lastChild);
   const deadlines = document.querySelector('.home-desk ul.ws-deadline-rows');
+  const frame = document.querySelector('.dash-planning .table-wrap');
   return {
     page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
     planning: [box('.dash-planning').top, box('.dash-planning').bottom],
+    rows: box('.dash-planning tbody').bottom,
+    hidden: frame.scrollHeight - frame.clientHeight,
     side: [box('.dash-side').top, box('.dash-side').bottom],
-    deadlines: [deadlines.scrollHeight, deadlines.clientHeight],
+    deadlines: deadlines.lastElementChild.getBoundingClientRect().bottom,
     title: title.getBoundingClientRect().height,
     count: count.getBoundingClientRect().right,
     chevron: document.querySelector('.dash-urgent .dash-see-all').offsetParent
@@ -82,6 +100,96 @@ MEASURE = """() => {
       const r = link.getBoundingClientRect();
       return [r.width, r.height];
     }),
+  };
+}"""
+# Urgente envoyée, sans réponse : le rendez-vous le plus long à côté de la pastille la plus longue.
+LONGEST_URGENT = """(list) => {
+  for (const row of list.querySelectorAll('.dash-row--urgent')) {
+    row.querySelector('.dash-row-sub').textContent = 'Mercredi 30.12 – après-midi';
+    const badge = row.querySelector('.badge');
+    badge.className = 'badge urg-badge urg-badge--late';
+    badge.textContent = 'Sans réponse';
+  }
+}"""
+# Sur papier : les éléments visibles dont le texte n'est pas noir, ou garde son ombre.
+NOT_BLACK = """() => [...document.querySelectorAll('main *')].filter((el) => {
+  const style = getComputedStyle(el);
+  return el.checkVisibility() && (style.color !== 'rgb(0, 0, 0)' || style.textShadow !== 'none');
+}).map((el) => el.outerHTML.slice(0, 80))"""
+# Filtre du logo d'une entreprise, qu'elle en ait déposé un ou non.
+LOGO_FILTER = """() => {
+  const logo = document.createElement('img');
+  logo.className = 'brand-logo';
+  document.querySelector('.site-header .brand').append(logo);
+  const filter = getComputedStyle(logo).filter;
+  logo.remove();
+  return filter;
+}"""
+# Libellés fictifs posés dans une vraie barre du planning : leur largeur, celle de l'habillage de la
+# barre (marges, bord, icône et espace) et celle des jours.
+LABELS = [
+    "Dépannage – Rue du Test 14",
+    "Dépannage – Rue de l'Exemple 40",
+    "Entretien – Avenue des Mimosas 14",
+    "Dépannage – Rue des Marronniers 142",
+    "Entretien – Chemin des Hirondelles 14",
+    "Dépannage – Boulevard du Vieux-Pont 118",
+]
+BAR_SIZES = """(labels) => {
+  const bar = document.querySelector('td.lane .bar:not(.ws-bar, .bar--before, .bar--after)');
+  bar.style.gridColumn = '1 / -1';  // large : l'icône et le libellé entier se voient
+  const link = bar.querySelector('a.bar-link');
+  const place = bar.querySelector('.bar-place');
+  const px = (style, ...names) => names.reduce((sum, name) => sum + parseFloat(style[name]), 0);
+  return {
+    lane: bar.closest('td.lane').getBoundingClientRect().width,
+    chrome: px(getComputedStyle(bar), 'marginLeft', 'marginRight', 'borderLeftWidth',
+        'borderRightWidth')
+      + px(getComputedStyle(link), 'paddingLeft', 'paddingRight', 'columnGap')
+      + px(getComputedStyle(link, '::before'), 'width'),
+    labels: labels.map((label) => {
+      const text = document.createElement('span');
+      text.textContent = label;
+      text.style.position = 'absolute';
+      text.style.whiteSpace = 'nowrap';
+      place.append(text);
+      const width = text.getBoundingClientRect().width;
+      text.remove();
+      return width;
+    }),
+  };
+}"""
+# Plus de deux urgentes, un nombre de deux chiffres : le titre le plus long, avec son chevron.
+MANY_URGENT = """() => {
+  const head = document.querySelector('.dash-urgent .card-head');
+  if (!head.querySelector('.dash-see-all'))
+    head.insertAdjacentHTML('beforeend', '<a class="see-all dash-see-all" href="/"></a>');
+  const count = head.querySelector('h2').lastChild;
+  count.data = count.data.replace(/[0-9]+/, '12');
+}"""
+# Titres de cartes coupés ; écart de hauteur entre les vues du planning et « Aujourd'hui ».
+CARD_TITLES = """() => {
+  const middle = (selector) => {
+    const box = document.querySelector('.dash-planning ' + selector).getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  return {
+    cut: [...document.querySelectorAll('.dash-title-words')]
+      .filter((words) => words.scrollWidth > words.clientWidth + 1)
+      .map((words) => words.textContent),
+    apart: Math.abs(middle('.segmented') - middle('.today-link')),
+  };
+}"""
+# Couleurs d'une barre selon son genre : le verre (« core ») et le trait (« rim »).
+BAR_COLOURS = """() => {
+  const bar = document.querySelector('td.lane .bar');
+  const look = (...kinds) => {
+    bar.className = ['bar', ...kinds].join(' ');
+    const style = getComputedStyle(bar);
+    return [style.getPropertyValue('--bar-core'), style.getPropertyValue('--bar-rim')];
+  };
+  return {
+    site: look('ws-bar'), late: look('ws-bar', 'ws-bar--late'), urgent: look('bar--urgent'),
   };
 }"""
 
@@ -100,7 +208,7 @@ def _urgent_request(page: Page, token: str) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 12")
     page.get_by_label(_label("Description de la demande")).fill(f"Fuite {token} au plafond.")
     page.get_by_label("Urgente").check()
     page.get_by_role("button", name="Enregistrer l'intervention").click()
@@ -131,14 +239,17 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     _accessible(page)
     for selector, count in full.items():
         assert desk.locator(selector).evaluate(FILL, count) == count, selector
+    planning = desk.locator(".dash-planning table.planning tbody")
+    planning.evaluate(FILL_PLANNING, PLANNING_ROWS)
     sizes = page.evaluate(MEASURE)
     # Rien ne défile sur 1280 × 720 (D-138), ni sur un écran haut avec ses deux lignes de plus par
-    # bloc ; le planning défile dans sa carte s'il le faut.
+    # bloc, et les six employés se voient en entier (D-454).
     assert sizes["page"][0] <= size["width"], sizes
     assert sizes["page"][1] <= size["height"], sizes
+    assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
     # La colonne de droite a la hauteur du planning et montre ses échéances en entier.
     assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
-    assert sizes["deadlines"][0] <= sizes["deadlines"][1] + 1, sizes
+    assert sizes["deadlines"] <= sizes["side"][1], sizes
     # Le titre des urgentes tient sur une ligne, son nombre entier avant le chevron (D-207) ;
     # sur un écran haut, le chevron se cache quand toutes les urgentes sont montrées.
     assert sizes["title"] <= 28, sizes
@@ -148,6 +259,28 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     assert sizes["targets"], sizes
     for width, height in sizes["targets"]:
         assert width >= 24 and height >= 24, sizes
+    # Le rendez-vous et l'état les plus longs prennent deux lignes : la colonne et la carte du
+    # planning grandissent d'autant, aucune échéance n'est coupée (I-18, D-454).
+    desk.locator(".dash-urgent ul.dash-rows").evaluate(LONGEST_URGENT)
+    longer = page.evaluate(MEASURE)
+    assert longer["side"][1] > sizes["side"][1], longer
+    assert longer["deadlines"] <= longer["side"][1], longer
+    assert longer["side"] == pytest.approx(longer["planning"], abs=1), longer
+    # Plus d'employés : la carte grandit et la page défile, aucune ligne coupée ni cachée (D-454).
+    planning.evaluate(FILL_PLANNING, 2 * PLANNING_ROWS)
+    sizes = page.evaluate(MEASURE)
+    assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
+    assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
+
+    # Imprimé, le planning se lit : texte noir, sans menu ni rien à toucher (D-459).
+    page.emulate_media(media="print")
+    assert page.evaluate(NOT_BLACK) == []
+    for screen_only in (".site-nav", ".home-desk .segmented", ".home-desk .today-link"):
+        expect(page.locator(screen_only)).to_be_hidden()
+    # Le logo, lettres claires pour un fond noir, s'inverse : il ne sort plus blanc sur blanc.
+    assert page.evaluate(LOGO_FILTER).startswith("invert(1)")
+    page.emulate_media(media="screen")
+    assert page.evaluate(LOGO_FILTER) == "none"
 
     # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher sur une
     # rangée de 44 px, comme les autres commandes tactiles (FR-025), que tout le libellé coche.
@@ -157,10 +290,66 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     expect(labels).to_have_count(2)
     for height in labels.evaluate_all("(all) => all.map((l) => l.getBoundingClientRect().height)"):
         assert height >= 44, height
-    team = page.get_by_label("Visible par l'équipe")
+    team = page.get_by_label("Montré à l'équipe")
     before = team.is_checked()
-    labels.filter(has_text="Visible par l'équipe").click()
+    labels.filter(has_text="Montré à l'équipe").click()
     assert team.is_checked() != before
     _accessible(page)
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page), _sideways(page)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+@pytest.mark.parametrize(
+    ("path", "lane"),
+    [
+        ("/", planning_module.DASHBOARD_LANE_PX),
+        ("/planning/", planning_module.WEEK_LANE_PX),
+    ],
+)
+def test_the_planning_counts_the_true_width_of_a_label(page: Page, path: str, lane: int):
+    """D-452 : la place d'un libellé et la largeur des jours, comptées par le serveur, sont celles
+    de l'écran de 1280 px avec la police de l'application. Comptée trop petite, le numéro de la rue
+    se perd derrière « … » ; trop grande, la barre s'allonge pour rien."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}{path}")
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    sizes = page.evaluate(BAR_SIZES, LABELS)
+    assert 0.97 * sizes["lane"] <= lane <= sizes["lane"], sizes
+    for label, width in zip(LABELS, sizes["labels"], strict=True):
+        counted = planning_module.BAR_CHROME_PX + planning_module.BAR_CHAR_PX * len(label)
+        assert counted >= sizes["chrome"] + width, (label, counted, sizes)
+    widest = max(width / len(label) for label, width in zip(LABELS, sizes["labels"], strict=True))
+    assert 1.15 * widest >= planning_module.BAR_CHAR_PX, (widest, sizes)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+def test_card_titles_are_whole_on_a_landscape_tablet(page: Page):
+    """D-452 : de 1024 à 1280 px, aucun titre de carte ne finit par « … », même au-delà de deux
+    urgentes ; les vues du planning et « Aujourd'hui » passent à la ligne ensemble."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/")
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    for many in (False, True):
+        if many:
+            page.evaluate(MANY_URGENT)
+        for width in (1024, 1080, 1133, 1180, 1263, 1264, 1280):
+            page.set_viewport_size({"width": width, "height": 810})
+            titles = page.evaluate(CARD_TITLES)
+            assert titles["cut"] == [] and titles["apart"] <= 1, (width, many, titles)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+def test_a_late_step_stays_green_and_only_an_emergency_is_solid_red(page: Page):
+    """B-G2 (D-453) : une étape de chantier en retard n'est pas une urgence. Sa barre garde le vert
+    du chantier et prend le trait rouge ; le verre rouge est réservé aux urgences."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/planning/")
+    colours = page.evaluate(BAR_COLOURS)
+    (glass, _), (late_glass, late_rim), (urgent_glass, _) = (
+        colours[kind] for kind in ("site", "late", "urgent")
+    )
+    assert late_glass == glass and glass != urgent_glass, colours
+    assert late_rim != colours["site"][1] and "#ff3a46" in late_rim, colours

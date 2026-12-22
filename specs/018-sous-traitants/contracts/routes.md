@@ -10,7 +10,7 @@
 | `subcontractors:detail` | `/chantiers/sous-traitants/<pk>/` | GET, HEAD | `office` | fiche ; 404 si le compte n'est pas un sous-traitant (et, à l'inverse, `staff:detail` et la fiche d'un compte de la Direction répondent 404 pour un sous-traitant, revue technique R6) |
 | `subcontractors:edit` | `/chantiers/sous-traitants/<pk>/modifier/` | GET, HEAD, POST | `office` | noms, coordonnées, entreprise, fin d'accès (une nouvelle date rétablit l'accès) |
 | `subcontractors:end_access` | `/chantiers/sous-traitants/<pk>/fin-acces/` | POST | `office` | « Mettre fin à l'accès » |
-| `subcontractors:password` | `/chantiers/sous-traitants/<pk>/mot-de-passe/` | GET, HEAD, POST | `office` | nouveau mot de passe provisoire ; sessions fermées |
+| `subcontractors:password` | `/chantiers/sous-traitants/<pk>/mot-de-passe/` | GET, HEAD, POST | `office` | nouveau mot de passe provisoire ; sessions fermées, appareils retirés des notifications (D-541) |
 | `subcontractors:two_factor_reset` | `/chantiers/sous-traitants/<pk>/double-authentification/` | POST | `office` | réinitialisation (`two_factor.reset`) |
 | `directory:company` | `/repertoire/entreprises/<pk>/` | GET, HEAD | `office` | fiche d'une entreprise et ses sous-traitants |
 | `directory:company_update` | `/repertoire/entreprises/<pk>/modifier/` | GET, HEAD, POST | `office` | modification |
@@ -36,10 +36,11 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 | `subcontractors:home`, `site_logo` | aucun objet |
 | `worksites:list` | aucun objet (liste limitée à ses chantiers) |
 | `worksites:detail`, `photo_add`, `observation_add` | chantier `number` parmi les siens |
-| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait) |
-| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur) |
+| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait ; chantier terminé ou facturé : message, rien n'est retiré, D-561) |
+| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur ; chantier terminé ou facturé : message, rien n'est retiré, D-561) |
 | `worksites:document_file` | document `document_id` du chantier `number`, parmi les siens, non retiré, montré à l'équipe et sans prix |
 | `worksites:step_announce` | étape `step_id` du chantier `number`, non retirée, dont il est dans l'équipe |
+| `worksites:document_send` | chantier `number` parmi les siens, avec une étape non retirée dont il est dans l'équipe (403 sinon) ; chantier terminé : message, rien n'est ajouté (lot L5, rang 17, D-488) |
 | `chat:groups` | aucun objet (ses groupes) |
 | `chat:conversation`, `poll`, `older`, `send`, `away`, `mute`, `retract`, `members` | groupe `pk` dont il est membre (`members` en lecture seule : la vue refuse ses POST) ; messages et lignes d'information depuis son arrivée dans le groupe (revue technique R5) ; `retract` : son propre message `message_id` de ce groupe (la vue vérifie l'auteur) |
 | `chat:file`, `chat:thumb` | fichier `pk` d'un message envoyé depuis son arrivée dans un groupe dont il est membre (R5) |
@@ -49,7 +50,7 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 
 Refusées en particulier (403) : `search`, toutes les routes `interventions`, `attachments`, planning, facturation, `documents`, `directory`, `staff`, `exports`, `intake`, `maintenance`, réglages et pages « bientôt » ; `chat:all`, `create`, `join`, `archive`, `reactivate` ; `worksites:create`, `edit`, `cancel`, `restore`, `invoice`, `step_add`, `step_edit`, `step_remove`, `step_done`, `step_reopen`, `document_add`, `document_edit`, `document_remove` ; les routes `accounts` de la Direction ; `notifications:dispatch`, `card`, `resend`, `withdraw`, `answer`, `take`, `settings` ; les routes du bureau de `subcontractors`.
 
-Ordre des contrôles pour un sous-traitant : session (fin d'accès : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue (règle de l'objet) → réponse 404 changée en 403.
+Ordre des contrôles pour un sous-traitant : session (fin d'accès, ou mot de passe provisoire de plus de 30 jours (D-556) : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue (règle de l'objet) → réponse 404 changée en 403.
 
 ## Formulaires
 

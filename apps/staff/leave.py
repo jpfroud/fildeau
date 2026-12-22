@@ -328,6 +328,19 @@ def upcoming(today: date, *, days: int = 60):
     )
 
 
+def of_year(year: int):
+    """Tous les congés acceptés d'une année (« Toute l'année », E-G8)."""
+    return (
+        LeaveRequest.objects.filter(
+            status=LeaveStatus.ACCEPTED,
+            start_date__lte=date(year, 12, 31),
+            end_date__gte=date(year, 1, 1),
+        )
+        .select_related("employee")
+        .order_by("start_date", "employee__last_name", "employee__first_name", "pk")
+    )
+
+
 def pending():
     """Demandes à décider, les plus proches d'abord."""
     return (

@@ -2,21 +2,39 @@
 {% block title %}Répondre à {{ row.person }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Réponse de la Direction (US5, FR-029) : la demande passe à « Traitée » et la personne est notifiée ; la correction elle-même se fait dans ses heures (semaine rouverte si elle est validée). #}
+  {# Réponse de la Direction (US5, FR-029) : la demande passe à « Traitée » et la personne est notifiée. À côté de la réponse (décision 14, D-429) : la demande, la journée concernée et les gestes qui la corrigent (numéro d'une intervention, heures supplémentaires, semaine rouverte). #}
   <div class="page-head">
     <a class="back" href="{% url 'timesheets:requests' %}"><span class="visually-hidden">Retour aux demandes</span></a>
     <h1 class="page-title i-send">Répondre à {{ row.person }}</h1>
   </div>
-  <section class="card ts-requests">
-    <ul class="ts-request-list">{% include "timesheets/_request.html" with show_person=False %}</ul>
-  </section>
-  <section class="card ts-answer-form">
+  <div class="form-with-aid">
+    <aside class="form-aid ts-aid ts-requests" aria-label="La demande">
+      <ul class="ts-request-list">{% include "timesheets/_request.html" with show_person=False %}</ul>
+      {% include "timesheets/_counted.html" with day=counted %}
+      <div class="ts-aid-actions">
+        {% if validated %}
+          <p class="hint">Cette semaine est validée : rouvrez-la pour corriger ses heures.</p>
+          <form method="post" action="{% url 'timesheets:reopen' person.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="semaine" value="{{ monday|date:'Y-m-d' }}">
+            <input type="hidden" name="demande" value="{{ row.pk }}">
+            <button type="submit" class="button secondary i-refresh">Rouvrir la semaine</button>
+          </form>
+        {% else %}
+          <a class="button secondary i-plus" href="{{ note_url }}">Noter des heures supplémentaires</a>
+          <p class="hint">Les heures d'une intervention se corrigent par son numéro, quand il y en a un.</p>
+        {% endif %}
+      </div>
+    </aside>
     <form method="post" action="{% url 'timesheets:request_answer' row.pk %}" class="request-form" novalidate>
       {% csrf_token %}
-      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est envoyé : corrigez les éléments signalés.</p></div>{% endif %}
+      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est envoyé&nbsp;: corrigez les éléments signalés.</p></div>{% endif %}
       <div class="field{% if form.answer.errors %} has-error{% endif %}">{{ form.answer.as_field_group }}</div>
-      <p class="hint">Corrigez d'abord ses heures si besoin (rouvrez la semaine si elle est validée). La demande passe à « Traitée » et {{ row.person }} recevra une notification.</p>
-      <div class="actions"><button type="submit" class="cta i-send">Envoyer la réponse</button></div>
+      <p class="hint">Corrigez d'abord ses heures si besoin. La demande passe à «&nbsp;Traitée&nbsp;» et {{ row.person }} recevra une notification.</p>
+      <div class="actions">
+        <button type="submit" class="cta i-send">Envoyer la réponse</button>
+        <a class="button secondary" href="{% url 'timesheets:requests' %}">Annuler</a>
+      </div>
     </form>
-  </section>
+  </div>
 {% endblock %}

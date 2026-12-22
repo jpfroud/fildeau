@@ -6,6 +6,8 @@ HTML. Or chaque page porte des valeurs tirées au sort à chaque affichage : le 
 (``…opeCHFFSE…``). ``assert_absent`` retire ces valeurs avant de chercher, et seulement elles :
 le texte visible et tous les autres attributs restent contrôlés, avec les mêmes mots et la même
 casse. Tout nouveau contrôle de ce genre passe par ici (tests/test_pages.py).
+
+``as_read`` rend la page comme on la lit, ses séparateurs dessinés remis en « · ».
 """
 
 import re
@@ -35,6 +37,11 @@ RANDOM_VALUES = (
     # Clé publique des notifications (VAPID), tirée au sort par les tests.
     re.compile(r'id="ntf-activate" data-key="([A-Za-z0-9_-]{16,})"'),
 )
+
+
+def as_read(page: str) -> str:
+    """La page comme on la lit : chaque séparateur dessiné (« {% dot %} », D-407) y est « · »."""
+    return page.replace('<span class="dot"> </span>', " · ")
 
 
 def random_values(page: str) -> set[str]:

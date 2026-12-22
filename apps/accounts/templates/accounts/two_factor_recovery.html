@@ -8,7 +8,10 @@
   <form method="post" class="stack card">
     {% csrf_token %}
     <input type="hidden" name="action" value="generate">
-    <p>Il vous reste <strong>{{ codes_left }}</strong> code{{ codes_left|pluralize }} de secours sur 10. Dix nouveaux codes remplacent tous les anciens, qui ne fonctionneront plus.</p>
-    <button type="submit" class="cta i-check">Faire 10 nouveaux codes</button>
+    <p class="emp-intro">{% if codes_left %}Il vous reste <strong>{{ codes_left }}</strong> code{{ codes_left|pluralize }} de secours sur 10.{% else %}Il ne vous reste aucun code de secours.{% endif %} Dix nouveaux codes remplacent tous les anciens, qui ne fonctionneront plus.</p>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Faire 10 nouveaux codes</button>
+      <a class="button secondary" href="{% url 'accounts:two_factor' %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

@@ -6,7 +6,8 @@
   <div class="page-head field-head">
     <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
     {# Nom d'un seul tenant pour les lecteurs d'écran (« Dépannage, intervention … ») : la nature visible leur est cachée, répétée dans le texte masqué. #}
-    <h1 class="i-wrench"><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
+    {# Sans icône, comme s1-08 : la carte du dessous porte déjà la clé (D-404). #}
+    <h1><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
   {% if not intervention.is_field_open %}
@@ -26,7 +27,7 @@
       </div>
       <div class="job-meta">
         <span class="{{ intervention|field_status_class }}">{{ intervention.field_label }}</span>
-        {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>{% endif %}
+        {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst|dotted }}</span></span>{% endif %}
       </div>
       {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
         <p class="job-note">Motif : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" with field=True %}</p>
@@ -35,7 +36,7 @@
       {% if timer and intervention.is_field_open %}<p class="job-note">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }}.</p>{% endif %}
       {# Seul, l'intervenant n'est pas nommé (la maquette ne montre personne) ; à plusieurs, ses collègues le sont. #}
       {% if others %}<p class="job-people i-users">Avec {{ others|join:", " }}</p>{% endif %}
-      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span><span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
+      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
     </section>
 
     <section class="info-card i-user" aria-labelledby="contact">
@@ -101,7 +102,7 @@
       {% if entries %}
         <ul class="plain-list">
           {% for entry in entries %}
-            <li>{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</li>
+            <li>{{ entry.worker.display_name }}{% dot %}{{ entry.label }}{% if entry.entered_by_id != entry.worker_id %}<span class="hint">{% dot %}saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</li>
           {% endfor %}
         </ul>
       {% else %}
@@ -112,7 +113,7 @@
     <section aria-labelledby="materiel">
       <h2 id="materiel">Matériel</h2>
       {% if material %}
-        <ul class="plain-list">{% for line in material %}<li>{{ line }}</li>{% endfor %}</ul>
+        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}</li>{% endfor %}</ul>
       {% else %}
         <p>Aucun matériel noté.</p>
       {% endif %}
@@ -135,7 +136,7 @@
         <h2 id="passages">Passages</h2>
         <ul class="plain-list">
           {% for visit in visits %}
-            <li>{{ visit.get_outcome_display }} · {% if visit.is_signed %}Signé par {{ visit.signer_name }} le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% else %}{{ visit.get_proof_display }}, le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% endif %}</li>
+            <li>{{ visit.get_outcome_display }}{% dot %}{% if visit.is_signed %}Signé par {{ visit.signer_name }} le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% else %}{{ visit.get_proof_display }}, le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% endif %}</li>
           {% endfor %}
         </ul>
       </section>

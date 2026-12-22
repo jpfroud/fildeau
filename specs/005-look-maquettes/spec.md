@@ -102,7 +102,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Texte du logo du client, mention « 24 / 24 » | Sans objet : c'est l'image téléversée dans « Réglages » | Zone du logo fixe (180,8 × 107 px à 1280 × 720, 180,8 × 70,4 px à 1024 × 576) : un logo large reste entier, dans ses proportions, et le menu ne bouge pas (logos fictifs de 2 : 1 à 11,6 : 1, vérifié le 18.12.2026) |
 | Titre de « Employés » plus grand sur sa maquette (30 px contre 26 px) | Gardé | Une seule taille pour toutes les pages (D-136) |
 | Point rouge de la cloche | Gardé sans point | Aucune notification n'existe encore (D-144) |
-| Police plus large que celle des maquettes | Gardé | D-085, D-142 |
+| Police plus large que celle des maquettes | Corrigé le 22.12.2026 (D-450 à D-452) : police servie par l'application, voir la partie H | D-085, D-142 jusque-là |
 
 **Tableau de bord**
 
@@ -113,7 +113,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Échéances, chantiers en cours, documents récents | Cadres marqués « Bientôt », sans ligne | Rien de factice (D-086, D-144) |
 | Barres longues « type – adresse », bleues | Corrigé (D-137) | Vert des chantiers avec F5 |
 | Mois et jour (aucune maquette) : repères pastel et cartes | Corrigé : même barre que la semaine. Au mois, la couleur de la personne passe dans le rond des initiales ; au jour, une rangée par rendez-vous (heure, barre, état, intervenants) | Même composant partout (D-137) |
-| Photos des personnes, point de présence | Initiales, pas de point | L'application n'a ni photo ni présence |
+| Photos des personnes, point de présence | Initiales ; point vert depuis le 22.12.2026 (D-453), quand la personne est en poste ou en intervention | La présence est connue depuis le lot F4 (D-181) |
 
 **Listes** (Demandes, À planifier, À reprogrammer, À facturer, Suivi, Répertoire)
 
@@ -234,7 +234,7 @@ Signalé à la convergence de F8 et repris par la session principale : avec les 
 
 | Écart | État | Pourquoi |
 |---|---|---|
-| La page défilait (886 px de haut pour 720) | Corrigé (D-207) : tout tient sur 720 px, chaque bloc rempli à son nombre de lignes le plus grand ; le planning défile dans sa carte | D-138 |
+| La page défilait (886 px de haut pour 720) | Corrigé (D-207) : tout tient sur 720 px, chaque bloc rempli à son nombre de lignes le plus grand ; le planning défile dans sa carte (depuis le 22.12.2026, il montre six employés en entier et grandit au-delà, D-454) | D-138 |
 | Quatre urgentes au plus, « Voir tout » sous la liste | Deux, comme la maquette, « Voir tout » en chevron dans l'en-tête (D-207) | — |
 | Cinq échéances en rangées de 36 px | Trois en rangées de 27 px, comme la maquette (D-207) | — |
 | Chantiers en cours en rangées de 64 px | Rangées de 46 px, photo de 64 px de large, comme la maquette (D-207) | — |
@@ -305,9 +305,95 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Listes de personnes, photo affichée d'un chantier, étiquette d'une photo, matériel (quantité avant le nom) | Corrigé (D-369) : cases en liste, vignettes, boutons côte à côte, le nom de la pièce d'abord | T-A3, T-A28, B-G17 |
 | Commandes à la taille de la souris sur une tablette couchée | Corrigé (D-395, décision 17) : 44 px pour chaque commande sur un écran tactile, quelle que soit sa largeur | TAB-G10 |
 | Pages « Corriger … », « Statut », « Planifier » : rien ne dit de quelle intervention il s'agit | Corrigé (D-396) : ligne de contexte sous le titre (travail, rue, état ; l'état au bureau seulement) | N-G16 |
-| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes ; le dessin des filtres suit | N-F9, E-F8 |
+| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes | N-F9, E-F8 |
+| Filtres d'état dessinés comme des onglets, sans leur nombre | Corrigé (D-399) : liens légers (ni cadre, ni halo), le choisi en cyan et souligné, chacun avec son nombre | Décision 16 |
+| Bouton « Filtrer » des formulaires de filtres | Corrigé (D-399) : un choix met la liste à jour seul, le formulaire reste tel quel ; Entrée dans un champ applique | Décision 16 |
+| Ce qui aide à décider sous le formulaire | Corrigé (D-368) : au-dessus au téléphone, à droite dès 1024 px (`form-with-aid`), d'abord au dépôt | Décision 14 |
+| « Annuler » absent d'un formulaire sur deux ; quatre textes pour « Enregistrer » ; formulaire du véhicule dans un cadre de toute la largeur | Corrigé (D-368) : « Annuler » à droite du bouton principal, « Enregistrer » pour une modification, un seul cadre de 46 rem | C-F9, V-G17 |
+| Message après un enregistrement avant l'en-tête, à côté de la barre du haut | Corrigé (D-365) : juste après l'en-tête, sur toute la largeur ; lien d'un message gardé, après tout l'en-tête d'une conversation, lu au téléphone sur l'accueil du bureau (revue du lot L2) | defauts.md F8, G12 |
+| Titre long coupé au milieu d'un mot court (« Pe-tit ») | Corrigé (D-365), puis plus aucun mot coupé dans un titre (partie H, D-408) | Balayage L2 |
+| Carré d'icône et pastille collés au bas de la carte d'en-tête (document, entreprise, sous-traitant) ; icône collée aux titres d'un chantier | Corrigé : même marge en bas qu'en haut ; icône centrée à 8 px du mot | C-F1, C-F2 |
+| Recherche du répertoire avec un bouton « Rechercher » | Corrigé : la barre de recherche commune des listes, envoyée par Entrée | C-F13 |
+| Heures du profil : carte plus large que son formulaire, date et durée l'une sous l'autre | Corrigé (D-368) : le formulaire est la carte, date et durée côte à côte | TAB-F5 |
+| Urgence : le numéro au bord de la page, loin des cartes | Corrigé (D-365) : l'en-tête a la largeur des cartes | TAB-F10 |
+| Deux titres de cartes côte à côte décalés de 10 px quand l'une a « Voir tout » (fiche d'un employé) | Corrigé (D-365) : le lien ne grandit plus l'en-tête de sa carte | TAB-F13 (DP037) |
+| Cases à cocher de deux tailles sur un même formulaire (24 et 21 px) | Corrigé (D-364) : 24 px partout | TAB-F13 (TP et TL025) |
+| Titre plus bas sans bouton de retour, icône du titre de deux tailles, titre des notifications et carte d'un chantier décalés | Déjà corrigé par le balayage L2 ; mesuré : titre au milieu à 28 px, contenu à 78 px, une seule icône de 1,6 fois le titre | E-G13, TAB-F13 (TL007, TL013) |
+| Onglets de deux tailles (Absences contre Paramètres) | Déjà corrigé (D-397) ; mesuré : 40 px, texte de 15 px | E-F8 |
 | « Notifications » : titre décalé, liste étroite, heure écrite autrement qu'à l'accueil | Corrigé (D-398) : en-tête commun, pleine largeur, « aujourd'hui – 14:23 » | N-F6 |
 | Champ court (heure, durée) seul sur sa ligne : toute la largeur de la carte | Corrigé (D-368) : 13 rem au plus, comme dans une rangée de champs | N-F7 |
+
+## Partie H : lumière et police (lot L8, 22.12.2026)
+
+Demande de la session principale : à côté de sa maquette, le tableau de bord avait la bonne mise en page, mais ni les noirs, ni les bords lumineux, ni les icônes, ni les lettres. Même méthode que les parties C et C2 : maquette mesurée, capture à la même échelle, planches côte à côte hors Git ; ici, couleurs et épaisseurs relevées au pixel, zone par zone. Mise en page inchangée ; décisions D-450 à D-459.
+
+**Partout**
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Police de l'appareil, plus large que celle des maquettes et différente d'un appareil à l'autre | Corrigé (D-450, D-451) : « Fildeau Sans », tirée d'Inter, servie par l'application ; largeur normale au téléphone et pour les grands titres, 82 % pour les textes du bureau | — |
+| Fonds trop clairs et trop bleus, bords unis | Corrigé (D-453, D-455, D-459) : presque noirs, éclairés par des bords qui s'allument et s'éteignent | — |
+| Un bouton bleu ordinaire pour ajouter, supprimer et accepter | Corrigé (D-459) : une lumière par sorte, d'après s1-14 et s1-16 | — |
+| Cadres des pages refaites par les lots L2 et L5 (faits d'un chantier, aide d'un formulaire, acompte, rentabilité, dates d'une étape, documents d'une fiche) encore unis | Corrigé (D-453) : le même cadre éclairé que les autres | — |
+| Sur papier (page imprimée et rapport PDF), logo blanc sur blanc | Corrigé (D-459) : ses clairs et ses sombres s'inversent, ses couleurs restent | — |
+
+**Bureau** (s1-13, s1-16, s1-14)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Tuiles, barres, rubrique ouverte et onglet du jour pleins de couleur | Corrigé (D-453) : sombres au centre, éclairés par leurs bords | — |
+| Icônes du menu et des tuiles un tiers plus petites | Corrigé (D-453) : dessins et tailles de s1-13 | — |
+| Disques pastel des intervenants, sans point vert | Corrigé (D-453) au tableau de bord et à la semaine : disque noir à anneau de leur couleur ; au tableau de bord, point vert quand c'est vrai | Aucune maquette du mois ni du jour : repères pastel gardés |
+| Sixième ligne du planning coupée à 1280 × 720 | Corrigé (D-454) : six employés en entier ; au-delà, la carte grandit | — |
+| Traînée derrière la ligne de contexte (« Planifier ») | Corrigé (D-458) : elle part après le texte, ou s'éteint | — |
+| Barres du planning qui abrègent la rue dès 13 rem, et place comptée pour une police plus large | Corrigé (D-452) : place mesurée avec « Fildeau Sans » ; la rue entière reste jusqu'à 9,75 rem (14 rem si elle a plus de 20 caractères) | À 1024 px, un nom de rue composé reste coupé dans une barre de moins de 165 px |
+| Titres des cartes de l'accueil coupés (« Interventions ur… », « Documents r… ») de 1024 à 1152 px, la largeur d'un iPad couché | Corrigé (D-452) : ils suivent la largeur, comme une maquette réduite ; au-delà de deux urgentes, le leur prend deux lignes sous 1264 px | — |
+| Étage coupé sous la rue dans les listes (« Logement App. 21, é… »), même à 1440 px | Corrigé (D-452) : la colonne « Lieu » compte cette ligne ; un lieu plus long en prend deux, sur tablette aussi | — |
+| Étape de chantier en retard en rouge plein, comme une urgence (B-G2) | Corrigé (D-453) : barre verte bordée de rouge, triangle d'alerte | Aucune maquette ne montre un chantier en retard au planning |
+| Titre « Employés » plus grand sur s1-16 (32 px contre 28 px) | Gardé | Une seule taille pour toutes les pages ; s1-13 prime (D-136) |
+| Menu plus gros que sur s1-16, qui poussait la traînée hors d'un écran de 576 px de haut (essai de bout en bout) | Corrigé (D-452) : 17 px sur un écran de 704 px de haut au plus, « Groupes de discussion » sur une ligne | — |
+| « Groupes de discussion » sur deux lignes dans le menu d'un écran plus haut, ou suivi de sa pastille | Gardé | Rubrique absente de s1-13 ; à la taille de ses textes, elle ne tient pas sur une ligne |
+
+**Téléphone et tablette** (s1-07 à s1-10)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Traînée fine, bouton principal terne, bords des cartes éteints, rubrique ouverte trop marquée | Corrigé (D-455) | — |
+| Goutte d'un logo large contre la loupe | Corrigé (D-455) : 12 px à 320, 390 et 440 px, le logo toujours au milieu | Relevé dans le vrai Safari d'iOS (I-12) |
+| Pastilles d'état, carré d'icône, bande des cartes, nature du travail en aplats | Corrigé (D-456, D-457) | — |
+| Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) ; le fil change de couleur au bord des cartes, au bureau aussi | — |
+| Onglets d'« Interventions » à faire défiler à 390 px (I-17) | Corrigé (D-455, D-406) : marges resserrées, les trois tiennent dès 320 px, nombres compris | — |
+| Recherche de « Chantiers » arrêtée 27 px avant le bord des cartes à 440 px (I-10) | Corrigé : elle va jusqu'au bord, comme les autres listes ; un essai le vérifie | Défaut déjà corrigé par le lot L2, ramené par une règle du lot L5 |
+| Rapport : cartes à 16 px l'une de l'autre, contre 10 sur la fiche ; adresse sur deux lignes, les deux issues aussi | Corrigé (D-455) : le même écart que la fiche, l'adresse sur une ligne à 14 px, les issues sur une rangée ; la signature et « Terminer et envoyer le rapport » remontent d'environ 150 px à 390 px | À 360 px, une adresse longue passe encore à la ligne : à moins de 14 px, elle ne se lirait plus |
+| Accueil du technicien : cartes plus hautes et plus espacées que sur s1-07, dessins au trait, dates d'un chantier sur leur propre rangée | Corrigé (D-457) : trois interventions et un chantier se voient en entier à 390 × 844 ; tuyau, robinet et plan en métal, faits maison ; période courte à la place des heures | — |
+| Accueil du technicien : heures, adresses et « Étape 2 sur 3 » un quart plus grandes que sur s1-07 ; sélecteur et bouton vert plus hauts | Gardé | À la taille de s1-07, ces textes feraient 11 px ; cibles de 44 px (FR-051) |
+| Boutons « ‹ », cloche et « Appeler » plus grands que sur s1-08 ; ronds des étapes plus grands que sur s1-10 | Gardé | Cibles de 44 px (FR-051) ; mise en page de D-229 |
+| Ligne d'un pixel sous la barre du bas, où la page se devinait ; trait cyan de l'onglet ouvert confondu avec le bord de sa case | Corrigé (D-455) : un seul fond jusqu'au bas de l'écran, trait net sous le mot, comme s1-07 | La ligne ne paraissait que quand la hauteur n'est pas un nombre entier de pixels |
+
+**Règles communes** (relevés du vrai Safari d'iPhone et d'iPad, et de la passe du bureau ; D-405 à D-409)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Environ 30 px vides au bas des cartes d'un formulaire ; sur tablette, carte arrêtée à 46 rem et vide à droite (I-24, R-76) | Corrigé (D-405) : espaces du haut et du bas égaux, toute la largeur sous 1024 px | — |
+| Dix onglets de « Paramètres » qui défilent, « Répertoire » caché à droite de cinq onglets (I-22, R-10) | Corrigé (D-406) : toutes les pages d'une rubrique en vue, une ligne dépliante au téléphone au-delà de cinq | Dès 768 px, la même barre d'onglets partout plutôt qu'une liste à gauche, qui prendrait sa largeur aux tableaux |
+| « · » seul au bout d'une ligne ou devant rien (I-20) | Corrigé (D-407) : un point dessiné sur l'espace, qui disparaît quand la ligne se coupe là | Les écrans des lots L4b et L7 suivront à leur fusion (liste `NEXT_LOTS` de l'essai) |
+| Titres coupés en plein mot, « 2026- » puis « 0308 » (R-3) | Corrigé (D-408) : passage à la ligne entre les mots, numéros entiers, pastilles dessous au besoin | — |
+| Flèche d'une liste posée sur la fin du texte (R-2) | Corrigé (D-409) : sa place est gardée sur toutes les rangées | — |
+| Ordre des filtres, « Annuler », « (facultatif) », textes des tuiles de fichiers, journal, barre du bas du bureau, cibles et champs sur un iPad (I-23, R-48, R-63, R-69 à R-71, R-75, R-95, R-104, R-105, R-114, R-129, R-130) | Corrigé (D-409) | — |
+| Troisième échéance de l'accueil coupée ; blanc peu lisible sur le rouge (I-18, I-19) | Corrigé (D-454, D-409) | — |
+| « Corriger les heures » : « Corriger » et « Retirer » hors du cadre au téléphone, l'un sur l'autre à l'ordinateur | Corrigé : la même liste que « Corriger le matériel », une ligne par saisie, les deux gestes côte à côte | Signalé par le lot L6 |
+
+**Contrôle de ce qui était décidé** (22.12.2026 ; D-604 à D-608)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| « Mardi 17.11.2026 » sous le titre des accueils, en toutes lettres sur s1-07 et s1-13 | Corrigé (D-604) | Partout ailleurs, la date courte reste (D-393) |
+| Apostrophe droite, courbe sur les maquettes | Corrigé (D-605) par la police, sans changer un texte | — |
+| Point d'une date glissé sous le 7 : « 07.12.2026 » se lisait « 0712.2026 », alors que les points de s1-13 et s1-14 sont bien détachés | Corrigé (D-605) par la police | Vu en refaisant les planches |
+| Phrase nue sur une page vide ; changement de page seulement en bas des listes (B-F13, C-F14, A-G23) | Corrigé (D-606) pour les employés et les heures ; la carte et le gabarit servent aux autres rubriques | Chaque lot les pose sur ses pages |
+| Traînée du bureau large, qui commençait d'un coup, à deux bords clairs (E-F1) | Corrigé (D-607) : fine, née sous le titre sans bord, vive en son milieu, comme s1-13, s1-14 et s1-16 | — |
+| Chevrons de cinq tailles, mots de 10 px à l'accueil du téléphone, aide collée au bloc suivant, bouton « + … » isolé à droite, survol qui reste après un toucher, rangées de 2300 px sur un écran de 2560 (T-A34, T-A35, A-F3, A-F5, I-F4, D-F1) | Corrigé (D-607) ; un essai garde le survol et les chevrons | Les petits textes du tableau de bord du bureau restent : ceux de s1-13 |
+| « Employés » : les quatre tuiles sous l'écran dès neuf personnes ; ronds tous du même bleu, hors du planning (D-F4, B-F15) | Corrigé (D-608) | Au doigt, la page défile comme les autres |
 
 ## Suites
 

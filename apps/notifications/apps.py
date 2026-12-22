@@ -15,6 +15,7 @@ class NotificationsConfig(AppConfig):
     verbose_name = "Notifications"
 
     def ready(self):
+        from apps.accounts import devices, roles
         from apps.intake import notify as received
         from apps.interventions import extensions
         from apps.staff import notify
@@ -28,11 +29,16 @@ class NotificationsConfig(AppConfig):
             maintenance,
             meetings,
             planning,
+            services,
             signals,
             stock,
             urgent,
         )
 
+        # Téléphone perdu (lot L6, D-541) : un compte dont on ferme les sessions perd ses appareils.
+        devices.register(services.forget_devices)
+        # Compte qui quitte le Bureau ou la Direction (D-549) : les lignes réservées à son rôle.
+        roles.register(services.forget_reserved)
         extensions.register_planning_listener(planning.on_planning_changed)
         # Rendez-vous simples (spécification 025, R7) : ajoutée, déplacé ou retiré.
         extensions.register_meeting_listener(meetings.on_meeting_changed)
@@ -45,7 +51,8 @@ class NotificationsConfig(AppConfig):
         received.register(intake.on_orders_received)
         # Entretiens périodiques (spec 014, D-254) : une notification par passage et par type.
         maintenance.register()
-        # Heures (lot F6, research.md R8) : demandes de correction et réponses.
+        # Heures (lot F6, research.md R8 ; lot L6, D-543) : demandes de correction, réponses et
+        # heures changées par le bureau.
         hours.register()
         # Dépôt (spec 017, D-293) : prises regroupées et articles à racheter, pour la Direction.
         stock.register()

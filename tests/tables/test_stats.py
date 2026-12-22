@@ -9,10 +9,13 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.core.models import AuditEntry
 from apps.tables import stats
 from apps.tables.sources import hours as month_hours
+from apps.worksites import finance
+from apps.worksites.models import Worksite
 from tests import factories
 from tests.tables import make
 
@@ -55,6 +58,25 @@ def test_the_period_is_twelve_months_or_a_calendar_year(value, first, key):
     chosen = stats.period(value, TODAY)
     assert (chosen.key, chosen.first, len(chosen.months)) == (key, first, 12)
     assert chosen.last == date(chosen.first.year, 12, 31)
+
+
+def test_the_current_year_stops_at_the_current_month(direction):
+    """V-G12 (relecture du bureau) : en janvier 2027, « Année 2027 » montrait douze mois, dont
+    onze à venir à zéro, et la tuile « Demandes – Décembre 2027 : 0 ». Elle s'arrête au mois en
+    cours ; une année passée garde ses douze mois."""
+    january = date(2027, 1, 4)
+    chosen = stats.period("2027", january)
+    assert chosen.months == (date(2027, 1, 1),)
+    assert (chosen.first, chosen.last) == (date(2027, 1, 1), date(2027, 1, 31))
+    assert len(stats.period("2026", january).months) == 12
+    assert len(stats.period("2026", TODAY).months) == 12  # en décembre : toute l'année
+    # La page elle-même, sans avancer l'horloge de la connexion (session, double authentification).
+    shown = stats.page(direction, chosen, january, timezone.make_aware(datetime(2027, 1, 4, 10)))
+    labels = [tile.label for tile in shown["tiles"]]
+    assert labels[:2] == ["Demandes – Janvier 2027", "Terminées – Janvier 2027"]
+    cards = repr(shown["cards"])
+    assert "écembre 2027" not in cards
+    assert "en janvier 2027" in cards
 
 
 def test_requested_and_finished_by_swiss_month(bureau, direction):
@@ -131,6 +153,18 @@ def test_the_page_says_when_the_hourly_cost_is_not_set(boss, bureau, sites):
     assert stats.NO_RATE not in page
     assert 'id="stat-rentabilite-titre"' in page
     assert '<option value="12-mois" selected>12 derniers mois</option>' in page
+
+
+def test_the_chart_carries_the_reserve_and_writes_a_loss_in_words(boss, bureau, sites):
+    """Décision 20 du plan du bureau (lot L5, D-411) : la réserve du tableau « Chantiers » sous
+    le graphique ; une perte s'écrit « Perte de CHF … », sur la barre et dans ses chiffres."""
+
+    Worksite.objects.filter(pk=sites.finished.pk).update(quote_amount=Decimal("1000.00"))
+    make.hourly_rate(bureau)
+    page = boss.get("/tableaux/statistiques/").content.decode()
+    assert f'<p class="hint tbl-note">{escape(finance.PROFIT_RESERVE)}</p>' in page
+    assert ">Perte de CHF 2&#x27;496.00<" in page
+    assert "CHF -2" not in page
 
 
 def test_each_tile_carries_its_icon(boss):

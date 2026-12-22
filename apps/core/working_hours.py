@@ -36,6 +36,9 @@ CLOSED_DAY = "Ce jour n'est pas coché : cochez-le dans « Jours ouverts », ou 
 END_AFTER_START = "La fin doit suivre le début."
 AFTERNOON_AFTER_MORNING = "L'après-midi commence après la fin du matin."
 NOT_SET = "non renseignés"
+# À droite de chaque jour (E-F5, D-428) : ce qu'il suit quand il n'a pas ses propres horaires.
+USUAL_DAY = "Horaires habituels"
+DAY_OFF = "Fermé"
 YES_NO = {True: "oui", False: "non"}
 
 
@@ -98,6 +101,11 @@ def _time_field(part: str) -> forms.TimeField:
     )
 
 
+def _pairs(four) -> list[tuple]:
+    """Quatre valeurs dans l'ordre de ``PARTS`` : (début, fin) du matin, puis de l'après-midi."""
+    return [(four[0], four[1]), (four[2], four[3])]
+
+
 def _shown(field) -> str:
     """La valeur affichée d'un champ d'heure : saisie telle quelle, ou heure enregistrée."""
     value = field.value()
@@ -120,9 +128,9 @@ class WorkingHoursForm(forms.Form):
         label="Les absences de l'équipe sont saisies dans Fildeau",
         required=False,
         help_text=(
-            "Cochez seulement si chaque congé est saisi dans « Congés / Vacances » et chaque "
-            "formation dans « Absences » : "
-            "le planning peut alors dire qui est disponible, et quand."
+            "Cochez seulement si chaque congé est saisi dans «\u00a0Congés / Vacances\u00a0» et "
+            "chaque formation dans «\u00a0Absences\u00a0»\u00a0: le planning peut alors dire "
+            "qui est disponible, et quand."
         ),
     )
 
@@ -138,25 +146,31 @@ class WorkingHoursForm(forms.Form):
         """Pour le gabarit : chaque case de « Jours ouverts » et son nom court (« Lun »)."""
         return list(zip(self["days"], CHIPS, strict=True))
 
-    def usual_fields(self) -> list:
-        return [self[part] for part in PARTS]
+    def usual_pairs(self) -> list[tuple]:
+        """Pour le gabarit : le début et la fin du matin, puis de l'après-midi."""
+        return _pairs([self[part] for part in PARTS])
 
     def other_days(self) -> list[dict]:
-        """Pour le gabarit : chaque jour, ses quatre champs et ses horaires s'il en a d'autres.
+        """Pour le gabarit : chaque jour, ses quatre heures par paires et ce qu'il suit : ses
+        horaires s'il en a d'autres, sinon « Horaires habituels » ou « Fermé » (rien avant le
+        premier choix).
 
         Un jour s'affiche déplié s'il a d'autres horaires ou une erreur ; replié sinon, pour
         que la page reste courte au téléphone.
         """
+        opened = {str(value) for value in self["days"].value() or ()}
         rows = []
         for weekday, name in enumerate(DAYS):
             fields = [self[f"{weekday}-{part}"] for part in PARTS]
             shown = [_shown(field) for field in fields]
-            pairs = ((shown[0], shown[1]), (shown[2], shown[3]))
+            state = ", ".join(f"{start}–{end}" for start, end in _pairs(shown) if start and end)
+            if opened and not any(shown):
+                state = USUAL_DAY if str(weekday) in opened else DAY_OFF
             rows.append(
                 {
                     "name": name,
-                    "fields": fields,
-                    "hours": ", ".join(f"{start}–{end}" for start, end in pairs if start and end),
+                    "pairs": _pairs(fields),
+                    "state": state,
                     "open": any(shown) or any(field.errors for field in fields),
                 }
             )

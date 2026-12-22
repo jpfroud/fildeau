@@ -10,6 +10,9 @@
     {% csrf_token %}
     <input type="hidden" name="action" value="confirm">
     {% include "core/form.html" %}
-    <button type="submit" class="cta i-check">Continuer</button>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Continuer</button>
+      <a class="button secondary" href="{% url 'accounts:two_factor' %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

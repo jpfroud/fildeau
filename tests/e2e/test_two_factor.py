@@ -84,7 +84,7 @@ def _create_office_account(page: Page, username: str, provisional: str) -> None:
     role.select_option("bureau")
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
     page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill(provisional)
-    page.get_by_role("button", name="Créer le compte").click()
+    page.get_by_role("button", name="Ajouter l'employé").click()
     expect(page.get_by_text(f"Compte « {username} » créé.")).to_be_visible()
     logout(page)
 
@@ -94,7 +94,10 @@ def _change_provisional(page: Page, provisional: str, password: str) -> None:
     page.get_by_label(_label("Nouveau mot de passe")).fill(password)
     page.get_by_label(_label("Confirmation du nouveau mot de passe")).fill(password)
     page.get_by_role("button", name="Enregistrer le mot de passe").click()
-    expect(page.get_by_text("Votre mot de passe a été modifié.")).to_be_visible()
+    # Accueil du bureau : le message est aussi sous « Bonjour » de l'accueil du téléphone, chaque
+    # copie montrée à sa largeur (passage final du lot L2) ; seule la copie visible est lue.
+    status = page.get_by_role("status")
+    expect(status.filter(has_text="Votre mot de passe a été modifié.")).to_be_visible()
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
@@ -104,10 +107,16 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     password = f"Definitif-{secrets.token_hex(6)}!"
     _create_office_account(page, username, provisional)
 
-    # Première connexion : le délai de 7 jours est rappelé, avec le lien vers l'activation.
+    # Première connexion : le mot de passe provisoire se change d'abord ; le délai de 7 jours est
+    # rappelé ensuite, avec le lien vers l'activation (spécification 008, cas limites).
     _login(page, username, provisional)
-    expect(page.get_by_text("Activez la double authentification avant le")).to_be_visible()
+    expect(page.get_by_text("Votre mot de passe est provisoire")).to_be_visible()
+    reminder = page.get_by_role("status").filter(
+        has_text="Activez la double authentification avant le"
+    )
+    expect(reminder).to_have_count(0)
     _change_provisional(page, provisional, password)
+    expect(reminder).to_be_visible()
 
     # Activation : clé affichée (comme une application qui ne scanne pas), code, codes de secours.
     page.goto(f"{BASE_URL}/profil/")
@@ -162,7 +171,7 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     _accessible(page)
     page.get_by_label(_label("Code de secours")).fill(codes[0].lower())
     page.get_by_role("button", name="Valider").click()
-    expect(page.get_by_text("il vous en reste 9")).to_be_visible()
+    expect(page.get_by_role("status").filter(has_text="il vous en reste 9")).to_be_visible()
     logout(page)
 
     # La Direction réinitialise : le compte se connecte sans code, avec un nouveau délai.
@@ -183,5 +192,8 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     expect(page.get_by_text("Dernière réinitialisation")).to_be_visible()
     logout(page)
     _login(page, username, password)
-    expect(page.get_by_text("Activez la double authentification avant le")).to_be_visible()
+    reminder = page.get_by_role("status").filter(
+        has_text="Activez la double authentification avant le"
+    )
+    expect(reminder).to_be_visible()
     logout(page)

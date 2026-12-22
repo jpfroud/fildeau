@@ -4,8 +4,9 @@ Toutes les 5 minutes (minuteur du serveur, commande ``intake_fetch``) : IMAP sur
 et nom du serveur vérifiés ; la boîte est ouverte en lecture seule (EXAMINE) et chaque e-mail
 lu par BODY.PEEK[] : rien n'est marqué, déplacé ni effacé. Sont gardés l'expéditeur, l'objet,
 la date et les pièces jointes PDF ou photo, jamais le corps (FR-004). Chaque réponse du serveur
-est contrôlée (R10). Un e-mail qui fait échouer trois relèves devient une ligne « à lire dans
-la boîte des bons » : il ne bloque jamais la boîte (R4).
+est contrôlée (R10). Un e-mail illisible devient une ligne « à lire dans la boîte des bons » et
+la relève passe au suivant ; une panne l'arrête et l'e-mail est relu, trois fois au plus : il ne
+bloque jamais la boîte (R4, D-553).
 
 Seul module qui écrit l'état de la relève (MailboxState) ; les bons passent par ``services``
 (R1). La configuration vient de l'environnement du seul conteneur de la relève, jamais des
@@ -23,23 +24,23 @@ import imaplib
 import re
 import ssl
 import time
-import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db import DatabaseError, DataError, IntegrityError, connection, transaction
 from django.utils import timezone
 
-from apps.core.uploads import HEIF_BRANDS, MEGABYTE, PDF
+from apps.core.uploads import HEIF_BRANDS, MEGABYTE
 from apps.interventions import photos
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
-from . import services
+from . import body, services
 from .models import MailboxProblem, MailboxState, Problem, ReceivedOrder, Source
 
 # Noms des variables de la relève : les mêmes dans deploy/bin/fildeau.py (test, R6).
@@ -61,11 +62,14 @@ PASS_SECONDS = 200
 EMAIL_MARGIN = 20
 FIRST_DAYS = 30
 MAX_MESSAGE = 30 * MEGABYTE
-MAX_PARTS = 200
+MAX_PARTS = body.MAX_PARTS
 SMALL_IMAGE = 15 * 1024
 MAX_TRIES = 3
 HEADER_BYTES = 16 * 1024
 RAW_HEADER = 2000
+# Date d'envoi plausible (D-553) : l'horloge d'un expéditeur peut être fausse.
+OLDEST_SENT = datetime(2000, 1, 1, tzinfo=UTC)
+CLOCK_AHEAD = timedelta(days=1)
 # Attente du tour de décodage : personne n'attend la relève (R7).
 READ_WAIT = 90.0
 READ_SECONDS = 15.0
@@ -132,27 +136,12 @@ class Settings:
 
 
 def clean(text: str, limit: int) -> str:
-    """Texte d'en-tête affichable : caractères de contrôle changés en espaces, autres
-    caractères invisibles (sens d'écriture forcé, substituts) retirés, espaces réduits, coupé."""
-    kept = []
-    for char in text:
-        kind = unicodedata.category(char)
-        if kind == "Cc":
-            kept.append(" ")
-        elif not kind.startswith("C"):
-            kept.append(char)
-    return " ".join("".join(kept).split())[:limit]
+    """Texte d'en-tête affichable : règle des caractères invisibles partagée avec le corps
+    (``body.visible``, revue technique R11), espaces réduits, coupé."""
+    return body.one_line(text, limit)
 
 
-def _unescaped(text: str) -> str:
-    """En-tête en octets bruts (8 bits, sans encodage RFC 2047) : UTF-8, sinon Latin-1."""
-    if not any("\udc80" <= char <= "\udcff" for char in text):
-        return text
-    data = text.encode("utf-8", "surrogateescape")
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return data.decode("latin-1")
+_unescaped = body.unescaped
 
 
 def _raw_header(message, name: str) -> str:
@@ -197,12 +186,16 @@ def sender_of(message) -> tuple[str, str]:
 
 
 def sent_at_of(message) -> datetime | None:
+    """Date d'envoi annoncée par l'expéditeur ; None (« Date inconnue ») si elle manque, ne se
+    lit pas ou n'est pas plausible : avant ``OLDEST_SENT``, ou plus d'un jour après maintenant."""
     text = header_text(message, "Date", 200)
     try:
         sent = email.utils.parsedate_to_datetime(text)
     except TypeError, ValueError, IndexError, OverflowError:
         return None
-    return sent if sent.tzinfo else sent.replace(tzinfo=UTC)
+    if sent.tzinfo is None:
+        sent = sent.replace(tzinfo=UTC)
+    return sent if OLDEST_SENT <= sent <= timezone.now() + CLOCK_AHEAD else None
 
 
 def envelope_of(message, *, fallback: str) -> services.Envelope:
@@ -227,39 +220,14 @@ class Attachment:
     declared: str = ""
 
 
-def _leaves(message) -> Iterator[tuple[object, bool]]:
-    """Parties finales, dans l'ordre, 200 au plus, messages transférés compris ; vrai si la
-    partie est dans un « multipart/related » (images intégrées au texte de l'e-mail)."""
-    stack = [(message, False)]
-    seen = 0
-    while stack and seen < MAX_PARTS:
-        part, related = stack.pop()
-        seen += 1
-        payload = part.get_payload()
-        if isinstance(payload, list):
-            inside = related or part.get_content_type() == "multipart/related"
-            stack.extend((child, inside) for child in reversed(payload[:MAX_PARTS]))
-            continue
-        yield part, related
-
-
-def _filename(part) -> str:
-    try:
-        name = part.get_filename() or ""
-    except LookupError, UnicodeError, ValueError, TypeError:
-        name = ""
-    return clean(_unescaped(str(name)), 255)
-
-
 def attachments_of(message) -> list[Attachment]:
     """Fichiers joints ; le texte de l'e-mail (corps, texte ou HTML) n'est jamais repris."""
     found = []
-    for part, related in _leaves(message):
+    for part, related, _alternative in body.leaves(message):
         declared = part.get_content_type()
-        name = _filename(part)
+        name = body.filename(part)
         disposition = part.get_content_disposition()
-        is_file = bool(name) or disposition == "attachment" or declared == PDF
-        if not is_file and not declared.startswith("image/"):
+        if not body.is_file_part(part, name) and not declared.startswith("image/"):
             continue
         if related and declared.startswith("image/") and disposition != "attachment":
             continue  # image intégrée au texte (logo de signature, illustration)
@@ -280,10 +248,20 @@ def _is_small_image(item: Attachment) -> bool:
 
 @dataclass
 class Received:
-    """Bons prêts à enregistrer pour un e-mail, et la raison d'une ligne sans fichier."""
+    """Bons prêts à enregistrer pour un e-mail, la raison d'une ligne sans fichier, et le texte
+    du corps (spéc. 026), qui ne sert que si l'e-mail n'apporte qu'un bon (``reads_body``)."""
 
     prepared: list = field(default_factory=list)
     problem: str = ""
+    body: str = field(default="", repr=False)
+
+    @property
+    def reads_body(self) -> bool:
+        """Un seul bon (D-447, D-449) : un fichier sans ligne, ou une ligne « aucune pièce
+        jointe » ; plusieurs bons, ou une pièce écartée : le corps ne sert pas."""
+        if self.problem:
+            return not self.prepared and self.problem == Problem.NO_ATTACHMENT
+        return len(self.prepared) == 1
 
 
 def receive_parts(items: list[Attachment], *, left: float) -> Received:
@@ -393,9 +371,13 @@ class Counts:
     emails: int = 0
     orders: int = 0
     lines: int = 0
+    # Premier e-mail signalé sans être lu (D-553) : le type de l'erreur, jamais son texte, qui
+    # peut citer l'e-mail. Du conteneur de la relève, le serveur ne garde que la ligne de résultat.
+    error: str = ""
 
     def text(self) -> str:
-        return f"emails={self.emails} bons={self.orders} lignes={self.lines}"
+        numbers = f"emails={self.emails} bons={self.orders} lignes={self.lines}"
+        return f"({self.error}) {numbers}" if self.error else numbers
 
 
 class Fetcher:
@@ -509,20 +491,60 @@ class Fetcher:
             return
         message = email.message_from_bytes(raw, policy=email.policy.compat32)
         del raw
+        # Corps lu avant le temps laissé à la lecture des PDF (revue technique, R2).
+        text = body.body_of(message)
         left = deadline - self.clock()
-        self.store(receive_parts(attachments_of(message), left=left), envelope)
+        received = receive_parts(attachments_of(message), left=left)
+        received.body = text
+        self.store(received, envelope)
+
+    def gives(self, uid: int) -> bool:
+        """Vrai si la boîte donne cet e-mail : son début suffit, rien n'en est gardé."""
+        try:
+            data = _ok(self.client.uid("FETCH", str(uid), "(BODY.PEEK[]<0.1024>)"))
+        except imaplib.IMAP4.abort:
+            raise
+        except Failure, imaplib.IMAP4.error:
+            return False
+        return bool(_literals(data)[1])
+
+    def _outage(self, error: Exception, following: int | None) -> bool:
+        """Vrai si l'échec vient d'une panne (réseau, boîte, disque, base, serveur occupé) et non
+        de l'e-mail. La boîte refuse un e-mail ou les refuse tous ? Le suivant le dit ; sans
+        suivant, l'e-mail est relu plus tard : personne n'attend derrière lui."""
+        if isinstance(error, (imaplib.IMAP4.abort, OSError, Busy)):
+            return True
+        if isinstance(error, (Failure, imaplib.IMAP4.error)):
+            return following is None or not self.gives(following)
+        return isinstance(error, DatabaseError) and not isinstance(error, DataError)
+
+    def take(self, uid: int, uidvalidity: int, deadline: float, following: int | None) -> None:
+        """``handle``, sans que cet e-mail retarde les suivants (D-553) : illisible, il devient
+        tout de suite une ligne « à lire dans la boîte des bons », et la relève continue. Une
+        panne l'arrête au contraire : l'e-mail sera relu, aucun bon n'est perdu."""
+        try:
+            self.handle(uid, uidvalidity, deadline)
+            return
+        except Exception as error:  # noqa: BLE001 — tout ce qui vient du contenu est signalé.
+            if self._outage(error, following):
+                raise
+            self.counts.error = self.counts.error or type(error).__name__
+        self.unreadable(uid, uidvalidity)
 
     def store(self, received: Received, envelope: services.Envelope) -> None:
         orders = []
         lines = []
+        text = received.body if received.reads_body else ""
         try:
             with transaction.atomic():
                 if received.prepared:
                     orders = services.store(
-                        received.prepared, source=Source.EMAIL, envelope=envelope
+                        received.prepared, source=Source.EMAIL, envelope=envelope, body=text
                     )
                 if received.problem:
-                    lines.append(services.store_problem(received.problem, envelope=envelope))
+                    lines.append(
+                        services.store_problem(received.problem, envelope=envelope, body=text)
+                    )
         except IntegrityError:
             # Déjà reçu par une autre relève (contrainte unique) : rien n'est recréé.
             self._forget(orders)
@@ -542,7 +564,8 @@ class Fetcher:
                 default_storage.delete(order.file.name)
 
     def unreadable(self, uid: int, uidvalidity: int) -> None:
-        """Troisième essai manqué : une ligne « à lire dans la boîte des bons » (R4)."""
+        """E-mail illisible, ou troisième essai manqué : une ligne « à lire dans la boîte des
+        bons » (R4, D-553)."""
         key = hashlib.sha256(f"uid:{uidvalidity}:{uid}".encode()).hexdigest()
         self.store(Received(problem=Problem.UNREADABLE_MESSAGE), services.Envelope(message_key=key))
 
@@ -616,7 +639,8 @@ def _run(fetcher: Fetcher, state: MailboxState, now: datetime) -> str:
             # e-mails déjà reçus évitent tout doublon.
             _note(state, uidvalidity=uidvalidity, last_uid=0, pending_uid=None, pending_tries=0)
         received_today = emails_today(now)
-        for uid in fetcher.new_uids(state, now)[:PER_PASS]:
+        uids = fetcher.new_uids(state, now)[:PER_PASS]
+        for uid, following in pairwise([*uids, None]):
             if fetcher.clock() >= deadline - EMAIL_MARGIN:
                 break  # la suite à la relève suivante
             if received_today >= PER_DAY:
@@ -628,7 +652,7 @@ def _run(fetcher: Fetcher, state: MailboxState, now: datetime) -> str:
             else:
                 # Noté et validé avant la lecture : un processus tué laisse la note (R4).
                 _note(state, pending_uid=uid, pending_tries=tries + 1)
-                fetcher.handle(uid, uidvalidity, deadline)
+                fetcher.take(uid, uidvalidity, deadline, following)
             received_today += fetcher.counts.emails - before
             _note(state, last_uid=uid, pending_uid=None, pending_tries=0)
     except Failure as failure:
@@ -642,6 +666,6 @@ def _run(fetcher: Fetcher, state: MailboxState, now: datetime) -> str:
         return MailboxProblem.CONNECTION
     except Busy, DatabaseError:
         return MailboxProblem.OTHER
-    except Exception:  # noqa: BLE001 — e-mail qui fait échouer la lecture : relu, 3 fois au plus.
+    except Exception:  # noqa: BLE001 — défaut inattendu hors d'un e-mail : à la relève suivante.
         return MailboxProblem.OTHER
     return "ok"

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="74" viewBox="0 0 84 74">
+  <!-- Robinet qui coule, dessin maison (cartes du terrain, D-457). -->
+  <defs>
+    <linearGradient id="c" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#10171c"/><stop offset=".1" stop-color="#4b565e"/><stop offset=".25" stop-color="#e9f1f5"/><stop offset=".38" stop-color="#7d8a92"/><stop offset=".6" stop-color="#3a444b"/><stop offset=".88" stop-color="#1b2228"/><stop offset="1" stop-color="#515d65"/></linearGradient>
+    <linearGradient id="t" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#cfd9de"/><stop offset=".3" stop-color="#7b878f"/><stop offset=".45" stop-color="#46525a"/><stop offset=".85" stop-color="#28313a"/><stop offset="1" stop-color="#77848c"/></linearGradient>
+    <linearGradient id="l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#eef5f8"/><stop offset=".1" stop-color="#4d5860"/><stop offset=".45" stop-color="#98a5ad"/><stop offset=".78" stop-color="#c0cbd1"/><stop offset="1" stop-color="#4d5860"/></linearGradient>
+    <linearGradient id="w" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".8"/><stop offset=".6" stop-color="#cfe3ee" stop-opacity=".45"/><stop offset="1" stop-color="#cfe3ee" stop-opacity=".6"/></linearGradient>
+    <radialGradient id="k" gradientUnits="userSpaceOnUse" cx="19" cy="72" r="18"><stop offset="0" stop-color="#9cc6de" stop-opacity=".22"/><stop offset="1" stop-color="#9cc6de" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#k)" d="M0 50h40v24H0z"/>
+  <path fill="none" stroke="#d5e5ee" stroke-linecap="round" stroke-opacity=".34" stroke-width=".55" d="M7 66.500c5-2.500 11-3 15-1.700M10 70.500c3-1.300 7-1.700 10-1.300M27 65.500c5-.8 9 0 13 2.300M28 69.500c3 0 6 .4 9 1.500M3 62.500l1.200-.7M11 60.500l.9-.8M18.500 57.500l.3-1M33 58l.9-1M40 61.500l1.200-.8M46 65.500l1.200-.4M7 57l.6-.6M37 54.500l.5-.7"/>
+  <path fill="url(#w)" d="M14.500 47h8c-.4 5-1.500 8-1.700 13l.3 14h-5.400l.3-14c-.2-5-1.100-8-1.500-13z"/>
+  <path fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width=".45" d="M17 48.500c.4 6 .9 10 .9 25M20 48.500c-.3 5-.8 9-.7 20"/>
+  <path fill="url(#c)" d="M49 24h19.500v41.500q0 2-9.700 2T49 65.500z"/>
+  <path fill="url(#t)" stroke="#0a0f13" stroke-opacity=".7" stroke-width=".3" d="M8 37.500q0-2 2-2.400l36-7.300q3-.6 3-3.300V24h12v13c0 4-4 5.500-8 5.500-9 0-15 1-25 2l-18 .5q-2 0-2-2z"/>
+  <path fill="#9ba8b0" fill-opacity=".8" d="M9.500 35.700l37-7.500q2.500-.5 2.700-3l1.800-.6q.3 4.200-4 5.400L18.500 36.800q-6 1-9 .2z"/>
+  <path fill="url(#c)" d="M8 37.500q5 1.300 10.500.1v7l-8.500.3q-2 0-2-2z"/>
+  <path fill="none" stroke="#f4f9fb" stroke-opacity=".7" stroke-width=".45" d="M8.700 37.400q5 1.200 10 .1l27.500-5.800"/>
+  <path fill="url(#c)" fill-opacity=".9" d="M49 43.500c6 0 8.500 2.500 8.500 8v15.700q-8.500-.3-8.500-1.700z"/>
+  <path fill="url(#c)" stroke="#0a0f13" stroke-opacity=".7" stroke-width=".3" d="M11.500 45h13.500l-1 3.300q-6 1-11.500 0z"/>
+  <path fill="url(#c)" d="M48.500 13h19.500v10.500q-9.500 1.500-19.500 0z"/>
+  <path fill="none" stroke="#070b0e" stroke-width=".7" d="M48.500 23.600q9.500 1.500 19.700 0"/>
+  <path fill="url(#l)" stroke="#0a0f13" stroke-opacity=".7" stroke-width=".3" d="M29.500 12.500q-.5-2 1.500-2.400L52 7q9-1.500 14 0 2.500.8 2.300 3.500-1 2.700-6.300 3-8 .2-14 1.500l-13 1.500q-4.800.5-5.500-4z"/>
+  <path fill="none" stroke="#ffffff" stroke-opacity=".65" stroke-width=".5" d="M31 10.700L52 7.600q9-1.400 13.500 0"/>
+</svg>

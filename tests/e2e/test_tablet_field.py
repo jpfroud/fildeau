@@ -223,7 +223,8 @@ def test_tabs_light_their_section_and_step_aside_while_typing(new_context):
     page.goto(f"{BASE_URL}/depot/pris/")
     expect(tabbar.locator('[aria-current="page"]')).to_have_text("Accueil")
     page.goto(f"{BASE_URL}/mot-de-passe/")
-    # Le premier champ a « autofocus » (Django) : partir de lui, puis le quitter.
+    # Le clavier ne s'ouvre plus tout seul (A-F23, D-608) : les onglets sont là à l'arrivée.
+    expect(tabbar).to_be_visible()
     field = page.locator("main input[type=password]").first
     field.focus()
     expect(tabbar).to_be_hidden()
@@ -290,12 +291,19 @@ ROWS = """(buttons) => {
   return Object.values(rows).map((heights) => heights.size);
 }"""
 
+# Largeur laissée au contenu de la page, sans ses marges.
+ROOM = """(main) => {
+  const style = getComputedStyle(main);
+  return main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}"""
+
 
 def test_entries_depot_and_profile_fit_the_tablet(new_context):
     """TAB-G7 : heures, matériel et photos d'une intervention en deux colonnes dès 768 px, saisir
     à gauche, déjà noté à droite. TAB-F4 : « J'ai pris au dépôt » aussi (chercher et choisir,
     « Mes prises du jour ») ; les familles d'une rangée, de noms courts ou longs, à la même
-    hauteur. TAB-F6 : le profil à la largeur de lecture (46 rem)."""
+    hauteur. TAB-F6 : le profil à la largeur de lecture (46 rem) à l'ordinateur ; sur tablette, il
+    va jusqu'au bord, comme l'en-tête (I-24)."""
     token = _token()
     office = new_context(viewport={"width": 1280, "height": 800}).new_page()
     _login(office, "bureau.demo")
@@ -315,7 +323,11 @@ def test_entries_depot_and_profile_fit_the_tablet(new_context):
     assert found == {"beside": True, "gap": 0}, found
     assert set(page.locator(".take-family").evaluate_all(ROWS)) == {1}
     page.goto(f"{BASE_URL}/profil/")
-    assert page.locator(".profile-card").evaluate("(el) => el.offsetWidth") <= 46 * 16
+    card = page.locator(".profile-card")
+    room = page.locator("main").evaluate(ROOM)
+    assert card.evaluate("(el) => el.offsetWidth") >= room - 1, room
+    page.set_viewport_size({"width": 1280, "height": 800})
+    assert card.evaluate("(el) => el.offsetWidth") <= 46 * 16
 
 
 LABEL_CHOICES = """() => [...document.querySelectorAll('div.choice-row label')].map((label) => {
@@ -357,20 +369,52 @@ def test_photo_labels_sit_two_or_four_to_a_row_and_fit_their_buttons(new_context
         assert min(choice["height"] for choice in choices) >= 44, (width, choices)
 
 
+# Place du robinet dans la carte, sur son dessin (core/art/faucet.svg, 84 × 74) : le bec part à 8
+# de la gauche, la poignée à 29, le corps finit à 69 ; le chevron est le trait du milieu d'un carré
+# de 24 px posé contre le bord. Avec des textes trop longs, où s'arrêtent les lignes ?
 CARD = """() => {
-  const card = document.querySelector('.field-list > li.job:not(.has-action)');
+  const card = document.querySelector('.field-list > li.job:not(.has-action, .ws-job)');
+  const long = 'Remplacement de la vanne principale et recherche de fuite sous la dalle ';
+  for (const line of card.querySelectorAll('.job-subject, .job-addr')) line.textContent = long;
   const box = card.getBoundingClientRect();
   const art = getComputedStyle(card, '::before');
-  const chevron = getComputedStyle(card).backgroundPosition.split(',')[0];
-  return {right: parseFloat(art.right), width: parseFloat(art.width), card: box.width, chevron};
+  const pixels = (value) => parseFloat(/([\\d.]+)px/.exec(value)[1]);
+  const scale = pixels(art.backgroundSize) / 74;
+  const left = box.right - pixels(art.backgroundPosition) - 84 * scale;
+  const end = (selector) => card.querySelector(selector).getBoundingClientRect().right;
+  return {
+    spout: left + 8 * scale, handle: left + 29 * scale, body: left + 69 * scale,
+    chevron: box.right - 16, time: end('.job-time'), subject: end('.job-subject'),
+    address: end('.job-addr'),
+  };
+}"""
+# Une journée de quatre cartes ordinaires, la première avec son bouton, comme s1-07 ; sans l'urgence
+# qu'un autre parcours a pu laisser en haut de la page.
+DAY = """() => {
+  document.querySelector('.field-boxes')?.remove();
+  const list = document.querySelector('.field-main .field-list');
+  const first = list.querySelector('li.has-action');
+  const plain = list.querySelector('li.job:not(.has-action, .ws-job)');
+  list.replaceChildren(first, plain, plain.cloneNode(true), plain.cloneNode(true));
+  list.querySelectorAll('.job-tags').forEach((tags) => tags.remove());
+  const write = (selector, text) => {
+    for (const line of list.querySelectorAll(selector)) line.textContent = text;
+  };
+  write('.job-time', '08:00 – 09:30');
+  write('.job-subject', 'Recherche de fuite');
+  write('.job-addr', "Rue de l'Exemple 40, Exempleville");
+  return {
+    last: list.lastElementChild.getBoundingClientRect().bottom,
+    bar: document.querySelector('.tabbar').getBoundingClientRect().top,
+  };
 }"""
 
 
 def test_cards_keep_a_column_for_the_chevron_and_a_touch_leaves_no_light(new_context):
-    """T-E10 (s1-07) : le dessin estompé, plus grand, s'arrête avant la colonne du chevron ; le
-    chevron (2,4 rem de marge à droite de la carte) ne se pose plus sur lui. I-F4 (pieges-ios.md
-    7) : sur un écran tactile, une carte touchée ne reste pas allumée comme survolée ; à la
-    souris, le survol l'allume toujours."""
+    """T-E10, D-457 (s1-07) : le robinet s'arrête avant le chevron, et aucune ligne ne s'écrit sur
+    lui, même trop longue ; une journée de quatre cartes se voit en entier à l'arrivée, au-dessus
+    de la barre du bas. I-F4 (pieges-ios.md 7) : sur un écran tactile, une carte touchée ne reste
+    pas allumée comme survolée ; à la souris, le survol l'allume toujours."""
     office = new_context(viewport={"width": 1280, "height": 800}).new_page()
     _login(office, "bureau.demo")
     # Deux aujourd'hui : la première porte « Démarrer » (sans chevron), la seconde le chevron.
@@ -380,10 +424,16 @@ def test_cards_keep_a_column_for_the_chevron_and_a_touch_leaves_no_light(new_con
     for touch in (False, True):
         page = new_context(viewport={"width": 390, "height": 844}, has_touch=touch).new_page()
         _login(page, "technicien.demo")
+        if not touch:
+            page.goto(f"{BASE_URL}/")
+            found = page.evaluate(DAY)
+            assert found["last"] <= found["bar"], found
         page.goto(f"{BASE_URL}/mes-interventions/")
         if not touch:
             found = page.evaluate(CARD)
-            assert found["right"] >= 36 and found["width"] >= 100, found  # 2,25 rem ; > 5 rem
+            assert found["body"] <= found["chevron"], found
+            assert found["time"] <= found["handle"], found
+            assert max(found["subject"], found["address"]) <= found["spout"], found
         card = page.locator(".field-list > li.job:not(.has-action)").first
         card.hover()
         if touch:

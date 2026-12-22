@@ -24,7 +24,18 @@ from tests import factories, files, pages
 pytestmark = pytest.mark.django_db
 
 # Jamais au téléphone : facturation, prix, tiers payeur, référence du bon, teinte « facturée ».
-BILLING = ("factur", "Factur", "prix", "Prix", "CHF", "status--off", "Régie Facture SA", "BT-4521")
+BILLING = (
+    "factur",
+    "Factur",
+    "prix",
+    "Prix",
+    "CHF",
+    "status--off",
+    "status--check",
+    "status--due",
+    "Régie Facture SA",
+    "BT-4521",
+)
 SUBJECT = escape("Chasse d'eau bloquée")
 # Texte du gabarit, pas une donnée : écrit tel quel, sans échappement.
 REPORT_TITLE = "Rapport d'intervention"
@@ -83,7 +94,8 @@ def test_fiche_reads_like_the_mockup(field, mine):
     page = _page(field, _url("detail", mine))
     number = mine.number
     assert (
-        f'<h1 class="i-wrench"><span aria-hidden="true">Dépannage</span>'
+        # Sans icône, comme s1-08 : la carte du dessous a la clé (D-404).
+        f'<h1><span aria-hidden="true">Dépannage</span>'
         f'<span class="visually-hidden">Dépannage, intervention {number}</span></h1>'
     ) in page
     assert f'<span class="head-number" aria-hidden="true">{number}</span>' in page
@@ -131,7 +143,7 @@ def test_report_reads_like_the_mockup(field, technicien, mine):
     page = _page(field, _url("visit", mine))
     assert f'<h1 class="i-report">{REPORT_TITLE}</h1>' in page
     assert f'<p class="recap-title">{SUBJECT}</p>' in page
-    assert "Compte rendu" in page
+    assert ">Travaux effectués</h2>" in page  # comme s1-09, ce que lit le client (D-404)
     assert "Joint changé." in page
     assert f'<a class="report-edit i-pen" href="{_url("report", mine)}?retour=fin">' in page
     material = _url("material", mine)

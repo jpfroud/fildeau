@@ -24,6 +24,14 @@ Consigne de la session principale du 19.12.2026 : l'agent applique l'option reco
 - Q: Qui utilise la recherche globale, et que couvre-t-elle dès ce lot ? → A: Le Bureau et la Direction seulement (403 au technicien, D-105). Toutes les rubriques qui existent : interventions, chantiers, documents (toutes les sortes), immeubles, demandeurs, personnes, employés, bons reçus, groupes de discussion (ceux dont on est membre ; tous pour la Direction, sans les messages) ; dix résultats par groupe au plus, « Voir tout » vers la liste filtrée (D-283). Précision de la revue technique : chaque groupe cherche avec la règle de sa liste « Voir tout », pour que le nombre annoncé soit celui de la liste.
 - Q: Le technicien a-t-il une rubrique « Documents » ? → A: Oui, en lecture seule : ses documents seulement, dans son menu ☰ et son « Accès rapide », comme les propositions d'accueil du téléphone (s1-17, s1-21, D-119) ; aucun ajout ni modification ; il ajoute ses photos à ses interventions et à ses chantiers comme aujourd'hui (D-284).
 
+### Session 2026-12-22 (lot L5, demandes du client)
+
+Demandes du client relevées par la relecture de couverture (rangs 11 et 18, 22.12.2026) ; chaque réponse est l'option recommandée par l'agent, consignée dans `docs/project/decisions.md` comme « Proposé (agent, lot L5, 22.12.2026), à valider au premier usage ».
+
+- Q: Que lit la recherche d'un document, en plus de son nom et de son libellé, et que trouve le terrain ? → A: ce qui entoure le fichier : l'adresse de l'immeuble lié (directement, par le lieu, l'intervention ou le chantier), le numéro de l'intervention, le nom et le numéro du chantier ; au bureau seulement, la régie (client de l'intervention ou du chantier, gérance de l'immeuble). Le terrain ne trouve que ce qu'il ouvre déjà, jamais par le nom d'une régie ; le sous-traitant n'a pas la rubrique (D-486).
+- Q: Quels tableurs la rubrique accepte-t-elle, et qui les voit ? → A: le classeur Excel ordinaire (.xlsx) et le CSV, de 20 Mo au plus, au bureau seulement (jamais montrés à l'équipe ni trouvés par le terrain, jamais un plan), toujours téléchargés, jamais affichés ; refusés : classeur avec macros ou contenu actif, .xlsm, .xlsb et l'ancien .xls (aucune bibliothèque du projet ne sait y chercher des macros sans risque : « enregistrez-le en .xlsx » ; à confirmer par JP) (D-489).
+- Q: Comment le bureau sait-il qui verra un document, et comment lit-il un document à prix ? → A: sous le choix de la visibilité, une phrase : « Montré à l'équipe : pour l'entreprise, tous les techniciens ; sinon, ceux qui travaillent sur cette intervention ou à cette adresse. » Un document à prix porte la pastille « Bureau seulement » et une petite marque « prix » (lue « Contient des prix ») ; « Montré à l'équipe » est le seul mot, chantiers compris (relecture du bureau, C-G2).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ajouter un document et le ranger (Priority: P1)
@@ -60,6 +68,7 @@ Le bureau ouvre « Documents » : tous les fichiers de Fildeau, réunis et class
 3. **Given** une pièce jointe de la V1 dans la liste, **When** il la touche, **Then** il arrive sur la fiche de son intervention, là où elle est rangée ; un document de chantier l'amène à l'onglet du chantier ; un document de la rubrique ouvre sa propre fiche.
 4. **Given** un document retiré, **When** le bureau ouvre la liste ou cherche son nom, **Then** il n'apparaît nulle part.
 5. **Given** plus de documents qu'une page n'en montre, **When** il descend en bas, **Then** il passe à la page suivante sans perdre ses filtres.
+6. **Given** des fichiers rattachés à un immeuble, à un de ses lieux, à une intervention ou à un chantier de cet immeuble, **When** le bureau cherche l'adresse de l'immeuble, le numéro de l'intervention, le nom ou le numéro du chantier, ou le nom de la régie (client ou gérance), **Then** il les trouve, dans la rubrique comme dans la recherche globale (lot L5, FR-029).
 
 ---
 
@@ -98,6 +107,7 @@ Le technicien retrouve, sur la fiche de son intervention ou de son chantier et d
 4. **Given** une vidéo MP4 rangée avec l'immeuble d'un chantier et montrée à l'équipe, **When** un membre de l'équipe du chantier la touche au téléphone (fiche du chantier ou page « Documents »), **Then** elle se lit dans la page, avance et recule sans tout télécharger ; si son téléphone ne sait pas la lire, un lien « Télécharger la vidéo » reste là.
 5. **Given** une intervention retirée à un technicien, **When** il rouvre l'adresse d'un de ses documents, **Then** il reçoit 404 dès le retrait.
 6. **Given** un technicien, **When** il ouvre « Documents » dans son menu, **Then** il voit seulement ses documents, sans bouton d'ajout ni de modification.
+7. **Given** des fichiers autour d'un immeuble où il a une intervention et un chantier, dont un « Contient des prix » et un « Bureau seulement », **When** le technicien cherche l'adresse ou le nom du chantier dans « Documents », **Then** il trouve exactement ce qu'il ouvre déjà, jamais ces deux-là ; **When** il cherche le nom de la régie, **Then** il ne trouve rien. Un sous-traitant, même dans l'équipe d'une étape, n'ouvre pas la rubrique (403) (lot L5, FR-029).
 
 ---
 
@@ -136,6 +146,26 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 
 ---
 
+### User Story 8 - Ranger un tableur au bureau (Priority: P2)
+
+Le bureau range un tableau Excel (tarifs d'un fournisseur, relevé de compteurs) ou un CSV avec les autres documents : il le retrouve dans la liste et la recherche, et le télécharge pour l'ouvrir dans Excel. Le terrain ne le voit jamais.
+
+**Why this priority**: demande du client (rang 18 de la relecture de couverture, 22.12.2026) ; ces fichiers circulent aujourd'hui par e-mail.
+
+**Independent Test**: le bureau ajoute « tarifs.xlsx » et « articles.csv » à un immeuble : ils sont dans la liste (« Documents »), la fiche propose « Télécharger » sans aperçu ; un classeur avec macros, un .xlsm et un .xls sont refusés avec un message qui dit quoi faire ; un technicien de cet immeuble ne les voit ni ne les trouve, et leur adresse lui répond 404.
+
+**Acceptance Scenarios**:
+
+1. **Given** le bureau, **When** il ajoute un classeur .xlsx ordinaire ou un CSV « Bureau seulement », **Then** il est rangé comme document, avec son nom d'origine, et passe au journal.
+2. **Given** un classeur qui contient des macros ou du contenu actif (projet VBA, feuille de macros, ActiveX, objet intégré), un .xlsm, .xltm, .xlam ou .xlsb, **When** il est envoyé, **Then** il est refusé et le message dit de l'enregistrer en « Classeur Excel (.xlsx) ».
+3. **Given** un ancien classeur .xls, **When** il est envoyé, **Then** il est refusé et le message dit de l'enregistrer en .xlsx ou en CSV.
+4. **Given** une archive .xlsx énorme une fois ouverte, abîmée, protégée par un mot de passe, ou dont la description est piégée (entités XML), ou un CSV qui n'est pas du texte, **When** il est envoyé, **Then** il est refusé sans rien ranger.
+5. **Given** un tableur, **When** le bureau choisit « Montré à l'équipe » ou « C'est un plan », **Then** Fildeau refuse avec un message clair ; la modification ne propose que « Bureau seulement ».
+6. **Given** un tableur rangé, **When** quelqu'un du bureau ouvre sa fiche ou son fichier, **Then** aucun aperçu n'est montré et le fichier est toujours téléchargé.
+7. **Given** un technicien, **When** il ouvre la liste, cherche, ou ouvre l'adresse du tableur, **Then** il ne le voit pas, ne le trouve pas, et reçoit 404.
+
+---
+
 ### Edge Cases
 
 - Un envoi de plus de 200 Mo en tout (par exemple cinq vidéos de 50 Mo) : la page prévient avant l'envoi et le bouton reste inactif ; si l'envoi part quand même, il est refusé sans rien ranger.
@@ -160,9 +190,9 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 **Rubrique « Documents » et ajout**
 
 - **FR-001**: Fildeau DOIT offrir une rubrique « Documents » : au menu du bureau (icône de dossier, après « Employés », place prévue par D-091), au menu ☰ du téléphone et dans l'« Accès rapide » de l'accueil du téléphone, pour le bureau comme pour le technicien ; le technicien la lit seulement, dans les mêmes deux vues, avec ses documents seulement (FR-011, FR-012, D-284).
-- **FR-002**: La rubrique DOIT réunir, sans les copier, les fichiers non retirés que la personne peut ouvrir, en deux vues (D-281) : « Documents », par défaut, avec les documents rangés (ceux de la rubrique, photos et vidéos comprises ; les plans et documents des chantiers ; les pièces jointes « Document » des interventions) ; « Tous les fichiers », qui y ajoute les bons de travail et les photos des interventions et des chantiers. Du plus récent au plus ancien ; chaque rangée montre une icône selon la nature (PDF, photo, plan, vidéo, bon), le nom, le rattachement, « Ajouté le … – hh:mm » et l'auteur, et la visibilité (« Bureau seulement », « Montré à l'équipe », « Contient des prix ») pour le bureau.
+- **FR-002**: La rubrique DOIT réunir, sans les copier, les fichiers non retirés que la personne peut ouvrir, en deux vues (D-281) : « Documents », par défaut, avec les documents rangés (ceux de la rubrique, photos et vidéos comprises ; les plans et documents des chantiers ; les pièces jointes « Document » des interventions) ; « Tous les fichiers », qui y ajoute les bons de travail et les photos des interventions et des chantiers. Du plus récent au plus ancien ; chaque rangée montre une icône selon la nature (PDF, photo, plan, vidéo, bon), le nom, le rattachement, « Ajouté le … – hh:mm » et l'auteur, et la visibilité (« Bureau seulement » ou « Montré à l'équipe », avec la marque « prix » d'un document à prix, FR-034) pour le bureau.
 - **FR-003**: La liste DOIT se filtrer par nature (tous, documents, plans, photos, vidéos ; bons de travail dans « Tous les fichiers »), par rattachement (tous, entreprise, immeubles et lieux, chantiers, interventions), par période (tout, 7 derniers jours, 30 derniers jours) et par nom (recherche dans la liste) ; vue et filtres se combinent et restent dans l'adresse de la page ; la liste se lit par pages.
-- **FR-004**: Le bureau DOIT pouvoir ajouter de 1 à 10 fichiers par envoi, 200 Mo au plus en tout : PDF et images JPEG, PNG ou WebP de 20 Mo au plus (règle de la V1, D-026), vidéos MP4 ou MOV de 50 Mo au plus. Le type DOIT être reconnu sur le contenu ; l'extension du nom doit lui correspondre ; une photo HEIC reçoit le conseil de la V1. Chaque limite est contrôlée par le serveur, même si la page a déjà prévenu. Un seul fichier refusé et rien n'est rangé (D-026) : aucun fichier écrit ne reste. Un refus laisse le formulaire rempli (sauf les fichiers) avec un message en français.
+- **FR-004**: Le bureau DOIT pouvoir ajouter de 1 à 10 fichiers par envoi, 200 Mo au plus en tout : PDF et images JPEG, PNG ou WebP de 20 Mo au plus (règle de la V1, D-026), vidéos MP4 ou MOV de 50 Mo au plus. Le type DOIT être reconnu sur le contenu ; l'extension du nom doit lui correspondre ; une photo HEIC reçoit le conseil de la V1. Une image DOIT être rangée sans la position ni les informations du téléphone, ses points inchangés ; PDF et vidéos sont rangés tels quels (D-554). Chaque limite est contrôlée par le serveur, même si la page a déjà prévenu. Un seul fichier refusé et rien n'est rangé (D-026) : aucun fichier écrit ne reste. Un refus laisse le formulaire rempli (sauf les fichiers) avec un message en français.
 - **FR-005**: Chaque document de la rubrique DOIT avoir exactement un rattachement : l'entreprise, un immeuble, un lieu (logement ou partie commune) ou une intervention ; jamais un chantier, dont les plans et documents se rangent dans le chantier (F5) et dont une vidéo se range avec son immeuble (D-289). Depuis la rubrique, le bureau choisit l'entreprise ou une intervention (par son numéro) ; depuis une fiche, il choisit l'objet ou l'un de ses parents (intervention : elle-même, son lieu, son immeuble ; lieu : lui-même, son immeuble ; immeuble ; chantier : son immeuble), sans rien retaper.
 - **FR-006**: Un document de la rubrique DOIT avoir un libellé facultatif (sinon, le nom du fichier le remplace partout) ; un PDF ou une image peut être marqué « Plan » ; sa nature (document, plan, photo, vidéo) découle de son contenu et de cette case.
 - **FR-007**: Un document de la rubrique DOIT être « Bureau seulement » par défaut ; le bureau peut le « Montrer à l'équipe » ; un document « Contient des prix » NE DOIT JAMAIS être montré à l'équipe (refus clair dans le formulaire, refus aussi par la base de données).
@@ -186,6 +216,7 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 - **FR-019**: La recherche DOIT ignorer accents et majuscules ; chaque groupe DOIT chercher avec la règle de sa liste « Voir tout » (D-140), pour que son nombre soit celui de la liste : interventions, numéro et références par un morceau, noms, adresse, objet et description par début de mot ; documents, immeubles, demandeurs et personnes, chaque mot tapé doit commencer un mot cherché, dans n'importe quel ordre ; groupes de discussion, de même dans leur nom ; chantiers et employés, chaque mot tapé est un morceau d'un des champs cherchés ; bons reçus, le texte tapé est un morceau d'un des champs cherchés (précision du 19.12.2026 à l'implémentation : la liste des chantiers de F5 cherche par morceau de mot, et garde sa règle, désormais sans accents). La page du répertoire annonce son nombre quand elle n'en montre qu'une partie (« Les 20 premiers sur N »), et la liste des bons reçus a une vue « Tous », sans onglet, pour le « Voir tout » de son groupe. Il faut au moins deux lettres ou chiffres ; au-delà de 100 caractères, le texte est coupé ; tout caractère est cherché comme du texte.
 - **FR-020**: Chaque rubrique DOIT apporter ses objets à la recherche : interventions (numéro, objet, description, adresse, demandeur, contact ou occupant, références du bon et de la facture), chantiers (numéro, nom, adresse, client), documents (nom et libellé, de toutes les sortes), immeubles (adresse), demandeurs (nom), personnes (nom), employés (prénom, nom, fonction ; identifiant pour la Direction ; comptes actifs seulement pour le Bureau, comme la liste des employés), bons reçus (expéditeur, objet, nom du fichier, propositions de rattachement), groupes de discussion (nom seulement, jamais les messages ni leurs fichiers : ceux dont la personne est membre ; tous pour la Direction, comme « Tous les groupes »). Les listes d'interventions qui cherchent comme le suivi (demandes, suivi, facturation, à planifier) trouvent aussi par l'objet et la description. Une rubrique livrée plus tard y ajoute les siens.
 - **FR-021**: La recherche NE DOIT montrer que ce que la personne peut ouvrir, selon les règles de chaque rubrique.
+- **FR-029** (lot L5, D-486): La recherche des documents (rubrique et recherche globale) DOIT lire aussi ce qui entoure chaque fichier : l'adresse de l'immeuble lié (directement, par le lieu, l'intervention ou le chantier), le numéro de l'intervention, le nom et le numéro du chantier ; et, pour le bureau seulement, le nom de la régie (client de l'intervention ou du chantier, gérance de l'immeuble). Le terrain NE DOIT trouver que ce qu'il ouvre déjà (jamais un document « Contient des prix » ni « Bureau seulement ») et rien par le nom d'une régie ; le sous-traitant n'a pas la rubrique.
 
 **Tableau de bord, menu et look**
 
@@ -193,6 +224,17 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 - **FR-023**: Le bloc « Documents récents » DOIT remplacer son cadre « Bientôt » : les trois derniers documents rangés (et deux de plus quand l'écran a la hauteur : décision 30 de la recette finale, look-c n° 11), avec l'icône de leur nature, leur nom, le chantier ou la rue d'où il vient (« Entreprise » pour un document de l'entreprise), un lien vers chacun et « Voir tout » (vue « Documents ») ; sans document récent, une phrase le dit. Recette finale (look-c n° 8, N-F4, décision 30) : le chantier ou la rue remplace « Ajouté aujourd'hui – 10:14 », qui ne disait pas de quel chantier ou de quelle rue venait le document ; lus avec les trois rangées, sans lecture de plus.
 - **FR-024**: Le nombre des demandes « À planifier » DOIT rester visible du bureau hors du tableau de bord (D-282) : en pastille sur l'entrée « Planning » du menu (lue « n à planifier », absente à 0), sur le bouton « À planifier » de la page Planning, sur l'onglet « À planifier » (D-175) et sur l'accueil du bureau au téléphone.
 - **FR-025**: Les écrans DOIVENT suivre la maquette s1-13 (tuile, bloc, champ, entrée du menu), les rangées de s1-16 (liste) et les cartes C2 (fiche) ; contraste WCAG AA, jamais la couleur seule, lecteurs d'écran, cibles de 44 px au téléphone, aucun défilement de côté de 320 px au grand écran.
+
+**Tableurs (US8, lot L5, D-489, TM-103)**
+
+- **FR-030**: La rubrique DOIT accepter le classeur Excel ordinaire (.xlsx) et le CSV, de 20 Mo au plus, reconnus sur leur contenu : un .xlsx est une archive ZIP de 2 000 éléments et 300 Mo une fois ouverte au plus (d'après son répertoire, rien n'est extrait), dont la description des types (1 Mo au plus, lue sans DTD ni entités) déclare un classeur ordinaire ; un CSV est du texte UTF-8 ou Windows-1252, sans caractère nul ni de contrôle.
+- **FR-031**: Un classeur avec macros ou contenu actif (projet VBA, feuille de macros, type « macro », ActiveX, objet OLE intégré, classeur binaire), un .xlsm, .xltm, .xlam ou .xlsb, et l'ancien .xls DOIVENT être refusés avec un message qui dit de l'enregistrer en « Classeur Excel (.xlsx) » (ou en CSV pour un .xls) ; rien n'est rangé.
+- **FR-032**: Un tableur DOIT rester au bureau : jamais « Montré à l'équipe », jamais un plan (formulaire, service et contraintes de la base) ; le terrain ne le voit, ne le trouve ni ne l'ouvre jamais (404).
+- **FR-033**: Un tableur DOIT toujours être servi en téléchargement (`Content-Disposition: attachment`), jamais affiché ; sa fiche dit qu'il n'a pas d'aperçu et propose « Télécharger ».
+
+**Mots de la visibilité (lot L5, C-G2)**
+
+- **FR-034**: Le formulaire DOIT dire, sous le choix de la visibilité, qui verra un document « Montré à l'équipe » (l'entreprise : tous les techniciens ; sinon, ceux de l'intervention ou de l'adresse, règles de FR-009) ; un document à prix DOIT se lire « Bureau seulement » avec la marque « prix » (liste, fiche, onglet « Documents » d'un chantier) ; le mot est « Montré à l'équipe » partout, formulaire et historique des chantiers compris. Le terrain ne voit ni pastille ni marque.
 
 **Journal, conservation et exploitation**
 

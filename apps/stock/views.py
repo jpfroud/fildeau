@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.worksites.models import Worksite
 
 from . import display, forms, queries, services
@@ -170,7 +171,7 @@ def article_edit(request, pk):
     page = {
         "title": "Modifier l'article",
         "back_url": reverse("stock:article", args=[item.pk]),
-        "submit": "Enregistrer les changements",
+        "submit": "Enregistrer",
         "article": item,
     }
     if request.method != "POST":
@@ -321,13 +322,17 @@ def entry(request, pk):
     if form.is_valid():
         data = form.cleaned_data
         try:
-            services.entry(
-                item,
-                actor=request.user,
-                quantity=data["quantity"],
-                unit=data["unit"],
-                note=data["note"],
-            )
+            with recorded_once(request, form):
+                services.entry(
+                    item,
+                    actor=request.user,
+                    quantity=data["quantity"],
+                    unit=data["unit"],
+                    note=data["note"],
+                )
+        except AlreadyRecordedError:
+            messages.info(request, ALREADY)
+            return redirect("stock:article", pk=item.pk)
         except ValidationError as error:
             item.refresh_from_db()
             form = _renewed(forms.EntryForm, request, item, error)
@@ -380,9 +385,16 @@ def movements(request):
     chosen = worksite.number if worksite is not None else None
     kind = types[key][0] if key else ""
     page = queries.movements(kind, worksite, _number(request.GET.get("page")))
-    filters = [("Tous", key == "", _url("stock:movements", chantier=chosen))] + [
-        (label, name == key, _url("stock:movements", type=name, chantier=chosen))
-        for name, (_, label) in types.items()
+    counts = queries.movement_counts(worksite)
+    filters = [("Tous", sum(counts.values()), key == "", _url("stock:movements", chantier=chosen))]
+    filters += [
+        (
+            label,
+            counts.get(value, 0),
+            name == key,
+            _url("stock:movements", type=name, chantier=chosen),
+        )
+        for name, (value, label) in types.items()
     ]
     context = {
         "page": page,

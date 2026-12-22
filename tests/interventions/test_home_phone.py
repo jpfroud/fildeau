@@ -7,7 +7,7 @@ produits (tests négatifs).
 """
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.urls import reverse
@@ -143,6 +143,16 @@ def test_office_gets_the_phone_home_after_the_dashboard(login_client, bureau, te
     assert reverse("interventions:detail", args=[job.number]) in _hrefs(activity_list)
     # Deux accueils dans une page : aucun identifiant en double (lecteurs d'écran, axe).
     assert _unique_ids(page)
+
+
+@pytest.mark.parametrize(("who", "copies"), [("direction", 2), ("bureau", 2), ("technicien", 1)])
+def test_the_date_of_a_home_is_written_in_full(monkeypatch, request, login_client, who, copies):
+    """s1-07, s1-13 (D-604) : « Mardi 17 novembre 2026 » sous « Tableau de bord » et sous
+    « Bonjour », jamais « Mardi 17.11.2026 » ; l'accueil du sous-traitant a son propre essai."""
+    monkeypatch.setattr(planning, "today", lambda: date(2026, 11, 17))
+    page = _home(login_client(request.getfixturevalue(who)))
+    assert page.count('<p class="page-date">Mardi 17 novembre 2026</p>') == copies
+    assert "Mardi 17.11.2026" not in page
 
 
 def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, technicien):

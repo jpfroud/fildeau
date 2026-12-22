@@ -1,22 +1,23 @@
-{# Une demande de correction (US5, FR-028, FR-029) : le jour, l'état écrit en toutes lettres, le message et la réponse ; « Répondre » pour la Direction, « Retirer » pour la personne tant qu'elle est en attente. #}
+{% load texts %}{# Une demande de correction (US5, FR-028, FR-029) : le jour, l'état écrit en toutes lettres, le message, ce qui est compté ce jour-là tant qu'elle attend (E-G3) et la réponse ; « Répondre » pour la Direction, « Retirer » pour la personne tant qu'elle est en attente. #}
 <li class="ts-request">
   <div class="ts-request-head">
-    <p class="ts-request-title">{% if show_person %}{{ row.person }} · {% endif %}{{ row.day|capfirst }}</p>
+    <p class="ts-request-title">{% if show_person %}{{ row.person }}{% dot %}{% endif %}{{ row.day|capfirst }}</p>
     <span class="status status--{{ row.tone }}">{{ row.status }}</span>
   </div>
   <p class="hint ts-request-line">{{ row.sent }}</p>
-  <p class="ts-request-message">{{ row.message }}</p>
-  {% if row.answered %}<p class="ts-request-answer"><span class="hint">{{ row.answered }}{% if row.answer %} :{% endif %}</span>{% if row.answer %} {{ row.answer }}{% endif %}</p>{% endif %}
+  <p class="ts-request-message">{{ row.message|unbroken }}</p>
+  {% if row.counted %}{% include "timesheets/_counted.html" with day=row.counted %}{% endif %}
+  {% if row.answered %}<p class="ts-request-answer"><span class="hint">{{ row.answered }}{% if row.answer %}&nbsp;:{% endif %}</span>{% if row.answer %} {{ row.answer|unbroken }}{% endif %}</p>{% endif %}
   {% if row.week_url or row.answer_url or row.withdraw_url %}
     <div class="ts-request-actions">
-      {% if row.week_url %}<a href="{{ row.week_url }}">Voir la semaine<span class="visually-hidden"> de {{ row.person }}, {{ row.day }}</span></a>{% endif %}
-      {% if row.answer_url %}<a class="button secondary i-send" href="{{ row.answer_url }}">Répondre<span class="visually-hidden"> à {{ row.person }}, {{ row.day }}</span></a>{% endif %}
+      {% if row.week_url %}<a href="{{ row.week_url }}">Voir la semaine<span class="visually-hidden"> {{ row.person|de }}, {{ row.day }}</span></a>{% endif %}
+      {% if row.answer_url %}<a class="button i-send ts-request-reply" href="{{ row.answer_url }}">Répondre<span class="visually-hidden"> à {{ row.person }}, {{ row.day }}</span></a>{% endif %}
       {% if row.withdraw_url %}
         <details class="remove">
           <summary>Retirer<span class="visually-hidden"> la demande du {{ row.day }}</span></summary>
           <form method="post" action="{{ row.withdraw_url }}">
             {% csrf_token %}
-            <p>Retirer la demande du {{ row.day }} ?</p>
+            <p>Retirer la demande du {{ row.day }}&nbsp;?</p>
             <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> de la demande du {{ row.day }}</span></button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>

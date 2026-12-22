@@ -64,13 +64,13 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
 | B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | En partie (F5 : étapes, photos, plans et documents sans prix, retards, « À facturer ») ; travaux supplémentaires, acomptes, budget d'heures et rentabilité écrits et testés sur la branche du lot F7, pas encore livrés | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
-| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6), documents plus tard | F4 |
+| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6) ; e-mail professionnel, date de fin d'un congé et documents faits (L6, 22.12.2026) | F4, L6 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | Fait (F10) | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) ; F15 codé (spécification 021), livré par sa PR | F15 |
 | B-56 Dépôt, gestion des stocks | [F240] [E] | Fait (F9, spécification 017) ; sans prix ni commande (D-106) | F9 |
 | B-57 Import des e-mails et PDF des régies | [JP] [E] | Fait (F3) ; relève des e-mails à activer par JP | F3 |
-| B-58 Intégration de bexio | [JP] [E] | En partie (L4 : référence saisie à la main) ; à activer par JP | F13 |
+| B-58 Intégration de bexio | [JP] [E] | Codée (F13, spécification 022), désactivée d'office ; à activer par JP (runbook, « bexio : activation ») ; sans activation, référence saisie à la main (L4) | F13 |
 | B-59 Accès limités des sous-traitants | [JP] [E] | À faire | F11 |
 | B-60 Rapport rédigé par IA | [E] | Hors programme (le client y renonce s'il faut payer) ; phrases types à la place (D-094) | F1 |
 | B-70 Droits par rôle, contrôlés côté serveur | [F11] [JP] [E] | Fait (V1) ; double authentification ; rôle sous-traitant | T2, F11 |
@@ -339,6 +339,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `bexio` (migrations), « À facturer » (`apps/interventions`, sans migration), `apps/worksites`.
 - En parallèle : F14.
 - JP : vérifier que l'offre bexio du client donne accès à l'API (coût éventuel), enregistrer l'application chez bexio, poser les secrets sur le serveur ; la Direction du client autorise la connexion. Sans cela : référence de facture saisie à la main, comme aujourd'hui.
+- État (22.12.2026) : codé sur la branche `f13-bexio` (spécification 022, D-380 à D-389, TM-090 à TM-094), recetté contre le faux bexio du dépôt (contrat vérifié après chaque essai, parcours E2E) : connexion par la Direction, contacts, brouillons des interventions et des chantiers sans doublon, relecture de nuit et au bouton, devis acceptés à la création d'un chantier, acomptes rapprochés (lecture seule), pannes ; désactivé d'office. Restent la revue, la QA et la livraison par la PR du lot ; puis l'étape `files` (minuteur `fildeau-bexio.timer`) et l'activation par JP (runbook, « bexio : activation » ; hypothèses H-01 à H-12 à contrôler).
 
 ### F14 — Entretiens périodiques
 

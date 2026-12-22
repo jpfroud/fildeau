@@ -20,7 +20,7 @@ Réponses par défaut : l'option recommandée est appliquée sans attendre (cons
 
 - Q: Urgence : le bureau choisit l'intervenant, ou le premier volontaire la prend ? → A: Les deux, au choix du bureau à chaque envoi : « Envoyer à un intervenant » ou « Proposer à l'équipe » (le premier qui touche « Je la prends » l'obtient). Cela tranche D-015.
 - Q: Par quels canaux ? → A: La cloche dans l'application, et les notifications du téléphone ou de l'ordinateur, activées par chacun sur son appareil. Ni SMS ni e-mail (coût, données personnelles chez un tiers).
-- Q: Quels changements du planning sont « importants » ? → A: Pour l'intervenant concerné : être affecté, être retiré, un changement de jour ou d'heure, une annulation, une réouverture par le bureau. Rien pour une description, une pièce jointe, une correction d'heures ou un statut de facturation.
+- Q: Quels changements du planning sont « importants » ? → A: Pour l'intervenant concerné : être affecté, être retiré, un changement de jour ou d'heure, une annulation, une réouverture par le bureau. Rien pour une description, une pièce jointe, une correction d'heures ou un statut de facturation (les heures corrigées préviennent la personne depuis le lot L6, 22.12.2026 : 015, FR-041).
 - Q: Que contient le message affiché sur l'écran verrouillé ? → A: Le type et le numéro seulement (« Urgence n° 2026-0142 ») : ni nom, ni adresse, ni objet, ni prix. Le détail s'ouvre dans l'application, après connexion.
 - Q: Combien de temps attendre une réponse avant d'alerter le bureau ? → A: 10 minutes par défaut, réglables par la Direction de 5 à 60 minutes ; une seule alerte par envoi.
 - Q: Que fait « Je ne peux pas » ? → A: La réponse et l'heure sont enregistrées, le bureau est alerté aussitôt ; le planning ne change pas tant que le bureau n'a pas choisi quelqu'un d'autre.
@@ -86,14 +86,14 @@ Le bureau affecte un intervenant, le retire, déplace un rendez-vous, annule une
 
 **Why this priority**: le client veut être notifié seulement des changements importants [F56] ; c'est aussi ce qui évite les déplacements inutiles.
 
-**Independent Test**: pour chaque type de changement, sur des données fictives, vérifier qu'une seule notification part, vers les seuls intervenants concernés, et qu'aucune ne part pour un changement de description ou une correction d'heures.
+**Independent Test**: pour chaque type de changement, sur des données fictives, vérifier qu'une seule notification part, vers les seuls intervenants concernés, et qu'aucune ne part pour un changement de description.
 
 **Acceptance Scenarios**:
 
 1. **Given** un technicien affecté à une intervention de demain, **When** le bureau la déplace à après-demain, **Then** il reçoit « Intervention n° … déplacée », et la cloche donne le nouveau jour et l'heure.
 2. **Given** deux intervenants, **When** le bureau en retire un, **Then** celui-ci reçoit « Retiré de l'intervention n° … » (sans lien vers une fiche qu'il ne peut plus ouvrir) ; l'autre ne reçoit rien.
 3. **Given** une intervention annulée par le bureau, **When** l'annulation est enregistrée, **Then** chaque intervenant affecté reçoit « Intervention n° … annulée », sans le motif.
-4. **Given** une modification de la description, une pièce jointe ajoutée, une correction d'heures ou un passage à « Facturée », **When** le bureau l'enregistre, **Then** aucune notification ne part.
+4. **Given** une modification de la description, une pièce jointe ajoutée ou un passage à « Facturée », **When** le bureau l'enregistre, **Then** aucune notification ne part.
 5. **Given** une personne du bureau qui intervient aussi sur le terrain, **When** elle s'affecte elle-même, **Then** elle ne reçoit pas de notification pour son propre geste.
 
 ---
@@ -177,7 +177,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **FR-004**: Chaque personne DOIT pouvoir activer les notifications de l'appareil qu'elle utilise depuis Profil (autorisation du navigateur, puis notification d'essai), voir la liste de ses appareils (nom lisible, date d'activation) et en retirer un.
 - **FR-005**: Profil DOIT expliquer quand l'activation n'est pas possible : autorisation refusée (comment la redonner), iPhone sans ajout à l'écran d'accueil (comment l'ajouter), navigateur incapable.
 - **FR-006**: Une notification active sur un appareil DOIT aussi être affichée par cet appareil ; le texte transmis au service de notification du téléphone ou du navigateur NE DOIT contenir que le type et le numéro (ni nom, ni adresse, ni objet, ni description, ni prix).
-- **FR-007**: Un appareil que le service de notification déclare inconnu ou expiré DOIT être retiré automatiquement ; tous les appareils d'un compte désactivé DOIVENT être retirés.
+- **FR-007**: Un appareil que le service de notification déclare inconnu ou expiré DOIT être retiré automatiquement ; tous les appareils d'un compte désactivé DOIVENT être retirés, et depuis le lot L6 (D-541) tous ceux d'un compte dont la Direction ferme les sessions, change le mot de passe ou réinitialise la double authentification : le téléphone a pu être perdu.
 - **FR-008**: Les notifications DOIVENT être effacées automatiquement 90 jours après leur création.
 - **FR-009**: Une personne NE DOIT jamais recevoir de notification pour son propre geste.
 
@@ -185,7 +185,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 
 - **FR-010**: L'intervenant concerné DOIT recevoir une notification quand le bureau : l'affecte à une intervention ; le retire d'une intervention ; change le jour, le créneau ou les heures d'une intervention qui lui est affectée ; annule une intervention qui lui est affectée (sans le motif) ; rouvre une intervention qui lui est affectée.
 - **FR-011**: Un enregistrement qui comporte plusieurs de ces changements DOIT donner une seule notification par intervenant concerné, qui les résume.
-- **FR-012**: Aucune notification NE DOIT partir pour : description, objet, contact, pièces jointes, corrections d'heures, de matériel ou de compte rendu, statuts « Terminée », « Facturée » ou « Non facturable », référence de facture.
+- **FR-012**: Aucune notification NE DOIT partir pour : description, objet, contact, pièces jointes, corrections de matériel ou de compte rendu (une correction d'heures prévient la personne depuis le lot L6 : 015, FR-041), statuts « Terminée », « Facturée » ou « Non facturable », référence de facture.
 - **FR-013**: La notification de retrait ou d'annulation NE DOIT pas mener à une fiche que l'intervenant ne peut plus ouvrir (règles D-033 et D-046).
 
 **Envoi d'urgence (US1, US2)**
@@ -213,10 +213,11 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **FR-028**: Les nouveaux écrans DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px), au style du lot look, et accessibles (la cloche et l'état des urgences sont lisibles sans couleur et par les lecteurs d'écran).
 - **FR-029**: La mise à jour NE DOIT ni interrompre le travail ni modifier les données existantes (D-071) ; les clés nécessaires aux notifications des appareils DOIVENT être créées sur le serveur, hors du dépôt, sans action de JP.
 - **FR-030**: Les données fictives locales DOIVENT couvrir ces parcours (urgences dans chaque état, notifications, appareils de test).
-- **FR-031** (recette finale, look-c n° 6 ; N-G8, N-F12, B-G12) : dès 1280 px, envoyée à un intervenant, la page d'envoi DOIT montrer les personnes à gauche et l'heure de début, la durée et le message à droite (proposée à l'équipe, la seule carte qui reste garde la largeur d'un formulaire) ; la phrase sous le formulaire DOIT dire le vrai délai réglé par la Direction, « Sans réponse après 10 minutes, tout le bureau est alerté », et la pastille de chacun l'état du moment de la liste « Employés » (FR-003 de la spécification 010).
-- **FR-032** (recette finale, look-c n° 9 ; décision 7) : une carte des « Urgences à traiter » du technicien DOIT donner le travail en titre (deux lignes au plus, « Urgent » au-dessus), puis la rue, puis ce qu'il faut faire et le numéro en petit (« À confirmer · n° 2026-0002 », « À prendre » pour une proposition à l'équipe).
-- **FR-033** (recette finale, look-c n° 18 ; B-F14, T-A27) : « Tout marquer comme lu » DOIT être un petit lien au-dessus de la liste, aligné à droite, plus un bouton ; le titre reste seul dans la barre du haut du bureau.
-- **FR-034** (recette finale, look-c n° 19 ; décision 4) : sur l'urgence reçue, le motif du refus DOIT passer par le gabarit commun des champs : « Pourquoi (facultatif) », sans deux-points ni « Je ne peux pas » répété ; le champ et le bouton « Je ne peux pas » restent sur une ligne quand la place le permet.
+- **FR-031** (lot L6, 22.12.2026, D-549): Quand un compte quitte la Direction ou le Bureau, les lignes de sa cloche réservées à ce rôle DOIVENT s'effacer dans le même enregistrement. Pour la Direction : congés demandés ou annulés, demandes de correction des heures, chantiers en retard, dépôt, échéances des véhicules. Pour le Bureau et la Direction : réponses et alertes des urgences, bons reçus, entretiens. Celles qui s'adressent à la personne restent. Un type ajouté DOIT dire à qui il s'adresse.
+- **FR-032** (recette finale, look-c n° 6 ; N-G8, N-F12, B-G12) : dès 1280 px, envoyée à un intervenant, la page d'envoi DOIT montrer les personnes à gauche et l'heure de début, la durée et le message à droite (proposée à l'équipe, la seule carte qui reste garde la largeur d'un formulaire) ; la phrase sous le formulaire DOIT dire le vrai délai réglé par la Direction, « Sans réponse après 10 minutes, tout le bureau est alerté », et la pastille de chacun l'état du moment de la liste « Employés » (FR-003 de la spécification 010).
+- **FR-033** (recette finale, look-c n° 9 ; décision 7) : une carte des « Urgences à traiter » du technicien DOIT donner le travail en titre (deux lignes au plus, « Urgent » au-dessus), puis la rue, puis ce qu'il faut faire et le numéro en petit (« À confirmer · n° 2026-0002 », « À prendre » pour une proposition à l'équipe).
+- **FR-034** (recette finale, look-c n° 18 ; B-F14, T-A27) : « Tout marquer comme lu » DOIT être un petit lien au-dessus de la liste, aligné à droite, plus un bouton ; le titre reste seul dans la barre du haut du bureau.
+- **FR-035** (recette finale, look-c n° 19 ; décision 4) : sur l'urgence reçue, le motif du refus DOIT passer par le gabarit commun des champs : « Pourquoi (facultatif) », sans deux-points ni « Je ne peux pas » répété ; le champ et le bouton « Je ne peux pas » restent sur une ligne quand la place le permet.
 
 ### Key Entities *(include if feature involves data)*
 

@@ -95,7 +95,7 @@
       </div>
 
       <div class="actions">
-        <button type="submit" class="cta i-check">{% if rule %}Enregistrer les changements{% else %}Enregistrer l'entretien{% endif %}</button>
+        <button type="submit" class="cta i-check">{% if rule %}Enregistrer{% else %}Enregistrer l'entretien{% endif %}</button>
         <a class="button secondary" href="{% if rule %}{% url 'maintenance:detail' rule.pk %}{% else %}{% url 'maintenance:list' %}{% endif %}">Annuler</a>
       </div>
     </form>

@@ -26,6 +26,8 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``meeting_changed`` : appelé dans la transaction de chaque enregistrement d'un rendez-vous
   simple (création, modification, retrait ; spécification 025, R7), avec ses jours, son moment
   et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
+- ``presences`` : état du jour de chaque employé (D-181), pour le point vert de sa ligne au
+  tableau de bord (s1-13, lot L8), une lecture par page.
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -34,9 +36,15 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from django.utils.html import format_html_join
+from django.utils.safestring import SafeString
+
 from .appointments import Appointment
 
 URGENT = "urgent"
+# Travail déjà fait, noté après coup (spéc. 023, D-461) : planifié puis terminé dans le même
+# envoi, sans prévenir personne.
+ALREADY_DONE = "already-done"
 
 
 @dataclass(frozen=True)
@@ -234,6 +242,37 @@ MaterialListener = Callable[..., None]
 _material_listeners: list[MaterialListener] = []
 
 
+# « À facturer » (lot F13, revue RV7) : une note par intervention et un en-tête, rendus par une
+# app du dessus (bexio) ; muets sans inscription. Le rendu demande les droits de la personne
+# connectée à l'app qui les fournit.
+NoteMaker = Callable[..., SafeString]
+_invoice_notes: list[NoteMaker] = []
+_invoice_headers: list[NoteMaker] = []
+
+
+def register_invoice_notes(maker: NoteMaker) -> NoteMaker:
+    if maker not in _invoice_notes:
+        _invoice_notes.append(maker)
+    return maker
+
+
+def invoice_notes(request, intervention) -> SafeString:
+    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription."""
+    return format_html_join(
+        "", "{}", ((maker(request, intervention=intervention),) for maker in _invoice_notes)
+    )
+
+
+def register_invoice_header(maker: NoteMaker) -> NoteMaker:
+    if maker not in _invoice_headers:
+        _invoice_headers.append(maker)
+    return maker
+
+
+def invoice_header(request) -> SafeString:
+    return format_html_join("", "{}", ((maker(request),) for maker in _invoice_headers))
+
+
 def register_material_listener(listener: MaterialListener) -> MaterialListener:
     if listener not in _material_listeners:
         _material_listeners.append(listener)
@@ -274,6 +313,28 @@ def meeting_changed(meeting, before: MeetingSnapshot, after: MeetingSnapshot, ac
         listener(meeting, before, after, actor)
 
 
+# (comptes, jour) -> état du jour (``label``, ``tone``) par identifiant de compte, en un nombre
+# fixe de requêtes, quel que soit le nombre de comptes.
+PresenceReader = Callable[..., dict]
+_presence_readers: list[PresenceReader] = []
+
+
+def register_presences(reader: PresenceReader) -> PresenceReader:
+    if reader not in _presence_readers:
+        _presence_readers.append(reader)
+    return reader
+
+
+def presences(workers: Iterable, day) -> dict[int, object]:
+    """État du jour de chaque employé ; vide sans lecteur inscrit. Un sous-traitant n'en a pas :
+    l'application ne sait pas quand il travaille."""
+    employees = [worker for worker in workers if not worker.is_subcontractor]
+    found: dict[int, object] = {}
+    for reader in _presence_readers:
+        found.update(reader(employees, day))
+    return found
+
+
 @contextmanager
 def use(
     *,
@@ -285,6 +346,7 @@ def use(
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
     meeting_listeners: Iterable[MeetingListener] = (),
+    presence_readers: Iterable[PresenceReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
     registries = (
@@ -296,6 +358,7 @@ def use(
         _action_makers,
         _material_listeners,
         _meeting_listeners,
+        _presence_readers,
     )
     saved = [list(registry) for registry in registries]
     replacements = (
@@ -307,6 +370,7 @@ def use(
         actions,
         material_listeners,
         meeting_listeners,
+        presence_readers,
     )
     for registry, replacement in zip(registries, replacements, strict=True):
         registry[:] = list(replacement)

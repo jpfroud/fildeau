@@ -11,7 +11,7 @@ from apps.documents import files
 from apps.documents.models import Document
 
 
-def test_the_table_lists_documents_images_and_short_videos():
+def test_the_table_lists_documents_images_short_videos_and_spreadsheets():
     assert {
         PDF: files.FileType((".pdf",), 20 * MEGABYTE, "PDF"),
         "image/jpeg": files.FileType((".jpg", ".jpeg"), 20 * MEGABYTE, "image"),
@@ -19,8 +19,12 @@ def test_the_table_lists_documents_images_and_short_videos():
         "image/webp": files.FileType((".webp",), 20 * MEGABYTE, "image"),
         "video/mp4": files.FileType((".mp4", ".m4v"), 50 * MEGABYTE, "vidéo"),
         "video/quicktime": files.FileType((".mov",), 50 * MEGABYTE, "vidéo"),
+        # Lot L5, rang 18 (D-489) : au bureau seulement.
+        files.XLSX: files.FileType((".xlsx",), 20 * MEGABYTE, "tableur"),
+        "text/csv": files.FileType((".csv",), 20 * MEGABYTE, "tableur"),
     } == files.CONTENT_TYPES
     assert {"video/mp4", "video/quicktime"} == files.VIDEOS
+    assert {files.XLSX, "text/csv"} == files.SPREADSHEETS
     assert files.MAX_FILES == 10
     assert files.MAX_TOTAL_SIZE == 200 * MEGABYTE
 

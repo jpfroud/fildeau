@@ -4,15 +4,10 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-helmet">Chantiers</h1>
-  {# Liste au style de la liste de référence (s1-16, D-229) : filtres d'état en pastilles, recherche et « Nouveau chantier » en tête ; une rangée par chantier (photo ou illustration, nom et numéro, lieu, dates, avancement écrit et en barre, état en mot). Le terrain voit ses seuls chantiers, sans client ni « Annulés » (FR-010, D-221). #}
-  {# Onglets « Chantiers » et « Sous-traitants » au bureau seulement (lot F11, D-304). #}
-  {% if is_office %}<div class="list-bar">{% section_tabs %}</div>{% endif %}
-  <div class="list-bar ws-list-bar">
-    <nav class="tabs ws-filters" aria-label="Filtrer les chantiers par état">
-      {% for name, label in filters %}
-        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </nav>
+  {# Liste au style de la liste de référence (s1-16, D-229) : recherche et « Nouveau chantier » en tête, filtres d'état dessous ; une rangée par chantier (photo ou illustration, nom et numéro, lieu, dates, avancement écrit et en barre, état en mot). Le terrain voit ses seuls chantiers, sans client ni « Annulés » (FR-010, D-221). #}
+  {# Même ordre que les autres listes (R-48, D-409) : onglets « Chantiers » et « Sous-traitants » (au bureau seulement, lot F11, D-304), recherche, « Nouveau chantier », puis les filtres. #}
+  <div class="list-bar">
+    {% if is_office %}{% section_tabs %}{% endif %}
     <form method="get" role="search" class="list-search list-search--bar i-search">
       <input type="hidden" name="etat" value="{{ chosen }}">
       <label class="visually-hidden" for="id_q">Rechercher un chantier</label>
@@ -21,22 +16,16 @@
     </form>
     {% if is_office %}<a class="button i-plus" href="{% url 'worksites:create' %}">Nouveau chantier</a>{% endif %}
   </div>
+  <nav class="filter-links" aria-label="Filtrer les chantiers par état">
+    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+  </nav>
   {% if cards %}
-    <ul class="ws-list">
+    {# Lot L5 (C-G6) : le total, comme la liste des documents ; sur chaque rangée, l'étape à suivre et son retard en mots (le rouge n'est jamais seul). Au téléphone (B-G16), l'état à côté du nom, l'adresse sur deux lignes au besoin, le client derrière son icône. #}
+    <p class="ws-count" id="ws-count">{{ count_label }}</p>
+    <ul class="ws-list" aria-describedby="ws-count">
       {% for card in cards %}
         <li>
-          <a class="ws-row" href="{{ card.url }}">
-            {% include "worksites/_photo.html" with card=card %}
-            <span class="ws-row-main">
-              <span class="ws-row-name">{{ card.name }}</span>
-              <span class="ws-row-sub"><span class="ws-row-number">{{ card.number }}</span> · {{ card.place }}</span>
-              <span class="ws-row-dates i-calendar"><span class="ws-row-period">{{ card.dates }}</span>{% if card.client %} <span class="ws-row-client"><span class="ws-row-dot" aria-hidden="true">·</span><span class="visually-hidden">Client :</span> {{ card.client }}</span>{% endif %}</span>
-            </span>
-            <span class="ws-row-progress">
-              {% include "worksites/_progress.html" with card=card %}
-            </span>
-            <span class="status status--{{ card.tone }} ws-state">{{ card.state_label }}</span>
-          </a>
+          {% include "worksites/_row.html" %}
         </li>
       {% endfor %}
     </ul>

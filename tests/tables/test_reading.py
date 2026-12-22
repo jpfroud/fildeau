@@ -94,6 +94,20 @@ def test_a_too_long_csv_cell_is_a_message():
         _read(content, "a.csv")
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        files.csv_bytes([("Famille", "Article"), ("Joints", "Joint\0 plat")]),
+        "Famille;Article\r\nJoints;Joint plat\r\n".encode("utf-16"),
+    ],
+    ids=["caractère nul", "UTF-16"],
+)
+def test_a_csv_with_null_characters_says_how_to_save_it(content):
+    """D-558 : la base les refuserait à l'import ; Excel en écrit dans son « Texte Unicode »."""
+    with pytest.raises(reading.Unreadable, match="CSV UTF-8"):
+        _read(content, "a.csv")
+
+
 def test_blank_rows_stop_the_reading_after_a_thousand():
     book = Workbook()
     sheet = book.active

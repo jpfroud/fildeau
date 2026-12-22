@@ -3,6 +3,8 @@
 US3, FR-012 à FR-015, FR-021, R3, R6, R7, SC-005, SC-006. Données fictives.
 """
 
+import html
+import re
 import threading
 from datetime import date, time, timedelta
 
@@ -281,8 +283,10 @@ def test_the_form_offers_active_field_workers_only(office, technicien, make_user
     page = office.get(reverse("planning:absences")).content.decode()
     assert "Tom Terrain" in page
     assert "Parti Ailleurs" not in page and "Assis Bureau" not in page
-    for reason in ("Congé (pas déduit des vacances)", "Formation", "Autre"):
-        assert reason in page
+    # D-394 : mots courts dans le formulaire, une seule ligne au téléphone ; l'aide dit la règle.
+    reasons = re.findall(r'<label for="id_reason_\d">.*?>\s*([^<>]+?)\s*</label>', page, re.S)
+    assert reasons == ["Congé", "Formation", "Autre"]
+    assert "Un congé noté ici n'est pas déduit des vacances." in html.unescape(page)
     assert "maladie" not in page.lower() and "santé" in page  # le rappel, jamais un motif
     # E-B1 (D-394) : le Bureau ne saisit pas de congé ; il sait à qui le demander.
     assert "Des vacances ? Demandez à la Direction de les saisir dans « Congés / Vacances »" in page

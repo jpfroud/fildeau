@@ -234,6 +234,8 @@ class FakeServer:
         self.tick_answers: list[tuple[int, str, str]] = []
         # Entretiens périodiques (lot F14) : réponses successives de create_maintenance_requests.
         self.recurring_answers: list[tuple[int, str, str]] = []
+        # Relecture de bexio (lot F13) : réponses successives de bexio_sync.
+        self.bexio_answers: list[tuple[int, str, str]] = []
         self.purge_answers: list[tuple[int, str, str]] = []
         # Empreinte complète des fichiers (D19) : durée simulée de chaque calcul, en secondes.
         self.fingerprint_delay = 0.0
@@ -403,6 +405,8 @@ class FakeServer:
                     return "notifications"
                 if "create_maintenance_requests" in words:
                     return "recurring"
+                if "bexio_sync" in words:
+                    return "bexio"
                 if "purge_expired" in words:
                     return "purge"
                 return "fingerprint" if "data_fingerprint" in words else "migrate"
@@ -515,6 +519,11 @@ class FakeServer:
         if self.recurring_answers:
             return fildeau.Result(*self.recurring_answers.pop(0))
         return self.ok(RECURRING_OK)
+
+    def do_bexio(self, args, **_):
+        if self.bexio_answers:
+            return fildeau.Result(*self.bexio_answers.pop(0))
+        return self.ok("RESULT bexio off\n")
 
     def do_fingerprint(self, args, **_):
         self.clock += self.fingerprint_delay

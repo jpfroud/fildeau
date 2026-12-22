@@ -245,6 +245,27 @@ def test_hours_stay_with_a_worker_no_longer_assigned(done, company, technicien_b
     assert pdf.Total("Lou Lavabo", "1 h 30") in data.hour_totals
 
 
+def test_a_counted_duration_is_the_only_duration_of_the_report(done, company):
+    # Cahier de recette, V4 : la régie lit la durée de la facture, pas deux durées.
+    Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
+    done.refresh_from_db()
+    data = report.build(done, produced_at=PRODUCED)
+    assert (data.counted, data.counted_workers) == ("2 h 30", ("Lou Lavabo", "Tom Terrain"))
+    text = _text(PdfReader(io.BytesIO(pdf.render(data))))
+    assert "Intervenants : Lou Lavabo, Tom Terrain" in text
+    assert "Durée : 2 h 30, trajet compris" in text
+    assert "Total :" not in text
+    assert "Total Tom Terrain" not in text
+
+
+def test_without_a_counted_duration_the_hours_stay(done, company):
+    data = report.build(done, produced_at=PRODUCED)
+    assert data.counted == ""
+    text = _text(PdfReader(io.BytesIO(pdf.render(data))))
+    assert "Total : 6 h" in text
+    assert "trajet compris" not in text
+
+
 def test_only_photos_shown_to_the_field_are_in_the_report(done, company):
     data = report.build(done, produced_at=PRODUCED)
     assert [photo.caption for photo in data.photos] == [
@@ -300,6 +321,35 @@ def test_the_logo_is_given_as_png(done, company):
     with Image.open(io.BytesIO(data.logo)) as image:
         assert image.format == "PNG"
         assert image.size == (400, 160)
+
+
+CLEAR, PAPER = (0, 0, 0, 0), (255, 255, 255, 255)
+WHITE, INK, BLUE = (255, 255, 255, 255), (20, 24, 30, 255), (20, 130, 250, 255)
+
+
+@pytest.mark.parametrize(
+    ("ground", "marks", "printed"),
+    [
+        # Lettres blanches, goutte bleue, fond transparent : le blanc sort en noir, le bleu en bleu.
+        (CLEAR, (WHITE, BLUE), ((0, 0, 0, 255), (5, 115, 235, 255))),
+        # Une seule couleur, ou des lettres sombres : elles se lisent déjà sur du papier.
+        (CLEAR, (BLUE, BLUE), (BLUE, BLUE)),
+        (CLEAR, (INK, INK), (INK, INK)),
+        # Un fond à lui, blanc comme la page : rien ne change.
+        (PAPER, (INK, BLUE), (INK, BLUE)),
+    ],
+)
+def test_a_logo_made_for_a_dark_screen_is_readable_on_paper(done, company, ground, marks, printed):
+    """D-459 : le logo clair des écrans sortait blanc sur blanc dans le rapport."""
+    logo, stored = Image.new("RGBA", (400, 160), ground), io.BytesIO()
+    for top, colour in zip((20, 100), marks, strict=True):
+        logo.paste(colour, (40, top, 360, top + 30))
+    logo.save(stored, format="PNG")
+    SiteSettings.objects.filter(pk=1).update(logo=_stored(stored.getvalue(), "png", "reglages"))
+    data = report.build(done, produced_at=PRODUCED)
+    with Image.open(io.BytesIO(data.logo)) as image:
+        assert image.getpixel((5, 5))[3] == ground[3]  # la transparence reste
+        assert tuple(image.getpixel((200, y)) for y in (35, 115)) == printed
 
 
 @pytest.mark.parametrize(
@@ -473,13 +523,15 @@ def test_many_time_ranges_on_one_day_still_give_the_report(office, bureau, techn
         assert expected in content, expected
 
 
-def test_the_report_keeps_the_entered_hours_whatever_the_counted_duration(office, done, company):
-    """Lot F6 (FR-019) : le rapport garde les heures saisies ; la durée comptée, les heures
-    facturables et le dépassement restent au bureau."""
+def test_a_counted_duration_replaces_the_entered_hours_in_the_report(office, done, company):
+    """Lot F6 (FR-019), précisé par le cahier de recette (V4, 22.12.2026) : une durée comptée
+    est la seule durée du rapport, trajet compris ; les heures facturables et le dépassement
+    restent au bureau."""
     Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
     content = _text(_pdf(office.get(_url(done))))
-    assert "Total : 6 h" in content
-    for hidden in ("Durée comptée", "2 h 30", "facturable", "Dépassement"):
+    assert "Durée : 2 h 30, trajet compris" in content
+    assert "Total : 6 h" not in content
+    for hidden in ("Durée comptée", "facturable", "Dépassement", "Durée à facturer"):
         assert hidden not in content, hidden
 
 

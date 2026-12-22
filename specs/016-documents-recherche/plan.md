@@ -837,6 +837,32 @@ Suppressed findings: none.
 - **Planches côte à côte** (hors dépôt, `.local/recette-look/planches-f8/`) : 7 planches (tableau de bord et bloc avec s1-13, liste et recherche avec s1-16, fiches et liste au téléphone avec s1-08), regardées et envoyées à JP. Seul écart restant : la hauteur du tableau de bord (relevé de convergence ci-dessus, suite de D-138).
 - **Contrôles locaux** (T046) : suite complète à 4651 verts, 80 ignorés (les E2E, lancés à part), sur `fa05109` (avant le correctif de la revue, dont les tests de la liste et de l'ajout ont été relancés ensuite : 29 verts) ; ruff (lint et format), Bandit (commande de la CI), `manage.py check --fail-level WARNING` et `makemigrations --check` propres sur `06987d3` ; E2E sur `06987d3`, en série dans les polices de la CI (image `fildeau-dev-cifonts`), sur une base neuve : 80 réussis.
 
+## Ajouts du lot L5 (22.12.2026) : demandes du client
+
+Demandes relevées par la relecture de couverture (rangs 11 et 18) ; décisions D-486 et D-489.
+
+### Recherche par ce qui entoure un fichier (FR-029, D-486)
+
+- `apps/documents/catalog.py` : `_text` lit, en plus du libellé et du nom, les colonnes `AROUND` de la sorte du fichier (adresse de l'immeuble lié, numéro de l'intervention, nom et numéro du chantier) et, si la personne est du bureau, `REGIE` (client, gérance). Une seule expression par branche (`_joined` : colonnes réunies, un lien absent vide), avec la règle de correspondance existante (`search.matching`) ; les jointures sont des jointures externes sur les liens facultatifs, sans multiplier les rangées (liens vers un seul objet).
+- Droits inchangés : chaque branche garde son filtre (R3) ; le texte ne fait que restreindre. Le terrain ne lit jamais `REGIE`. La recherche globale (bureau) passe par le même catalogue.
+- Essais : `tests/documents/test_search_links.py` (adresse, lieu, intervention, chantier, régie au bureau ; terrain : exactement ce qu'il ouvre, rien par la régie ; autre technicien ; sous-traitant 403 et catalogue vide ; recherche globale).
+
+### Mots de la visibilité (FR-034, relecture C-G2 et C-F3)
+
+- `catalog.visibility` : un document à prix rend « Bureau seulement » ; la marque « prix » (`documents/_price_mark.html`, texte caché « Contient des ») est écrite à côté par `_row.html` et `detail.html`, et en ligne par l'onglet des chantiers (qui n'inclut pas les gabarits de « Documents »).
+- `forms.WHO_SEES` en aide du champ « Visibilité » (ajout et modification) ; chantiers : case « Montré à l'équipe », aide « L'équipe du chantier le voit au téléphone. », messages et historique avec le même mot (le message de la contrainte de la base reste, pour éviter une migration : jamais lu dans un parcours normal).
+- `site.css` (partie « Documents ») : colonne de visibilité de 12 rem calée à gauche (C-F3), `.doc-row-flags`, `.doc-head-flags`, `.doc-price-mark`. Essais : `tests/documents/test_visibility_words.py`.
+
+### Tableurs au bureau (US8, FR-030 à FR-033, D-489, TM-103)
+
+- `files.py` : `XLSX` et `CSV` dans `CONTENT_TYPES` (20 Mo, « tableur »), `SPREADSHEETS` ; le sélecteur de fichiers les propose (jamais .xls, .xlsm, .xlsb).
+- `spreadsheet.py` (nouveau, comme `video.py`) : choisi par l'extension dans `services._check` ; .xlsm, .xltm, .xlam, .xlsb et .xls refusés avec leur message ; .xlsx : en-tête ZIP, répertoire borné (`MAX_MEMBERS`, `MAX_UNZIPPED`), aucun élément actif (`vbaProject`, `xl/macrosheets/`, `xl/activeX/`, `xl/embeddings/`, `xl/workbook.bin`), `[Content_Types].xml` lu en 1 Mo au plus par `defusedxml.ElementTree` (`forbid_dtd=True` ; defusedxml est déjà dans `pyproject.toml` et `uv.lock`), aucun type « macro », « vbaProject », « activeX », « oleObject », et le type principal du classeur ordinaire ; erreurs de l'archive (`BadZipFile`, `zlib.error`, élément chiffré…) : « ne s'ouvre pas ». CSV : décodé par morceaux (UTF-8 avec ou sans marque, sinon Windows-1252), caractères de contrôle refusés. Rien n'est extrait ni écrit ailleurs que le fichier envoyé.
+- Modèle : `content_type` passe à 100 caractères (le type d'un .xlsx en a 65 ; élargissement admis par `migration_safety`) ; contraintes `documents_document_spreadsheet_office_only` et `documents_document_plan_not_spreadsheet` ; contraintes du type et de la taille refaites depuis la table (migration `0002_spreadsheets`). Retour arrière : l'ancienne version lit un tableur comme un document ; la contrainte de la base l'empêche de le montrer à l'équipe (une telle modification lui répondrait une erreur).
+- Service : `check_spreadsheet` à l'ajout et à la modification (`SPREADSHEET_OFFICE_ONLY`, `SPREADSHEET_NOT_PLAN`) ; formulaire de modification : ni « C'est un plan » ni « Montré à l'équipe » pour un tableur.
+- Lecture : `documents_visible_to` écarte les tableurs du terrain (en plus de la contrainte) ; filtre « Documents » : PDF et tableurs ; `Row.file_kind` « sheet » ; `documents:file` toujours en `attachment` pour un tableur ; fiche sans aperçu.
+- `.xls` : refusé faute de contrôle sûr des macros sans nouvelle dépendance (question à JP dans D-489 : garder ce refus, ou accepter une dépendance comme `olefile` pour l'analyser).
+- Essais : `tests/documents/test_spreadsheets.py` (classeur et CSV acceptés, quinze refus, archive bornée, bureau seulement, contraintes, terrain, téléchargement, modification, formulaire, sélecteur, icône) ; `tests/documents/test_files.py` (table).
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

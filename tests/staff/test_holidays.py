@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
 
 from apps.core.models import AuditEntry
 from apps.staff import holidays
@@ -179,6 +180,31 @@ def test_changing_canton_keeps_only_the_worked_days_both_have(direction, geneva)
     assert AuditEntry.objects.filter(action="holidays.canton").count() == 2
     assert holidays.save_settings(canton="VD", observed=[], actor=direction) == "jours"
     assert holidays.save_settings(canton="VD", observed=[], actor=direction) == ""
+
+
+@pytest.mark.django_db
+def test_the_service_keeps_a_chosen_canton(direction, geneva):
+    """I-11 : même une page ouverte avant le choix du canton ne l'efface pas."""
+    with pytest.raises(ValidationError, match="Choisissez un canton."):
+        holidays.save_settings(canton="", observed=[], actor=direction)
+    assert holidays.current_settings().canton == "GE"
+    assert AuditEntry.objects.filter(action="holidays.canton").count() == 1
+
+
+@pytest.mark.django_db
+def test_a_holiday_absent_from_the_shown_year_keeps_its_choice(login_client, direction):
+    """Neuchâtel ne connaît le lendemain du Nouvel An et de Noël que certaines années : une page
+    d'une autre année, enregistrée sans rien toucher, ne les note pas « travaillés »."""
+    holidays.save_settings(canton="NE", observed=[], actor=direction)
+    shown = [holiday.code for _, holiday in holidays.year_list("NE", 2026)]
+    assert "ne_jan_2" not in shown and "ne_dec_26" not in shown
+    client = login_client(direction)
+    url = f"{reverse('staff:holidays')}?annee=2026"
+    page = client.post(url, {"canton": "NE", "observed": shown}, follow=True).content.decode()
+    assert "Rien n&#x27;a changé." in page
+    assert holidays.current_settings().worked_holidays == []
+    client.post(url, {"canton": "NE", "observed": shown[1:]})
+    assert holidays.current_settings().worked_holidays == [shown[0]]
 
 
 @pytest.mark.django_db

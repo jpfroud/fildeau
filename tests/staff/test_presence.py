@@ -1,27 +1,36 @@
-"""État du jour des employés et jours de travail (lot F6, spec 015, US6, D-268, FR-031).
+"""État du jour des employés : jours de travail (lot F6, spec 015, US6, D-268, FR-031) et fin d'un
+congé ou d'une absence (lot L6, spec 010, FR-026, D-421).
 
 « Ne travaille pas » (ton « off ») après « Fermé » et avant « En poste » ; appelée en urgence ce
-jour-là, la personne est « En intervention ». Aujourd'hui, l'état du moment (B-G12, look-c n° 6
-de la recette finale). Données fictives seulement.
+jour-là, la personne est « En intervention ». « En congé » et « Absent » disent jusqu'à quand.
+Aujourd'hui, l'état du moment (B-G12, look-c n° 6 de la recette finale). Données fictives seulement.
 """
 
 from datetime import date, datetime, time, timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import WorkingDay
-from apps.interventions import meetings
-from apps.interventions.models import Status
-from apps.staff import holidays
+from apps.interventions import extensions, meetings
+from apps.interventions.absences import add_absence
+from apps.interventions.models import Absence, Status
+from apps.staff import holidays, leave
 from apps.staff.models import HALF_DAY_FIELDS, LeaveRequest, LeaveStatus, WorkSchedule
 from apps.staff.presence import CLOSED, NOT_WORKING, PRESENT, WORKING, Presence, presences
 from tests import factories
+from tests.staff.conftest import leave_data
 
 pytestmark = pytest.mark.django_db
 
 MONDAY = date(2027, 1, 11)
+WEDNESDAY = MONDAY + timedelta(days=2)
 FRIDAY = MONDAY + timedelta(days=4)
+NEXT_MONDAY = MONDAY + timedelta(days=7)
+NEXT_FRIDAY = FRIDAY + timedelta(days=7)
 
 
 @pytest.fixture
@@ -156,3 +165,167 @@ def test_leave_still_comes_first(company_hours, bureau, direction, technicien):
         decided_at=timezone.now(),
     )
     assert _state(technicien, MONDAY, 10, 15).label == "En congé"
+
+
+# Jusqu'à quand (lot L6, FR-026, D-421) ----------------------------------------------------------
+
+
+def _away(worker, start, end, *, period="journee", reason="conge", **extra):
+    return Absence.objects.create(
+        worker=worker,
+        start_date=start,
+        end_date=end,
+        period=period,
+        reason=reason,
+        created_by=worker,
+        **extra,
+    )
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        (MONDAY - timedelta(days=3), "En poste"),
+        (MONDAY, "En congé jusqu'au 15.01"),
+        (WEDNESDAY, "En congé jusqu'au 15.01"),
+        (FRIDAY - timedelta(days=1), "En congé jusqu'au 15.01"),
+        (FRIDAY, "En congé aujourd'hui"),
+        (NEXT_MONDAY, "En poste"),
+    ],
+)
+def test_a_leave_says_its_last_day(technicien, day, expected):
+    _away(technicien, MONDAY, FRIDAY)
+    assert presences([technicien], day)[technicien.pk].label == expected
+
+
+def test_an_accepted_leave_gives_the_same_words_and_a_pending_one_nothing(
+    direction, technicien, technicien_b
+):
+    leave.add_leave(technicien, leave_data(MONDAY, FRIDAY), actor=direction)
+    LeaveRequest.objects.create(
+        employee=technicien_b, created_by=technicien_b, **leave_data(MONDAY, FRIDAY)
+    )
+    found = presences([technicien, technicien_b], WEDNESDAY)
+    assert (found[technicien.pk].label, found[technicien.pk].tone) == (
+        "En congé jusqu'au 15.01",
+        "warn",
+    )
+    assert found[technicien_b.pk] == PRESENT
+
+
+@pytest.mark.parametrize(
+    ("slots", "expected"),
+    [
+        (["matin"], "En congé ce matin"),
+        (["apres_midi"], "En congé cet après-midi"),
+        (["matin", "apres_midi"], "En congé aujourd'hui"),
+        (["matin", "journee"], "En congé jusqu'au 15.01"),
+    ],
+)
+def test_half_days_say_which_half(technicien, slots, expected):
+    """Le moment d'un congé vaut chaque jour : une semaine de matins reste « ce matin »."""
+    for slot in slots:
+        _away(technicien, MONDAY, FRIDAY, period=slot)
+    assert presences([technicien], WEDNESDAY)[technicien.pk].label == expected
+
+
+@pytest.mark.parametrize(
+    ("second_start", "expected"),
+    [
+        (FRIDAY + timedelta(days=1), "En congé jusqu'au 22.01"),
+        (NEXT_MONDAY, "En congé jusqu'au 22.01"),  # seul le week-end les sépare
+        (NEXT_MONDAY + timedelta(days=1), "En congé jusqu'au 15.01"),  # elle travaille le lundi
+    ],
+)
+def test_two_leaves_in_a_row_read_as_one(technicien, second_start, expected):
+    _away(technicien, second_start, NEXT_FRIDAY)
+    _away(technicien, MONDAY, FRIDAY)
+    assert presences([technicien], WEDNESDAY)[technicien.pk].label == expected
+
+
+def test_a_half_day_after_a_leave_does_not_extend_it(technicien):
+    _away(technicien, MONDAY, FRIDAY)
+    _away(technicien, NEXT_MONDAY, NEXT_MONDAY, period="matin")
+    assert presences([technicien], WEDNESDAY)[technicien.pk].label == "En congé jusqu'au 15.01"
+
+
+def test_the_year_is_written_for_a_far_end(technicien, technicien_b):
+    _away(technicien, MONDAY, date(2027, 7, 13))  # 183 jours : six mois
+    _away(technicien_b, MONDAY, date(2027, 7, 14))
+    found = presences([technicien, technicien_b], MONDAY)
+    assert found[technicien.pk].label == "En congé jusqu'au 13.07"
+    assert found[technicien_b.pk].label == "En congé jusqu'au 14.07.2027"
+
+
+def test_another_absence_says_it_too_without_its_reason(technicien):
+    _away(technicien, MONDAY, FRIDAY, reason="autre")
+    found = presences([technicien], WEDNESDAY)[technicien.pk]
+    assert (found.label, found.tone) == ("Absent jusqu'au 15.01", "warn")
+
+
+def test_a_leave_hides_the_absence_that_follows_it(technicien):
+    """Le congé l'emporte ce jour-là ; l'absence qui suit n'est pas un congé."""
+    _away(technicien, MONDAY, WEDNESDAY)
+    _away(technicien, MONDAY, FRIDAY, reason="formation")
+    assert presences([technicien], MONDAY)[technicien.pk].label == "En congé jusqu'au 13.01"
+    assert presences([technicien], FRIDAY)[technicien.pk].label == "Absent aujourd'hui"
+
+
+def test_a_removed_absence_says_nothing(technicien):
+    _away(technicien, MONDAY, FRIDAY, removed_at=timezone.now(), removed_by=technicien)
+    assert presences([technicien], WEDNESDAY)[technicien.pk] == PRESENT
+
+
+def test_the_dashboard_says_until_when_under_the_name(
+    monkeypatch, login_client, bureau, technicien, technicien_b
+):
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: MONDAY)
+    _away(technicien, MONDAY, FRIDAY)
+    office = login_client(bureau)
+    page = office.get("/").content.decode()
+    assert page.count('class="worker-away"') == 1
+    assert '<span class="worker-away">En congé jusqu&#x27;au 15.01</span>' in page
+    # Le planning de la semaine montre l'absence dans ses jours, pas l'état du jour.
+    assert "worker-away" not in office.get(reverse("planning:week")).content.decode()
+
+
+# Point vert du tableau de bord (s1-13, lot L8) ------------------------------------------------
+
+
+def test_the_dashboard_marks_who_is_in_today(
+    monkeypatch, login_client, bureau, technicien, technicien_b
+):
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: MONDAY)
+    add_absence(
+        worker=technicien_b,
+        start_date=MONDAY,
+        end_date=MONDAY,
+        period="journee",
+        reason="autre",
+        actor=bureau,
+    )
+    office = login_client(bureau)
+    page = office.get("/").content.decode()
+    # En poste : le point, son infobulle et le mot pour les lecteurs d'écran.
+    dot = '<span class="presence-dot" title="En poste aujourd\'hui" aria-hidden="true"></span>'
+    assert page.count('class="presence-dot"') == page.count(dot) == 1
+    assert "Tom Terrain, en poste aujourd'hui</span>" in page
+    # Absente : ni point ni mot.
+    assert '<span class="visually-hidden">Lou Lavabo</span>' in page
+    factories.planned(bureau, [technicien], MONDAY)
+    assert "Tom Terrain, en intervention aujourd'hui</span>" in office.get("/").content.decode()
+    # Le planning d'une semaine n'est pas celui du jour : sans point.
+    assert "presence-dot" not in office.get(reverse("planning:week")).content.decode()
+
+
+def test_presences_are_read_once_for_the_whole_team(bureau, make_user, django_assert_num_queries):
+    team = [make_user(f"equipe.{n}.test", role="technicien") for n in range(6)]
+    with CaptureQueriesContext(connection) as alone:
+        assert extensions.presences(team[:1], MONDAY)[team[0].pk] == PRESENT
+    with django_assert_num_queries(len(alone)):
+        assert len(extensions.presences(team, MONDAY)) == 6
+    # L'application ne sait pas quand un sous-traitant travaille : elle n'en dit rien.
+    outside = factories.subcontractor(factories.company(bureau))
+    assert extensions.presences([outside], MONDAY) == {}
+    with extensions.use():
+        assert extensions.presences(team, MONDAY) == {}

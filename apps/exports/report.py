@@ -21,7 +21,7 @@ from collections import defaultdict
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageChops
 
 from apps.core.site_settings import MAX_LOGO_PIXELS, current_settings
 from apps.core.uploads import IMAGES
@@ -50,6 +50,27 @@ class ImageTooLarge(ValueError):
 UNREADABLE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 
 
+def _for_paper(logo: Image.Image) -> Image.Image:
+    """Logo lisible sur une page blanche (D-459). Lettres claires sur fond transparent, il est fait
+    pour le fond noir de l'application et sortait blanc sur blanc : ses clairs et ses sombres
+    s'inversent, ses couleurs restent. Un logo sombre, ou qui a son propre fond, ne change pas."""
+    if logo.mode != "RGBA":
+        return logo
+    red, green, blue, alpha = logo.split()
+    own_ground = alpha.histogram()[0] * 4 < logo.width * logo.height
+    shades = logo.convert("L").histogram(alpha)  # points visibles seulement, du noir au blanc
+    if own_ground or sum(shades[200:]) <= sum(shades[:80]):
+        return logo
+    # Chaque couleur garde ses écarts entre rouge, vert et bleu ; sa clarté passe à l'opposé.
+    lightest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    darkest = ImageChops.darker(ImageChops.darker(red, green), blue)
+    room = ImageChops.invert(lightest)
+    bands = [
+        ImageChops.subtract(ImageChops.add(band, room), darkest) for band in (red, green, blue)
+    ]
+    return Image.merge("RGBA", (*bands, alpha))
+
+
 def _reduced(stream, *, longest: int, transparent: bool, max_pixels: int) -> tuple[bytes, int, int]:
     """Image réduite (JPEG, ou PNG qui garde la transparence) et ses dimensions.
 
@@ -67,7 +88,7 @@ def _reduced(stream, *, longest: int, transparent: bool, max_pixels: int) -> tup
     picture.thumbnail((longest, longest))
     buffer = io.BytesIO()
     if transparent:
-        picture.save(buffer, format="PNG")
+        _for_paper(picture).save(buffer, format="PNG")
     else:
         picture.save(buffer, format="JPEG", quality=PHOTO_QUALITY)
     return buffer.getvalue(), picture.width, picture.height
@@ -246,6 +267,10 @@ def build(intervention, *, produced_at) -> pdf.Report:
     hours, hour_totals, hours_total = _hours(intervention, has_visits)
     location = intervention.location
     assignments = intervention.assignments.select_related("worker")
+    workers = tuple(
+        worker.display_name for worker in sorted((a.worker for a in assignments), key=name_order)
+    )
+    counted = intervention.counted_minutes
     return pdf.Report(
         number=intervention.number,
         produced_on=f"{timezone.localtime(produced_at):%d.%m.%Y à %H:%M}",
@@ -258,14 +283,15 @@ def build(intervention, *, produced_at) -> pdf.Report:
         place=location.place,
         work_order_ref=intervention.work_order_ref,
         appointment=intervention.appointment.label(),
-        workers=tuple(
-            worker.display_name
-            for worker in sorted((a.worker for a in assignments), key=name_order)
-        ),
+        workers=workers,
         description=intervention.description,
         hours=hours,
         hour_totals=hour_totals,
         hours_total=hours_total,
+        # Une durée comptée, trajet compris, est la seule durée du rapport : celle de la facture
+        # (cahier de recette, V4). Ses intervenants : ceux des heures, sinon ceux prévus.
+        counted=duration_label(counted) if counted is not None else "",
+        counted_workers=tuple(total.worker for total in hour_totals) or workers,
         material=tuple(
             pdf.MaterialRow(
                 line.quantity_display,

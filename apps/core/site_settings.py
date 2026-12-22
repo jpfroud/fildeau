@@ -38,7 +38,10 @@ class SiteSettingsForm(forms.Form):
         label="Logo",
         required=False,
         help_text="Image PNG, JPEG ou WebP, 2 Mo au plus.",
-        widget=forms.FileInput(attrs={"accept": ",".join(sorted(IMAGES.values()))}),
+        # La tuile parle d'une image, pas d'une photo (« Aucune image choisie »).
+        widget=forms.FileInput(
+            attrs={"accept": ",".join(sorted(IMAGES.values())), "data-file-noun": "image"}
+        ),
     )
     remove_logo = forms.BooleanField(label="Retirer le logo actuel", required=False)
 
@@ -49,7 +52,9 @@ class SiteSettingsForm(forms.Form):
         cleaned = super().clean()
         if logo := cleaned.get("logo"):
             try:
-                checked = check_file(logo, max_size=MAX_LOGO_SIZE, images_only=True)
+                checked = check_file(
+                    logo, max_size=MAX_LOGO_SIZE, images_only=True, strip_details=True
+                )
                 if _pixels(logo) > MAX_LOGO_PIXELS:
                     raise forms.ValidationError(LOGO_TOO_LARGE)
                 cleaned["checked_logo"] = checked

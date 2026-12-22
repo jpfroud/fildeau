@@ -2,6 +2,8 @@
 
 Nouvelle application `staff` (couche au-dessus de `interventions`, D-180). Une seule migration additive (`staff/0001_initial`) : cinq `CreateModel` et la création des fiches des comptes existants (`CreateRowsForEach`, research.md R3). Aucune migration ailleurs : l'absence et la couleur de planning restent celles de 002.
 
+Complément du lot L6 (22.12.2026) : `staff/0003`, additive elle aussi (deux colonnes de `Employee`, la table `EmployeeDocument`), compatible avec la version en service (D-071).
+
 ## Employee (`staff_employee`) — fiche d'un employé
 
 | Champ | Type | Règle |
@@ -12,6 +14,8 @@ Nouvelle application `staff` (couche au-dessus de `interventions`, D-180). Une s
 | `start_date` | date, facultative | entrée en fonction |
 | `activity_rate` | entier, 100 par défaut | contrainte : de 5 à 100 et multiple de 5 |
 | `photo` | texte 200, vide par défaut | nom du fichier enregistré (`staff-photos/…`), jamais une adresse |
+| `work_email` | adresse e-mail (254), vide par défaut, aussi dans la base | e-mail professionnel (FR-025) ; montré au bureau seulement ; jamais au journal |
+| `inactive_since` | date, facultative | premier passage de la purge qui a vu le compte désactivé ; vidée quand il est actif de nouveau (FR-032) |
 
 Lecture tolérante : `employee_of(user)` rend la fiche, ou une fiche vide non enregistrée si elle manque (compte créé par l'ancienne version pendant un déploiement).
 
@@ -63,7 +67,7 @@ Contraintes : unique (`employee`, `year`) ; bornes ; demi-journées (`days * 2` 
 | `created_at` | date et heure | |
 | `decided_by` | → compte, facultatif, `PROTECT` | dernière décision (acceptation, refus, annulation, retrait) |
 | `decided_at` | date et heure, facultative | |
-| `decision_note` | texte 200, vide par défaut | motif du refus ; jamais au journal |
+| `decision_note` | texte 200, vide par défaut | motif du refus ; jamais au journal ; lu, comme la remarque, par l'employé et la Direction seulement (D-560) |
 | `absence` | → `interventions.Absence`, facultative, `SET_NULL`, `related_name="+"` | absence créée à l'acceptation (intervenant) ; le planning refuse de la retirer tant que le congé est accepté (garde inscrite par `staff`, R9) ; une purge qui efface l'absence laisse la demande sans lien (R14) |
 
 Contraintes : fin ≥ début ; valeurs de `kind`, `period`, `status` ; `decided_at` vide si et seulement si `pending` ; `absence` vide si `pending`, `refused` ou `cancelled`. Index : (`employee`, `start_date`), (`status`, `start_date`).
@@ -79,6 +83,24 @@ pending ──accept──▶ accepted ──withdraw──▶ withdrawn
 
 Journal (`leave.request`, `leave.add`, `leave.accept`, `leave.refuse`, `leave.cancel`, `leave.withdraw`) : identifiants, type, jours et moment, jamais la remarque ni le motif.
 
+## EmployeeDocument (`staff_employeedocument`) — document d'un employé (lot L6)
+
+| Champ | Type | Règle |
+|---|---|---|
+| `employee` | → compte, `PROTECT`, sans relation inverse | la personne concernée |
+| `kind` | texte 12 | `contrat`, `permis`, `attestation`, `formation` |
+| `file` | fichier (200) | `staff-documents/<année>/<aléatoire><extension>` ; jamais servi par son adresse de fichier |
+| `original_name` | texte 120 | nom d'origine assaini ; affichage et téléchargement seulement, jamais au journal |
+| `content_type` | texte 30 | type reconnu sur le contenu : PDF, JPEG, PNG, WebP |
+| `size` | entier | de 1 octet à 20 Mo |
+| `sha256` | texte 64 | empreinte |
+| `uploaded_by` | → compte, `PROTECT` | la Direction |
+| `uploaded_at` | date et heure | |
+
+Contraintes : valeurs de `kind` et de `content_type`, bornes de `size`. Ordre : le plus récent d'abord. Pas d'état : un retrait efface la ligne (le journal garde qui, quand, de qui et quelle sorte).
+
+Journal (`employee_document.add`, `.open`, `.remove`) : objet `employee_document`, valeur `employee=<compte> kind=<sorte>`.
+
 ## Lectures d'autres applications (sans migration)
 
 - `interventions.Absence` : créée par `absences.add_absence` (motif « Congé ») à l'acceptation, retirée par `absences.remove_absence` au retrait ; effacée par `absences.purge_ended_before` (conservation).
@@ -88,3 +110,5 @@ Journal (`leave.request`, `leave.add`, `leave.accept`, `leave.refuse`, `leave.ca
 ## Conservation (D-186)
 
 Avec une durée de N ans : limite = aujourd'hui moins N ans ; effacés chaque nuit : demandes dont le dernier jour est avant la limite, absences du planning dont le dernier jour est avant la limite (retirées ou non), droits annuels des années terminées avant la limite. Les photos des comptes désactivés sont effacées chaque nuit, quelle que soit la durée.
+
+Documents d'un employé (D-423) : effacés, ligne et fichier, quand le compte est désactivé depuis avant la limite (`inactive_since`) et que le document a été ajouté avant elle. Sans durée choisie, ou compte actif : jamais.

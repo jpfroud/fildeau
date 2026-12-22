@@ -11,7 +11,7 @@ encore (FR-003, FR-013) ; sinon la notification garde son texte, sans lien.
 
 import re
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
@@ -25,13 +25,16 @@ from apps.chat.access import member_group_names, menu_unread
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.colors import LOCK_NAMESPACE, short_name
 from apps.interventions.meetings import visible_to as meetings_visible_to
+from apps.interventions.planning import monday_of
 from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
 from .models import (
+    DIRECTION_KINDS,
     KINDS,
     MAX_DEVICES,
     MAX_TEXT,
+    OFFICE_KINDS,
     RETENTION_DAYS,
     TO_CHAT,
     TO_HOURS_REVIEW,
@@ -97,6 +100,7 @@ def notify(
     stock_article_id=None,
     vehicle_id=None,
     meeting=None,
+    hours_day=None,
     facts: str = "",
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009),
@@ -128,6 +132,7 @@ def notify(
                 stock_article_id=stock_article_id,
                 vehicle_id=vehicle_id,
                 meeting=meeting,
+                hours_day=hours_day,
                 text=text,
             )
             for user in users
@@ -235,6 +240,53 @@ def notify_stock_taken(event) -> list[Notification]:
     return touched
 
 
+# Heures (lot L6, D-543) -------------------------------------------------------------------------
+
+
+def hours_changed_text(count: int, last: str) -> str:
+    """Le dernier changement, et combien d'autres le même jour."""
+    if count <= 1:
+        return last[:MAX_TEXT]
+    others = "1 autre changement" if count == 2 else f"{count - 1} autres changements"
+    return f"{last} (et {others})"[:MAX_TEXT]
+
+
+def notify_hours_changed(change, actor) -> Notification | None:
+    """Heures d'une personne changées par le bureau : une seule notification pour les changements
+    d'un même jour (D-543). Le premier crée la ligne et alerte l'appareil ; les suivants la
+    reprennent (nombre + 1, dernier changement, heure remise, de nouveau non lue) sans alerter.
+
+    Le verrou du compte de la personne sérialise deux changements simultanés. Jamais pour
+    l'auteur du geste, ni pour un compte désactivé."""
+    if change.worker_id == getattr(actor, "pk", None):
+        return None
+    now = timezone.now()
+    today = timezone.localdate(now)
+    with transaction.atomic():
+        reachable = get_user_model().objects.reachable(today).staff()
+        person = reachable.select_for_update(of=("self",)).filter(pk=change.worker_id).first()
+        if person is None:
+            return None
+        midnight = timezone.make_aware(datetime.combine(today, time.min))
+        note = (
+            Notification.objects.select_for_update(of=("self",))
+            .filter(recipient=person, kind=Kind.HOURS_CHANGED, created_at__gte=midnight)
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        if note is None:
+            facts = hours_changed_text(1, change.text)
+            created = notify(
+                [person], Kind.HOURS_CHANGED, actor=actor, hours_day=change.day, facts=facts
+            )
+            return created[0] if created else None
+        note.count += 1
+        note.text = hours_changed_text(note.count, change.text)
+        note.hours_day, note.created_at, note.read_at = change.day, now, None
+        note.save(update_fields=["count", "text", "hours_day", "created_at", "read_at"])
+    return note
+
+
 def mark_chat_read(group, user) -> int:
     """Conversation lue : ses lignes non lues de la cloche aussi, par une mise à jour
     conditionnelle (research.md R4)."""
@@ -244,6 +296,18 @@ def mark_chat_read(group, user) -> int:
         kind__in=(Kind.CHAT_MESSAGE, Kind.CHAT_ADDED),
         read_at__isnull=True,
     ).update(read_at=timezone.now())
+
+
+def forget_reserved(user) -> int:
+    """Efface de la cloche les lignes que le rôle de ce compte ne reçoit plus (D-549) : il vient de
+    quitter la Direction ou le Bureau (``apps/accounts/roles.py``). Combien l'ont été."""
+    kinds = set()
+    if user.role != Role.DIRECTION:
+        kinds |= DIRECTION_KINDS
+        if user.role != Role.BUREAU:
+            kinds |= OFFICE_KINDS
+    removed, _ = Notification.objects.filter(recipient=user, kind__in=kinds).delete()
+    return removed
 
 
 def unread_count(user) -> int:
@@ -383,7 +447,8 @@ def link(
     if target == TO_HOURS_REVIEW and user.allows("direction"):
         return reverse("timesheets:requests")
     if target == TO_MY_HOURS and user.allows("field"):
-        return reverse("timesheets:mine")
+        week = f"?semaine={monday_of(note.hours_day):%Y-%m-%d}" if note.hours_day else ""
+        return f"{reverse('timesheets:mine')}{week}"
     # Dépôt (spec 017) : bureau seulement ; la fiche de l'article tant qu'il existe.
     if target == TO_STOCK_MOVEMENTS and user.allows("office"):
         return reverse("stock:movements")
@@ -514,6 +579,13 @@ def device_name(user_agent: str) -> str:
 
 class RefusedSubscription(ValueError):
     """Adresse ou valeurs d'abonnement refusées (400, sans détail technique)."""
+
+
+def forget_devices(user) -> int:
+    """Retire tous les appareils d'un compte : ses sessions viennent d'être fermées (téléphone
+    perdu, D-541) ou il vient d'être désactivé (FR-007). Combien l'ont été."""
+    removed, _ = Device.objects.filter(user=user).delete()
+    return removed
 
 
 @transaction.atomic

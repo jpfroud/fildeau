@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Profil{% endblock %}
 {% block content %}
   <h1 class="i-user">Profil</h1>
@@ -10,16 +10,18 @@
         <h2 id="mon-compte" class="profile-name">{{ user.display_name }}</h2>
         {% if user.is_subcontractor %}
           {# Sous-traitant (lot F11, FR-017) : son entreprise et la fin de son accès. #}
-          <p class="hint">{{ user.get_role_display }}{% if user.company %} · {{ user.company.name }}{% endif %}</p>
+          <p class="hint">{{ user.get_role_display }}{% if user.company %}{% dot %}{{ user.company.name }}{% endif %}</p>
           {% if user.access_ends_on %}<p class="hint">Accès jusqu'au {{ user.access_ends_on|date:"d.m.Y" }}</p>{% endif %}
         {% else %}
-          <p class="hint">{{ user.get_role_display }}{% if site_settings.company_name %} · {{ site_settings.company_name }}{% endif %}</p>
+          <p class="hint">{{ user.get_role_display }}{% if site_settings.company_name %}{% dot %}{{ site_settings.company_name }}{% endif %}</p>
         {% endif %}
       </div>
     </div>
     <ul class="rows rows--links">
       {# Lot F4 (D-189) : ses congés, son solde et ses demandes ; pour tout le personnel (pas un sous-traitant, lot F11). #}
       {% if not user.is_subcontractor %}<li><a class="row-link i-plane" href="{% url 'staff:my_leave' %}">Mes congés</a></li>{% endif %}
+      {# Lot L6 (FR-028 de 010) : ses documents rangés par la Direction, en lecture. #}
+      {% if not user.is_subcontractor %}<li><a class="row-link i-file" href="{% url 'staff:my_documents' %}">Mes documents</a></li>{% endif %}
       {# Lot F6 (FR-009, FR-036) : sa feuille d'heures, pour qui intervient sur le terrain. #}
       {% if user.is_field_worker %}<li><a class="row-link i-clock" href="{% url 'timesheets:mine' %}">Mes heures</a></li>{% endif %}
       {# Lot F2 (spec 004, FR-004) : activer les notifications de l'appareil, voir et retirer ses appareils. #}

@@ -51,9 +51,11 @@ jobs:
       fail-fast: false
       matrix:
         # 440 × 956 : l'écran du téléphone de JP ; 402 (iPhone 17) et 375 (le plus étroit d'iOS 26).
+        # Branche « …ipad… » : le téléphone de JP et une tablette (iPad Air 11 pouces, 820 × 1180).
         device: >-
           ${{ fromJSON(inputs.devices || (contains(github.ref_name, 'appareils')
           && '["iPhone 17 Pro Max", "iPhone 17", "iPhone SE (3rd generation)"]'
+          || contains(github.ref_name, 'ipad') && '["iPhone 17 Pro Max", "iPad Air 11-inch (M3)"]'
           || '["iPhone 17 Pro Max"]')) }}
         role: >-
           ${{ fromJSON(inputs.roles || (contains(github.ref_name, 'preuve') && '["tous"]'
@@ -137,7 +139,7 @@ jobs:
           uv run python tests/ios/safari.py logo
           uv run python manage.py collectstatic --noinput -v 0
           uv run gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --daemon \
-            --worker-class gthread --threads 4 \
+            --worker-class gthread --threads 8 \
             --pid "$RUNNER_TEMP/gunicorn.pid" --error-logfile "$RUNNER_TEMP/gunicorn.log" --no-control-socket
           for _ in $(seq 1 30); do
             curl -fsS -H "Host: localhost" http://127.0.0.1:8000/healthz && exit 0

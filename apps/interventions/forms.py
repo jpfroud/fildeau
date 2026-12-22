@@ -141,7 +141,8 @@ class RequestForm(DirectoryChoices, forms.Form):
         label="Rôle du contact",
         required=False,
         choices=ContactRole.choices,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        # Trois mots courts, à la suite même au téléphone (spéc. 023, D-468).
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
     )
     # Objet facultatif (F1, D-190, FR-001) : le titre de l'intervention partout.
     subject = forms.CharField(
@@ -334,9 +335,20 @@ class AttachmentForm(forms.Form):
         help_text=f"{FILES_HINT} Visibles par le technicien, sauf si vous le décidez.",
     )
 
-    def __init__(self, *args, require_file: bool = False, **kwargs):
+    # Sous chaque tuile de « Nouvelle intervention », qui voit le fichier ; les formats sont dits
+    # une fois au-dessus des deux (D-468). Le bon reste caché au technicien et les autres documents
+    # lui restent visibles tant que le bureau ne change rien sur la fiche (D-020).
+    WHO_SEES = {
+        "work_order_file": "Caché au technicien ; vous pourrez le lui montrer.",
+        "documents": "Visibles par le technicien ; vous pourrez les cacher.",
+    }
+
+    def __init__(self, *args, require_file: bool = False, formats_above: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         self.require_file = require_file
+        if formats_above:
+            for name, text in self.WHO_SEES.items():
+                self.fields[name].help_text = text
 
     def clean(self):
         cleaned = super().clean()

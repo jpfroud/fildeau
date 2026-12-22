@@ -247,7 +247,7 @@ def test_past_midnight_offers_the_elapsed_duration_on_the_start_day(
     clock.set(_moment(DAY + timedelta(days=1), 1, 30))
     page = _finish_page(tom, planned)
     assert f'name="day" value="{DAY.isoformat()}"' in page
-    assert 'name="duration" value="3:30"' in page
+    assert 'name="duration_h" value="3"' in page and 'name="duration_min" value="30"' in page
     assert re.search(r'name="outside_hours"[^>]*checked', page)
     assert 'name="start_time" value=' not in page
     assert "la durée écoulée est proposée, au jour du démarrage" in page
@@ -267,7 +267,7 @@ def test_beyond_24_hours_nothing_is_offered_and_the_entry_stops_the_timer(
     clock.set(_moment(DAY + timedelta(days=1), 9))
     page = _finish_page(tom, planned)
     assert "Le chronomètre tourne depuis plus de 24 heures" in page
-    assert 'name="duration" value=' not in page
+    assert 'name="duration_h" value=' not in page and 'name="duration_min" value=' not in page
     assert 'name="start_time" value=' not in page
     timer = fieldwork.running_timer(planned).reference
     response = _finish(tom, planned, timer, [technicien], start_time="08:00", end_time="17:00")
@@ -286,7 +286,7 @@ def test_on_the_clock_change_day_the_real_elapsed_time_is_offered(
     clock.set(_moment(DST_EVE + timedelta(days=1), 6))
     page = _finish_page(client, planned)
     assert f'name="day" value="{DST_EVE.isoformat()}"' in page
-    assert 'name="duration" value="7:00"' in page
+    assert 'name="duration_h" value="7"' in page and 'name="duration_min" value="00"' in page
 
 
 # Arrêter sans enregistrer -------------------------------------------------------------------

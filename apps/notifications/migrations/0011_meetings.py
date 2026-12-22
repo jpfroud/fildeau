@@ -3,8 +3,9 @@
 # ``meeting`` (le rendez-vous, jamais effacé, seulement retiré). Choix et contrainte des types
 # élargis dans la même transaction ; la version encore en service pendant la mise en ligne écrit
 # ses lignes sans la colonne et affiche une ligne d'un type qu'elle ne connaît pas avec son
-# texte, sans lien (lecture tolérante D-270). Numéro : 0009 et 0010 sont pris par d'autres lots
-# (employés, horaires) ; le dernier arrivé renumérote et reprend leurs types. Dépendances : la
+# texte, sans lien (lecture tolérante D-270). Numéro : à la suite de 0010_hours_changed (lot L6),
+# avec son type « Heures changées par le bureau » (réunion des lots, 22.12.2026) ; 0009_crew_kinds
+# (spécification 024) passera avant 0010 et ses types s'ajouteront ici aussi. Dépendances : la
 # précédente des notifications et la table des rendez-vous ; celles vers les autres apps
 # (ajoutées par makemigrations pour les clés du modèle, que cette migration ne touche pas) sont
 # retirées, comme dans 0005 à 0008.
@@ -16,7 +17,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("interventions", "0011_meetings"),
-        ("notifications", "0008_vehicles"),
+        ("notifications", "0010_hours_changed"),
     ]
 
     operations = [
@@ -63,6 +64,7 @@ class Migration(migrations.Migration):
                     ("maintenance_failed", "Entretien non créé"),
                     ("hours_request", "Demande de correction des heures"),
                     ("hours_answer", "Réponse sur les heures"),
+                    ("hours_changed", "Heures changées par le bureau"),
                     ("stock_taken", "Prise au dépôt"),
                     ("stock_low", "Stock à racheter"),
                     ("vehicle_soon", "Échéance proche"),
@@ -104,6 +106,7 @@ class Migration(migrations.Migration):
                             "maintenance_failed",
                             "hours_request",
                             "hours_answer",
+                            "hours_changed",
                             "stock_taken",
                             "stock_low",
                             "vehicle_soon",

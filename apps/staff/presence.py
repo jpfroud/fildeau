@@ -11,17 +11,20 @@ look-c n° 6 de la recette finale : la pastille le disait encore le soir) : « E
 jusqu'à 11:30 » (« En rendez-vous » pour un rendez-vous simple), « Rendez-vous aujourd'hui,
 matin » pour un rendez-vous sans heure de ce moment, « Libre jusqu'à 14:00 » avant le prochain ;
 sans rendez-vous à venir, l'état du jour (« En poste », « Fermé »…).
+« En congé » et « Absent » disent aussi jusqu'à quand (FR-026, D-421) : « jusqu'au 24.12 »,
+dernier jour compris ; « aujourd'hui » le dernier jour ; « ce matin » ou « cet après-midi ».
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from apps.core.working_hours import company_hours
-from apps.interventions.absences import away_on
+from apps.interventions.absences import periods_from
 from apps.interventions.agenda import busy_on, working_on
 from apps.interventions.appointments import SHORT
 from apps.interventions.availability import DayHours, DayWork, clock
-from apps.interventions.models import AbsenceReason
+from apps.interventions.models import AbsenceReason, AppointmentSlot
 
 from . import holidays, schedules
 from .models import LeaveRequest, LeaveStatus
@@ -38,13 +41,66 @@ class Presence:
 
 
 OFF = Presence("Désactivé", "off")
-ON_LEAVE = Presence("En congé", "warn")
-AWAY = Presence("Absent", "warn")
 WORKING = Presence("En intervention", "live")
 HOLIDAY = Presence("Férié", "off")
 CLOSED = Presence("Fermé", "off")
 NOT_WORKING = Presence("Ne travaille pas", "off")
 PRESENT = Presence("En poste", "ok")
+
+
+# Au-delà de six mois, « jusqu'au 24.12 » se lirait comme une date proche : l'année est écrite.
+YEAR_WRITTEN_AFTER = timedelta(days=183)
+
+
+@dataclass(frozen=True)
+class Period:
+    """Jours d'un congé ou d'une absence, et son moment, qui vaut chaque jour."""
+
+    start: date
+    end: date
+    slot: str
+
+
+def _periods(ids, day: date) -> tuple[dict[int, list[Period]], dict[int, list[Period]]]:
+    """Congés, puis autres absences de chaque personne, ce jour et après ; deux lectures."""
+    leaves, others = defaultdict(list), defaultdict(list)
+    accepted = LeaveRequest.objects.filter(
+        employee_id__in=ids, status=LeaveStatus.ACCEPTED, end_date__gte=day
+    )
+    for person, *period in accepted.values_list("employee_id", "start_date", "end_date", "period"):
+        leaves[person].append(Period(*period))
+    for person, reason, *period in periods_from(day):
+        kind = leaves if reason == AbsenceReason.CONGE else others
+        kind[person].append(Period(*period))
+    return leaves, others
+
+
+def _next_weekday(day: date) -> date:
+    """Le jour suivant, ou le lundi : un week-end ne sépare pas deux congés qui se suivent."""
+    day += timedelta(days=1)
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    return day
+
+
+def _until(name: str, periods: list[Period], day: date) -> Presence | None:
+    """« En congé » ou « Absent » avec sa fin (FR-026) ; None si aucune période ne couvre ce
+    jour. Les journées entières qui se suivent n'en font qu'une."""
+    slots = {period.slot for period in periods if period.start <= day <= period.end}
+    if not slots:
+        return None
+    if slots == {AppointmentSlot.MATIN}:
+        return Presence(f"{name} ce matin", "warn")
+    if slots == {AppointmentSlot.APRES_MIDI}:
+        return Presence(f"{name} cet après-midi", "warn")
+    last = day
+    for period in sorted(periods, key=lambda period: period.start):
+        if period.slot == AppointmentSlot.JOURNEE and period.start <= _next_weekday(last):
+            last = max(last, period.end)
+    if last == day:
+        return Presence(f"{name} aujourd'hui", "warn")
+    written = f"{last:%d.%m.%Y}" if last - day > YEAR_WRITTEN_AFTER else f"{last:%d.%m}"
+    return Presence(f"{name} jusqu'au {written}", "warn")
 
 
 def _day_hours(day: date) -> DayHours | None:
@@ -82,19 +138,11 @@ def _moment(works: list[DayWork], minute: int) -> Presence | None:
 
 
 def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Presence]:
-    """État du jour de chaque compte ; ``at`` (le moment présent, s'il est de ce jour) : l'état
-    du moment (B-G12)."""
+    """État du jour de chaque compte, congés et absences avec leur fin (FR-026) ; ``at`` (le
+    moment présent, s'il est de ce jour) : l'état du moment (B-G12)."""
     users = list(users)
     ids = [user.pk for user in users]
-    on_leave = set(
-        LeaveRequest.objects.filter(
-            employee_id__in=ids,
-            status=LeaveStatus.ACCEPTED,
-            start_date__lte=day,
-            end_date__gte=day,
-        ).values_list("employee_id", flat=True)
-    )
-    away = away_on(day)
+    leaves, others = _periods(ids, day)
     moment = at is not None and at.date() == day
     busy = busy_on(day) if moment else {}
     working = set() if moment else working_on(day)
@@ -106,13 +154,12 @@ def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Pres
     worked = schedules.half_days(ids, day, day)
     found = {}
     for user in users:
-        reason = away.get(user.pk)
         if not user.is_active:
             found[user.pk] = OFF
-        elif user.pk in on_leave or reason == AbsenceReason.CONGE:
-            found[user.pk] = ON_LEAVE
-        elif reason:
-            found[user.pk] = AWAY
+        elif on_leave := _until("En congé", leaves[user.pk], day):
+            found[user.pk] = on_leave
+        elif away := _until("Absent", others[user.pk], day):
+            found[user.pk] = away
         elif state := _moment(busy.get(user.pk, []), minute):
             found[user.pk] = state
         elif user.pk in working:

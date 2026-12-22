@@ -18,10 +18,14 @@ from .services import PRICES_STAY_IN_OFFICE
 OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
-FILES_HINT = (
-    "De 1 à 10 fichiers, 200 Mo au plus en tout : PDF ou image JPEG, PNG ou WebP de 20 Mo au "
-    "plus, vidéo MP4 ou MOV de 50 Mo au plus."
+# Qui verra un document montré à l'équipe (lot L5, C-G2, FR-034 ; règles de ``access``).
+WHO_SEES = (
+    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; sinon, ceux qui travaillent "
+    "sur cette intervention ou à cette adresse."
 )
+# Une ligne, même au téléphone (R-63, D-409) : ce qui se choisit et la limite qu'on dépasse le plus
+# souvent. Les autres limites sont dites par le message de refus (``files``, ``services``).
+FILES_HINT = "PDF, photo, tableur, ou vidéo de 50 Mo au plus."
 
 
 def rubric_choices() -> list:
@@ -57,6 +61,7 @@ class DocumentForm(forms.Form):
         choices=VISIBILITY,
         initial=OFFICE_ONLY,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text=WHO_SEES,
     )
     prix = forms.BooleanField(
         label="Contient des prix",
@@ -109,7 +114,7 @@ class DocumentForm(forms.Form):
 
 class AddForm(DocumentForm):
     fichiers = MultipleFileField(
-        label="Fichiers",
+        label="Choisir des fichiers",
         help_text=FILES_HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
         widget=MultipleFileInput(attrs={"accept": ACCEPT, "class": "upload-files"}),
@@ -140,5 +145,9 @@ class EditForm(DocumentForm):
         super().__init__(
             *args, places=targets.with_parents(current), rubric=True, initial=initial, **kwargs
         )
-        if document.is_video:
+        if document.is_video or document.is_spreadsheet:
             del self.fields["plan"]
+        if document.is_spreadsheet:
+            # Un tableur reste au bureau (D-489) : un autre choix envoyé est refusé.
+            self.fields["visibilite"].choices = [(OFFICE_ONLY, "Bureau seulement")]
+            self.fields["visibilite"].help_text = "Un tableur n'est jamais montré à l'équipe."

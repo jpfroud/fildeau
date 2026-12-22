@@ -29,7 +29,6 @@ from .models import (
     MAX_MESSAGE,
     OPEN_STATES,
     WAITING_STATES,
-    Device,
     Kind,
     Mode,
     NotificationSettings,
@@ -530,7 +529,7 @@ def set_alert_delay(minutes: int, *, actor) -> NotificationSettings:
 def on_deactivated(user) -> None:
     """Compte désactivé (FR-007, FR-022) : ses appareils sont retirés et les urgences qui
     l'attendaient alertent le bureau aussitôt ; sans effet la deuxième fois (R19)."""
-    Device.objects.filter(user=user).delete()
+    services.forget_devices(user)
     waiting = UrgentDispatch.objects.filter(
         mode=Mode.DESIGNATED, worker=user, state=State.SENT, alerted_at__isnull=True
     ).values_list("pk", flat=True)

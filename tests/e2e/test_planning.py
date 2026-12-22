@@ -91,7 +91,7 @@ def _new_request(page: Page, token: str, *attachments) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 12")
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     for label, path in attachments:
         page.get_by_label(_label(label)).set_input_files(path)

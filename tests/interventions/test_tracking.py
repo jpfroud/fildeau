@@ -20,10 +20,12 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 URL = "/suivi/"
-# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132).
+# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132) ; même gabarit
+# que les autres listes, « Urgent » sous le numéro (D-452).
 ROW_NUMBER = re.compile(
-    r'<td class="number">(?:<span class="row-icon [^"]+" aria-hidden="true"></span>)?'
-    r'<a href="[^"]+">(\d{4}-\d{4,})</a>'
+    r'<td class="number"><div class="row-lead">'
+    r'<span class="row-icon [^"]+" aria-hidden="true"></span>'
+    r'<span class="row-name"><a href="[^"]+">(\d{4}-\d{4,})</a>'
 )
 
 
@@ -295,7 +297,8 @@ def test_active_filters_count_what_was_chosen():
 def test_filter_button_tells_how_many_filters_are_chosen(office, world):
     page = office.get(URL).content.decode()
     assert '<details class="filters-fold">' in page
-    assert ">Filtrer</summary>" in page
+    # Le nombre suit la liste quand un choix agit seul (D-399).
+    assert '>Filtrer<span id="filters-active"></span></summary>' in page
 
     page = office.get(URL, {"etat": "toutes", "adresse": "Rue"}).content.decode()
     assert '<span aria-hidden="true"> (2)</span>' in page
@@ -309,3 +312,59 @@ def test_filters_open_when_one_is_invalid(office, world):
     page = office.get(URL, {"priorite": "inconnue"}).content.decode()
     assert '<details class="filters-fold" open>' in page
     assert "corrigez le filtre signalé" in page
+
+
+# Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu mène ici, filtré
+# exactement sur cet immeuble ou ce lieu (le champ « Adresse » prend aussi les numéros voisins).
+
+
+def _neighbours(bureau):
+    one = factories.building(street="Chemin des Essais", number="1")
+    ten = factories.building(street="Chemin des Essais", number="10")
+    flat = factories.location(one, designation="A")
+    here = factories.intervention(bureau, location_=flat)
+    cellar = factories.location(one, kind="partie_commune", floor="", designation="Cave")
+    common = factories.intervention(bureau, location_=cellar)
+    there = factories.intervention(bureau, location_=factories.location(ten))
+    return one, flat, here, common, there
+
+
+def test_a_building_from_its_sheet_is_an_exact_filter(office, bureau):
+    one, _, here, common, there = _neighbours(bureau)
+    assert there.number in _found(office, etat="toutes", adresse=str(one))  # « 1 » prend le 10
+    found = _found(office, etat="toutes", immeuble=one.pk)
+    assert sorted(found) == sorted([here.number, common.number])
+    page = office.get(URL, {"etat": "toutes", "immeuble": one.pk}).content.decode()
+    assert f'<p class="tracking-place">Immeuble : <strong>{escape(str(one))}</strong>' in page
+    assert '<a href="/suivi/?etat=toutes">Retirer ce filtre</a>' in page
+    # Gardé quand on change un autre filtre, et dans les fichiers exportés.
+    assert f'name="immeuble" value="{one.pk}"' in page
+    exported = office.get("/exports/liste.csv", {"etat": "toutes", "immeuble": one.pk})
+    assert here.number.encode() in exported.content and common.number.encode() in exported.content
+    assert there.number.encode() not in exported.content
+
+
+def test_a_place_from_its_sheet_is_an_exact_filter(office, bureau):
+    _, flat, here, _, _ = _neighbours(bureau)
+    assert _found(office, etat="toutes", lieu=flat.pk) == [here.number]
+    page = office.get(URL, {"etat": "toutes", "lieu": flat.pk}).content.decode()
+    assert f'<p class="tracking-place">Lieu : <strong>{escape(str(flat))}</strong>' in page
+
+
+@pytest.mark.parametrize("value", ["999999", "abc"])
+def test_a_building_gone_shows_no_list(office, bureau, value):
+    _neighbours(bureau)
+    page = office.get(URL, {"etat": "toutes", "immeuble": value}).content.decode()
+    assert "corrigez le filtre signalé" in page
+    assert f"<p>{escape(tracking.PLACE_GONE)}</p>" in page
+    assert ROW_NUMBER.findall(page) == []
+
+
+def test_an_empty_list_says_whether_filters_hide_it(office):
+    # Cahier de recette : sans filtre, rien n'est à traiter ; avec un filtre, rien n'y correspond.
+    page = office.get(URL).content.decode()
+    assert "Aucune intervention à traiter pour l'instant." in page
+    assert "ne correspond à ces filtres" not in page
+    page = office.get(URL, {"q": "introuvable"}).content.decode()
+    assert "Aucune intervention ne correspond à ces filtres." in page
+    assert "à traiter pour l'instant" not in page

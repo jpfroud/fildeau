@@ -168,3 +168,26 @@ def test_the_recap_reads_a_fixed_number_of_queries(office, site, step, bureau, t
     for rank in range(1, 20):
         _deposit(site, bureau, "10.00", date(2026, 1, 1) + timedelta(days=rank))
     assert count() == small
+
+
+def test_print_sits_beside_the_name_and_the_extra_work_is_recalled(
+    office, site, step, bureau, technicien
+):
+    """Lot L5 (C-G14) : « Imprimer » dans la première carte, à droite du nom ; sous le reste à
+    facturer, le travail en plus du devis, rappelé avec son mot et son icône."""
+    _work(site, technicien, "Vanne fictive", BILLABLE, by=bureau)
+    make.finish(step, bureau)
+    page = office.get(_recap_url(site)).content.decode()
+    head = page[page.index('class="fin-recap-site-head"') : page.index('<dl class="ws-facts">')]
+    assert 'id="fin-recap-site"' in head and "data-print>Imprimer</button>" in head
+    line = "En plus du devis : 1 travail supplémentaire à facturer, listé plus haut."
+    assert f'<p class="fin-recap-extra i-alert">{line}</p>' in page
+    assert page.index("Reste à facturer sur le devis") < page.index(line)
+    _work(site, technicien, "Robinet fictif", BILLABLE, by=bureau)
+    page = office.get(_recap_url(site)).content.decode()
+    assert "En plus du devis : 2 travaux supplémentaires à facturer, listés plus haut." in page
+
+
+def test_without_extra_work_to_invoice_nothing_is_recalled(office, site, step, bureau):
+    make.finish(step, bureau)
+    assert "fin-recap-extra" not in office.get(_recap_url(site)).content.decode()

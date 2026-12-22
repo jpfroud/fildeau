@@ -2,23 +2,38 @@
 
 Boîte IMAP simulée sur 127.0.0.1 (tests/intake/fake_imap.py) : jamais de vraie boîte ni de
 vrai mot de passe. Critères du backlog : le même e-mail relevé deux fois ne crée qu'un bon ;
-le corps n'est jamais gardé ; la relève ne touche jamais à la boîte.
+le corps sert aux propositions d'un bon seul et n'est gardé que pour un e-mail sans pièce jointe
+(spéc. 026) ; la relève ne touche jamais à la boîte.
 """
 
 import contextlib
 import email
 import email.policy
+import errno
 import io
+import re
 import ssl
+from datetime import timedelta
 from email.message import EmailMessage
+from email.utils import format_datetime
 
 import pytest
 from django.core.management import call_command
-from django.db import connection
+from django.db import DataError, OperationalError, connection
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.intake import mailbox
-from apps.intake.models import MailboxProblem, MailboxState, Problem, Reading, ReceivedOrder
+from apps.intake.models import (
+    MailboxProblem,
+    MailboxState,
+    Problem,
+    ReadFrom,
+    Reading,
+    ReceivedOrder,
+)
+from apps.notifications.models import Notification
 from tests import files
 
 from . import fake_imap, samples
@@ -54,15 +69,37 @@ def _texts():
     return " ".join(str(value) for row in rows for value in row)
 
 
-def test_first_pass_keeps_attachments_and_headers_never_the_body(connect, box, regie, media):
-    box.add(samples.message(samples.pdf_attachment()))
+def _journal_and_notifications() -> str:
+    rows = list(AuditEntry.objects.values_list()) + list(Notification.objects.values_list())
+    return " ".join(str(value) for row in rows for value in row)
+
+
+# Corps d'e-mail marqué (contrat de non-régression R9) : texte, nom, téléphone et problème.
+MARKED_BODY = (
+    f"{samples.BODY_MARK}\n"
+    "Locataire : M. Marqueur Fictif, tél. 079 000 00 77\n"
+    "Problème : panne-marqueur au salon."
+)
+MARKERS = (samples.BODY_MARK, "Marqueur", "079 000 00 77", "panne-marqueur")
+
+
+def test_first_pass_reads_the_body_of_one_bon_and_keeps_only_a_lone_line_text(
+    connect, box, regie, media, bureau, django_capture_on_commit_callbacks
+):
+    """Contrat de non-régression (R9, D-445, D-447) : le corps d'un e-mail qui donne un bon
+    avec fichier sert aux propositions et n'est gardé nulle part ; celui d'une ligne seule
+    l'est dans ``message_text`` seulement ; jamais dans le journal ni une notification."""
+    box.add(samples.message(samples.pdf_attachment(), body=MARKED_BODY))
     box.add(
         samples.message(
-            ("bon.jpg", samples.photo(), "image/jpeg"), message_id="<photo@regie-fictive.test>"
+            ("bon.jpg", samples.photo(), "image/jpeg"),
+            message_id="<photo@regie-fictive.test>",
+            body=MARKED_BODY,
         )
     )
-    box.add(samples.message(message_id="<vide@regie-fictive.test>"))
-    outcome, counts = run(connect)
+    box.add(samples.message(message_id="<vide@regie-fictive.test>", body=MARKED_BODY))
+    with django_capture_on_commit_callbacks(execute=True):
+        outcome, counts = run(connect)
     assert outcome == "ok"
     assert counts.text() == "emails=3 bons=2 lignes=1"
     pdf, photo, line = ReceivedOrder.objects.order_by("pk")
@@ -73,7 +110,27 @@ def test_first_pass_keeps_attachments_and_headers_never_the_body(connect, box, r
     assert pdf.proposed_requester == regie
     assert photo.reading == Reading.NONE and photo.is_photo
     assert line.problem == Problem.NO_ATTACHMENT and not line.has_file
-    assert samples.BODY_MARK not in _texts()
+    for order in (pdf, photo, line):
+        assert order.proposed_contact_name == "M. Marqueur Fictif"
+        assert order.contact_read_from == ReadFrom.EMAIL
+        assert order.proposed_contact_phone == "079 000 00 77"
+    # Le PDF écrit son problème et son étage : il passe avant le corps (D-447).
+    assert pdf.problem_read_from == ReadFrom.PDF and pdf.proposed_floor == "3e"
+    assert (photo.proposed_problem, photo.problem_read_from) == (
+        "panne-marqueur au salon.",
+        ReadFrom.EMAIL,
+    )
+    assert (line.message_text, line.message_cut) == (MARKED_BODY, False)
+    kept = [
+        name
+        for row in ReceivedOrder.objects.values()
+        for name, value in row.items()
+        if samples.BODY_MARK in str(value)
+    ]
+    assert kept == ["message_text"]
+    assert Notification.objects.exists()
+    journal = _journal_and_notifications()
+    assert [marker for marker in MARKERS if marker in journal] == []
     assert len(files.stored_files(media)) == 2
     state = _state()
     assert state.enabled and state.address == fake_imap.USER
@@ -133,19 +190,90 @@ def test_accented_password_uses_authenticate_plain(connect, box):
     assert "AUTHENTICATE PLAIN" in box.commands
 
 
-def test_refused_email_is_retried_then_becomes_a_line(connect, box):
-    box.add(samples.message(message_id="<poison@regie-fictive.test>"))
-    box.add(samples.message(samples.pdf_attachment(), message_id="<sain@regie-fictive.test>"))
+def _two_emails(box):
+    box.add(samples.message(samples.pdf_attachment(), message_id="<un@regie-fictive.test>"))
+    box.add(samples.message(samples.pdf_attachment(), message_id="<deux@regie-fictive.test>"))
+
+
+def _reported_then_next(outcome, counts, error):
+    """Le premier e-mail est une ligne « à lire dans la boîte des bons », le second un bon ; la
+    ligne de résultat dit le type de l'erreur, jamais son texte."""
+    assert outcome == "ok" and counts.text() == f"({error}) emails=2 bons=1 lignes=1"
+    line = ReceivedOrder.objects.get(problem=Problem.UNREADABLE_MESSAGE)
+    assert not line.has_file
+    state = _state()
+    assert (state.last_uid, state.pending_uid, state.problem) == (2, None, "")
+
+
+def test_an_email_the_mailbox_refuses_does_not_delay_the_next_one(connect, box):
+    """D-553 : la boîte donne le suivant, donc elle marche ; le premier est signalé."""
+    _two_emails(box)
+    box.refuse_fetch = {1}
+    _reported_then_next(*run(connect), error="Failure")
+
+
+def test_a_mailbox_that_refuses_everything_stops_the_pass_and_loses_nothing(connect, box):
+    _two_emails(box)
+    box.refuse_fetch = {1, 2}
+    assert run(connect)[0] == MailboxProblem.OTHER
+    assert _state().last_uid == 0 and not ReceivedOrder.objects.exists()
+    box.refuse_fetch = set()
+    assert run(connect)[1].text() == "emails=2 bons=2 lignes=0"
+
+
+def test_a_refused_email_with_nothing_behind_is_retried_then_becomes_a_line(connect, box):
+    box.add(samples.message(message_id="<seul@regie-fictive.test>"))
     box.refuse_fetch = {1}
     for tries in (1, 2, 3):
         assert run(connect)[0] == MailboxProblem.OTHER
         state = _state()
         assert (state.pending_uid, state.pending_tries, state.last_uid) == (1, tries, 0)
     outcome, counts = run(connect)
-    assert outcome == "ok" and counts.text() == "emails=2 bons=1 lignes=1"
-    line = ReceivedOrder.objects.get(problem=Problem.UNREADABLE_MESSAGE)
-    assert not line.has_file
-    assert _state().last_uid == 2
+    assert outcome == "ok" and counts.text() == "emails=1 bons=0 lignes=1"
+    assert ReceivedOrder.objects.get().problem == Problem.UNREADABLE_MESSAGE
+    assert _state().last_uid == 1
+
+
+@pytest.mark.parametrize("error", [RuntimeError, DataError, RecursionError])
+def test_an_email_whose_content_cannot_be_read_does_not_delay_the_next_one(
+    connect, box, monkeypatch, error
+):
+    """D-553 : signalé tout de suite ; la ligne de résultat ne dit que le type de l'erreur."""
+    _two_emails(box)
+    read, seen = mailbox.receive_parts, []
+
+    def receive_parts(items, *, left):
+        seen.append(items)
+        if len(seen) == 1:
+            raise error("texte de l'e-mail")
+        return read(items, left=left)
+
+    monkeypatch.setattr(mailbox, "receive_parts", receive_parts)
+    _reported_then_next(*run(connect), error=error.__name__)
+    assert "texte de l'e-mail" not in _texts()
+
+
+@pytest.mark.parametrize(
+    ("error", "problem"),
+    [
+        (OSError(errno.ENOSPC, "disque plein"), MailboxProblem.CONNECTION),
+        (OperationalError("base arrêtée"), MailboxProblem.OTHER),
+        (mailbox.Busy(), MailboxProblem.OTHER),
+    ],
+    ids=["disque plein", "base arrêtée", "serveur occupé"],
+)
+def test_an_outage_stops_the_pass_and_loses_nothing(connect, box, monkeypatch, error, problem):
+    """D-553 : l'e-mail n'y est pour rien ; tout est relu à la relève suivante."""
+    _two_emails(box)
+    with monkeypatch.context() as patched:
+
+        def down(items, *, left):
+            raise error
+
+        patched.setattr(mailbox, "receive_parts", down)
+        assert run(connect)[0] == problem
+    assert _state().last_uid == 0 and not ReceivedOrder.objects.exists()
+    assert run(connect)[1].text() == "emails=2 bons=2 lignes=0"
 
 
 def test_connection_cut_is_read_again_at_the_next_pass(connect, box):
@@ -200,15 +328,67 @@ def test_only_an_unsupported_attachment_makes_a_line(connect, box):
     assert ReceivedOrder.objects.get().problem == Problem.UNSUPPORTED
 
 
+def test_a_dropped_attachment_keeps_neither_the_text_nor_its_proposals(connect, box):
+    """D-449 : une photo HEIC ou un type non lu est le vrai bon ; le corps ne sert à rien."""
+    box.add(samples.message(("photo.heic", samples.heic(), "image/heic"), body=MARKED_BODY))
+    box.add(
+        samples.message(
+            ("archive.zip", b"PK\x03\x04" + b"\x00" * 30_000, "application/zip"),
+            message_id="<zip@regie-fictive.test>",
+            body=MARKED_BODY,
+        )
+    )
+    run(connect)
+    for line in ReceivedOrder.objects.all():
+        assert line.problem in (Problem.HEIC, Problem.UNSUPPORTED)
+        assert (line.message_text, line.proposed_contact_name, line.can_create) == ("", "", False)
+
+
 def test_more_than_ten_bons_in_one_email(connect, box):
     bons = [
         (f"bon-{index}.pdf", samples.bon_pdf(f"BT-{index:04d}"), "application/pdf")
         for index in range(11)
     ]
-    box.add(samples.message(*bons))
+    box.add(samples.message(*bons, body=MARKED_BODY))
     outcome, counts = run(connect)
     assert outcome == "ok" and counts.text() == "emails=1 bons=10 lignes=1"
     assert ReceivedOrder.objects.filter(problem=Problem.TOO_MANY).count() == 1
+    # Plusieurs bons : le corps ne sert à aucun (D-447).
+    assert not ReceivedOrder.objects.exclude(proposed_contact_name="").exists()
+    assert not ReceivedOrder.objects.exclude(message_text="").exists()
+
+
+def test_the_body_serves_only_an_email_that_gives_one_bon(connect, box):
+    """Deux PDF, ou un PDF et une photo HEIC écartée : aucun corps lu ni gardé (R2, D-449) ;
+    un PDF et une pièce d'un type non lu (carte de visite) : un seul bon, son corps est lu."""
+    pdf = "application/pdf"
+    box.add(
+        samples.message(
+            ("a.pdf", samples.bon_pdf("BT-0001"), pdf),
+            ("b.pdf", samples.bon_pdf("BT-0002"), pdf),
+            body=MARKED_BODY,
+        )
+    )
+    box.add(
+        samples.message(
+            samples.pdf_attachment(),
+            ("photo.heic", samples.heic(), "image/heic"),
+            message_id="<heic@regie-fictive.test>",
+            body=MARKED_BODY,
+        )
+    )
+    box.add(
+        samples.message(
+            samples.pdf_attachment("seul.pdf", samples.bon_pdf("BT-0003")),
+            ("carte.vcf", b"BEGIN:VCARD" + b" " * 20_000, "text/vcard"),
+            message_id="<carte@regie-fictive.test>",
+            body=MARKED_BODY,
+        )
+    )
+    assert run(connect)[1].text() == "emails=3 bons=4 lignes=1"
+    read = ReceivedOrder.objects.exclude(proposed_contact_name="")
+    assert list(read.values_list("original_name", flat=True)) == ["seul.pdf"]
+    assert not ReceivedOrder.objects.exclude(message_text="").exists()
 
 
 def test_forwarded_email_gives_its_attachments(connect, box):
@@ -356,6 +536,37 @@ def test_bad_date_is_unknown():
     assert mailbox.sent_at_of(_parsed(b"Date: demain matin\r\n\r\n")) is None
     naive = mailbox.sent_at_of(_parsed(b"Date: Fri, 18 Dec 2026 09:30:00 -0000\r\n\r\n"))
     assert naive is not None and naive.tzinfo is not None
+
+
+@pytest.mark.parametrize(
+    ("shift", "kept"),
+    [(timedelta(hours=20), True), (timedelta(days=2), False), (-timedelta(days=3650), True)],
+    ids=["horloge en avance", "trop loin", "dix ans"],
+)
+def test_a_sent_date_ahead_by_more_than_a_day_is_unknown(shift, kept):
+    """D-553 : l'horloge de l'expéditeur peut être fausse."""
+    sent = (timezone.now() + shift).replace(microsecond=0)
+    found = mailbox.sent_at_of(_parsed(f"Date: {format_datetime(sent)}\r\n\r\n".encode()))
+    assert found == (sent if kept else None)
+
+
+@pytest.mark.parametrize("year", ["0101", "1970", "1998", "9999"])
+@pytest.mark.parametrize("zone", ["+0000", "-2359", "+2359"])
+def test_a_sent_date_from_another_age_is_unknown(year, zone):
+    raw = f"Date: 31 Dec {year} 12:00:00 {zone}\r\n\r\n"
+    assert mailbox.sent_at_of(_parsed(raw.encode())) is None
+
+
+def test_an_email_with_an_implausible_date_gives_its_bon(connect, box, login_client, bureau):
+    """Le bon arrive et sa fiche s'ouvre : « Date inconnue »."""
+    raw = samples.message(samples.pdf_attachment())
+    date = re.search(rb"\r\nDate: [^\r]+", raw).group()
+    box.add(raw.replace(date, b"\r\nDate: Fri, 31 Dec 9999 23:59:00 -0100"))
+    assert run(connect)[1].text() == "emails=1 bons=1 lignes=0"
+    order = ReceivedOrder.objects.get()
+    assert order.sent_at is None
+    page = login_client(bureau).get(reverse("intake:detail", args=[order.pk]))
+    assert page.status_code == 200 and "Date inconnue" in page.content.decode()
 
 
 def test_long_header_is_cut():

@@ -20,6 +20,15 @@ Session autonome (JP injoignable, consigne de la session principale du 19.12.202
 - Q: Quand une étape est-elle en retard, et quand la Direction est-elle notifiée ? → A: en retard dès le lendemain de sa date de fin si elle n'est pas terminée (affichage immédiat) ; notification par la cloche et les appareils, non urgente, à chaque compte actif de la Direction, au premier contrôle d'un jour ouvré (jour d'ouverture de l'entreprise, du lundi au vendredi par défaut, hors jours fériés et fermetures) à partir de 7 h ; une seule par étape et par date de fin ; un seul message par chantier et par contrôle s'il a plusieurs étapes nouvellement en retard (D-223).
 - Q: Que peut-on encore changer sur un chantier facturé, et qui peut annuler un chantier ? → A: un chantier facturé ne change plus d'étapes (ajout, dates, équipes, fin, réouverture, retrait) ; photos, observations, plans et documents restent possibles ; pour corriger, le bureau efface d'abord la référence de facture (au journal) ; le bureau annule un chantier non facturé et réactive un chantier annulé, tel qu'il était (D-224).
 
+### Session 2026-12-22 (lot L5, demandes du client)
+
+Demandes du client relevées par la relecture de couverture (rangs 10, 12 et 17, 22.12.2026) ; chaque réponse est l'option recommandée par l'agent, consignée dans `docs/project/decisions.md` comme « Proposé (agent, lot L5, 22.12.2026), à valider au premier usage ».
+
+- Q: Où se règlent les étapes habituelles, qui les règle, et que devient une étape cochée sans dates ? → A: dans Paramètres, onglet « Étapes des chantiers », par le bureau (Direction et Bureau ; le Bureau ne voit que cet onglet) ; une étape par ligne, 10 au plus ; tant que la liste n'a jamais été enregistrée, celle du client (« Dépose », « Colonnes et dérivations », « Appareillage ») ; à la création, une étape cochée demande son nom et ses dates, sinon rien n'est créé et la page le dit ligne par ligne (D-485). Précisé le 22.12.2026 (D-413) : plus de case à cocher ; une étape est créée quand elle a ses deux dates, une étape sans date ne l'est pas et ne bloque rien, une seule date refuse l'envoi avec le message sous celle qui manque.
+- Q: D'où part l'itinéraire d'un chantier, et qui lit le contact sur place ? → A: de l'adresse du chantier, par le lien des interventions (Google Maps partout, iPhone et iPad compris : D-480, qui remplace le choix d'Apple Plans sur iPhone) ; le contact (nom, téléphone, facultatifs) est noté par le bureau et lu par toute l'équipe du chantier, sous-traitants compris, avec « Appeler » ; ni prix ni régie (D-487).
+- Q: Qui, sur le terrain, ajoute un document à un chantier, et qui le voit ? → A: un membre de l'équipe d'une étape non retirée (technicien ou sous-traitant), par la tuile « Ajouter un document » de la fiche (s1-10), en choisissant une de ses étapes ; la chaîne des documents du bureau (PDF ou image de 20 Mo au plus) ; rangé dans « Documents », montré à l'équipe, jamais « Contient des prix » (le serveur ignore toute valeur envoyée) ; le bureau le cache, le marque, le reclasse ou le retire ; rien sur un chantier annulé ou facturé, ni, pour un sous-traitant, terminé (D-488).
+- Q: Que montrent les fiches du répertoire d'un demandeur et d'un immeuble ? → A: la fiche d'un demandeur (régie, gérance, client) liste ses interventions, les 25 plus récentes d'abord avec leur nombre et le suivi filtré par son nom pour les autres ; celle d'un immeuble liste tous ses chantiers, annulés compris, avec leur état et leurs dates, jamais un prix ; le répertoire reste au bureau (D-490).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Le bureau crée un chantier et ses étapes (Priority: P1)
@@ -104,8 +113,8 @@ Le bureau range les plans et documents du chantier (plan sanitaire, fiches techn
 
 **Acceptance Scenarios**:
 
-1. **Given** le Bureau, **When** il ajoute un document en cochant « Contient des prix » et « Visible par l'équipe », **Then** l'enregistrement est refusé avec un message clair.
-2. **Given** un plan « Visible par l'équipe », **When** le technicien ouvre l'onglet « Plans », **Then** il le voit et peut l'ouvrir.
+1. **Given** le Bureau, **When** il ajoute un document en cochant « Contient des prix » et « Montré à l'équipe », **Then** l'enregistrement est refusé avec un message clair.
+2. **Given** un plan « Montré à l'équipe », **When** le technicien ouvre l'onglet « Plans », **Then** il le voit et peut l'ouvrir.
 3. **Given** un document « avec prix » ou non choisi, **When** le technicien ouvre son adresse directe, **Then** il reçoit 404.
 4. **Given** n'importe quelle page ou réponse servie à un technicien, **When** on la lit, **Then** elle ne contient ni le montant ni la référence du devis, ni « À facturer », ni « Facturé ».
 
@@ -144,6 +153,80 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 
 ---
 
+### User Story 8 - Les étapes habituelles proposées à la création (Priority: P2)
+
+Le bureau retape à chaque chantier les mêmes étapes : dépose, colonnes et dérivations, appareillage. « Nouveau chantier » les propose en rangées, nom modifiable, avec leurs dates sur le même écran ; celles qui ont leurs dates sont créées avec le chantier et son équipe par défaut, les autres restent proposées sur la fiche (le bureau crée souvent un chantier avant d'en connaître les dates, D-413). La liste se règle dans Paramètres.
+
+**Why this priority**: demande du client (rang 10 de la relecture de couverture, 22.12.2026) ; elle épargne la saisie de trois étapes à chaque chantier, sans changer le reste du parcours.
+
+**Independent Test**: le Bureau ouvre « Nouveau chantier », trouve les trois étapes, renomme la première, laisse la deuxième sans dates, donne les dates des deux autres et crée le chantier : il a deux étapes, avec l'équipe par défaut, et ses dates sont celles des étapes ; sur la fiche, « Ajouter une étape » propose la deuxième ; une étape avec une seule date refuse l'envoi, et rien n'est créé ; le Bureau change la liste dans Paramètres ; un technicien reçoit 403 sur le réglage.
+
+**Acceptance Scenarios**:
+
+1. **Given** le Bureau connecté et une liste jamais réglée, **When** il ouvre « Nouveau chantier », **Then** il voit « Dépose », « Colonnes et dérivations » et « Appareillage », chacune avec son nom modifiable, son début et sa fin, sans case à cocher ni date, et l'aide « Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche. »
+2. **Given** ces trois lignes, **When** il remplit les dates de la première et de la troisième, laisse la deuxième sans dates et crée le chantier, **Then** le chantier a deux étapes, avec ces noms et ces dates, et l'équipe par défaut dans chacune ; le message dit « créé avec 2 étapes » ; sur la fiche, « Ajouter une étape » propose « Colonnes et dérivations » (D-413).
+3. **Given** une ligne avec une seule date, datée sans nom, ou dont la fin précède le début, **When** il crée le chantier, **Then** la page revient avec le message sous le champ en cause (la date qui manque, le nom ou la fin), ce qui était saisi est gardé, et rien n'est créé (ni chantier ni étape) ; des lignes sans dates ne bloquent rien.
+4. **Given** le Bureau ou la Direction, **When** il ouvre Paramètres, « Étapes des chantiers », écrit une étape par ligne et enregistre, **Then** « Nouveau chantier » propose cette liste, dans cet ordre ; le changement est au journal ; une liste vide ne propose rien.
+5. **Given** un technicien ou un sous-traitant, **When** il ouvre ou envoie le réglage, ou envoie « Nouveau chantier » avec des étapes, **Then** il reçoit 403, et rien ne change.
+
+---
+
+### User Story 9 - Aller au chantier et appeler le contact sur place (Priority: P2)
+
+L'intervenant ouvre la fiche de son chantier : « Itinéraire » ouvre le service de cartes du téléphone sur l'adresse du chantier ; si le bureau a noté un contact sur place, son nom et son numéro sont là, avec « Appeler ».
+
+**Why this priority**: demande du client (rang 12 de la relecture de couverture, 22.12.2026) ; même geste que sur la fiche d'une intervention (s1-08).
+
+**Independent Test**: le bureau note « Camille Exemple, 022 000 00 00 » comme contact d'un chantier ; le technicien de l'équipe ouvre la fiche, voit le contact, « Appeler » compose le numéro, « Itinéraire » mène à l'adresse ; un technicien hors du chantier reçoit 404.
+
+**Acceptance Scenarios**:
+
+1. **Given** un chantier, **When** un membre de l'équipe ou le bureau ouvre sa fiche, **Then** « Itinéraire » mène au service de cartes sur l'adresse du chantier (Google Maps partout, iPhone et iPad compris : D-480, qui remplace le choix d'Apple Plans sur iPhone), dans un nouvel onglet.
+2. **Given** « Nouveau chantier » ou la modification d'un chantier, **When** le bureau remplit « Contact sur place » et son « Téléphone » (facultatifs), **Then** ils sont enregistrés, et chaque changement passe au journal ; un numéro avec des lettres est refusé ; l'aide du champ demande un concierge ou un responsable et dit que toute l'équipe le lit, sous-traitants compris (D-563).
+3. **Given** un contact avec un numéro, **When** un membre de l'équipe (sous-traitant d'une étape compris) ouvre la fiche, **Then** il lit le nom et le numéro, et « Appeler » compose ce numéro ; sans numéro, aucun bouton ; sans contact, rien n'est montré.
+4. **Given** une fiche ouverte avant la mise en ligne (sans ces champs), **When** le bureau l'envoie, **Then** le contact déjà noté reste.
+
+---
+
+### User Story 10 - L'équipe ajoute un document à son chantier (Priority: P2)
+
+Sur la fiche de son chantier, l'intervenant touche « Ajouter un document » (s1-10), choisit une de ses étapes et le fichier (un bon de livraison photographié, un relevé en PDF) : le document arrive dans « Documents », visible de toute l'équipe ; le bureau le relit et peut le cacher.
+
+**Why this priority**: demande du client (rang 17 de la relecture de couverture, 22.12.2026) ; la quatrième tuile de la maquette s1-10.
+
+**Independent Test**: le technicien de l'équipe de l'étape « Colonnes » envoie « releve.pdf » : il apparaît dans « Documents », sans prix, montré à l'équipe, au journal ; un technicien hors de l'équipe des étapes ne voit pas la tuile et reçoit 403, hors du chantier 404 ; un sous-traitant d'une autre étape ne peut pas choisir l'étape d'un autre.
+
+**Acceptance Scenarios**:
+
+1. **Given** un membre de l'équipe d'une étape, **When** il ouvre la fiche, **Then** la tuile « Ajouter un document » mène à une page qui propose ses étapes seulement, le fichier et un libellé facultatif, sans case de prix ni de visibilité.
+2. **Given** un envoi valide, **When** le serveur l'enregistre, **Then** le document est rangé dans « Documents », lié à l'étape, montré à l'équipe, sans prix, quelles que soient les valeurs envoyées, et passe au journal avec son auteur.
+3. **Given** un intervenant qui voit le chantier sans être dans l'équipe d'une étape, ou une étape retirée, **When** il ouvre la page ou l'envoie, **Then** il reçoit 403 et rien n'est ajouté ; hors du chantier ou sur un chantier annulé, 404 ; pour un sous-traitant, 403.
+4. **Given** l'étape d'un autre (envoyée à la main), **When** le formulaire arrive, **Then** l'envoi est refusé avec un message, rien n'est ajouté ; le serveur relit l'équipe sous le verrou du chantier.
+5. **Given** un chantier facturé, ou terminé pour un sous-traitant, **When** l'intervenant envoie un document, **Then** un message sans mot de la facturation le dit et rien n'est ajouté ; la tuile n'est pas montrée.
+6. **Given** un fichier qui n'est ni un PDF ni une image JPEG, PNG ou WebP (d'après son contenu), ou de plus de 20 Mo, **When** il est envoyé, **Then** il est refusé avec le message de la chaîne des documents.
+7. **Given** un document envoyé par l'équipe, **When** le bureau le marque « Contient des prix » ou le rend « Bureau seulement », **Then** l'équipe ne le voit plus (liste et adresse directe, 404).
+
+---
+
+### User Story 11 - Les fiches du répertoire montrent les interventions et les chantiers (Priority: P3)
+
+Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus récentes d'abord ; il ouvre la fiche d'un immeuble : il voit ses chantiers, en cours ou passés, sous l'historique des demandes.
+
+**Why this priority**: demande du client (relecture de couverture, 22.12.2026) ; la recherche et les listes le permettent déjà, en plus de gestes.
+
+**Independent Test**: une régie fictive a trois interventions : sa fiche les liste, la plus récente d'abord, avec leur nombre ; un immeuble a un chantier en cours et un chantier annulé : sa fiche les liste avec leur état ; un technicien reçoit 403 sur les deux fiches.
+
+**Acceptance Scenarios**:
+
+1. **Given** un demandeur, **When** le bureau ouvre sa fiche, **Then** le bloc « Interventions (n) » liste ses interventions dans les rangées de la liste des demandes (numéro, date de réception, lieu, demande, statut ; une carte par intervention au téléphone), la plus récente d'abord, 20 au plus, avec « Voir toutes » vers le suivi au-delà ; sans intervention, une phrase le dit.
+2. **Given** un immeuble, **When** le bureau ouvre sa fiche, **Then** le bloc « Chantiers (n) » liste tous ses chantiers dans les rangées de la liste des chantiers (nom, numéro, dates, client, avancement, état), annulés compris, chacun menant à sa fiche, sans montant ; sans chantier, une phrase le dit ; la fiche d'un lieu n'a pas ce bloc.
+3. **Given** le terrain, **When** il ouvre l'une de ces fiches, **Then** il reçoit 403 (le répertoire est au bureau).
+4. **Given** un client ou une régie, **When** le bureau ouvre sa fiche, **Then** il la lit en cartes (type ; coordonnées avec liens d'appel et d'e-mail, ou « Aucune coordonnée » et « Les ajouter ») puis « Interventions (n) », « Chantiers (n) » (ceux dont il est le client) et « Immeubles gérés (n) » en rangées ; « Modifier » ouvre sa page de correction, la fiche n'accepte plus d'envoi (405) (relecture C-G7).
+5. **Given** un immeuble, **When** le bureau ouvre sa fiche, **Then** sa régie est dans une carte (« Aucune régie. » sinon) et ses lieux en rangées ; **Given** un logement, **Then** ses occupants sont dans une carte (relecture C-G7).
+6. **Given** un immeuble ou un lieu avec plus de 20 demandes, **When** le bureau ouvre sa fiche, **Then** « Historique des demandes (n) » montre les 20 plus récentes dans les rangées de la liste des demandes (une carte par demande au téléphone, numéro jamais coupé), puis « Voir toutes » ouvre le suivi filtré exactement sur cet immeuble ou ce lieu, écrit au-dessus de la liste avec « Retirer ce filtre » (I-4, vu dans le vrai Safari d'iPhone : la fiche faisait 36 000 px).
+
+---
+
 ### Edge Cases
 
 - Chantier sans étape : « En préparation », « Dates à fixer », 0 %, absent du planning ; il ne peut pas être « Terminé ».
@@ -159,6 +242,8 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 - Étape retirée : seulement par le bureau, et seulement sans photo ni observation (non retirées) et non terminée ; sinon elle reste.
 - Dates d'une étape : la fin ne précède jamais le début ; une étape d'un seul jour est permise.
 - Envoi de photos ou de documents trop gros, d'un format refusé ou abîmé : message clair, rien n'est enregistré.
+- Photos, observation ou document de l'équipe envoyés deux fois par le même formulaire (réponse perdue, double appui) : enregistrés une seule fois ; le second envoi mène à la même page, qui montre ce qui est enregistré, avec « Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque chose depuis, vérifiez ici et ajoutez ce qui manque. » (D-562, D-566).
+- Retour en arrière sur un formulaire déjà envoyé : un formulaire neuf ; une nouvelle saisie est enregistrée (D-566).
 - Retard : une étape dont la date de fin est un vendredi est « En retard » dès le samedi ; la notification part le lundi à partir de 7 h (premier jour ouvré), sauf si l'étape a été terminée entre-temps. Tant que la Direction n'a pas choisi le canton, seuls les jours fermés par les horaires de l'entreprise (le samedi et le dimanche par défaut) comptent pour ce contrôle.
 - Retard de plusieurs étapes d'un même chantier découvert au même contrôle : un seul message, qui donne les numéros des étapes.
 - Étape terminée à temps puis rouverte après sa date de fin : elle est en retard, et la Direction est notifiée une fois (ce retard n'avait jamais été signalé).
@@ -191,7 +276,7 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 
 **Planning et accueil (US3)**
 
-- **FR-020**: La semaine du bureau et le « Planning des équipes » du tableau de bord DOIVENT montrer chaque étape non annulée en barre verte sur la ligne de chaque intervenant de son équipe, de son premier à son dernier jour occupé montré (une étape occupe ses jours ouvrés, D-271, et n'ajoute jamais la colonne d'un jour fermé, samedi ou dimanche compris), avec le libellé « Chantier <nom> – <étape> » et un lien vers la fiche ; en rouge et « En retard » écrit si elle est en retard.
+- **FR-020**: La semaine du bureau et le « Planning des équipes » du tableau de bord DOIVENT montrer chaque étape non annulée en barre verte sur la ligne de chaque intervenant de son équipe, de son premier à son dernier jour occupé montré (une étape occupe ses jours ouvrés, D-271, et n'ajoute jamais la colonne d'un jour fermé, samedi ou dimanche compris), avec le libellé « Chantier <nom> – <étape> » et un lien vers la fiche ; si elle est en retard, la barre reste verte, bordée de rouge, avec le triangle d'alerte et « En retard » écrit (info-bulle, lecteurs d'écran, sous la barre au téléphone) : le rouge plein est réservé aux urgences (D-453, 22.12.2026 ; barre entièrement rouge avant).
 - **FR-021**: Le jour du planning DOIT donner à chaque intervenant d'une étape qui occupe ce jour (jour ouvré, D-271) la ligne « Sur chantier » (nom et étape) et ne jamais le dire « Disponible » ce jour-là ; ses lignes d'absence et d'intervention du même jour restent affichées ; un jour férié ou fermé reste « Fermé ».
 - **FR-022**: Le mois du planning DOIT marquer les intervenants sur chantier chaque jour occupé de leurs étapes (D-271), et la phrase lue par les lecteurs d'écran DOIT le dire.
 - **FR-023**: La semaine du technicien et son accueil DOIVENT montrer ses étapes comme des cartes vertes « Chantier » (libellé de l'étape, lieu, « Étape n sur N » et N segments) ; le compteur « Chantier » (nombre de chantiers distincts dont une étape de son équipe occupe aujourd'hui, D-271) DOIT remplacer « À venir » ; « Aujourd'hui » montre d'abord son intervention en cours, sinon la prochaine à démarrer avec son bouton « Démarrer l'intervention », puis les étapes qui occupent aujourd'hui (elles n'ont pas d'heure), puis ses autres interventions par heure, comme la maquette s1-07 ; la rangée d'aujourd'hui de sa semaine suit le même ordre, les autres jours montrent les étapes puis les interventions par heure (D-359, 22.12.2026 : la maquette prime sur l'ordre « étapes d'abord » écrit avant) ; les segments d'une carte s'allument jusqu'à son étape, en contour tant qu'elle n'a pas commencé, et une étape en retard reste rouge (D-359) ; « À venir » montre les étapes qui n'occupent pas aujourd'hui, par leur prochain jour occupé, et les prochaines interventions, dans l'ordre des dates, une étape avant une intervention du même jour ; « Pas encore terminées » montre d'abord les étapes en retard des équipes dont il fait partie (cartes vertes avec « En retard » écrit, par date de fin), comptées dans « Pas terminées » (D-272).
@@ -208,7 +293,7 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 
 **Plans et documents (US5)**
 
-- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Visible par l'équipe » ; un document avec prix NE DOIT jamais être visible par l'équipe (refus du formulaire et contrôle du serveur).
+- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes ; une image est enregistrée sans la position ni les informations du téléphone, D-554), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Montré à l'équipe » (le mot de « Documents », lot L5, C-G2 ; un document à prix s'y lit « Bureau seulement » avec la marque « prix ») ; un document avec prix NE DOIT jamais être montré à l'équipe (refus du formulaire et contrôle du serveur).
 - **FR-041**: Un technicien NE DOIT voir que les plans et documents visibles par l'équipe et sans prix ; tout autre fichier lui répond 404, même par son adresse directe ; aucune page, fichier ou notification qui lui est servi ne contient le montant ou la référence du devis, le nom ou le libellé d'un document qu'il ne peut pas ouvrir, l'état de facturation, ni le journal (infobulles et compteurs compris).
 - **FR-042**: Le bureau DOIT pouvoir changer ces choix et retirer un plan ou un document, au journal.
 
@@ -224,6 +309,33 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 - **FR-060**: Un chantier terminé sans référence de facture DOIT figurer dans « À facturer » (avec les interventions) jusqu'à la saisie de sa référence ; le compteur « À facturer » additionne les interventions terminées et ces chantiers.
 - **FR-061**: Le bureau DOIT pouvoir saisir, corriger ou effacer la référence de facture d'un chantier terminé, sur la fiche : saisie, il devient « Facturé » ; effacée, il redevient « À facturer » ; chaque changement au journal ; le technicien ne voit que « Terminé ». Les étapes d'un chantier facturé NE DOIVENT plus changer (ajout, dates, équipes, fin, réouverture, retrait), pour personne ; photos, observations, plans et documents restent possibles.
 - **FR-062**: Le bureau DOIT pouvoir annuler un chantier non facturé et réactiver un chantier annulé, tel qu'il était, au journal ; un chantier annulé garde toutes ses données (B-77).
+
+**Étapes habituelles (US8, lot L5, D-485)**
+
+- **FR-080**: « Nouveau chantier » DOIT proposer les étapes habituelles, une rangée chacune, avec son nom modifiable, sa date de début et sa date de fin, sur le même écran que la fiche ; chaque étape qui a ses deux dates DOIT être créée avec le chantier, avec l'équipe par défaut choisie ; une étape sans date n'est ni créée ni contrôlée, et « Ajouter une étape » de la fiche DOIT proposer les noms habituels qu'aucune étape du chantier ne porte encore (D-413). La modification d'un chantier ne les propose pas.
+- **FR-081**: Une étape avec une seule date, datée sans nom, ou dont la fin précède le début, DOIT refuser l'envoi avec un message sous le champ en cause ; rien n'est alors créé (ni chantier ni étape), et la saisie revient telle quelle. Dix étapes au plus à la création ; un envoi sans les lignes des étapes (page ouverte avant la mise en ligne, D-071) crée le chantier seul, comme avant, et la case « cochée » d'une page plus ancienne est ignorée : seules les dates comptent.
+- **FR-082**: Le bureau (Direction et Bureau) DOIT régler la liste dans Paramètres, onglet « Étapes des chantiers » : une étape par ligne, 120 caractères et 10 étapes au plus, dans l'ordre du chantier ; tant qu'elle n'a jamais été enregistrée, la liste du client est proposée (« Dépose », « Colonnes et dérivations », « Appareillage ») ; chaque changement passe au journal ; changer la liste ne touche aucune étape déjà créée. Le Bureau ne voit, dans Paramètres, que cet onglet ; le terrain reçoit 403.
+
+**Itinéraire et contact sur place (US9, lot L5, D-487)**
+
+- **FR-083**: La fiche d'un chantier DOIT proposer « Itinéraire », qui ouvre le service de cartes sur l'adresse du chantier avec le lien des interventions (``route_url`` : Google Maps partout, iPhone et iPad compris, D-480), à toute personne qui ouvre la fiche.
+- **FR-084**: Le bureau DOIT pouvoir noter, à la création et à la modification, un contact sur place facultatif : nom (120 caractères) et téléphone (30 caractères ; chiffres, espaces et « + ( ) - . » seulement) ; chaque changement passe au journal ; un envoi sans ces champs (page d'avant la mise en ligne) ne les change pas. L'aide du champ DOIT dire qui noter (concierge ou responsable, jamais un occupant) et qui le lit (l'équipe du chantier, sous-traitants compris) (D-563).
+- **FR-085**: Toute personne qui ouvre la fiche DOIT lire le contact sur place, et « Appeler » (lien ``tel:``) quand il a un numéro ; le terrain ne le modifie jamais (403).
+
+**Document ajouté par l'équipe (US10, lot L5, D-488, TM-102)**
+
+- **FR-086**: Un membre de l'équipe d'une étape non retirée (technicien ou sous-traitant) DOIT pouvoir ajouter un document au chantier depuis la tuile « Ajouter un document » de la fiche, en choisissant une de ses étapes ; tout autre intervenant reçoit 403 (404 hors du chantier), et le bureau est mené à son propre formulaire.
+- **FR-087**: Le document DOIT passer par la chaîne des documents du bureau (PDF ou image JPEG, PNG ou WebP reconnus sur leur contenu, 20 Mo au plus, nom généré, image enregistrée sans la position ni les informations du téléphone, D-554) ; il DOIT être rangé dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix », quelles que soient les valeurs envoyées ; il passe au journal du chantier avec son auteur.
+- **FR-088**: Le serveur DOIT relire, sous le verrou du chantier, l'étape (de ce chantier, non retirée), l'équipe de l'étape et l'état du chantier : rien sur un chantier annulé ou facturé, ni, pour un sous-traitant, terminé ; le message du terrain ne dit jamais la facturation.
+- **FR-089**: Le bureau DOIT pouvoir cacher, marquer « Contient des prix », reclasser ou retirer un document envoyé par l'équipe (FR-042) ; l'équipe ne le voit alors plus (liste et adresse directe).
+
+**Fiches du répertoire (US11, lot L5, D-490)**
+
+- **FR-090**: La fiche d'un demandeur DOIT lister ses interventions, la plus récente d'abord (20 au plus, leur nombre, et « Voir toutes » : le suivi filtré par son nom) ; le bloc vient de l'app des interventions par le registre du répertoire (`register_requester`), dans les droits de la personne.
+- **FR-092** (relecture C-G7): Les fiches d'un client ou d'une régie, d'un immeuble et d'un lieu DOIVENT être en cartes, comme celle d'une entreprise ; la fiche d'un client DOIT montrer aussi ses chantiers (bloc de l'app des chantiers, `register_requester`) et ses immeubles en rangées ; sa correction DOIT avoir sa page (`directory:requester_update`, journal inchangé), la fiche étant en lecture seule.
+- **FR-093** (I-4): L'historique des demandes d'un immeuble ou d'un lieu DOIT montrer les 20 plus récentes dans les rangées de la liste des demandes, avec leur nombre, puis « Voir toutes » vers le suivi (`/suivi/?etat=toutes&immeuble=…` ou `&lieu=…`) ; ce filtre est exact (le champ « Adresse » prend aussi les numéros voisins), gardé quand un autre filtre change et suivi par les exports ; un immeuble ou un lieu inconnu donne le message d'un filtre invalide, sans liste.
+- **FR-094** (I-5): Les tuiles d'action de la fiche ne DOIVENT jamais couper un mot : deux par rangée au téléphone (une tuile seule prend la rangée), une par rangée dans la colonne de droite dès la tablette.
+- **FR-091**: La fiche d'un immeuble DOIT lister tous ses chantiers, annulés compris (nom, numéro, dates, client, avancement, état), sans prix ; le bloc vient de l'app des chantiers par le registre du répertoire (`register`) ; la fiche d'un lieu ne l'a pas.
 
 **Transverse**
 
@@ -241,8 +353,10 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 - **Équipe** : les intervenants d'une étape (et ceux de l'équipe par défaut du chantier).
 - **Photo de chantier** : une image réduite, rattachée à une étape (ou au chantier), avec son auteur et sa date, éventuellement à une observation.
 - **Observation** : un texte daté d'une personne, rattaché au chantier ou à une étape, avec ses photos.
-- **Plan ou document** : un fichier rangé avec le chantier ; nature (plan ou document), « contient des prix », « visible par l'équipe ».
+- **Plan ou document** : un fichier rangé avec le chantier ; nature (plan ou document), « contient des prix », « visible par l'équipe » ; envoyé par l'équipe (lot L5), l'étape de son auteur.
 - **Historique** : les entrées du journal du chantier (fins, réouvertures, changements), lues sur la fiche par le bureau.
+- **Étapes habituelles** (lot L5) : la liste proposée à « Nouveau chantier », une seule pour l'entreprise, réglée par le bureau ; son dernier réglage (qui, quand).
+- **Contact sur place** (lot L5) : nom et téléphone facultatifs d'une personne à joindre sur le chantier, notés par le bureau, lus par toute l'équipe.
 
 ## Success Criteria *(mandatory)*
 

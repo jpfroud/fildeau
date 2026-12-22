@@ -7,12 +7,13 @@
   <div class="page-head">
     <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
     <h1 class="page-title i-calendar">Jours de travail</h1>
+    {% include "core/_head_context.html" with work=person.display_name street=person.get_role_display %}
   </div>
-  <p>{{ person.display_name }} : cochez les demi-journées où {{ person.first_name|default:person.display_name }} travaille. Quand l'entreprise est fermée, la page écrit « Fermé ».</p>
-  <section class="card ts-schedule-form">
+  <div class="emp-two">
     <form method="post" action="{% url 'staff:schedule' person.pk %}" class="request-form" novalidate>
       {% csrf_token %}
-      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est enregistré : corrigez les éléments signalés.</p></div>{% endif %}
+      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est enregistré&nbsp;: corrigez les éléments signalés.</p></div>{% endif %}
+      <p class="emp-intro">Cochez les demi-journées où {{ person.first_name|default:person.display_name }} travaille.</p>
       <div class="field{% if form.valid_from.errors %} has-error{% endif %}">{{ form.valid_from.as_field_group }}</div>
       <fieldset class="ts-halves">
         <legend>Demi-journées travaillées</legend>
@@ -35,19 +36,22 @@
           </tbody>
         </table>
       </fieldset>
-      <div class="actions"><button type="submit" class="cta i-check-circle">Enregistrer les jours de travail</button></div>
+      <div class="actions">
+        <button type="submit" class="cta i-check">Enregistrer les jours de travail</button>
+        <a class="button secondary" href="{% url 'staff:detail' person.pk %}">Annuler</a>
+      </div>
     </form>
-  </section>
-  <section class="card" aria-labelledby="ts-schedule-history">
-    <h2 id="ts-schedule-history" class="ts-card-title i-list">Historique</h2>
-    {% if rows %}
-      <ul class="ts-schedule-history">
-        {% for row, text in rows %}
-          <li><span class="ts-schedule-day">À partir du {{ row.valid_from|date:"d.m.Y" }}</span> <span class="ts-schedule-text">{{ text|capfirst }}</span> <span class="hint">· {% if row.updated_by %}modifié par {{ row.updated_by.display_name }} le {{ row.updated_at|date:"d.m.Y" }}{% else %}saisi par {{ row.created_by.display_name }} le {{ row.created_at|date:"d.m.Y" }}{% endif %}</span></li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="hint">Aucun réglage : temps plein, chaque demi-journée où l'entreprise travaille.</p>
-    {% endif %}
-  </section>
+    <section class="card" aria-labelledby="ts-schedule-history">
+      <h2 id="ts-schedule-history" class="ts-card-title i-list">Historique</h2>
+      {% if rows %}
+        <ul class="ts-schedule-history">
+          {% for row, text in rows %}
+            <li><span class="ts-schedule-day">À partir du {{ row.valid_from|date:"d.m.Y" }}</span> <span class="ts-schedule-text">{{ text|capfirst }}</span><span class="hint">{% dot %}{% if row.updated_by %}modifié par {{ row.updated_by.display_name }} le {{ row.updated_at|date:"d.m.Y" }}{% else %}saisi par {{ row.created_by.display_name }} le {{ row.created_at|date:"d.m.Y" }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">Aucun réglage : temps plein, chaque demi-journée où l'entreprise travaille.</p>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

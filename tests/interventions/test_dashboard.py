@@ -431,5 +431,7 @@ def test_field_worker_home_shows_no_dashboard_and_no_billing(login_client, burea
         "À facturer",
         "Facturée",
         "status--off",
+        "status--check",
+        "status--due",
     )
     pages.assert_absent(page, absent)

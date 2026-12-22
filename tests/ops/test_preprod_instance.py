@@ -189,6 +189,7 @@ PRODUCTION_COMMANDS = {
     "notifications-tick": [],
     "recurring-requests": [],
     "purge": [],
+    "bexio-sync": [],
     "restore-test": [],
 }  # fmt: skip
 

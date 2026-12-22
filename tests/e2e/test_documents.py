@@ -107,10 +107,13 @@ def _beyond(page: Page, scope: str) -> list[str]:
 
 
 def _small_targets(page: Page, scope: str = "main") -> list[str]:
-    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille."""
+    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille. Un bouton caché à
+    l'écran (« Filtrer » des filtres qui agissent au choix, D-399) n'est pas une cible : il ne
+    reparaît qu'au clavier."""
     return page.locator(scope).first.evaluate(
         """(scope, selector) => [...scope.querySelectorAll(selector)]
           .filter((element) => element.getClientRects().length)
+          .filter((element) => getComputedStyle(element).clipPath !== "inset(50%)")
           .map((element) => [element, element.getBoundingClientRect()])
           .filter(([, box]) => box.width < 44 || box.height < 44)
           .map(([element, box]) => {
@@ -143,7 +146,7 @@ def _add(page: Page, files: list, *, number="", label="", team=False, prices=Fal
     if number:
         page.get_by_label("Intervention (n°)", exact=True).check()
         page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=files)
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=files)
     if label:
         page.get_by_label(_label("Libellé (facultatif)")).fill(label)
     if team:
@@ -199,7 +202,7 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     expect(page.get_by_label(f"Immeuble : {building}", exact=True)).to_be_checked()
     expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
     _screen_ok(page, screen)
-    page.get_by_label(_label("Fichiers")).set_input_files(
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[_pdf(f"colonnes-{token}.pdf"), _pdf(f"schema-{token}.pdf")]
     )
     page.get_by_role("button", name="Ajouter", exact=True).click()
@@ -215,7 +218,9 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_video(f"visite-{token}.mp4")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
+        files=[_video(f"visite-{token}.mp4")]
+    )
     page.get_by_label("Montré à l'équipe", exact=True).check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     _message(page, "Document ajouté.")
@@ -227,7 +232,9 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"devis-{token}.pdf")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
+        files=[_pdf(f"devis-{token}.pdf")]
+    )
     page.get_by_label("Montré à l'équipe", exact=True).check()
     page.get_by_label(_label("Contient des prix")).check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
@@ -279,10 +286,27 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.get_by_text("Page 2 sur 2")).to_be_visible()
     _screen_ok(page, screen)
 
-    # Filtrer garde la recherche ; passer de page garde les deux.
+    # Téléphone (passage final du lot L2) : les trois listes repliées derrière « Filtrer » ; le
+    # premier document dans le premier écran. Au bureau, toujours affichées.
+    fold = page.locator("details.doc-filters-fold > summary")
+    if screen == "telephone":
+        expect(page.locator("form.doc-filters")).to_be_hidden()
+        assert page.locator("a.doc-row").first.bounding_box()["y"] < page.viewport_size["height"]
+        fold.click()
+    else:
+        expect(fold).to_be_hidden()
+    # Le choix agit seul (D-399) et garde la recherche ; passer de page garde les deux.
     page.get_by_label("Nature").select_option(label="Documents")
-    page.get_by_role("button", name="Filtrer").click()
+    expect(fold).to_contain_text("(1)")
     expect(page).to_have_url(re.compile(rf"nature=document&q={token}|q={token}&nature=document"))
+    expect(page.locator("#doc-count")).to_have_text("28 documents")
+    # Revue GStack du passage final de L2 : les onglets et la recherche gardent ce choix fait sans
+    # rechargement (la recherche le perdait).
+    expect(page.locator(".doc-views a").nth(1)).to_have_attribute(
+        "href", re.compile("nature=document")
+    )
+    page.get_by_label("Rechercher un document").press("Enter")
+    expect(page).to_have_url(re.compile(r"nature=document"))
     expect(page.locator("#doc-count")).to_have_text("28 documents")
     page.get_by_role("link", name="Suivante →").click()
     expect(page).to_have_url(re.compile(r"page=2"))
@@ -292,7 +316,11 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.get_by_label("Nature")).to_have_value("document")
     expect(page.get_by_label("Rechercher un document")).to_have_value(token)
 
-    # « Tous les fichiers » : la photo du chantier en plus ; la recherche reste.
+    # « Tous les fichiers » : la photo du chantier en plus ; la recherche reste. Au téléphone, la
+    # page 2 s'ouvre pli fermé, « Filtrer (1) » dit le choix ; « Tout afficher » est dans le pli.
+    if screen == "telephone":
+        expect(fold).to_contain_text("(1)")
+        fold.click()
     page.get_by_role("link", name="Tout afficher").click()
     page.get_by_label("Rechercher un document").fill(token)
     page.get_by_label("Rechercher un document").press("Enter")
@@ -492,7 +520,7 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
     page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {WIDE}")
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(
         page.get_by_text(f"Aucune intervention ne porte le numéro « {WIDE[:20]} ».")

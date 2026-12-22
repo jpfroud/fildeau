@@ -115,10 +115,10 @@ def test_the_state_of_the_day_follows_the_rules_in_order(
     states = presence.presences(people, ASCENSION)
     assert {user.username: states[user.pk].label for user in people} == {
         "direction.test": "Férié",
-        "bureau.test": "En congé",
+        "bureau.test": "En congé aujourd'hui",
         "technicien.test": "En intervention",
         "technicien.b.test": "Férié",
-        "absent.test": "Absent",
+        "absent.test": "Absent ce matin",
         "ancien.test": "Désactivé",
     }
     assert presence.presence(technicien_b, ORDINARY).label == "En poste"

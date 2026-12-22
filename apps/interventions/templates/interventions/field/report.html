@@ -38,5 +38,7 @@
       {% include "interventions/field/_send.html" %}
       <button type="submit" class="cta i-check-circle">Enregistrer le compte rendu</button>
     </div>
+    {# Après la barre collée, pas dedans : en écrivant, un seul bouton prend de la place à l'écran (R-70). #}
+    <div class="actions field-leave">{% include "interventions/field/_cancel.html" %}</div>
   </form>
 {% endblock %}

@@ -136,7 +136,8 @@ def test_the_directory_search_finds_companies_by_name_or_trade(office, bureau, f
         assert f'href="{record_url(found)}"' in page, typed
         assert f'href="{record_url(missing)}"' not in page, typed
     page = text(office.get("/repertoire/", {"q": "arrel"}))  # milieu d'un mot
-    assert "Aucune entreprise trouvée." in page
+    assert "Aucune entreprise" not in page and "Entreprises sous-traitantes (" not in page
+    assert "Aucun résultat pour « arrel »" in page
 
 
 @pytest.mark.parametrize("pk", ["²", "٣", "abc", "9" * 40, "999999"])

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{% if document %}Modifier le document{% else %}Ajouter un document{% endif %}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
-    <h1 class="i-helmet">{% if document %}Modifier « {{ document.title }} »{% else %}Ajouter un plan ou un document{% endif %}</h1>
+    <h1 class="i-helmet">{% if document %}<span>Modifier « {{ document.title|whole_numbers }} »</span>{% else %}Ajouter un plan ou un document{% endif %}</h1>
   </div>
   {# Plans et documents (FR-040) : un document qui contient des prix n'est jamais visible par l'équipe. #}
   <form method="post" class="request-form ws-form"{% if not document %} enctype="multipart/form-data"{% endif %} novalidate>

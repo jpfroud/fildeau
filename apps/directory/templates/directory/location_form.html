@@ -1,14 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Corriger {{ location.place }}{% endblock %}
+{% block title %}Modifier {{ location.place }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'directory:location' location.pk %}"><span class="visually-hidden">Retour au lieu {{ location.place }}</span></a>
-    <h1 class="i-clipboard">Corriger le lieu</h1>
+    <h1 class="i-clipboard">Modifier le lieu</h1>
   </div>
   <p>{{ location.get_kind_display }}, {{ location.building }}</p>
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
-    <button type="submit" class="cta i-check">Enregistrer</button>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer</button>
+      <a class="button secondary" href="{% url 'directory:location' location.pk %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

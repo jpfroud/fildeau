@@ -2,20 +2,22 @@
 
 Chaque route déclare une politique ; un test échoue si une route n'en a pas. Refus : page « Accès refusé » (403) pour un utilisateur connecté, redirection vers la connexion sinon. Politiques : `public` (sans connexion), `authenticated`, `office` (Direction ou Bureau), `direction`, `field` (intervenant, et seulement pour ses interventions), `office_or_field` (Direction, Bureau ou intervenant, avec un contrôle par objet : depuis L2, pour les pièces jointes).
 
+Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans être lu. Redirection vers la connexion, qui ramène à la page du formulaire (`HX-Redirect` pour HTMX) ; 405 pour une page publique sans formulaire. Seules lisent un envoi sans compte les pages de connexion (64 000 octets au plus, sinon 413) et la réception des traceurs (spécification 019).
+
 ## L0
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) |
+| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556) : 403 avec la raison |
 | `/deconnexion/` | POST | authenticated | Ferme la session, retour à la connexion |
-| `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai |
+| `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai ; après 5 essais faux du mot de passe actuel, 429 avec l'heure de reprise (D-555) |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; depuis L2 : résumé et planning pour le bureau, « Mon planning » pour un intervenant ; voir L2) |
 | `/comptes/` | GET | direction | Liste des comptes (nom, rôle, terrain, actif, dernière connexion) |
-| `/comptes/nouveau/` | GET, POST | direction | Création avec mot de passe provisoire |
-| `/comptes/<id>/` | GET, POST | direction | Modifier rôle, nom, « intervient sur le terrain » |
-| `/comptes/<id>/desactiver/`, `/comptes/<id>/reactiver/` | POST | direction | Une Direction ne peut pas se désactiver elle-même |
-| `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire, `must_change_password` vrai, sessions fermées |
-| `/comptes/<id>/fermer-sessions/` | POST | direction | Pose `sessions_revoked_at` : toute session ouverte avant est refusée (revue D6) |
+| `/comptes/nouveau/` | GET, POST | direction | Création avec mot de passe provisoire ; depuis D-427, renvoie vers `/employes/nouveau/` |
+| `/comptes/<id>/` | GET, POST | direction | Modifier rôle, nom, « intervient sur le terrain » ; rôle Bureau ou Direction donné : sessions fermées (D-551) ; dit jusqu'à quand vaut un mot de passe provisoire (D-556) |
+| `/comptes/<id>/desactiver/`, `/comptes/<id>/reactiver/` | POST | direction | Une Direction ne peut pas se désactiver elle-même ; ce qui reste au nom de la personne est montré avant (010, FR-040) |
+| `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire valable 30 jours, `must_change_password` vrai, sessions fermées, attente du mot de passe actuel levée, appareils retirés des notifications (010, FR-041) |
+| `/comptes/<id>/fermer-sessions/` | POST | direction | Pose `sessions_revoked_at` : toute session ouverte avant est refusée (revue D6) ; appareils retirés des notifications (010, FR-041) |
 | `/healthz` | GET | public | Voir `health.md` |
 | `/static/…` | GET | public | Fichiers statiques (whitenoise) |
 
@@ -36,7 +38,8 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/pieces-jointes/<id>/visibilite/` | POST | office | Case « visible par le technicien », journalisée (D-020) |
 | `/pieces-jointes/<id>/retirer/` | GET, POST | office | Confirmation, puis retrait journalisé (FR-028) |
 | `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles et personnes |
-| `/repertoire/demandeurs/<id>/` | GET, POST | office | Fiche et correction d'un demandeur |
+| `/repertoire/demandeurs/<id>/` | GET | office | Fiche d'un client ou d'une régie en cartes : coordonnées, interventions, chantiers, immeubles gérés (lot L5, D-490, C-G7) |
+| `/repertoire/demandeurs/<id>/modifier/` | GET, POST | office | Correction d'un client ou d'une régie, journalisée élément par élément (lot L5, C-G7) |
 | `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements et parties communes, historique (FR-029) |
 | `/repertoire/immeubles/<id>/modifier/` | GET, POST | office | Correction de l'adresse ou de la régie ; adresse déjà connue refusée |
 | `/repertoire/lieux/<id>/` | GET | office | Fiche d'un logement ou d'une partie commune, occupants successifs, historique (FR-029, CA-9) |
@@ -69,7 +72,7 @@ Les autres routes des pièces jointes (`visibilite/`, `retirer/`) et toutes cell
 
 ## L3 (détaillé le 12.12.2026)
 
-Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique.
+Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique. Jeton déjà reçu : la même redirection, avec « Déjà enregistré » et quoi faire si la saisie avait changé (D-566).
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
@@ -99,7 +102,7 @@ Toutes les nouvelles routes sont `office` (Bureau et Direction) : un technicien 
 | `/` | GET | authenticated | Comme en L3 ; les compteurs « À reprogrammer » et « À facturer » du bureau mènent à leurs listes (D-049) |
 | `/a-facturer/` | GET | office | Interventions « Terminée » : urgentes d'abord, puis les plus anciennes ; date, demandeur, destinataire de la facture, lieu, total des heures ; pages de 50 (US5-1, FR-042, CA-7, D-049) |
 | `/a-reprogrammer/` | GET | office | Interventions « À poursuivre » : urgentes d'abord, puis les plus anciennes ; motif, dernier rendez-vous, intervenants, lien « Reprogrammer » ; pages de 50 (US5-5, D-049) |
-| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
+| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; filtres cachés exacts `immeuble` et `lieu` (identifiants), posés par « Voir toutes » de la fiche d'un immeuble ou d'un lieu et écrits au-dessus de la liste avec « Retirer ce filtre » ; inconnu ⇒ message, aucune liste (lot L5, I-4, D-491) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
 | `/interventions/<numéro>/statut/` | GET, POST | office | « Statut et facturation » : seulement les transitions permises par le statut actuel (D-044 à D-046) : facturer avec la référence bexio, corriger ou effacer la référence, « Non facturable » avec un motif, revenir à « Terminée », terminer, rouvrir, annuler avec un motif, réactiver |
 | `/interventions/<numéro>/heures/` | GET, POST | office | Heures actives de l'intervention, par intervenant ; ajout pour un intervenant affecté ou qui a déjà des heures (D-047) |
 | `/interventions/<numéro>/heures/<id>/corriger/` | GET, POST | office | Corriger une ligne : marquée retirée et remplacée, une entrée de journal avant et après |

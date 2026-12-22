@@ -5,7 +5,7 @@
 {% block content %}
   {# Conversation d'un groupe (spec 012, FR-007 à FR-012) : en-tête (retour, nom, membres, notifications), bulles (les siennes à droite), séparateurs de jour, zone d'écriture collée en bas. Sans script : formulaires et liens classiques ; avec chat.js : envoi sans rechargement et rafraîchissement d'environ 15 s (D-236). #}
   <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}"{% endif %}>
-    <div class="chat-head">
+    <div class="chat-head" data-page-head>
       <a class="back" href="{% url 'chat:groups' %}"><span class="visually-hidden">Retour aux groupes</span></a>
       <span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span>
       <div class="chat-head-main">

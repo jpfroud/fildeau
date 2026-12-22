@@ -1,0 +1,20 @@
+{% load staff_ui %}{# Solde à côté d'un formulaire de congé (décision 14, E-G2, D-426) : cette année, la suivante et celles des jours choisis ; changer un champ le redemande (HTMX), sans JavaScript il reste celui d'ouverture. #}
+<aside class="form-aid emp-aid" aria-label="Solde des vacances" aria-live="polite">
+  <div id="emp-leave-aid">
+    <h2 class="ts-card-title i-plane">{% if aid.person and show_person %}Solde : {{ aid.person.display_name }}{% else %}Solde des vacances{% endif %}</h2>
+    {% if aid.person %}
+      {% if aid.chosen %}<p class="emp-aid-chosen">{{ aid.chosen.leave|leave_when }} : {% if aid.chosen.counts %}<strong>{{ aid.chosen.days|days }}</strong> à prendre sur le solde{% else %}pas pris sur le solde{% endif %}</p>{% endif %}
+      <ul class="emp-aid-years">
+        {% for line in aid.lines %}
+          <li>
+            <p class="emp-after{% if line.missing %} emp-after--short{% endif %}">{% include "staff/_year_after.html" %}</p>
+            {% if line.balance.pending %}<p class="hint">En attente de décision : {{ line.balance.pending|days }}.</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if not aid.lines.0.balance.holidays_known %}<p class="hint">Jours fériés pas encore réglés : ils ne sont pas déduits.</p>{% endif %}
+    {% else %}
+      <p class="hint">Choisissez la personne : son solde se lit ici.</p>
+    {% endif %}
+  </div>
+</aside>

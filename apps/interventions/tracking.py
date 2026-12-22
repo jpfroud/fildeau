@@ -14,19 +14,29 @@ from django.db.models.functions import Coalesce, TruncDate
 
 from apps.core import search
 from apps.directory import normalize
-from apps.directory.models import Occupancy, Person
+from apps.directory.models import Building, Location, Occupancy, Person
 from apps.directory.search import starting_with
 
+from . import overdue
 from .models import Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
 # « À traiter » : tout sauf ce qui est clos (D-050) ; la page le signale.
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
-STATES = [(TO_PROCESS, "À traiter"), (ALL, "Toutes"), *Status.choices]
+# « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
+_SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
+STATES = [
+    (TO_PROCESS, "À traiter"),
+    (ALL, "Toutes"),
+    *Status.choices[:_SPLIT],
+    (overdue.STATE, overdue.LABEL),
+    *Status.choices[_SPLIT:],
+]
 UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
+PLACE_GONE = "Cet immeuble ou ce lieu n'existe plus : effacez les filtres."
 
 # « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
 COLUMNS = (
@@ -88,6 +98,21 @@ class TrackingForm(forms.Form):
         help_text="Numéro, adresse, demandeur, occupant, contact sur place, objet, description, "
         "référence du bon ou de la facture.",
     )
+    # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu. Filtre exact (le
+    # champ « Adresse » prend aussi les numéros voisins), gardé en champ caché et écrit au-dessus
+    # de la liste.
+    immeuble = forms.ModelChoiceField(
+        queryset=Building.objects.all(),
+        required=False,
+        widget=forms.HiddenInput,
+        error_messages={"invalid_choice": PLACE_GONE},
+    )
+    lieu = forms.ModelChoiceField(
+        queryset=Location.objects.select_related("building"),
+        required=False,
+        widget=forms.HiddenInput,
+        error_messages={"invalid_choice": PLACE_GONE},
+    )
 
     def clean(self):
         cleaned = super().clean()
@@ -137,6 +162,8 @@ def filter_interventions(queryset, filters: dict):
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
         found = found.exclude(status__in=HIDDEN_BY_DEFAULT)
+    elif state == overdue.STATE:
+        found = overdue.of(found)
     elif state != ALL:
         found = found.filter(status=state)
     if words := normalize.tokens(filters.get("demandeur")):
@@ -149,6 +176,10 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(priority=priority)
     if words := normalize.address_tokens(filters.get("adresse")):
         found = found.filter(starting_with("location__building__normalized_key", words))
+    if building := filters.get("immeuble"):
+        found = found.filter(location__building=building)
+    if location := filters.get("lieu"):
+        found = found.filter(location=location)
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
     return found.select_related("requester", "location__building").order_by(
@@ -179,6 +210,11 @@ class Tracking:
     interventions: object = None
     hides_closed: bool = False
     active: int = 0
+    place: object = None  # immeuble ou lieu choisi par « Voir toutes » d'une fiche (I-4)
+
+    @property
+    def place_label(self) -> str:
+        return "Lieu" if isinstance(self.place, Location) else "Immeuble"
 
 
 def active_filters(params) -> int:
@@ -202,4 +238,5 @@ def tracked(params, *, queryset) -> Tracking:
         filter_interventions(queryset, form.cleaned_data),
         hides_closed=state == TO_PROCESS,
         active=active,
+        place=form.cleaned_data.get("lieu") or form.cleaned_data.get("immeuble"),
     )

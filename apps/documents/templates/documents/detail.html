@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ document.title }}{% endblock %}
 {% block content %}
   {# Fiche d'un document en cartes C2 comme la fiche de dépannage (s1-08) : la nature en titre de page comme « Dépannage », le nom dans la grande carte avec l'icône et la visibilité, puis le rattachement, l'ajout, le fichier et l'aperçu ; « Télécharger » toujours ; « Modifier » et « Retirer » au bureau. Une vidéo se lit sur place et se télécharge toujours (R5). #}
@@ -11,14 +12,14 @@
     <div class="job-title">
       <span class="icon-box doc-box--{{ document.nature }} {{ icon }}" aria-hidden="true"></span>
       <h2 id="doc-title">{{ document.title }}</h2>
-      {% if office %}<span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% endif %}
+      {% if office %}<span class="doc-head-flags"><span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% if document.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endif %}
     </div>
   </section>
 
   <section class="info-card i-pin" aria-labelledby="doc-target">
     <div class="info-body">
       <h2 id="doc-target" class="info-label">Rattaché à</h2>
-      <p>{% if target_url %}<a href="{{ target_url }}">{{ target_label }}</a>{% else %}{{ target_label }}{% endif %}</p>
+      <p>{% if target_url %}<a href="{{ target_url }}">{{ target_label|dotted }}</a>{% else %}{{ target_label|dotted }}{% endif %}</p>
     </div>
   </section>
 
@@ -32,7 +33,7 @@
   <section class="info-card i-file" aria-labelledby="doc-file">
     <div class="info-body">
       <h2 id="doc-file" class="info-label">Fichier</h2>
-      <p class="doc-file-name">{{ document.original_name }} · {{ document.size|filesizeformat }}</p>
+      <p class="doc-file-name">{{ document.original_name }}{% dot %}{{ document.size|filesizeformat }}</p>
     </div>
   </section>
 
@@ -41,6 +42,10 @@
     {% if document.is_video %}
       <video class="doc-video" controls preload="metadata" playsinline src="{{ file_url }}"></video>
       <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger la vidéo</a></p>
+    {% elif document.is_spreadsheet %}
+      {# Tableur (lot L5, rang 18, D-489) : jamais affiché dans la page, toujours téléchargé. #}
+      <p class="hint">Aperçu impossible pour un tableur : téléchargez-le, puis ouvrez-le dans Excel.</p>
+      <p class="doc-preview-actions"><a class="button" href="{{ download_url }}">Télécharger</a></p>
     {% elif document.is_image %}
       <a class="doc-image-link" href="{{ file_url }}"><img class="doc-image" src="{{ file_url }}" alt="{{ document.title }}" loading="lazy" decoding="async"></a>
       <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger</a></p>

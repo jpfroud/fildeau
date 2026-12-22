@@ -6,7 +6,8 @@ import pytest
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
-from apps.core.policies import POLICIES, access_policy
+from apps.core.policies import POLICIES, READS_ANONYMOUS_BODY, access_policy
+from tests.unread import browser, send_unread
 
 # Le code de la double authentification (T2) : publiques, elles n'ouvrent rien sans connexion
 # en attente valable (tests/accounts/test_two_factor_login.py). Le service worker des
@@ -76,6 +77,30 @@ def test_anonymous_visitor_is_sent_to_login(name):
         response = getattr(Client(), method)(url)
         assert response.status_code == 302, (name, method)
         assert response.url.startswith("/connexion/?next="), (name, method)
+
+
+def test_the_views_that_read_a_submission_without_account_are_exactly_these():
+    """D-550 : les pages de connexion, et la réception des traceurs, qui vérifie son secret."""
+    reading = {name for name, p in ROUTES if getattr(p.callback, READS_ANONYMOUS_BODY, False)}
+    assert reading == {
+        "accounts:login",
+        "accounts:login_code",
+        "accounts:login_recovery",
+        "fleet:tracker",
+    }
+    assert reading <= EXPECTED_PUBLIC
+
+
+@pytest.mark.django_db
+def test_no_other_page_reads_a_submission_without_account():
+    """D-550 : l'envoi de ``tests.unread`` échoue dès qu'une seule lecture le touche."""
+    client = browser()
+    for name, pattern in ROUTES:
+        if getattr(pattern.callback, READS_ANONYMOUS_BODY, False):
+            continue
+        kwargs = {key: _sample(conv) for key, conv in pattern.pattern.converters.items()}
+        expected = 405 if name in EXPECTED_PUBLIC else 302
+        assert send_unread(client, reverse(name, kwargs=kwargs)).status_code == expected, name
 
 
 def test_mixed_policy_only_opens_files():

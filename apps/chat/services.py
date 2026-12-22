@@ -334,12 +334,14 @@ def add_members(group, *, actor, users) -> list[Membership]:
 
 
 @transaction.atomic
-def remove_member(group, *, actor, user) -> None:
+def remove_member(group, *, actor, user, even_archived=False) -> None:
     """Membre retiré (FR-002) : sa ligne d'appartenance est effacée ; la ligne d'information et
     le journal gardent la trace. Le dernier membre du bureau peut partir : la Direction peut
-    toujours gérer les membres de tout groupe."""
+    toujours gérer les membres de tout groupe. ``even_archived`` : depuis le compte de la personne
+    (FR-031), où ce qu'elle peut encore relire compte aussi."""
     group = _lock(group)
-    _require_active(group)
+    if not even_archived:
+        _require_active(group)
     _require_manager(actor, group)
     if user.is_subcontractor:
         raise ValidationError(SUBCONTRACTOR_LEAVES_BY_STEPS)

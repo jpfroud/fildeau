@@ -63,6 +63,6 @@
     </div>
     {# Le délai réglé par la Direction, en minutes (N-F12). #}
     <p class="hint">Sans réponse après {{ alert_delay }} minute{{ alert_delay|pluralize }}, tout le bureau est alerté.</p>
-    <div class="actions"><button type="submit" class="cta i-send urg-send">Envoyer l'urgence</button></div>
+    <div class="actions"><button type="submit" class="cta i-send urg-send">Envoyer l'urgence</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

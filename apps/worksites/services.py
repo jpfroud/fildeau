@@ -49,6 +49,8 @@ WORKSITE_FIELDS = {
     "name": "Nom",
     "requester": "Client",
     "building": "Lieu",
+    "contact_name": "Contact sur place",
+    "contact_phone": "Téléphone du contact",
     "quote_reference": "Référence du devis",
     "quote_amount": "Montant du devis",
     "hours_budget": "Budget d'heures",
@@ -253,6 +255,37 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
         object_id=current.pk,
         field="invoice_reference",
         old_value=old,
+        new_value=reference,
+    )
+    return True
+
+
+@transaction.atomic
+def invoice_by_system(worksite: Worksite, reference: str, *, prepared_by, today=None) -> bool:
+    """Chantier « facturé » d'après bexio (spec 022, FR-030 ; revue RV2) : relecture seule.
+
+    Mêmes règles que ``set_invoice`` : chantier terminé et non annulé, sinon refusé ; une
+    référence déjà saisie à la main n'est jamais remplacée (rend faux) ; ``invoiced_by`` est la
+    personne qui a préparé le brouillon ; journal « Système » (sans auteur).
+    """
+    reference = " ".join(str(reference or "").split())
+    current = _locked(worksite)
+    if current.is_cancelled:
+        raise ValidationError(CANCELLED)
+    row = Worksite.objects.with_progress(today or timezone.localdate()).get(pk=current.pk)
+    if not (row.steps_total and row.steps_done == row.steps_total):
+        raise ValidationError(NOT_FINISHED)
+    if current.invoice_reference:
+        return False
+    current.invoice_reference = reference
+    current.invoiced_at, current.invoiced_by = timezone.now(), prepared_by
+    current.full_clean(exclude=["number", "team"])
+    current.save(update_fields=["invoice_reference", "invoiced_at", "invoiced_by", "updated_at"])
+    record(
+        "bexio.invoiced",
+        object_type="worksite",
+        object_id=current.pk,
+        field="invoice_reference",
         new_value=reference,
     )
     return True

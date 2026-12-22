@@ -530,7 +530,7 @@ FIELD_NAMES = {
     "moment": "moment",
     "kind": "classement",
     "has_prices": "contient des prix",
-    "team_visible": "visible par l'équipe",
+    "team_visible": "montré à l'équipe",  # « Montré à l'équipe » partout (C-G2)
 }
 
 

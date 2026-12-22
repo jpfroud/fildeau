@@ -14,7 +14,9 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
-from apps.worksites import finance, sheets
+from apps.worksites import files, finance, sheets
+from apps.worksites.models import DocumentKind
+from tests import files as test_files
 from tests import pages
 from tests.worksites import make
 
@@ -85,3 +87,23 @@ def test_the_history_reads_a_deposit_added_then_removed(request, login_client, b
     assert f"Acompte ajouté : {text}" in history
     assert f"Acompte retiré : {text}" in history
     pages.assert_absent(history, ("worksite.", "deposit"), "historique")
+
+
+def test_a_document_shown_to_the_team_says_so_in_the_history(office, bureau):
+    """C-G2, point 23 de f4 dans « décidé contre fait » : « Montré à l'équipe » partout, aussi
+    dans l'historique (il disait « visible par l'équipe »)."""
+    site = make.worksite(bureau, name="Villa Montrée")
+    document = files.add_document(
+        site,
+        test_files.pdf("consigne.pdf"),
+        actor=bureau,
+        kind=DocumentKind.DOCUMENT,
+        label="",
+        has_prices=False,
+        team_visible=False,
+    )
+    files.update_document(document, actor=bureau, team_visible=True)
+    page = office.get(reverse("worksites:detail", args=[site.number])).content.decode()
+    history = page.split('id="ws-history-title"', 1)[1]
+    assert "Document modifié, montré à l&#x27;équipe : " in history
+    assert "visible par" not in history

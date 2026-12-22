@@ -12,11 +12,12 @@ import re
 from datetime import UTC, date, datetime, time
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.worksites import usual
+from apps.worksites import services, usual
 from apps.worksites.models import Step, UsualSteps, Worksite
 from tests import factories
 from tests.worksites import make
@@ -231,9 +232,7 @@ def test_a_page_opened_before_the_change_is_read_by_its_dates(office):
 def test_add_step_proposes_the_usual_names_not_yet_used(office, bureau):
     worksite = make.worksite(bureau)
     make.step(worksite, bureau, label="Dépose")
-    removed = make.step(worksite, bureau, label="Appareillage")
-    removed.removed_at = timezone.now()
-    removed.save(update_fields=["removed_at"])
+    services.remove_step(make.step(worksite, bureau, label="Appareillage"), actor=bureau)
     page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
     assert 'list="ws-usual-steps"' in page
     options = re.findall(r'<option value="([^"]*)"></option>', page)
@@ -357,3 +356,23 @@ def test_a_dated_row_follows_the_rules_of_an_appointment(office, moment, field, 
     assert message in page
     assert page.index(message) > page.index(f'name="etapes-0-{field}"')  # sous son champ
     assert not Worksite.objects.exists() and not Step.objects.exists()
+
+
+def test_two_first_saves_at_once_keep_the_first_and_say_so(bureau, monkeypatch):
+    """Revue GStack du lot L5 : quand deux personnes enregistrent la première liste au même
+    instant, la seconde ne reçoit pas d'erreur serveur ; la première liste reste, et la page dit
+    de recharger."""
+    UsualSteps.objects.create(pk=1, labels="Dépose", updated_by=bureau)
+
+    class NotYetSaved:  # ce que la seconde personne a lu : aucune liste encore enregistrée
+        def filter(self, **_lookups):
+            return self
+
+        def first(self):
+            return None
+
+    monkeypatch.setattr(UsualSteps.objects, "select_for_update", NotYetSaved)
+    with pytest.raises(ValidationError) as caught:
+        usual.save("Pose", actor=bureau)
+    assert caught.value.messages == [usual.RACED]
+    assert UsualSteps.objects.get().labels == "Dépose"

@@ -30,11 +30,14 @@ def workbook() -> bytes:
     return buffer.getvalue()
 
 
-def rebuilt(content: bytes, *, add=None, drop=(), types=None) -> bytes:
-    """Le même classeur, avec des éléments ajoutés ou retirés, ou d'autres types déclarés."""
+def rebuilt(
+    content: bytes, *, add=None, drop=(), types=None, compression=zipfile.ZIP_DEFLATED
+) -> bytes:
+    """Le même classeur, avec des éléments ajoutés ou retirés, d'autres types déclarés ou une
+    autre méthode de compression."""
     source = zipfile.ZipFile(io.BytesIO(content))
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+    with zipfile.ZipFile(out, "w", compression) as target:
         for info in source.infolist():
             if info.filename in drop:
                 continue

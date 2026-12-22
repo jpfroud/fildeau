@@ -6,7 +6,7 @@ préremplir « Nouveau chantier » : changer la liste ne touche aucune étape d�
 """
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core.audit import record
@@ -17,6 +17,7 @@ DEFAULTS = ("Dépose", "Colonnes et dérivations", "Appareillage")
 MAX_STEPS = 10
 TOO_MANY = f"{MAX_STEPS} étapes au plus : retirez-en avant d'en ajouter."
 SEPARATOR = " · "
+RACED = "La liste vient d'être enregistrée par quelqu'un d'autre : rechargez la page."
 
 
 def split(text: str) -> list[str]:
@@ -55,7 +56,13 @@ def save(text: str, *, actor) -> bool:
         return False
     value = "\n".join(wanted)
     if row is None:
-        UsualSteps.objects.create(pk=1, labels=value, updated_by=actor)
+        # Premier enregistrement : aucune ligne à verrouiller. Si quelqu'un d'autre l'a fait au
+        # même instant, son enregistrement reste et la page le dit (revue GStack du lot L5).
+        try:
+            with transaction.atomic():
+                UsualSteps.objects.create(pk=1, labels=value, updated_by=actor)
+        except IntegrityError:
+            raise ValidationError(RACED) from None
     else:
         row.labels, row.updated_at, row.updated_by = value, timezone.now(), actor
         row.save(update_fields=["labels", "updated_at", "updated_by"])

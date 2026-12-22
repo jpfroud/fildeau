@@ -11,6 +11,7 @@ from collections import defaultdict
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
 
 from apps.directory import normalize
 from apps.directory import services as directory_services
@@ -163,3 +164,24 @@ class Worksites(Kind):
 
 
 KIND = Worksites()
+
+
+def waiting() -> int:
+    """Chantiers sans étape active, hors annulés : dans aucun planning tant que le bureau ne leur
+    en ajoute pas (cahier de recette V13) ; dit après un import de chantiers."""
+    active = Q(steps__removed_at__isnull=True)
+    return (
+        Worksite.objects.filter(cancelled_at__isnull=True)
+        .annotate(active_steps=Count("steps", filter=active))
+        .filter(active_steps=0)
+        .count()
+    )
+
+
+def waiting_text(count: int) -> str:
+    if count == 1:
+        return "1 chantier attend ses étapes : sans étape ni équipe, il n'est dans aucun planning."
+    return (
+        f"{count} chantiers attendent leurs étapes : sans étape ni équipe, "
+        "ils ne sont dans aucun planning."
+    )

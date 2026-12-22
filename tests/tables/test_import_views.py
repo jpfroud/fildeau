@@ -11,9 +11,11 @@ from django.urls import reverse
 from django.utils.html import escape
 from openpyxl import load_workbook
 
+from apps.directory import services as directory
 from apps.stock.models import Article
 from apps.tables.imports import base, flow, reading, templates, uploads
 from tests.tables import files
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -103,6 +105,60 @@ def test_the_htmx_check_answers_with_the_preview_zone_only(boss):
     page = _check(boss, *ROWS, headers={"HX-Request": "true"}).content.decode()
     assert "<html" not in page and "Importer</button>" in page
     assert escape(views_text("choose")) not in page  # le fichier reste choisi
+
+
+SITE = {
+    "Nom du chantier": "Villa Exemple",
+    "Type de client": "Particulier",
+    "Nom du client": "Camille Exemple",
+    "Rue": "Chemin des Essais",
+    "Numéro": "5",
+    "NPA": "1200",
+    "Localité": "Genève",
+    "Référence du devis": "",
+    "Montant du devis": "",
+    "Budget d'heures": "",
+    "Responsable": "",
+}
+
+
+def _sites(*names):
+    rows = [list(SITE), *([name, *list(SITE.values())[1:]] for name in names)]
+    return files.upload(files.csv_bytes(rows), "chantiers.csv")
+
+
+def _import_sites(client, *names):
+    data = {"sorte": "chantiers", "fichier": _sites(*names)}
+    page = client.post(reverse("tables:import_check"), data).content.decode()
+    token = re.search(r'name="jeton" value="([^"]+)"', page)[1]
+    data = {"sorte": "chantiers", "fichier": _sites(*names), "jeton": token}
+    return client.post(reverse("tables:import_run"), data, follow=True)
+
+
+def test_after_a_worksite_import_the_waiting_worksites_are_counted_with_a_link(
+    boss, direction, bureau
+):
+    """Cahier de recette V13 : un chantier importé n'a ni étape ni équipe, il n'est dans aucun
+    planning ; la page le dit après l'import, avec le lien vers les chantiers en préparation.
+    Un chantier qui a une étape active, ou annulé, ne compte pas."""
+    directory.find_or_create_requester(kind="particulier", name="Camille Exemple", actor=direction)
+    started = make.worksite(bureau, name="Villa Faite")
+    make.step(started, bureau, label="Carrelage", team=[])
+    response = _import_sites(boss, "Villa Exemple", "Villa Seconde")
+    assert response.redirect_chain[-1][0] == reverse("tables:import") + "?importe=chantiers"
+    page = response.content.decode()
+    assert "2 chantiers créés" in page
+    assert "2 chantiers attendent leurs étapes" in page
+    assert reverse("worksites:list") + "?etat=preparation" in page
+
+
+def test_the_waiting_line_appears_only_after_a_worksite_import(boss, bureau):
+    make.worksite(bureau, name="Villa Vide")
+    assert "attend ses étapes" not in boss.get(reverse("tables:import")).content.decode()
+    page = boss.get(reverse("tables:import") + "?importe=articles").content.decode()
+    assert "attend ses étapes" not in page
+    page = boss.get(reverse("tables:import") + "?importe=chantiers").content.decode()
+    assert "1 chantier attend ses étapes" in page
 
 
 def test_an_import_without_its_preview_imports_nothing(boss):

@@ -151,7 +151,7 @@ Une ligne : un client, et au besoin un immeuble. Une même personne cliente peut
 | Responsable | non | nom d'un compte actif (sans majuscules ni accents) ; inconnu ou ambigu : erreur |
 
 - Chantier déjà présent : même référence de devis, si elle est donnée ; sinon même nom normalisé dans le même immeuble.
-- Créé « En préparation », sans étape ni équipe (`create_worksite`) ; le bureau ajoute ensuite les étapes.
+- Créé « En préparation », sans étape ni équipe (`create_worksite`) ; le bureau ajoute ensuite les étapes. Après l'import, la page compte les chantiers non annulés sans étape active (`worksites.waiting`, une requête) et donne le lien vers les chantiers en préparation (FR-031).
 
 ### Articles du dépôt
 

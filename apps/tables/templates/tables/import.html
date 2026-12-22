@@ -2,6 +2,10 @@
 {% block table %}
   {# Import des fichiers actuels (US6, FR-018 à FR-026), Direction seulement : chaque sorte de flow.KINDS avec leurs modèles et leurs limites ; « Vérifier » montre l'aperçu, « Importer » n'existe que sans erreur. #}
   {# F15 : le fichier d'abord, dans une carte ; l'aperçu juste dessous, puis les explications. #}
+  {% if waiting %}
+    {# Cahier de recette V13 : un chantier importé n'a ni étape ni équipe, il n'est dans aucun planning. #}
+    <div class="notice" role="status"><p>{{ waiting_text }} <a href="{% url 'worksites:list' %}?etat=preparation">Voir les chantiers en préparation</a></p></div>
+  {% endif %}
   <section class="card tbl-import-box" aria-labelledby="import-fichier">
     <h2 id="import-fichier" class="card-title">Importer un fichier</h2>
     <form method="post" enctype="multipart/form-data" action="{% url 'tables:import_check' %}" class="request-form tbl-import-form" hx-encoding="multipart/form-data" novalidate>

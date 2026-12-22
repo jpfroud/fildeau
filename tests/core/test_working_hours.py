@@ -284,6 +284,14 @@ def test_a_day_in_error_is_shown_open(boss):
     assert '<summary class="i-chevron-right">Dimanche<span' in page
 
 
+def test_the_error_of_the_open_days_is_below_them(boss):
+    """Comme partout (D-364) : le groupe, puis son erreur dessous, reliée à lui."""
+    page = boss.post(URL, week()).content.decode()
+    assert 'class="choices has-error" aria-describedby="days-errors"' in page
+    assert page.index('class="day-chip"') < page.index('id="days-errors"')
+    assert page.index('id="days-errors"') < page.index('name="morning_start"')
+
+
 def test_one_wrong_day_saves_none_of_the_others(boss):
     response = boss.post(URL, STANDARD | {"6-afternoon_start": "14:00"})
     assert response.status_code == 200

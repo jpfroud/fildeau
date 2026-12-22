@@ -29,6 +29,7 @@
       </div>
       <p class="hint urg-for-designated">L'intervention est planifiée aujourd'hui avec ce seul intervenant, de l'heure de début jusqu'à la fin de la durée estimée&nbsp;; elle devient «&nbsp;Planifiée&nbsp;».</p>
       <p class="hint urg-for-team">Elle part vers chaque intervenant actif qui n'est pas absent maintenant&nbsp;: le premier qui répond la prend. Son rendez-vous et ses intervenants ne changent qu'à ce moment-là.</p>
+      {% if team_unreached %}<p class="hint urg-for-team urg-nopush">{{ team_unreached }}</p>{% endif %}
     </fieldset>
     {# N-G8 (look-c n° 6) : dès 1280 px, les personnes à gauche, l'heure, la durée et le message à droite. #}
     <div class="urg-columns">

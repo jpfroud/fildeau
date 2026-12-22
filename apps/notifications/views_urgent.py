@@ -56,6 +56,7 @@ def dispatch(request, number):
     current_dispatch = urgent.open_dispatch(intervention)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
+        silent = ""
         try:
             if data["mode"] == Mode.DESIGNATED:
                 sent = urgent.send_designated(
@@ -68,6 +69,7 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
+                silent = urgent.unreached_text([data["worker"]])
                 # Une phrase pour chaque alerte, comme le planning (constat R16-1).
                 for conflict in sent.conflicts:
                     messages.warning(request, conflict.message())
@@ -82,6 +84,10 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 count = proposal.recipients.count()
+                # Qui ne sera pas averti, et lequel (constat R16-2).
+                silent = urgent.unreached_text(
+                    proposal.recipients.order_by("last_name", "first_name", "pk")
+                )
                 done = (
                     f"Urgence {intervention.number} proposée à {count} intervenant"
                     f"{'s' if count > 1 else ''} : le premier qui répond la prend."
@@ -95,6 +101,8 @@ def dispatch(request, number):
                 form.add_error(None, text)
         else:
             messages.success(request, done)
+            if silent:
+                messages.warning(request, silent)
             return redirect("interventions:detail", number)
     context = {
         "intervention": intervention,
@@ -102,6 +110,10 @@ def dispatch(request, number):
         "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
         "alert_delay": NotificationSettings.load().alert_delay,
+        # « Toute l'équipe » : qui ne sera pas averti, avant l'envoi (constat R16-2).
+        "team_unreached": urgent.unreached_text(
+            urgent.available_workers(timezone.now(), exclude=request.user)
+        ),
     }
     return render(request, "notifications/dispatch.html", context)
 

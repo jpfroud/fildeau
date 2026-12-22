@@ -19,7 +19,7 @@ from apps.directory.models import Building
 from apps.interventions import billing, meetings
 from apps.interventions.models import Absence, Status
 from apps.interventions.planning import find_conflicts
-from apps.notifications import urgent, views, views_urgent
+from apps.notifications import services, urgent, views, views_urgent
 from apps.notifications.models import (
     Device,
     Kind,
@@ -353,7 +353,9 @@ def test_the_office_page_offers_to_send_then_shows_the_state(
     assert response["Location"] == detail
     assert _messages(response) == [
         f"Urgence {open_request.number} envoyée à Tom Terrain, aujourd'hui à 09:05. Le bureau "
-        "est alerté s'il ne répond pas dans les 10 minutes."
+        "est alerté s'il ne répond pas dans les 10 minutes.",
+        # Aucun appareil inscrit : le bureau le lit aussitôt (constat R16-2).
+        "Tom T. ne reçoit pas les notifications.",
     ]
     page = pages.as_read(client.get(detail).content.decode())
     assert "Envoyée à Tom T. · " in page
@@ -396,6 +398,27 @@ def test_the_answered_urgency_offers_to_start(login_client, bureau, technicien, 
     open_request.refresh_from_db()
     assert open_request.status == Status.EN_COURS
     assert f'action="{start}"' not in client.get(card).content.decode()
+
+
+def test_the_office_reads_who_will_not_be_alerted(login_client, bureau, technicien_b, open_request):
+    """Constat R16-2 : avant la proposition à l'équipe, après, et sur la fiche, le bureau lit
+    qui ne sera pas averti ; plus rien quand chacun reçoit les notifications."""
+    team = urgent.available_workers(timezone.now(), exclude=bureau)
+    assert technicien_b in team
+    for number, person in enumerate(team, start=1):
+        if person != technicien_b:
+            _device(person, number)
+    silent = f"{services.name_of(technicien_b)} ne reçoit pas les notifications."
+    client = login_client(bureau)
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    assert silent in client.get(url).content.decode()
+    data = {"mode": Mode.TEAM, "duration": 60, "message": "", "version": open_request.version}
+    response = client.post(url, data)
+    assert silent in _messages(response)
+    detail = reverse("interventions:detail", args=[open_request.number])
+    assert silent in client.get(detail).content.decode()
+    _device(technicien_b, 99)
+    assert silent not in client.get(detail).content.decode()
 
 
 def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):

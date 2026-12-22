@@ -78,6 +78,12 @@ def direction_accounts():
     return get_user_model().objects.filter(is_active=True, role=Role.DIRECTION)
 
 
+def with_devices(people) -> set[int]:
+    """Comptes de ``people`` qui ont au moins un appareil inscrit : leurs alertes sonnent
+    (constats R16-2, P50-2) ; une lecture, quel que soit le nombre de personnes."""
+    return set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
+
+
 def name_of(user) -> str:
     """Prénom et initiale (« Noé R. ») : la façon de nommer quelqu'un dans une notification."""
     return short_name(user)

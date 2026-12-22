@@ -556,7 +556,7 @@ def report(request, number):
 ACTIONS = {
     "intervention.create": "Demande créée",
     "intervention.update": "Modification",
-    "intervention.status": "Changement de statut",
+    "intervention.status": "Changement d'état",  # « État », jamais « Statut »
     "intervention.appointment": "Rendez-vous",
     "assignment.add": "Intervenant ajouté",
     "assignment.remove": "Intervenant retiré",
@@ -634,12 +634,18 @@ class JournalRow:
     new: str
 
 
+# Une action qui nomme déjà son champ ne le redit pas (relecture de l'iPhone : « Rendez-vous ·
+# Rendez-vous », « Changement d'état · État ») : la cellule reste vide, et son « · » avec elle.
+SAYS_ITS_FIELD = {("intervention.status", "status"), ("intervention.appointment", "appointment")}
+
+
 def journal_row(entry) -> JournalRow:
+    said = (entry.action, entry.field) in SAYS_ITS_FIELD
     return JournalRow(
         at=timezone.localtime(entry.at),
         who=entry.actor.display_name if entry.actor else "Système",
         action=ACTIONS.get(entry.action, entry.action),
-        field=FIELDS.get(entry.field, entry.field),
+        field="" if said else FIELDS.get(entry.field, entry.field),
         old=entry.old_value,
         new=entry.new_value,
     )

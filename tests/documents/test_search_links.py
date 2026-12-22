@@ -64,8 +64,13 @@ def world(bureau, technicien):
     factories.document(bureau, label="Bon de garantie", intervention=mine, team_visible=True)
     factories.document(bureau, label="Offre détaillée", building=building, has_prices=True)
     factories.document(bureau, label="Note interne", building=building)
+    # Montré au technicien par le bureau (D-643).
     add_attachment(
-        mine, test_files.pdf("schema-colonne.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
+        mine,
+        test_files.pdf("schema-colonne.pdf"),
+        kind=AttachmentKind.DOCUMENT,
+        actor=bureau,
+        shown=True,
     )
     worksite_files.add_document(
         site,

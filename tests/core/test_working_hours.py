@@ -145,6 +145,15 @@ def test_saving_creates_the_seven_days_and_journals(boss):
     assert "Horaires non renseignés" not in page
 
 
+def test_the_page_says_what_a_change_does_to_past_weeks(boss):
+    """Lot L6 (D-544) : les horaires n'ont pas de date d'effet ; à la première saisie, aucune
+    semaine ne se valide encore, et la phrase n'aiderait personne."""
+    told = "Un changement vaut aussi pour les semaines passées pas encore validées"
+    assert told not in boss.get(URL).content.decode()
+    boss.post(URL, STANDARD)
+    assert f"{told}&nbsp;: validez-les d'abord." in boss.get(URL).content.decode()
+
+
 def test_saving_the_same_values_changes_nothing(boss):
     boss.post(URL, STANDARD)
     response = boss.post(URL, STANDARD)

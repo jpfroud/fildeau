@@ -357,3 +357,5 @@ Une seule session écrit (ce lot) ; aucun autre lot ne touche `apps/timesheets`.
 
 - [x] T053 Semaine de tous en une ligne par personne, semaine d'une personne en une ligne par jour, deux colonnes dès 768 px, mêmes flèches pour la semaine et le mois (FR-039, D-425) ; tests et E2E adaptés
 - [x] T054 La journée à côté d'une demande de correction, d'une réponse et des heures supplémentaires ; numéro d'intervention qui mène à ses heures (bureau seulement), retour à la demande après une réouverture (FR-040, D-429) ; tests
+- [x] T055 Heures changées par le bureau : troisième service du registre `apps/interventions/timekeeping.py` (`changed`), textes composés dans `apps/timesheets/notify.py`, une seule notification par personne et par jour (`services.notify_hours_changed`, sous le verrou du compte), lien vers la bonne semaine, migration `notifications/0010_hours_changed` ; tests écrits d'abord, dont ses propres gestes, la semaine validée, deux changements simultanés et ce que lit un collègue (D-543, FR-041)
+- [x] T056 Phrase des horaires de l'entreprise sur les semaines passées pas encore validées ; test écrit d'abord (D-544, FR-042)

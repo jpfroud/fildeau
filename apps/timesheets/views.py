@@ -275,7 +275,8 @@ def reopen(request, pk):
     if refusal is None:
         messages.success(
             request,
-            f"Semaine {de(person.display_name)} rouverte : ses heures se corrigent de nouveau.",
+            f"Semaine {de(person.display_name)} rouverte : ses heures se corrigent de nouveau. La "
+            "personne est prévenue.",
         )
     else:
         messages.error(request, refusal.text)

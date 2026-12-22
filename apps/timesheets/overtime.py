@@ -2,7 +2,8 @@
 
 Pour soi dans « Mes heures », pour toute personne suivie au bureau. Chaque ajout et chaque
 retrait passe la garde des semaines validées (``guard``) et va au journal ; un retrait garde la
-ligne, marquée retirée (B-77). Aucune notification (FR-009).
+ligne, marquée retirée (B-77). La personne est prévenue de ce que le bureau note ou retire pour
+elle, jamais de ses propres gestes (lot L6, D-543, FR-041).
 """
 
 from datetime import date, timedelta
@@ -19,7 +20,7 @@ from apps.interventions.models import duration_label
 from apps.interventions.planning import open_days
 from apps.worksites.models import Step, Worksite
 
-from . import days, guard
+from . import days, guard, notify
 from .models import MAX_NOTE, OVERTIME_MAX, OVERTIME_STEP, Overtime
 
 # Chantiers proposés : ceux d'une étape de la personne dans les 31 derniers jours (research.md).
@@ -134,6 +135,7 @@ def add(person, *, actor, day: date, minutes: int, worksite=None, note="") -> Ov
         entered_by=actor,
     )
     _journal("overtime.add", entry, actor, new=label(entry))
+    notify.overtime_changed(entry, removed=False, actor=actor)
     return entry
 
 
@@ -161,4 +163,5 @@ def remove(entry_id: int, *, actor, mine: bool = False) -> bool:
     entry.removed_by = actor
     entry.save(update_fields=["removed_at", "removed_by"])
     _journal("overtime.remove", entry, actor, old=label(entry))
+    notify.overtime_changed(entry, removed=True, actor=actor)
     return True

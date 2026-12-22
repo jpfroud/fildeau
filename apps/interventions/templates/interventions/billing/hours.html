@@ -60,6 +60,7 @@
   <section aria-labelledby="ajouter">
     <h2 id="ajouter">Ajouter des heures</h2>
     {% if form.fields.worker.queryset.exists %}
+      <p class="hint">La personne est prévenue quand le bureau ajoute, corrige ou retire ses heures.</p>
       <form method="post" action="{% url 'interventions:hours' intervention.number %}" class="request-form" novalidate>
         {% csrf_token %}
         {% include "interventions/billing/_errors.html" %}

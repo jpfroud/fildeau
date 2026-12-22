@@ -7,7 +7,7 @@
     {% include "interventions/_head_context.html" %}
   </div>
   <p>{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span></p>
-  <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur.</p>
+  <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur. La personne est prévenue.</p>
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}
     {% include "interventions/billing/_errors.html" %}

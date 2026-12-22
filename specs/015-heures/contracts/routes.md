@@ -65,7 +65,7 @@ Dans `interventions` :
 | `/employes/` | `staff:list` | tuile « Heures » → `timesheets:week` ; état « Ne travaille pas » |
 | `/employes/<id>/` | `staff:detail` | tuile « Heures » → `timesheets:person` ; carte « Heures – <mois> » ; lien « Jours de travail » (Direction) |
 | `/profil/` | `accounts:profile` | « Mes heures » pour une personne suivie |
-| `/notifications/` | `notifications:list` | types `hours_request` et `hours_answer`, et leurs liens |
+| `/notifications/` | `notifications:list` | types `hours_request` et `hours_answer`, et leurs liens ; depuis le lot L6, `hours_changed` ouvre « Mes heures » sur la semaine changée |
 | `/heures/` | `soon:heures` | route « Bientôt » retirée, comme celle des chantiers au lot F5 : l'adresse sert désormais `timesheets:week` |
 
 Les noms exacts des routes existantes sont relus dans `apps/*/urls*.py` à l'implémentation ; ce tableau dit seulement ce qui change.

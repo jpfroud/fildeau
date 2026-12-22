@@ -56,6 +56,9 @@ class Kind(models.TextChoices):
     # personne ; jamais urgentes.
     HOURS_REQUEST = "hours_request", "Demande de correction des heures"
     HOURS_ANSWER = "hours_answer", "Réponse sur les heures"
+    # Heures changées ou semaine rouverte par le bureau (lot L6, D-543) : une ligne par personne et
+    # par jour de changement.
+    HOURS_CHANGED = "hours_changed", "Heures changées par le bureau"
     # Dépôt (spec 017, D-293) : prises regroupées en une ligne non lue par personne, alertes de
     # seuil par article, pour la Direction.
     STOCK_TAKEN = "stock_taken", "Prise au dépôt"
@@ -167,6 +170,9 @@ KINDS = {
         "Réponse à votre demande de correction",
         TO_MY_HOURS,
     ),
+    # Lot L6 (D-543) : texte de la cloche composé par les heures (jour et geste du bureau) ; vers
+    # l'appareil, ni jour, ni nom.
+    Kind.HOURS_CHANGED: KindInfo("{facts}", "Vos heures ont changé", TO_MY_HOURS),
     # Dépôt (spec 017, D-293) : texte de la cloche composé par le dépôt (quantité, unité, article
     # et personne, ou article et stock ; jamais un prix ni une adresse) ; vers l'appareil, le
     # libellé seulement.
@@ -249,9 +255,10 @@ class Notification(models.Model):
         on_delete=models.CASCADE,
         related_name="+",
     )
-    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages ») ; 1 pour les autres
-    # types. Valeur par défaut aussi dans la base : la version encore en service pendant la mise
-    # en ligne écrit ses lignes sans cette colonne (D-071).
+    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages »), prises au dépôt ou
+    # changements des heures d'un jour ; 1 pour les autres types. Valeur par défaut aussi dans la
+    # base : la version encore en service pendant la mise en ligne écrit ses lignes sans cette
+    # colonne (D-071).
     count = models.PositiveIntegerField("nombre de messages", default=1, db_default=1)
     worksite = models.ForeignKey(
         "worksites.Worksite",
@@ -281,6 +288,9 @@ class Notification(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Heures changées par le bureau (lot L6, D-543) : « Mes heures » s'ouvre sur la semaine de ce
+    # jour.
+    hours_day = models.DateField("jour des heures", null=True, blank=True)
     text = models.CharField("texte", max_length=MAX_TEXT)
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)

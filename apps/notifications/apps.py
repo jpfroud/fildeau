@@ -46,7 +46,8 @@ class NotificationsConfig(AppConfig):
         received.register(intake.on_orders_received)
         # Entretiens périodiques (spec 014, D-254) : une notification par passage et par type.
         maintenance.register()
-        # Heures (lot F6, research.md R8) : demandes de correction et réponses.
+        # Heures (lot F6, research.md R8 ; lot L6, D-543) : demandes de correction, réponses et
+        # heures changées par le bureau.
         hours.register()
         # Dépôt (spec 017, D-293) : prises regroupées et articles à racheter, pour la Direction.
         stock.register()

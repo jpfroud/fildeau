@@ -18,6 +18,7 @@ Session autonome (JP injoignable) : pour chaque question, l'option recommandée 
 - Q: Quand un même enregistrement change plusieurs choses pour une personne, quel type porte son message unique ? → A: le plus fort, dans cet ordre : chantier annulé, chantier réactivé, retrait, ajout, étape déplacée ; la cloche liste chaque changement (D-494).
 - Q: Quand une étape est-elle trop ancienne pour prévenir son équipe ? → A: quand elle est terminée au moment du geste, ou quand sa fin est avant aujourd'hui avant comme après le changement ; une étape passée remise dans l'avenir, ou une étape à venir mise dans le passé, prévient (D-496).
 - Q: Quand le bureau change le moment d'une étape déjà commencée, que deviennent ses jours passés ? → A: le moment vaut pour tous les jours de l'étape, passés compris, comme son équipe aujourd'hui (heures calculées à la lecture, D-264) ; une aide sous le champ le dit dès que l'étape a commencé et propose de la finir la veille puis d'ajouter la suite avec le nouveau moment (D-492).
+- Q: L'avertissement donné à « Planifier » un dépannage pendant une étape de chantier (D-275) suit-il le moment de l'étape ? → A: oui : il ne paraît que si le moment de l'étape et le rendez-vous se chevauchent ce jour-là, et il dit le moment de l'étape (FR-024 ; D-493, dont le contexte disait à tort qu'aucun avertissement n'existait).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -53,6 +54,7 @@ Dans le planning de la semaine, la barre d'une étape du matin n'occupe que la m
 2. **Given** une étape de 10:00 à 15:30, **When** le Bureau ouvre la semaine ou le jour, **Then** l'étape écrit « 10:00 – 15:30 » et la personne reste libre avant 10:00 et après 15:30.
 3. **Given** un technicien sur une étape « Matin », un jour aux horaires saisis et aux absences confirmées, sans autre rendez-vous, **When** le Bureau ouvre la vue du jour, **Then** le technicien est « Sur chantier » le matin et « Disponible » avec la plage de l'après-midi ; avec une étape « Toute la journée », il n'est jamais « Disponible » ce jour-là, comme aujourd'hui.
 4. **Given** une étape « Après-midi » un jour où l'entreprise n'est ouverte que le matin, **When** le planning se calcule, **Then** ce jour n'est pas occupé par l'étape.
+5. **Given** un technicien sur une étape « Matin » le mardi, **When** le Bureau planifie pour lui un dépannage le mardi après-midi, **Then** aucun avertissement de chantier ne paraît ; pour un dépannage le mardi matin, l'avertissement d'aujourd'hui (D-275) paraît, sans bloquer, et dit « le matin ».
 
 ---
 
@@ -148,6 +150,7 @@ Un technicien ou un sous-traitant est prévenu, par la cloche et par la notifica
 - **FR-012**: Accueil et planning du technicien et du sous-traitant : chaque étape du jour DOIT montrer son moment (« 10:00 – 15:30 » comme la maquette s1-07, « Matin »), rangée avec les dépannages dans l'ordre de la journée, selon les mêmes règles qu'un rendez-vous du même moment ; une étape « Toute la journée » reste en tête, comme aujourd'hui.
 - **FR-013**: Fiche du chantier : la frise des étapes DOIT écrire le moment de chaque étape à côté de ses dates, pour tous ceux qui voient la fiche ; la liste des chantiers et l'étape à suivre (lot L5) gardent leurs dates.
 - **FR-014**: Heures d'un chantier (D-264) : la part de la journée de base d'un ouvrier donnée au chantier DOIT être celle qui tombe dans le moment de l'étape (le matin, l'après-midi, ou la partie de sa journée de base comprise dans les heures précises), moins ses heures d'intervention pendant cette part ; « Toute la journée » DOIT donner le résultat d'aujourd'hui ; deux étapes du même jour à des moments séparés reçoivent chacune leur part ; la partie commune de moments qui se chevauchent DOIT se partager à parts égales entre les chantiers, comme aujourd'hui.
+- **FR-024**: L'avertissement donné à « Planifier » un dépannage quand un intervenant est sur une étape de chantier un jour du rendez-vous (D-275, il ne bloque rien) DOIT suivre le moment de l'étape : il ne paraît que les jours où le moment de l'étape et celui du rendez-vous se chevauchent (une étape « Toute la journée » chevauche tout rendez-vous de ce jour, comme aujourd'hui) ; il DOIT dire le moment de l'étape quand ce n'est pas « Toute la journée » (« le matin », « de 10:00 à 15:30 »). Aucun autre avertissement n'est ajouté.
 
 **Ouvriers prévenus**
 
@@ -185,7 +188,7 @@ Un technicien ou un sous-traitant est prévenu, par la cloche et par la notifica
 
 - Le matin et l'après-midi d'un jour sont bornés par les horaires de l'entreprise de ce jour de la semaine (D-076, « Horaires de l'entreprise ») ; la journée de base d'un ouvrier et ses demi-journées travaillées (lot F4) s'appliquent comme aujourd'hui.
 - Les heures précises d'une étape suivent les mêmes règles de saisie que celles d'un rendez-vous de dépannage (début avant la fin, le même jour) ; des heures hors des horaires de l'entreprise sont acceptées et occupent la personne pendant ces heures.
-- Aujourd'hui, l'enregistrement d'un dépannage ne signale aucun chevauchement avec une étape de chantier ; ce lot n'en ajoute pas : la disponibilité de la vue du jour reste l'outil du bureau.
+- Aujourd'hui, « Planifier » un dépannage avertit, sans bloquer, quand un intervenant est sur une étape de chantier un jour du rendez-vous (D-275), par journées entières ; ce lot lui fait suivre le moment de l'étape (FR-024) et n'ajoute aucun autre avertissement : la disponibilité de la vue du jour reste l'outil du bureau.
 - Être nommé responsable du chantier ou mis dans son équipe par défaut ne prévient personne : seules les équipes des étapes comptent (rang 5).
 - Un moment différent selon les jours d'une étape se fait avec deux étapes : hors périmètre.
 - Des heures précises pour une seule personne de l'équipe, des notifications par SMS ou e-mail et l'alerte de retard de la Direction (D-101) sont hors périmètre.

@@ -160,14 +160,14 @@ Cible fixée : ce fichier (`specs/023-intervention-en-une-fois/plan.md`), avec r
 - **Recherche** : Aside indisponible, pas d'outil de recherche ici : « Search unavailable — proceeding with in-distribution knowledge only. » Motifs employés : point de sauvegarde Django dans `ATOMIC_REQUESTS` [Layer 1], jeton d'idempotence en clé primaire [Layer 1, déjà au dépôt], fragment HTMX en GET [Layer 1, déjà au dépôt].
 - **TODOS.md** : absent du dépôt ; rien à reporter.
 
-REALITY: premise-table pass unverified=0 (prémisses vérifiées dans le code : services.py:307, corrections.py:219, billing.py:219, models.py:770, agenda.py:339)
-REALITY: already-done pass aucune création planifiée n'existe (views.py:71 crée seulement)
-REALITY: surface-check pass interfaces lues : plan_intervention(…, version, actor) services.py:308 ; set_counted(…, version, minutes) corrections.py:219 ; apply(…, version) billing.py:219
-REALITY: binding-decisions pass D-460 à D-464 (docs/project/decisions.md, fin) respectées
-REALITY: numbers pass 15 fichiers et 3 classes comptés sur Project Structure (plan.md)
-REALITY: deferred-asks pass aucune demande liée hors du plan (rang 3 de plan-manques couvert : spec.md FR-001 à FR-019)
-REALITY: pr-count pass une PR pour le lot L4a (plan.md, Tranches)
-REALITY: transaction-semantics finding versions et point de sauvegarde, voir R1 et R2 (corrections.py:222, stock/services.py:97)
+REALITY: premise-table pass unverified=0 prémisses vérifiées dans le code apps/interventions/services.py:307 apps/interventions/corrections.py:219 apps/interventions/billing.py:219 apps/interventions/models.py:770 apps/interventions/agenda.py:339
+REALITY: already-done pass aucune création planifiée n'existe, la vue crée seulement apps/interventions/views.py:71
+REALITY: surface-check pass interfaces lues plan_intervention, set_counted et apply apps/interventions/services.py:308 apps/interventions/corrections.py:219 apps/interventions/billing.py:219
+REALITY: binding-decisions pass D-460 à D-464 respectées docs/project/decisions.md:576
+REALITY: numbers pass 15 fichiers et 3 classes comptés sur la structure du projet specs/023-intervention-en-une-fois/plan.md:46
+REALITY: deferred-asks pass rang 3 couvert par FR-001 à FR-019, aucune demande liée hors du plan specs/023-intervention-en-une-fois/spec.md:127
+REALITY: pr-count pass une PR pour le lot L4a specs/023-intervention-en-une-fois/plan.md:140
+REALITY: transaction-semantics finding versions relues et point de sauvegarde, voir R1 et R2 apps/interventions/corrections.py:222 apps/stock/services.py:97
 
 ### 1. Architecture
 
@@ -216,6 +216,59 @@ Contrat de non-régression (décision automatique, consigne d'autonomie) : `Plan
 ### 4. Performance
 
 `worker_lines` : un nombre fixe de lectures (affectations du jour, absences, horaires, fermetures, étapes, demi-journées, comptes), quel que soit le nombre d'intervenants ; un appel par changement de jour. Création : une dizaine d'écritures par envoi. Aucune requête dans une boucle (`agenda.py:355` construit les comptes une fois).
+
+### Ce qui existe déjà
+
+Repris tel quel : `submit_request`, `plan_intervention` (avec un paramètre `cause` en plus), `set_counted`, `billing.apply(COMPLETE)`, `FieldSubmission` et la course traitée comme au stock, `lines_for`, la vue du jour (dont `worker_lines` est extraite), HTMX déjà chargé. Rien n'est reconstruit ; seul l'enchaînement (`creation.py`) et les deux gabarits partagés sont nouveaux.
+
+### Hors périmètre (NOT in scope)
+
+- Boutons du planning qui appellent l'adresse préremplie : lot L4b (autre session), contrat déjà envoyé.
+- Liste des urgences sur la même liste d'intervenants : L4b la reprend (D-464).
+- Propositions tirées du texte d'un bon (rang 2, spéc. 009) : après L4a.
+- Icônes, tuiles et voyants : lot L8.
+
+### Défaillances
+
+| Chemin | Défaillance réaliste | Essai | Traitement | Visible |
+|---|---|---|---|---|
+| Création planifiée | intervenant désactivé entre l'affichage et l'envoi | prévu | point de sauvegarde, erreur sur la page | oui |
+| Double envoi | deux envois du même formulaire en même temps | prévu (deux connexions) | contrainte de la clé, rejeu | oui (même message) |
+| Fragment de la journée | réseau coupé au changement de jour | non | la liste garde l'état d'avant ; le serveur vérifie tout à l'envoi | non, sans perte (D-032 : jamais bloquant) |
+| Préremplissage | valeur fausse dans l'adresse | prévu | ignorée sans erreur | oui (champ vide) |
+| Déjà fait | notification envoyée à tort | prévu | cause `ALREADY_DONE` | — |
+
+Aucune lacune critique (aucune défaillance à la fois sans essai, sans traitement et silencieuse avec perte).
+
+### Parallélisation
+
+Sequential implementation, no parallelization opportunity (un seul module principal, `apps/interventions`, et au plus un sous-agent par session).
+
+## Implementation Tasks
+Synthesized from this review's findings. Each task derives from a specific finding above. Run with Claude Code or Codex; checkbox as you ship.
+
+- [ ] **T1 (P1, human: ~1h / CC: ~10min)** — creation — relire la version entre les étapes
+  - Surfaced by: Decision ledger R1 — corrections.py:221-222, billing.py:229
+  - Files: apps/interventions/creation.py, tests/interventions/test_create_once.py
+  - Verify: essai « déjà fait + durée comptée » sans StaleVersionError
+- [ ] **T2 (P1, human: ~2h / CC: ~15min)** — creation — course du jeton reconnue par sa contrainte
+  - Surfaced by: Decision ledger R2 — stock/services.py:44, :97
+  - Files: apps/interventions/creation.py, tests/interventions/test_create_once.py
+  - Verify: essai à deux connexions, une seule intervention ; autre IntegrityError relancée
+- [ ] **T3 (P1, human: ~1h / CC: ~10min)** — views — un seul chemin de création au bureau
+  - Surfaced by: Decision ledger R3 — views.py:76
+  - Files: apps/interventions/views.py, tests/interventions/test_create_once.py
+  - Verify: création sans rendez-vous protégée du double envoi
+- [ ] **T4 (P2, human: ~1h / CC: ~10min)** — workers_day — même liste que « Planifier »
+  - Surfaced by: Decision ledger R4 — forms_planning.py:94-97
+  - Files: apps/interventions/views_planning.py, apps/interventions/forms_planning.py, tests/interventions/test_workers_day.py
+  - Verify: intervenant affecté puis désactivé encore listé ; numéro inconnu → 404
+
+_No new tasks from Performance._ Hypothèse d'effort : ratio fonctionnalité ~30x, essais ~50x.
+
+### Unresolved decisions
+
+Aucune.
 
 ## Decision ledger
 

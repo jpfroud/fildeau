@@ -20,10 +20,12 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 URL = "/suivi/"
-# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132).
+# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132) ; même gabarit
+# que les autres listes, « Urgent » sous le numéro (D-452).
 ROW_NUMBER = re.compile(
-    r'<td class="number">(?:<span class="row-icon [^"]+" aria-hidden="true"></span>)?'
-    r'<a href="[^"]+">(\d{4}-\d{4,})</a>'
+    r'<td class="number"><div class="row-lead">'
+    r'<span class="row-icon [^"]+" aria-hidden="true"></span>'
+    r'<span class="row-name"><a href="[^"]+">(\d{4}-\d{4,})</a>'
 )
 
 

@@ -62,11 +62,11 @@
           <tbody>
             {% for intervention, cells in rows %}
               <tr>
-                <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+                <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
                 <td>{{ cells.1 }}</td>
                 <td><span class="clamp-2">{{ cells.2 }}</span></td>
                 <td>{{ cells.3 }}</td>
-                <td>{{ cells.4|linebreaksbr }}</td>
+                <td class="row-where">{{ cells.4|linebreaksbr }}</td>
                 <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_overdue.html" %}</td>
                 <td class="row-end">{{ cells.6 }}{% include "interventions/_row_go.html" %}</td>
               </tr>

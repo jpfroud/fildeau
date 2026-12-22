@@ -4,7 +4,7 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>
-    <h1 class="i-wrench">Intervention {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
+    <h1 class="i-wrench"><span>Intervention <span class="nobr">{{ intervention.number }}</span></span>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
   </div>
   {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
   <p class="detail-title">{{ intervention.title }}</p>

@@ -1169,10 +1169,12 @@ h1 {
      « ‹ » prennent la ligne du titre (D-365) ; à la syllabe quand le navigateur le sait. */
   overflow-wrap: anywhere;
   hyphens: auto;
-  /* Seul un mot d'au moins 12 lettres se coupe à la syllabe, 5 lettres au moins de chaque côté : un
-     nom court passe à la ligne entier (« Petit-Saconnex », pas « Pe-tit »). */
-  hyphenate-limit-chars: 12 5 5;
+  /* Seul un mot d'au moins 15 lettres se coupe à la syllabe, 5 lettres au moins de chaque côté : un
+     nom court passe à la ligne entier (« Petit-Saconnex », pas « Pe-tit »), « l'intervention » aussi. */
+  hyphenate-limit-chars: 15 5 5;
 }
+/* Un numéro d'intervention dans un titre passe entier à la ligne, pas « 2026- / 0014 ». */
+h1 .nobr { white-space: nowrap; }
 h2 { margin: 1.5rem 0 0.75rem; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
 h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
 .page-date { margin: -0.7rem 0 1.25rem; color: #e6eef5; font-size: 0.95rem; font-weight: 600; }
@@ -1826,7 +1828,7 @@ table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem
 @media (max-width: 47.99rem) {
   table.journal, table.journal tbody { display: block; }
   table.journal thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  table.journal tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+  table.journal tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.3rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
   table.journal tbody tr:last-child { border-bottom: 0; }
   table.journal tr::before, table.journal tr::after { content: ""; flex-basis: 100%; height: 0; }
   table.journal tr::before { order: 2; }
@@ -1896,11 +1898,12 @@ table.row-table td.row-who { min-width: 9.5rem; }
   table.row-table .row-name .hint { font-size: 0.85rem; }
 }
 table.row-table td.row-action { width: 1%; text-align: right; }
-/* « À facturer » (G9, D-443) : le travail et son lieu dans une cellule, le lieu sur une ligne,
-   coupé plutôt que d'élargir la colonne ; la durée à facturer alignée à droite, ce qui dépasse
-   dessous. Au téléphone, chaque chiffre dit le sien, à gauche. */
+/* « À facturer » (G9, D-443) : le travail et son lieu dans une cellule, sans élargir la colonne ; le
+   lieu sur une ligne quand elle suffit, sur deux sinon : l'étage, à la fin, reste écrit (D-452).
+   La durée à facturer alignée à droite, ce qui dépasse dessous. Au téléphone, chaque chiffre dit
+   le sien, à gauche. */
 table.row-table td.row-work { min-width: 10rem; }
-table.row-table td.row-work .hint { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.row-table td.row-work .hint { display: -webkit-box; width: 0; min-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 table.row-table :is(th, td).num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 table.row-table td.num .hint { white-space: normal; text-wrap: balance; }
 /* L'en-tête de la durée passe sur deux lignes ; « Facturer à » garde la place d'un nom de régie,
@@ -1911,9 +1914,18 @@ table.row-table.invoice-table th.num { white-space: normal; }
   table.row-table.invoice-table td.row-bill-to { min-width: 9.5rem; }
   table.row-table.invoice-table td.num { min-width: 8.5rem; }
 }
+/* Tablette : la colonne est étroite, une rue longue et son logement prennent trois lignes. */
+@media (min-width: 48.01rem) and (max-width: 63.99rem) {
+  table.row-table.invoice-table td.row-bill-to { min-width: 9rem; }
+  table.row-table td.row-work .hint { -webkit-line-clamp: 3; line-clamp: 3; }
+}
+/* « Suivi » : l'adresse et le logement gardent la place de deux ou trois mots par ligne. */
+@media (min-width: 48.01rem) {
+  table.row-table td.row-where { min-width: 7.5rem; }
+}
 @media (max-width: 48rem) {
   table.row-table td.num { text-align: left; }
-  table.row-table td.row-work .hint { width: auto; white-space: normal; }
+  table.row-table td.row-work .hint { display: block; width: auto; }
 }
 /* De 769 à 1279 px, « À facturer » tient sans défiler, bouton « Facturer » compris (G9, D-443) :
    marges resserrées, icône ronde (décorative) cachée. */
@@ -1935,8 +1947,7 @@ table.row-table.invoice-table th.num { white-space: normal; }
    d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
    « Planifier », état, chevron) hors de l'écran. La colonne garde 11,5 rem, la place d'une rue
    courante sur une ligne (9 rem sous 1152 px) ; aucun minimum dans le cadre du choix de
-   « Rattacher à une demande » (46 rem), ni sous 1152 px dans une liste de six colonnes ou plus
-   (« À facturer »). */
+   « Rattacher à une intervention ». */
 @media (min-width: 48.01rem) {
   .row-street { white-space: normal; }
   /* Jamais un numéro seul sur sa ligne (« Chemin des / Tests 3 », pas « Chemin des Tests / 3 »)
@@ -1947,14 +1958,14 @@ table.row-table.invoice-table th.num { white-space: normal; }
 /* Dès 1280 px, la place ne manque plus : une rue ordinaire reste sur une ligne, comme avant, et
    seule une rue de plus de 14 rem se plie, sans élargir la colonne ; les autres colonnes n'ont plus
    à céder leur place aux rues ordinaires (D-361). Dans le cadre du choix de « Rattacher à une
-   demande », la rue reste libre. */
+   intervention », la rue reste libre. */
 @media (min-width: 80rem) {
   .row-street { display: block; width: max-content; max-width: 14rem; }
   table.row-table td.row-place { min-width: auto; }
   .intake-pick .row-street { display: inline; width: auto; max-width: none; }
 }
-/* De 769 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
-   marges de ses cellules et cache l'icône ronde, décorative : elle tient sans défiler (D-361). */
+/* De 769 à 1279 px, une liste de sept colonnes ou plus (« Suivi ») resserre les marges de ses
+   cellules et cache l'icône ronde, décorative : elle tient sans défiler (D-361). */
 @media (min-width: 48.01rem) and (max-width: 79.99rem) {
   table.row-table:has(> thead th:nth-child(7)) :is(th, td) { padding-right: 0.55rem; padding-left: 0.55rem; }
   table.row-table:has(> thead th:nth-child(7)) .row-icon { display: none; }
@@ -1964,25 +1975,17 @@ table.row-table.invoice-table th.num { white-space: normal; }
 @media (min-width: 48.01rem) and (max-width: 71.99rem) {
   table.row-table:has(td.row-place) td.number .hint > .badge { display: flex; width: fit-content; margin: 0.1rem 0; }
   table.row-table td.row-place { min-width: 9rem; }
-  table.row-table:has(> thead th:nth-child(6)) td.row-place, .intake-pick table.row-table td.row-place { min-width: auto; }
+  .intake-pick table.row-table td.row-place { min-width: auto; }
 }
 /* Logement et étage, sous la rue (lot L8) : la colonne se réglait sur les rues, et chaque rangée
    coupait l'étage (« Logement App. 21, é… »), même à 1440 px. Dès 1024 px, elle compte aussi cette
-   ligne, jusqu'à 11,5 rem (9,5 rem avec sept colonnes ou plus sous 1152 px) ; la ligne occupe
-   ensuite toute la colonne. De 1152 à 1279 px, le minimum de la colonne suffit déjà. Un lieu plus
-   long prend deux lignes ; de 769 à 1023 px, il reste coupé dans les listes de sept colonnes ou
-   plus (« À facturer »), où il en prendrait trois. */
+   ligne, jusqu'à 11,5 rem ; la ligne occupe ensuite toute la colonne. De 1152 à 1279 px, le minimum
+   de la colonne suffit déjà. Un lieu plus long prend deux lignes. */
 @media (min-width: 64rem) and (max-width: 71.99rem), (min-width: 80rem) {
   table.row-table td.row-place .hint:not(.intake-pick *) { width: max-content; max-width: 11.5rem; }
 }
-@media (min-width: 64rem) and (max-width: 71.99rem) {
-  table.row-table:has(> thead th:nth-child(7)) td.row-place .hint { max-width: 9.5rem; }
-}
 @media (min-width: 48.01rem) {
   table.row-table td.row-place .hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; }
-}
-@media (min-width: 48.01rem) and (max-width: 63.99rem) {
-  table.row-table:has(> thead th:nth-child(7)) td.row-place .hint { display: block; white-space: nowrap; }
 }
 /* Icône ronde en tête de ligne (la photo de la maquette) : document, alerte si urgente. */
 .row-icon {
@@ -2491,11 +2494,25 @@ details.fold {
   box-shadow: var(--card-shadow);
 }
 details.fold[open] { padding-bottom: 1rem; }
-details.fold > summary { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
+details.fold > summary { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-weight: 700; font-size: 1.1rem; list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+/* Le chevron dit que la carte s'ouvre ; il se retourne quand elle est ouverte. */
+details.fold > summary::after {
+  content: "";
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-left: auto;
+  background-color: var(--text);
+  -webkit-mask: var(--i-chevron-down) center / contain no-repeat;
+  mask: var(--i-chevron-down) center / contain no-repeat;
+}
+details.fold[open] > summary::after { transform: rotate(180deg); }
 details.fold[open] > summary { margin-bottom: 0.5rem; }
 details.fold > .file-pair > .field { margin-bottom: 0.6rem; }
 @media (min-width: 64rem) {
-  details.fold { padding-inline: 1.25rem; }
+  /* Bord lumineux des autres cartes du bureau : bordure transparente. */
+  details.fold { padding-inline: 1.25rem; border: 1.5px solid transparent; }
 }
 .field fieldset, fieldset.choices { border: 0; padding: 0; margin: 0 0 1rem; }
 .field legend, fieldset.choices > legend { font-weight: 700; margin-bottom: 0.25rem; padding: 0; }
@@ -2622,6 +2639,11 @@ form.filters { max-width: none; margin: 0 0 1rem; padding: 0.85rem 1.05rem 0.4re
 form.filters .field-row { align-items: flex-start; }
 form.filters .field { margin-bottom: 0.55rem; }
 form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
+/* « Suivi » sur tablette : état, priorité, « Du » et « Au » sur la même rangée, « Au » jamais seul. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .filters-fold > form.filters .field-row:has(> .field:nth-child(4):last-child) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .filters-fold > form.filters .field-row:has(> .field:nth-child(4):last-child) > .field { max-width: none; }
+}
 /* Téléphone (D-354) : les filtres ouverts prenaient tout l'écran avant la première intervention
    (captures de JP) ; ils se replient derrière « Filtrer (n) », n filtres choisis, et s'ouvrent
    d'eux-mêmes si l'un est invalide. Au bureau, toujours ouverts, sans le bouton, là où le
@@ -2727,7 +2749,7 @@ dl.details dd { margin: 0; }
      texte de l'autre. Un lien seul sous son libellé a sa règle avec les cartes (`.info-body`) : elle
      n'agrandit pas la carte. Chez le technicien, « Appeler » double déjà le numéro : sa carte reste
      celle de la maquette. */
-  dl.details dd > a:not(.button), .ws-facts dd > a:not(.button),
+  dl.details dd > a:not(.button), dl.details dd > .hint > a.tel, .ws-facts dd > a:not(.button),
   .info-body > p:not(.info-label + p:last-child) > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
   .checks > div > label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
@@ -3938,13 +3960,17 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
    choix, au-dessus de la liste, puis à sa droite et fixe au défilement dès 1280 px. Plus tôt,
    la colonne du bon prendrait la place dont la liste a besoin pour ne jamais couper la fin de
    ses rangées (G3, G4, D-361). */
-.attach-layout { display: grid; gap: 0 1.25rem; }
+.attach-layout { display: grid; gap: 0 1.25rem; margin-top: 0.6rem; }
 .attach-order { margin-bottom: 1rem; min-width: 0; }
-.attach-order h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
-.attach-order dl.intake-facts { margin: 0; }
+.attach-order h2 { font-size: 1.1rem; margin: 0 0 0.6rem; }
+/* Un seul cadre à la fois (D-368) : la liste du bon est posée sur sa carte. */
+.attach-order dl.intake-facts { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.attach-order dl.intake-facts > dd:last-of-type { margin-bottom: 0; }
+.attach-order > p { margin: 0.75rem 0 0; }
 .attach-choice { min-width: 0; }
 .attach-choice .intake-form { max-width: none; }
-.pick-group { font-size: 1rem; margin: 1rem 0 0.5rem; }
+.intake-pick:has(> .pick-group) > legend { font-size: 1.1rem; }
+.pick-group { color: var(--label); font-size: 1rem; margin: 1rem 0 0.5rem; }
 /* Encadré « Bon reçu » de la fiche (D-442) : le titre du bon et « Détacher ce bon » sur une
    ligne quand la place le permet, l'un sous l'autre sinon. */
 .order-box-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
@@ -3954,6 +3980,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   .attach-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); }
   .attach-order { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; align-self: start; }
   .attach-choice { grid-column: 1; grid-row: 1; }
+  /* Colonne étroite : le libellé au-dessus de sa valeur, comme au téléphone. */
+  .attach-order dl.intake-facts { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  .attach-order dl.intake-facts dd { margin-bottom: 0.6rem; }
 }
 .intake-file p .hint { margin-left: 0.5rem; }
 .intake-photo {
@@ -3969,9 +3998,10 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-steps li { margin: 0 0 0.6rem; padding-left: 0.2rem; }
 .intake-steps li::marker { color: var(--cyan); font-weight: 700; }
 .intake-steps code { overflow-wrap: anywhere; }
-/* Choix de la demande : toute la case du numéro est une cible de 44 px au moins. */
+/* Choix de la demande : toute la case du numéro est une cible de 44 px au moins ; elle déborde dans
+   la marge de la rangée, la date reste donc juste sous le numéro, comme dans les listes. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
-.intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+.intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; margin-block: -0.6rem; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
 .intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
 /* Le cadre du choix ne s'élargit plus au tableau des demandes (D-361) : il garde la largeur de
    la page, et le tableau défile au besoin dans son cadre, jamais la page. */
@@ -5892,14 +5922,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-segment--next { background: transparent; box-shadow: inset 0 0 0 2px #7ee23f; }
 .ws-job-steps .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
 
-/* Onglets d'une rubrique : le nombre rouge « À reprogrammer » à côté du mot (D-220). */
+/* Onglets d'une rubrique : le nombre rouge « À reprogrammer » à côté du mot (D-220). Au téléphone,
+   les trois d'« Interventions » tiennent sans défiler, nombres à deux chiffres compris (I-17) : la
+   taille des onglets d'abord, resserrée seulement quand l'écran est plus étroit. */
 .section-tabs .nav-badge { margin-left: 0.4rem; }
-/* Moins de 480 px (retouche du 22.12.2026, iPhone de 440 px) : les onglets d'une rubrique
-   resserrés pour que trois tiennent sans défiler, leur nombre compris ; au-delà, la barre défile
-   toujours de côté (D-352). */
 @media (max-width: 29.99rem) {
-  :is(.list-bar, body) .section-tabs a { padding: 0 0.35rem; font-size: 0.875rem; }
   .section-tabs .nav-badge { margin-left: 0.25rem; }
+}
+@media (max-width: 24.99rem) {
+  .section-tabs a { padding: 0 0.3rem; font-size: 0.875rem; }
+}
+@media (max-width: 21.99rem) {
+  .section-tabs a { padding: 0 0.2rem; font-size: 0.8125rem; }
 }
 /* « Chantiers terminés » et « Travaux ajoutés après la facture » au téléphone (retouche du
    22.12.2026) : le nom entier et sa pastille sur la première rangée, le détail dessous sur toute
@@ -5912,12 +5946,15 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
 }
 /* Cartes d'« À facturer » au téléphone (retouche du 22.12.2026) : la date à droite du numéro,
-   « Facturer » à droite de la durée ; deux rangées de moins par carte. */
+   « Facturer » à droite de la durée ; deux rangées de moins par carte. À 320 px, la durée passe
+   sous son mot, d'un bloc, au lieu d'être coupée par le bouton. */
 @media (max-width: 48rem) {
   table.row-table.invoice-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
   table.row-table.invoice-table td:is(.row-work, .row-bill-to) { grid-column: 1 / -1; }
   table.row-table.invoice-table td.number + td { text-align: right; white-space: nowrap; }
+  table.row-table.invoice-table tbody td.ts-labelled { display: flex; flex-wrap: wrap; column-gap: 0.3em; }
+  table.row-table.invoice-table td.ts-labelled > .hint { flex: 1 0 100%; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -5938,6 +5975,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   [class*=" i-"]::before, [class^="i-"]::before, .summary .tile::after, .field-menu .button::before,
   .field-actions .button::before, .field-actions button::before, .details a.button::before, .job-kind::after,
   .logout::before, .brand-mark::before, .menu-icon::before, .nav-close-icon::before, .account-chip::after, .back::before,
+  details.fold > summary::after,
   h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, #mon-planning, #recapitulatif, #resume-jour)::before {
     forced-color-adjust: none;
     background: CanvasText;

@@ -3,7 +3,7 @@
 {% block content %}
   <div class="page-head">
     {% include "interventions/billing/_back.html" %}
-    <h1 class="i-wrench">Journal de l'intervention {{ intervention.number }}</h1>
+    <h1 class="i-wrench"><span>Journal de l'intervention <span class="nobr">{{ intervention.number }}</span></span></h1>
   </div>
   <p class="hint">Toutes les modifications de l'intervention et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
   {% if rows %}

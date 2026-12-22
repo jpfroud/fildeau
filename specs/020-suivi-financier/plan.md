@@ -352,7 +352,7 @@ CODE PATHS (proposés)                                    USER FLOWS
 [+] apps/worksites/extras.py                             [+] Noter un travail (téléphone)
   ├── add()                                                ├── [GAP] [→E2E] (browser) tuile → formulaire → liste, 320 px, 3 tuiles
   │   ├── [GAP] chantier annulé : refus                    ├── [GAP] collègue de l'équipe : voit, sans classement
-  │   ├── [GAP] chantier facturé : after_invoice           └── [GAP] double envoi : deux travaux, l'auteur retire le second
+  │   ├── [GAP] chantier facturé : after_invoice           └── [TEST] double envoi : un seul travail (D-562)
   │   └── [GAP] étape d'un autre chantier : refus        [+] Classer et facturer (bureau)
   ├── classify()                                           ├── [GAP] [→E2E] (browser) « À facturer » → récapitulatif → impression
   │   ├── [GAP] même état : rien écrit                     └── [GAP] course : classement contre référence de facture
@@ -637,7 +637,7 @@ Nombres de « À facturer » (constat 4.1) :
 | Chemin | Panne réaliste | Test ou traitement | Ce que voit la personne |
 |---|---|---|---|
 | Noter un travail | chantier annulé entre l'ouverture et l'envoi | refus sous verrou, test | message écrit |
-| Noter un travail | double envoi du formulaire | deux travaux, chacun retirable, test | deux lignes, « Retirer » |
+| Noter un travail | double envoi du formulaire | jeton d'envoi : un seul travail (D-562, 22.12.2026), test | « Déjà enregistré : cet envoi était bien arrivé. » |
 | Classer | référence de facture saisie au même moment | verrou avant la lecture de l'état, test de concurrence | refus écrit |
 | Retirer un travail | photos perdues avec lui | photos gardées, test (R1) | photos toujours au chantier |
 | Acompte | saisie suisse mal lue | `AmountField`, tests des formes et des refus | message du champ |

@@ -63,7 +63,7 @@ Contraintes : unique (`employee`, `year`) ; bornes ; demi-journées (`days * 2` 
 | `created_at` | date et heure | |
 | `decided_by` | → compte, facultatif, `PROTECT` | dernière décision (acceptation, refus, annulation, retrait) |
 | `decided_at` | date et heure, facultative | |
-| `decision_note` | texte 200, vide par défaut | motif du refus ; jamais au journal |
+| `decision_note` | texte 200, vide par défaut | motif du refus ; jamais au journal ; lu, comme la remarque, par l'employé et la Direction seulement (D-560) |
 | `absence` | → `interventions.Absence`, facultative, `SET_NULL`, `related_name="+"` | absence créée à l'acceptation (intervenant) ; le planning refuse de la retirer tant que le congé est accepté (garde inscrite par `staff`, R9) ; une purge qui efface l'absence laisse la demande sans lien (R14) |
 
 Contraintes : fin ≥ début ; valeurs de `kind`, `period`, `status` ; `decided_at` vide si et seulement si `pending` ; `absence` vide si `pending`, `refused` ou `cancelled`. Index : (`employee`, `start_date`), (`status`, `start_date`).

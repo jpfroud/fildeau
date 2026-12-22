@@ -109,11 +109,11 @@ Sur ses chantiers, le sous-traitant ajoute des photos et des observations (au ch
 **Acceptance Scenarios**:
 
 1. **Given** une de ses étapes, **When** il ajoute une photo ou une observation, **Then** elle paraît sur le chantier avec son nom et son entreprise, comme celles des techniciens.
-2. **Given** une photo ou une observation d'un autre, **When** il veut la retirer, **Then** refus (403) ; la sienne, il la retire.
+2. **Given** une photo ou une observation d'un autre, **When** il veut la retirer, **Then** refus (403) ; la sienne, il la retire tant que le chantier n'est ni terminé ni facturé (D-561).
 3. **Given** une de ses étapes non terminée, **When** il annonce une fin au 12.01.2027, **Then** l'étape montre « Fin annoncée le 12.01.2027 par Nom Prénom (Entreprise) » au bureau et à l'équipe ; une nouvelle annonce remplace la précédente ; le journal garde chaque annonce.
 4. **Given** une date passée, une étape terminée ou une étape qui n'est pas la sienne, **When** il annonce une fin, **Then** refus avec un message clair (403 pour une étape qui n'est pas la sienne).
 5. **Given** une étape, **When** il la regarde, **Then** il n'a ni « Terminer » ni « Rouvrir » : terminer une étape reste au bureau, au responsable et aux techniciens de l'équipe.
-6. **Given** un chantier terminé ou facturé, **When** il veut y ajouter quelque chose, **Then** rien ne s'ajoute (même règle et même message que pour le technicien, sans un mot de la facturation).
+6. **Given** un chantier terminé ou facturé, **When** il veut y ajouter ou en retirer quelque chose, **Then** rien ne change (même règle et même message que pour le technicien, sans un mot de la facturation) ; « Retirer » ne lui est plus proposé (D-561).
 
 ---
 
@@ -173,7 +173,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - Sous-traitant sans aucune étape : sa liste « Chantiers » et son accueil disent « Aucun chantier pour l'instant : le bureau vous ajoutera à une étape. » ; il n'a aucun groupe.
 - Étape retirée ou chantier annulé : le chantier disparaît de sa liste et lui répond 403 ; il quitte le groupe du chantier s'il n'y a plus d'étape.
 - Étape terminée : le chantier reste le sien (l'étape n'est pas retirée), lisible jusqu'à la fin de son accès.
-- Chantier terminé ou facturé : lisible, rien ne s'y ajoute ; le mot « facturé » n'apparaît jamais chez lui (même état que pour le technicien).
+- Chantier terminé ou facturé : lisible, rien ne s'y ajoute et rien ne s'en retire (D-561) ; le mot « facturé » n'apparaît jamais chez lui (même état que pour le technicien).
 - Deux sous-traitants de la même entreprise : deux comptes, chacun ses étapes ; aucun partage de compte.
 - Changement d'entreprise : le bureau change l'entreprise d'un sous-traitant ; ses photos et observations gardent leur auteur et montrent son entreprise du moment.
 - Double authentification perdue (téléphone perdu, codes de secours épuisés) : le bureau la réinitialise ; le sous-traitant la réactive à sa connexion suivante, avant toute autre page.
@@ -232,7 +232,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 **Gestes du sous-traitant**
 
-- **FR-023**: Sur ses chantiers ni terminés ni facturés, le sous-traitant DOIT pouvoir ajouter des photos et des observations, au chantier ou à une de ses étapes (seules ses étapes lui sont proposées), et retirer les siennes, avec les mêmes limites de fichiers que le technicien.
+- **FR-023**: Sur ses chantiers ni terminés ni facturés, le sous-traitant DOIT pouvoir ajouter des photos et des observations, au chantier ou à une de ses étapes (seules ses étapes lui sont proposées), et retirer les siennes, avec les mêmes limites de fichiers que le technicien ; sur un chantier terminé ou facturé, ajout et retrait sont refusés avec le même message, contrôlés sous le verrou du chantier (D-561).
 - **FR-024**: Il NE DOIT pas terminer ni rouvrir une étape, ajouter un plan ou un document, ni modifier une étape ou un chantier.
 - **FR-025**: Sur une de ses étapes non terminée d'un chantier ni terminé ni facturé, il DOIT pouvoir annoncer une date de fin (de aujourd'hui à 366 jours plus tard) avec une remarque facultative de 200 caractères au plus ; la dernière annonce s'affiche sur l'étape (« Fin annoncée le … par … ») pour le bureau et l'équipe, une ligne l'annonce dans le groupe du chantier, et chaque annonce est inscrite au journal.
 

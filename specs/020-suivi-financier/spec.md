@@ -139,6 +139,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - Retrait d'un travail supplémentaire : par son auteur tant que le bureau ne l'a pas classé, par le bureau tant que le chantier n'est ni annulé ni facturé ; le travail retiré sort des listes et du récapitulatif, et reste au journal. Une faute dans la description se corrige en retirant le travail et en le notant de nouveau (D-330).
 - Auteur qui tente de retirer son travail après son classement : refusé sans rien changer, avec « Ce travail ne peut plus être retiré : demandez au bureau. », sans état ni facturation (D-330). Retrait envoyé deux fois : rien ne change, avec un message.
 - Classement d'un travail que son auteur vient de retirer, ou retrait par l'auteur d'un travail que le bureau vient de classer : le premier geste passe, le second est refusé avec un message, rien ne change.
+- Formulaire d'un travail supplémentaire envoyé deux fois (réponse perdue, double appui) : un seul travail, avec « Déjà enregistré : cet envoi était bien arrivé. » (D-562).
 - Formulaire d'acompte envoyé deux fois : deux acomptes, chacun retirable, comme deux saisies.
 - Deux personnes du bureau qui classent le même travail en même temps : le dernier geste compte, les deux se lisent dans l'historique.
 - Acomptes au-delà du montant du devis : jamais bloqués ; le reste à facturer vaut CHF 0,00 et la carte écrit « Acomptes au-delà du devis de CHF … », en mots et en couleur (D-332).

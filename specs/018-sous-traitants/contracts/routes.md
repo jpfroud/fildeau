@@ -36,8 +36,8 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 | `subcontractors:home`, `site_logo` | aucun objet |
 | `worksites:list` | aucun objet (liste limitée à ses chantiers) |
 | `worksites:detail`, `photo_add`, `observation_add` | chantier `number` parmi les siens |
-| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait) |
-| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur) |
+| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait ; chantier terminé ou facturé : message, rien n'est retiré, D-561) |
+| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur ; chantier terminé ou facturé : message, rien n'est retiré, D-561) |
 | `worksites:document_file` | document `document_id` du chantier `number`, parmi les siens, non retiré, montré à l'équipe et sans prix |
 | `worksites:step_announce` | étape `step_id` du chantier `number`, non retirée, dont il est dans l'équipe |
 | `worksites:document_send` | chantier `number` parmi les siens, avec une étape non retirée dont il est dans l'équipe (403 sinon) ; chantier terminé : message, rien n'est ajouté (lot L5, rang 17, D-488) |

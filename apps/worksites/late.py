@@ -11,6 +11,7 @@ L'appelant tient la transaction : si son écriture échoue, rien n'est marqué e
 suivante recommence.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -85,3 +86,45 @@ def claim_newly_late(today: date) -> list[LateWorksite]:
             )
         )
     return found
+
+
+# Fin annoncée après la fin prévue (cahier de recette, V7 ; D-534) ---------------------------
+
+
+@dataclass(frozen=True)
+class Announced:
+    """Fin annoncée par un sous-traitant après la fin prévue de son étape : le chantier, le rang
+    de l'étape et les deux dates, rien d'autre (jamais un nom, une adresse ou un prix)."""
+
+    worksite: Worksite
+    position: int
+    planned: date
+    announced: date
+
+
+_announced_listeners: list[Callable] = []
+
+
+def register_announced(listener: Callable) -> Callable:
+    """Inscrit un auditeur ``(found, actor)`` ; les notifications (dernière couche) s'y
+    inscrivent au démarrage : cette app ne les importe pas (tests/test_boundaries.py)."""
+    if listener not in _announced_listeners:
+        _announced_listeners.append(listener)
+    return listener
+
+
+def announced(step: Step, *, actor) -> None:
+    """Appelée par ``services.announce_end``, dans sa transaction : si la fin annoncée dépasse
+    la fin prévue, chaque auditeur reçoit ``Announced``. Une fin à la date prévue ou avant ne
+    prévient personne."""
+    if step.announced_end is None or step.announced_end <= step.end_date:
+        return
+    siblings = (
+        Step.objects.active()
+        .filter(worksite_id=step.worksite_id)
+        .only("pk", "worksite_id", "start_date", "end_date", "removed_at")
+    )
+    position = states.positions(siblings)[step.pk][0]
+    found = Announced(step.worksite, position, step.end_date, step.announced_end)
+    for listener in _announced_listeners:
+        listener(found, actor)

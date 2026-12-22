@@ -8,6 +8,8 @@
     {% if step.announced %}
       {# Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025), pour tous ceux qui voient la fiche. #}
       <p class="ws-line ws-announced i-check">{{ step.announced }}</p>
+      {# Au-delà de la fin prévue, l'écart en jours (V7, D-534). #}
+      {% if step.announced_gap %}<p class="ws-line ws-announced-gap i-alert">{{ step.announced_gap }}</p>{% endif %}
       {% if step.announced_note %}<p class="hint ws-announced-note">{{ step.announced_note }}</p>{% endif %}
     {% endif %}
     <div class="ws-step-state"><span class="status status--{{ step.tone }}">{{ step.state_label }}</span>{% if not sheet.frozen and not office and not step.working and step.can_act %}

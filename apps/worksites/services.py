@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.interventions.appointments import AppointmentSlot
 
-from . import notify, signals, states
+from . import late, notify, signals, states
 from .models import Step, Worksite, WorksiteCounter
 
 INVOICED = (
@@ -523,4 +523,6 @@ def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
         new_value=f"{end.isoformat()} {note}".strip(),
     )
     signals.end_announced.send(sender=Step, step=current, actor=actor)
+    # Au-delà de la fin prévue, la Direction est prévenue comme pour un retard (V7, D-534).
+    late.announced(current, actor=actor)
     return True

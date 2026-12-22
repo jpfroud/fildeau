@@ -4576,6 +4576,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-label { display: block; overflow-wrap: anywhere; }
 .ws-step-body > .ws-line { gap: 0.35rem; font-size: 0.85rem; }
 .ws-step-body > .ws-line::before { width: 1rem; height: 1rem; }
+/* Écart d'une fin annoncée après la fin prévue (V7, D-534) : en ambre, comme une alerte. */
+.ws-line.ws-announced-gap { color: var(--amber-text); }
+.ws-line.ws-announced-gap::before { background-color: var(--amber); }
 .ws-step-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin: 0.4rem 0 0; }
 .ws-step-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
 .ws-step-body > .hint { margin: 0.35rem 0 0; }

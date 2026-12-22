@@ -31,6 +31,7 @@ class NotificationsConfig(AppConfig):
             signals,
             stock,
             urgent,
+            worksites,
         )
 
         extensions.register_planning_listener(planning.on_planning_changed)
@@ -50,6 +51,8 @@ class NotificationsConfig(AppConfig):
         # Équipes des étapes de chantier (spec 024, D-499) : un message par personne et par
         # enregistrement.
         crews.register()
+        # Fin annoncée par un sous-traitant après la fin prévue (V7, D-534) : la Direction.
+        worksites.register()
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (D-177) : notifications de plus de 90 jours (FR-008) et

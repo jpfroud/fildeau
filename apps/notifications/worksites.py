@@ -46,6 +46,34 @@ def facts(steps) -> str:
     return f"{word} {ranks} en retard (fin prévue {_join(ends)})"
 
 
+def announced_facts(found: late.Announced) -> str:
+    """« étape 2, fin annoncée le 20.01.2027 (fin prévue le 15.01.2027) » : le rang de l'étape
+    et les deux dates, jamais un nom, une adresse, une remarque ou un prix (V7, D-534)."""
+    return (
+        f"étape {found.position}, fin annoncée le {found.announced:%d.%m.%Y} "
+        f"(fin prévue le {found.planned:%d.%m.%Y})"
+    )
+
+
+def on_announced(found: late.Announced, actor) -> None:
+    """Fin annoncée par un sous-traitant après la fin prévue (V7, D-534) : la Direction est
+    prévenue comme pour un retard (D-223), cloche et téléphone, dans la transaction de
+    l'annonce (l'envoi part à la validation)."""
+    accounts = list(services.direction_accounts().values_list("pk", flat=True))
+    if accounts:
+        services.notify(
+            accounts,
+            Kind.WORKSITE_LATE,
+            actor=actor,
+            worksite=found.worksite,
+            facts=announced_facts(found),
+        )
+
+
+def register() -> None:
+    late.register_announced(on_announced)
+
+
 def notify_late_steps(now: datetime | None = None) -> int:
     """Signale les étapes nouvellement en retard ; rend leur nombre."""
     local = timezone.localtime(now or timezone.now())

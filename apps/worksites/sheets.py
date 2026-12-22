@@ -260,6 +260,8 @@ class StepView:
     # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe, dans la rangée de gestes.
     announced: str = ""
     announced_note: str = ""
+    # Écart d'une fin annoncée après la fin prévue (V7, D-534) : « 3 jours après la fin prévue ».
+    announced_gap: str = ""
     can_announce: bool = False
     has_extras: bool = False  # un travail supplémentaire non retiré : l'étape ne se retire pas
 
@@ -543,6 +545,15 @@ def announced_text(step: Step) -> str:
     if step.announced_end is None:
         return ""
     return f"Fin annoncée le {step.announced_end:%d.%m.%Y} par {author_name(step.announced_by)}"
+
+
+def announced_gap(step: Step) -> str:
+    """« 3 jours après la fin prévue » quand la fin annoncée dépasse la fin prévue (V7, D-534) ;
+    rien sinon. Jours du calendrier, comme les deux dates."""
+    if step.announced_end is None or step.announced_end <= step.end_date:
+        return ""
+    days = (step.announced_end - step.end_date).days
+    return f"{days} jour{'s' if days > 1 else ''} après la fin prévue"
 
 
 def _announce_history(entry: AuditEntry, label: str) -> str:
@@ -864,6 +875,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 done_by=_when(step.done_at, step.done_by) if office else "",
                 gestures=gestures,
                 announced=announced_text(step),
+                announced_gap=announced_gap(step),
                 announced_note=step.announced_note if step.announced_end else "",
                 can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,

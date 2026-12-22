@@ -17,6 +17,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucun chantier en cours.</p>
+    {# Écran vide (partie 5.3, D-535) : quand un chantier y figure, et où en créer un. #}
+    <p class="hint">Aucun chantier en cours. Un chantier figure ici dès que sa première étape commence ; <a href="{% url 'worksites:create' %}">créer un chantier</a>.</p>
   {% endif %}
 </section>

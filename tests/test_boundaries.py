@@ -364,6 +364,9 @@ STAFF_LINKS = {
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],
     # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » ».
     "interventions/templates/interventions/planning/absences.html": ["staff:leave"],
+    # Planning sans personne (cahier de recette, partie 5.3 ; D-535) : le lien vers « Employés ».
+    "interventions/templates/interventions/planning/_week.html": ["staff:list"],
+    "interventions/templates/interventions/planning/day.html": ["staff:list"],
 }
 
 # Liens des autres apps vers les notifications (spec 004) : la cloche du menu, le lien du

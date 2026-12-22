@@ -59,7 +59,7 @@
     {# Répertoire vide (cahier de recette, partie 5.3 ; V15, D-533) : dire comment il se remplit. #}
     <div class="card notice-card dir-empty-card">
       <span class="row-icon i-clipboard" aria-hidden="true"></span>
-      <p>Le répertoire est vide. Il se remplit avec les demandes : chaque nouveau client, immeuble ou lieu y est rangé. {% if can_import %}Vous pouvez aussi importer vos fichiers Excel depuis <a href="{% url 'tables:import' %}">Tableaux, Import</a>.{% else %}La Direction peut aussi importer ses fichiers Excel.{% endif %}</p>
+      <p>Le répertoire est vide. Il se remplit avec les demandes : chaque nouveau client, immeuble ou lieu y est rangé. {# Sans lien : seuls le menu et les rubriques nomment les routes des Tableaux (tests/test_boundaries.py). #}{% if can_import %}Vous pouvez aussi importer vos fichiers Excel depuis « Tableaux », onglet « Import ».{% else %}La Direction peut aussi importer ses fichiers Excel.{% endif %}</p>
     </div>
   {% elif query and query|length < 2 %}
     <p>Tapez au moins deux lettres.</p>

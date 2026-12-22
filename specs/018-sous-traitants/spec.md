@@ -228,7 +228,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - **FR-019**: Toute adresse de Fildeau DOIT répondre 403 au sous-traitant, sauf une liste fermée de pages qui lui sont expressément ouvertes : connexion et déconnexion, changement de mot de passe, double authentification, profil et appareils, accueil, liste et fiche de ses chantiers avec leurs photos, plans et documents permis, ajout et retrait de ses photos et observations, annonce de fin, groupes de ses chantiers, notifications, logo du site. Une page ajoutée plus tard lui reste fermée tant qu'elle n'entre pas dans cette liste (refus par défaut) ; une adresse qui n'existe pas lui répond aussi 403.
 - **FR-020**: Sur une page ouverte, chaque objet DOIT être vérifié : un chantier qui n'est pas le sien ou n'existe pas, une photo, un plan, un document ou une observation d'un autre chantier, une étape qui n'est pas la sienne pour l'annonce de fin, un groupe d'un autre chantier répondent 403, sans révéler si l'objet existe : toute réponse « introuvable » qui lui serait faite devient 403.
 - **FR-021**: Le sous-traitant NE DOIT jamais voir un prix, un montant, un devis, une facture, les mots « facturé » ou « à facturer », un client (demandeur), un occupant ou une intervention, par aucun chemin : pages et titres, encadrés de la fiche, fichiers et vignettes, nombres et pastilles, notifications, messages d'erreur, et le groupe du chantier pour tout ce qui précède son arrivée (FR-018).
-- **FR-022**: Les notifications envoyées à un sous-traitant DOIVENT se limiter à celles des groupes de ses chantiers (ajout à un groupe, nouveau message) ; aucune ne porte sur un dépannage, un entretien, un congé, un bon reçu ou la facturation.
+- **FR-022**: Les notifications envoyées à un sous-traitant DOIVENT se limiter à celles des groupes de ses chantiers (ajout à un groupe, nouveau message) ; aucune ne porte sur un dépannage, un entretien, un congé, un bon reçu ou la facturation. *Étendue par la spécification 024 (FR-015 à FR-020, D-494) : s'y ajoutent les messages d'équipe des étapes de ses chantiers (ajout à une étape, retrait, étape déplacée, chantier annulé ou réactivé), avec les mêmes interdits ; la contradiction relevée par le cahier de recette est levée ainsi (D-535).*
 
 **Gestes du sous-traitant**
 
@@ -288,7 +288,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - Sous-traitants sur des dépannages ou des entretiens ; leurs heures, leurs devis et leurs factures.
 - Ajout de plans ou de documents par un sous-traitant : il ajoute des photos et des observations.
 - Un compte partagé par toute une entreprise (un compte par personne).
-- Nouvelles sortes de notifications (par exemple « vous avez été mis sur une étape ») : le groupe du chantier suffit dans ce lot.
+- Nouvelles sortes de notifications (par exemple « vous avez été mis sur une étape ») : le groupe du chantier suffit dans ce lot. *Faites depuis par la spécification 024 (FR-015 à FR-020, D-494).*
 - Connexion sans double authentification, ou par lien envoyé par e-mail.
 - Entreprises dans la recherche globale de l'en-tête (lot F8) : elles sont dans la recherche du répertoire.
 

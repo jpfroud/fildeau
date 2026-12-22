@@ -28,10 +28,10 @@ def field(login_client, technicien):
 def test_an_empty_directory_says_how_it_fills(office, login_client, direction):
     page = office.get(URL).content.decode()
     assert "Le répertoire est vide" in page and "demandes" in page
-    # L'import est à la Direction seule : le Bureau n'a pas de lien vers une page refusée.
-    assert reverse("tables:import") not in page
-    import_link = f'href="{reverse("tables:import")}"'
-    assert import_link in login_client(direction).get(URL).content.decode()
+    # L'import est à la Direction seule : le Bureau n'est pas envoyé vers une page refusée.
+    where = "« Tableaux », onglet « Import »"
+    assert where not in page and "La Direction peut aussi importer" in page
+    assert where in login_client(direction).get(URL).content.decode()
     assert "Nom, adresse, entreprise" in page
     assert "Client ou régie, adresse, personne ou entreprise" not in page
 

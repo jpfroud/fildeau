@@ -11,18 +11,22 @@
 """
 
 import re
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from html import unescape
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import SiteSettings, WorkingDay
 from apps.interventions import agenda, away, planning, schedules
 from apps.interventions.appointments import Appointment
 from apps.interventions.models import Absence
 from apps.interventions.schedules import HalfDays
+from apps.worksites.models import Step
+from apps.worksites.provider import PROVIDER
 from tests import factories
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -311,3 +315,38 @@ def test_a_bar_with_free_halves_after_it_is_extended_and_one_without_is_tight(
     html = html.content.decode()
     assert 'class="bar at-7 span-1 dat-7 dsp-2 bar--tight"' in html
     assert re.search(r'class="bar at-1 span-\d+ dat-1 dsp-2 bar--extended fill-1"', html)
+
+
+# Étape terminée avant sa date (recette R33-10, D-672) ------------------------------------------
+
+
+def test_a_step_finished_early_frees_the_next_days(hours, login_client, direction, technicien):
+    """Terminée le mardi, une étape prévue du lundi au vendredi s'arrête au mardi au planning, avec
+    sa coche (``done``) ; dès le mercredi, la personne est libre dans « Qui est disponible » et
+    l'étape n'est plus dans ses jours à venir. La règle est ``Step.last_day`` (D-672)."""
+    site = make.worksite(direction, name="Villa des Essais", team=[technicien])
+    friday = MONDAY + timedelta(days=4)
+    step = make.step(
+        site, direction, label="Gros œuvre", start=MONDAY, end=friday, team=[technicien]
+    )
+    finished = timezone.make_aware(datetime.combine(TUESDAY, time(16)))
+    Step.objects.filter(pk=step.pk).update(done_at=finished, done_by=direction)
+    week = planning.office_week(MONDAY, today=WEDNESDAY, lane_px=planning.WEEK_LANE_PX)
+    [row] = [row for row in week.rows if row.worker == technicien]
+    [bar] = [bar for bar in row.bars if bar.site]
+    assert (bar.start, bar.halves, bar.site.end, bar.site.done) == (1, 4, TUESDAY, True)
+    by_day = {shown.day: shown for shown in week.by_day}
+    assert by_day[TUESDAY].sites and not by_day[WEDNESDAY].sites
+    day = agenda.day(WEDNESDAY)
+    [worker] = [found for found in day.workers if found.marker.worker == technicien]
+    assert not any("Sur chantier" in line.text for line in worker.lines)
+    assert PROVIDER.field(technicien, WEDNESDAY).ahead == ()
+    page = login_client(direction).get(reverse("planning:week"), {"semaine": "2026-12-14"})
+    page = unescape(page.content.decode())
+    assert "ws-bar--done" in page and "i-check-circle" in page and "· Terminée" in page
+    # Rouverte, elle reprend sa fin prévue.
+    Step.objects.filter(pk=step.pk).update(done_at=None, done_by=None)
+    week = planning.office_week(MONDAY, today=WEDNESDAY, lane_px=planning.WEEK_LANE_PX)
+    [row] = [row for row in week.rows if row.worker == technicien]
+    [bar] = [bar for bar in row.bars if bar.site]
+    assert (bar.site.end, bar.site.done) == (friday, False)

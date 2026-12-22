@@ -1066,8 +1066,10 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   /* La ligne de la date passe sous la barre du haut, qui flotte jusqu'à 3 px plus bas qu'elle : sans
      cette marge, elle se rangeait à sa gauche et la traînée s'arrêtait avant la recherche. */
   .signed-in .page-date { display: flex; align-items: center; }
+  /* Le fondu commence 0,75 rem après la date, jamais sur son dernier chiffre (recette R39-8 : la
+     vague touchait le « 7 » de « Mardi 5 janvier 2027 » sur la tablette couchée). */
   .signed-in .page-date::after {
-    margin-inline: -5.35rem 10.6rem;
+    margin-inline: -4.35rem 9.6rem;
     -webkit-mask: linear-gradient(90deg, transparent 5.1rem, #000 6.4rem);
     mask: linear-gradient(90deg, transparent 5.1rem, #000 6.4rem);
   }
@@ -4590,13 +4592,13 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    d'un rendez-vous, sa forme à côté d'une intervention (spécification 025, FR-006, D-521 ;
    relecture de f4 n° 15 : une demi-journée d'une semaine de six jours la perdait). */
 @container (max-width: 5.6rem) {
-  .bar:not(.bar--urgent, .ws-bar--late, .bar--clash, .meeting-bar) > a.bar-link::before { display: none; }
+  .bar:not(.bar--urgent, .ws-bar--late, .ws-bar--done, .bar--clash, .meeting-bar) > a.bar-link::before { display: none; }
 }
 /* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
    dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
    le chantier ; un chantier en retard garde son alerte (D-362 ; QA de la spec 024, ISSUE-001). */
 @container (max-width: 8rem) {
-  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late, .bar--clash) > a.bar-link::before { display: none; }
+  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late, .ws-bar--done, .bar--clash) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans

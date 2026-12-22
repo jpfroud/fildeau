@@ -16,6 +16,7 @@ from django.urls import reverse
 from apps.core.models import AuditEntry
 from apps.interventions.models import WorkerColor
 from apps.staff import holidays, hours, leave
+from apps.staff.forms import PHONE_HELP
 from apps.staff.models import Closure, Employee, LeaveRequest
 from tests.staff.conftest import leave_data
 
@@ -239,7 +240,7 @@ def test_a_bad_phone_stays_on_the_form(login_client, direction, technicien):
         {"job_title": "", "work_phone": "appelez-moi", "activity_rate": "100"},
     )
     assert response.status_code == 200
-    assert "Chiffres, espaces et « + ( ) - . » seulement." in response.content.decode()
+    assert PHONE_HELP in response.content.decode()
     assert not AuditEntry.objects.filter(action="employee.update").exists()
 
 
@@ -277,6 +278,19 @@ def test_my_leave_lights_the_profile_tab(login_client, technicien, name):
     assert current == [reverse("accounts:profile")]
 
 
+def test_a_missing_entitlement_tells_the_direction_where_to_enter_it(
+    login_client, direction, bureau, technicien
+):
+    """B-G8 (D-394) : la Direction lit « Droit annuel … à saisir », qui mène au formulaire ; le
+    Bureau lit qui le saisit."""
+    url = reverse("staff:detail", args=[technicien.pk])
+    target = reverse("staff:employee_leave", args=[technicien.pk]) + "#droit"
+    page = login_client(direction).get(url).content.decode()
+    assert f'<a href="{target}">Droit annuel' in page and "à saisir</a>" in page
+    page = login_client(bureau).get(url).content.decode()
+    assert "pas encore saisi par la Direction" in page and target not in page
+
+
 def test_leave_texts_say_which_leave_comes_off_the_balance(login_client, technicien, monday):
     # Pour un employé, tout est un « congé » : le type « Congé » se lit « Congé spécial », et
     # la règle du solde le dit en clair (D-202). Les choix enregistrés ne changent pas.
@@ -290,7 +304,7 @@ def test_leave_texts_say_which_leave_comes_off_the_balance(login_client, technic
     assert "Seules les vacances sont déduites du solde." in form
     leave.request_leave(leave_data(monday, kind="conge"), actor=technicien)
     page = client.get(reverse("staff:my_leave")).content.decode()
-    assert "Congé spécial</span>" in page and "hors solde" in page
+    assert "Congé spécial</span>" in page and "pas pris sur le solde" in page
 
 
 def test_my_leave_request_waits_for_the_direction(login_client, technicien, direction, monday):

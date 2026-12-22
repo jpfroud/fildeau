@@ -10,7 +10,7 @@
 
   <section class="card ntf-activate" aria-labelledby="cet-appareil" id="ntf-activate" data-key="{{ public_key }}" data-subscribe="{% url 'notifications:subscribe' %}" data-worker="{% url 'notifications:service_worker' %}">
     <h2 id="cet-appareil">Cet appareil</h2>
-    <p>Recevez sur cet appareil les urgences, les affectations et les changements de vos interventions, même quand Fildeau est fermé. La cloche en haut de chaque page reste la référence.</p>
+    {% if public_key %}<p>Recevez sur cet appareil les urgences, les affectations et les changements de vos interventions, même quand Fildeau est fermé. La cloche en haut de chaque page reste la référence.</p>{% endif %}
     {% csrf_token %}
     {% if not public_key %}
       <p class="notice" data-state="off">Les notifications des appareils ne sont pas encore en service. La cloche et les alertes du bureau marchent déjà.</p>

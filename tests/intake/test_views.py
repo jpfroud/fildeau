@@ -302,9 +302,12 @@ def _state(**values):
 
 
 def test_mailbox_not_activated_says_how(login_client, direction):
+    """A-G19 (D-394) : les étapes en mots simples ; la commande reste dans le guide
+    d'exploitation."""
     page = login_client(direction).get(reverse("intake:mailbox")).content.decode()
     assert "Pas activée" in page and "Pour l'activer" in page
-    assert "fildeau intake-setup" in page and "Déposer un bon" in page
+    assert "la personne qui gère Fildeau" in page and "Déposer un bon" in page
+    assert "fildeau intake-setup" not in page
 
 
 def test_active_mailbox_shows_address_last_run_and_count(login_client, direction):
@@ -359,3 +362,12 @@ def test_upload_offers_pdf_and_photos_several_at_once(office):
     field = re.search(r'<input type="file" name="bons"[^>]*>', page).group(0)
     assert "multiple" in field and "application/pdf" in field and "image/jpeg" in field
     assert 'enctype="multipart/form-data"' in page
+
+
+def test_the_empty_inbox_names_the_mailbox_only_when_it_runs(office):
+    """A-G22 (D-394) : la page ne promet pas des bons que la boîte n'apporte pas."""
+    page = office.get(reverse("intake:inbox")).content.decode()
+    assert "arrivent ici" not in page and "Vous pouvez déposer un PDF ou la photo d'un bon." in page
+    _state()
+    page = office.get(reverse("intake:inbox")).content.decode()
+    assert "Les bons envoyés à la boîte des bons arrivent ici" in page

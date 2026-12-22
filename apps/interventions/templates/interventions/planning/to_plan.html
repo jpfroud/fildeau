@@ -29,7 +29,7 @@
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
               <td class="row-when">
-                {{ intervention.appointment.label|default:"Sans date" }}
+                {{ intervention.appointment.label|capfirst|default:"Sans date" }}
                 <span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Sans intervenant{% endfor %}</span>
               </td>
               <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Planifier<span class="visually-hidden"> l'intervention {{ intervention.number }}</span></a></td>

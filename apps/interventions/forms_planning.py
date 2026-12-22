@@ -40,14 +40,14 @@ class PlanForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Vide : un seul jour.",
+        help_text="Laissez vide pour un seul jour.",
     )
     slot = forms.ChoiceField(
         label="Créneau",
         required=False,
         choices=AppointmentSlot.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Il vaut pour chaque jour du rendez-vous.",
+        help_text="Le même créneau pour chaque jour du rendez-vous.",
     )
     start_time = forms.TimeField(label="Heure de début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Heure de fin", required=False, widget=_time_input())
@@ -149,7 +149,7 @@ class AbsenceForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Vide : un seul jour.",
+        help_text="Laissez vide pour un seul jour.",
         error_messages={"invalid": "Indiquez le dernier jour."},
     )
     period = forms.ChoiceField(
@@ -157,7 +157,7 @@ class AbsenceForm(forms.Form):
         choices=ABSENCE_PERIODS,
         initial=AppointmentSlot.JOURNEE,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Il vaut pour chaque jour de l'absence.",
+        help_text="Le même moment pour chaque jour de l'absence.",
         error_messages={
             "required": "Choisissez le moment.",
             "invalid_choice": "Choisissez le moment.",

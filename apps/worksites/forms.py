@@ -226,7 +226,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         help_text="Elle est proposée pour chaque nouvelle étape, qui peut en changer.",
     )
     cover_upload = forms.FileField(
-        label="Photo du chantier (facultative)",
+        label="Photo du chantier (facultatif)",
         required=False,
         widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
     )
@@ -359,7 +359,7 @@ class AnnounceForm(forms.Form):
 
     fin = forms.DateField(label="Fin prévue de vos travaux", widget=DATE_INPUT)
     remarque = forms.CharField(
-        label="Remarque (facultative)",
+        label="Remarque (facultatif)",
         required=False,
         max_length=MAX_ANNOUNCE_NOTE,
         widget=forms.Textarea(attrs={"rows": 3}),
@@ -457,7 +457,7 @@ class ObservationForm(PhotosMixin, forms.Form):
 
     step = _step_field()
     text = forms.CharField(
-        label="Observation / Remarque",
+        label="Votre remarque",
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Écrivez l'observation."},
@@ -540,7 +540,7 @@ class DepositForm(forms.Form):
     )
     # Espaces de bord retirés par le champ lui-même (data-model.md).
     reference = forms.CharField(
-        label="Référence bexio (facultative)",
+        label="Référence bexio (facultatif)",
         required=False,
         max_length=MAX_REFERENCE,
         help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
@@ -573,7 +573,7 @@ class DocumentForm(forms.Form):
         label="Libellé (facultatif)",
         required=False,
         max_length=MAX_LABEL,
-        help_text="À défaut, le nom du fichier.",
+        help_text="Sans libellé, on affiche le nom du fichier.",
     )
     has_prices = forms.BooleanField(label="Contient des prix", required=False)
     team_visible = forms.BooleanField(

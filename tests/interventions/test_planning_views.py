@@ -88,7 +88,7 @@ def test_planning_on_two_workers_from_the_form(office, bureau, technicien, techn
     assert request_.appointment_end_date == MONDAY
     page = office.get(detail).content.decode()
     assert f"Intervention {request_.number} planifiée" in page
-    assert "lundi 14.12.2026, le matin" in page
+    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
     assert "Tom Terrain" in page
     assert "Lou Lavabo" in page
 
@@ -290,7 +290,7 @@ def test_detail_shows_the_appointment_workers_and_plan_button(office, bureau, te
     planned = factories.planned(bureau, [technicien], MONDAY)
     unplanned = factories.intervention(bureau)
     page = office.get(reverse("interventions:detail", args=[planned.number])).content.decode()
-    assert "lundi 14.12.2026, le matin" in page
+    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
     assert "Tom Terrain" in page
     assert _plan_url(planned) in page
     page = office.get(reverse("interventions:detail", args=[unplanned.number])).content.decode()
@@ -327,7 +327,7 @@ def test_to_plan_shows_partial_planning(office, bureau, technicien):
         worker_only, appointment=Appointment(), workers=[technicien], version=1, actor=bureau
     )
     page = office.get(reverse("planning:to_plan")).content.decode()
-    assert "lundi 14.12.2026, le matin" in page
+    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
     assert "Sans intervenant" in page
     assert "Tom Terrain" in page
     assert "Sans date" in page

@@ -5,7 +5,9 @@
   <h1 class="page-title i-gear">Paramètres</h1>
   {# Onglet de la rubrique « Paramètres » du menu (D-144) ; spec 010, FR-013 et FR-014. #}
   <div class="list-bar">{% section_tabs %}</div>
-  <p class="hint">Le planning marque ces jours « Fermé » et ne les compte pas dans les vacances. Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p>
+  <p class="hint">Ces jours sont fermés au planning et ne comptent pas dans les vacances.</p>
+  {# A-F21 (D-394) : la règle d'abord ; les cas particuliers, repliés. #}
+  <details class="hint-more"><summary>Jours fériés communaux, demi-journées, report du dimanche</summary><p class="hint">Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p></details>
   {% if not canton %}<p class="notice">Canton pas encore choisi : aucun jour férié n'est connu, et le planning n'affiche « Disponible » pour personne.</p>{% endif %}
   <section aria-labelledby="jours-feries">
     <div class="card-head">

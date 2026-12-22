@@ -241,7 +241,7 @@ def test_every_new_office_screen(page: Page, screen: str):
     page.get_by_role("link", name="Corriger le matériel", exact=True).click()
     _checked(page, "Corriger le matériel")
     page.get_by_label(_label("Quantité")).fill("1")
-    page.get_by_label(_label("Libellé")).fill(f"Joint {token}")
+    page.get_by_label(_label("Article")).fill(f"Joint {token}")
     page.get_by_role("button", name="Ajouter le matériel").click()
     _message(page, "Matériel ajouté.")
     page.get_by_role("link", name=re.compile(rf"^Corriger 1 pce · Joint {token}")).click()

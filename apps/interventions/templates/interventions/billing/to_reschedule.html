@@ -9,7 +9,7 @@
     {% section_tabs %}
     {% include "core/_list_search.html" with label="Rechercher une intervention à reprogrammer" placeholder="Rechercher une intervention…" %}
   </div>
-  <p class="hint">Les interventions que le terrain a mises «&nbsp;À poursuivre&nbsp;». Reprogrammées avec un jour et au moins un intervenant, elles repassent «&nbsp;Planifiée&nbsp;».</p>
+  <p class="hint">Ces interventions ne sont pas finies : fixez un nouveau rendez-vous. Reprogrammées avec un jour et au moins un intervenant, elles repassent «&nbsp;Planifiée&nbsp;».</p>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     <div class="table-wrap">
@@ -29,7 +29,7 @@
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td><span class="clamp-2">{{ intervention.continue_reason_display }}</span>{% include "interventions/_continue_photo.html" %}</td>
-              <td class="row-when">{{ intervention.appointment.label|default:"Sans date" }}<span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun intervenant{% endfor %}</span></td>
+              <td class="row-when">{{ intervention.appointment.label|capfirst|default:"Sans date" }}<span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun intervenant{% endfor %}</span></td>
               <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer<span class="visually-hidden"> l'intervention {{ intervention.number }}</span></a></td>
             </tr>
           {% endfor %}

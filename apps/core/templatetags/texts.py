@@ -7,6 +7,13 @@ numéro à appeler.
 Un montant s'écrit à la suisse, à l'écran comme dans les champs : « CHF 21'500.00 », apostrophe
 entre les milliers et point avant les centimes (D-391). Django l'échappe en « &#x27; » dans le
 HTML, que le navigateur montre comme une apostrophe : aucun texte n'est marqué sûr ici.
+
+Une date s'écrit sous deux formes : courte « 21.12.2026 », longue « lundi 21.12.2026 » ; un
+moment « 21.12.2026 à 14:32 » ; une période « du 09.12.2026 au 11.12.2026 » (« le 09.12.2026 »
+pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirst ») (D-393).
+
+« de » s'élide devant un nom qui commence par une voyelle : « Heures d'Alix », « Heures de Tom »
+(B-F2, D-394).
 """
 
 import re
@@ -64,3 +71,44 @@ def chf(value) -> str:
         return chf_text(value)
     except InvalidOperation, TypeError, ValueError:
         return ""
+
+
+VOWELS = "aàâäeéèêëiîïoôöuùûüyÿœæ"
+
+
+@register.filter
+def de(name) -> str:
+    """« de Tom Terrain », « d'Alix Arve » : le nom reste du texte, échappé par le gabarit."""
+    text = str(name)
+    return f"d'{text}" if text[:1].lower() in VOWELS else f"de {text}"
+
+
+# Dates (D-393) ------------------------------------------------------------------------------------
+
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+
+def long_date(day) -> str:
+    """« lundi 14.12.2026 » : jour de la semaine en français, quelle que soit la langue active."""
+    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y}"
+
+
+def period_text(start, end) -> str:
+    """« du 09.12.2026 au 11.12.2026 » ; un seul jour : « le 09.12.2026 »."""
+    if start == end:
+        return f"le {start:%d.%m.%Y}"
+    return f"du {start:%d.%m.%Y} au {end:%d.%m.%Y}"
+
+
+@register.filter
+def long_day(day) -> str:
+    """``{{ jour|long_day|capfirst }}`` : « Lundi 14.12.2026 » ; vide sans jour."""
+    return long_date(day) if day else ""
+
+
+@register.filter
+def period(start, end) -> str:
+    """``{{ debut|period:fin|capfirst }}`` : « Du 09.12.2026 au 11.12.2026 » ; vide sans début."""
+    if not start:
+        return ""
+    return period_text(start, end or start)

@@ -1,12 +1,21 @@
 """Façons d'écrire, à un seul endroit du code (lot L1) : téléphones (D-378), montants (D-391)."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
 from django.template import Context, Template
 from django.urls import reverse
 
-from apps.core.templatetags.texts import chf, chf_text, phone_link, tel_href
+from apps.core.templatetags.texts import (
+    chf,
+    chf_text,
+    de,
+    long_date,
+    period_text,
+    phone_link,
+    tel_href,
+)
 from tests import factories
 
 FORMAT_DETECTION = '<meta name="format-detection" content="telephone=no">'
@@ -71,3 +80,35 @@ def test_no_amount_writes_nothing_and_the_apostrophe_is_escaped():
     page = Template('{% load texts %}{{ amount|chf|default:"—" }}')
     assert page.render(Context({"amount": None})) == "—"
     assert page.render(Context({"amount": Decimal("21500")})) == "CHF 21&#x27;500.00"
+
+
+@pytest.mark.parametrize(
+    ("name", "written"),
+    [
+        ("Tom Terrain", "de Tom Terrain"),
+        ("Alix Arve", "d'Alix Arve"),
+        ("Émile Eau", "d'Émile Eau"),
+        ("Yves Yvon", "d'Yves Yvon"),
+        ("Hugo Huppe", "de Hugo Huppe"),
+    ],
+)
+def test_de_is_elided_before_a_vowel(name, written):
+    """B-F2 (D-394) : « Heures d'Alix », jamais « Heures de Alix »."""
+    assert de(name) == written
+
+
+def test_an_elided_name_stays_escaped_in_a_page():
+    page = Template("{% load texts %}Heures {{ name|de }}").render(Context({"name": "Alix <b>"}))
+    assert page == "Heures d&#x27;Alix &lt;b&gt;"
+
+
+def test_a_date_has_one_long_form_and_a_period_says_from_and_to():
+    """A-F11, B-F12 (D-393) : « lundi 21.12.2026 », « du … au … », majuscule en début de ligne."""
+    assert long_date(date(2026, 12, 21)) == "lundi 21.12.2026"
+    assert period_text(date(2026, 12, 9), date(2026, 12, 11)) == "du 09.12.2026 au 11.12.2026"
+    assert period_text(date(2026, 12, 9), date(2026, 12, 9)) == "le 09.12.2026"
+    page = Template(
+        "{% load texts %}{{ a|long_day|capfirst }} · {{ a|period:b|capfirst }} · "
+        "{{ a|period:none }} · [{{ none|long_day }}{{ none|period:b }}]"
+    ).render(Context({"a": date(2026, 12, 21), "b": date(2027, 1, 3), "none": None}))
+    assert page == "Lundi 21.12.2026 · Du 21.12.2026 au 03.01.2027 · le 21.12.2026 · []"

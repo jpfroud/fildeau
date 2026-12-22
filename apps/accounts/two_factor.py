@@ -202,7 +202,7 @@ class State:
     def label(self) -> str:
         """Après « double authentification » : « activée », « à activer avant le … »…"""
         if self.kind == "due":
-            return f"à activer avant le {short_date(self.deadline)}"
+            return f"à activer avant le {local_datetime(self.deadline)}"
         return {
             "active": "activée",
             "overdue": "délai dépassé",
@@ -421,13 +421,8 @@ def _is_trusted(request, user, record_: TwoFactor) -> bool:
 
 
 def local_datetime(value: datetime) -> str:
-    """« 25 décembre 2026 à 14:32 », heure suisse."""
-    return date_format(timezone.localtime(value), "j F Y à H:i")
-
-
-def short_date(value: datetime) -> str:
-    """« 25.12.2026 », heure suisse."""
-    return date_format(timezone.localtime(value), "d.m.Y")
+    """« 25.12.2026 à 14:32 », heure suisse : la même écriture partout (D-393)."""
+    return date_format(timezone.localtime(value), "d.m.Y à H:i")
 
 
 def reminder_text(deadline: datetime):

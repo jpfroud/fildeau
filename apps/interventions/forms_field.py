@@ -99,7 +99,10 @@ class HoursForm(forms.Form):
     outside_hours = forms.BooleanField(
         label="En dehors des heures de travail",
         required=False,
-        help_text="Avec une durée seule, par exemple une urgence de nuit, au jour de son début.",
+        help_text=(
+            "Si vous notez seulement une durée (par exemple une urgence de nuit), choisissez le "
+            "jour où le travail a commencé."
+        ),
     )
 
     def clean_duration(self) -> int | None:
@@ -242,7 +245,7 @@ class MaterialFields(forms.Form):
         widget=forms.TextInput(attrs={"list": "unites", "autocomplete": "off"}),
     )
     label = forms.CharField(
-        label="Libellé",
+        label="Article",
         max_length=200,
         widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
     )
@@ -362,7 +365,7 @@ class VisitForm(FieldForm):
     """
 
     outcome = forms.ChoiceField(
-        label="Issue",
+        label="Résultat",
         choices=VisitOutcome.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
@@ -390,7 +393,7 @@ class VisitForm(FieldForm):
         ),
     )
     photo = forms.FileField(
-        label="Photo (facultative)",
+        label="Photo (facultatif)",
         required=False,
         widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
         help_text="Par exemple la pièce à commander, ou l'accès fermé.",
@@ -408,7 +411,7 @@ class VisitForm(FieldForm):
         widget=forms.TextInput(attrs={"maxlength": MAX_SIGNER_NAME, "autocomplete": "off"}),
     )
     remark = forms.CharField(
-        label="Remarque (facultative)",
+        label="Remarque (facultatif)",
         required=False,
         strip=False,
         widget=forms.Textarea(attrs={"rows": 2, "maxlength": MAX_REMARK}),

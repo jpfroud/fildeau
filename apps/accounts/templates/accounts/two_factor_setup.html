@@ -14,7 +14,7 @@
     {% elif state.kind == "overdue" %}
       <div class="notice" role="alert"><p>Le délai est dépassé : activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "due" %}
-      <div class="notice"><p>À activer avant le {{ state.deadline|date:"j F Y à H:i" }} : après cette date, la connexion sera refusée sans elle.</p></div>
+      <div class="notice"><p>À activer avant le {{ state.deadline|date:"d.m.Y à H:i" }} : après cette date, la connexion sera refusée sans elle.</p></div>
     {% elif state.kind == "optional" %}
       <p>Facultative pour votre rôle, elle protège votre compte même si votre mot de passe est découvert.</p>
     {% endif %}

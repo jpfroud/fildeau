@@ -10,7 +10,7 @@
     {% include "core/_list_search.html" with label="Rechercher une intervention à facturer" placeholder="Rechercher une intervention…" %}
   </div>
   {% if sites.invoice_box %}{% include sites.invoice_box.template with box=sites.invoice_box %}{% endif %}
-  <p class="hint">Les interventions terminées, ni facturées ni non facturables. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
+  <p class="hint">Les interventions terminées qui attendent leur facture. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
   {% if rows %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     <div class="table-wrap">

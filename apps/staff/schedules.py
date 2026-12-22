@@ -21,13 +21,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.working_hours import SHORT_DAYS
 from apps.interventions.schedules import ALL, HalfDays
 
 from .models import HALF_DAY_FIELDS as FIELDS
 from .models import WEEKDAYS, WorkSchedule
 
 # Les quatorze demi-journées (FIELDS) sont dans l'ordre du formulaire : lundi matin … dimanche.
-SHORT_DAYS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
 EVERY_HALF_DAY = dict.fromkeys(FIELDS, True)
 
 

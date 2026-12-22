@@ -26,7 +26,7 @@
 
   <dl class="details">
     <dt>Rendez-vous</dt>
-    <dd>{{ intervention.appointment.label|default:"Pas encore planifiée" }}</dd>
+    <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore planifiée" }}</dd>
     <dt>Intervenants</dt>
     <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
     {% if intervention.invoice_ref %}
@@ -71,7 +71,7 @@
           <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
             {% csrf_token %}
             <input type="hidden" name="timer" value="{{ timer.reference }}">
-            <p>Arrêter le chronomètre de {{ timer.worker.display_name }} sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
+            <p>Arrêter le chronomètre {{ timer.worker.display_name|de }} sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
             <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>
@@ -147,7 +147,7 @@
               {% if visit.continue_reason_kind %}<p>Motif de « À poursuivre » : {{ visit.continue_reason_display }}</p>{% endif %}
               {% if visit.is_signed %}
                 <figure class="visit-signature">
-                  <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature de {{ visit.signer_name }}" width="500" height="200">
+                  <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature {{ visit.signer_name|de }}" width="500" height="200">
                   <figcaption>Signé par {{ visit.signer_name }}</figcaption>
                 </figure>
               {% else %}
@@ -164,7 +164,7 @@
                     <dd>{% for line in summary.material %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
                     <dt>Photos</dt>
                     <dd>{{ summary.photos }}</dd>
-                    <dt>Travaux effectués</dt>
+                    <dt>Compte rendu</dt>
                     <dd>{{ summary.report|default:"Vide"|linebreaksbr }}</dd>
                   </dl>
                 </details>

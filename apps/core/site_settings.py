@@ -37,7 +37,7 @@ class SiteSettingsForm(forms.Form):
     logo = forms.FileField(
         label="Logo",
         required=False,
-        help_text="Image PNG, JPEG ou WebP ; 2 Mo et 16 millions de points au plus.",
+        help_text="Image PNG, JPEG ou WebP, 2 Mo au plus.",
         widget=forms.FileInput(attrs={"accept": ",".join(sorted(IMAGES.values()))}),
     )
     remove_logo = forms.BooleanField(label="Retirer le logo actuel", required=False)

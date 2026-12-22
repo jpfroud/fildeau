@@ -122,7 +122,7 @@ class ArticleForm(forms.Form):
         label="Seuil d'alerte",
         required=False,
         max_length=12,
-        help_text="Facultatif : « À racheter » quand le stock arrive à ce nombre.",
+        help_text="Facultatif. Quand le stock descend à ce nombre, l'article passe « À racheter ».",
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
     location = forms.CharField(

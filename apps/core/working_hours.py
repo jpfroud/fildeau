@@ -24,10 +24,10 @@ CHIPS = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
 SHORT_DAYS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
 PARTS = ("morning_start", "morning_end", "afternoon_start", "afternoon_end")
 LABELS = {
-    "morning_start": "Matin, de",
-    "morning_end": "Matin, à",
-    "afternoon_start": "Après-midi, de",
-    "afternoon_end": "Après-midi, à",
+    "morning_start": "Début du matin",
+    "morning_end": "Fin du matin",
+    "afternoon_start": "Début de l'après-midi",
+    "afternoon_end": "Fin de l'après-midi",
 }
 CLOSED = (None, None, None, None)
 NO_DAY = "Cochez au moins un jour ouvert."

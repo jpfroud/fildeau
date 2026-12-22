@@ -6,13 +6,13 @@ le nouveau résumé. Données fictives seulement.
 """
 
 import html
-from datetime import date
+from datetime import date, time
 
 import pytest
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
-from apps.core.models import AuditEntry
+from apps.core.models import AuditEntry, WorkingDay
 from apps.staff import schedules
 from apps.staff.models import HALF_DAY_FIELDS, WorkSchedule
 
@@ -55,7 +55,7 @@ def test_the_direction_sets_the_work_days_from_a_date(login_client, direction, t
     page = _page(client.get(url))
     assert "Jours de travail enregistrés à partir du 04.01.2027." in page
     assert "À partir du 04.01.2027" in page
-    assert "Lun., mar., mer., jeu." in page
+    assert "Lun, mar, mer, jeu" in page
     entry = AuditEntry.objects.get(action="work_schedule.set")
     assert (entry.object_type, entry.object_id, entry.field) == (
         "work_schedule",
@@ -63,7 +63,7 @@ def test_the_direction_sets_the_work_days_from_a_date(login_client, direction, t
         "half_days",
     )
     assert entry.old_value == "toutes les demi-journées"
-    assert entry.new_value == "lun., mar., mer., jeu., à partir du 04.01.2027"
+    assert entry.new_value == "lun, mar, mer, jeu, à partir du 04.01.2027"
 
 
 def test_the_same_date_is_updated_and_the_history_kept(login_client, direction, technicien):
@@ -80,8 +80,8 @@ def test_the_same_date_is_updated_and_the_history_kept(login_client, direction, 
     assert first.friday_morning and not first.friday_afternoon
     assert (first.updated_by, first.updated_at is not None) == (direction, True)
     last = AuditEntry.objects.filter(action="work_schedule.set").order_by("-pk").first()
-    assert last.old_value == "lun., mar., mer., jeu., à partir du 04.01.2027"
-    assert last.new_value == "lun., mar., mer., jeu., ven. matin, à partir du 04.01.2027"
+    assert last.old_value == "lun, mar, mer, jeu, à partir du 04.01.2027"
+    assert last.new_value == "lun, mar, mer, jeu, ven matin, à partir du 04.01.2027"
     page = _page(client.get(reverse("staff:schedule", args=[technicien.pk])))
     assert page.index("À partir du 04.01.2027") < page.index("À partir du 07.12.2026")
     assert "modifié par Dana Direction" in page
@@ -136,4 +136,26 @@ def test_summary_texts():
     assert schedules.summary(every) == "toutes les demi-journées"
     assert schedules.summary(dict.fromkeys(HALF_DAY_FIELDS, False)) == "aucune demi-journée"
     afternoon = {**dict.fromkeys(HALF_DAY_FIELDS, False), "saturday_afternoon": True}
-    assert schedules.summary(afternoon, START) == "sam. après-midi, à partir du 04.01.2027"
+    assert schedules.summary(afternoon, START) == "sam après-midi, à partir du 04.01.2027"
+
+
+def test_closed_half_days_read_closed_and_keep_their_value(login_client, direction, technicien):
+    """B-G11 (D-394) : le samedi et le dimanche de l'entreprise fermée se lisent « Fermé » ; une
+    case déjà cochée ce jour-là garde sa valeur (champ caché), sans effet tant que c'est fermé."""
+    for weekday in range(7):
+        opened = weekday < 5
+        WorkingDay.objects.create(
+            weekday=weekday,
+            morning_start=time(7, 30) if opened else None,
+            morning_end=time(12) if opened else None,
+            afternoon_start=time(13) if opened else None,
+            afternoon_end=time(17) if opened else None,
+        )
+    client = login_client(direction)
+    _post(client, technicien, **_monday_to_thursday(), saturday_morning="on")
+    page = _page(client.get(reverse("staff:schedule", args=[technicien.pk])))
+    assert page.count('class="ts-half-closed"') == 4
+    assert '<input type="hidden" name="saturday_morning" value="on">' in page
+    assert 'type="checkbox" name="saturday_morning"' not in page
+    assert 'type="checkbox" name="friday_afternoon"' in page
+    assert "ne compte que si" not in page

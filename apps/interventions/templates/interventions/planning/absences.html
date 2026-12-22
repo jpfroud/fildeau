@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Absences{% endblock %}
 {% block content %}
   <h1>Planning</h1>
@@ -29,7 +30,7 @@
     </form>
   </section>
   <section aria-labelledby="liste">
-    <h2 id="liste">Absences en cours et à venir</h2>
+    <h2 id="liste">Absences récentes et à venir</h2>
     {% if absences %}
       <ul class="appointments">
         {% for absence in absences %}
@@ -39,11 +40,11 @@
               <p class="hint">Se retire avec le congé, dans « Congés / Vacances ».</p>
             {% else %}
             <details class="remove">
-              <summary class="button secondary">Retirer<span class="visually-hidden"> l'absence de {{ absence.worker.display_name }}, {{ absence.span.label }}</span></summary>
+              <summary class="button secondary">Retirer<span class="visually-hidden"> l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></summary>
               <form method="post" action="{% url 'planning:absence_remove' absence.pk %}">
                 {% csrf_token %}
-                <p>Retirer l'absence de {{ absence.worker.display_name }}, {{ absence.span.label }} ? Elle quitte le planning ; il faudrait la ressaisir.</p>
-                <div class="actions"><button type="submit" class="danger">Retirer l'absence<span class="visually-hidden"> de {{ absence.worker.display_name }}, {{ absence.span.label }}</span></button>{% include "core/_cancel.html" %}</div>
+                <p>Retirer l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }} ? Elle quitte le planning ; il faudrait la ressaisir.</p>
+                <div class="actions"><button type="submit" class="danger">Retirer l'absence<span class="visually-hidden"> {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></button>{% include "core/_cancel.html" %}</div>
               </form>
             </details>
             {% endif %}

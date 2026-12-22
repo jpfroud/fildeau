@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Compte et accès de {{ account.display_name }}{% endblock %}
+{% load texts %}
+{% block title %}Compte et accès {{ account.display_name|de }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'staff:detail' account.pk %}"><span class="visually-hidden">Retour à la fiche de {{ account.display_name }}</span></a>
+    <a class="back" href="{% url 'staff:detail' account.pk %}"><span class="visually-hidden">Retour à la fiche {{ account.display_name|de }}</span></a>
     <h1>Compte et accès</h1>
   </div>
   <p><strong>{{ account.display_name }}</strong></p>

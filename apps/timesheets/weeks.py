@@ -23,6 +23,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.templatetags.texts import de
 from apps.interventions import fieldwork
 from apps.interventions.appointments import WEEKDAYS
 from apps.interventions.planning import name_order
@@ -115,7 +116,7 @@ def _sheet_refusals(monday: date, sheet: days.Sheet) -> list[Refusal]:
 def _account_refusal(person) -> Refusal:
     return Refusal(
         ACCOUNT,
-        f"Le compte de {person.display_name} est désactivé ou n'intervient plus sur le terrain : "
+        f"Le compte {de(person.display_name)} est désactivé ou n'intervient plus sur le terrain : "
         "réactivez-le d'abord.",
     )
 
@@ -170,7 +171,7 @@ def validate(person_ids, monday: date, *, actor, now: datetime | None = None) ->
     outcomes = []
     for person in people:
         if sheet.validation(person.pk, monday) is not None:
-            already = f"La semaine de {person.display_name} est déjà validée."
+            already = f"La semaine {de(person.display_name)} est déjà validée."
             outcomes.append(Outcome(person, False, Refusal(ALREADY, already)))
             continue
         if person.pk in refusals:
@@ -213,7 +214,7 @@ def reopen(person_id: int, monday: date, *, actor, now: datetime | None = None) 
         worker=person, monday=monday, reopened_at__isnull=True
     ).first()
     if validation is None:
-        return Refusal(NOT_VALIDATED, f"La semaine de {person.display_name} n'est pas validée.")
+        return Refusal(NOT_VALIDATED, f"La semaine {de(person.display_name)} n'est pas validée.")
     validation.reopened_at = now
     validation.reopened_by = actor
     validation.save(update_fields=["reopened_at", "reopened_by"])

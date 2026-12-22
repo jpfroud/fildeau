@@ -112,7 +112,7 @@ def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:
     page.get_by_role("link", name="Ajouter un acompte").click()
     expect(page.get_by_role("heading", name="Ajouter un acompte")).to_be_visible()
     page.get_by_label(_label("Montant (CHF)")).fill(amount)
-    page.get_by_label(_label("Référence bexio (facultative)")).fill(reference)
+    page.get_by_label(_label("Référence bexio (facultatif)")).fill(reference)
     page.get_by_role("button", name="Enregistrer l'acompte").click()
     expect(page.get_by_text(re.compile(r"^Acompte de CHF .+ enregistré\.$"))).to_be_visible()
 

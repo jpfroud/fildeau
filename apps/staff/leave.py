@@ -20,6 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.templatetags.texts import period_text
 from apps.interventions import absences
 from apps.interventions.models import AbsenceReason
 
@@ -58,10 +59,8 @@ def describe(leave: LeaveRequest) -> str:
 
 
 def when(leave: LeaveRequest) -> str:
-    """« du 21.12.2026 au 03.01.2027 » ou « le 21.12.2026 »."""
-    if leave.start_date == leave.end_date:
-        return f"le {leave.start_date:%d.%m.%Y}"
-    return f"du {leave.start_date:%d.%m.%Y} au {leave.end_date:%d.%m.%Y}"
+    """« du 21.12.2026 au 03.01.2027 » ou « le 21.12.2026 » (D-393)."""
+    return period_text(leave.start_date, leave.end_date)
 
 
 def is_field(user) -> bool:

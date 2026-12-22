@@ -116,7 +116,7 @@ def test_the_state_of_the_day_follows_the_rules_in_order(
     assert {user.username: states[user.pk].label for user in people} == {
         "direction.test": "Férié",
         "bureau.test": "En congé",
-        "technicien.test": "En intervention",
+        "technicien.test": "Rendez-vous aujourd'hui",
         "technicien.b.test": "Férié",
         "absent.test": "Absent",
         "ancien.test": "Désactivé",

@@ -134,6 +134,8 @@ def inbox(request):
         "search": search,
         "query": urlencode(query),
         "banner": _banner(timezone.now()),
+        # A-G22 (D-394) : la boîte des bons n'est citée que si sa relève est activée.
+        "box_on": MailboxState.objects.filter(id=1, enabled=True).exists(),
     }
     return render(request, "intake/inbox.html", context)
 

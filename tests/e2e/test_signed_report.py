@@ -192,7 +192,7 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label("Client absent", exact=True).check()
     expect(phone.locator(".signature-pad")).to_be_hidden()
     expect(phone.locator(".tabbar")).to_be_visible()  # menu masqué pour la seule signature
-    phone.get_by_label(_label("Remarque (facultative)")).fill("Avis laissé dans la boîte")
+    phone.get_by_label(_label("Remarque (facultatif)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
     expect(_line(phone, "Intervention terminée · Client absent, le ")).to_be_visible()

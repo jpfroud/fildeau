@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ person.name }}{% endblock %}
 {% block content %}
   <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
@@ -27,7 +28,7 @@
     <summary class="button secondary">Effacer les coordonnées</summary>
     <form method="post" action="{% url 'directory:person_erase' person.pk %}">
       {% csrf_token %}
-      <p>Effacer pour de bon le téléphone, l'e-mail et les notes de {{ person.name }} ? Ils ne pourront pas être retrouvés.</p>
+      <p>Effacer pour de bon le téléphone, l'e-mail et les notes {{ person.name|de }} ? Ils ne pourront pas être retrouvés.</p>
       <div class="actions"><button type="submit" class="danger">Effacer définitivement</button>{% include "core/_cancel.html" %}</div>
     </form>
   </details>

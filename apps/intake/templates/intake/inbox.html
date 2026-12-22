@@ -69,7 +69,7 @@
   {% elif search %}
     <p>Aucun bon ne correspond à « {{ search }} ».</p>
   {% elif state == "a-traiter" %}
-    <p>Aucun bon à traiter. Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.</p>
+    <p>Aucun bon à traiter. {% if box_on %}Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.{% else %}Vous pouvez déposer un PDF ou la photo d'un bon.{% endif %}</p>
   {% else %}
     <p>Aucun bon pour le moment.</p>
   {% endif %}

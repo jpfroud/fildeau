@@ -21,6 +21,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.templatetags.texts import de
 
 from . import closures, planning, sites
 from .access import check_office
@@ -161,7 +162,7 @@ def add_absence(*, worker, start_date, end_date, period, reason, actor) -> Added
     for other in in_force(start_date, end_date).filter(worker=worker):
         if overlapping_days(span, other.span()):
             raise ValidationError(
-                f"Une absence de {worker.display_name} couvre déjà ces jours : retirez-la d'abord."
+                f"Une absence {de(worker.display_name)} couvre déjà ces jours : retirez-la d'abord."
             )
     absence.save()
     record(
@@ -288,7 +289,7 @@ def planning_alerts(intervention) -> list[str]:
         if days:
             # Tournure neutre : « absence de X », juste pour une intervenante comme un intervenant.
             alerts.append(
-                f"Attention : absence de {absence.worker.display_name} "
+                f"Attention : absence {de(absence.worker.display_name)} "
                 f"({absence.get_reason_display().lower()}) {_days(days)} "
                 f"({SHORT[absence.period]})."
             )

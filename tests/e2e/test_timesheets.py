@@ -350,17 +350,17 @@ def _ensure_company_hours(page: Page) -> None:
         page.get_by_role("checkbox", name=day, exact=True).check()
     usual = page.get_by_role("group", name="Horaires habituels")
     for label, value in (
-        ("Matin, de", "07:30"),
-        ("Matin, à", "12:00"),
-        ("Après-midi, de", "13:00"),
-        ("Après-midi, à", "17:00"),
+        ("Début du matin", "07:30"),
+        ("Fin du matin", "12:00"),
+        ("Début de l'après-midi", "13:00"),
+        ("Fin de l'après-midi", "17:00"),
     ):
         usual.get_by_label(_label(label)).fill(value)
     saturday = page.locator("details").filter(has=page.locator("summary", has_text="Samedi"))
     if not saturday.evaluate("details => details.open"):
         saturday.locator("summary").click()
-    saturday.get_by_label(_label("Matin, de")).fill("08:00")
-    saturday.get_by_label(_label("Matin, à")).fill("12:00")
+    saturday.get_by_label(_label("Début du matin")).fill("08:00")
+    saturday.get_by_label(_label("Fin du matin")).fill("12:00")
     page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
     page.get_by_role("button", name="Enregistrer").click()
     expect(page.get_by_text(re.compile("^Horaires enregistrés\\.$"))).to_be_visible()

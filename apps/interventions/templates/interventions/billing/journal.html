@@ -12,7 +12,7 @@
         </thead>
         <tbody>
           {% for row in rows %}
-            <tr><td>{{ row.at|date:"d.m.Y H:i" }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{{ row.old|linebreaksbr }}</td><td>{{ row.new|linebreaksbr }}</td></tr>
+            <tr><td>{{ row.at|date:"d.m.Y à H:i" }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{{ row.old|linebreaksbr }}</td><td>{{ row.new|linebreaksbr }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

@@ -5709,3 +5709,9 @@ details.remove > form .actions { margin: 0; }
 .chat-retract .actions { margin: 0; }
 .thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }
 .thumb-remove .button.secondary { width: 100%; min-height: 44px; margin-top: 0.35rem; padding: 0 0.4rem; font-size: 0.85rem; }
+
+/* B-G11 (D-394) : une demi-journée où l'entreprise est fermée se lit « Fermé ». */
+.ts-half-closed { color: var(--muted); font-size: 0.85rem; text-align: center; }
+/* A-F21 (D-394) : les cas particuliers d'une règle, repliés sous elle. */
+details.hint-more { margin: 0 0 0.75rem; }
+details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }

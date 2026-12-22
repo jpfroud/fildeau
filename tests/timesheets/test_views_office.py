@@ -7,6 +7,7 @@ from datetime import time, timedelta
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from apps.core.models import WorkingDay
 from apps.interventions.absences import add_absence
@@ -294,11 +295,11 @@ def test_a_wrong_posted_week_validates_nothing(clock, login_client, direction, w
 def test_the_month_card_moves_by_month(clock, login_client, bureau, worker):
     client = login_client(bureau)
     page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21", "mois": "2026-11"}))
-    assert "Heures – Novembre 2026" in page
+    assert "Heures – novembre 2026" in page
     assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-10"' in page
     assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-12"' in page
     page = _page(client.get(_person_url(worker), {"mois": "abc"}))
-    assert "Heures – Décembre 2026" in page
+    assert "Heures – décembre 2026" in page
 
 
 def test_roles_and_anonymous(clock, client, login_client, bureau, technicien, worker):
@@ -335,3 +336,18 @@ def test_the_week_reads_a_fixed_number_of_queries(
     fictitious_week(worker, direction)
     assert count() == few
     assert weeks.tracked_people()
+
+
+def test_a_missing_entry_date_is_said_on_the_person_page(
+    clock, login_client, direction, bureau, technicien, company_hours, canton
+):
+    """B-G10 (D-394) : sans date d'entrée, « Avant l'entrée » se lit avec un avis qui dit d'où
+    partent les heures et qui mène la Direction à la fiche."""
+    page = _page(login_client(direction).get(_person_url(technicien)))
+    assert "Date d'entrée à compléter" in page
+    assert reverse("staff:edit", args=[technicien.pk]) in page
+    page = _page(login_client(bureau).get(_person_url(technicien)))
+    assert "La Direction la complète sur la fiche." in page
+    entered(technicien)
+    page = _page(login_client(direction).get(_person_url(technicien)))
+    assert "Date d'entrée à compléter" not in page

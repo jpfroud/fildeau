@@ -21,7 +21,7 @@
           <a class="person{% if not row.user.is_active %} person--off{% endif %}" href="{% url 'staff:detail' row.user.pk %}">
             {% include "staff/_avatar.html" with person=row.user url=row.photo_url %}
             <span class="person-name"><span class="person-title">{{ row.user.display_name }}</span><span class="person-role">{{ row.subtitle }}</span></span>
-            <span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>
+            {% include "staff/_presence.html" with state=row.state %}
           </a>
         </li>
       {% endfor %}

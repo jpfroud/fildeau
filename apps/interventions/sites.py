@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from .appointments import StepMoment
 from .extensions import Box
 
 # États d'un segment de la carte « Étape n sur N » (data-model.md, Step).
@@ -53,6 +54,8 @@ class SiteSpan:
     total: int
     segments: tuple[str, ...] = ()
     late: bool = False
+    # Moment de l'étape (spec 024) : « Toute la journée » sans fournisseur ni précision.
+    moment: StepMoment = field(default_factory=StepMoment)
     # L'intervenant (compte) de la ligne, lu avec l'étape : repères du mois et du jour.
     worker: object = field(default=None, compare=False, repr=False)
 

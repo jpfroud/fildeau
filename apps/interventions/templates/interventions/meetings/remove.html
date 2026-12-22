@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Retirer le rendez-vous{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'planning:meeting' meeting.pk %}"><span class="visually-hidden">Retour au rendez-vous</span></a>
+    <h1 class="i-meeting">Retirer le rendez-vous ?</h1>
+  </div>
+  {# FR-014 : le retrait demande une confirmation ; le rendez-vous quitte toutes les vues et reste au journal ; ses personnes sont prévenues s'il est à venir. #}
+  <p class="meeting-text"><strong>{{ meeting.get_kind_display }} – {{ meeting.title }}</strong><br>{% if meeting.is_offer %}À rendre {{ meeting.start_date|long_day }}{% else %}{{ span.label|capfirst }}{% endif %}</p>
+  <p>Il quittera le planning, l'accueil et le tableau de bord. Le journal garde sa trace (qui et quand){% if not meeting.is_offer %} ; ses personnes sont prévenues s'il est à venir{% endif %}.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="actions">
+      <button type="submit" class="danger">Retirer le rendez-vous</button>
+      <a class="button secondary" href="{% url 'planning:meeting' meeting.pk %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

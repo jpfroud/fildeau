@@ -6,6 +6,7 @@ coordonnées le sont sans leurs valeurs (D-027).
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -30,6 +31,59 @@ from .models import Building, Location, Person, Requester
 office = access_policy("office")
 
 SEARCH_RESULTS = 20
+# Sans recherche (V15, R-9, D-533) : les dix premiers de chaque sorte, par ordre alphabétique ;
+# « Voir tout » les écrit tous, par pages de cinquante (décision 9 du plan du bureau).
+BROWSE_SHOWN = 10
+BROWSE_PAGE = 50
+BROWSE = {
+    "clients": "requesters",
+    "immeubles": "buildings",
+    "personnes": "persons",
+    "entreprises": "companies",
+}
+
+
+def _browsed() -> dict:
+    """Chaque sorte du répertoire dans l'ordre alphabétique de sa recherche."""
+    return {
+        "requesters": Requester.objects.order_by("name_key", "pk"),
+        "buildings": Building.objects.select_related("managing_agency").order_by(
+            "normalized_key", "pk"
+        ),
+        "persons": Person.objects.order_by("name_key", "pk"),
+        "companies": Company.objects.order_by("name_key", "pk"),
+    }
+
+
+def _browse(request) -> dict:
+    """Le répertoire sans recherche : les premiers de chaque sorte et leur nombre, ou toute une
+    sorte (``tout``), page par page ; vide, rien de plus (la page dit comment il se remplit)."""
+    found = _browsed()
+    kind = BROWSE.get(request.GET.get("tout", ""))
+    page = None
+    if kind is not None:
+        page = Paginator(found[kind], BROWSE_PAGE).get_page(_page_number(request.GET.get("page")))
+    # Une sorte vide (« ?tout=clients » sans client) montre tout le répertoire : jamais
+    # « Le répertoire est vide » quand d'autres sortes ont des fiches.
+    if page is not None and page.paginator.count:
+        rows = list(page.object_list)
+        context = {kind: rows, f"{kind}_total": page.paginator.count, "browse_page": page}
+        context["browse"] = request.GET["tout"]
+    else:
+        context = {}
+        for name, rows in found.items():
+            context[name], context[f"{name}_total"] = search.first(rows, BROWSE_SHOWN)
+    if "persons" in context:
+        context["places"] = search.current_places(context["persons"])
+    context["found"] = any(context.get(f"{name}_total") for name in found)
+    context["browsing"] = True
+    return context
+
+
+def _page_number(value) -> int | None:
+    """Numéro de page tapé dans l'adresse : des chiffres ASCII seulement, sinon la première."""
+    text = value or ""
+    return int(text) if text.isascii() and text.isdigit() and len(text) <= 6 else None
 
 
 def _edit(request, obj, form_class, *, object_type: str):
@@ -85,7 +139,15 @@ def index(request):
             ),
             "found": bool(requesters_total or buildings_total or people_total or companies_total),
         }
-    return render(request, "directory/index.html", {"query": query, "results": results})
+    if not query:
+        results = _browse(request)
+    # L'import des fichiers Excel est à la Direction seule (spec 021).
+    can_import = request.user.allows("direction")
+    return render(
+        request,
+        "directory/index.html",
+        {"query": query, "results": results, "can_import": can_import},
+    )
 
 
 @office
@@ -203,15 +265,27 @@ def occupant(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def person(request, pk):
+    """Fiche d'une personne en cartes, comme celle d'une régie (C-G7) : coordonnées, remarques,
+    « Modifier » sur sa page, puis ses logements."""
+    if request.method == "POST":
+        # Une page ouverte avant le déploiement envoie encore son formulaire à la fiche (D-071).
+        return person_update(request, pk)
+    person = get_object_or_404(Person, pk=pk)
+    occupancies = person.occupancies.select_related("location__building").order_by(
+        "-start_date", "-pk"
+    )
+    return render(request, "directory/person.html", {"person": person, "occupancies": occupancies})
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def person_update(request, pk):
+    """Correction d'une personne sur sa page (C-G7) : journalisée sans les valeurs."""
     person = get_object_or_404(Person, pk=pk)
     form, saved = _edit(request, person, PersonForm, object_type="person")
     if saved:
         return redirect("directory:person", pk=person.pk)
-    occupancies = person.occupancies.select_related("location__building").order_by(
-        "-start_date", "-pk"
-    )
-    context = {"person": person, "form": form, "occupancies": occupancies}
-    return render(request, "directory/person.html", context)
+    return render(request, "directory/person_form.html", {"person": person, "form": form})
 
 
 @office

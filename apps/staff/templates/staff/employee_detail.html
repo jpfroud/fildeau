@@ -24,14 +24,14 @@
       <p class="emp-phone i-phone">{% if employee.work_phone %}<a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a>{% elif direction %}<a class="emp-missing" href="{% url 'staff:edit' person.pk %}#id_work_phone">Téléphone à compléter</a>{% else %}<span class="emp-missing">Téléphone à compléter</span>{% endif %}</p>
       {% if employee.work_email %}<p class="emp-email i-mail">{{ employee.work_email|mail_link }}</p>{% endif %}
     </div>
-    <p class="emp-state"><span class="status status--{{ state.tone }}">{{ state.label }}</span></p>
+    <p class="emp-state">{% include "staff/_presence.html" with state=state %}</p>
     <dl class="emp-facts">
       <div><dt>Taux d'activité</dt><dd class="i-calendar">{{ employee.activity_rate }} %</dd></div>
       <div><dt>Entrée en fonction</dt><dd class="i-calendar">{% if employee.start_date %}{{ employee.start_date|date:"d.m.Y" }}{% elif direction %}<a class="emp-missing" href="{% url 'staff:edit' person.pk %}#id_start_date">À compléter</a>{% else %}<span class="emp-missing">À compléter</span>{% endif %}</dd></div>
     </dl>
   </section>
   <nav class="staff-tiles" aria-label="Pages {{ person.display_name|de }}">
-    <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
+    <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}?personne={{ person.pk }}">Planning</a>
     <a class="staff-tile i-clock" href="{% if hours_card %}{{ hours_card.url }}{% else %}{% url 'timesheets:week' %}{% endif %}">Heures</a>
     <a class="staff-tile i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
     <a class="staff-tile i-aid" href="{% url 'staff:employee_absences' person.pk %}">Absences</a>

@@ -300,8 +300,8 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 **Tableau de bord (US6)**
 
 - **FR-050**: Le tableau de bord DOIT montrer quatre compteurs : « Interventions du jour », « Chantiers en cours » (nombre, lien vers la liste filtrée), « À planifier » (à la place de « Documents récents » jusqu'au lot F8) et « À facturer » ; le nombre « À reprogrammer » DOIT figurer en rouge sur l'entrée « Interventions » du menu et sur son onglet, lu par les lecteurs d'écran (« n à reprogrammer »), et disparaître à zéro.
-- **FR-051**: Le bloc « Échéances chantiers » DOIT lister les étapes à finir des chantiers ni annulés ni facturés : en retard d'abord (rouges), puis par date de fin, avec le chantier, l'étape et la date, trois au plus (comme la maquette s1-13 : D-207, qui remplace « cinq »), et « Voir tout » vers la liste des chantiers.
-- **FR-052**: Le bloc « Chantiers en cours (n) » DOIT montrer trois chantiers à l'état « En cours » au plus (n les compte tous, retards compris), ceux dont la fin prévue est la plus proche : photo (ou l'illustration), nom, barre d'avancement et pourcentage, et « Voir tout » vers la liste filtrée « En cours ».
+- **FR-051**: Le bloc « Échéances chantiers » DOIT lister les étapes à finir des chantiers ni annulés ni facturés : en retard d'abord (rouges), puis par date de fin, avec le chantier, l'étape et la date, trois au plus (comme la maquette s1-13 : D-207, qui remplace « cinq ») ; deux lignes de plus quand l'écran a la hauteur (décision 30 de la recette finale, look-c n° 11 ; spécification 007, FR-049), et « Voir tout » vers la liste des chantiers.
+- **FR-052**: Le bloc « Chantiers en cours (n) » DOIT montrer trois chantiers à l'état « En cours » au plus (n les compte tous, retards compris), ceux dont la fin prévue est la plus proche : photo (ou l'illustration), nom, barre d'avancement et pourcentage ; deux lignes de plus quand l'écran a la hauteur (décision 30 de la recette finale, look-c n° 11 ; spécification 007, FR-049), et « Voir tout » vers la liste filtrée « En cours ».
 - **FR-053**: L'accueil du bureau au téléphone DOIT reprendre les mêmes quatre compteurs que le tableau de bord ; le nombre « À reprogrammer » y figure sur l'entrée « Interventions » du menu.
 
 **Fin et facturation (US7)**
@@ -345,6 +345,8 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - **FR-073**: Le menu, l'onglet « Chantiers » du téléphone et les tuiles « Chantiers » de l'« Accès rapide » (bureau et technicien) DOIVENT mener à la rubrique ; la rubrique remplace la page « Bientôt » à la même adresse (D-144).
 - **FR-074**: Des données fictives DOIVENT permettre les essais locaux (chantiers, étapes, équipes) ; jamais sur le dev partagé.
 - **FR-075**: Les changements de la base DOIVENT rester compatibles avec la version en service (mise en ligne sans interruption, D-071), et un retour arrière NE DOIT casser aucune page : une donnée écrite par la nouvelle version (par exemple une notification d'un type nouveau) reste lisible par la précédente (D-270).
+- **FR-076**: Au terrain, la rangée des ajouts (photos, document, observation, travaux supplémentaires) DOIT suivre directement les étapes, sur une seule colonne ; l'historique du bureau DOIT montrer dix lignes puis « Voir tout », sans les changements de photo ; « Annuler » ou « Réactiver le chantier » DOIT être tout en bas de la fiche, à l'écart ; les photos d'une étape sont à côté de son titre seulement *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-537, D-539).
+- **FR-077**: Quand un sous-traitant annonce une fin qui dépasse la fin prévue de son étape, la frise DOIT écrire l'écart (« 3 jours après la fin prévue ») pour tous ceux qui voient la fiche *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-534).
 
 ### Key Entities *(include if feature involves data)*
 

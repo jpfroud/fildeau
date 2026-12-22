@@ -56,9 +56,6 @@ class Kind(models.TextChoices):
     # personne ; jamais urgentes.
     HOURS_REQUEST = "hours_request", "Demande de correction des heures"
     HOURS_ANSWER = "hours_answer", "Réponse sur les heures"
-    # Heures changées ou semaine rouverte par le bureau (lot L6, D-543) : une ligne par personne et
-    # par jour de changement.
-    HOURS_CHANGED = "hours_changed", "Heures changées par le bureau"
     # Dépôt (spec 017, D-293) : prises regroupées en une ligne non lue par personne, alertes de
     # seuil par article, pour la Direction.
     STOCK_TAKEN = "stock_taken", "Prise au dépôt"
@@ -67,6 +64,22 @@ class Kind(models.TextChoices):
     # Direction.
     VEHICLE_SOON = "vehicle_soon", "Échéance proche"
     VEHICLE_OVERDUE = "vehicle_overdue", "Échéance dépassée"
+    # Équipes des étapes de chantier (spec 024, D-494, D-495) : un message par personne et par
+    # enregistrement, aussi pour un sous-traitant de l'équipe.
+    CREW_ADDED = "crew_added", "Ajout à une étape"
+    CREW_REMOVED = "crew_removed", "Retrait d'une étape"
+    CREW_MOVED = "crew_moved", "Étape déplacée"
+    SITE_CANCELLED = "site_cancelled", "Chantier annulé"
+    SITE_RESTORED = "site_restored", "Chantier réactivé"
+    # Heures changées ou semaine rouverte par le bureau (lot L6, D-543) : une ligne par personne et
+    # par jour de changement. Après les types de 024 : l'ordre des choix est celui des migrations
+    # (0009_crew_kinds, puis 0010_hours_changed), que ``makemigrations --check`` compare.
+    HOURS_CHANGED = "hours_changed", "Heures changées par le bureau"
+    # Rendez-vous simples (spécification 025, R7) : à chaque personne ajoutée, déplacée ou retirée
+    # d'un rendez-vous à venir ; jamais urgents.
+    MEETING_ADDED = "meeting_added", "Rendez-vous"
+    MEETING_MOVED = "meeting_moved", "Rendez-vous déplacé"
+    MEETING_REMOVED = "meeting_removed", "Rendez-vous retiré"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -85,6 +98,7 @@ TO_MY_HOURS = "my_hours"  # « Mes heures », si la personne intervient encore (
 TO_STOCK_MOVEMENTS = "stock_movements"  # mouvements du dépôt, pour le bureau (spec 017)
 TO_STOCK_ARTICLE = "stock_article"  # fiche de l'article, pour le bureau, s'il existe encore
 TO_VEHICLE = "vehicle"  # fiche du véhicule, pour le bureau et la Direction (lot F12)
+TO_MEETING = "meeting"  # fiche du rendez-vous, si la personne y figure encore (spécification 025)
 
 
 @dataclass(frozen=True)
@@ -186,7 +200,41 @@ KINDS = {
     # plaque, échéance et date) ; vers l'appareil, le libellé seulement, aucun nom.
     Kind.VEHICLE_SOON: KindInfo("{facts}", "Échéance proche d'un véhicule", TO_VEHICLE),
     Kind.VEHICLE_OVERDUE: KindInfo("{facts}", "Échéance dépassée d'un véhicule", TO_VEHICLE),
+    # Équipes des étapes de chantier (spec 024, FR-018, D-095, D-495) : vers l'appareil, le type
+    # et le numéro seulement ; à la cloche, les étapes concernées composées par ``worksites``
+    # (rang, libellé, dates, moment), jamais un nom, une adresse ni un prix.
+    Kind.CREW_ADDED: KindInfo(
+        "Ajout à une étape, chantier n° {number} : {facts}",
+        "Ajout à une étape, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.CREW_REMOVED: KindInfo(
+        "Retrait d'une étape, chantier n° {number} : {facts}",
+        "Retrait d'une étape, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.CREW_MOVED: KindInfo(
+        "Étape déplacée, chantier n° {number} : {facts}",
+        "Étape déplacée, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.SITE_CANCELLED: KindInfo(
+        "Chantier annulé n° {number} : {facts}", "Chantier annulé n° {number}", TO_WORKSITE
+    ),
+    Kind.SITE_RESTORED: KindInfo(
+        "Chantier réactivé n° {number} : {facts}", "Chantier réactivé n° {number}", TO_WORKSITE
+    ),
+    # Rendez-vous simples (spécification 025, R7) : à la cloche, le jour et le moment ; le titre et
+    # le lieu se lisent à l'affichage, selon les droits du moment ; vers l'appareil, le libellé.
+    Kind.MEETING_ADDED: KindInfo("Rendez-vous{facts}", "Rendez-vous", TO_MEETING),
+    Kind.MEETING_MOVED: KindInfo("Rendez-vous déplacé{facts}", "Rendez-vous déplacé", TO_MEETING),
+    Kind.MEETING_REMOVED: KindInfo("Rendez-vous retiré{facts}", "Rendez-vous retiré", TO_MEETING),
 }
+# Messages des équipes de chantier (spec 024) : les seuls, avec ceux des groupes, qu'un
+# sous-traitant reçoit ; la liste ne leur ajoute ni le nom ni la rue du chantier (D-495).
+CREW_KINDS = frozenset(
+    {Kind.CREW_ADDED, Kind.CREW_REMOVED, Kind.CREW_MOVED, Kind.SITE_CANCELLED, Kind.SITE_RESTORED}
+)
 # Types qu'un seul rôle reçoit (lot L6, D-549) : un compte qui quitte ce rôle perd ces lignes
 # (``services.forget_reserved``). Tous les autres s'adressent à la personne elle-même ; un type
 # ajouté se range d'un côté ou de l'autre (tests/notifications/test_role_change.py).
@@ -316,6 +364,16 @@ class Notification(models.Model):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    # Rendez-vous simples (spécification 025, R7) : le rendez-vous, ouvert depuis la cloche ; son
+    # titre et son lieu se lisent à l'affichage, selon les droits du moment, jamais dans le texte.
+    meeting = models.ForeignKey(
+        "interventions.Meeting",
+        verbose_name="rendez-vous",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
         related_name="+",
     )
     # Heures changées par le bureau (lot L6, D-543) : « Mes heures » s'ouvre sur la semaine de ce

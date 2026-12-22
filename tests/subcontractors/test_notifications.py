@@ -15,7 +15,7 @@ from django.core.management import call_command
 
 from apps.chat import services as chat
 from apps.notifications import services
-from apps.notifications.models import Device, Kind, Notification
+from apps.notifications.models import CREW_KINDS, Device, Kind, Notification
 from apps.subcontractors.models import WorksiteGroup
 from tests import factories
 from tests.worksites import make
@@ -23,6 +23,9 @@ from tests.worksites import make
 pytestmark = pytest.mark.django_db
 
 GROUP_KINDS = {Kind.CHAT_MESSAGE, Kind.CHAT_ADDED}
+# Spec 024 (FR-015) : les messages des équipes des étapes de son équipe lui parviennent aussi
+# (tests/notifications/test_crews.py).
+ADMITTED = GROUP_KINDS | CREW_KINDS
 MONDAY = (2026, 12, 21)
 
 
@@ -83,7 +86,7 @@ def test_his_last_day_still_counts(group, day, bureau, subcontractor):
     assert Kind.CHAT_MESSAGE in kinds_of(subcontractor)
 
 
-@pytest.mark.parametrize("kind", sorted(set(Kind.values) - GROUP_KINDS))
+@pytest.mark.parametrize("kind", sorted(set(Kind.values) - ADMITTED))
 def test_no_other_kind_ever_reaches_him(kind, day, bureau, technicien, subcontractor):
     """Dépannage, entretien, congé, bon reçu, heures, dépôt, retard d'un chantier : jamais pour
     lui, même si un expéditeur le mettait parmi les destinataires."""

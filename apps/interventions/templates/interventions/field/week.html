@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Mon planning, semaine{% endblock %}
 {% block content %}
-  {# L'onglet « Semaine » de « Mon planning » : le même titre et le même en-tête, sans flèche de retour (relecture du Safari d'iPhone, R-103). #}
-  <h1 class="i-calendar-check">Mon planning</h1>
+  {# L'onglet « Semaine » de « Mon planning » : le même titre et le même en-tête, sans flèche de retour (relecture du Safari d'iPhone, R-103) ; une icône par sens, le calendrier (T-A23). #}
+  <h1 class="i-calendar">Mon planning</h1>
   {% include "interventions/field/_planning_switch.html" with current="semaine" %}
   {% include "interventions/field/_week.html" %}
 {% endblock %}

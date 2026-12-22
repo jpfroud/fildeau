@@ -51,7 +51,7 @@ def waiting_for(user) -> list[UrgentDispatch]:
     """Urgences qui attendent la réponse de cette personne : envoyée à elle, ou proposée."""
     designated = UrgentDispatch.objects.filter(mode=Mode.DESIGNATED, state=State.SENT, worker=user)
     offered = UrgentDispatch.objects.filter(mode=Mode.TEAM, state=State.PROPOSED, recipients=user)
-    found = (designated | offered).distinct().select_related("intervention")
+    found = (designated | offered).distinct().select_related("intervention__location__building")
     return list(found.order_by("-sent_at", "-pk"))
 
 

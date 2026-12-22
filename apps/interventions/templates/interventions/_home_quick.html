@@ -1,8 +1,8 @@
-{# « Accès rapide » de l'accueil du téléphone (D-119, FR-040) : les rubriques que ce compte peut ouvrir, choisies côté serveur (apps.core.sections.quick_links). #}
+{# « Accès rapide » de l'accueil du téléphone (D-119, FR-040) : les rubriques que ce compte peut ouvrir, choisies côté serveur (apps.core.sections.quick_links) ; ``fit`` : les tuiles se partagent toute la largeur (sous-traitant, deux tuiles, R-19). #}
 {% if quick_links %}
   <section class="home-block" aria-labelledby="acces-rapide">
     <h2 id="acces-rapide">Accès rapide</h2>
-    <ul class="quick-grid">
+    <ul class="quick-grid{% if fit %} quick-grid--fit{% endif %}">
       {% for link in quick_links %}
         <li><a class="quick-link {{ link.icon }}" href="{% url link.view %}">{{ link.label }}{% if link.view == "intake:inbox" and nav_orders %} <span class="quick-badge">{{ nav_orders }}<span class="visually-hidden"> bons à traiter</span></span>{% elif link.view == "chat:groups" and nav_chat %} <span class="quick-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a></li>
       {% endfor %}

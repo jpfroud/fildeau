@@ -82,6 +82,8 @@ Relevées sur le code de la branche `f15-tableaux` (21.12.2026), exécutées dan
 | Fichiers piégés refusés avant lecture (TM-087) | `tests/tables/test_reading.py` (defusedxml, archive piégée, entités XML, fichier abîmé ou protégé, cellule trop longue, lignes vides, 50 colonnes lues au plus, 10 000 lignes vides en tout), `tests/tables/test_import_upload.py` (5 Mo arrêtés pendant la réception, jeton CSRF exigé), `tests/tables/test_import_views.py` | Oui (CI) |
 | Import tout ou rien, sous verrou, par la Direction seule (TM-088) | `tests/tables/test_import_flow.py` (ligne en erreur : rien de créé ; jeton lié à la sorte, au compte et au fichier ; même fichier renvoyé : rien de plus), `tests/tables/test_import_concurrency.py` (deux imports du même aperçu à deux connexions ; aucun verrou gardé pendant la vérification) | Oui (CI) |
 | Rien du fichier gardé ni montré (TM-089) | `tests/tables/test_import_upload.py` (réception en mémoire, aucun fichier temporaire), `tests/tables/test_import_flow.py` (journal `import.done` en nombres seulement) | Oui (CI) |
+| Rendez-vous simples : droits par rôle et par objet, version (TM-100) | `tests/interventions/test_meetings.py` (bureau et Direction permis ; technicien hors du rendez-vous, offre et numéro inconnu : 403 ; sous-traitant : 403 partout ; « Rendue » en POST seul ; deux onglets : le second refusé, rien d'écrit ; sous-traitant refusé comme personne) | Oui (CI) |
+| Aucun prix ni facturation au terrain par un rendez-vous (TM-101) | `tests/interventions/test_meetings.py` (fiche du technicien sans mot de prix ni geste du bureau), `tests/interventions/test_meetings_planning.py` (offre refusée au technicien et absente de son accueil ; lien de la cloche retiré avec le rendez-vous) | Oui (CI) |
 | Écrans accessibles, sans défilement de côté | `tests/e2e/test_tables.py` (axe-core au bureau et au téléphone, 320 px avec le pire cas fixe) | Oui (CI) |
 
 ## Lot F13 (bexio, spécification 022) : preuves des menaces TM-090 à TM-094
@@ -132,6 +134,21 @@ Le 12.12.2026, le relevé sans `--ignore-unfixed` de l'image déployée (`python
 Depuis, le contrôle bloquant n'utilise plus `--ignore-unfixed` : une nouvelle faille élevée ou critique, même sans correctif, bloque la CI et le scan de nuit. On la traite en retirant le paquet ou en changeant de base ; à défaut, par une exception écrite ici, motivée, datée et approuvée par JP, puis passée à Trivy. Branché le 18.12.2026 pour la première, EXC-02 (D-135) : `.trivyignore.yaml` (une entrée par exception : la faille, ses seuls paquets en `purls`, `expired_at` et une déclaration) est monté dans le conteneur Trivy de la CI et passé avec `--ignorefile` au seul contrôle bloquant de l'image, qui sert aussi au scan de nuit ; le relevé visible et l'inventaire (SBOM) montrent toujours tout. L'étape « Exceptions de Trivy : correctif publié ? » signale, à chaque CI et chaque nuit, un correctif publié, une exception qui ne s'applique plus ou une faille sortie de l'image (`scripts/trivy_exceptions.py`) ; marche à suivre : runbook, « Exceptions de Trivy ».
 
 Les exceptions expirées bloquent la promotion jusqu'à réexamen. Pour Trivy, c'est automatique : passé `expired_at`, l'entrée n'est plus appliquée et la faille bloque de nouveau ; une entrée pour un autre paquet que celui signalé ne l'ignore pas (essais locaux du 18.12.2026 avec Trivy 0.77.0 : code 1 dans les deux cas). `tests/ops/test_trivy_exceptions.py` exige pour chaque entrée une faille, des paquets, une date et une déclaration rattachée à ce registre, et vérifie qu'aucun autre contrôle ne lit les exceptions. Ce modèle Markdown, lui, ne vérifie rien tout seul (EXC-01 n'a pas de format lu par une machine).
+
+## Spécification 024 (moment des étapes, ouvriers prévenus) : preuves de la menace TM-104
+
+Relevées sur le code de la branche `024-horaires-chantiers` (22.12.2026), exécutées dans le kit local ; la CI de la PR les rejoue.
+
+| Contrôle | Preuve | Bloquant |
+|---|---|---|
+| Messages d'étape sans nom, rue, client, régie ni montant ; libellé de l'étape à la cloche seulement, jamais vers l'appareil (TM-104) | `tests/notifications/test_crews.py` (les cinq sortes, noms, rues et montants distinctifs, texte vers l'appareil) | Oui (CI) |
+| Destinataires : l'équipe de l'étape, comptes joignables, sous-traitants pour ces seules sortes ; rien pour l'auteur, une étape terminée ou passée avant comme après (TM-104) | `tests/worksites/test_crew_notify.py`, `tests/notifications/test_crews.py`, `tests/subcontractors/test_notifications.py` | Oui (CI) |
+| Lien seulement vers une fiche que la personne voit ; ni nom ni rue sur la ligne (TM-104) | `tests/notifications/test_crews.py` | Oui (CI) |
+| Moment réglé par la Direction et le Bureau seulement ; terrain sans prix, facturation ni régie avec une étape partielle (TM-104, FR-021) | `tests/worksites/test_steps.py`, `tests/worksites/test_views_field.py`, `tests/subcontractors/test_gestures.py`, `tests/interventions/test_field_rights.py` | Oui (CI) |
+| Messages réservés à l'équipe qui va encore sur le terrain et aux sous-traitants ; erreur d'un message journalisée sans défaire l'enregistrement ni priver les autres ; un seul envoi vers les appareils (TM-104, revue de sécurité M1, M3, M4) | `tests/notifications/test_crews.py` (terrain retiré, message en panne, envois groupés, lecture des équipes en une fois) | Oui (CI) |
+| Le terrain et la carte du jour ne montrent une étape que les jours que couvre son moment (FR-008) | `tests/interventions/test_step_moment_planning.py` | Oui (CI) |
+| Les notifications ne lisent des chantiers que leurs portes | `tests/test_boundaries.py` (`WORKSITE_DOORS`) | Oui (CI) |
+| Parcours complet (bureau puis technicien, une étape du matin) | E2E `tests/e2e/test_step_moment.py`, commité avec ce relevé (job `e2e` de la CI) | Oui (CI) |
 
 ## Lot L6 (documents d'un employé, spécification 010, US8) : preuves des menaces TM-105 à TM-108
 

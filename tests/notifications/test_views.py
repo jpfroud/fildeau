@@ -171,7 +171,9 @@ def test_the_list_marks_unread_with_words_and_reads_all(login_client, technicien
     client = login_client(technicien)
     page = client.get(reverse("notifications:list")).content.decode()
     assert page.count("Non lue : </span>") == 2
-    assert "Tout marquer comme lu" in page
+    # Un petit lien au-dessus de la liste, plus un bouton (look-c n° 18).
+    head = page[page.index('<h1 class="page-title i-bell">') : page.index('<ul class="ntf-list">')]
+    assert '<button type="submit" class="link-button">Tout marquer comme lu</button>' in head
     assert client.get(reverse("notifications:read_all")).status_code == 405
     response = client.post(reverse("notifications:read_all"))
     assert response.status_code == 302
@@ -346,6 +348,16 @@ def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_req
     assert not UrgentDispatch.objects.exists()
 
 
+def test_the_start_help_gives_an_example(login_client, bureau, technicien, open_request):
+    # R-34 (relecture sur iPhone) : « inférieures » ne se comprenait pas ; le champ se cache
+    # déjà quand l'urgence est proposée à l'équipe. Les noms des deux modes restent (D-204).
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    page = login_client(bureau).get(url).content.decode()
+    assert "Arrondie aux 5 minutes\u00a0: 10:07 devient 10:05." in page
+    assert "inférieures" not in page
+    assert "Un intervenant choisi" in page and "Proposer à l&#x27;équipe" in page
+
+
 def test_without_field_accounts_the_form_explains_it(login_client, bureau, open_request):
     client = login_client(bureau)
     url = reverse("notifications:dispatch", args=[open_request.number])
@@ -380,7 +392,10 @@ def test_the_form_picks_the_worker_in_rows_like_the_staff_list(
     assert row
     worker_id = row.group(1)
     assert f'aria-labelledby="{worker_id}_nom"' in page
-    assert f'aria-describedby="{worker_id}_fonction {worker_id}_etat"' in page
+    # N-G1 (D-484) : la journée et l'absence d'appareil qui reçoit les notifications décrivent
+    # aussi la rangée, entre la fonction et l'état du jour.
+    described = f"{worker_id}_fonction {worker_id}_journee {worker_id}_notif {worker_id}_etat"
+    assert f'aria-describedby="{described}"' in page
     assert f'<span class="person-title" id="{worker_id}_nom">Tom Terrain</span>' in page
     assert f'<span id="{worker_id}_fonction">Technicien</span>' in page
     assert 'class="status status--' in page
@@ -416,6 +431,24 @@ def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_re
     assert f'aria-labelledby="{worker_id}_nom {worker_id}_absent"' in page
     assert f'<span class="urg-away" id="{worker_id}_absent">(absent maintenant)</span>' in page
     assert ">Absent aujourd&#x27;hui</span>" in page  # la pastille dit jusqu'à quand (D-421)
+
+
+def test_the_page_says_the_real_delay_and_puts_the_time_beside_the_people(
+    login_client, bureau, technicien, open_request
+):
+    """N-F12 et N-G8 (look-c n° 6) : le délai réglé par la Direction en minutes ; l'heure, la
+    durée et le message dans leur carte, à droite des personnes dès 1280 px."""
+    urgent.set_alert_delay(15, actor=bureau)
+    page = (
+        login_client(bureau)
+        .get(reverse("notifications:dispatch", args=[open_request.number]))
+        .content.decode()
+    )
+    assert "Sans réponse après 15 minutes, tout le bureau est alerté." in page
+    assert "délai réglé par la Direction, tout" not in page
+    people, details = page.index('class="section urg-designated"'), page.index("urg-details")
+    assert page.index('class="urg-columns"') < people < details
+    assert 'class="field narrow urg-for-designated' in page[details : page.index("Durée estimée")]
 
 
 def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):
@@ -507,6 +540,11 @@ def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, requ
     )
     assert ">23:20–23:55<" in page
     assert "Rendez-vous : aujourd&#x27;hui, de 23:20 à 23:55" in page
+    # Le gabarit commun des champs (décision 4, look-c n° 19) : sans deux-points.
+    assert (
+        '<label for="id_reason">Pourquoi <span class="optional">(facultatif)</span></label>' in page
+    )
+    assert "pourquoi (facultatif)" not in page
 
 
 def test_the_field_sheet_says_urgent_once(login_client, bureau, technicien):
@@ -632,6 +670,25 @@ def test_the_field_pages_show_what_waits_for_an_answer(
     assert "J'ai pris connaissance" in detail
     other = login_client(technicien_b).get(reverse("field:planning")).content.decode()
     assert other.count('class="urg-waiting-link"') == 1
+
+
+def test_a_waiting_card_says_the_work_then_the_street_then_the_number(
+    login_client, bureau, technicien, request_for
+):
+    """Décision 7 (look-c n° 9) : le travail en titre, la rue, le numéro en petit."""
+    designated = request_for(subject="Robinet qui fuit")
+    _send(designated, technicien, bureau)
+    page = pages.as_read(login_client(technicien).get(reverse("home")).content.decode())
+    card = page[page.index('class="urg-waiting-link"') :]
+    card = card[: card.index("</a>")]
+    work = card.index('<span class="urg-waiting-work">Robinet qui fuit</span>')
+    street = card.index(
+        f'<span class="urg-waiting-street">{designated.location.building.street_line}</span>'
+    )
+    number = card.index(
+        f'<span class="urg-waiting-number">À confirmer · n° {designated.number}</span>'
+    )
+    assert work < street < number
 
 
 def test_a_technician_never_gets_the_office_box(login_client, bureau, technicien, open_request):

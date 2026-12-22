@@ -97,6 +97,7 @@ def dispatch(request, number):
         "form": form,
         "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
+        "alert_delay": NotificationSettings.load().alert_delay,
     }
     return render(request, "notifications/dispatch.html", context)
 

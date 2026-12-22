@@ -116,8 +116,16 @@ def test_one_row_per_kind_with_its_fields(bureau, mine, site, kinds):
     assert wsdoc.target_label == f"Chantier {site.number} · {site.name}"
     assert wsdoc.url == reverse("worksites:detail", args=[site.number]) + "?onglet=plans"
     wsphoto = rows[_key(kinds["wsphoto"])]
-    # La photo d'un chantier est réduite en JPEG : son nom le dit (F5).
-    assert (wsphoto.title, wsphoto.nature) == (kinds["wsphoto"].original_name, "photo")
+    # Relecture iOS du groupe 2, R-7 (D-538) : un titre clair, l'étape ou le chantier, jamais
+    # le nom du fichier ; sa vignette ; la recherche trouve encore la photo par son nom.
+    assert (wsphoto.title, wsphoto.nature) == ("Photo du chantier", "photo")
+    assert wsphoto.thumb_url == reverse(
+        "worksites:photo_thumb", args=[site.number, kinds["wsphoto"].pk]
+    )
+    assert rows[_key(kinds["att_photo"])].thumb_url == reverse(
+        "attachments:thumb", args=[kinds["att_photo"].pk]
+    )
+    assert rows[_key(kinds["att"])].thumb_url == ""
     assert wsphoto.url == reverse("worksites:detail", args=[site.number]) + "?onglet=photos"
 
 

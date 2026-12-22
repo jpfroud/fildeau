@@ -102,6 +102,17 @@ def de(name) -> str:
     return f"d'{text}" if text[:1].lower() in VOWELS else f"de {text}"
 
 
+@register.filter
+def keep_number(street) -> str:
+    """« Rue de l'Exemple 12 » : le numéro reste avec le mot d'avant (espace insécable), jamais
+    seul au début d'une ligne (I-21, D-520). Le texte reste échappé par le gabarit."""
+    text = str(street)
+    head, space, last = text.rpartition(" ")
+    if not space or not head.strip() or not last[:1].isdigit():
+        return text
+    return f"{head}\u00a0{last}"
+
+
 # Espaces d'une durée (« 1 h 30 », « 45 min ») et de la ponctuation double : insécables à l'écran.
 _UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
 

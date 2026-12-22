@@ -359,11 +359,12 @@ def test_to_plan_is_paginated_by_fifty(office, bureau):
 
 
 def test_to_plan_empty_says_where_they_come_from(office):
-    """Liste vide (B-F13, D-535) : la carte avec l'icône, la phrase et l'autre source des
-    interventions ; « Nouvelle intervention » n'est qu'une fois, dans la barre."""
+    """Liste vide (B-F13, D-535) : la carte avec l'icône de sa rubrique (point 11 de f4), la
+    phrase et l'autre source des interventions ; « Nouvelle intervention » n'est qu'une fois,
+    dans la barre."""
     page = office.get(reverse("interventions:list")).content.decode()
     assert (
-        '<div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true">'
+        '<div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true">'
         "</span><p>Aucune intervention à planifier. Chaque nouvelle intervention arrive ici,"
     ) in page
     inbox = reverse("intake:inbox")
@@ -378,7 +379,10 @@ def test_week_planning_page(office, bureau, technicien, technicien_b):
     shared = factories.planned(bureau, [technicien, technicien_b], MONDAY, "matin")
     page = office.get(reverse("planning:week"), {"semaine": "2026-12-16"}).content.decode()
     assert "Semaine du 14.12.2026 au 20.12.2026" in page
-    assert page.count(f">{shared.number}<") == 2
+    # Une barre par intervenant dans la grille ; au téléphone, une seule ligne au lundi (R-135).
+    grid, days = page.split('<div class="plan-days">')
+    assert grid.count(f">{shared.number}<") == 2
+    assert days.count(f">{shared.number}<") == 1
     assert "Tom Terrain" in page
     assert "Lou Lavabo" in page
     assert "?semaine=2026-12-07" in page

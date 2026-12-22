@@ -11,7 +11,7 @@ import pytest
 from django.urls import reverse
 
 from apps.core.models import WorkingDay
-from apps.interventions import library, planning, sites
+from apps.interventions import extensions, library, planning, sites
 from apps.interventions.models import Intervention, Priority, Status
 from apps.interventions.text import headline
 from tests import factories, pages
@@ -160,7 +160,10 @@ def test_week_page_draws_one_bar_per_worker(office, bureau, technicien, technici
     )
     page = office.get(reverse("planning:week") + "?semaine=2026-12-14").content.decode()
     detail = reverse("interventions:detail", args=[both.number])
-    assert page.count(f'href="{detail}"') == 2
+    # Une barre par intervenant dans la grille ; au téléphone, une ligne par jour (R-135).
+    grid, days = page.split('<div class="plan-days">')
+    assert grid.count(f'href="{detail}"') == 2
+    assert days.count(f'href="{detail}"') == 2
     assert "at-1 span-4" in page
     assert "days-5" in page
     assert ">Équipes / Ouvriers</th>" in page
@@ -216,58 +219,110 @@ def test_urgent_card_lists_open_urgent_ones_without_date_first(bureau, technicie
     done = factories.planned(bureau, [technicien], MONDAY, priority=Priority.URGENT)
     factories.force_status(done, Status.TERMINEE)
     lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
-    # Deux lignes (D-207) : la demande sans date d'abord, puis le rendez-vous le plus proche.
-    assert [line.intervention for line in lines] == [waiting, sooner]
+    # Deux lignes (D-207) : la demande sans date d'abord, puis le rendez-vous le plus proche ; la
+    # plus lointaine ensuite, montrée sur un écran assez haut seulement (décision 30).
+    assert [(line.intervention, line.extra) for line in lines] == [
+        (waiting, False),
+        (sooner, False),
+        (later, True),
+    ]
     assert lines[0].label == "Fuite d'essai sous…"
-    # La plus lointaine vient ensuite, quand une place se libère.
+    # Elle monte quand une place se libère.
     factories.force_status(waiting, Status.ANNULEE)
     lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
-    assert [line.intervention for line in lines] == [sooner, later]
+    assert [(line.intervention, line.extra) for line in lines] == [(sooner, False), (later, False)]
 
 
-def test_urgent_card_shows_at_most_two_lines(bureau):
-    # Deux, comme s1-13 : la colonne de droite tient à côté du planning sur 1280 × 720 (D-207).
-    assert planning.URGENT_ROWS == 2
-    for _ in range(planning.URGENT_ROWS + 1):
+def test_urgent_card_shows_two_lines_and_two_more_for_a_tall_screen(bureau):
+    # Deux, comme s1-13 : la colonne de droite tient à côté du planning sur 1280 × 720 (D-207) ;
+    # deux de plus lues et marquées, montrées sur un écran assez haut (décision 30, look-c n° 11).
+    assert planning.URGENT_ROWS == 2 and extensions.MORE_ROWS == 2
+    for _ in range(planning.URGENT_ROWS + extensions.MORE_ROWS + 1):
         factories.intervention(bureau, priority=Priority.URGENT)
     lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
-    assert len(lines) == planning.URGENT_ROWS
+    assert [line.extra for line in lines] == [False, False, True, True]
 
 
 def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidden(office, bureau):
     """« Voir tout » des urgentes (D-207) : le chevron dans l'en-tête de la carte, à côté du
-    titre et de son nombre, seulement s'il y a plus d'urgentes que de lignes."""
+    titre et de son nombre, seulement s'il y a plus d'urgentes que de lignes ; il mène au suivi
+    des urgentes (décision 27 de la recette finale, look-c n° 4)."""
     see_all = (
-        f'<a class="see-all dash-see-all" href="{reverse("interventions:list")}">'
-        '<span class="visually-hidden">Voir tout : les demandes, urgentes d\'abord</span></a>'
+        f'<a class="see-all dash-see-all" href="{reverse("billing:tracking")}?priorite=urgent">'
+        '<span class="visually-hidden">Voir tout : les interventions urgentes</span></a>'
     )
+
+    def card() -> tuple[str, str]:
+        page = office.get("/").content.decode()
+        found = page[page.index('<section class="card dash-urgent"') :]
+        found = found[: found.index("</section>")]
+        return found[found.index('<div class="card-head">') : found.index("</div>")], found
+
     for _ in range(planning.URGENT_ROWS):
         factories.intervention(bureau, priority=Priority.URGENT)
-    page = office.get("/").content.decode()
-    assert "Interventions urgentes</span>&nbsp;(2)</h2>" in page
-    assert see_all not in page
+    head, found = card()
+    assert "Interventions urgentes</span>&nbsp;(2)</h2>" in head
+    assert "see-all" not in found and 'class="dash-more"' not in found
+    # Une de plus : montrée sur un écran assez haut seulement ; « Voir tout » ailleurs.
     factories.intervention(bureau, priority=Priority.URGENT)
-    page = office.get("/").content.decode()
-    card = page[page.index('<section class="card dash-urgent"') :]
-    card = card[: card.index("</section>")]
-    head = card[card.index('<div class="card-head">') : card.index("</div>")]
+    head, found = card()
     assert "Interventions urgentes</span>&nbsp;(3)</h2>" in head
+    assert see_all.replace("dash-see-all", "dash-see-all dash-short-only") in head
+    assert found.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS + 1
+    assert found.count('<li class="dash-more">') == 1
+    # Plus que les quatre lignes lues : « Voir tout » partout.
+    for _ in range(extensions.MORE_ROWS):
+        factories.intervention(bureau, priority=Priority.URGENT)
+    head, found = card()
+    assert "Interventions urgentes</span>&nbsp;(5)</h2>" in head
     assert see_all in head
-    assert card.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS
+    assert found.count('<li class="dash-more">') == extensions.MORE_ROWS
 
 
-def test_today_card_lists_the_day_in_time_order_with_a_state(bureau, technicien):
+def test_urgent_rows_put_the_street_first(office, bureau):
+    """N-G6 (décision 30, look-c n° 7) : la rue d'abord, puis le début du travail."""
+    found = factories.intervention(bureau, priority=Priority.URGENT)
+    street = found.location.building.street_line
+    card = office.get("/").content.decode()
+    card = card[card.index('<section class="card dash-urgent"') :]
+    assert f'<span class="dash-row-title">{street} – Fuite d&#x27;essai' in card
+    assert f'title="{street} – Fuite d&#x27;essai' in card
+
+
+def test_today_card_lists_what_is_left_first_in_time_order_with_a_state(bureau, technicien):
+    """N-G5 (décision 30) : en cours et à venir d'abord, puis la visite du jour finie
+    (terminée, à poursuivre), chacun dans l'ordre des heures."""
     afternoon = factories.planned(bureau, [technicien], MONDAY, "apres_midi")
     morning = factories.planned(bureau, [technicien], MONDAY, "matin")
     finished = factories.planned(
         bureau, [technicien], MONDAY, "heure", start_time=time(7), end_time=time(8)
     )
     factories.force_status(finished, Status.TERMINEE)
+    later = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(9), end_time=time(10)
+    )
+    factories.force_status(later, Status.A_POURSUIVRE)
     urgent = factories.planned(bureau, [technicien], MONDAY, "apres_midi", priority=Priority.URGENT)
     factories.planned(bureau, [technicien], MONDAY + timedelta(days=1))
     lines = planning.today_interventions(Intervention.objects.all(), today=MONDAY)
-    assert [line.intervention for line in lines] == [morning, finished, afternoon, urgent]
-    assert [line.tone for line in lines] == ["todo", "done", "todo", "urgent"]
+    assert [line.intervention for line in lines] == [morning, afternoon, urgent, finished, later]
+    assert [line.tone for line in lines] == ["todo", "todo", "urgent", "done", "later"]
+
+
+def test_today_card_keeps_the_afternoon_when_the_morning_is_done(bureau, technicien):
+    """À 16 h, les cinq interventions finies du matin ne prennent plus le bloc (N-G5)."""
+    for hour in range(7, 7 + planning.TODAY_ROWS):
+        done = factories.planned(
+            bureau, [technicien], MONDAY, "heure", start_time=time(hour), end_time=time(hour + 1)
+        )
+        factories.force_status(done, Status.TERMINEE)
+    left = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(16), end_time=time(17)
+    )
+    lines = planning.today_interventions(Intervention.objects.all(), today=MONDAY)
+    assert lines[0].intervention == left
+    # Cinq lignes, et la sixième pour un écran assez haut (décision 30, look-c n° 11).
+    assert [line.extra for line in lines] == [False] * planning.TODAY_ROWS + [True]
 
 
 def test_day_tone_of_each_state(bureau, technicien):
@@ -303,7 +358,7 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     positions = [page.index(marker) for marker in markers]
     assert positions == sorted(positions)
     assert "Interventions urgentes</span>&nbsp;(1)</h2>" in page
-    assert "Fuite d&#x27;eau – " in page
+    assert " – Fuite d&#x27;eau" in page  # la rue d'abord (N-G6, look-c n° 7)
     assert today.number in page
     assert "planning planning--compact" in page
     # Les tuiles du tableau de bord ; l'accueil du téléphone, qui le suit, a les siennes (D-119).

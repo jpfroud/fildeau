@@ -344,6 +344,10 @@ STOCK_DOORS = ("apps.stock.notify",)
 # La porte de la géolocalisation pour les notifications (lot F12, revue D4) : les échéances
 # réservées par ``fleet`` ; ni ses modèles, ni ses vues, ni ses services.
 FLEET_DOORS = ("apps.fleet.deadlines",)
+# Les portes des chantiers pour les notifications : l'inscription des auditeurs des messages
+# d'équipe (spec 024, D-499), et depuis le lot F5 les chantiers visibles et les retards à
+# signaler. Ni les modèles, ni les services, ni les vues des chantiers.
+WORKSITE_DOORS = ("apps.worksites.notify", "apps.worksites.access", "apps.worksites.late")
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -397,6 +401,9 @@ STAFF_LINKS = {
         "staff:employee_absences",
         "staff:leave",
     ],
+    # Planning sans personne (cahier de recette, partie 5.3 ; D-535) : le lien vers « Employés ».
+    "interventions/templates/interventions/planning/_week.html": ["staff:list"],
+    "interventions/templates/interventions/planning/day.html": ["staff:list"],
     "interventions/views_planning.py": ["staff:employee_absences"],
 }
 
@@ -785,6 +792,15 @@ def test_only_the_subcontractors_call_the_linked_group_services():
     ), callers
     # Le test ne passe pas à vide : la réconciliation des groupes les appelle bien.
     assert "subcontractors/groups.py" in callers
+
+
+def test_notifications_read_the_worksites_only_through_their_doors():
+    """Les notifications ne lisent des chantiers que leurs portes (spec 024, D-499) : ni les
+    modèles, ni les services, ni les vues de ``worksites``."""
+    found = _read_by_notifications("apps.worksites")
+    assert {name for _, name in found} <= set(WORKSITE_DOORS), found
+    # Le test ne passe pas à vide : les messages d'équipe passent bien par cette porte.
+    assert ("notifications/crews.py", "apps.worksites.notify") in found
 
 
 def test_no_app_imports_bexio_and_only_its_tab_names_its_routes():

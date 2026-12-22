@@ -15,7 +15,8 @@
   </section>
 
   {# « Nouvelle intervention » à cette adresse, pendant l'appel (C-G7, D-597). #}
-  <div class="actions">
+  {# Au téléphone, les boutons de la même largeur (A-F10, point 16 de f4). #}
+  <div class="actions dir-actions">
     <a class="button i-plus" href="{% url 'interventions:create' %}?logement={{ location.pk }}">Nouvelle intervention</a>
     <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
     {# Une seule action principale sur la fiche, « Nouvelle intervention » (D-597). #}

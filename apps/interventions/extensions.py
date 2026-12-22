@@ -23,6 +23,9 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
   la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
   ainsi la prise de cette ligne, lot F9, research.md R4).
+- ``meeting_changed`` : appelé dans la transaction de chaque enregistrement d'un rendez-vous
+  simple (création, modification, retrait ; spécification 025, R7), avec ses jours, son moment
+  et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
 - ``presences`` : état du jour de chaque employé (D-181), pour le point vert de sa ligne au
   tableau de bord (s1-13, lot L8), une lecture par page.
 
@@ -121,6 +124,12 @@ def urgent_states(interventions: Iterable) -> dict[int, UrgentState]:
     return found
 
 
+# Deux lignes de plus par bloc du tableau de bord quand l'écran a la hauteur (décision 30 de la
+# recette finale, look-c n° 11) : chaque bloc les lit avec les autres et les marque ; la feuille
+# de style ne les montre qu'au bureau, sur un écran assez haut (classe ``dash-more``).
+MORE_ROWS = 2
+
+
 @dataclass(frozen=True)
 class Box:
     """Encadré d'une fiche : gabarit de l'app inscrite et son contexte."""
@@ -144,6 +153,25 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     boxes: list[Box] = []
     for maker in _box_makers:
         boxes.extend(maker(request, intervention, for_field=for_field))
+    return boxes
+
+
+HomeBoxMaker = Callable[..., list]
+_home_box_makers: list[HomeBoxMaker] = []
+
+
+def register_home_box(maker: HomeBoxMaker) -> HomeBoxMaker:
+    """Encadrés en haut du tableau de bord du bureau, par une app du dessus (« À faire pour
+    démarrer », V16, D-532) ; chaque fabricant choisit qui les voit."""
+    if maker not in _home_box_makers:
+        _home_box_makers.append(maker)
+    return maker
+
+
+def home_boxes(request) -> list[Box]:
+    boxes: list[Box] = []
+    for maker in _home_box_makers:
+        boxes.extend(maker(request))
     return boxes
 
 
@@ -276,6 +304,34 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+@dataclass(frozen=True)
+class MeetingSnapshot:
+    """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes.
+    Vide avant la création et après le retrait."""
+
+    span: Appointment = field(default_factory=Appointment)
+    people: frozenset = field(default_factory=frozenset)
+
+
+# (rendez-vous, avant, après, auteur) ; lève pour refuser l'enregistrement.
+MeetingListener = Callable[..., None]
+_meeting_listeners: list[MeetingListener] = []
+
+
+def register_meeting_listener(listener: MeetingListener) -> MeetingListener:
+    if listener not in _meeting_listeners:
+        _meeting_listeners.append(listener)
+    return listener
+
+
+def meeting_changed(meeting, before: MeetingSnapshot, after: MeetingSnapshot, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction de l'enregistrement du rendez-vous."""
+    if before == after:
+        return
+    for listener in _meeting_listeners:
+        listener(meeting, before, after, actor)
+
+
 # (comptes, jour) -> état du jour (``label``, ``tone``) par identifiant de compte, en un nombre
 # fixe de requêtes, quel que soit le nombre de comptes.
 PresenceReader = Callable[..., dict]
@@ -308,6 +364,7 @@ def use(
     workers: Iterable[WorkerReader] = (),
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
+    meeting_listeners: Iterable[MeetingListener] = (),
     presence_readers: Iterable[PresenceReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
@@ -319,6 +376,7 @@ def use(
         _worker_readers,
         _action_makers,
         _material_listeners,
+        _meeting_listeners,
         _presence_readers,
     )
     saved = [list(registry) for registry in registries]
@@ -330,6 +388,7 @@ def use(
         workers,
         actions,
         material_listeners,
+        meeting_listeners,
         presence_readers,
     )
     for registry, replacement in zip(registries, replacements, strict=True):

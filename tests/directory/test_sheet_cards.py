@@ -51,7 +51,8 @@ def test_the_requester_sheet_shows_its_kind_and_contact_details_in_cards(office)
         address="Rue de l'Exemple 1\n1200 Genève",
     )
     page = _page(office, "requester", regie.pk)
-    assert '<h2 id="requester-kind">Régie</h2>' in page
+    # Le type en petite ligne sous le nom (R-61, D-539).
+    assert '<p class="page-date requester-kind">Régie</p>' in page
     assert 'href="tel:0220000000"' in page and "022 000 00 00" in page
     assert 'href="mailto:contact@example.com"' in page
     assert "Rue de l&#x27;Exemple 1<br>1200 Genève" in page

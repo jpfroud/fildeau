@@ -17,15 +17,15 @@ from django.db.models import Case, Q, When
 from django.forms.utils import ErrorDict
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
 from apps.core.submissions import OnceForm
-from apps.core.templatetags.texts import dotted, swiss_amount
+from apps.core.templatetags.texts import swiss_amount
 from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
+from apps.interventions.appointments import AppointmentSlot, StepMoment, slot_errors
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import (
     KIND_CHOICES,
@@ -34,7 +34,6 @@ from apps.interventions.forms import (
     MultipleFileInput,
 )
 from apps.interventions.forms_field import PHOTO_TYPES
-from apps.interventions.planning import name_order
 
 from . import services
 from .models import (
@@ -50,6 +49,14 @@ from .models import (
 )
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+TIME_INPUT = forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
+# Moment d'une étape (spec 024, contracts/ui.md) : aides sous les champs.
+MOMENT_FIELDS = ("slot", "start_time", "end_time")
+MOMENT_HELP = "Il vaut pour chaque jour de l'étape."
+STARTED_HELP = (
+    "Ce changement vaut aussi pour les jours déjà passés. Pour ne changer que la suite, "
+    "terminez l'étape hier, puis ajoutez la suite avec le nouveau moment."
+)
 # Séparateurs des milliers admis (research.md R4) : apostrophes droite et typographique,
 # espaces, espaces insécables (fine et normale).
 GROUPING = str.maketrans("", "", "'’ \u00a0\u202f\u2009")
@@ -59,17 +66,30 @@ ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
 PHONE = re.compile(r"[0-9 +().\-]*")
 PHONE_ONLY = "Chiffres, espaces et « + ( ) - . » seulement."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
+# Les mots de « Documents » (C-G11), sous « Contient des prix » comme là-bas.
 PRICES_HIDDEN = (
-    "Un document qui contient des prix n'est jamais montré à l'équipe : décochez l'une des "
-    "deux cases."
+    "Un document qui contient des prix reste au bureau : choisissez «\u00a0Bureau "
+    "seulement\u00a0» ou décochez «\u00a0Contient des prix\u00a0»."
+)
+LABEL_FOR_ONE = (
+    "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
 
 
+# Rangés comme on les lit, prénom d'abord (C-G9) : « Alain Zimmer » avant « Lou Lavabo ».
+WRITTEN_ORDER = ("first_name", "last_name", "username")
+
+
+def written_order(person) -> tuple:
+    """Clé de :data:`WRITTEN_ORDER` pour une liste déjà lue."""
+    return (person.first_name.casefold(), person.last_name.casefold(), person.username)
+
+
 def _people(queryset, keep=()):
-    """Comptes proposés, plus ceux déjà choisis ; dans l'ordre alphabétique."""
+    """Comptes proposés, plus ceux déjà choisis ; dans l'ordre où leurs noms s'écrivent."""
     keep_ids = [person.pk for person in keep if person is not None]
     found = queryset | get_user_model().objects.filter(pk__in=keep_ids)
-    return found.distinct().order_by("last_name", "first_name", "username")
+    return found.distinct().order_by(*WRITTEN_ORDER)
 
 
 def field_workers(keep=()):
@@ -91,7 +111,7 @@ def step_people(keep=()):
     return (
         found.select_related("company")
         .annotate(subcontractor_last=subcontractor_last)
-        .order_by("subcontractor_last", "last_name", "first_name", "username")
+        .order_by("subcontractor_last", *WRITTEN_ORDER)
     )
 
 
@@ -164,11 +184,22 @@ class AmountField(forms.Field):
         return amount
 
 
+# Une personne dont le compte est désactivé reste nommée, avec ces mots, là où le bureau choisit
+# le responsable et les équipes, et dans « Client et équipe » (lot des employés, « Encore à son
+# nom » ; comme le conducteur d'un véhicule).
+INACTIVE = "compte désactivé"
+
+
+def person_name(user) -> str:
+    """« Lou Lavabo », ou « Lou Lavabo (compte désactivé) »."""
+    return user.display_name if user.is_active else f"{user.display_name} ({INACTIVE})"
+
+
 class PeopleField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj) -> str:
         if obj.is_subcontractor and obj.company_id:
-            return f"{obj.display_name} — {obj.company.name}"
-        return obj.display_name
+            return f"{person_name(obj)} — {obj.company.name}"
+        return person_name(obj)
 
 
 class PhotoChoice(forms.RadioSelect):
@@ -193,7 +224,7 @@ class PhotoChoice(forms.RadioSelect):
 
 class PersonField(forms.ModelChoiceField):
     def label_from_instance(self, obj) -> str:
-        return obj.display_name
+        return person_name(obj)
 
 
 class WorksiteForm(DirectoryChoices, forms.Form):
@@ -255,8 +286,9 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         required=False,
         min_value=1,
         max_value=99999,
-        help_text="En heures entières. La carte « Suivi financier » le compare aux heures du "
-        "chantier.",
+        # La comparaison est dans la carte « Heures » (relecture iPad R-124, D-539).
+        help_text="En heures entières. La carte « Heures » du chantier le compare aux heures "
+        "faites.",
         error_messages={
             "invalid": "Écrivez un nombre d'heures entier, par exemple 80.",
             "min_value": "Le budget d'heures est d'au moins 1 heure.",
@@ -274,7 +306,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         required=False,
         queryset=get_user_model().objects.none(),
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
-        help_text="Elle est proposée pour chaque nouvelle étape, qui peut en changer.",
+        help_text="Proposée à chaque nouvelle étape ; vous pouvez la changer.",  # R-45
     )
     # Tuile de la maquette s1-09 (D-367) : « Photo du chantier » à la création, « Ajouter une
     # autre photo » ensuite, sous les vignettes de « Photo affichée » (B-G17).
@@ -397,18 +429,26 @@ class WorksiteForm(DirectoryChoices, forms.Form):
 
 # Liste des noms proposés au libellé d'une étape (lot L5, D-413).
 SUGGESTIONS_ID = "ws-usual-steps"
+# Aide du libellé d'une étape (spéc. 024, D-095) : gardée quand la liste des étapes habituelles
+# s'y ajoute (lot L5, D-413). Une phrase avec son sujet, « nom » d'une personne (revue GStack,
+# passe 3).
+TEAM_READS = (
+    "L'équipe lit le nom de l'étape, aussi dans ses messages : n'y mettez ni nom de personne "
+    "ni adresse."
+)
 
 
 class StepForm(forms.Form):
-    """Étape datée avec son équipe (FR-005) ; l'équipe par défaut est proposée à l'ajout."""
+    """Étape datée avec son équipe (FR-005) et son moment (spec 024) ; l'équipe par défaut est
+    proposée à l'ajout."""
 
     optional_fields = ("team",)
 
     label = forms.CharField(
-        label="Libellé de l'étape",
+        label="Nom de l'étape",  # comme « Nouveau chantier » (R-51)
         max_length=MAX_LABEL,
-        error_messages={"required": "Indiquez le libellé de l'étape."},
-        help_text="Par exemple « Dépose des appareils sanitaires ».",
+        error_messages={"required": "Indiquez le nom de l'étape."},
+        help_text=f"Par exemple « Dépose des appareils sanitaires ». {TEAM_READS}",
     )
     start_date = forms.DateField(
         label="Début",
@@ -423,6 +463,29 @@ class StepForm(forms.Form):
         widget=DATE_INPUT,
         error_messages={"required": "Indiquez la date de fin.", "invalid": "Date de fin invalide."},
     )
+    slot = forms.ChoiceField(
+        label="Moment",
+        required=False,
+        choices=AppointmentSlot.choices,
+        initial=AppointmentSlot.JOURNEE.value,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text=MOMENT_HELP,
+        error_messages={"invalid_choice": "Choisissez un moment."},
+    )
+    start_time = forms.TimeField(
+        label="Heure de début",
+        required=False,
+        widget=TIME_INPUT,
+        # Guillemets insécables : « ne reste jamais seul en fin de ligne sous un champ étroit.
+        help_text="Seulement avec «\u00a0Heures précises\u00a0».",
+        error_messages={"invalid": "Heure de début invalide."},
+    )
+    end_time = forms.TimeField(
+        label="Heure de fin",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de fin invalide."},
+    )
     team = PeopleField(
         label="Équipe de l'étape",
         required=False,
@@ -430,24 +493,31 @@ class StepForm(forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
 
-    def __init__(self, *args, keep=(), suggestions=(), **kwargs):
+    def __init__(self, *args, keep=(), moment=None, started=False, suggestions=(), **kwargs):
+        """``moment`` : celui de l'étape modifiée, gardé si l'envoi ne le porte pas (page ouverte
+        avant la mise en ligne du moment, D-071) ; ``started`` : l'étape a commencé (FR-002) ;
+        ``suggestions`` : les étapes habituelles pas encore sur le chantier (lot L5, D-413)."""
         super().__init__(*args, **kwargs)
         self.fields["team"].queryset = step_people(keep)
+        self.kept_moment = moment or StepMoment()
+        if started:
+            self.fields["slot"].help_text = f"{MOMENT_HELP} {STARTED_HELP}"
         # Étapes habituelles pas encore sur ce chantier (lot L5, D-485, D-413) : proposées dans
         # la liste du champ et nommées dans son aide (échappées : la liste se tape dans Paramètres).
         self.suggestions = list(suggestions)
         if self.suggestions:
             self.fields["label"].widget.attrs["list"] = SUGGESTIONS_ID
-            self.fields["label"].help_text = format_html(
-                "Étapes habituelles pas encore créées : {}. Choisissez-en une dans la liste, ou "
-                "tapez un autre libellé.",
-                dotted(" · ".join(self.suggestions)),
+            # Un bouton par étape, sous le champ (relecture iOS R-139, D-539) : au téléphone, la
+            # liste du champ ne se voit pas.
+            self.fields["label"].help_text = (
+                "Choisissez ci-dessous une étape habituelle pas encore créée, ou tapez un autre "
+                "nom. " + TEAM_READS
             )
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
         if not label:
-            raise ValidationError("Indiquez le libellé de l'étape.")
+            raise ValidationError("Indiquez le nom de l'étape.")
         return label
 
     def clean(self):
@@ -455,6 +525,15 @@ class StepForm(forms.Form):
         start, end = cleaned.get("start_date"), cleaned.get("end_date")
         if start and end and end < start:
             self.add_error("end_date", ORDER_FIRST)
+        if self.add_prefix("slot") not in self.data:
+            # Page ouverte avant la mise en ligne du moment (D-071) : il ne change pas.
+            kept = self.kept_moment
+            cleaned.update(slot=kept.slot, start_time=kept.start_time, end_time=kept.end_time)
+            return cleaned
+        if not any(name in self.errors for name in MOMENT_FIELDS):
+            moment = (cleaned.get("slot", ""), cleaned.get("start_time"), cleaned.get("end_time"))
+            for name, message in slot_errors(*moment, noun="moment").items():
+                self.add_error(name, message)
         return cleaned
 
 
@@ -462,7 +541,9 @@ class PlannedStepForm(forms.Form):
     """Une étape habituelle de « Nouveau chantier » (lot L5, rang 10, D-485, D-413) : une rangée,
     son nom et ses dates. Avec ses deux dates, elle est créée avec le chantier ; sans date, elle
     ne l'est pas, sans erreur, et reste proposée sur la fiche (le bureau crée souvent un chantier
-    avant d'en connaître les dates) ; une seule date : erreur sous celle qui manque."""
+    avant d'en connaître les dates) ; une seule date : erreur sous celle qui manque. Son moment
+    (spec 024, T017) : une liste, « Toute la journée » d'abord choisi, et les deux heures, avec
+    les règles du créneau d'un rendez-vous, contrôlés seulement quand l'étape a ses dates."""
 
     label = forms.CharField(label="Nom de l'étape", required=False, max_length=MAX_LABEL)
     start_date = forms.DateField(
@@ -477,12 +558,38 @@ class PlannedStepForm(forms.Form):
         widget=DATE_INPUT,
         error_messages={"invalid": "Date de fin invalide."},
     )
+    slot = forms.ChoiceField(
+        label="Moment",
+        required=False,
+        choices=AppointmentSlot.choices,
+        initial=AppointmentSlot.JOURNEE.value,
+        error_messages={"invalid_choice": "Choisissez un moment."},
+    )
+    start_time = forms.TimeField(
+        label="Heure de début",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de début invalide."},
+    )
+    end_time = forms.TimeField(
+        label="Heure de fin",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de fin invalide."},
+    )
 
     def __init__(self, *args, number=1, **kwargs):
         super().__init__(*args, **kwargs)
         self.number = number
         # Nom lu par les lecteurs d'écran : la ligne, en plus du mot affiché (WCAG 2.5.3).
-        for name, text in (("label", "Nom"), ("start_date", "Début"), ("end_date", "Fin")):
+        for name, text in (
+            ("label", "Nom"),
+            ("start_date", "Début"),
+            ("end_date", "Fin"),
+            ("slot", "Moment"),
+            ("start_time", "Heure de début"),
+            ("end_time", "Heure de fin"),
+        ):
             self.fields[name].widget.attrs["aria-label"] = f"{text} de l'étape {number}"
 
     def _typed(self, name: str) -> bool:
@@ -509,6 +616,13 @@ class PlannedStepForm(forms.Form):
             self.add_error("end_date", "Indiquez la date de fin, ou effacez la date de début.")
         if start and end and end < start:
             self.add_error("end_date", ORDER_FIRST)
+        if self.add_prefix("slot") not in self.data:
+            # Page ouverte avant la mise en ligne du moment (D-071) : toute la journée.
+            cleaned.update(slot=AppointmentSlot.JOURNEE.value, start_time=None, end_time=None)
+        elif not any(name in self.errors for name in MOMENT_FIELDS):
+            moment = (cleaned.get("slot", ""), cleaned.get("start_time"), cleaned.get("end_time"))
+            for name, message in slot_errors(*moment, noun="moment").items():
+                self.add_error(name, message)
         return cleaned
 
 
@@ -560,7 +674,7 @@ class UsualStepsForm(forms.Form):
         label="Étapes habituelles",
         required=False,
         widget=forms.Textarea(attrs={"rows": 6}),
-        help_text="Une étape par ligne, dans l'ordre du chantier : 10 au plus.",
+        help_text=f"Une étape par ligne, dans l'ordre du chantier : 10 au plus. {TEAM_READS}",
     )
 
 
@@ -578,12 +692,16 @@ class AnnounceForm(forms.Form):
 
     optional_fields = ("remarque",)
 
-    fin = forms.DateField(label="Fin prévue de vos travaux", widget=DATE_INPUT)
+    # Aides sous leur champ (R-52).
+    fin = forms.DateField(
+        label="Fin prévue de vos travaux", widget=DATE_INPUT, help_text="Dans l'année qui vient."
+    )
     remarque = forms.CharField(
         label="Remarque",
         required=False,
         max_length=MAX_ANNOUNCE_NOTE,
         widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="200 caractères au plus.",
     )
 
     def clean_fin(self):
@@ -678,7 +796,7 @@ class ObservationForm(PhotosMixin, OnceForm):
 
     step = _step_field()
     text = forms.CharField(
-        label="Votre remarque",
+        label="Votre observation",  # « Observation » partout (R-49)
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Écrivez l'observation."},
@@ -736,7 +854,7 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
 
 class LabourCostForm(forms.Form):
     """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
-    même pour tous les intervenants ; réglé par la Direction."""
+    même pour toute l'équipe ; réglé par la Direction."""
 
     hourly_rate = AmountField(
         label="Coût horaire moyen (CHF de l'heure)",
@@ -783,54 +901,99 @@ class DepositForm(forms.Form):
         return day
 
 
+# Qui voit un plan ou un document : les deux ronds de « Documents » (C-G11), mêmes valeurs, pour
+# que field.js décoche « Montré à l'équipe » dès que « Contient des prix » est coché.
+OFFICE_ONLY = "bureau"
+TEAM = "equipe"
+VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
+DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+# Sous la tuile d'un fichier, du bureau comme de l'équipe : les formats en une ligne ; le nombre
+# de fichiers et les autres limites sont dits par le message de refus (D-409).
+DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
+
+
 class DocumentForm(forms.Form):
-    """Plan ou document ajouté par le bureau (FR-040) : jamais « avec prix » et visible."""
+    """Plan ou document du bureau (FR-040) : mêmes champs, mêmes mots et même ordre que
+    « Ajouter un document » de la rubrique (C-G11) ; jamais « avec prix » et montré."""
 
     optional_fields = ("label",)
 
-    kind = forms.ChoiceField(
-        label="Classer dans",
-        choices=DocumentKind.choices,
-        initial=DocumentKind.DOCUMENT,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
-    )
+    is_plan = forms.BooleanField(label="C'est un plan", required=False)
     label = forms.CharField(
-        label="Libellé",
+        label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
-        help_text="Sans libellé, on affiche le nom du fichier.",
+        help_text="Sinon, le nom du fichier sert de titre.",
     )
-    has_prices = forms.BooleanField(label="Contient des prix", required=False)
-    # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
-    team_visible = forms.BooleanField(
-        label="Montré à l'équipe",
+    has_prices = forms.BooleanField(
+        label="Contient des prix",
         required=False,
-        help_text="L'équipe du chantier le voit au téléphone.",
+        help_text="Un document qui contient des prix reste au bureau.",
+        widget=forms.CheckboxInput(attrs={"data-office-only": "visibility"}),
     )
+    # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
+    visibility = forms.ChoiceField(
+        label="Visibilité",
+        choices=VISIBILITY,
+        initial=OFFICE_ONLY,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Montré à l'équipe : l'équipe du chantier le voit au téléphone.",
+    )
+
+    @staticmethod
+    def initial_for(document) -> dict:
+        return {
+            "is_plan": document.kind == DocumentKind.PLAN,
+            "label": document.label,
+            "has_prices": document.has_prices,
+            "visibility": TEAM if document.team_visible else OFFICE_ONLY,
+        }
 
     def clean_label(self) -> str:
         return " ".join(self.cleaned_data.get("label", "").split())
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get("has_prices") and cleaned.get("team_visible"):
-            self.add_error("team_visible", PRICES_HIDDEN)
+        if cleaned.get("has_prices") and cleaned.get("visibility") == TEAM:
+            self.add_error("has_prices", PRICES_HIDDEN)
         return cleaned
 
-
-DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
-DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
+    def values(self) -> dict:
+        """Les champs du document, dans les mots du modèle (service ``files``)."""
+        data = self.cleaned_data
+        return {
+            "kind": DocumentKind.PLAN if data["is_plan"] else DocumentKind.DOCUMENT,
+            "label": data["label"],
+            "has_prices": data["has_prices"],
+            "team_visible": data["visibility"] == TEAM,
+        }
 
 
 class DocumentAddForm(DocumentForm):
-    file = forms.FileField(
-        label="Choisir un fichier",
+    # La tuile dit « Choisir des fichiers », comme « Ajouter un document » de la rubrique (C-G11,
+    # D-409).
+    uploads = MultipleFileField(
+        label="Choisir des fichiers",
         help_text=DOCUMENT_HINT,
-        error_messages={"required": "Choisissez le fichier."},
-        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        error_messages={"required": "Choisissez au moins un fichier."},
+        widget=MultipleFileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
 
-    field_order = ["file", "kind", "label", "has_prices", "team_visible"]
+    field_order = ["uploads", "is_plan", "label", "has_prices", "visibility"]
+
+    def clean_uploads(self):
+        uploads = self.cleaned_data.get("uploads") or []
+        if not uploads:
+            raise ValidationError("Choisissez au moins un fichier.")
+        if len(uploads) > MAX_FILES:
+            raise ValidationError(f"Envoyez {MAX_FILES} fichiers au plus à la fois.")
+        return uploads
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("label") and len(cleaned.get("uploads") or []) > 1:
+            self.add_error("label", LABEL_FOR_ONE)
+        return cleaned
 
 
 def team_steps(worksite, user):
@@ -861,10 +1024,10 @@ class TeamDocumentForm(OnceForm):
         widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
     label = forms.CharField(
-        label="Libellé",
+        label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
-        help_text="À défaut, le nom du fichier.",
+        help_text="Sinon, le nom du fichier sert de titre.",
     )
 
     def __init__(self, *args, worksite, user, **kwargs):
@@ -883,8 +1046,8 @@ class TeamDocumentForm(OnceForm):
 
 
 def team_names(users) -> str:
-    """« Lou Lavabo, Tom Terrain » : une équipe dans l'ordre alphabétique."""
-    return ", ".join(person.display_name for person in sorted(users, key=name_order))
+    """« Lou Lavabo, Tom Terrain » : une équipe dans l'ordre où les noms s'écrivent (C-G9)."""
+    return ", ".join(person_name(person) for person in sorted(users, key=written_order))
 
 
 def search_filter(text: str, *, with_client: bool) -> Q:

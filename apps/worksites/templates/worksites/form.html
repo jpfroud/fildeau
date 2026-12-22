@@ -20,6 +20,8 @@
     <fieldset class="section">
       <legend>Chantier</legend>
       <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+      {# C-G10 (décision 23) : un chantier n'a pas de dates à lui ; « Modifier » ne les cherche plus. #}
+      <p class="hint">Les dates viennent des étapes.</p>
     </fieldset>
 
     <fieldset class="section">
@@ -41,25 +43,26 @@
 
     <fieldset class="section">
       <legend>Devis</legend>
-      <p class="hint">Réservé au bureau : jamais montré aux intervenants.</p>
+      <p class="hint">Réservé au bureau : jamais montré à l'équipe.</p>
       <div class="field-row">
         <div class="field grow{% if form.quote_reference.errors %} has-error{% endif %}">{{ form.quote_reference.as_field_group }}</div>
         <div class="field{% if form.quote_amount.errors %} has-error{% endif %}">{{ form.quote_amount.as_field_group }}</div>
       </div>
-      <div class="field narrow{% if form.hours_budget.errors %} has-error{% endif %}">{{ form.hours_budget.as_field_group }}</div>
     </fieldset>
 
     <fieldset class="section">
       <legend>Équipe</legend>
       <div class="field{% if form.manager.errors %} has-error{% endif %}">{{ form.manager.as_field_group }}</div>
       <div class="field{% if form.team.errors %} has-error{% endif %}">{{ form.team.as_field_group }}</div>
+      {# Le budget d'heures avec l'équipe qui les fait (C-G10, décision 23) ; bureau seulement, comme tout ce formulaire. #}
+      <div class="field narrow{% if form.hours_budget.errors %} has-error{% endif %}">{{ form.hours_budget.as_field_group }}</div>
     </fieldset>
 
     {% if plan is not None %}
       {# Lot L5 (rang 10, D-485, D-413) : une rangée par étape habituelle, nom et dates ; créée avec le chantier et son équipe par défaut quand elle a ses dates, sinon proposée ensuite sur la fiche. #}
       <fieldset class="section ws-plan" aria-describedby="ws-plan-hint">
         <legend>Étapes</legend>
-        <p class="hint" id="ws-plan-hint">Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche.</p>
+        <p class="hint" id="ws-plan-hint">Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche. {{ team_reads }}</p>
         {{ plan.management_form }}
         {% if plan.non_form_errors %}<div class="errors" role="alert">{% for error in plan.non_form_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
         {% if plan.forms %}
@@ -71,13 +74,22 @@
                   <div class="field{% if row.start_date.errors %} has-error{% endif %}">{{ row.start_date.as_field_group }}</div>
                   <div class="field{% if row.end_date.errors %} has-error{% endif %}">{{ row.end_date.as_field_group }}</div>
                 </div>
+                {# Spec 024 (T017) : moment de l'étape, liste et deux heures, mêmes règles que le créneau d'un rendez-vous ; les deux heures restent ensemble. #}
+                <div class="stp-plan-moment">
+                  <div class="field stp-plan-slot{% if row.slot.errors %} has-error{% endif %}">{{ row.slot.as_field_group }}</div>
+                  <div class="stp-plan-times">
+                    <div class="field{% if row.start_time.errors %} has-error{% endif %}">{{ row.start_time.as_field_group }}</div>
+                    <div class="field{% if row.end_time.errors %} has-error{% endif %}">{{ row.end_time.as_field_group }}</div>
+                  </div>
+                </div>
               </li>
             {% endfor %}
           </ol>
         {% else %}
           <p class="hint">Aucune étape habituelle : vous ajoutez les étapes sur la fiche, juste après la création.</p>
         {% endif %}
-        <p class="ws-plan-settings"><a href="{% url 'usual_steps:settings' %}">Modifier la liste des étapes habituelles</a></p>
+        {# Ouverte dans un nouvel onglet : ce qui est déjà tapé reste ici (relecture iOS R-127, D-539 ; vérifié : par le menu, la saisie était perdue). #}
+        <p class="ws-plan-settings"><a href="{% url 'usual_steps:settings' %}" target="_blank" rel="noopener">Modifier la liste des étapes habituelles</a> <span class="hint">(s'ouvre à part : votre saisie reste ici)</span></p>
       </fieldset>
     {% endif %}
 

@@ -40,7 +40,7 @@
 
       <section class="report-card" aria-labelledby="travaux">
         {# « Travaux effectués » comme s1-09 : ce que lit le client qui signe ; la tuile et la page de saisie restent « Compte rendu » (D-404). #}
-        <h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>
+        <h2 id="travaux" class="card-title i-pen">Travaux effectués</h2>
         <div class="report-row">
           <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
           <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>

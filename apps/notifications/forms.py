@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.interventions import workday
 from apps.interventions.models import duration_label
 from apps.staff import photos, presence
 from apps.staff.employees import employee_of
@@ -17,6 +18,7 @@ from .models import (
     MAX_ALERT_DELAY,
     MAX_MESSAGE,
     MIN_ALERT_DELAY,
+    Device,
     Mode,
 )
 from .urgent import available_workers, round_down
@@ -40,6 +42,11 @@ class WorkerRow:
     away: bool
     checked: bool
     input_id: str
+    # N-G1 (D-484, FR-015) : sa journée en mots courts, s'il reçoit les notifications sur au
+    # moins un appareil et son numéro pour l'appeler.
+    day: tuple[str, ...] = ()
+    receives: bool = True
+    phone: str = ""
 
 
 class WorkerField(forms.ModelChoiceField):
@@ -77,7 +84,9 @@ class DispatchForm(forms.Form):
         label="Heure de début, aujourd'hui",
         required=False,
         widget=forms.TimeInput(attrs={"type": "time", "step": 300}, format="%H:%M"),
-        help_text="Arrondie aux 5 minutes inférieures\u00a0; pour un envoi à un intervenant.",
+        # R-34 (relecture sur iPhone) : un exemple plutôt que « inférieures » ; le champ se cache
+        # quand l'urgence est proposée à l'équipe, « pour un envoi à un intervenant » est de trop.
+        help_text="Arrondie aux 5 minutes\u00a0: 10:07 devient 10:05.",
     )
     duration = forms.TypedChoiceField(
         label="Durée estimée",
@@ -108,6 +117,7 @@ class DispatchForm(forms.Form):
             },
         )
         super().__init__(*args, **kwargs)
+        self.now = now
         self.today = now.date()
         available = {person.pk for person in available_workers(now)}
         people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
@@ -118,13 +128,15 @@ class DispatchForm(forms.Form):
         field.away = frozenset(person.pk for person in field.queryset if person.pk not in available)
 
     def worker_rows(self) -> list[WorkerRow]:
-        """Rangées du choix (D-204) : photo ou initiales, nom, fonction, pastille du jour de la
-        liste « Employés » (même source, ``presence``), « absent maintenant » s'il l'est ; un
-        nombre de lectures fixe, quel que soit le nombre d'intervenants."""
+        """Rangées du choix (D-204) : photo ou initiales, nom, fonction, pastille de la liste
+        « Employés » à ce moment (même source, ``presence`` ; B-G12), « absent maintenant » s'il
+        l'est ; un nombre de lectures fixe, quel que soit le nombre d'intervenants."""
         field = self.fields["worker"]
         bound = self["worker"]
         people = list(field.queryset)
-        states = presence.presences(people, self.today)
+        states = presence.presences(people, self.today, at=self.now)
+        days = workday.day_texts(people, self.today)
+        receiving = set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
         chosen = str(bound.value() or "")
         rows = []
         for index, person in enumerate(people):
@@ -138,6 +150,9 @@ class DispatchForm(forms.Form):
                     away=person.pk in field.away,
                     checked=str(person.pk) == chosen,
                     input_id=f"{bound.auto_id}_{index}",
+                    day=tuple(days[person.pk]),
+                    receives=person.pk in receiving,
+                    phone=employee.work_phone or person.phone,
                 )
             )
         return rows

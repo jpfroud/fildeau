@@ -66,6 +66,7 @@ def _get_routes(sample):
         reverse("directory:location_update", args=[sample["location"].pk]),
         reverse("directory:occupant", args=[sample["location"].pk]),
         reverse("directory:person", args=[sample["person"].pk]),
+        reverse("directory:person_update", args=[sample["person"].pk]),
         reverse("directory:suggest", args=["demandeurs"]) + "?prefixe=requester&requester_name=reg",
         reverse("directory:choose", args=["demandeurs"]) + "?prefixe=requester",
     ]
@@ -84,6 +85,7 @@ def _post_routes(sample):
         reverse("directory:location_update", args=[sample["location"].pk]),
         reverse("directory:occupant", args=[sample["location"].pk]),
         reverse("directory:person", args=[sample["person"].pk]),
+        reverse("directory:person_update", args=[sample["person"].pk]),
         reverse("directory:person_erase", args=[sample["person"].pk]),
     ]
 
@@ -146,8 +148,12 @@ def _namespace_routes(namespace):
 def test_every_route_of_a_screen_family_has_its_policy(namespace, policy):
     routes = list(_namespace_routes(namespace))
     assert routes
+    # La fiche d'un rendez-vous simple s'ouvre aussi à ses personnes (spécification 025, D-524,
+    # R10) : connexion exigée, puis le droit par objet dans la vue (403 sinon, même pour un
+    # numéro inconnu) ; toutes les autres adresses du planning restent au bureau.
+    exceptions = {"meeting": "authenticated"} if namespace == "planning" else {}
     assert {pattern.name: pattern.callback.access_policy for pattern in routes} == {
-        pattern.name: policy for pattern in routes
+        pattern.name: exceptions.get(pattern.name, policy) for pattern in routes
     }
 
 

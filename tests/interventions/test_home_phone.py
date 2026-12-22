@@ -7,16 +7,20 @@ produits (tests négatifs).
 """
 
 import re
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core import sections
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.interventions import activities, planning, timekeeping
 from apps.interventions.models import Intervention, Priority, Status, TimeEntry
+from apps.worksites import services as worksite_services
 from tests import factories, pages
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -77,7 +81,7 @@ QUICK = {
 QUICK_BY_ROLE = {
     "technicien": [
         ("i-helmet", "/chantiers/"),
-        ("i-calendar-check", "/mes-interventions/"),
+        ("i-calendar", "/mes-interventions/"),  # une icône par sens (T-A23)
         ("i-folder", "/documents/"),
         ("i-box", "/depot/pris/"),
         ("i-chat", "/discussions/"),
@@ -172,6 +176,9 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
         reverse("interventions:list"),
         reverse("billing:to_invoice"),
     ]
+    # « À facturer » : le document coché du tableau de bord du bureau, pas un ticket (N-G4).
+    assert f'<a class="mini-tile i-report" href="{reverse("billing:to_invoice")}">' in tiles
+    assert "i-receipt" not in tiles
 
 
 def test_office_tiles_show_no_urgent_flag_without_urgent_of_the_day(
@@ -189,7 +196,8 @@ def test_quick_access_of_each_role_is_unchanged(role, request, login_client):
     )
     tiles = re.findall(r'<a class="quick-link (i-[\w-]+)" href="([^"]+)">', quick)
     assert tiles == QUICK_BY_ROLE[role]
-    assert ("Géo\u00adlocalisation</a>" in quick) is (role != "technicien")
+    # R-138 : « Carte » sur la tuile (décision 10) ; le menu garde « Géolocalisation ».
+    assert ("Carte</a>" in quick) is (role != "technicien")
 
 
 @pytest.mark.parametrize("role", ["technicien", "bureau", "direction"])
@@ -331,6 +339,53 @@ def test_each_event_reads_as_a_short_sentence(bureau, action, new, text):
     assert (latest.text, latest.who, latest.intervention) == (text, "Système", job)
 
 
+def _planned(job, actor, at):
+    return AuditEntry.objects.create(
+        action="intervention.status",
+        actor=actor,
+        object_type="intervention",
+        object_id=str(job.pk),
+        field="status",
+        new_value="Planifiée",
+        at=at,
+    )
+
+
+def test_created_and_planned_together_make_one_card(bureau, make_user):
+    """R-137 : une demande créée avec son rendez-vous (même personne, même minute) fait une seule
+    carte « Reçue et planifiée » ; planifiée plus tard, ou par une autre personne, deux cartes."""
+    together, later, other = (factories.intervention(bureau) for _ in range(3))
+    created = {
+        entry.object_id: entry.at
+        for entry in AuditEntry.objects.filter(action="intervention.create")
+    }
+    _planned(together, bureau, created[str(together.pk)] + timedelta(seconds=40))
+    _planned(later, bureau, created[str(later.pk)] + timedelta(minutes=5))
+    _planned(other, make_user("direction"), created[str(other.pk)] + timedelta(seconds=10))
+    found = {
+        (activity.intervention.pk, activity.text)
+        for activity in activities.latest(Intervention.objects.all())
+    }
+    assert found == {
+        (together.pk, "Reçue et planifiée"),
+        (later.pk, "Intervention planifiée"),
+        (later.pk, "Demande reçue"),
+        (other.pk, "Intervention planifiée"),
+        (other.pk, "Demande reçue"),
+    }
+
+
+def test_merged_cards_still_fill_the_ten_places(bureau):
+    """Une carte réunie n'en retire pas une autre : toujours dix cartes quand il y a de quoi."""
+    jobs = [factories.intervention(bureau) for _ in range(activities.SIZE)]
+    for job in jobs:
+        entry = AuditEntry.objects.get(action="intervention.create", object_id=str(job.pk))
+        _planned(job, bureau, entry.at + timedelta(seconds=5))
+    found = activities.latest(Intervention.objects.all())
+    assert len(found) == activities.SIZE
+    assert {activity.text for activity in found} == {"Reçue et planifiée"}
+
+
 def test_other_journal_lines_are_not_activities(bureau):
     job = factories.intervention(bureau)
     record(
@@ -362,3 +417,81 @@ def test_without_the_hours_app_the_counter_shows_entered_minutes_without_link(
         page = _home(login_client(technicien))
     assert '<li class="mini-tile i-clock"><span class="count">1 h 30</span>' in page
     assert 'href="/profil/heures/"' not in page
+
+
+@pytest.fixture
+def monday(monkeypatch):
+    """Lundi 21 décembre 2026, 10 h à Genève : dates et heures fixes, objets créés compris."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 21, 9, 0, tzinfo=UTC))
+    return date(2026, 12, 21)
+
+
+def _steps_and_a_job_of_the_day(bureau, technicien, day):
+    """Une étape « Toute la journée », une de 13:30 à 16:00 et un dépannage de 08:00 à 10:00."""
+    site = make.worksite(bureau, name="Villa de la journée")
+    make.step(site, bureau, label="Pose du jour", start=day, end=day, team=[technicien])
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Raccords tardifs",
+        start_date=day,
+        end_date=day,
+        team=[technicien],
+        slot="heure",
+        start_time=time(13, 30),
+        end_time=time(16, 0),
+    )
+    return factories.planned(
+        bureau, [technicien], day, "heure", start_time=time(8, 0), end_time=time(10, 0)
+    )
+
+
+def _names(items) -> list:
+    return [
+        item.span.step if isinstance(item, planning.SiteCard) else item.intervention.number
+        for item in items
+    ]
+
+
+def test_the_day_of_a_technician_follows_the_order_of_the_day(
+    monday, login_client, bureau, technicien
+):
+    """Spec 024 (R7, FR-012) et D-359 réunies (D-531) : aujourd'hui, le dépannage à démarrer
+    en tête (s1-07), puis ses étapes et ses autres dépannages par la clé des rendez-vous :
+    l'étape « Toute la journée » avant l'étape de 13:30 ; le moment écrit, rien pour la
+    journée. Même ordre dans sa semaine ; un autre jour, sans tête : l'étape « Toute la
+    journée », le dépannage de 08:00, puis l'étape de 13:30."""
+    day = monday
+    job = _steps_and_a_job_of_the_day(bureau, technicien, day)
+    expected = [job.number, "Pose du jour", "Raccords tardifs"]
+    assert _names(planning.worker_lists(technicien, today=day).today_items) == expected
+    (monday,) = planning.worker_week(technicien, day, today=day).days
+    assert _names(monday.items) == expected
+    (other,) = planning.worker_week(technicien, day, today=day - timedelta(days=1)).days
+    assert _names(other.items) == ["Pose du jour", job.number, "Raccords tardifs"]
+    page = _home(login_client(technicien))
+    assert page.index(job.number) < page.index("Pose du jour") < page.index("Raccords tardifs")
+    # Le moment, après le point de « {% dot %} » (D-407) ; rien pour toute la journée.
+    assert page.count('class="ws-job-moment"') == 1
+    assert '<span class="dot"> </span><span class="ws-job-moment">13:30–16:00</span>' in page
+
+
+def test_a_step_comes_before_a_job_of_the_same_moment(monday, bureau, technicien):
+    """R7 : à clé égale (deux « Matin »), l'étape passe avant le dépannage ; aujourd'hui, le
+    dépannage à démarrer reste en tête (D-359, D-531)."""
+    day = monday
+    site = make.worksite(bureau)
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Dépose",
+        start_date=day,
+        end_date=day,
+        team=[technicien],
+        slot="matin",
+    )
+    job = factories.planned(bureau, [technicien], day, "matin")
+    lists = planning.worker_lists(technicien, today=day)
+    assert _names(lists.today_items) == [job.number, "Dépose"]
+    (other,) = planning.worker_week(technicien, day, today=day - timedelta(days=1)).days
+    assert _names(other.items) == ["Dépose", job.number]

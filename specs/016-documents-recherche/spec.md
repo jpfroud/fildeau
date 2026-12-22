@@ -122,7 +122,7 @@ Le tableau de bord du bureau suit la maquette s1-13 : la troisième tuile redevi
 **Acceptance Scenarios**:
 
 1. **Given** trois documents rangés ces sept derniers jours, et des photos ajoutées aux rapports, **When** le bureau ouvre le tableau de bord, **Then** la troisième tuile montre « Documents récents » et « 3 » (les photos des rapports ne comptent pas), et mène à la vue « Documents » filtrée sur les sept derniers jours.
-2. **Given** des documents récents, **When** le tableau de bord s'affiche, **Then** le bloc montre les trois derniers : icône PDF ou photo (ou plan, vidéo), nom, « Ajouté aujourd'hui – 10:14 » (ou « hier », ou la date), et « Voir tout ».
+2. **Given** des documents récents, **When** le tableau de bord s'affiche, **Then** le bloc montre les trois derniers : icône PDF ou photo (ou plan, vidéo), nom, le chantier ou la rue (recette finale, N-F4), et « Voir tout ».
 3. **Given** aucun document ajouté ces sept derniers jours, **When** le tableau de bord s'affiche, **Then** la tuile montre 0 et le bloc le dit en une phrase, sans rien d'inventé.
 4. **Given** des demandes à planifier, **When** le bureau regarde le menu, **Then** l'entrée « Planning » montre leur nombre (lu « n à planifier ») ; le bouton « À planifier » de la page Planning et l'onglet « À planifier » le montrent aussi ; sans demande à planifier, aucune pastille.
 5. **Given** le grand écran de 1280 × 720, **When** le tableau de bord s'affiche, **Then** il tient toujours sur un écran (D-138).
@@ -221,7 +221,7 @@ Le bureau range un tableau Excel (tarifs d'un fournisseur, relevé de compteurs)
 **Tableau de bord, menu et look**
 
 - **FR-022**: La troisième tuile du tableau de bord du bureau DOIT montrer « Documents récents » : le nombre de documents rangés (vue « Documents », D-281) ajoutés ces sept derniers jours, et mener à cette vue filtrée sur cette période.
-- **FR-023**: Le bloc « Documents récents » DOIT remplacer son cadre « Bientôt » : les trois derniers documents rangés, avec l'icône de leur nature, leur nom, « Ajouté aujourd'hui – 10:14 », « Ajouté hier – 16:32 » ou la date, un lien vers chacun et « Voir tout » (vue « Documents ») ; sans document récent, une phrase le dit.
+- **FR-023**: Le bloc « Documents récents » DOIT remplacer son cadre « Bientôt » : les trois derniers documents rangés (et deux de plus quand l'écran a la hauteur : décision 30 de la recette finale, look-c n° 11), avec l'icône de leur nature, leur nom, le chantier ou la rue d'où il vient (« Entreprise » pour un document de l'entreprise), un lien vers chacun et « Voir tout » (vue « Documents ») ; sans document récent, une phrase le dit. Recette finale (look-c n° 8, N-F4, décision 30) : le chantier ou la rue remplace « Ajouté aujourd'hui – 10:14 », qui ne disait pas de quel chantier ou de quelle rue venait le document ; lus avec les trois rangées, sans lecture de plus.
 - **FR-024**: Le nombre des demandes « À planifier » DOIT rester visible du bureau hors du tableau de bord (D-282) : en pastille sur l'entrée « Planning » du menu (lue « n à planifier », absente à 0), sur le bouton « À planifier » de la page Planning, sur l'onglet « À planifier » (D-175) et sur l'accueil du bureau au téléphone.
 - **FR-025**: Les écrans DOIVENT suivre la maquette s1-13 (tuile, bloc, champ, entrée du menu), les rangées de s1-16 (liste) et les cartes C2 (fiche) ; contraste WCAG AA, jamais la couleur seule, lecteurs d'écran, cibles de 44 px au téléphone, aucun défilement de côté de 320 px au grand écran.
 
@@ -241,6 +241,7 @@ Le bureau range un tableau Excel (tarifs d'un fournisseur, relevé de compteurs)
 - **FR-026**: L'ajout, chaque modification (avant et après) et le retrait d'un document de la rubrique DOIVENT passer au journal, sans le contenu du fichier. La consultation et le téléchargement n'y passent pas, comme pour les pièces jointes de la V1.
 - **FR-027**: Un document de la rubrique DOIT être gardé tant que le bureau ne le retire pas (aucun effacement automatique), comme les pièces jointes de la V1 et les fichiers des chantiers.
 - **FR-028**: La taille d'un envoi DOIT rester sous la limite que le serveur accepte déjà, pour qu'aucun réglage du serveur ne change ; l'espace disque et les sauvegardes DOIVENT rester suivis par la surveillance existante (alerte à 85 % du disque, T3), et le runbook DOIT dire ce que les vidéos y ajoutent, et que les fichiers sont servis sans compression ni transformation par le serveur frontal (une plage d'octets doit rester exacte, D-286).
+- **FR-029**: Les photos de chantier DOIVENT avoir leur vignette et un titre clair (« Photo de l'étape « … » » ou « Photo du chantier ») dans « Documents » ; les deux boutons d'ajout de l'onglet « Documents » d'un chantier DOIVENT nommer leur place (« Ajouter à l'immeuble », « Ajouter un document ») ; l'aide de la visibilité DOIT tenir en une phrase selon le rattachement ; « Titre » et « Sinon, le nom du fichier sert de titre. » partout *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-538, D-539).
 
 ### Key Entities *(include if feature involves data)*
 

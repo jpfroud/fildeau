@@ -27,7 +27,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Cast, Coalesce, Concat, NullIf
+from django.db.models.functions import Cast, Coalesce, Concat, NullIf, Trim
 from django.urls import reverse
 from django.utils import timezone
 
@@ -58,7 +58,7 @@ NATURES = {
     Nature.BON: "Bons de travail",
 }
 TARGETS = {
-    "entreprise": "Entreprise",
+    "entreprise": "Notre entreprise",  # C-G12, décision 23
     "immeubles": "Immeubles et lieux",
     "chantiers": "Chantiers",
     "interventions": "Interventions",
@@ -82,8 +82,10 @@ COLUMNS = (
     "row_team",
     "row_prices",
     "row_filed",
+    "row_place",
 )
-# Nature d'une rangée : son icône (R11 : une icône par nature, pas de vignette) et son nom.
+# Nature d'une rangée : son icône (R11 : une icône par nature ; une photo a sa vignette depuis
+# la relecture iOS du groupe 2, R-7, D-538) et son nom.
 ICONS = {
     Nature.DOCUMENT: "i-file",
     Nature.PLAN: "i-plan",
@@ -155,6 +157,20 @@ def _null() -> Cast:
     """Clé absente, typée : PostgreSQL réunit les branches deux à deux, et deux ``NULL`` sans
     type deviendraient du texte, que la branche suivante (un entier) ne rejoindrait plus."""
     return Cast(Value(None), output_field=BigIntegerField())
+
+
+def _street(path: str) -> Trim:
+    """Rue et numéro de l'immeuble lu par ``path`` (« Rue du Lac 12 »), comme ``street_line``."""
+    return Trim(
+        Concat(F(f"{path}__street"), Value(" "), F(f"{path}__number"), output_field=CharField())
+    )
+
+
+def _place(expression, *, place: bool):
+    """Colonne ``row_place`` : le chantier ou la rue d'un fichier (« Documents récents », recette
+    finale N-F4), lue avec les dernières rangées seulement ; la liste n'en a pas besoin et ne
+    fait aucune jointure de plus (vide)."""
+    return expression if place else Value("", output_field=CharField())
 
 
 def _title(*, with_label: bool):
@@ -266,7 +282,7 @@ def _documents(user, filters: Filters):
     return _text(_since(found, filters), filters, user=user, source=DOC, with_label=True)
 
 
-def _documents_aligned(found):
+def _documents_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(DOC, output_field=CharField()),
@@ -290,6 +306,16 @@ def _documents_aligned(found):
         row_number=Value("", output_field=CharField()),
         row_team=F("team_visible"),
         row_prices=F("has_prices"),
+        row_place=_place(
+            Case(
+                When(intervention__isnull=False, then=_street("intervention__location__building")),
+                When(location__isnull=False, then=_street("location__building")),
+                When(building__isnull=False, then=_street("building")),
+                default=Value("Entreprise"),
+                output_field=CharField(),
+            ),
+            place=place,
+        ),
         row_filed=Value(True, output_field=BooleanField()),
     )
 
@@ -314,7 +340,7 @@ def _attachments(user, filters: Filters):
     return _text(_since(found, filters), filters, user=user, source=ATT, with_label=False)
 
 
-def _attachments_aligned(found):
+def _attachments_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(ATT, output_field=CharField()),
@@ -337,6 +363,7 @@ def _attachments_aligned(found):
         row_number=F("intervention__number"),
         row_team=F("visible_to_field"),
         row_prices=Value(False, output_field=BooleanField()),
+        row_place=_place(_street("intervention__location__building"), place=place),
         row_filed=Case(
             When(kind=AttachmentKind.DOCUMENT, then=Value(True)),
             default=Value(False),
@@ -364,7 +391,7 @@ def _worksite_documents(user, filters: Filters):
     return _text(_since(found, filters), filters, user=user, source=WSDOC, with_label=True)
 
 
-def _worksite_documents_aligned(found):
+def _worksite_documents_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(WSDOC, output_field=CharField()),
@@ -386,6 +413,7 @@ def _worksite_documents_aligned(found):
         row_number=F("worksite__number"),
         row_team=F("team_visible"),
         row_prices=F("has_prices"),
+        row_place=_place(F("worksite__name"), place=place),
         row_filed=Value(True, output_field=BooleanField()),
     )
 
@@ -402,12 +430,25 @@ def _worksite_photos(user, filters: Filters):
     return _text(_since(found, filters), filters, user=user, source=WSPHOTO, with_label=False)
 
 
-def _worksite_photos_aligned(found):
+def _photo_title():
+    """Titre d'une photo de chantier (relecture iOS du groupe 2, R-7, D-538) : son étape, sinon
+    le chantier (écrit dessous), jamais le nom de son fichier (« etape-2-1.jpg »)."""
+    return Case(
+        When(
+            step__isnull=False,
+            then=Concat(Value("Photo de l'étape « "), F("step__label"), Value(" »")),
+        ),
+        default=Value("Photo du chantier"),
+        output_field=CharField(),
+    )
+
+
+def _worksite_photos_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(WSPHOTO, output_field=CharField()),
         row_id=F("pk"),
-        row_title=_title(with_label=False),
+        row_title=_photo_title(),
         row_name=F("original_name"),
         # Une photo de chantier est une image ; son type n'est pas enregistré.
         row_type=Value("image/*", output_field=CharField()),
@@ -421,6 +462,7 @@ def _worksite_photos_aligned(found):
         row_number=F("worksite__number"),
         row_team=Value(True, output_field=BooleanField()),
         row_prices=Value(False, output_field=BooleanField()),
+        row_place=_place(F("worksite__name"), place=place),
         row_filed=Value(False, output_field=BooleanField()),
     )
 
@@ -454,6 +496,13 @@ class Row:
     team_visible: bool = False
     has_prices: bool = False
     content_type: str = ""
+    place: str = ""  # le chantier ou la rue (dernières rangées seulement)
+    # Vignette d'une photo (R-7, D-538) : celle du chantier ou de la pièce jointe.
+    thumb_url: str = ""
+
+    @property
+    def on_worksite(self) -> bool:
+        return self.source in (WSDOC, WSPHOTO)
 
     @property
     def icon(self) -> str:
@@ -580,17 +629,19 @@ def rows(user, found: list[dict]) -> list[Row]:
         if worksite is not None:
             row.target_label = f"Chantier {worksite.number} · {worksite.name}"
         row.url = _url(row.source, row.id, row.nature, item["row_number"], office=office)
+        row.thumb_url = _thumb_url(row.source, row.id, row.nature, item["row_number"])
         result.append(row)
     return result
 
 
 def latest(user, filters: Filters, size: int) -> list[Row]:
-    """Les derniers fichiers de la liste, en une lecture : titre, nature, date et adresse,
-    sans rattachement ni auteur (tableau de bord, « Documents récents »)."""
+    """Les derniers fichiers de la liste, en une lecture : titre, nature, date, adresse et le
+    chantier ou la rue (« Entreprise » pour un document de l'entreprise), sans rattachement ni
+    auteur (tableau de bord, « Documents récents »)."""
     branches = list(_branches(user, filters))
     if not branches:
         return []
-    aligned = [align(found) for found, align in branches]
+    aligned = [align(found, place=True) for found, align in branches]
     combined = aligned[0].union(*aligned[1:], all=True) if len(aligned) > 1 else aligned[0]
     office = user.allows("office")
     return [
@@ -609,6 +660,7 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
             ),
             target_label="",
             content_type=item["row_type"],
+            place=item["row_place"],
         )
         for item in combined.order_by("-row_at", "-row_source", "-row_id")[:size]
     ]
@@ -617,6 +669,16 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
 def _by_id(queryset, ids) -> dict:
     ids = {pk for pk in ids if pk is not None}
     return {item.pk: item for item in queryset.filter(pk__in=ids)} if ids else {}
+
+
+def _thumb_url(source: str, pk: int, nature: str, number: str) -> str:
+    """Vignette d'une photo de chantier ou d'une photo jointe à une intervention (R-7, D-538) ;
+    chaque adresse contrôle à nouveau les droits de la personne."""
+    if source == WSPHOTO:
+        return reverse("worksites:photo_thumb", args=[number, pk])
+    if source == ATT and nature == Nature.PHOTO:
+        return reverse("attachments:thumb", args=[pk])
+    return ""
 
 
 def _url(source: str, pk: int, nature: str, number: str, *, office: bool) -> str:

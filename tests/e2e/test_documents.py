@@ -63,9 +63,8 @@ TARGETS = (
     ".field.check label, select, textarea, "
     "input:not([type=hidden]):not([type=radio]):not([type=checkbox])"
 )
-PRICES_STAY = (
-    "Un document qui contient des prix reste au bureau : décochez « Montré à l'équipe » "
-    "ou « Contient des prix »."
+TITLE_FOR_ONE = (
+    "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
 
 
@@ -109,11 +108,14 @@ def _beyond(page: Page, scope: str) -> list[str]:
 def _small_targets(page: Page, scope: str = "main") -> list[str]:
     """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille. Un bouton caché à
     l'écran (« Filtrer » des filtres qui agissent au choix, D-399) n'est pas une cible : il ne
-    reparaît qu'au clavier."""
+    reparaît qu'au clavier. Le changement de page du haut est plus petit avec une souris (D-606) ;
+    au doigt, il a ses 44 px comme les autres (D-409), ce que ``_top_pages_by_finger`` mesure."""
     return page.locator(scope).first.evaluate(
         """(scope, selector) => [...scope.querySelectorAll(selector)]
           .filter((element) => element.getClientRects().length)
           .filter((element) => getComputedStyle(element).clipPath !== "inset(50%)")
+          .filter((element) => matchMedia("(pointer: coarse)").matches
+            || !element.matches(".pagination:has(~ .pagination) a"))
           .map((element) => [element, element.getBoundingClientRect()])
           .filter(([, box]) => box.width < 44 || box.height < 44)
           .map(([element, box]) => {
@@ -122,6 +124,27 @@ def _small_targets(page: Page, scope: str = "main") -> list[str]:
           })""",
         TARGETS,
     )
+
+
+def _top_pages_by_finger(page: Page) -> None:
+    """La même page au doigt (D-409) : chaque lien du changement de page du haut a ses 44 px."""
+    touch = page.context.browser.new_context(
+        storage_state=page.context.storage_state(), has_touch=True, is_mobile=True, viewport=PHONE
+    )
+    try:
+        finger = touch.new_page()
+        finger.goto(page.url)
+        links = finger.get_by_role("navigation", name="Pages, en haut de la liste").get_by_role(
+            "link"
+        )
+        expect(links.first).to_be_visible()
+        sizes = links.evaluate_all(
+            "(links) => links.map((link) => link.getBoundingClientRect())"
+            ".map((box) => [Math.round(box.width), Math.round(box.height)])"
+        )
+        assert all(width >= 44 and height >= 44 for width, height in sizes), sizes
+    finally:
+        touch.close()
 
 
 def _screen_ok(page: Page, screen: str, scope: str = "main") -> None:
@@ -148,7 +171,7 @@ def _add(page: Page, files: list, *, number="", label="", team=False, prices=Fal
         page.get_by_label(_label("Numéro de l'intervention")).fill(number)
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=files)
     if label:
-        page.get_by_label(_label("Libellé (facultatif)")).fill(label)
+        page.get_by_label(_label("Titre (facultatif)")).fill(label)
     if team:
         page.get_by_label("Montré à l'équipe", exact=True).check()
     if prices:
@@ -199,7 +222,8 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     # « Ajouter un document » : l'immeuble est déjà choisi, « Bureau seulement » aussi.
     box.get_by_role("link", name="Ajouter un document").click()
     expect(page.get_by_role("heading", name="Ajouter un document")).to_be_visible()
-    expect(page.get_by_label(f"Immeuble : {building}", exact=True)).to_be_checked()
+    # Un seul lieu possible : une phrase à la place d'un seul rond coché (C-G13, point 17 de f4).
+    expect(page.locator("p.doc-single-place")).to_have_text(f"Rattaché à : Immeuble : {building}")
     expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
     _screen_ok(page, screen)
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(
@@ -228,24 +252,30 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     expect(video).to_contain_text(f"Intervention {number}")
     expect(video).to_contain_text("Montré à l'équipe")
 
-    # « Contient des prix » avec « Montré à l'équipe » : refusé, la saisie reste.
+    # « Contient des prix » impose « Bureau seulement » tout de suite (C-G11) ; un refus (un
+    # titre pour deux fichiers) garde la saisie.
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(
-        files=[_pdf(f"devis-{token}.pdf")]
+        files=[_pdf(f"devis-{token}.pdf"), _pdf(f"annexe-{token}.pdf")]
     )
-    page.get_by_label("Montré à l'équipe", exact=True).check()
+    page.get_by_label(_label("Titre (facultatif)")).fill("Un seul titre")
+    team = page.get_by_label("Montré à l'équipe", exact=True)
+    team.check()
     page.get_by_label(_label("Contient des prix")).check()
+    expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
+    expect(team).to_be_disabled()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text(
         "Rien n'est rangé : corrigez les éléments signalés."
     )
-    expect(page.get_by_text(PRICES_STAY, exact=True)).to_be_visible()
+    expect(page.get_by_text(TITLE_FOR_ONE, exact=True)).to_be_visible()
     expect(page.get_by_label("Intervention (n°)", exact=True)).to_be_checked()
     expect(page.get_by_label(_label("Numéro de l'intervention"))).to_have_value(number)
-    expect(page.get_by_label("Montré à l'équipe", exact=True)).to_be_checked()
     expect(page.get_by_label(_label("Contient des prix"))).to_be_checked()
+    expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
+    expect(team).to_be_disabled()
     _screen_ok(page, screen)
     page.goto(f"{BASE_URL}/documents/?q={token}")
     expect(page.locator("#doc-count")).to_have_text("3 documents")
@@ -279,11 +309,17 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     page.get_by_label("Rechercher un document").press("Enter")
     expect(page.locator("#doc-count")).to_have_text("29 documents")
     expect(page.locator("a.doc-row")).to_have_count(25)
+    # Le changement de page aussi au-dessus de la liste (décision 9) ; on suit celui du bas.
+    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
+    expect(top).to_contain_text("Page 1 sur 2")
+    bottom = page.get_by_role("navigation", name="Pages", exact=True)
     _screen_ok(page, screen)
-    page.get_by_role("link", name="Suivante →").click()
+    if screen == "telephone":
+        _top_pages_by_finger(page)
+    bottom.get_by_role("link", name="Suivante →").click()
     expect(page).to_have_url(re.compile(rf"[?&]q={token}\b"))
     expect(page.locator("a.doc-row")).to_have_count(4)
-    expect(page.get_by_text("Page 2 sur 2")).to_be_visible()
+    expect(bottom.get_by_text("Page 2 sur 2")).to_be_visible()
     _screen_ok(page, screen)
 
     # Téléphone (passage final du lot L2) : les trois listes repliées derrière « Filtrer » ; le
@@ -292,7 +328,16 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     if screen == "telephone":
         expect(page.locator("form.doc-filters")).to_be_hidden()
         assert page.locator("a.doc-row").first.bounding_box()["y"] < page.viewport_size["height"]
+        # A-F17 (point 15 de f4) : le lieu en blanc sous le titre, comme au bureau.
+        sub = page.locator("a.doc-row .doc-row-sub").first
+        assert sub.evaluate("e => getComputedStyle(e).color") == "rgb(255, 255, 255)"
         fold.click()
+        # … et les trois listes du pli de même largeur.
+        boxes = [
+            page.locator(f"#id_{name}").bounding_box()
+            for name in ("nature", "rattachement", "periode")
+        ]
+        assert len({round(box["width"]) for box in boxes}) == 1, boxes
     else:
         expect(fold).to_be_hidden()
     # Le choix agit seul (D-399) et garde la recherche ; passer de page garde les deux.
@@ -308,7 +353,9 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     page.get_by_label("Rechercher un document").press("Enter")
     expect(page).to_have_url(re.compile(r"nature=document"))
     expect(page.locator("#doc-count")).to_have_text("28 documents")
-    page.get_by_role("link", name="Suivante →").click()
+    page.get_by_role("navigation", name="Pages", exact=True).get_by_role(
+        "link", name="Suivante →"
+    ).click()
     expect(page).to_have_url(re.compile(r"page=2"))
     expect(page).to_have_url(re.compile(r"nature=document"))
     expect(page).to_have_url(re.compile(rf"q={token}"))
@@ -332,7 +379,8 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     # Une rangée de chaque sorte mène à sa place.
     page.get_by_label("Rechercher un document").fill(f"photo-{token}")
     page.get_by_label("Rechercher un document").press("Enter")
-    _rows(page, f"photo-{token}").click()
+    # Trouvée par le nom de son fichier, titrée par son étape (relecture iOS R-7, D-538).
+    _rows(page, f"Photo de l'étape « {step} »").click()
     expect(page).to_have_url(re.compile(rf"/chantiers/{site}/\?onglet=photos$"))
     for text, place in (
         (f"Plan {token}", rf"/chantiers/{site}/\?onglet=plans$"),
@@ -344,7 +392,9 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
         _rows(page, text).click()
         expect(page).to_have_url(re.compile(place))
     expect(page.get_by_role("heading", name=f"consigne-{token}.pdf")).to_be_visible()
-    expect(page.locator("#doc-target + p")).to_have_text(f"Intervention {number}")
+    # La fiche en deux cartes (point 1 de f4) : « Rattaché à » est une ligne de ses faits.
+    target = page.locator("xpath=//dt[normalize-space()='Rattaché à']/following-sibling::dd[1]")
+    expect(target).to_have_text(f"Intervention {number}")
     _screen_ok(page, screen)
     logout(page)
 
@@ -428,7 +478,8 @@ def test_the_dashboard_shows_recent_documents_on_one_screen(page: Page):
     expect(block.get_by_role("heading", name="Documents récents")).to_be_visible()
     first = block.locator("a.doc-recent-row").first
     expect(first).to_contain_text(f"plan-{token}.pdf")
-    expect(first).to_contain_text(re.compile(r"Ajouté aujourd'hui – \d\d:\d\d"))
+    # Le chantier ou la rue (N-F4) : rangé depuis la rubrique sans numéro, il est de l'entreprise.
+    expect(first.locator(".doc-recent-place")).to_have_text("Entreprise")
     assert 1 <= block.locator("a.doc-recent-row").count() <= 3
     nav = menu(page)
     expect(nav.get_by_role("link", name="Documents", exact=True)).to_be_visible()
@@ -518,7 +569,7 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
     page.goto(f"{BASE_URL}/documents/ajouter/")
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
-    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {WIDE}")
+    page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {WIDE}")
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(

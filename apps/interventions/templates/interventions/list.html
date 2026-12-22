@@ -43,6 +43,6 @@
     <p>Aucune intervention à planifier ne correspond à « {{ search }} » ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
   {% else %}
     {# Écran vide qui dit d'où viendront les lignes et l'action suivante (D-535, B-F13) : « Nouvelle intervention » est déjà dans la barre, la carte mène à l'autre source, les bons reçus. #}
-    <div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true"></span><p>Aucune intervention à planifier. Chaque nouvelle intervention arrive ici, saisie au bureau ou créée depuis un bon reçu, tant qu'il lui manque la date ou un intervenant.</p><a class="button secondary" href="{% url 'intake:inbox' %}">Voir les bons reçus</a></div>
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucune intervention à planifier. Chaque nouvelle intervention arrive ici, saisie au bureau ou créée depuis un bon reçu, tant qu'il lui manque la date ou un intervenant.</p><a class="button secondary" href="{% url 'intake:inbox' %}">Voir les bons reçus</a></div>
   {% endif %}
 {% endblock %}

@@ -10,9 +10,9 @@
     {% csrf_token %}{{ form.token }}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>Les photos ne sont pas enregistrées : corrigez les éléments signalés.</p></div>{% endif %}
     <div class="field{% if form.step.errors %} has-error{% endif %}">{{ form.step.as_field_group }}</div>
-    {# Appareil et galerie côte à côte, deux tuiles d'une rangée (D-367). #}
+    {# Appareil et galerie côte à côte, deux tuiles d'une rangée (D-367) ; avec une souris, la galerie seule (C-F8). #}
     <div class="file-pair">
-      <div class="field{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
+      <div class="field touch-only{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
       <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
     </div>
     <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>

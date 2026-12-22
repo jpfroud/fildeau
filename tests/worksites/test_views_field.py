@@ -3,10 +3,12 @@ rappel sans photo et réouverture ; photos et observations ; jamais le devis, le
 facturation ni le journal."""
 
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.notifications.models import Notification
@@ -27,6 +29,7 @@ from tests.worksites import make
 OFFICE_ONLY_FIELDS = ("state", "state_label", "after_invoice", "choices", "classify_url", "tone")
 
 pytestmark = pytest.mark.django_db
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 
 
 @pytest.fixture
@@ -484,3 +487,95 @@ def test_the_team_reads_the_works_newest_first_without_any_state(
     shown = response.context["sheet"].extras
     assert all(type(work) is sheets.ExtraWorkView for work in shown)
     assert not any(hasattr(work, name) for work in shown for name in OFFICE_ONLY_FIELDS)
+
+
+# Moment de l'étape (spec 024, FR-003, FR-021) : réglé par la Direction et le Bureau seulement.
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    # 9 h à Zurich, un lundi : dates et heures fixes, celles des objets créés comprises.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 14, 8, 0, tzinfo=UTC))
+
+
+def test_the_team_never_sets_the_moment_and_nothing_changes(frozen, field, site, step, technicien):
+    data = {
+        "label": "Colonnes",
+        "start_date": step.start_date.isoformat(),
+        "end_date": step.end_date.isoformat(),
+        "slot": "heure",
+        "start_time": "10:00",
+        "end_time": "15:30",
+        "team": [technicien.pk],
+    }
+    edit = reverse("worksites:step_edit", args=[site.number, step.pk])
+    add = reverse("worksites:step_add", args=[site.number])
+    assert field.get(edit).status_code == 403
+    assert field.post(edit, data).status_code == 403
+    assert field.post(add, data).status_code == 403
+    step.refresh_from_db()
+    assert (step.slot, step.start_time, step.end_time) == ("journee", None, None)
+    assert Step.objects.filter(worksite=site).count() == 1
+    assert not AuditEntry.objects.filter(action="worksite.step_update").exists()
+
+
+def test_the_team_reads_the_moment_beside_the_dates(frozen, field, site, bureau, technicien):
+    step = make.step(site, bureau, label="Dépose", team=[technicien])
+    services.update_step(step, actor=bureau, slot="matin")
+    # Le « · » comme on le lit, qu'il soit écrit à la main ou par « {% dot %} » (D-407).
+    page = pages.as_read(field.get(_detail(site)).content.decode())
+    assert '14.12.2026</span> · <span class="stp-when">Matin</span>' in page
+
+
+@pytest.mark.parametrize(
+    ("name", "dictated"),
+    [
+        ("worksites:photo_add", False),
+        ("worksites:observation_add", True),
+        ("worksites:extra_add", True),
+    ],
+)
+def test_with_a_mouse_neither_camera_nor_keyboard_microphone(field, site, step, name, dictated):
+    """C-F8, point 19 de f4 dans « décidé contre fait » : sur un ordinateur (pointeur fin qui
+    survole), « Prendre une photo » et « Le micro du clavier permet de la dicter. » ne servent
+    à rien ; la feuille de style les cache, le téléphone les garde."""
+    page = field.get(reverse(name, args=[site.number])).content.decode()
+    camera = re.search(
+        r'<div class="field touch-only[^"]*">(.*?)</div>\s*<div class="field', page, re.S
+    )
+    assert camera and 'capture="environment"' in camera.group(1)
+    if dictated:
+        assert re.search(r'<div class="field dictate[^"]*">.*?Le micro du clavier', page, re.S)
+    css = SITE_CSS.read_text(encoding="utf-8")
+    # La règle de leur bloc « pointeur fin » (la feuille en a plusieurs, D-595).
+    blocks = css.split("@media (hover: hover) and (pointer: fine) {")[1:]
+    rule = next((b.split("}", 1)[0] for b in blocks if ".file-pair > .touch-only" in b), "")
+    assert ".file-pair > .touch-only" in rule and ".dictate > .helptext" in rule
+    assert "display: none" in rule
+
+
+@pytest.mark.parametrize(
+    ("name", "button"),
+    [
+        (
+            "worksites:photo_add",
+            '<button type="submit" class="cta i-send">Envoyer les photos</button>',
+        ),
+        (
+            "worksites:observation_add",
+            '<button type="submit" class="cta i-check">Enregistrer l&#x27;observation</button>',
+        ),
+        (
+            "worksites:extra_add",
+            '<button type="submit" class="cta i-check">Enregistrer le travail</button>',
+        ),
+    ],
+)
+def test_each_form_says_what_it_does_with_its_icon(field, site, step, name, button):
+    """Points 20 et 21 de f4 : « Ajouter un travail supplémentaire » pour titre (C-F10) ; la
+    coche pour enregistrer, l'avion pour envoyer (décision 5)."""
+    page = field.get(reverse(name, args=[site.number])).content.decode()
+    assert button in page.replace("Enregistrer l'observation", "Enregistrer l&#x27;observation")
+    if name == "worksites:extra_add":
+        assert '<h1 class="i-helmet">Ajouter un travail supplémentaire</h1>' in page
+        assert "<title>Ajouter un travail supplémentaire" in page

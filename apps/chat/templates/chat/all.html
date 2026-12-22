@@ -32,6 +32,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucun groupe pour l'instant.</p>
+    {# Écran vide (partie 5.3, D-535) : comment en créer un. #}
+    <p class="hint">Aucun groupe pour l'instant. Créez-en un avec <a href="{% url 'chat:create' %}">Nouveau groupe</a> : choisissez son nom et ses membres. Un chantier a aussi le sien dès qu'il a une équipe.</p>
   {% endif %}
 {% endblock %}

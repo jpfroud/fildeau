@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.directory import history
 from apps.interventions import history as intervention_history
+from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.models import Intervention
 from apps.worksites import services as worksite_services
 from apps.worksites.models import Worksite
@@ -127,6 +128,14 @@ def test_a_building_sheet_shows_its_latest_requests_then_all_of_them(office, bur
     assert made[0].number not in block
     assert '<table class="row-table">' in block and '<th scope="col">Lieu</th>' in block
     assert "Partie commune : Cave" in block and "Reçue le 15.12.2026" in block
+    # Une demande planifiée dit la date de son rendez-vous (R-59, D-539).
+    day = date(2026, 12, 18)
+    Intervention.objects.filter(pk=made[2].pk).update(
+        appointment_start_date=day,
+        appointment_end_date=day,
+        appointment_slot=AppointmentSlot.JOURNEE,
+    )
+    assert "Rendez-vous le 18.12.2026" in _history(_building_page(office, building))
     url = f"{reverse('billing:tracking')}?etat=toutes&amp;immeuble={building.pk}"
     assert (
         f'<a class="see-all" href="{url}">Voir toutes<span class="visually-hidden"> les 3 '
@@ -179,6 +188,25 @@ def test_a_place_sheet_has_no_worksite_block(office):
     location = factories.location()
     page = office.get(reverse("directory:location", args=[location.pk])).content.decode()
     assert 'id="building-worksites-title"' not in page
+
+
+def test_the_long_history_comes_after_the_other_blocks(office, bureau):
+    """A-G3, point 4 de f4 dans « décidé contre fait » : au téléphone, « Entretiens »,
+    « Documents » et « Chantiers » venaient après les vingt cartes d'interventions ; l'historique
+    passe maintenant après les autres blocs, sur la fiche d'un lieu comme d'un immeuble."""
+    location = factories.location()
+    factories.intervention(bureau, location_=location)
+    factories.maintenance_rule(bureau, location)
+    factories.document(bureau, location=location)
+    factories.document(bureau, name="plan-fictif.pdf", building=location.building)
+    page = office.get(reverse("directory:location", args=[location.pk])).content.decode()
+    history_at = page.index('id="history-title"')
+    assert page.index('id="entretiens-lieu"') < history_at
+    assert page.index('id="doc-box-title"') < history_at
+    page = _building_page(office, location.building)
+    history_at = page.index('id="history-title"')
+    assert page.index('id="building-worksites-title"') < history_at
+    assert page.index('id="doc-box-title"') < history_at
 
 
 def test_the_field_never_opens_the_directory(field, bureau):

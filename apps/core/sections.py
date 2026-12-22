@@ -263,15 +263,17 @@ QUICK = (
     Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
     Quick("worksites:list", "Chantiers", "i-helmet", "authenticated"),
     Quick("planning:month", "Planning", "i-calendar", "office"),
-    Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
+    Quick("field:planning", "Mon planning", "i-calendar", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
     Quick("documents:list", "Documents", "i-folder", "authenticated", unless="subcontractor"),
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
-    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
-    Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
+    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien. « Carte »
+    # sur la tuile (décision 10, R-138 : « Géo-localisation » s'y coupait en deux) ; le menu garde
+    # « Géolocalisation », comme la maquette.
+    Quick("fleet:map", "Carte", "i-pin", "office"),
     Quick("chat:groups", "Groupes", "i-chat", "authenticated"),
     # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
     Quick("tables:index", "Tableaux", "i-chart", "office"),

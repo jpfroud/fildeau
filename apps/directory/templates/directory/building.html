@@ -14,7 +14,8 @@
     </div>
   </section>
 
-  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'adresse ou la régie</a></div>
+  {# « Nouvelle intervention » à cette adresse, pendant l'appel (C-G7, D-597). #}
+  <div class="actions"><a class="button i-plus" href="{% url 'interventions:create' %}?immeuble={{ building.pk }}">Nouvelle intervention</a><a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'adresse ou la régie</a></div>
 
   <section class="dir-block" aria-labelledby="building-places">
     <h2 id="building-places">Logements et parties communes ({{ locations|length }})</h2>

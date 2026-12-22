@@ -4,6 +4,7 @@ Réservés au Bureau et à la Direction (FR-005) ; chaque lecture passe par
 ``interventions_visible_to`` (droits par objet).
 """
 
+import re
 from dataclasses import dataclass
 
 from django.contrib import messages
@@ -16,7 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core import back
 from apps.core.policies import access_policy
-from apps.directory.models import COMMON_PLACES
+from apps.directory.models import COMMON_PLACES, Building, Location, Requester
 from apps.directory.services import current_occupancy
 
 from . import attachments, creation, extensions, fieldwork, services, tracking, visits
@@ -91,12 +92,39 @@ def intervention_list(request):
     return render(request, "interventions/list.html", context)
 
 
+# Depuis la fiche d'une régie, d'un immeuble ou d'un logement (C-G7, D-597) : la page de saisie
+# reçoit la régie ou l'adresse. Seul un objet trouvé est repris, comme pour le rendez-vous
+# (TM-097) ; le formulaire contrôle chaque choix à l'envoi.
+SHEET_REQUESTER, SHEET_BUILDING, SHEET_PLACE = "demandeur", "immeuble", "logement"
+
+
+def _sheet_id(query, name: str) -> int | None:
+    value = query.get(name, "")
+    return int(value) if re.fullmatch(r"[0-9]{1,9}", value) else None
+
+
+def from_sheet(query) -> dict:
+    """Régie, immeuble, ou logement et son immeuble, d'après l'adresse de la page."""
+    initial: dict = {}
+    pk = _sheet_id(query, SHEET_REQUESTER)
+    if pk and Requester.objects.filter(pk=pk).exists():
+        initial["requester_id"] = pk
+    if pk := _sheet_id(query, SHEET_PLACE):
+        building = Location.objects.filter(pk=pk).values_list("building_id", flat=True).first()
+        if building:
+            initial |= {"location_id": pk, "building_id": building}
+    elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
+        initial["building_id"] = pk
+    return initial
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def create(request):
     """Nouvelle intervention, avec son rendez-vous si on le donne (spéc. 023) : un seul envoi,
     toujours par ``creation.create_and_plan`` (revue technique R3)."""
-    form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
+    sheet = from_sheet(request.GET) if request.method == "GET" else {}
+    form = RequestForm(request.POST or None, initial=RequestForm.INITIAL | sheet)
     files = AttachmentForm(request.POST or None, request.FILES or None, formats_above=True)
     # Depuis le planning, l'adresse préremplit la partie « Rendez-vous » (FR-013, lot L4b).
     initial = prefill(request.GET) if request.method == "GET" else {}

@@ -336,3 +336,37 @@ def test_odd_identifiers_are_refused_without_server_error(office, odd):
     response = _post(office, building_id=odd, location_id=odd, contact_id=odd, requester_id=odd)
     assert response.status_code == 200
     assert not Intervention.objects.exists()
+
+
+def test_the_sheet_it_comes_from_chooses_the_agency_or_the_address(office):
+    """Depuis la fiche d'une régie, d'un immeuble ou d'un logement (C-G7, D-597)."""
+    regie = factories.requester()
+    building = factories.building()
+    dwelling = factories.location(building)
+    url = URL
+
+    page = office.get(f"{url}?demandeur={regie.pk}").content.decode()
+    assert f'name="requester_id" value="{regie.pk}"' in page
+    assert 'name="building_id" value=""' in page
+
+    page = office.get(f"{url}?immeuble={building.pk}").content.decode()
+    assert f'name="building_id" value="{building.pk}"' in page
+    assert re.search(r'name="requester_id" value=""', page)
+
+    # Le logement amène son immeuble.
+    page = office.get(f"{url}?logement={dwelling.pk}").content.decode()
+    assert f'name="building_id" value="{building.pk}"' in page
+    assert f'name="location_id" value="{dwelling.pk}"' in page
+
+
+@pytest.mark.parametrize(
+    "query", ["demandeur=999999", "immeuble=abc", "immeuble=1e3", "logement=-1", "logement=999999"]
+)
+def test_a_sheet_that_is_not_found_chooses_nothing(office, query):
+    """Seul un objet trouvé est repris (TM-097) ; rien n'est écrit."""
+    response = office.get(f"{URL}?{query}")
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert re.search(r'name="requester_id" value=""', page)
+    assert 'name="building_id" value=""' in page
+    assert not Intervention.objects.exists()

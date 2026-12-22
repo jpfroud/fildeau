@@ -910,6 +910,8 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   Journal : un changement par ligne, « avant → après », à toutes les largeurs (au bureau, la date
   et la personne alignées en tête ; N-F8, n° 20).
   Fiche : le résumé des passages s'ouvre avec la flèche de l'application (A-F18, n° 24).
+  « Nouvelle intervention » sur la fiche d'une régie, d'un immeuble ou d'un lieu : la page de saisie
+  reçoit la régie ou l'adresse (C-G7, D-597 ; f4 n° 3).
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

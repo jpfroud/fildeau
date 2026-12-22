@@ -1122,6 +1122,8 @@ div.errors {
   font-weight: 600;
 }
 div.errors p { margin: 0.25rem 0; }
+/* Liste des champs en erreur vide (seule la phrase d'un filtre caché) : rien à montrer ni à lire. */
+div.errors ul:empty { display: none; }
 
 .notice {
   margin: 1rem 0;
@@ -3391,6 +3393,11 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .content h2.info-label { margin: 0; color: var(--label); font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
 .info-card .button.call { flex: none; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
 .info-card .button.call::before { width: 1.15rem; height: 1.15rem; }
+/* Téléphone (D-357) : le lien seul d'une carte, sous son libellé (la régie d'un immeuble, l'immeuble
+   d'un logement), touché sur 44 px par sa marge intérieure ; la carte ne grandit pas. */
+@media (max-width: 47.99rem) {
+  .info-body > .info-label + p:last-child > a:only-child:not(.button) { padding-block: calc((44px - 1.1em) / 2); }
+}
 /* Documents et photos en tuiles (M1, M2) ; « Ajouter une photo » en contour. */
 .content section.media-card { padding: 0.75rem 1rem 0.85rem; }
 h2#documents { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; font-size: 0.9375rem; font-weight: 600; }
@@ -5319,6 +5326,10 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   min-width: 0;
 }
 .ws-plan-settings { margin: 0 0 0.4rem; }
+/* Téléphone (D-357) : « Modifier la liste des étapes habituelles » sur 44 px au doigt. */
+@media (max-width: 47.99rem) {
+  .ws-plan-settings > a { display: inline-flex; align-items: center; min-height: 44px; }
+}
 
 /* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
    bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */

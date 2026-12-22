@@ -1117,13 +1117,13 @@ div.errors p { margin: 0.25rem 0; }
 /* ---------------------------------------------------------------------------------------- */
 
 /* Largeur d'un formulaire d'une seule partie, carte comprise : 46 rem partout (décision 14 du plan
-   du bureau, D-368), celle de « Nouvelle demande ». Champs courts pour une date, une heure, une
+   du bureau, D-368), celle de « Nouvelle intervention ». Champs courts pour une date, une heure, une
    durée, un nombre ou un code : leur valeur tient dans 13 rem. */
 form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
 .field :is(input[type="date"], input[type="time"], input[type="month"], input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { max-width: 13rem; }
 /* Formulaire de plusieurs parties (décision 14, D-368 ; N-G8) : dès 1280 px, ses cartes se rangent
    sur deux colonnes de même hauteur, dans l'ordre de lecture (la première colonne d'abord : qui et
-   où à gauche, quoi et quand à droite pour une demande) ; erreurs, avis et boutons sur toute la
+   où à gauche, quoi et quand à droite pour une intervention) ; erreurs, avis et boutons sur toute la
    largeur. Le bouton d'enregistrement remonte d'autant. */
 @media (min-width: 80rem) {
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) {

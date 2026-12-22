@@ -96,6 +96,23 @@ Le lien n'est jamais retiré : un chantier annulé garde son groupe (ses sous-tr
 
 Groupe créé par la réconciliation : nom « numéro · nom du chantier », le nom du chantier (120 caractères au plus) coupé pour que le nom, suffixe « (n) » compris, tienne dans les 60 caractères de `chat.Group.name` ; nom pris sans tenir compte de la casse (`chat_group_name_unique`) → suffixe suivant, chaque essai dans un point de sauvegarde. Membres à la création : responsable, équipe par défaut et équipes des étapes (comptes actifs seulement) et sous-traitants voulus (revue technique, qualité n° 3 et n° 4).
 
+## subcontractors.CompanyGroup (nouvelle table `subcontractors_companygroup`, 22.12.2026)
+
+Lien entre une entreprise et son groupe de discussion (US9, D-P3 à D-P5).
+
+| Champ | Type | Règles |
+|---|---|---|
+| `company` | lien unique vers `accounts.Company` | `PROTECT` ; une entreprise a au plus un groupe |
+| `group` | lien unique vers `chat.Group` | `PROTECT` ; un groupe a au plus une entreprise |
+| `access_open` | booléen | vrai à la création : l'accès de l'entreprise (un compte actif dont l'accès court) vu au dernier passage ; Fildeau n'archive ou ne réactive le groupe que quand cette valeur change |
+| `created_at` | date et heure | posée à la création |
+
+Le lien n'est jamais retiré. Groupe créé : nom de l'entreprise (120 caractères au plus) coupé pour que le nom, suffixe « (n) » compris, tienne dans les 60 caractères de `chat.Group.name`, suffixe au besoin (même règle que le groupe du chantier) ; archivé par Fildeau la nuit sans auteur (`chat.Group.archived_by` vide, spec 012 data-model.md).
+
+Réconciliation d'une entreprise : sous le verrou de la ligne de l'entreprise (deux gestes simultanés sur deux comptes de la même entreprise : un seul groupe), dans la transaction du geste ; ordre des verrous : compte, entreprise, groupe. Un geste qui touche deux entreprises (changement d'entreprise) les verrouille ensemble, en une seule lecture, dans l'ordre des identifiants, avant tout groupe : deux changements croisés ne se bloquent pas (revue du 22.12.2026, R5, D-P11).
+
+Création de nuit (entreprises d'avant le lot, D-P5, D-P6) : `chat.linked_create` sans acteur ; lignes d'information, `Membership.added_by` et `chat.Group.created_by` au nom de `Company.created_by` (le schéma exige une personne) ; aucune notification ; journal sans auteur ; `Company.created_by` membre seulement si son compte est actif. Passage de nuit : une transaction par entreprise ; s'il y a eu une erreur, le crochet finit en échec après les autres (revue R6, D-P11).
+
 ## Lectures et index
 
 - `User.company` et `Step.announced_by` : index des liens (automatiques).
@@ -110,3 +127,4 @@ Groupe créé par la réconciliation : nom « numéro · nom du chantier », le 
 | `accounts.0003_subcontractors` | table `Company` ; `User.company`, `User.access_ends_on`, `User.phone` (`db_default`) ; contrainte des rôles recréée ; contrainte `accounts_user_subcontractor_fields` | l'ancienne version ignore les colonnes ; ses comptes (rôles connus) respectent la contrainte |
 | `worksites.0003_step_announced_end` | quatre colonnes de `Step` ; contrainte `worksites_step_announce_complete` | l'ancienne version crée des étapes sans annonce : contrainte respectée. Si F6 publie avant nous une `worksites.0002`, la nôtre est régénérée (`makemigrations`), jamais renommée à la main |
 | `subcontractors.0001_initial` | table `WorksiteGroup` | table nouvelle |
+| `subcontractors.0002_companygroup` (22.12.2026) | table `CompanyGroup` | table nouvelle ; l'ancienne version l'ignore et ne crée plus de groupe d'entreprise ; les groupes déjà créés restent des groupes ordinaires |

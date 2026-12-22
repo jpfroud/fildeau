@@ -891,18 +891,350 @@ Suppressed findings: none.
   écarts justifiés dans `tasks.md` (T059) ; fiche d'une entreprise en cartes et rangées de s1-16,
   barre de la liste sur une ligne comme s1-16.
 
+## Complément du 22.12.2026 : groupe de l'entreprise (lot L7, rang 14)
+
+Réponse du client E6 (`couverture-demandes.md`), plan des manques de la recette finale (rang 14). Décisions D-P3 à D-P5, menace TM-099.
+
+- Dans `apps/subcontractors/groups.py`, à côté du groupe du chantier (revue du 22.12.2026, R1, D-P11 : pas de module `companies.py` de deux fonctions qui importerait un interne) : `reconcile_company(company, *, actor, today=None)` et `nightly(today=None)`. Mêmes outils que le groupe du chantier : `chat.linked_create`, `linked_add`, `linked_remove`, plus `linked_archive` et `linked_reactivate` (acteur facultatif : sans acteur, aucune ligne d'information, journal au nom de Fildeau) ; le nom unique par essais dans des points de sauvegarde (`_create`, généralisé, privé au module). `linked_create` a aussi un acteur facultatif : sans acteur (création de nuit), lignes et « créé par » au nom de la personne passée, aucune notification, journal sans auteur, cette personne membre seulement si son compte est actif (revue R2, D-P6).
+- Gestes qui réconcilient, dans leur transaction : `create_subcontractor` (entreprise du compte), `update_subcontractor` (ancienne et nouvelle entreprise ; aussi sans changement : enregistrer la fiche répare un écart), `end_access`. La réconciliation verrouille la ligne de l'entreprise, puis le groupe (dans les services de `chat`) ; un geste qui touche deux entreprises les verrouille ensemble, en une lecture, dans l'ordre des identifiants (revue R5, D-P11 : deux changements croisés ne se bloquent pas). `update_subcontractor` réconcilie avant son retour `if not changed` (revue Q3 : aujourd'hui, il rend la main avant tout appel quand rien ne change).
+- Règle : comptes voulus = sous-traitants actifs de l'entreprise ; accès ouvert = l'un d'eux a un accès qui court aujourd'hui (`access_open`). Sans groupe : créé seulement si l'accès est ouvert. Avec groupe : voulus absents ajoutés, sous-traitants membres qui ne sont plus voulus retirés ; si `access_open` du lien diffère de l'accès vu : archivé (accès fermé, groupe actif) ou réactivé (accès ouvert, groupe archivé ; nom repris → renommé avec un suffixe), puis le lien prend la nouvelle valeur.
+- Passage de la nuit : crochet `purge_expired` de l'app (déjà là pour les appareils des accès terminés). Pour chaque entreprise qui a un compte sous-traitant, dans sa propre transaction : crée le groupe manquant si l'accès est ouvert (entreprises d'avant ce lot : `linked_create` sans acteur, lignes au nom de `Company.created_by`, sans notification, journal au nom de Fildeau, `created_by` membre seulement si son compte est actif ; revue R2, D-P6) ; archive ou réactive sans acteur quand l'accès a changé ; ne change pas les membres (une ligne d'information porte toujours une personne). Une entreprise en erreur n'arrête pas les autres ; le compte rendu donne des nombres ; s'il y a eu une erreur, le crochet finit en échec après les autres : `purge_expired` sort avec le code 3 et l'alerte de l'effacement part (revue R6, D-P11 ; journal : application et type d'erreur, D-273). Les appareils des accès terminés passent d'abord.
+- `chat` : contrainte d'`archived_by` relâchée (spec 012 data-model.md) ; `linked_archive`, `linked_reactivate` ; l'essai de frontière « seuls les sous-traitants appellent les services des groupes liés » couvre les deux nouveaux, par le motif `\blinked_\w+\(` au lieu de la liste des noms (revue A7).
+- Aucun nouvel écran : le groupe paraît dans « Groupes de discussion » de chacun ; le sous-traitant y a déjà accès (liste fermée de ses pages).
+
+Essais (`tests/subcontractors/test_company_groups.py`) : création au premier compte (membres exacts, aucun technicien), deuxième compte, changement d'entreprise, compte désactivé, fin d'accès du dernier compte (archivé, ligne), nouvelle date (réactivé ; nom repris → suffixe), passage de nuit (date atteinte, archivé sans auteur ni ligne, journal sans auteur ; entreprise d'avant le lot → groupe au nom de `created_by` ; archivage à la main respecté), deux créations simultanées de comptes de la même entreprise (vraies transactions, un seul groupe), cloisonnement (403 pour un sous-traitant d'une autre entreprise et un technicien), lectures en nombre borné du passage de nuit. Ajouts de la revue du 22.12.2026 (G14 à G18) : création de nuit sans notification ni envoi au téléphone, journal sans auteur, `created_by` désactivé non membre ; deux changements d'entreprise croisés en vraies transactions, les deux aboutissent ; fiche enregistrée sans changement qui remet un membre manquant ; une entreprise en échec la nuit : les autres traitées, crochet en échec, code 3 ; motif des frontières.
+
+## Revue technique GStack (plan-eng-review, 22.12.2026, rangs 14 et 19)
+
+Cible fixe, nommée par la session du lot L7 (option B/C du choix de la cible) : les changements non validés des documents (`git diff -- specs docs`) du dossier de travail du lot, branche `l7-depot-tableaux` au commit `044a348` (contient `origin/main` à `f45ce58`) : spécifications 012 (rang 19, vidéos et pouce) et 018 (rang 14, groupe de l'entreprise), `docs/project/decisions.md` (D-P1 à D-P5), `docs/security/threat-model.md` (TM-099). Une seule revue pour les deux rangs : cette partie porte le rang 14 ; le rang 19 et le détail des éléments communs (préparation, réutilisations et prémisses du rang 19) sont dans le plan de la spécification 012, sous le même titre. Les constats citent les lignes des documents relus, avant les amendements de cette revue ; le complément du 22.12.2026 ci-dessus porte déjà les amendements.
+
+Numéros propres à cette revue : constats S1 (Step 0), A1 à A7 (architecture), Q1 à Q8 (qualité du code), P1 à P3 (performance), G1 à G18 (essais manquants) ; décisions R1 à R10 (questions D1 à D11). Les R1 à R8 de la revue du 19.12.2026 restent plus haut ; dans `tasks.md`, « revue R… » renvoie à cette revue-ci. Personne ne pouvait répondre aux questions (JP injoignable) : chaque question a reçu l'option recommandée, par décision automatique de la revue sur consigne de la session du lot, à valider par JP au premier usage (D-P6 à D-P11).
+
+### Préparation
+
+- Contexte du « brain » : vide. Aside absent (`NEEDS_ASIDE`) : « Search unavailable — proceeding with in-distribution knowledge only. » Design doc : aucun ; **D1** (office-hours) → **B) Skip**, décision automatique (détail : plan de la spec 012).
+- Leçon antérieure : **Prior learning applied: worksite-invoiced-by-constraint (confidence 9/10, from 2026-12-21)** : quand le schéma exige une personne sur un chemin du système, la personne est fournie et le journal reste sans auteur → R2.
+- Historique (`git log`) : 106 commits sur les chemins touchés, aucun retour arrière ; rien sur `origin/main` depuis le 22.12.2026 ; aucune branche n'a `CompanyGroup` ; `subcontractors` s'arrête à la migration `0001` : `subcontractors.0002` est libre. Tâches antérieures : `PRIOR_TASKS: none`. Pas de `TODOS.md` ni de `.gstack/ship-policy.json`.
+
+### Step 0 — Scope Challenge
+
+**A. Ce qui existe déjà** (rang 14, réutilisé, pas reconstruit) :
+
+| Besoin | Existant | Preuve |
+|---|---|---|
+| Groupe lié au chantier, nom unique par essais | `reconcile`, `_create` | `apps/subcontractors/groups.py:86`, `apps/subcontractors/groups.py:72` |
+| Services des groupes liés | `linked_create`, `linked_add`, `linked_remove` | `apps/chat/services.py:407`, `apps/chat/services.py:425`, `apps/chat/services.py:437` |
+| Archivage et réactivation d'un groupe | `archive`, `reactivate` | `apps/chat/services.py:367`, `apps/chat/services.py:382` |
+| Accès qui court | `access_open`, `with_open_access` | `apps/accounts/models.py:145`, `apps/accounts/models.py:48` |
+| Crochet de la nuit, code 3 en cas d'échec | `purge_expired` | `apps/subcontractors/apps.py:33`, `apps/core/management/commands/purge_expired.py:37` |
+| Gestes du bureau sur un compte | `create_subcontractor`, `update_subcontractor`, `end_access` | `apps/subcontractors/services.py:54`, `apps/subcontractors/services.py:84`, `apps/subcontractors/services.py:111` |
+| Journal sans auteur | `core.audit.record` | `apps/core/audit.py:10` |
+
+**Prémisses** (16 en tout, lues dans le code le 22.12.2026, aucune non vérifiée ; P1 à P5, P8, P9, P15 et P16 : plan de la spec 012) :
+
+| # | Prémisse | Preuve | Verdict |
+|---|---|---|---|
+| P6 | Rien ne lit `archived_by` hors des services d'archivage | `apps/chat/services.py:375` | vrai |
+| P7 | L'ancienne version archive toujours avec une personne | `apps/chat/services.py:375` | vrai |
+| P10 | `update_subcontractor` réconcilie aussi sans changement | `apps/subcontractors/services.py:93` | en partie : il rend la main avant tout appel (Q3) |
+| P11 | Le crochet `purge_expired` des sous-traitants existe | `apps/subcontractors/apps.py:33` | vrai |
+| P12 | `Company.created_by` existe et n'est jamais vide | `apps/accounts/models.py:240` | vrai |
+| P13 | Une ligne d'information porte toujours une personne | `apps/chat/models.py:138` | vrai |
+| P14 | Le journal accepte une ligne sans auteur | `apps/core/audit.py:10` | vrai |
+
+**Changements minimaux** : tout est demandé par le client (E6) et par la spécification ; aucune coupe proposée.
+
+**Complexité** : pour les deux rangs, environ 27 fichiers de production et 10 fichiers d'essais [estimated] ; classes et services nouveaux : `ThumbsUp`, `CompanyGroup`, `set_thumbs_up`, `linked_archive`, `linked_reactivate`, réconciliation de l'entreprise, passage de nuit : la barrière de complexité s'applique (B).
+
+**Reality rows** :
+
+REALITY: premise-table finding 16 premises checked: 12 TRUE, 4 PARTIAL (field.js tries an untyped file as a photo; the old template labels a video "PDF"; update_subcontractor returns before any reconcile when nothing changed; the poll contract lacks thumbs), unverified=0 apps/subcontractors/services.py:93
+REALITY: already-done pass no commit on origin/main since 2026-12-22 touches the named paths; no branch has core/video.py, ThumbsUp or CompanyGroup; chat and subcontractors stop at migration 0001 044a348
+REALITY: surface-check finding chat:file, chat:thumb and chat:poll exist (apps/chat/urls.py:29); chat:thumbs_up is new and must join the closed list (apps/subcontractors/scope.py:53); chat:file is require_GET while core.ranges answers HEAD apps/chat/views_conversation.py:259
+REALITY: binding-decisions finding FR-011 and TM-039 forbid a refresh that extends the session, contradicted by preload=metadata; D-306 turns a 404 into a 403 for a subcontractor, contradicting the thumbs edge case; D-071 needs orphan thumbs handled specs/012-groupes-discussion/spec.md:198
+REALITY: numbers pass 50 Mo per video [measured: apps/documents/files.py:39]; 200 Mo per send [measured: apps/documents/files.py:49]; 220MB web limit [measured: deploy/caddy/Caddyfile:31]; 3 workers x 4 threads [measured: Dockerfile:92-93]; 4 MiB open range [measured: apps/documents/ranges.py:17]; 60 characters per group name [measured: apps/chat/models.py:15]; 120 characters per company name [measured: apps/accounts/models.py:232]; upload time on a slow phone network [estimated] apps/documents/files.py:49
+REALITY: deferred-asks pass no linked issue; client asks K4, K5 and E6 are summarized in the 2026-12-22 clarifications and all covered specs/018-sous-traitants/spec.md:29
+REALITY: pr-count pass no .gstack/ship-policy.json; one PR per lot (project rule) specs/018-sous-traitants/tasks.md:247
+
+`PLAN_REALITY: phase=eng rows=7/7 missing=none unverified=0 verdict=complete`
+
+**B. Barrière de complexité** (décisions automatiques sur consigne de la session du lot) :
+
+- Aucune coupe de fonctionnalité proposée (voir « Changements minimaux »).
+- **D2 — structure** (question `plan-eng-review-structure`) : A) Original arrangement — module `companies.py` de deux fonctions à côté de `groups.py`, `unique_name` exporté par `groups.py` ; B) Smaller arrangement (recommended) — réconciliation de l'entreprise et passage de nuit dans `groups.py`, `_create` généralisé et privé. Décision automatique → **B) Smaller arrangement** (R1).
+
+**Scope record** : feature answers: none (aucune coupe) ; structure: B + D2 (auto-decided) ; accepted scope: US6 et US7 (spec 012, FR-008, FR-027 à FR-030), US9 (spec 018, FR-031 à FR-033) ; pending remedies: none (R2 à R10 décidés ci-dessous et dans le plan de la spec 012).
+
+**C. Constats du Step 0** :
+
+**S1.** [INFORMATIONAL] (confidence: 7/10) `specs/018-sous-traitants/plan.md:898` — « Module `apps/subcontractors/companies.py`, à côté de `groups.py` » et « partagé avec `groups.py` (`unique_name`) » : module mince de deux fonctions qui importe un interne du groupe du chantier (drapeaux 1 et 7) → R1 (D2, B).
+
+Dispositions : S1 accepté (R1, D2, B). Scope Challenge : **scope accepted as-is**.
+
+### 1. Architecture
+
+**Deux formes** : (A, retenue) lien `CompanyGroup` qui garde `access_open` : Fildeau ne change l'état du groupe qu'au changement de l'accès, et l'archivage à la main de la Direction tient (D-P4) ; (B) passage de nuit sans état qui recalcule tout : il déferait chaque nuit un archivage à la main, contraire à D-P4.
+
+**Drapeaux** : (1) module mince et (7) interne importable — `companies.py` et `unique_name` (R1) ; (5) propriété partagée de l'état « archivé » (la Direction à la main, Fildeau au geste et la nuit) : voulue, réglée par `access_open`, notée ; (6) deux façons d'archiver (`archive` et `linked_archive`) : l'essai de frontière les sépare (A7) ; (8) liste tenue à la main — motif des frontières (A7) ; drapeau 2 : rang 19.
+
+**Constats** (rang 14 ; A2, A3 et A6 : plan de la spec 012) :
+
+**A1.** [CRITICAL] (confidence: 9/10) `specs/018-sous-traitants/plan.md:901` — « crée le groupe manquant si l'accès est ouvert (au nom de `Company.created_by`, entreprises d'avant ce lot) » : par `linked_create`, chaque membre ajouté est prévenu (`apps/chat/services.py:268`–`:269` : `if user.pk != actor.pk:` puis `notify.member_added(group, user, actor)`), avec envoi au téléphone après la validation (`apps/notifications/services.py:133`, fils non démons, `apps/notifications/push.py:282`) : la nuit qui suit la mise en ligne, une fois par entreprise ; le journal inscrit `chat.create` et `chat.member_add` au nom d'une personne qui n'a rien fait (`apps/chat/services.py:414`) ; `linked_create` fait membre l'acteur sans regarder si son compte est actif (`apps/chat/services.py:413`) ; aucun essai prévu ne le verrait → R2 (D3, A).
+
+**A4.** [INFORMATIONAL] (confidence: 8/10) `specs/018-sous-traitants/plan.md:899` — « `update_subcontractor` (ancienne et nouvelle entreprise » et « La réconciliation verrouille la ligne de l'entreprise, puis le groupe » : deux changements croisés au même instant (de A vers B et de B vers A) prennent les verrous des entreprises dans l'ordre inverse : interblocage, PostgreSQL arrête l'un des gestes (erreur pour une personne) → R5 (D6, A).
+
+**A5.** [INFORMATIONAL] (confidence: 7/10) `specs/018-sous-traitants/plan.md:901` — « Une entreprise en erreur n'arrête pas les autres ; le compte rendu donne des nombres » : l'erreur est comptée, le crochet réussit, aucune alerte ne part (`apps/core/management/commands/purge_expired.py:37`) ; le groupe reste ouvert ou fermé à tort sans que personne le sache → R6 (D7, A).
+
+**A7.** [INFORMATIONAL] (confidence: 8/10) `specs/018-sous-traitants/plan.md:902` — « l'essai de frontière … couvre les deux nouveaux » : le motif est une liste tenue à la main (`tests/test_boundaries.py:719`, `\blinked_(create|add|remove)\(`) ; un service lié ajouté plus tard y échapperait → amendement sans question : motif `\blinked_\w+\(` (G18).
+
+Échec réaliste par chemin nouveau : deux comptes de la même entreprise créés ensemble → un seul groupe (déjà au plan) ; changements croisés → les deux aboutissent (R5) ; erreur de la nuit → alerte (R6) ; création de nuit → silencieuse, journal juste (R2) ; fiche enregistrée sans changement → membres réparés (Q3).
+
+Dispositions : A1 accepté (R2, D3, A) ; A4 accepté (R5, D6, A) ; A5 accepté (R6, D7, A) ; A7 amendement.
+
+### 2. Qualité du code
+
+Constats (rang 14 ; Q1, Q2, Q4, Q5, Q7 et Q8 : plan de la spec 012) :
+
+**Q3.** [INFORMATIONAL] (confidence: 9/10) `specs/018-sous-traitants/plan.md:899` — « aussi sans changement : enregistrer la fiche répare un écart », mais `update_subcontractor` rend la main avant tout appel quand rien ne change (`apps/subcontractors/services.py:93`–`:94` : `if not changed:` puis `return []`) → amendement sans question : réconcilier avant ce retour (T070), essai G16.
+
+**Q6.** [INFORMATIONAL] (confidence: 8/10) `specs/018-sous-traitants/spec.md:224` — « Le dernier compte de l'entreprise est désactivé depuis la page des comptes » : impossible, les pages des comptes ne montrent que le personnel (`apps/accounts/views_manage.py:24`–`:25` : 404 pour un sous-traitant) → correction de fait : seulement après un retour arrière vers une version d'avant F11.
+
+**Code commun** : `_create` du groupe du chantier, généralisé pour l'entreprise (R1) : un appelant de plus dans le même module, rien d'exporté.
+
+Dispositions : Q3 amendement ; Q6 correction de fait.
+
+### 3. Tests
+
+Cadre : pytest + pytest-django (PostgreSQL éphémère), vraies transactions pour la concurrence, Playwright pour les E2E, frontières (`tests/test_boundaries.py`).
+
+```
+CODE PATHS                                                     USER FLOWS
+[+] groups.reconcile_company (geste du bureau)                 [+] Groupe de l'entreprise (US9)
+  ├── [GAP] deux changements croisés, vraies transactions,       ├── [GAP] fiche enregistrée sans changement :
+  │         les deux aboutissent (G15)                           │         membre manquant remis (G16)
+  └── [GAP] update_subcontractor sans changement (G16)           └── [GAP] nuit après la mise en ligne : groupe créé
+[+] groups.nightly (crochet purge_expired)                                 sans notification (G14)
+  ├── [GAP] création sans notification ni envoi, journal sans auteur,
+  │         created_by désactivé non membre (G14)
+  └── [GAP] une entreprise en échec : autres traitées, crochet en échec, code 3 (G17)
+[+] tests/test_boundaries.py
+  └── [GAP] motif \blinked_\w+\( (G18)
+```
+
+Manques (rang 14 ; G1 à G13 : plan de la spec 012) : G14 à G18 → T067 (essais d'abord), dans `tests/subcontractors/test_company_groups.py` et `tests/test_boundaries.py`. Tests à retirer : aucun. Plan de tests : écrit hors du dépôt (état local de GStack), une fiche de valeur par cas.
+
+Dispositions : chaque manque devient une exigence de test dans `tasks.md`.
+
+### 4. Performance
+
+Aucun constat propre au rang 14 : le passage de nuit lit un nombre borné de lignes par entreprise (essai déjà au plan). P1 à P3 : plan de la spec 012.
+
+### Outside voice
+
+Ignorée sur consigne de la session du lot (ni voix extérieure ni codex) : aucun constat extérieur, aucune couverture extérieure revendiquée.
+
+### Amendements de la revue (rang 14 ; appliqués au plan, à la spec, à la data-model, aux tâches, aux décisions et à la menace)
+
+- R1 : réconciliation de l'entreprise et passage de nuit dans `groups.py`, `_create` privé ; complément ci-dessus ; D-P11 ; tâche T070.
+- R2 : création de nuit silencieuse, journal au nom de Fildeau, `created_by` membre seulement si actif ; spec (clarification, scénario 6 de US9, FR-033) ; data-model ; D-P6 ; TM-099 ; T067, T069, T070.
+- R5 : entreprises d'un geste verrouillées ensemble dans l'ordre des identifiants ; spec (cas limite) ; data-model ; D-P11 ; T067, T070.
+- R6 : échec de la nuit signalé par le crochet (code 3, alerte) ; spec (cas limite, FR-033) ; data-model ; D-P11 ; TM-099 ; T067, T070.
+- Sans question : `update_subcontractor` réconcilie avant son retour (Q3 ; spec FR-032 et cas limite ; T070) ; motif des frontières (A7 ; T067) ; cas limite du compte désactivé corrigé (Q6 ; spec).
+
+## Decision ledger (22.12.2026)
+
+Réponses : décisions automatiques de la revue, sur consigne de la session du lot L7 (22.12.2026 : JP injoignable ; prendre l'option recommandée et l'inscrire ici) ; à valider par JP au premier usage (D-P6 et D-P11 de `docs/project/decisions.md`). Rang 14 ci-dessous ; R3, R4 et R7 à R10 : plan de la spec 012.
+
+### R1: Groupe de l'entreprise dans le module du groupe du chantier
+Finding: Step 0 S1, INFORMATIONAL, confidence 7/10, `specs/018-sous-traitants/plan.md:898`
+Plan baseline: module `apps/subcontractors/companies.py` de deux fonctions (`reconcile`, `nightly`), `unique_name` importé de `groups.py`
+Runtime evidence: `apps/subcontractors/groups.py:72` (`_create` : essais de noms dans des points de sauvegarde, privé), `apps/subcontractors/groups.py:36` (`NAME_TRIES = 50`)
+Comparison grid:
+| Choix | Actuel | A | B |
+|---|---|---|---|
+| R1 module du groupe de l'entreprise | `companies.py` et `unique_name` exporté (pending) | `companies.py` à part | dans `groups.py`, `_create` généralisé et privé |
+Question D2:
+D2 — Structure du groupe de l'entreprise. Project: Fildeau, lot L7. ELI10 : le groupe du chantier et celui de l'entreprise se créent de la même façon (nom unique par essais) ; deux fichiers obligent à rendre public ce qui est interne, un seul garde la règle au même endroit. Stakes : un module mince et un interne importé ; rien de visible pour l'utilisateur. Recommendation: B because une seule place pour la création par essais de noms, et rien d'interne exporté. Note: options differ in kind, not coverage.
+Header: Structure
+Options:
+A) Original arrangement
+`companies.py` (deux fonctions) à côté de `groups.py` ; `unique_name` exporté par `groups.py`.
+B) Smaller arrangement (recommended)
+Réconciliation de l'entreprise et passage de nuit dans `groups.py` ; `_create` généralisé, privé ; un module de moins ; effort CC ~5 min.
+State: approved
+Actual answer: B) Smaller arrangement — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P11)
+Accepted scope: `reconcile_company(company, *, actor, today=None)` et `nightly(today=None)` dans `apps/subcontractors/groups.py` ; pas de `companies.py` ; T070
+History: none
+
+### R2: Groupes d'entreprise créés la nuit sans prévenir personne
+Finding: Architecture A1, CRITICAL, confidence 9/10, `specs/018-sous-traitants/plan.md:901`
+Plan baseline: la nuit, `linked_create(…)` au nom de `Company.created_by` : chaque membre ajouté prévenu (cloche et téléphone), journal `chat.create` et `chat.member_add` au nom de cette personne, membre même si son compte est désactivé
+Runtime evidence: `apps/chat/services.py:258` (`_add` : ligne, appartenance, journal, notification), `apps/chat/services.py:411`–`:414` (`linked_create`), `apps/notifications/services.py:133` (`on_commit(push.start)`), `apps/notifications/push.py:282` (`daemon=False`)
+Comparison grid:
+| Choix | Actuel | A | B | C |
+|---|---|---|---|---|
+| R2 création de nuit | notifications et journal au nom d'une personne (pending) | sans notification, journal Fildeau, membre si actif | telle quelle | aucune création la nuit |
+Question D3:
+D3 — Groupe d'entreprise créé la nuit. Project: Fildeau, lot L7. ELI10 : la nuit après la mise en ligne, Fildeau crée d'un coup le groupe de chaque entreprise déjà enregistrée ; tel que prévu, chaque membre reçoit une notification sur son téléphone en pleine nuit, et le journal dit qu'une personne du bureau l'a fait pendant qu'elle dormait. Stakes : téléphones qui sonnent la nuit, journal faux (répudiation, TM-099), compte désactivé remis dans un groupe. Recommendation: A because rien ne prévient personne la nuit et le journal dit vrai, sans changer le schéma. Note: options differ in kind, not coverage.
+Header: Création de nuit
+Options:
+A) Création silencieuse (recommended)
+`linked_create` sans acteur : lignes et « créé par » au nom de `Company.created_by` (le schéma exige une personne), aucune notification, journal sans auteur, `created_by` membre seulement si son compte est actif ; effort CC ~10 min.
+B) Telle quelle
+Notifications la nuit, journal au nom de `created_by`.
+C) Aucune création la nuit
+Groupe au premier geste sur un compte de l'entreprise ; les entreprises d'avant le lot restent sans groupe jusque-là (contraire à D-P5).
+State: approved
+Actual answer: A) Création silencieuse — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P6)
+Accepted scope: `linked_create` à acteur facultatif (`apps/chat/services.py`) ; création de nuit dans `nightly` ; essai G14 dans `tests/subcontractors/test_company_groups.py` ; spec (clarification, scénario 6, FR-033) ; T067, T069, T070
+History: none
+
+### R5: Deux entreprises verrouillées dans le même ordre
+Finding: Architecture A4, INFORMATIONAL, confidence 8/10, `specs/018-sous-traitants/plan.md:899`
+Plan baseline: ancienne puis nouvelle entreprise verrouillées l'une après l'autre
+Runtime evidence: `apps/subcontractors/services.py:84` (`update_subcontractor`, compte verrouillé d'abord) ; deux transactions qui prennent A puis B et B puis A : interblocage, PostgreSQL en arrête une
+Comparison grid:
+| Choix | Actuel | A | B |
+|---|---|---|---|
+| R5 verrous des entreprises | ancienne puis nouvelle (pending) | ensemble, dans l'ordre des identifiants | tel quel |
+Question D6:
+D6 — Ordre des verrous des entreprises. Project: Fildeau, lot L7. ELI10 : deux personnes du bureau déplacent au même instant un compte de A vers B et un autre de B vers A ; chacune tient une entreprise et attend l'autre ; la base en arrête une, qui voit une erreur. Stakes : rare, mais erreur et geste à refaire. Recommendation: A because le même ordre partout empêche l'interblocage, et un essai le prouve. Note: options differ in kind, not coverage.
+Header: Verrous
+Options:
+A) Verrou commun ordonné (recommended)
+Les entreprises du geste verrouillées en une lecture (`select_for_update`, ordre des identifiants), avant tout groupe ; effort CC ~5 min.
+B) Tel quel
+Ancienne puis nouvelle entreprise.
+State: approved
+Actual answer: A) Verrou commun ordonné — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P11)
+Accepted scope: `reconcile_company` (R1) et `update_subcontractor` ; essai G15 (vraies transactions) ; spec (cas limite) ; data-model ; T067, T070
+History: none
+
+### R6: Échec de la nuit signalé par l'alerte
+Finding: Architecture A5, INFORMATIONAL, confidence 7/10, `specs/018-sous-traitants/plan.md:901`
+Plan baseline: erreurs comptées au compte rendu, crochet réussi
+Runtime evidence: `apps/core/management/commands/purge_expired.py:37`–`:59` (crochet en échec → code 3, alerte ; journal : application et type d'erreur, D-273), `deploy/systemd/fildeau-backup.service:16` (échec de la purge sans effet sur la sauvegarde), `apps/subcontractors/apps.py:33` (crochet actuel : appareils des accès terminés)
+Comparison grid:
+| Choix | Actuel | A | B |
+|---|---|---|---|
+| R6 erreur de la nuit | comptée, aucune alerte (pending) | crochet en échec après les autres, alerte | tel quel |
+Question D7:
+D7 — Une erreur de la nuit doit-elle alerter ? Project: Fildeau, lot L7. ELI10 : si le passage de la nuit échoue pour une entreprise, personne ne le sait : son groupe reste ouvert ou fermé à tort. Stakes : état faux du groupe, découvert par hasard. Recommendation: A because l'alerte de l'effacement existe déjà (code 3) et les autres entreprises sont quand même traitées. Note: options differ in kind, not coverage.
+Header: Alerte de la nuit
+Options:
+A) Échec signalé (recommended)
+Chaque entreprise dans sa transaction ; après toutes, le crochet lève si l'une a échoué : `purge_expired` sort avec le code 3, l'alerte part ; les appareils des accès terminés passent d'abord ; effort CC ~5 min.
+B) Tel quel
+Nombres au compte rendu seulement.
+State: approved
+Actual answer: A) Échec signalé — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P11)
+Accepted scope: `nightly` (`groups.py`) et crochet de `apps/subcontractors/apps.py` ; essai G17 ; spec (cas limite, FR-033) ; data-model ; runbook (T071) ; T067, T070
+History: none
+
+Approval readiness: PASS — R1 à R10 vérifiés (décisions automatiques D2 à D11 du 22.12.2026, consigne de la session du lot ; R3, R4 et R7 à R10 dans le plan de la spec 012) ; amendements sans question nécessaires à un contrat approuvé (A6, A7, Q1, Q3, P3) ou corrections de faits (Q6, Q7, Q8).
+
+## Revue du 22.12.2026 : sorties
+
+### NOT in scope
+- Gestion à la main des comptes sous-traitants du groupe de l'entreprise : automatique (FR-032) ; les employés s'y gèrent à la main.
+- Nom du groupe qui suivrait un renommage de l'entreprise : non (FR-031).
+- Nouvel écran : aucun ; le groupe paraît dans « Groupes de discussion ».
+
+### What already exists
+Voir le Step 0 (tableau des réutilisations). Aucune extraction de code commun hors du module : la création par essais de noms du groupe du chantier sert aussi l'entreprise (R1).
+
+### Diagrams
+```
+Geste du bureau (création, fiche, fin d'accès)         Nuit (purge_expired, crochet de subcontractors)
+  compte verrouillé                                       appareils des accès terminés
+  entreprises du geste verrouillées ensemble,             pour chaque entreprise qui a un sous-traitant,
+    ordre des identifiants (R5)                             dans sa transaction :
+  reconcile_company :                                       sans groupe, accès ouvert ─► création silencieuse
+    voulus = sous-traitants actifs de l'entreprise            (lignes au nom de created_by, journal Fildeau, R2)
+    sans groupe, accès ouvert ─► création (acteur)          accès changé ─► archivé ou réactivé sans acteur
+    voulus ajoutés, partis retirés                          membres inchangés
+    accès changé ─► archivé (ligne) ou réactivé            erreur ─► notée, suite ; à la fin, crochet en échec
+    lien.access_open = accès vu                               ─► code 3, alerte de l'effacement (R6)
+  update_subcontractor : réconcilie avant if not changed (Q3)
+```
+Diagramme en commentaire dans le code : `apps/subcontractors/groups.py` (ordre des verrous, création de nuit).
+
+### Failure modes
+| Chemin | Échec réaliste | Test | Traitement | Visible |
+|---|---|---|---|---|
+| Nuit | groupe d'une entreprise d'avant le lot | `tests/subcontractors/test_company_groups.py` (G14) | création silencieuse (R2) | groupe dans la liste, sans notification |
+| Geste | changements d'entreprise croisés | `tests/subcontractors/test_company_groups.py` (G15) | verrous ordonnés (R5) | sans objet (avant : erreur pour une personne) |
+| Nuit | erreur pour une entreprise | `tests/subcontractors/test_company_groups.py` (G17) | crochet en échec après les autres (R6) | alerte de l'effacement |
+| Geste | fiche enregistrée sans changement | `tests/subcontractors/test_company_groups.py` (G16) | réconciliation avant le retour (Q3) | membre remis |
+| Geste | deux comptes de la même entreprise créés ensemble | `tests/subcontractors/test_company_groups.py` (déjà au plan) | verrou de l'entreprise | un seul groupe |
+
+Critical gaps: 2 dans le plan relu (A1 ici, A2 dans le plan de la spec 012 : sans essai, sans traitement, silencieux) ; fermés par R2 et R3, avec les essais G14, G5 et G6.
+
+### Worktree parallelization strategy
+Deux lanes pour le lot : A, rang 19 (vidéos puis pouce) ; B, rang 14 (groupe de l'entreprise). Conflits : `apps/chat/services.py` et la seule migration `chat.0002` (types des fichiers, `archived_by`, `ThumbsUp`). Ordre : une seule session écrit pour le lot ; B après la migration de A (tableau des dépendances : plan de la spec 012).
+
+## Implementation Tasks (22.12.2026)
+Synthesized from this review's findings. Each task derives from a specific
+finding above. Run with Claude Code or Codex; checkbox as you ship.
+
+Hypothèse d'effort : rapports par défaut (fonctionnalité ~30x, tests ~50x, architecture ~5x). Rang 14 ici (T8 à T12) ; rang 19 (T1 à T7) : plan de la spec 012.
+
+- [ ] **T8 (P1, human: ~3h / CC: ~15min)** — chat et sous-traitants (nuit) — Création de nuit silencieuse, journal au nom de Fildeau
+  - Surfaced by: Architecture A1 (R2)
+  - Files: `apps/chat/services.py`, `apps/subcontractors/groups.py`, `tests/subcontractors/test_company_groups.py`
+  - Verify: `pytest tests/subcontractors/test_company_groups.py -q`
+- [ ] **T9 (P1, human: ~2h / CC: ~10min)** — sous-traitants (verrous) — Entreprises d'un geste verrouillées ensemble, dans l'ordre des identifiants
+  - Surfaced by: Architecture A4 (R5)
+  - Files: `apps/subcontractors/groups.py`, `apps/subcontractors/services.py`, `tests/subcontractors/test_company_groups.py`
+  - Verify: `pytest tests/subcontractors/test_company_groups.py -q` (vraies transactions)
+- [ ] **T10 (P1, human: ~1h / CC: ~5min)** — sous-traitants (nuit) — Échec signalé par le crochet, code 3
+  - Surfaced by: Architecture A5 (R6)
+  - Files: `apps/subcontractors/apps.py`, `apps/subcontractors/groups.py`, `tests/subcontractors/test_company_groups.py`
+  - Verify: `pytest tests/subcontractors/test_company_groups.py -q`
+- [ ] **T11 (P2, human: ~1h / CC: ~5min)** — sous-traitants (module) — Réconciliation dans `groups.py`, appel avant `if not changed`
+  - Surfaced by: Step 0 S1 (R1), Qualité du code Q3
+  - Files: `apps/subcontractors/groups.py`, `apps/subcontractors/services.py`, `tests/subcontractors/test_company_groups.py`
+  - Verify: `pytest tests/subcontractors -q`
+- [ ] **T12 (P2, human: ~30min / CC: ~5min)** — frontières — Motif `\blinked_\w+\(`
+  - Surfaced by: Architecture A7
+  - Files: `tests/test_boundaries.py`
+  - Verify: `pytest tests/test_boundaries.py -q`
+
+Ces tâches sont reprises dans `tasks.md` (Spec Kit possède la liste ; ce tableau en donne l'origine) : T8 → T067, T069, T070 ; T9 → T067, T070 ; T10 → T067, T070 ; T11 → T070 ; T12 → T067. Liste JSONL des tâches pour `/autoplan` : not persisted (la consigne de la session du lot ne permet d'écrire que les documents nommés).
+
+### Unresolved decisions
+Aucune : chaque question de cette revue a une réponse (décisions automatiques de la revue sur consigne de la session du lot, à valider par JP au premier usage).
+
+### Completion summary
+- Step 0: Scope Challenge — scope accepted as-is
+- Reality rows: 7/7 applicable rows emitted (`PLAN_REALITY: phase=eng rows=7/7 missing=none unverified=0 verdict=complete`), 0 unverified premises
+- Architecture Review: 7 issues found (rangs 14 et 19 ; A1, A4, A5 et A7 ici)
+- Code Quality Review: 8 issues found (Q3 et Q6 ici)
+- Test Review: diagram produced, 18 gaps identified (G14 à G18 ici)
+- Performance Review: 3 issues found (tous au rang 19)
+- NOT in scope: written
+- What already exists: written
+- TODOS.md updates: 0 items proposed to user (pas de `TODOS.md` ; aucune suite nouvelle)
+- Failure modes: 2 critical gaps flagged (fermés par R2 et R3)
+- Unresolved decisions: 0 in this review
+- Outside voice: skipped (forbidden by the calling session) ; outside coverage none
+- Parallelization: 2 lanes, 0 parallel / 2 sequential
+- Lake Score: 0/0 = answers picking a 10/10 option / answers scored for Completeness (options différentes par nature, aucune notée en complétude)
+
+Suppressed findings: none au rang 14 (un constat écarté au rang 19 : plan de la spec 012).
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|
 | CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
-| Outside Review | codex (not installed) → native Claude subagent fallback, `/plan-eng-review` | Independent 2nd opinion | 1 | unavailable (native fallback stopped when the five-minute timer finished first) | 0 findings |
-| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | ISSUES OPEN | 80 issues, 0 critical gaps |
+| Outside Review | codex / native Claude subagent fallback, `/plan-eng-review` | Independent 2nd opinion | 2 | skipped (22.12.2026, forbidden by the calling session) ; unavailable (19.12.2026, native fallback stopped when the five-minute timer finished first) | 0 findings |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 2 | ISSUES OPEN | 36 issues, 2 critical gaps (22.12.2026, ranks 14 and 19, both closed in the plan by R2 and R3) ; 80 issues, 0 critical gaps (19.12.2026) |
 | Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
 
-- **OUTSIDE COVERAGE:** codex, plan-review phase — not installed (unavailable); native Claude subagent fallback launched in the background and stopped when the five-minute timer finished first, without a report; no outside findings and no outside coverage claimed.
-- **VERDICT:** no review CLEAR — Eng Review ISSUES OPEN (80 findings: 17 architecture, code quality and performance findings turned into approved decisions R1 to R8, amendments and test requirements; 63 test gaps tied to tasks T1–T13; every decision approved by authorized auto-decision) — eng review required
+- **OUTSIDE COVERAGE:** 22.12.2026 — outside voice and codex skipped on the calling session's instruction; no outside findings and no outside coverage claimed. 19.12.2026 — codex, plan-review phase — not installed (unavailable); native Claude subagent fallback launched in the background and stopped when the five-minute timer finished first, without a report; no outside findings and no outside coverage claimed.
+- **VERDICT:** no review CLEAR — Eng Review ISSUES OPEN (22.12.2026: 36 findings for ranks 14 and 19, 2 critical gaps closed in the plan by R2 and R3, decisions R1 to R10 taken by auto-decision of the reviewer on the lot session's instruction, to be validated by JP at first use (D-P6 to D-P11); 19.12.2026: 80 findings, decisions R1 to R8 and test gaps tied to tasks T1–T13) — eng review required
 
 - **Revue du code avant la PR (`/gstack-review` en ligne, 20.12.2026, branche fusionnée avec `main` 4cda791 en 67a94e1)** : aucun défaut ouvert. Fusion vérifiée : dans `apps/worksites/files.py`, le contrôle du sous-traitant (chantier terminé ou facturé) vient après `locked_open` et avant `check_step` de F7 ; l'historique de la fiche n'est construit que pour le bureau (`office_panel`) ; les alertes des véhicules de F12 vont à la Direction seule ; migrations `worksites.0002_finance` puis `0003_step_announced_end` puis `subcontractors.0001` (aucune migration manquante). Défaut trouvé à la fusion et corrigé avant la revue (test vu en échec d'abord) : les travaux supplémentaires de F7 (texte et lien d'ajout) paraissaient sur la fiche du sous-traitant ; ils lui sont cachés, l'ajout reste refusé par la liste fermée (403). Audit des cas limites en ligne : rien de neuf. Voix extérieure : codex absent. Le contrôle du contrat de la revue n'a pas retrouvé les deux lignes du rapport dans le journal de la session (texte non conservé par l'application de bureau après un résultat d'outil) : conclusion reportée ici.
 - **Revue de sécurité dédiée (`/security-review`, 20.12.2026, code de production depuis 4cda791)** : aucune vulnérabilité au-dessus du seuil de confiance (aucun constat à filtrer). Chemins suivis : liste fermée après la double authentification (403 identique pour une adresse inconnue, un objet absent ou étranger) ; contrôle de l'objet dans chaque route ouverte (chantiers, étapes, retraits, documents montrés à l'équipe sans prix, rien d'ajouté sur un chantier terminé ou facturé) ; groupe lu depuis l'arrivée sur tous les chemins de lecture et pour les fichiers ; fin d'accès à chaque requête, à la connexion et sur la connexion en attente du code ; double authentification due dès la première page ; aucun rôle ni droit pris d'un formulaire, contrainte en base ; notifications des seuls groupes ; aucun `mark_safe`, SQL brut ni sous-processus ajouté. Remarques sans défaut : les photos d'un travail supplémentaire restent dans l'onglet « Photos » du sous-traitant (le travail fait, sans prix ni texte du travail, comme chez le technicien) ; le bureau peut réinitialiser mot de passe et double authentification (prévu par la spécification, au journal).

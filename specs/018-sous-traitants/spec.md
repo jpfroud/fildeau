@@ -24,6 +24,16 @@ Consigne de la session principale du 19.12.2026 : l'agent applique l'option reco
 - Q: Quand et comment l'accès d'un sous-traitant s'arrête-t-il ? → A: Date de fin obligatoire, dernier jour inclus, saisie entre aujourd'hui et 366 jours ; dès 0 h (heure suisse) le lendemain, connexion refusée (message clair seulement après un mot de passe juste), session fermée à la requête suivante, connexion en attente du code refusée, plus aucune notification ; « Mettre fin à l'accès » place la date à hier, ferme ses sessions et retire ses appareils ; une nouvelle date rouvre l'accès avec la même double authentification (D-303).
 - Q: Où le bureau gère-t-il les sous-traitants et leurs entreprises ? → A: Dans un onglet « Sous-traitants » de la rubrique « Chantiers » (onglets « Chantiers » et « Sous-traitants », menu de la maquette inchangé) ; les entreprises dans le Répertoire (groupe « Entreprises » de sa recherche, fiche), ou créées depuis le formulaire du sous-traitant (D-304).
 
+### Session 2026-12-22
+
+Réponse du client relevée par la recette finale (`couverture-demandes.md`, E6 : un groupe de discussion par sous-traitant, séparé de celui des employés, en plus du groupe du chantier ; plan des manques, rang 14). Elle tranche la question au client et remplace D-301 sur ce point (« pas de groupe par sous-traitant dans ce lot »). L'agent du lot L7 applique l'option recommandée sans attendre ; chaque choix est consigné comme décision « proposé (agent), à valider au premier usage ».
+
+- Q: Un groupe par compte sous-traitant ou par entreprise ? → A: Par entreprise : les comptes d'une entreprise sous-traitante et le bureau (Direction et Bureau), en plus des groupes de leurs chantiers, nommé comme l'entreprise (D-P3).
+- Q: Qui en est membre, et qui le tient ? → A: Fildeau le crée au premier compte de l'entreprise dont l'accès court, avec la personne qui agit et les comptes actifs de la Direction et du Bureau ; à chaque geste sur un compte de l'entreprise, il y ajoute ses comptes actifs et en retire celui qui a changé d'entreprise ou a été désactivé ; les employés se gèrent ensuite à la main ; personne n'y ajoute ni n'en retire un sous-traitant à la main (FR-028) (D-P3).
+- Q: Quand est-il fermé ? → A: Quand plus aucun compte actif de l'entreprise n'a d'accès qui court : au geste qui coupe le dernier accès (« Mettre fin à l'accès », changement d'entreprise), sinon la nuit qui suit (date de fin atteinte, compte désactivé) ; il est archivé (lecture seule) et réactivé quand un accès reprend. Fildeau ne change son état que quand l'accès de l'entreprise change : un archivage ou une réactivation à la main de la Direction reste (D-P4).
+- Q: Et les entreprises enregistrées avant ce lot ? → A: Leur groupe naît la nuit qui suit la mise en ligne, si un de leurs comptes a un accès qui court, au nom de la personne qui a enregistré l'entreprise (D-P5).
+- Q: Ce groupe créé la nuit prévient-il ses membres ? → A: Non (revue technique du 22.12.2026, plan-eng-review, D-P6 ; décision automatique de la revue, à valider au premier usage) : ni cloche ni téléphone ; ses lignes d'information portent le nom de la personne qui a enregistré l'entreprise, le journal celui de Fildeau ; cette personne n'en est membre que si son compte est actif ; le groupe paraît dans la liste de chacun.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Le bureau crée un sous-traitant et le met sur une étape (Priority: P1)
@@ -168,6 +178,25 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 ---
 
+### User Story 9 - Le groupe de l'entreprise (Priority: P2)
+
+En plus du groupe de chacun de ses chantiers, chaque entreprise sous-traitante a son groupe avec le bureau, séparé de celui des employés : on y parle de ce qui ne touche pas un chantier (disponibilités, prochains travaux, papiers).
+
+**Why this priority**: demande du client (E6) ; remplace le groupe WhatsApp de chaque sous-traitant.
+
+**Independent Test**: le bureau crée le premier compte d'une entreprise : le groupe de l'entreprise apparaît chez la Direction, le Bureau et le sous-traitant ; « Mettre fin à l'accès » sur ce compte archive le groupe ; une nouvelle date de fin le réactive.
+
+**Acceptance Scenarios**:
+
+1. **Given** une entreprise sans groupe, **When** le bureau crée son premier compte sous-traitant, **Then** le groupe de l'entreprise est créé (nom de l'entreprise) avec la personne qui agit, les comptes actifs de la Direction et du Bureau et ce compte, prévenus comme tout membre ajouté.
+2. **Given** le groupe de l'entreprise, **When** le bureau crée un autre compte de l'entreprise, **Then** il y est ajouté ; **When** un compte passe à une autre entreprise, **Then** il quitte ce groupe et entre dans celui de sa nouvelle entreprise.
+3. **Given** le dernier compte de l'entreprise dont l'accès court, **When** le bureau met fin à son accès, **Then** le groupe est archivé (ligne « … a archivé le groupe ») ; **When** la date de fin passe d'elle-même, **Then** il est archivé la nuit suivante, sans ligne ; **When** une nouvelle date de fin rouvre un accès, **Then** il est réactivé.
+4. **Given** un sous-traitant d'une autre entreprise ou un technicien, **Then** il n'est jamais membre du groupe et reçoit 403 sur chacune de ses adresses.
+5. **Given** la Direction, **When** elle archive à la main le groupe d'une entreprise dont l'accès court, **Then** il reste archivé : Fildeau ne change son état que quand l'accès de l'entreprise prend fin ou reprend.
+6. **Given** une entreprise enregistrée avant ce lot dont un compte a un accès qui court, **When** la nuit passe après la mise en ligne, **Then** son groupe est créé sans prévenir personne (ni cloche ni téléphone), au journal au nom de Fildeau, et paraît dans la liste « Groupes de discussion » de chaque membre (D-P6).
+
+---
+
 ### Edge Cases
 
 - Sous-traitant sans aucune étape : sa liste « Chantiers » et son accueil disent « Aucun chantier pour l'instant : le bureau vous ajoutera à une étape. » ; il n'a aucun groupe.
@@ -191,6 +220,13 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - Deux personnes du bureau créent en même temps la même entreprise : une seule fiche, reprise par les deux sous-traitants.
 - Nom d'entreprise ou de sous-traitant très long : il passe à la ligne ; aucun défilement de côté à 320 px.
 - Le jour courant est celui de Genève (Europe/Zurich), comme partout dans Fildeau ; la fin d'accès suit les changements d'heure.
+- Deux personnes du bureau créent au même instant deux comptes d'une même entreprise sans groupe : un seul groupe est créé, avec les deux comptes.
+- Le nom de l'entreprise est déjà pris par un groupe actif : le groupe reçoit le nom suivi de « (2) », « (3) »… ; à sa réactivation, si son nom a été repris entre-temps, il est renommé de même.
+- L'entreprise est renommée dans le répertoire : le nom du groupe ne change pas (le bureau le renomme à la main s'il le souhaite).
+- Le dernier compte de l'entreprise est désactivé (seulement possible après un retour arrière vers une version d'avant F11, runbook : les pages des comptes ne montrent pas les sous-traitants) : le groupe est archivé la nuit suivante ; le compte en est retiré au prochain geste sur un compte de l'entreprise.
+- Deux comptes changent d'entreprise au même instant en sens contraire (de A vers B et de B vers A) : les deux gestes aboutissent, les entreprises étant toujours verrouillées dans le même ordre (D-P11).
+- Le bureau enregistre la fiche d'un compte sans rien changer : les membres du groupe de l'entreprise sont remis en ordre (FR-032).
+- Le passage de la nuit échoue pour une entreprise : les autres sont traitées, puis l'alerte de l'effacement de la nuit part (D-P11).
 
 ## Requirements *(mandatory)*
 
@@ -240,7 +276,13 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 - **FR-026**: Le choix de l'équipe d'une étape (bureau) DOIT proposer, après les techniciens, les sous-traitants dont l'accès court, sous la forme « Nom Prénom — Entreprise » ; un sous-traitant dont l'accès a pris fin n'est plus proposé mais reste dans les équipes où il était. Le choix du responsable et de l'équipe par défaut d'un chantier ne propose jamais un sous-traitant, et un envoi forgé qui l'y mettrait est refusé.
 - **FR-027**: Le groupe du chantier DOIT être créé automatiquement quand un premier sous-traitant est mis sur une étape d'un chantier qui n'en a pas, nommé « numéro · nom du chantier » (coupé pour tenir dans les 60 caractères d'un nom de groupe, rendu unique au besoin), avec le responsable, l'équipe par défaut et les équipes des étapes (comptes actifs seulement) et les sous-traitants du chantier ; un chantier a au plus un groupe et un groupe au plus un chantier. Ensuite, chaque sous-traitant mis sur une étape du chantier y est ajouté, et celui qui n'est plus sur aucune étape non retirée d'un chantier non annulé en est retiré, avec les lignes d'information des groupes (F10). Les membres employés se gèrent ensuite à la main, comme dans tout groupe.
-- **FR-028**: Seules les étapes des chantiers décident des sous-traitants d'un groupe : le bureau ne peut ni créer un groupe avec un sous-traitant, ni en ajouter ou en retirer un à la main.
+- **FR-028**: Seules les étapes des chantiers et l'entreprise des comptes (FR-031) décident des sous-traitants d'un groupe : le bureau ne peut ni créer un groupe avec un sous-traitant, ni en ajouter ou en retirer un à la main.
+
+**Groupe de l'entreprise (US9 ; 22.12.2026)**
+
+- **FR-031**: Chaque entreprise qui a un compte sous-traitant DOIT avoir un groupe, créé automatiquement au premier geste sur un de ses comptes (création, modification, fin d'accès) quand un de ses comptes actifs a un accès qui court, nommé comme l'entreprise (coupé pour tenir dans les 60 caractères d'un nom de groupe, rendu unique au besoin), avec la personne qui agit, les comptes actifs de la Direction et du Bureau et les comptes actifs de l'entreprise ; une entreprise a au plus un groupe et un groupe au plus une entreprise ; le nom du groupe ne suit pas un renommage de l'entreprise.
+- **FR-032**: À chaque geste sur un compte de l'entreprise (y compris une fiche enregistrée sans changement), Fildeau DOIT y ajouter ses comptes actifs et en retirer le compte qui a changé d'entreprise ou a été désactivé, avec les lignes d'information des groupes (F10) ; aucun technicien ni sous-traitant d'une autre entreprise n'en est jamais membre ; les employés s'y gèrent ensuite à la main (spec 012, FR-002).
+- **FR-033**: Le groupe de l'entreprise DOIT être archivé quand plus aucun compte actif de l'entreprise n'a d'accès qui court, et réactivé quand un accès reprend : au geste qui change l'accès, avec la ligne d'information au nom de la personne ; sinon au passage de la nuit (date de fin atteinte, compte désactivé), sans ligne, au journal au nom de Fildeau. Fildeau ne change l'état du groupe que quand l'accès de l'entreprise change : un archivage ou une réactivation à la main de la Direction reste. Une entreprise enregistrée avant ce lot dont un compte a un accès qui court reçoit son groupe au passage de la nuit, ses lignes d'information au nom de la personne qui a enregistré l'entreprise, sans notification (ni cloche ni téléphone) et au journal au nom de Fildeau ; cette personne n'en est membre que si son compte est actif (D-P6). Un échec du passage de la nuit pour une entreprise n'arrête pas les autres et déclenche l'alerte de l'effacement de la nuit (D-P11).
 - **FR-029**: Le planning du bureau (semaine, tableau de bord, mois et jour) DOIT montrer chaque sous-traitant qui a une étape dans la période, après les employés, avec son nom et son entreprise ; ses étapes y sont dessinées comme celles des techniciens ; un sous-traitant sans étape dans la période n'y figure pas.
 
 **Look**
@@ -253,6 +295,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - **Entreprise** : une entreprise extérieure du répertoire : nom unique (sans majuscules, accents ni espaces en trop), métier, téléphone, e-mail, adresse, remarques ; ses sous-traitants ; jamais supprimée.
 - **Fin annoncée** : portée par une étape : date, remarque facultative, auteur, moment ; la dernière fait foi ; le journal garde les précédentes.
 - **Groupe du chantier** : un groupe de discussion (F10) lié à un seul chantier, et un chantier à un seul groupe ; créé avec son premier sous-traitant.
+- **Groupe de l'entreprise** : un groupe de discussion lié à une seule entreprise, et une entreprise à un seul groupe ; créé au premier compte de l'entreprise dont l'accès court ; garde l'état de l'accès de l'entreprise vu au dernier passage.
 
 ## Success Criteria *(mandatory)*
 
@@ -266,6 +309,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - **SC-006**: Les nouvelles pages passent les contrôles d'accessibilité automatiques sans violation, sans défilement de côté à 320 px avec le pire cas de texte ; cibles de 44 px au téléphone ; le tableau de bord tient toujours sur 1280 × 720.
 - **SC-007**: Les planches côte à côte avec s1-07, s1-08 et s1-16 ne montrent aucun écart non justifié.
 - **SC-008**: Un sous-traitant ajouté à un groupe qui a déjà des messages et des fichiers n'en lit aucun (0 sur 100 % des lectures du groupe) ; un sous-traitant au nom piégé n'apparaît sur aucune page du personnel (« Employés », présence, « Congés », recherche globale), et ses fiches d'employé et de compte répondent 404.
+- **SC-009**: Après un changement d'entreprise ou une fin d'accès, un sous-traitant n'est membre d'aucun groupe d'une autre entreprise (100 % des cas essayés) ; le groupe d'une entreprise sans accès qui court est archivé au plus tard le matin qui suit la date de fin.
 
 ## Assumptions
 
@@ -284,7 +328,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 ## Out of Scope
 
-- Un groupe par sous-traitant ou par entreprise en dehors des chantiers (B-59) : D-108 retient le groupe du chantier (question au client ci-dessous).
+- Un groupe par compte sous-traitant : un groupe par entreprise (US9, D-P3) suffit.
 - Sous-traitants sur des dépannages ou des entretiens ; leurs heures, leurs devis et leurs factures.
 - Ajout de plans ou de documents par un sous-traitant : il ajoute des photos et des observations.
 - Un compte partagé par toute une entreprise (un compte par personne).
@@ -294,7 +338,6 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 ## Questions pour le client
 
-- Un groupe par chantier, avec tous ses sous-traitants, vous convient-il, ou voulez-vous aussi un groupe par sous-traitant, seul avec le bureau (comme sur WhatsApp aujourd'hui) ?
 - Le Bureau peut-il gérer les sous-traitants comme la Direction (création, fin d'accès, réinitialisations) ?
 - Un an au plus pour la fin d'accès, prolongeable : est-ce le bon rythme ?
 - Le sous-traitant doit-il pouvoir terminer lui-même son étape, ou seulement annoncer sa fin ?

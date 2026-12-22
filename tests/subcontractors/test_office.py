@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import resolve
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.accounts.models import Company, Role, User
@@ -486,6 +486,39 @@ def test_the_form_pairs_names_contacts_and_passwords(office, subcontractor):
     assert ["prenom", "nom"] in field_rows(page) and ["telephone", "email"] in field_rows(page)
     for name in SubcontractorForm.base_fields:
         assert page.count(f'name="{name}"') == 1, name
+
+
+def test_ending_access_and_resetting_two_factor_ask_first(office, firm, ended):
+    """Décision 11 du plan (D-392), point 18 de f4 dans « décidé contre fait » : « Mettre fin à
+    l'accès » et « Réinitialiser la double authentification » ouvrent un encadré qui dit ce qui
+    part ; le bouton rouge confirme, « Annuler » referme. Accès déjà fini : rien à finir."""
+    person = factories.subcontractor(firm, ends_on=day(20))
+    page = page_text(office.get(detail(person)))
+    for verb, name, said in (
+        (
+            "Réinitialiser la double authentification",
+            "subcontractors:two_factor_reset",
+            "Réinitialiser la double authentification de Sam Exemple ? Son application et ses "
+            "codes de secours ne fonctionneront plus",
+        ),
+        (
+            "Mettre fin à l'accès",
+            "subcontractors:end_access",
+            "Mettre fin à l'accès de Sam Exemple ? Ses sessions sont fermées tout de suite",
+        ),
+    ):
+        url = reverse(name, args=[person.pk])
+        box = re.search(
+            rf'<details class="remove">\s*<summary class="button secondary[^"]*">{re.escape(verb)}'
+            rf'</summary>\s*<form method="post" action="{re.escape(url)}">(.*?)</details>',
+            page,
+            re.S,
+        )
+        assert box, verb
+        assert said in box.group(1)
+        assert f'<button type="submit" class="danger">{verb}</button>' in box.group(1)
+        assert ">Annuler</a>" in box.group(1)
+    assert "Mettre fin à l'accès" not in page_text(office.get(detail(ended)))
 
 
 def test_a_record_without_contact_details_says_so_with_a_link(office, firm):

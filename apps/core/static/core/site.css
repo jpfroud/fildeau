@@ -1810,6 +1810,8 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .sub-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
 .sub-actions form { margin: 0; }
 .sub-actions :is(.button, button) { justify-content: center; width: 100%; }
+/* Un encadré de confirmation ouvert (D-392) prend toute la rangée des gestes. */
+.sub-actions details.remove[open] { grid-column: 1 / -1; }
 /* « Ou nouvelle entreprise » et son métier seulement sans entreprise choisie (R-57, D-539). Une
    erreur, même posée sur l'entreprise (« pas les deux »), montre tous les champs : celui à vider
    ne se cache jamais (revue GStack du lot). */

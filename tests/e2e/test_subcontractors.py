@@ -317,6 +317,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
 
     # T056 : fin d'accès, puis une nouvelle date.
     office.goto(f"{BASE_URL}{sheet}")
+    office.locator("summary", has_text="Mettre fin à l'accès").click()  # encadré (D-392)
     office.get_by_role("button", name="Mettre fin à l'accès").click()
     expect(office.get_by_text("Accès terminé : ses sessions sont fermées.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")

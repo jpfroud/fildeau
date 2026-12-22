@@ -69,19 +69,27 @@
   </div>
 
   {# Gestes du bureau (FR-003, FR-012) : « Mettre fin à l'accès » tant qu'il court ; une nouvelle date (« Modifier ») le rétablit. #}
-  {# Quatre gestes à la largeur des cartes (relecture iOS R-55, D-539). #}
+  {# Quatre gestes à la largeur des cartes (relecture iOS R-55, D-539). Réinitialiser et mettre fin demandent d'abord (décision 11, D-392) : l'encadré dit ce qui part. #}
   <div class="actions sub-actions">
     <a class="button secondary i-edit" href="{% url 'subcontractors:edit' person.pk %}">Modifier</a>
     <a class="button secondary i-lock" href="{% url 'subcontractors:password' person.pk %}">Nouveau mot de passe provisoire</a>
-    <form method="post" action="{% url 'subcontractors:two_factor_reset' person.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="secondary i-shield">Réinitialiser la double authentification</button>
-    </form>
-    {% if is_open %}
-      <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
+    <details class="remove">
+      <summary class="button secondary i-shield">Réinitialiser la double authentification</summary>
+      <form method="post" action="{% url 'subcontractors:two_factor_reset' person.pk %}">
         {% csrf_token %}
-        <button type="submit" class="danger">Mettre fin à l'accès</button>
+        <p>Réinitialiser la double authentification {{ person.display_name|de }} ? Son application et ses codes de secours ne fonctionneront plus et ses sessions seront fermées : il faudra l'activer à nouveau à la prochaine connexion.</p>
+        <div class="actions"><button type="submit" class="danger">Réinitialiser la double authentification</button>{% include "core/_cancel.html" %}</div>
       </form>
+    </details>
+    {% if is_open %}
+      <details class="remove">
+        <summary class="button secondary">Mettre fin à l'accès</summary>
+        <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
+          {% csrf_token %}
+          <p>Mettre fin à l'accès {{ person.display_name|de }} ? Ses sessions sont fermées tout de suite et la connexion lui est refusée ; une nouvelle date de fin, dans «&nbsp;Modifier&nbsp;», la rétablit.</p>
+          <div class="actions"><button type="submit" class="danger">Mettre fin à l'accès</button>{% include "core/_cancel.html" %}</div>
+        </form>
+      </details>
     {% endif %}
   </div>
 {% endblock %}

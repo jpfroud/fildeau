@@ -3606,6 +3606,11 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
+   l'aide de la rue ; le NPA et la suite du formulaire ne descendent pas. */
+#hint-building:has(+ .suggestions > .hint) { display: none; }
+#hint-building + .suggestions:has(> .hint) { margin-top: -0.7rem; }
+#hint-building + .suggestions > .hint { margin: 0; }
 
 /* Détails : étiquettes en bleu clair au-dessus des valeurs (M1). */
 dl.details { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: 0.75rem 1.25rem; }

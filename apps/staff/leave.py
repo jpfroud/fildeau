@@ -63,6 +63,23 @@ def when(leave: LeaveRequest) -> str:
     return period_text(leave.start_date, leave.end_date)
 
 
+def office_leaves(ids, start: date, end: date) -> list[tuple]:
+    """Congés acceptés des personnes qui n'interviennent pas sur le terrain (bureau, Direction)
+    et qui touchent ces jours : le planning n'a pas leur absence (relecture de f4 n° 7). Une
+    lecture."""
+    return list(
+        LeaveRequest.objects.filter(
+            employee_id__in=ids,
+            employee__is_field_worker=False,
+            status=LeaveStatus.ACCEPTED,
+            start_date__lte=end,
+            end_date__gte=start,
+        )
+        .order_by("start_date", "pk")
+        .values_list("employee_id", "start_date", "end_date", "period")
+    )
+
+
 def is_field(user) -> bool:
     """Intervenant (au planning), que le compte soit actif ou non."""
     return bool(user.is_field_worker)

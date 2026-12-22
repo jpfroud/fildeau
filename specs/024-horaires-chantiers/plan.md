@@ -244,6 +244,8 @@ Vue (POST bureau) ──► notify.record(actor) ──────────�
 
 Dispositions : RV1 acceptée (D1), RV2 acceptée (D2), RV3 acceptée (D3), RV4 acceptée (D4).
 
+Précision de RV1 à la réunion avec la spécification 025 (22.12.2026) : la demi-barre garde sa largeur exacte en plein ; son nom passe dans une rallonge pâle sur la demi-journée libre (décision 28), qui ne se lit pas comme du temps pris (FR-009). Une étape à heures précises sur deux moitiés n'est pas rallongée.
+
 ### Section 2 — Qualité du code
 
 `[INFORMATIONAL] (confidence: 8/10) specs/024-horaires-chantiers/data-model.md:21 — « StepMoment (apps/interventions/sites.py) » : la règle du moment vivrait loin du vocabulaire des créneaux (apps/interventions/appointments.py:37-60), avec des textes refaits (« Matin », « le matin », « 10:00–15:30 ») : deux foyers pour une même règle.` → RV5.

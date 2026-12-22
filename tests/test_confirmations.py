@@ -37,10 +37,6 @@ EXEMPT = {
     ("stock/_today.html", "Annuler"): (
         "c'est le retour de la prise qu'on vient de noter ; la prise se refait aussitôt."
     ),
-    ("notifications/boxes/office.html", "Retirer"): (
-        "urgences, lot L4b : la proposition se refait par « Nouvel envoi » ; confirmation à "
-        "ajouter dans ce lot."
-    ),
 }
 
 

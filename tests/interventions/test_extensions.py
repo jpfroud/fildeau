@@ -170,7 +170,11 @@ def test_the_dashboard_shows_the_state_in_words(office, bureau):
         '</span><span class="visually-hidden">Urgence : Sans réponse depuis 09:10</span></span>'
     ) in page
     assert "· Sans réponse depuis 09:10" in page  # infobulle de la ligne
-    assert page.count('<span class="badge urgent">Urgent</span>') == 1
+    # Les urgences sont dessinées deux fois depuis R-112 (D-527) : le tableau de bord, puis le bloc
+    # de l'accueil de la tablette ; dans chacun, la seconde urgence, sans envoi, garde « Urgent ».
+    desk, tablet = page.split('aria-labelledby="urgentes-tablette"')
+    assert tablet.count('<span class="badge urgent">Urgent</span>') == 1
+    assert desk.count('<span class="badge urgent">Urgent</span>') == 1
 
 
 def test_week_bars_say_the_short_state_and_the_full_one(office, bureau, technicien):

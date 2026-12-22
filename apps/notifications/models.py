@@ -75,6 +75,11 @@ class Kind(models.TextChoices):
     # par jour de changement. Après les types de 024 : l'ordre des choix est celui des migrations
     # (0009_crew_kinds, puis 0010_hours_changed), que ``makemigrations --check`` compare.
     HOURS_CHANGED = "hours_changed", "Heures changées par le bureau"
+    # Rendez-vous simples (spécification 025, R7) : à chaque personne ajoutée, déplacée ou retirée
+    # d'un rendez-vous à venir ; jamais urgents.
+    MEETING_ADDED = "meeting_added", "Rendez-vous"
+    MEETING_MOVED = "meeting_moved", "Rendez-vous déplacé"
+    MEETING_REMOVED = "meeting_removed", "Rendez-vous retiré"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -93,6 +98,7 @@ TO_MY_HOURS = "my_hours"  # « Mes heures », si la personne intervient encore (
 TO_STOCK_MOVEMENTS = "stock_movements"  # mouvements du dépôt, pour le bureau (spec 017)
 TO_STOCK_ARTICLE = "stock_article"  # fiche de l'article, pour le bureau, s'il existe encore
 TO_VEHICLE = "vehicle"  # fiche du véhicule, pour le bureau et la Direction (lot F12)
+TO_MEETING = "meeting"  # fiche du rendez-vous, si la personne y figure encore (spécification 025)
 
 
 @dataclass(frozen=True)
@@ -214,6 +220,11 @@ KINDS = {
     Kind.SITE_RESTORED: KindInfo(
         "Chantier réactivé n° {number} : {facts}", "Chantier réactivé n° {number}", TO_WORKSITE
     ),
+    # Rendez-vous simples (spécification 025, R7) : à la cloche, le jour et le moment ; le titre et
+    # le lieu se lisent à l'affichage, selon les droits du moment ; vers l'appareil, le libellé.
+    Kind.MEETING_ADDED: KindInfo("Rendez-vous{facts}", "Rendez-vous", TO_MEETING),
+    Kind.MEETING_MOVED: KindInfo("Rendez-vous déplacé{facts}", "Rendez-vous déplacé", TO_MEETING),
+    Kind.MEETING_REMOVED: KindInfo("Rendez-vous retiré{facts}", "Rendez-vous retiré", TO_MEETING),
 }
 # Messages des équipes de chantier (spec 024) : les seuls, avec ceux des groupes, qu'un
 # sous-traitant reçoit ; la liste ne leur ajoute ni le nom ni la rue du chantier (D-495).
@@ -349,6 +360,16 @@ class Notification(models.Model):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    # Rendez-vous simples (spécification 025, R7) : le rendez-vous, ouvert depuis la cloche ; son
+    # titre et son lieu se lisent à l'affichage, selon les droits du moment, jamais dans le texte.
+    meeting = models.ForeignKey(
+        "interventions.Meeting",
+        verbose_name="rendez-vous",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
         related_name="+",
     )
     # Heures changées par le bureau (lot L6, D-543) : « Mes heures » s'ouvre sur la semaine de ce

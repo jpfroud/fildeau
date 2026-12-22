@@ -1,0 +1,13 @@
+{% comment %}
+Gestes de la rangée de la date, dans les trois vues (retouches 1 et 2 de look-c ; R-118, D-527) : « Nouvelle
+   intervention » (spéc. 023) et « Nouveau rendez-vous » (spéc. 025, FR-002), réglés sur le jour montré et la
+   personne du planning. Au téléphone, une ligne de deux boutons de même largeur sous la date ; à la tablette, à
+   droite de la date ; en mots courts (« Intervention », « Rendez-vous ») sous 1024 px, le nom entier toujours lu.
+   Au bureau, « Nouveau rendez-vous » seul à droite de la date : « Nouvelle intervention » reste dans la barre.
+{% endcomment %}
+{% with query=new_day|date:'Y-m-d' %}
+<div class="planning-adds">
+  <a class="button i-plus head-add" href="{% url 'interventions:create' %}{% if new_day %}?jour={{ query }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}{% elif person_keep %}?{{ person_keep }}{% endif %}"><span class="add-long">Nouvelle intervention</span><span class="add-short" aria-hidden="true">Intervention</span></a>
+  <a class="button secondary i-plus meeting-add" href="{% url 'planning:meeting_new' %}{% if new_day %}?jour={{ query }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}{% elif person_keep %}?{{ person_keep }}{% endif %}"><span class="add-long">Nouveau rendez-vous</span><span class="add-short" aria-hidden="true">Rendez-vous</span></a>
+</div>
+{% endwith %}

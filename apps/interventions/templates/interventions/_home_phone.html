@@ -10,11 +10,11 @@
     {% if sites.active %}
       <li><a class="mini-tile i-helmet" href="{{ sites.running_url }}"><span class="count">{{ sites.running }}</span> <span class="label">Chantiers en cours</span></a></li>
       <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-      <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
+      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
     {% else %}
       <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
       <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-      <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
     {% endif %}
   </ul>
 {% else %}
@@ -27,7 +27,27 @@
     {% if field_lists.late_count %}<li><a class="mini-tile i-check-circle" href="{% url 'home' %}#pas-terminees">{% else %}<li class="mini-tile i-check-circle">{% endif %}<span class="count">{{ field_lists.late_count }}</span> <span class="label">Pas terminées</span>{% if field_lists.late_count %}</a>{% endif %}</li>
   </ul>
 {% endif %}
+{% if summary %}
+  {# R-112 (relecture sur le vrai iPad ; décision 13, TAB-G6 ; D-527) : de 768 à 1023 px, sous les chiffres, les urgences et les interventions du jour côte à côte, avec les lignes du tableau de bord ; « Accès rapide » ensuite. Au téléphone, rien de plus que s1-07 ; dès 1024 px, le tableau de bord. #}
+  <div class="home-columns">
+    <section class="card home-urgent" aria-labelledby="urgentes-tablette">
+      <div class="card-head">
+        <h2 id="urgentes-tablette" class="card-title i-alert">Interventions urgentes&nbsp;({{ summary.urgentes }})</h2>
+        {% with last=urgent|last %}{% if summary.urgentes > urgent|length or last.extra %}<a class="see-all" href="{% url 'billing:tracking' %}?priorite=urgent">Voir tout<span class="visually-hidden"> : les interventions urgentes</span></a>{% endif %}{% endwith %}
+      </div>
+      {% if urgent %}{% include "interventions/_urgent_rows.html" %}{% else %}<p class="hint">Aucune intervention urgente à traiter.</p>{% endif %}
+    </section>
+    <section class="card home-today" aria-labelledby="du-jour-tablette">
+      <div class="card-head">
+        <h2 id="du-jour-tablette" class="card-title i-wrench">Interventions du jour</h2>
+        <a class="see-all" href="{% url 'planning:day' %}">Voir tout<span class="visually-hidden"> : le planning du jour</span></a>
+      </div>
+      {% if today_lines %}{% include "interventions/_today_rows.html" %}{% else %}<p class="hint">Aucune intervention au planning aujourd'hui.</p>{% endif %}
+    </section>
+  </div>
+{% endif %}
 {# « Ajouter des photos » (D-119, FR-040) est dans la carte de l'intervention en cours (T-E1, D-359) : rien entre les tuiles et « Aujourd'hui / À venir », comme s1-07. #}
+{% if summary and my_meetings %}{% include "interventions/_my_meetings.html" with heading_id="mes-rendez-vous-tel" %}{% endif %}
 {% if summary %}
   <div class="home-actions">
     <a class="button cta i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
@@ -49,7 +69,7 @@
         <h2 id="a-venir">Mes prochaines interventions</h2>
         {% if field_lists.coming %}
           <ul class="field-list">
-            {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
+            {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item show_days=True %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
           </ul>
         {% else %}
           <p>Rien de prévu pour l'instant.</p>
@@ -58,10 +78,10 @@
     {% else %}
       <div class="field-lists field-main">
         <h2 id="mes-interventions">Mes interventions du jour</h2>
-        {% if field_lists.today or field_lists.sites_today %}
+        {% if field_lists.today or field_lists.sites_today or field_lists.meetings_today %}
           {# En tête, l'intervention en cours ou la prochaine à démarrer (D-359, s1-07) ; puis ses étapes et le reste dans l'ordre de la journée (spec 024, R7 ; D-531). #}
           <ul class="field-list">
-            {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+            {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
           </ul>
         {% else %}
           <p>Rien de prévu aujourd'hui.</p>

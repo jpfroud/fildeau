@@ -15,6 +15,7 @@ from apps.core.templatetags.texts import (
     chf_text,
     de,
     dotted,
+    keep_number,
     long_date,
     mail_link,
     period_text,
@@ -93,9 +94,6 @@ NEXT_LOTS = {
     "fleet/reception.html",
     "fleet/vehicle.html",
     "fleet/vehicles.html",
-    "interventions/planning/_week.html",
-    "interventions/planning/day.html",
-    "interventions/planning/month.html",
     "maintenance/_row.html",
     "maintenance/detail.html",
     "maintenance/form.html",
@@ -202,6 +200,22 @@ def test_no_amount_writes_nothing_and_the_apostrophe_is_escaped():
 def test_de_is_elided_before_a_vowel(name, written):
     """B-F2 (D-394) : « Heures d'Alix », jamais « Heures de Alix »."""
     assert de(name) == written
+
+
+@pytest.mark.parametrize(
+    ("street", "written"),
+    [
+        ("Rue de l'Exemple 12", "Rue de l'Exemple\u00a012"),
+        ("Chemin du Modèle 8bis", "Chemin du Modèle\u00a08bis"),
+        ("Place du Marché", "Place du Marché"),
+        ("12", "12"),
+        (" 12", " 12"),
+        ("", ""),
+    ],
+)
+def test_the_house_number_stays_with_the_street(street, written):
+    """I-21 (D-520) : jamais « 1 » seul au début d'une ligne au planning du jour."""
+    assert keep_number(street) == written
 
 
 def test_an_elided_name_stays_escaped_in_a_page():

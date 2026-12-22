@@ -26,7 +26,7 @@ from apps.interventions.appointments import (
 )
 from apps.interventions.availability import DayHours
 from apps.worksites import services as worksite_services
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 MONDAY = date(2026, 12, 14)
@@ -295,15 +295,48 @@ def _step(site, actor, worker, slot, start, end=None, times=(None, None), label=
 def _bars(worker):
     week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
     row = next(row for row in week.rows if row.worker == worker)
-    return [(bar.start, bar.span, bar.before, bar.after) for bar in row.bars if bar.site]
+    # Vraie durée (``halves``) : la rallonge pâle d'une demi-barre n'est pas du temps (décision 28).
+    return [(bar.start, bar.halves, bar.before, bar.after) for bar in row.bars if bar.site]
 
 
 @pytest.mark.django_db
 def test_a_morning_step_is_a_half_bar_each_morning(site, bureau, technicien):
     _step(site, bureau, technicien, MATIN, MONDAY, MONDAY + timedelta(days=2))
-    # Lundi, mardi et mercredi matin, une demi-journée chacun : jamais allongée dans l'après-midi
-    # libre pour écrire son libellé (RV1).
+    # Lundi, mardi et mercredi matin, une demi-journée chacun : son temps n'est jamais allongé
+    # dans l'après-midi libre (RV1) ; le nom du chantier passe dans une rallonge pâle sur cet
+    # après-midi (décision 28, réunion de 024 et de 025), comme pour un rendez-vous.
     assert _bars(technicien) == [(1, 1, False, False), (3, 1, False, False), (5, 1, False, False)]
+    week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
+    row = next(row for row in week.rows if row.worker == technicien)
+    assert [(bar.span, bar.fill) for bar in row.bars if bar.site] == [(2, 1)] * 3
+
+
+@pytest.mark.django_db
+def test_a_step_of_several_halves_shows_each_person_once_a_day_with_its_moment(
+    login_client, site, bureau, technicien
+):
+    """Réunion de 024 et de 025 : une étape du matin sur trois jours montre la personne une fois
+    par jour, avec son moment, dans la semaine (une barre par jour, la semaine au téléphone jour
+    par jour, R-135) et dans la page du jour."""
+    _set_hours()
+    _track_absences()
+    _step(site, bureau, technicien, MATIN, MONDAY, MONDAY + timedelta(days=2))
+    days = [MONDAY + timedelta(days=n) for n in range(3)]
+    week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
+    row = next(row for row in week.rows if row.worker == technicien)
+    assert [(bar.day, bar.halves) for bar in row.bars if bar.site] == [(day, 1) for day in days]
+    by_day = {shown.day: shown for shown in week.by_day}
+    for day in days:
+        [step] = by_day[day].sites
+        assert step.span.moment.when == "Matin"
+        assert [marker.name for marker in step.people] == ["Tom Terrain"]
+        assert _lines_of(agenda.day(day), "Tom Terrain") == [
+            "Sur chantier le matin : Villa des Essais – Gros œuvre",
+            "Disponible 13:00–16:30",
+        ]
+    page = pages.as_read(login_client(bureau).get(reverse("planning:week")).content.decode())
+    # Semaine au téléphone : l'étape une fois par jour, son moment écrit avant son numéro.
+    assert page.count(f'<span class="stp-when">Matin</span> · {site.number}') == 3
 
 
 @pytest.mark.django_db
@@ -351,7 +384,7 @@ def test_the_week_page_writes_the_moment_and_keeps_it_whole_in_the_tooltip(
     login_client, site, bureau, technicien
 ):
     _step(site, bureau, technicien, HEURE, MONDAY, times=(time(10), time(15, 30)))
-    page = login_client(bureau).get(reverse("planning:week")).content.decode()
+    page = pages.as_read(login_client(bureau).get(reverse("planning:week")).content.decode())
     assert re.search(r'<li class="bar ws-bar at-1 span-2">', page)
     title = "Chantier Villa des Essais – Gros œuvre · Lundi 14.12 · 10:00–15:30"
     assert f'title="{title} · {site.number} ·' in page
@@ -377,7 +410,7 @@ def test_a_half_bar_says_its_half_by_its_place_and_keeps_precise_hours(
     _step(site, bureau, technicien, MATIN, MONDAY)
     tuesday = MONDAY + timedelta(days=1)
     _step(site, bureau, technicien, HEURE, tuesday, times=(time(7, 30), time(11)))
-    page = login_client(bureau).get(reverse("planning:week")).content.decode()
+    page = pages.as_read(login_client(bureau).get(reverse("planning:week")).content.decode())
     half = '<span class="bar-when bar-when--half"><span class="stp-when">Matin</span> · </span>'
     precise = '<span class="bar-when"><span class="stp-when">07:30–11:00</span></span>'
     assert f'{half}<span class="bar-site">Villa' in page

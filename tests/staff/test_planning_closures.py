@@ -14,7 +14,7 @@ from apps.core.models import SiteSettings, WorkingDay
 from apps.interventions import agenda
 from apps.interventions.absences import add_absence, planning_alerts
 from apps.staff import holidays, leave, presence
-from tests import factories
+from tests import factories, pages
 from tests.staff.conftest import leave_data
 
 pytestmark = pytest.mark.django_db
@@ -51,7 +51,7 @@ def _lines(view) -> dict:
 def test_without_canton_nobody_is_available(login_client, bureau, technicien):
     view = agenda.day(ORDINARY)
     assert view.holidays_known is False
-    assert _lines(view) == {"Tom Terrain": ["Rien de planifié"]}
+    assert _lines(view) == {"Tom Terrain": ["Disponibilité inconnue"]}
     page = login_client(bureau).get(reverse("planning:day"), {"jour": ORDINARY.isoformat()})
     assert "Jours fériés pas encore réglés" in page.content.decode()
     month = login_client(bureau).get(reverse("planning:month"), {"mois": "2026-05"})
@@ -72,7 +72,9 @@ def test_a_holiday_is_closed_and_never_available(login_client, bureau, geneva, t
 
 def test_month_and_week_mark_the_holiday(login_client, bureau, geneva, technicien):
     office = login_client(bureau)
-    month = office.get(reverse("planning:month"), {"mois": "2026-05"}).content.decode()
+    month = pages.as_read(
+        office.get(reverse("planning:month"), {"mois": "2026-05"}).content.decode()
+    )
     assert "Fermé · Ascension" in month
     assert "jeudi 14.05.2026, fermé : Ascension" in month
     assert "Jours fériés pas encore réglés" not in month

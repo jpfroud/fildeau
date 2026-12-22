@@ -119,7 +119,8 @@ def test_extra_work_counts_are_read_only_when_the_billing_box_is_shown(
     site = make.worksite(bureau)
     make.finish(make.step(site, bureau), bureau)
     extras.add(site, actor=bureau, text="Vanne fictive")
-    with django_assert_num_queries(2):
+    # Échéances (étapes, puis offres à rendre de la spécification 025, R8) et boîte du lot F7.
+    with django_assert_num_queries(3):
         found = PROVIDER.office(make.today())
     lines = found.invoice_box.context["lines"]
     with django_assert_num_queries(1):

@@ -51,6 +51,11 @@ MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
 # Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
 # le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
 HOME_HOURS_QUERIES = 8
+# Spécification 025 (R12) : les rendez-vous simples de la personne, une requête pour la période
+# (« Ma semaine », planning du technicien) ; deux à l'accueil (ceux du jour, puis « À venir »),
+# quel que soit leur nombre.
+MEETING_QUERIES = 1
+HOME_MEETING_QUERIES = 2
 # Lot F8 (spec 016, T031) : une de plus à la fiche, les documents rangés de l'intervention, de
 # son lieu et de son immeuble, en une lecture quel que soit leur nombre
 # (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
@@ -1073,7 +1078,7 @@ def test_planning_reads_few_queries(
 ):
     for offset in range(-2, 6):
         factories.planned(bureau, [technicien], today + timedelta(days=offset))
-    with django_assert_max_num_queries(MAX_QUERIES):
+    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES):
         assert field.get(reverse("field:planning")).status_code == 200
 
 
@@ -1107,4 +1112,5 @@ def test_screens_with_worksites_read_a_fixed_number_of_queries(
         for n in range(1, 5):
             busy(n)
         assert _queries(field, url) == one
-    assert one <= MAX_QUERIES_WITH_SITES + (HOME_HOURS_QUERIES if name == "home" else 0)
+    extra = HOME_HOURS_QUERIES + HOME_MEETING_QUERIES if name == "home" else MEETING_QUERIES
+    assert one <= MAX_QUERIES_WITH_SITES + extra

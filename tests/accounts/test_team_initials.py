@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.initials import team_initials
+from apps.interventions import planning
 from apps.interventions.models import WorkerColor
 from tests import factories
 
@@ -86,8 +87,11 @@ def test_a_number_in_the_name_stays_in_the_mark(login_client, direction, make_us
 
 def test_a_long_mark_is_smaller_in_its_round_frame(login_client, direction, jean, make_user):
     """« JDup » et « JDub » : quatre signes touchaient le bord de la pastille ronde, au planning
-    aussi (D-608). Mesuré dans tests/e2e/test_staff_forms.py."""
-    make_user("jules", role="technicien", first_name="Jules", last_name="Dubois")
+    aussi, la semaine, le jour et le mois (D-608 ; réunion de 024 et de 025). Mesuré dans
+    tests/e2e/test_staff_forms.py."""
+    jules = make_user("jules", role="technicien", first_name="Jules", last_name="Dubois")
+    # Le mois ne montre que les personnes qui y ont quelque chose.
+    factories.planned(direction, [jean, jules], planning.today(), "matin")
     client = login_client(direction)
     page = client.get(reverse("staff:list")).content.decode()
     ring = '<span class="person-avatar person-ring" aria-hidden="true">'
@@ -101,6 +105,11 @@ def test_a_long_mark_is_smaller_in_its_round_frame(login_client, direction, jean
         assert re.search(
             rf'<span class="chip chip--\w+" aria-hidden="true"><small>{mark}</small></span>', week
         ), mark
+    for url in (reverse("planning:day"), reverse("planning:month")):
+        page = client.get(url).content.decode()
+        for mark in ("JDup", "JDub"):
+            assert f"><small>{mark}</small></span>" in page, (url, mark)
+            assert f">{mark}</span>" not in page, (url, mark)
 
 
 def test_the_round_frame_wears_the_planning_colour_everywhere(login_client, direction, jean, julie):

@@ -6,18 +6,24 @@ fermé : une urgence) ; Férié (jour férié observé) ; Fermé (fermeture, ou 
 horaires) ; Ne travaille pas (aucune de ses demi-journées travaillées n'a de plage ce jour-là,
 lot F6, D-268) ; En poste. Lectures en nombre fixe, quel que soit le nombre d'employés.
 
+Aujourd'hui (``at``), l'état du moment remplace « En intervention » toute la journée (B-G12,
+look-c n° 6 de la recette finale : la pastille le disait encore le soir) : « En intervention
+jusqu'à 11:30 » (« En rendez-vous » pour un rendez-vous simple), « Rendez-vous aujourd'hui,
+matin » pour un rendez-vous sans heure de ce moment, « Libre jusqu'à 14:00 » avant le prochain ;
+sans rendez-vous à venir, l'état du jour (« En poste », « Fermé »…).
 « En congé » et « Absent » disent aussi jusqu'à quand (FR-026, D-421) : « jusqu'au 24.12 »,
 dernier jour compris ; « aujourd'hui » le dernier jour ; « ce matin » ou « cet après-midi ».
 """
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from apps.core.working_hours import company_hours
 from apps.interventions.absences import periods_from
-from apps.interventions.agenda import working_on
-from apps.interventions.availability import DayHours
+from apps.interventions.agenda import busy_on, working_on
+from apps.interventions.appointments import SHORT
+from apps.interventions.availability import DayHours, DayWork, clock
 from apps.interventions.models import AbsenceReason, AppointmentSlot
 
 from . import holidays, schedules
@@ -26,10 +32,12 @@ from .models import LeaveRequest, LeaveStatus
 
 @dataclass(frozen=True)
 class Presence:
-    """Libellé et ton de la pastille (classes ``status--ok``, ``--warn``, ``--live``, ``--off``)."""
+    """Libellé et ton de la pastille (classes ``status--ok``, ``--warn``, ``--live``, ``--off``) ;
+    ``detail`` : le moment, écrit en petit sous l'état (« jusqu'à 11:30 », B-G12)."""
 
     label: str
     tone: str
+    detail: str = ""
 
 
 OFF = Presence("Désactivé", "off")
@@ -111,12 +119,39 @@ def _not_working(half, day_hours: DayHours | None) -> bool:
     return day_hours.limited(half.morning, half.afternoon).closed
 
 
-def presences(users, day: date) -> dict[int, Presence]:
-    """État du jour de chaque compte."""
+def _moment(works: list[DayWork], minute: int) -> Presence | None:
+    """L'état du moment d'une personne qui a des rendez-vous aujourd'hui (B-G12) ; rien quand ils
+    sont tous passés. Une intervention « En cours » l'emporte sur l'heure prévue : commencée plus
+    tôt ou finie plus tard, la personne y est (relecture de f4, 22.12.2026)."""
+    running = [work for work in works if work.running]
+    if running:
+        ends = [work.end for work in running if work.precise and work.end > minute]
+        return Presence("En intervention", "live", f"jusqu'à {clock(max(ends))}" if ends else "")
+    now = sorted((work for work in works if work.start <= minute < work.end), key=lambda w: w.start)
+    timed = [work for work in now if work.precise]
+    if timed:
+        word = "En rendez-vous" if all(work.meeting for work in timed) else "En intervention"
+        return Presence(word, "live", f"jusqu'à {clock(max(work.end for work in timed))}")
+    if now:
+        return Presence("Rendez-vous", "live", f"aujourd'hui, {SHORT[now[0].slot]}")
+    later = sorted((work for work in works if work.start > minute), key=lambda work: work.start)
+    if not later:
+        return None
+    if later[0].precise:
+        return Presence("Libre", "ok", f"jusqu'à {clock(later[0].start)}")
+    return Presence("Rendez-vous", "live", f"aujourd'hui, {SHORT[later[0].slot]}")
+
+
+def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Presence]:
+    """État du jour de chaque compte, congés et absences avec leur fin (FR-026) ; ``at`` (le
+    moment présent, s'il est de ce jour) : l'état du moment (B-G12)."""
     users = list(users)
     ids = [user.pk for user in users]
     leaves, others = _periods(ids, day)
-    working = working_on(day)
+    moment = at is not None and at.date() == day
+    busy = busy_on(day) if moment else {}
+    working = set() if moment else working_on(day)
+    minute = at.hour * 60 + at.minute if moment else 0
     staff_settings = holidays.current_settings()
     holiday = bool(holidays.observed_holidays(staff_settings, day, day))
     day_hours = _day_hours(day)
@@ -130,6 +165,8 @@ def presences(users, day: date) -> dict[int, Presence]:
             found[user.pk] = on_leave
         elif away := _until("Absent", others[user.pk], day):
             found[user.pk] = away
+        elif state := _moment(busy.get(user.pk, []), minute):
+            found[user.pk] = state
         elif user.pk in working:
             found[user.pk] = WORKING
         elif holiday:
@@ -143,5 +180,5 @@ def presences(users, day: date) -> dict[int, Presence]:
     return found
 
 
-def presence(user, day: date) -> Presence:
-    return presences([user], day)[user.pk]
+def presence(user, day: date, *, at: datetime | None = None) -> Presence:
+    return presences([user], day, at=at)[user.pk]

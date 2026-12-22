@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Envoyer en urgence · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Envoi d'une urgence (spec 004, US1 et US2, FR-014 à FR-017) : à un intervenant choisi, planifiée aujourd'hui avec l'heure et la durée ; ou proposée à l'équipe, le premier qui la prend l'a. Le mode en contrôle segmenté, l'intervenant dans des rangées de la liste « Employés » (s1-16, D-204). #}
@@ -29,6 +30,8 @@
       <p class="hint urg-for-designated">L'intervention est planifiée aujourd'hui avec ce seul intervenant, de l'heure de début jusqu'à la fin de la durée estimée&nbsp;; elle devient «&nbsp;Planifiée&nbsp;».</p>
       <p class="hint urg-for-team">Elle part vers chaque intervenant actif qui n'est pas absent maintenant&nbsp;: le premier qui répond la prend. Son rendez-vous et ses intervenants ne changent qu'à ce moment-là.</p>
     </fieldset>
+    {# N-G8 (look-c n° 6) : dès 1280 px, les personnes à gauche, l'heure, la durée et le message à droite. #}
+    <div class="urg-columns">
     <div class="section urg-designated">
       {% if worker_rows %}
         <fieldset class="urg-pick{% if form.worker.errors %} has-error{% endif %}"{% if form.worker.errors %} aria-describedby="{{ form.worker.auto_id }}_error"{% endif %}>
@@ -38,11 +41,11 @@
             {% for row in worker_rows %}
               {# La rangée entière choisit (le bouton radio, invisible, la couvre) ; le nom et « absent maintenant » la nomment, la fonction et l'état la décrivent. #}
               <div class="urg-person">
-                <input type="radio" name="{{ form.worker.html_name }}" value="{{ row.user.pk }}" id="{{ row.input_id }}"{% if row.checked %} checked{% endif %} aria-labelledby="{{ row.input_id }}_nom{% if row.away %} {{ row.input_id }}_absent{% endif %}" aria-describedby="{{ row.input_id }}_fonction {{ row.input_id }}_etat">
+                <input type="radio" name="{{ form.worker.html_name }}" value="{{ row.user.pk }}" id="{{ row.input_id }}"{% if row.checked %} checked{% endif %} aria-labelledby="{{ row.input_id }}_nom{% if row.away %} {{ row.input_id }}_absent{% endif %}" aria-describedby="{{ row.input_id }}_fonction {{ row.input_id }}_journee{% if not row.receives %} {{ row.input_id }}_notif{% endif %} {{ row.input_id }}_etat">
                 <label class="person person--pick" for="{{ row.input_id }}">
                   {% include "staff/_avatar.html" with person=row.user url=row.photo_url %}
-                  <span class="person-name"><span class="person-title" id="{{ row.input_id }}_nom">{{ row.user.display_name }}</span><span class="person-role"><span id="{{ row.input_id }}_fonction">{{ row.subtitle }}</span>{% if row.away %} <span class="urg-away" id="{{ row.input_id }}_absent">(absent maintenant)</span>{% endif %}</span></span>
-                  <span class="status status--{{ row.state.tone }}" id="{{ row.input_id }}_etat">{{ row.state.label }}</span>
+                  <span class="person-name"><span class="person-title" id="{{ row.input_id }}_nom">{{ row.user.display_name }}</span><span class="person-role"><span id="{{ row.input_id }}_fonction">{{ row.subtitle }}</span>{% if row.away %} <span class="urg-away" id="{{ row.input_id }}_absent">(absent maintenant)</span>{% endif %}</span><span class="urg-day" id="{{ row.input_id }}_journee"><span class="visually-hidden">Sa journée : </span>{% for text in row.day %}<span class="urg-day-line">{{ text }}</span>{% endfor %}</span>{% if not row.receives %}<span class="urg-nopush" id="{{ row.input_id }}_notif">Ne reçoit pas les notifications</span>{% endif %}{% if row.phone|tel_href %}<span class="urg-tel"><a class="tel i-phone" href="{{ row.phone|tel_href }}"><span class="visually-hidden">Appeler {{ row.user.display_name }} au </span>{{ row.phone }}</a></span>{% endif %}</span>
+                  {% include "staff/_presence.html" with state=row.state state_id=row.input_id|add:"_etat" %}
                 </label>
               </div>
             {% endfor %}
@@ -51,13 +54,15 @@
       {% else %}
         <p>Aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
       {% endif %}
-      <div class="field narrow{% if form.start.errors %} has-error{% endif %}">{{ form.start.as_field_group }}</div>
     </div>
-    <div class="section">
+    <div class="section urg-details">
+      <div class="field narrow urg-for-designated{% if form.start.errors %} has-error{% endif %}">{{ form.start.as_field_group }}</div>
       <div class="field narrow{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
       <div class="field{% if form.message.errors %} has-error{% endif %}">{{ form.message.as_field_group }}</div>
     </div>
-    <p class="hint">Sans réponse après le délai réglé par la Direction, tout le bureau est alerté.</p>
+    </div>
+    {# Le délai réglé par la Direction, en minutes (N-F12). #}
+    <p class="hint">Sans réponse après {{ alert_delay }} minute{{ alert_delay|pluralize }}, tout le bureau est alerté.</p>
     <div class="actions"><button type="submit" class="cta i-send urg-send">Envoyer l'urgence</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

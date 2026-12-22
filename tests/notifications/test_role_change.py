@@ -29,6 +29,11 @@ PERSONAL_KINDS = {
     Kind.CREW_MOVED,
     Kind.SITE_CANCELLED,
     Kind.SITE_RESTORED,
+    # Rendez-vous simples (spécification 025) : à qui figure sur le rendez-vous, quel que soit
+    # son rôle.
+    Kind.MEETING_ADDED,
+    Kind.MEETING_MOVED,
+    Kind.MEETING_REMOVED,
 }
 
 

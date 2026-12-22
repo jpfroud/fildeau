@@ -23,6 +23,7 @@ from apps.interventions.availability import (
     DayHours,
     DaySite,
     DayWork,
+    clash,
     free_ranges,
     lines_for,
 )
@@ -62,14 +63,14 @@ def state(*, absences=(), works=(), hours=MONDAY, tracked=True, note=""):
 
 
 def test_case_1_without_hours_never_available():
-    assert state(hours=None) == [(NOTHING, "Rien de planifié")]
+    assert state(hours=None) == [(NOTHING, "Disponibilité inconnue")]
     assert state(hours=None, works=[work("08:00", "10:00")]) == [
         (INTERVENTION, "En intervention 08:00–10:00")
     ]
 
 
 def test_case_2_absences_not_confirmed_never_available():
-    assert state(tracked=False) == [(NOTHING, "Rien de planifié")]
+    assert state(tracked=False) == [(NOTHING, "Disponibilité inconnue")]
     assert state(tracked=False, works=[work("08:00", "10:00")]) == [
         (INTERVENTION, "En intervention 08:00–10:00")
     ]
@@ -275,6 +276,39 @@ def test_available_only_in_the_worked_half_days():
     morning = MONDAY.limited(True, False)
     assert state(hours=morning) == [(AVAILABLE, "Disponible 07:30–12:00")]
     assert state(hours=MONDAY.limited(False, True)) == [(AVAILABLE, "Disponible 13:00–17:00")]
+
+
+# N-G2 : deux rendez-vous d'une personne à la même heure ----------------------------------------
+
+
+def moment(slot, *, meeting=""):
+    start, end = {"matin": (0, m("12:00")), "apres_midi": (m("12:00"), m("24:00"))}.get(
+        slot, (0, m("24:00"))
+    )
+    return DayWork("", slot, start, end, meeting)
+
+
+def test_hours_that_cross_clash_hours_that_follow_do_not():
+    assert clash(work("08:00", "10:00"), work("09:30", "11:00"))
+    assert not clash(work("08:00", "10:00"), work("10:00", "11:00"))
+
+
+def test_a_whole_moment_clashes_with_anything_in_it():
+    """Une intervention de la journée ou un rendez-vous simple sans heure prend tout son moment
+    (R6 de 025) : tout ce qui y tombe est pris en même temps."""
+    assert clash(moment("journee"), moment("matin"))
+    assert clash(moment("journee"), work("14:00", "15:00"))
+    assert clash(moment("matin", meeting="Séance"), moment("matin"))
+    assert clash(moment("matin", meeting="Séance"), work("09:00", "10:00"))
+    assert not clash(moment("matin", meeting="Séance"), work("13:00", "14:00"))
+
+
+def test_morning_interventions_without_hours_do_not_clash():
+    """Deux interventions du matin sans heure, ou l'une d'elles et une heure du matin : elles se
+    font l'une après l'autre, rien n'est en rouge."""
+    assert not clash(moment("matin"), moment("matin"))
+    assert not clash(moment("matin"), work("09:00", "10:00"))
+    assert not clash(moment("apres_midi"), moment("matin"))
 
 
 # Étape de chantier à un moment du jour (spec 024, FR-011, SC-002, R6) -----------------------

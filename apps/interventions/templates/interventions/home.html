@@ -34,23 +34,14 @@
       </section>
       <div class="dash-side">
         <section class="card dash-urgent" aria-labelledby="urgentes">
-          {# Deux lignes au plus, comme s1-13 (D-207) ; « Voir tout » réduit à son chevron dans l'en-tête quand il y en a plus : la carte garde la hauteur de deux lignes, à côté du planning (D-138). #}
+          {# Deux lignes, comme s1-13 (D-207), et deux de plus sur un écran assez haut (décision 30) ; « Voir tout » réduit à son chevron dans l'en-tête quand il y en a plus que de lignes montrées (dash-short-only : seulement là où les deux de plus sont cachées) : la carte garde la hauteur de ses lignes, à côté du planning (D-138). #}
           <div class="card-head">
             <h2 id="urgentes" class="card-title i-alert dash-title"><span class="dash-title-words">Interventions urgentes</span>&nbsp;({{ summary.urgentes }})</h2>
-            {% if summary.urgentes > urgent|length %}<a class="see-all dash-see-all" href="{% url 'interventions:list' %}"><span class="visually-hidden">Voir tout : les demandes, urgentes d'abord</span></a>{% endif %}
+            {% with last=urgent|last %}{% if summary.urgentes > urgent|length or last.extra %}<a class="see-all dash-see-all{% if summary.urgentes <= urgent|length %} dash-short-only{% endif %}" href="{% url 'billing:tracking' %}?priorite=urgent"><span class="visually-hidden">Voir tout : les interventions urgentes</span></a>{% endif %}{% endwith %}
           </div>
           {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. La pastille dit « Urgent », ou l'état de l'urgence envoyée en bref (en entier pour les lecteurs d'écran et dans l'infobulle). #}
           {% if urgent %}
-            <ul class="dash-rows">
-              {% for line in urgent %}
-                <li>
-                  <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}" title="{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}{% if line.urgent_state %} · {{ line.urgent_state.text }}{% endif %}">
-                    <span class="dash-row-text"><span class="dash-row-title">{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}</span> <span class="dash-row-sub">{{ line.moment }}<span class="visually-hidden">, {{ line.intervention.number }}</span></span></span>
-                    {% if line.urgent_state %}<span class="badge urg-badge urg-badge--{{ line.urgent_state.tone }}"><span aria-hidden="true">{{ line.urgent_state.short|default:line.urgent_state.text }}</span><span class="visually-hidden">Urgence : {{ line.urgent_state.text }}</span></span>{% else %}<span class="badge urgent">Urgent</span>{% endif %}
-                  </a>
-                </li>
-              {% endfor %}
-            </ul>
+            {% include "interventions/_urgent_rows.html" %}
           {% else %}
             <p class="hint">Aucune intervention urgente à traiter.</p>
           {% endif %}
@@ -64,6 +55,8 @@
           <p class="dash-empty">Les échéances des chantiers s'afficheront ici avec la gestion des chantiers.</p>
         </section>
         {% endif %}
+        {# « Mes rendez-vous » (spécification 025, FR-010) sous « Échéances chantiers », seulement s'il y en a : jamais au-dessus des quatre tuiles, s1-13 prime (retouche 3 de look-c). #}
+        {% if my_meetings %}{% include "interventions/_my_meetings.html" with heading_id="mes-rendez-vous" side=True %}{% endif %}
       </div>
       <div class="dash-bottom">
         <section class="card dash-today" aria-labelledby="du-jour">
@@ -72,19 +65,7 @@
             <a class="see-all" href="{% url 'planning:day' %}">Voir tout<span class="visually-hidden"> : le planning du jour</span></a>
           </div>
           {% if today_lines %}
-            <ul class="dash-rows dash-rows--today">
-              {% for line in today_lines %}
-                {% with intervention=line.intervention %}
-                  <li>
-                    <a class="dash-row i-pin" href="{% url 'interventions:detail' intervention.number %}">
-                      <span class="dash-row-title">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span>
-                      <span class="dash-row-when">{{ line.when|capfirst }}</span>
-                      <span class="state-dot state-dot--{{ line.tone }}"><span class="visually-hidden">{{ intervention.number }}, {{ intervention.get_status_display }}{% if intervention.is_urgent %}, urgente{% endif %}</span></span>
-                    </a>
-                  </li>
-                {% endwith %}
-              {% endfor %}
-            </ul>
+            {% include "interventions/_today_rows.html" %}
           {% else %}
             <p class="hint">Aucune intervention au planning aujourd'hui.</p>
           {% endif %}

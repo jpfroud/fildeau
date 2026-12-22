@@ -21,7 +21,7 @@ URL = "/profil/heures/"
 
 
 def _page(response) -> str:
-    return html.unescape(response.content.decode())
+    return html.unescape(response.content.decode()).replace("\xa0", " ")
 
 
 def test_my_week_shows_each_day_its_items_and_the_totals(clock, worker, bureau, login_client):

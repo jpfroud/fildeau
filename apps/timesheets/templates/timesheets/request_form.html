@@ -13,12 +13,12 @@
       {% csrf_token %}
       {% if form.errors %}
         <div class="errors" role="alert">
-          {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est envoyé : corrigez les éléments signalés.</p>{% endif %}
+          {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est envoyé&nbsp;: corrigez les éléments signalés.</p>{% endif %}
         </div>
       {% endif %}
       <div class="field{% if form.day.errors %} has-error{% endif %}" hx-get="{% url 'timesheets:my_request_new' %}" hx-trigger="change" hx-include="#id_day" hx-target="#ts-day-aid" hx-select="#ts-day-aid" hx-swap="outerHTML">{{ form.day.as_field_group }}</div>
       <div class="field{% if form.message.errors %} has-error{% endif %}">{{ form.message.as_field_group }}</div>
-      <p class="hint">La Direction est notifiée ; sa réponse se lit dans « Mes heures ».</p>
+      <p class="hint">La Direction est notifiée&nbsp;; sa réponse se lit dans «&nbsp;Mes heures&nbsp;».</p>
       <div class="actions">
         <button type="submit" class="cta i-send">Envoyer la demande</button>
         <a class="button secondary" href="{% url 'timesheets:mine' %}">Annuler</a>

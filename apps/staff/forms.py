@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.html import format_html
 
-from apps.accounts.forms import AccountCreateForm, propose_username
+from apps.accounts.forms import AccountCreateForm, propose_username, require_names
 from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
@@ -167,12 +167,7 @@ class NewEmployeeForm(AccountCreateForm, CardFields):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name, missing in (
-            ("first_name", "Indiquez le prénom."),
-            ("last_name", "Indiquez le nom de famille."),
-        ):
-            self.fields[name].required = True
-            self.fields[name].error_messages["required"] = missing
+        require_names(self)
         self.fields["role"].help_text = "Vous pourrez le changer ensuite."
         username = self.fields["username"]
         username.required = False
@@ -306,14 +301,14 @@ class EntitlementForm(forms.Form):
         widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
     )
     carryover = forms.DecimalField(
-        label="Report de l'année précédente (jours)",
+        label="Report (jours)",
         min_value=-365,
         max_value=365,
         max_digits=4,
         decimal_places=1,
         initial=0,
         widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
-        help_text="Négatif si des jours ont été pris d'avance.",
+        help_text="De l'année précédente\u00a0; négatif si des jours ont été pris d'avance.",
     )
 
     def clean(self):
@@ -356,7 +351,7 @@ class EntitlementLineForm(EntitlementForm):
     def clean(self):
         cleaned = super().clean()
         if self.has_changed() and cleaned.get("days") is None and "days" not in self.errors:
-            self.add_error("days", "Écrivez le droit annuel ; 0 s'il n'y en a pas.")
+            self.add_error("days", "Écrivez le droit annuel (0 s'il n'y en a pas).")
         return cleaned
 
 
@@ -364,8 +359,8 @@ def _holiday_label(day, name: str) -> str:
     """« ven 03.04.2026  Vendredi saint » (E-F4, D-428) : le jour de la semaine d'abord ; en gris,
     un jour férié de week-end, qui ne change rien à la semaine de travail."""
     return format_html(
-        '<span class="emp-holiday{}"><span class="emp-day">{} {}</span> <span>{}</span></span>',
-        " emp-holiday--weekend" if day.weekday() >= SATURDAY else "",
+        '<span class="emp-feast{}"><span class="emp-day">{} {}</span> <span>{}</span></span>',
+        " emp-feast--weekend" if day.weekday() >= SATURDAY else "",
         SHORT_DAYS[day.weekday()],
         f"{day:%d.%m.%Y}",
         name,

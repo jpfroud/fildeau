@@ -90,7 +90,7 @@ def test_a_damaged_image_is_explained_under_its_field(
     upload = SimpleUploadedFile(name, content(), content_type="image/png")
     response = _send(login_client(direction), technicien, upload=upload, job_title="Monteur")
     assert response.status_code == 200
-    page = response.content.decode().replace("&#x27;", "'")
+    page = response.content.decode().replace("&#x27;", "'").replace("&nbsp;", " ")
     assert "La fiche n'est pas enregistrée : corrigez les éléments signalés." in page
     assert reason in page
     # La photo est réduite avant toute écriture : la fiche n'est pas enregistrée à moitié.

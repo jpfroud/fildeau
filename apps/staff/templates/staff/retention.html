@@ -8,7 +8,7 @@
   <form method="post" class="card stack" novalidate>
     {% csrf_token %}
     <div class="card-head"><h2 class="card-title i-clock">Données des employés</h2></div>
-    {% if form.errors %}<div class="errors" role="alert"><p>La durée n'est pas enregistrée : corrigez l'élément signalé.</p></div>{% endif %}
+    {% if form.errors %}<div class="errors" role="alert"><p>La durée n'est pas enregistrée&nbsp;: corrigez l'élément signalé.</p></div>{% endif %}
     <p>Chaque nuit, ce qui a dépassé la durée choisie est effacé pour toujours :</p>
     <ul class="emp-kept">
       <li>les absences, les demandes de congé et les droits annuels, comptés depuis leur dernier jour ;</li>

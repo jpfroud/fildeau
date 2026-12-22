@@ -24,18 +24,18 @@
             <summary>Refuser<span class="visually-hidden"> la demande {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></summary>
             <form method="post" action="{% url 'staff:leave_refuse' row.leave.pk %}">
               {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
-              <p>Refuser la demande {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }} ? La personne est prévenue et lit le motif.</p>
+              <p>Refuser la demande {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}&nbsp;? La personne est prévenue et lit le motif.</p>
               <div class="field"><label for="motif-{{ row.leave.pk }}">Motif du refus <span class="optional">(facultatif)</span></label><input type="text" id="motif-{{ row.leave.pk }}" name="note" maxlength="200" autocomplete="off"></div>
               <div class="actions"><button type="submit" class="danger">Refuser la demande<span class="visually-hidden"> {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></button>{% include "core/_cancel.html" %}</div>
             </form>
           </details>
         </div>
       {% elif decide and row.leave.status == "accepted" and row.leave.end_date >= today %}
-        <details class="remove emp-leave-do">
+        <details class="remove emp-leave-do emp-leave-short">
           <summary class="button secondary">Retirer<span class="visually-hidden"> le congé {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></summary>
           <form method="post" action="{% url 'staff:leave_withdraw' row.leave.pk %}">
             {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
-            <p>Retirer le congé {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }} ? Il quitte le planning et la personne est prévenue.</p>
+            <p>Retirer le congé {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}&nbsp;? Il quitte le planning et la personne est prévenue.</p>
             <div class="actions"><button type="submit" class="danger">Retirer le congé<span class="visually-hidden"> {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>
@@ -44,7 +44,7 @@
           <summary class="button secondary">Annuler la demande<span class="visually-hidden"> {{ row.leave|leave_when|lower }}</span></summary>
           <form method="post" action="{% url 'staff:my_leave_cancel' row.leave.pk %}">
             {% csrf_token %}
-            <p>Annuler votre demande de congé, {{ row.leave|leave_when|lower }} ? Elle serait à refaire.</p>
+            <p>Annuler votre demande de congé, {{ row.leave|leave_when|lower }}&nbsp;? Elle serait à refaire.</p>
             <div class="actions"><button type="submit" class="danger">Annuler la demande<span class="visually-hidden"> {{ row.leave|leave_when|lower }}</span></button>{% include "core/_cancel.html" with cancel_label="Garder la demande" %}</div>
           </form>
         </details>

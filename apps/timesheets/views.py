@@ -320,7 +320,8 @@ def overtime_page(request, person, *, action: str, back_url: str, title: str, do
     donne l'adresse du retour d'après le lundi de la semaine notée."""
     now = _now()
     today = now.date()
-    form = OvertimeForm(request.POST or None, sites=overtime.site_choices(person, today))
+    own = person.pk == request.user.pk
+    form = OvertimeForm(request.POST or None, sites=overtime.site_choices(person, today), own=own)
     day = form_day(request, form, today)
     form.initial["day"] = day
     if request.method == "POST" and form.is_valid():
@@ -337,7 +338,7 @@ def overtime_page(request, person, *, action: str, back_url: str, title: str, do
         "action": action,
         "back_url": back_url,
         "title": title,
-        "own": person.pk == request.user.pk,
+        "own": own,
         "counted": pages.day_view(person, day, viewer=request.user, now=now),
     }
     return render(request, "timesheets/overtime_form.html", context)

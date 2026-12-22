@@ -5,9 +5,9 @@
     <span class="status status--{{ row.tone }}">{{ row.status }}</span>
   </div>
   <p class="hint ts-request-line">{{ row.sent }}</p>
-  <p class="ts-request-message">{{ row.message }}</p>
+  <p class="ts-request-message">{{ row.message|unbroken }}</p>
   {% if row.counted %}{% include "timesheets/_counted.html" with day=row.counted %}{% endif %}
-  {% if row.answered %}<p class="ts-request-answer"><span class="hint">{{ row.answered }}{% if row.answer %} :{% endif %}</span>{% if row.answer %} {{ row.answer }}{% endif %}</p>{% endif %}
+  {% if row.answered %}<p class="ts-request-answer"><span class="hint">{{ row.answered }}{% if row.answer %}&nbsp;:{% endif %}</span>{% if row.answer %} {{ row.answer|unbroken }}{% endif %}</p>{% endif %}
   {% if row.week_url or row.answer_url or row.withdraw_url %}
     <div class="ts-request-actions">
       {% if row.week_url %}<a href="{{ row.week_url }}">Voir la semaine<span class="visually-hidden"> {{ row.person|de }}, {{ row.day }}</span></a>{% endif %}
@@ -17,7 +17,7 @@
           <summary>Retirer<span class="visually-hidden"> la demande du {{ row.day }}</span></summary>
           <form method="post" action="{{ row.withdraw_url }}">
             {% csrf_token %}
-            <p>Retirer la demande du {{ row.day }} ?</p>
+            <p>Retirer la demande du {{ row.day }}&nbsp;?</p>
             <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> de la demande du {{ row.day }}</span></button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>

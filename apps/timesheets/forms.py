@@ -7,6 +7,7 @@ fait que lire la saisie.
 
 from django import forms
 
+from apps.core.templatetags.texts import unbroken
 from apps.worksites.models import Worksite
 
 from . import overtime
@@ -31,7 +32,7 @@ class OvertimeForm(forms.Form):
     duration = forms.CharField(
         label="Durée",
         max_length=12,
-        help_text="Par exemple 1 h 30, 1:30 ou 1,5 ; de 5 min à 12 h.",
+        help_text=unbroken("Par exemple 1 h 30, 1:30 ou 1,5 ; de 5 min à 12 h."),
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
     worksite = SiteChoice(
@@ -48,8 +49,10 @@ class OvertimeForm(forms.Form):
         widget=forms.TextInput(attrs={"autocomplete": "off"}),
     )
 
-    def __init__(self, *args, sites=(), **kwargs):
+    def __init__(self, *args, sites=(), own: bool = True, **kwargs):
         super().__init__(*args, **kwargs)
+        if not own:  # le bureau note pour quelqu'un d'autre
+            self.fields["worksite"].help_text = "Un chantier où la personne travaille ce jour-là."
         self.fields["worksite"].queryset = Worksite.objects.filter(
             pk__in=[site.pk for site in sites]
         ).order_by("number")
@@ -77,7 +80,7 @@ class CorrectionForm(forms.Form):
         label="Ce qu'il faut corriger",
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 4}),
-        help_text=(
+        help_text=unbroken(
             f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de détail médical : "
             "« absent » ou « malade » suffit."
         ),

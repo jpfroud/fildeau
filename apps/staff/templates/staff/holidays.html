@@ -21,7 +21,7 @@
     <form method="post" action="{% url 'staff:holidays' %}?annee={{ year }}" novalidate>
       {% csrf_token %}
       {% if form.errors %}
-        <div class="errors" role="alert"><p>Les jours fériés ne sont pas enregistrés : corrigez les éléments signalés.</p></div>
+        <div class="errors" role="alert"><p>Les jours fériés ne sont pas enregistrés&nbsp;: corrigez les éléments signalés.</p></div>
       {% endif %}
       <div class="field emp-canton{% if form.canton.errors %} has-error{% endif %}">{{ form.canton.as_field_group }}</div>
       {% if canton %}
@@ -42,7 +42,7 @@
               <summary class="button secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></summary>
               <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">
                 {% csrf_token %}
-                <p>Retirer la fermeture « {{ closure.label }} » ? Ces jours redeviennent des jours de travail.</p>
+                <p>Retirer la fermeture «&nbsp;{{ closure.label }}&nbsp;»&nbsp;? Ces jours redeviennent des jours de travail.</p>
                 <div class="actions"><button type="submit" class="danger">Retirer la fermeture<span class="visually-hidden"> « {{ closure.label }} »</span></button>{% include "core/_cancel.html" %}</div>
               </form>
             </details>
@@ -56,7 +56,7 @@
     <form method="post" action="{% url 'staff:closure_add' %}" class="emp-short-form" novalidate>
       {% csrf_token %}
       {% if closure_form.errors %}
-        <div class="errors" role="alert"><p>La fermeture n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+        <div class="errors" role="alert"><p>La fermeture n'est pas enregistrée&nbsp;: corrigez les éléments signalés.</p></div>
       {% endif %}
       <div class="field-row">
         <div class="field{% if closure_form.start_date.errors %} has-error{% endif %}">{{ closure_form.start_date.as_field_group }}</div>

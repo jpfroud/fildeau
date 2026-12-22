@@ -184,9 +184,9 @@ def test_a_holiday_says_its_day_of_the_week(login_client, direction):
     holidays.save_settings(canton="GE", observed=[], actor=direction)
     page = login_client(direction).get(reverse("staff:holidays"), {"annee": 2026})
     text = page.content.decode()
-    row = '<span class="emp-holiday{}"><span class="emp-day">{}</span> <span>{}</span></span>'
+    row = '<span class="emp-feast{}"><span class="emp-day">{}</span> <span>{}</span></span>'
     assert row.format("", "ven 03.04.2026", "Vendredi saint") in text
-    assert row.format(" emp-holiday--weekend", "sam 01.08.2026", "Fête nationale") in text
+    assert row.format(" emp-feast--weekend", "sam 01.08.2026", "Fête nationale") in text
     assert "Décochez les jours où l'entreprise travaille." in text
     # Les deux années voisines, sur une seule rangée (I-11).
     assert text.count('class="button secondary i-chevron-left" href="?annee=2025"') == 1

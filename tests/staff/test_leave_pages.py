@@ -33,7 +33,8 @@ def _right(person, year, days, by, carryover="0"):
 def _text(response) -> str:
     """Le texte de la page, sans balises et sur une ligne."""
     main = response.content.decode().split("<main", 1)[1]
-    return re.sub(r"\s+", " ", strip_tags(main).replace("&#x27;", "'"))
+    text = strip_tags(main).replace("&#x27;", "'").replace("&nbsp;", " ")
+    return re.sub(r"\s+", " ", text)
 
 
 # Solde sous chaque demande -----------------------------------------------------------------------
@@ -258,7 +259,7 @@ def test_an_empty_line_stays_to_enter(login_client, direction, technicien, techn
 @pytest.mark.parametrize(
     ("days", "carryover", "told"),
     [
-        ("", "2", "Écrivez le droit annuel ; 0 s'il n'y en a pas."),
+        ("", "2", "Écrivez le droit annuel (0 s'il n'y en a pas)."),
         ("25.3", "0", "Saisissez des jours entiers ou des demi-journées (0,5)."),
         ("-1", "0", "supérieure ou égale à 0"),
         ("beaucoup", "0", "Saisissez un nombre."),

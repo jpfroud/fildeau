@@ -1875,9 +1875,15 @@ table.planning th[scope="row"] .hint,
 .emp-leave-kind { display: flex; align-items: center; gap: 0.45rem; }
 .emp-leave-kind::before { flex: none; width: 1.15rem; height: 1.15rem; background-color: var(--cyan); }
 .emp-leave-do { flex: none; margin: 0.35rem 0 0; }
+/* « Annuler la demande », plus long, laisse d'abord au texte sa largeur. */
+.emp-leave:has(> .emp-leave-do:not(.emp-leave-short)) > .emp-leave-text { flex-basis: 22rem; }
+/* L'encadré ouvert : « Retirer » reste à sa place, à droite du texte ; l'encadré vient dessous. */
+.emp-leave:has(> .emp-leave-short[open]) > .emp-leave-text { flex: 0 1 calc(100% - 6.25rem); display: grid; align-content: end; min-height: calc(44px + 0.35rem); }
+.emp-leave-short[open] { position: relative; margin-top: 0.6rem; }
+.emp-leave-short[open] > summary { position: absolute; right: 0; bottom: calc(100% + 0.6rem); margin: 0; }
 /* « Accepter » (vert, comme la coche de s1-14) et « Refuser » : deux gestes de même largeur (B-G7).
    Ouvert, le motif du refus prend toute la carte sous les deux boutons, qui ne bougent pas. */
-.emp-decide { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; max-width: 26rem; margin-top: 0.6rem; }
+.emp-decide { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; max-width: 28rem; margin-top: 0.6rem; }
 .emp-decide > form { z-index: 1; grid-area: 1 / 1; align-self: start; }
 .emp-decide > details.remove { grid-area: 1 / 1 / auto / -1; }
 .emp-decide > details.remove > summary { display: flex; justify-content: center; width: calc(50% - 0.3rem); margin-left: auto; }
@@ -1921,12 +1927,14 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 /* Cinquième tuile de la fiche, « Documents » (Direction, D-422) : une ligne de cinq ; au téléphone,
    sous les quatre autres, sur toute la largeur. */
 .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.staff-tiles:has(> :nth-child(5)) > .staff-tile { justify-content: flex-start; }
 @media (max-width: 48rem) {
   .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-tiles > :nth-child(5):last-child { grid-column: 1 / -1; }
 }
 /* Documents d'un employé (US8) : la liste, et l'ajout à sa droite dès 1024 px. */
 .emp-docs-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+.emp-docs-page form.stack { max-width: none; }
 .emp-docs-who { margin: 0 0 0.75rem; }
 .emp-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
 .emp-doc:not(:has(> .button)) { grid-template-columns: minmax(0, 1fr); }
@@ -1944,7 +1952,7 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 }
 /* Congés / Vacances (D-426) : ce qu'il restera après un congé (E-G2), en ambre si des jours manquent. */
 .emp-after { color: #d4e0e9; }
-.emp-after strong { color: var(--cyan); }
+.emp-after strong { display: inline-block; color: var(--cyan); }
 .emp-after--short, .emp-after--short strong { color: var(--amber-text); font-weight: 600; }
 .emp-wide { width: 100%; margin-top: 0.75rem; justify-content: center; }
 .emp-balance + .emp-wide { margin-top: 0.25rem; }
@@ -1969,6 +1977,10 @@ span.emp-missing { color: var(--muted); }
   .emp-list-page > .staff-tiles { order: -1; margin: 0 0 1rem; }
 }
 @media (pointer: coarse) { .emp-list-bar input[type="search"] { min-height: 44px; } }
+/* Un titre long passe à la ligne à côté du retour, pas sous lui, quand une ligne de contexte suit. */
+.page-head:has(> .back + h1 + .head-context) > h1 { flex-basis: 0; }
+/* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
+@media (pointer: coarse) { .tf-qr > summary { margin-block: -0.3rem; padding-block: 0.65rem; } }
 /* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
 .emp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; align-items: start; max-width: 46rem; }
 .content .emp-two > * { min-width: 0; margin: 0 0 1rem; }
@@ -2042,14 +2054,34 @@ a.emp-line-name:hover { color: var(--cyan); }
 .emp-holidays > div { break-inside: avoid; }
 .emp-holidays label { display: flex; align-items: center; gap: 0.7rem; min-height: 2.6rem; font-weight: 400; cursor: pointer; }
 .emp-holidays input { flex: none; margin: 0; }
-.emp-holiday { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 0.5rem; }
+.emp-feast { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 0.5rem; }
 .emp-day { font-variant-numeric: tabular-nums; }
-.emp-holiday--weekend { color: var(--muted); }
-.emp-short-form { max-width: 46rem; }
+.emp-feast--weekend { color: var(--muted); }
+@media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
 .emp-short-form > :first-child { margin-top: 0; }
 @media (pointer: coarse) {
   .emp-holidays label { min-height: 44px; }
   .hint-more > summary { padding-block: 0.7rem; }
+}
+/* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte ; un champ court seul sur
+   sa ligne garde sa largeur, son libellé et son aide prennent celle de la carte. */
+.page-title.i-gear ~ p.hint:not(:has(+ .hint-more)) { margin-bottom: 0.9rem; }
+:is(form.card.stack, .form-with-aid > form) > .field.narrow { max-width: none; }
+:is(form.card.stack, .form-with-aid > form) > .field.narrow :is(input, select) { max-width: 13rem; }
+.fin-cost-changes { max-width: 46rem; }
+/* Profil et appareils : la largeur de lecture des formulaires, la même pour toutes leurs cartes. */
+.profile-card, .page-head ~ .ntf-activate, .ntf-activate + section { max-width: 46rem; }
+/* Au téléphone, neuf onglets défilent de côté : une lueur au bord dit qu'il en reste. Un fond de la
+   couleur de la barre, qui défile avec les onglets, la cache au bout de la course. */
+@media (max-width: 47.99rem) {
+  .list-bar > .section-tabs {
+    background:
+      linear-gradient(90deg, #020d17 60%, rgba(2, 13, 23, 0)) left / 2.2rem 100% no-repeat local,
+      linear-gradient(270deg, #020d17 60%, rgba(2, 13, 23, 0)) right / 2.2rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(34, 211, 245, 0.55), rgba(34, 211, 245, 0)) left / 0.9rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(34, 211, 245, 0.55), rgba(34, 211, 245, 0)) right 1px top 0 / 0.9rem 100% no-repeat scroll,
+      #020d17;
+  }
 }
 /* Horaires de l'entreprise (E-F5, D-428) : à droite de chaque jour, ce qu'il suit. */
 .other-days summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; list-style: none; }
@@ -2079,6 +2111,7 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 .emp-year-head .week-nav .week-title { margin: 0; font-size: 1.1rem; font-weight: 700; }
 .emp-days { display: inline-block; }
 /* Le solde à côté du formulaire : les jours choisis, puis une ligne par année. */
+.emp-aid { max-width: 46rem; }
 .emp-aid p { margin: 0.2rem 0; overflow-wrap: anywhere; }
 .emp-aid-years { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .emp-aid-years > li + li { padding-top: 0.5rem; border-top: 1px solid var(--edge); }
@@ -2094,12 +2127,15 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 :is(.emp-balances, .emp-rights) > tbody > tr { position: relative; display: grid; gap: 0.15rem 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--edge); }
 :is(.emp-balances, .emp-rights) .emp-who { grid-column: 1 / -1; font-weight: 700; overflow-wrap: anywhere; }
 :is(.emp-balances, .emp-rights) .emp-cell-label { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
-.emp-balances > tbody > tr { grid-template-columns: repeat(4, minmax(0, 1fr)) 1.1rem; }
+/* Au téléphone, la flèche est à côté du nom : les quatre nombres gardent toute la largeur, et « 27,5
+   jours » tient sur une ligne. */
+.emp-balances > tbody > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.4rem; }
+.emp-balances > tbody .emp-who { padding-right: 1.6rem; }
 .emp-balances .emp-num { font-variant-numeric: tabular-nums; }
 .emp-balances .emp-left { color: var(--cyan); font-weight: 700; }
 /* La rangée entière ouvre les congés de la personne ; le lien garde son seul arrêt au clavier. */
 .emp-balances .emp-who a { min-height: 0; color: var(--text); font-weight: 700; text-decoration: none; }
-.emp-balances .emp-who a::after { content: ""; position: absolute; inset: 0; background: var(--chevron) right center / 1.5rem no-repeat; border-radius: 8px; }
+.emp-balances .emp-who a::after { content: ""; position: absolute; inset: 0; background: var(--chevron) right 0.45rem / 1.5rem no-repeat; border-radius: 8px; }
 .emp-balances > tbody > tr:hover { background: rgba(34, 211, 245, 0.06); }
 .emp-balances > tbody > tr:hover .emp-who a { color: var(--cyan); }
 .emp-balances .emp-who a:focus-visible { outline: none; }
@@ -2121,7 +2157,9 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
   :is(.emp-balances, .emp-rights) .emp-who { grid-column: 1; }
   :is(.emp-balances, .emp-rights) .emp-num { text-align: right; }
   :is(.emp-balances, .emp-rights) .emp-cell-label { display: none; }
-  .emp-balances > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 6.5rem) 1.6rem; min-height: 2.75rem; }
+  .emp-balances > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 6.5rem) 1.6rem; column-gap: 1rem; min-height: 2.75rem; }
+  .emp-balances > tbody .emp-who { padding-right: 0; }
+  .emp-balances .emp-who a::after { background-position: right center; }
   .emp-rights > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) 7rem repeat(2, 8.5rem); }
   .emp-rights > thead th { white-space: nowrap; }
   .emp-rights > tbody .emp-num { color: var(--text); font-size: inherit; }
@@ -5471,6 +5509,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 
 .ts-week-head { justify-content: space-between; margin-bottom: 0.6rem; }
 .ts-week-head .week-nav { min-width: 0; }
+/* La première flèche ronde s'aligne sur le bord des autres textes de la carte. */
+.ts-week-head > .week-nav, .ts-month > .week-head > .week-nav { margin-left: -0.4rem; }
 .ts-week-head .week-title, .ts-month .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 /* L'état de la semaine et, à côté, le geste qui le change (E-G9). */
 .ts-week-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.9rem; min-width: 0; }
@@ -5557,8 +5597,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
     column-gap: 0.4rem;
     align-items: center;
   }
-  .ts-people > thead > tr { padding: 0 0 0.35rem; }
-  .ts-people > thead .ts-who { padding-left: 0.75rem; }
+  .ts-people > thead > tr { padding: 0 0.75rem 0.35rem; }
   .ts-people .ts-num { text-align: right; }
   .ts-people thead .is-today { color: var(--cyan); }
   .ts-row { margin-bottom: 0.4rem; padding: 0.2rem 0.75rem; border-radius: 10px; }
@@ -5611,6 +5650,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-days > tbody > .ts-day:first-child { border-top: 0; }
 .ts-days .ts-day-name { grid-column: 1 / 3; font-weight: 700; overflow-wrap: anywhere; }
 .ts-day-name .hint { font-weight: 400; }
+:is(.ts-day-name, .ts-day-kind) .hint { white-space: nowrap; }
 .ts-day.is-today .ts-day-name { color: var(--cyan); }
 .ts-days .ts-day-total { grid-row: 1; grid-column: 3; font-size: 1.05rem; font-weight: 700; text-align: right; white-space: nowrap; }
 .ts-day-kind, .ts-day-base { grid-row: 2; }
@@ -5624,6 +5664,13 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-day--sum .ts-day-base { grid-column: 1 / 3; }
 .ts-days .ts-day--sum .ts-day-total { font-size: 1.15rem; }
 .ts-day-line { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+/* Sur tablette, « Suppl. » en tête de colonne, comme dans « Heures » : la nature d'un jour à venir
+   tient alors sur sa ligne (TAB-G5). Le nom entier reste lu par les lecteurs d'écran. */
+.ts-head-short { display: none; }
+@container (min-width: 40rem) and (max-width: 59.99rem) {
+  .ts-head-short { display: inline; }
+  .ts-head-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .ts-items { list-style: none; display: grid; gap: 0.15rem; margin: 0.2rem 0 0; padding: 0; }
 .ts-items > li { min-width: 0; overflow-wrap: anywhere; }
 .ts-item-number { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -5637,12 +5684,13 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 @container (min-width: 40rem) {
   .ts-label { display: none; }
   .ts-days > thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
-  .ts-days { display: grid; grid-template-columns: max-content minmax(min-content, 7.5rem) minmax(min-content, 4.5rem) minmax(10rem, 1fr) minmax(min-content, 6.8rem) auto; column-gap: 0.85rem; }
+  .ts-days { display: grid; grid-template-columns: max-content minmax(min-content, 9.8rem) minmax(min-content, 4.5rem) minmax(10rem, 1fr) minmax(min-content, 4.8rem) auto; column-gap: 0.85rem; }
   .ts-days .ts-day-name .hint { display: block; }
+  .ts-day-name .ts-dot { display: none; }
   .ts-days > :is(thead, tbody, tfoot), .ts-days > :is(thead, tbody, tfoot) > tr {
     display: grid;
     grid-column: 1 / -1;
-    grid-template-columns: 7.8rem 7.5rem 4.5rem minmax(0, 1fr) 6.8rem 4rem;
+    grid-template-columns: 7.8rem 9.8rem 4.5rem minmax(0, 1fr) 4.8rem 4rem;
     grid-template-columns: subgrid;
     column-gap: 0.85rem;
   }
@@ -5743,6 +5791,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-aid-actions .button { width: 100%; }
 .ts-aid-actions .hint { margin: 0.5rem 0 0; }
 .ts-aid-actions form { margin-top: 0.5rem; }
+/* « Jour » et « Durée » côte à côte dès la tablette (TAB-F5) : le champ garde sa petite largeur. */
+.ts-duration input { max-width: 13rem; }
 @container (max-width: 27.99rem) {
   /* « Répondre » : l'action de la carte, sur toute sa largeur au téléphone (B-F19). */
   .ts-request-reply { flex: 1 1 100%; }

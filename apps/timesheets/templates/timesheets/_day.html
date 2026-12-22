@@ -1,7 +1,7 @@
 {# Un jour de la semaine (FR-009, D-425) : une ligne du tableau (jour, nature, journée de base, interventions, heures supplémentaires, total) ; au téléphone, deux petites lignes. Dans « Mes heures », « Demander une correction » pour ce jour. #}
 <tr id="{{ day.anchor }}" role="row" class="ts-day{% if day.today %} is-today{% endif %}"{% if day.today %} aria-current="date"{% endif %}>
-  <th scope="row" role="rowheader" class="ts-day-name">{{ day.name }}{% if day.today %}<span class="hint"> · aujourd'hui</span>{% endif %}</th>
-  <td role="cell" class="ts-day-kind">{{ day.count.label }}{% if day.future %}<span class="hint"> · à venir</span>{% endif %}</td>
+  <th scope="row" role="rowheader" class="ts-day-name">{{ day.name }}{% if day.today %} <span class="hint"><span class="ts-dot">· </span>aujourd'hui</span>{% endif %}</th>
+  <td role="cell" class="ts-day-kind">{{ day.count.label }}{% if day.future %} <span class="hint">· à venir</span>{% endif %}</td>
   <td role="cell" class="ts-num ts-day-base">{% if day.count.kind == "work" and not day.future %}<span class="ts-label" aria-hidden="true">· base </span>{{ day.base_text }}{% endif %}</td>
   <td role="cell" class="ts-day-items">{% include "timesheets/_day_items.html" %}</td>
   <td role="cell" class="ts-num ts-day-extra ts-plus">{{ day.extra_text }}</td>

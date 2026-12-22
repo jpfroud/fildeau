@@ -123,9 +123,9 @@ class WorkingHoursForm(forms.Form):
         label="Les absences de l'équipe sont saisies dans Fildeau",
         required=False,
         help_text=(
-            "Cochez seulement si chaque congé est saisi dans « Congés / Vacances » et chaque "
-            "formation dans « Absences » : "
-            "le planning peut alors dire qui est disponible, et quand."
+            "Cochez seulement si chaque congé est saisi dans «\u00a0Congés / Vacances\u00a0» et "
+            "chaque formation dans «\u00a0Absences\u00a0»\u00a0: le planning peut alors dire "
+            "qui est disponible, et quand."
         ),
     )
 

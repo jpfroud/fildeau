@@ -15,10 +15,32 @@ from apps.core.templatetags.texts import (
     period_text,
     phone_link,
     tel_href,
+    unbroken,
 )
 from tests import factories
 
 FORMAT_DETECTION = '<meta name="format-detection" content="telephone=no">'
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("8 h", "8~h"),
+        ("1 h 30, par Bea Bureau : 5 m de tube", "1~h~30, par Bea Bureau~: 5 m de tube"),
+        ("Au-delà de 16 h : 45 min", "Au-delà de 16~h~: 45~min"),
+        ("Fermé « fin d'année » ?", "Fermé «~fin d'année~»~?"),
+        ("3 hommes, 2 minutes, 12 30", "3 hommes, 2 minutes, 12 30"),
+        (None, ""),
+    ],
+)
+def test_a_duration_is_never_cut_at_the_end_of_a_line(text, shown):
+    """D-425 : « 1 h 30 » et « : » restent d'un bloc ; le reste passe à la ligne comme avant."""
+    assert unbroken(text) == shown.replace("~", "\u00a0")
+
+
+def test_the_unbroken_text_is_still_escaped():
+    page = Template("{% load texts %}{{ note|unbroken }}").render(Context({"note": "<b> 1 h"}))
+    assert page == "&lt;b&gt; 1\u00a0h"
 
 
 @pytest.mark.parametrize(

@@ -14,7 +14,7 @@
           <summary class="button secondary">Retirer<span class="visually-hidden"> l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></summary>
           <form method="post" action="{% url 'planning:absence_remove' absence.pk %}">
             {% csrf_token %}{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-            <p>Retirer l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }} ? Elle quitte le planning&nbsp;; il faudrait la ressaisir.</p>
+            <p>Retirer l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }}&nbsp;? Elle quitte le planning&nbsp;; il faudrait la ressaisir.</p>
             <div class="actions"><button type="submit" class="danger">Retirer l'absence<span class="visually-hidden"> {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>

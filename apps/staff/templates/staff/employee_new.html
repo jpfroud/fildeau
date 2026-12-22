@@ -11,7 +11,7 @@
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}
     {% if form.errors %}
-      <div class="errors" role="alert"><p>L'employé n'est pas ajouté : corrigez les éléments signalés{% if not form.password1.errors %} et retapez le mot de passe provisoire{% endif %}.</p></div>
+      <div class="errors" role="alert"><p>L'employé n'est pas ajouté&nbsp;: corrigez les éléments signalés{% if not form.password1.errors %} et retapez le mot de passe provisoire{% endif %}.</p></div>
     {% endif %}
     <fieldset class="section">
       <legend>La personne</legend>

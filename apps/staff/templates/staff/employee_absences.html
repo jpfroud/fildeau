@@ -22,7 +22,7 @@
     </section>
   {% else %}
     <section aria-label="Absences">
-      <p>{{ person.display_name }} n'intervient pas sur le terrain : ses absences ne figurent pas au planning.</p>
+      <p>{{ person.display_name }} n'intervient pas sur le terrain&nbsp;: ses absences ne figurent pas au planning.</p>
       <a class="button secondary i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
     </section>
   {% endif %}

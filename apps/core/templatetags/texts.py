@@ -14,6 +14,9 @@ pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirs
 
 « de » s'élide devant un nom qui commence par une voyelle : « Heures d'Alix », « Heures de Tom »
 (B-F2, D-394).
+
+Une durée (« 1 h 30 ») et la ponctuation double d'un texte composé par le serveur ne se coupent
+pas en fin de ligne (D-425).
 """
 
 import re
@@ -81,6 +84,17 @@ def de(name) -> str:
     """« de Tom Terrain », « d'Alix Arve » : le nom reste du texte, échappé par le gabarit."""
     text = str(name)
     return f"d'{text}" if text[:1].lower() in VOWELS else f"de {text}"
+
+
+# Espaces d'une durée (« 1 h 30 », « 45 min ») et de la ponctuation double : insécables à l'écran.
+_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
+
+
+@register.filter
+def unbroken(text) -> str:
+    """Le même texte, sans coupure au milieu d'une durée ni avant « : » (D-425). À l'écran
+    seulement : les exports et le journal gardent leurs espaces ordinaires."""
+    return _UNBROKEN.sub("\u00a0", str(text or ""))
 
 
 # Dates (D-393) ------------------------------------------------------------------------------------

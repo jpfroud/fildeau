@@ -28,9 +28,9 @@
     </aside>
     <form method="post" action="{% url 'timesheets:request_answer' row.pk %}" class="request-form" novalidate>
       {% csrf_token %}
-      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est envoyé : corrigez les éléments signalés.</p></div>{% endif %}
+      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est envoyé&nbsp;: corrigez les éléments signalés.</p></div>{% endif %}
       <div class="field{% if form.answer.errors %} has-error{% endif %}">{{ form.answer.as_field_group }}</div>
-      <p class="hint">Corrigez d'abord ses heures si besoin. La demande passe à « Traitée » et {{ row.person }} recevra une notification.</p>
+      <p class="hint">Corrigez d'abord ses heures si besoin. La demande passe à «&nbsp;Traitée&nbsp;» et {{ row.person }} recevra une notification.</p>
       <div class="actions">
         <button type="submit" class="cta i-send">Envoyer la réponse</button>
         <a class="button secondary" href="{% url 'timesheets:requests' %}">Annuler</a>

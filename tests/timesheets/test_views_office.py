@@ -27,7 +27,7 @@ def _person_url(person) -> str:
 
 
 def _page(response) -> str:
-    return html.unescape(response.content.decode())
+    return html.unescape(response.content.decode()).replace("\xa0", " ")
 
 
 def _post(client, url, monday=WEEK):

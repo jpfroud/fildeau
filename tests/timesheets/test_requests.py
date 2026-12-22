@@ -32,7 +32,7 @@ ANSWER = "Corrigé : fin à 17 h 30."
 
 def _page(response) -> str:
     assert response.status_code == 200, response.status_code
-    return html.unescape(response.content.decode())
+    return html.unescape(response.content.decode()).replace("\xa0", " ")
 
 
 def _after(client, response) -> str:

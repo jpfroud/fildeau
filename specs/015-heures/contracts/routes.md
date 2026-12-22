@@ -28,7 +28,7 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 | GET | `/heures/<id>/mois.csv` | `timesheets:month_csv` | office + objet | `?mois=` ; fichier `heures-AAAA-MM.csv` ; journal `export.hours` |
 | GET | `/heures/demandes/` | `timesheets:requests` | office | en attente d'abord, puis traitées et retirées (50 par page) |
 | GET, POST | `/heures/demandes/<pk>/repondre/` | `timesheets:request_answer` | direction | GET : 403 pour le Bureau ; demande en attente seulement (sinon message et retour à la liste) |
-| GET | `/profil/heures/` | `timesheets:mine` | field | « Mes heures » : semaine (en cours par défaut), mois en cours, jours de travail, ses demandes |
+| GET | `/profil/heures/` | `timesheets:mine` | field | « Mes heures » : semaine (en cours par défaut), `?mois=` (mois en cours par défaut), jours de travail, ses demandes |
 | GET, POST | `/profil/heures/supplementaires/` | `timesheets:my_overtime_add` | field | pour soi seulement ; chantier parmi les siens |
 | POST | `/profil/heures/supplementaires/<pk>/retirer/` | `timesheets:my_overtime_remove` | field + objet | ce qu'il a noté lui-même (sinon 404) |
 | GET, POST | `/profil/heures/correction/` | `timesheets:my_request_new` | field | `?jour=` préremplit le jour ; message de 1 à 500 caractères ; au plus cinq demandes envoyées par jour |

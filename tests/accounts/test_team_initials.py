@@ -1,0 +1,116 @@
+"""La pastille d'une personne, la même sur toutes les pages (R-35, FR-011 de 002, D-547).
+
+Calculées pour les seules personnes d'une page, deux personnes portaient « DT » dans « Employés »
+et dans l'envoi d'une urgence, « DT » et « DT2 » au planning.
+"""
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.initials import team_initials
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+# Pastilles d'une page : listes et fiche, planning, messages d'un groupe.
+MARK = re.compile(
+    r'<span class="(?:person-avatar|chip chip--\w+|chat-who)[^"]*" aria-hidden="true">([^<]+)<'
+)
+
+
+@pytest.fixture
+def jean(make_user):
+    return make_user("jean", role="technicien", first_name="Jean", last_name="Dupont")
+
+
+@pytest.fixture
+def julie(make_user):
+    return make_user("julie", role="technicien", first_name="Julie", last_name="Droz")
+
+
+def _marks(client, url) -> set[str]:
+    response = client.get(url)
+    assert response.status_code == 200, url
+    return set(MARK.findall(response.content.decode()))
+
+
+def test_the_same_mark_on_every_page_even_alone(login_client, direction, jean, julie):
+    """Le planning du jour et la fiche ne montrent que Julie : sa pastille y reste celle des
+    listes, où Jean est à côté d'elle."""
+    client = login_client(direction)
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    factories.planned(direction, [julie], monday)
+    request = factories.intervention(direction)
+    group = factories.chat_group(direction, julie)
+    factories.chat_message(group, julie)
+    together = [
+        reverse("staff:list"),
+        reverse("notifications:dispatch", args=[request.number]),
+        reverse("timesheets:week"),
+        reverse("planning:week"),
+    ]
+    for url in together:
+        shown = _marks(client, url)
+        assert shown >= {"JDu", "JDr"} and "JD" not in shown, url
+    alone = [
+        f"{reverse('planning:month')}?mois={monday:%Y-%m}",
+        f"{reverse('planning:day')}?jour={monday:%Y-%m-%d}",
+        reverse("staff:edit", args=[julie.pk]),
+        reverse("chat:conversation", args=[group.pk]),
+        reverse("chat:members", args=[group.pk]),
+    ]
+    for url in alone:
+        shown = _marks(client, url)
+        assert "JDr" in shown and "JD" not in shown, url
+    card = client.get(reverse("staff:detail", args=[julie.pk])).content.decode()
+    assert '<span aria-hidden="true">JDr</span>' in card
+
+
+def test_a_number_in_the_name_stays_in_the_mark(login_client, direction, make_user):
+    for n, last in enumerate(("Technicien", "Technicien 2"), start=1):
+        make_user(f"demo{n}", role="technicien", first_name="Démo", last_name=last)
+    client = login_client(direction)
+    request = factories.intervention(direction)
+    for url in (reverse("staff:list"), reverse("notifications:dispatch", args=[request.number])):
+        assert _marks(client, url) >= {"DT", "DT2"}, url
+
+
+def test_everyone_counts_even_deactivated_or_subcontractor(direction, julie, make_user):
+    """Une pastille ne change pas quand quelqu'un part : le planning d'hier montre encore les
+    deux, et celui d'aujourd'hui montre aussi les sous-traitants."""
+    left = make_user(
+        "jean", role="technicien", first_name="Jean", last_name="Dupont", is_active=False
+    )
+    firm = factories.company(direction)
+    outside = factories.subcontractor(firm, first_name="Jules", last_name="Damien")
+    found = team_initials()
+    marks = [found[user.pk] for user in (julie, left, outside, direction)]
+    assert marks == ["JDr", "JDu", "JDa", "DD"]
+
+
+def test_my_own_mark_stays_short(login_client, jean, julie):
+    """En haut de l'écran et dans « Profil », à côté de mon nom entier : rien à distinguer, et
+    aucune lecture de plus à chaque page."""
+    page = login_client(julie).get(reverse("accounts:profile")).content.decode()
+    assert '<span class="avatar" aria-hidden="true">JD</span>' in page
+    assert '<span class="avatar avatar--lg" aria-hidden="true">JD</span>' in page
+
+
+def test_a_list_reads_the_team_once(login_client, direction, jean, julie, make_user):
+    client = login_client(direction)
+    url = reverse("staff:list")
+    client.get(url)
+    with CaptureQueriesContext(connection) as few:
+        client.get(url)
+    for number in range(4):
+        make_user(f"autre{number}", role="technicien", first_name="Autre", last_name=f"Nom{number}")
+    with CaptureQueriesContext(connection) as many:
+        client.get(url)
+    assert len(many) == len(few)

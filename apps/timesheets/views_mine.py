@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
-from apps.interventions import planning
+from apps.interventions import agenda, planning
 
 from . import corrections, overtime, pages, views
 from .forms import CorrectionForm
@@ -30,11 +30,12 @@ def _mine_url(monday) -> str:
 @access_policy("field")
 @require_GET
 def mine(request):
-    """Sa semaine (la semaine en cours par défaut, ``?semaine=``), le mois en cours et ses
-    jours de travail."""
+    """Sa semaine (la semaine en cours par défaut, ``?semaine=``), le mois choisi (le mois en
+    cours par défaut, ``?mois=``) et ses jours de travail."""
     now = timezone.localtime()
     monday = planning.week_from(request.GET.get("semaine"), today=now.date())
-    week = pages.person_week(request.user, monday, viewer=request.user, now=now)
+    month = agenda.month_from(request.GET.get("mois"), today=now.date())
+    week = pages.person_week(request.user, monday, viewer=request.user, now=now, month=month)
     user = request.user
     # Heures supplémentaires (US4) : il retire celles qu'il a notées lui-même.
     rows = pages.overtime_rows(

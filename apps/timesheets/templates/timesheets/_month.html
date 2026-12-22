@@ -1,16 +1,12 @@
-{# Carte « Heures – <mois> » (s1-14, FR-036) : une ligne par chiffre, heures effectuées et heures supplémentaires du mois (FR-006) ; sur la fiche du bureau, les mêmes flèches rondes que la semaine changent de mois (?mois=) et le mois s'exporte (US8). #}
-<section class="card ts-month" aria-labelledby="ts-month-title">
-  {% if month_url %}
-    <div class="week-head">
-      <nav class="week-nav" aria-label="Mois">
-        <a class="week-step i-chevron-left" href="{{ month_url }}?semaine={{ monday|date:'Y-m-d' }}&amp;mois={{ month.previous|date:'Y-m' }}"><span class="visually-hidden">Mois précédent</span></a>
-        <h2 id="ts-month-title" class="week-title">Heures – {{ month.title|lower }}</h2>
-        <a class="week-step i-chevron-right" href="{{ month_url }}?semaine={{ monday|date:'Y-m-d' }}&amp;mois={{ month.next|date:'Y-m' }}"><span class="visually-hidden">Mois suivant</span></a>
-      </nav>
-    </div>
-  {% else %}
-    <h2 id="ts-month-title" class="ts-card-title i-clock">Heures – {{ month.title|lower }}</h2>
-  {% endif %}
+{# Carte « Heures – <mois> » (s1-14, FR-036, FR-044) : une ligne par chiffre, heures effectuées et heures supplémentaires du mois (FR-006) ; les mêmes flèches rondes que la semaine changent de mois (?mois=) et reviennent sur la carte (#mois) ; au bureau, le mois s'exporte (US8). #}
+<section class="card ts-month" id="mois" aria-labelledby="ts-month-title">
+  <div class="week-head">
+    <nav class="week-nav" aria-label="Mois">
+      <a class="week-step i-chevron-left" href="{{ month_url }}?semaine={{ monday|date:'Y-m-d' }}&amp;mois={{ month.previous|date:'Y-m' }}#mois"><span class="visually-hidden">Mois précédent</span></a>
+      <h2 id="ts-month-title" class="week-title">Heures – {{ month.title|lower }}</h2>
+      <a class="week-step i-chevron-right" href="{{ month_url }}?semaine={{ monday|date:'Y-m-d' }}&amp;mois={{ month.next|date:'Y-m' }}#mois"><span class="visually-hidden">Mois suivant</span></a>
+    </nav>
+  </div>
   <dl class="ts-month-figures ts-month-rows">
     <div><dt>Heures effectuées</dt><dd>{{ month.worked }}</dd></div>
     <div><dt>Heures supplémentaires</dt><dd{% if month.totals.extra %} class="ts-plus"{% endif %}>{{ month.extra }}</dd></div>

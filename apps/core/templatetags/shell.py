@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
+from apps.core.initials import own_initials
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
 
@@ -51,12 +52,9 @@ def section_tabs(context) -> dict:
 
 @register.filter
 def initials(user) -> str:
-    """Initiales de la pastille du compte : prénom et nom, sinon l'identifiant."""
-    first = (getattr(user, "first_name", "") or "").strip()
-    last = (getattr(user, "last_name", "") or "").strip()
-    if first or last:
-        return f"{first[:1]}{last[:1]}".upper()
-    return (getattr(user, "username", "") or "?")[:2].upper()
+    """Sa propre pastille, en haut de l'écran et dans « Profil », à côté de son nom entier ;
+    celle d'un collègue : ``{% person_initials %}`` (comptes), distincte dans l'équipe (D-547)."""
+    return own_initials(user)
 
 
 @register.filter

@@ -299,8 +299,10 @@ def test_the_month_card_moves_by_month(clock, login_client, bureau, worker):
     client = login_client(bureau)
     page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21", "mois": "2026-11"}))
     assert "Heures – novembre 2026" in page
-    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-10"' in page
-    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-12"' in page
+    # R-14 (D-546) : la carte est loin sous la semaine ; on y revient après le changement de mois.
+    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-10#mois"' in page
+    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-12#mois"' in page
+    assert page.count('id="mois"') == 1
     page = _page(client.get(_person_url(worker), {"mois": "abc"}))
     assert "Heures – décembre 2026" in page
 

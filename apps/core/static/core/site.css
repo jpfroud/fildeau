@@ -2086,6 +2086,8 @@ a.emp-line-name:hover { color: var(--cyan); }
 .duration-fields { display: flex; align-items: center; gap: 0.5rem; }
 .duration-fields input[type="text"] { flex: none; width: 4.25rem; text-align: center; }
 .duration-fields label { margin: 0 0.35rem 0 0; font-weight: 600; }
+/* Heures d'une personne : les flèches du mois reviennent sur leur carte (R-14, D-546). */
+.ts-month { scroll-margin-top: 1rem; }
 /* Choix courts à la suite, même au téléphone (D-429) : un choix ne passe à la ligne que s'il ne
    tient pas. Sans cette classe, trois choix ou plus restent un par ligne (D-353). */
 .field .radios.inline { display: flex; flex-flow: row wrap; align-items: flex-start; column-gap: 1rem; }

@@ -1,5 +1,5 @@
 {% load stock_ui %}
-{# Mouvements en tableau (G14) : fiche d'un article et page des mouvements. Une ligne courte par mouvement : date, type en pastille, article (page des mouvements), quantité signée, stock après, personne et sa note, chantier ou intervention (sauf quand la liste est celle d'un chantier). Un inventaire : son écart ; le compté est le « Stock après ». Aucun prix (FR-027). #}
+{# Mouvements en tableau (G14) au bureau, dès 1024 px ; jusqu'à 1023 px, une carte par mouvement, l'article en titre, puis la sorte et la quantité, puis la date et la personne (site.css, relecture du 22.12.2026) : fiche d'un article et page des mouvements. Une ligne courte par mouvement : date, type en pastille, article (page des mouvements), quantité signée, stock après, personne et sa note, chantier ou intervention (sauf quand la liste est celle d'un chantier). Un inventaire : son écart ; le compté est le « Stock après ». Aucun prix (FR-027). #}
 <div class="table-wrap stock-move-frame" role="region" aria-labelledby="{{ labelled_by }}" tabindex="0">
   <table class="stock-move-table">
     <thead>
@@ -17,10 +17,10 @@
       {% for move in page.rows %}
         <tr class="stock-move">
           <td class="stock-move-when">{{ move.created_at|date:"d.m.Y H:i" }}</td>
-          <td><span class="status status--{{ move|move_tone }}">{{ move.get_kind_display }}</span></td>
+          <td class="stock-move-kind"><span class="status status--{{ move|move_tone }}">{{ move.get_kind_display }}</span></td>
           {% if show_article %}<td class="stock-move-article"><a href="{% url 'stock:article' move.article_id %}" title="{{ move.article.name }}">{{ move.article.name }}</a></td>{% endif %}
-          <td class="stock-move-num">{% if move.kind == "count" %}écart {{ move.quantity|signed }} {{ move.unit }}{% elif move.kind == "start" %}{{ move.quantity|qty }} {{ move.unit }}{% else %}{{ move.quantity|signed }} {{ move.unit }}{% endif %}</td>
-          <td class="stock-move-num">{{ move.balance|qty }} {{ move.unit }}</td>
+          <td class="stock-move-num stock-move-qty">{% if move.kind == "count" %}écart {{ move.quantity|signed }} {{ move.unit }}{% elif move.kind == "start" %}{{ move.quantity|qty }} {{ move.unit }}{% else %}{{ move.quantity|signed }} {{ move.unit }}{% endif %}</td>
+          <td class="stock-move-num stock-move-after" data-label="Stock après">{{ move.balance|qty }} {{ move.unit }}</td>
           <td class="stock-move-who">{{ move.actor|short_name }}{% if move.note %}<span class="stock-move-note">{{ move.note }}</span>{% endif %}</td>
           {% if show_target %}<td class="stock-move-target">{% if move.intervention_id %}<a href="{% url 'interventions:detail' move.intervention.number %}">Intervention <span class="stock-move-number">{{ move.intervention.number }}</span></a>{% elif move.worksite_id %}<a href="{% url 'worksites:detail' move.worksite.number %}" title="{{ move.worksite.number }} · {{ move.worksite.name }}">{{ move.worksite.number }} · {{ move.worksite.name }}</a>{% else %}—{% endif %}</td>{% endif %}
         </tr>

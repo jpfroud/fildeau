@@ -6252,6 +6252,41 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-move-note { display: block; color: var(--muted); font-size: 0.875rem; font-style: italic; overflow-wrap: break-word; }
 .stock-move-scope { margin: 0 0 0.75rem; }
 .stock-move-back { margin-right: 0.5rem; font-weight: 700; }
+/* Téléphone et tablette, jusqu'à 1023 px (relecture du 22.12.2026 ; même limite que les listes
+   en cartes, décision 13 et R-113) : une carte par mouvement au lieu d'un tableau qui défile dans
+   son cadre et coupe l'article. L'article en titre, en entier ; puis la sorte, la quantité et le
+   stock après ; puis la date et la personne ; puis le chantier ou l'intervention. Les six filtres
+   passent dans une liste avec « Afficher ». Le tableau reste au bureau. */
+.stock-move-type { display: none; }
+@media (max-width: 63.99rem) {
+  .stock-move-filters { display: none; }
+  .stock-move-type { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin: 0 0 1rem; }
+  .stock-move-type .field { flex: 1 1 13rem; margin: 0; }
+  .stock-move-type .button { min-height: 44px; }
+  .content .stock-move-frame { overflow: visible; background: none; border: 0; box-shadow: none; }
+  .stock-move-table { display: block; }
+  .stock-move-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .stock-move-table tbody { display: grid; gap: 0.6rem; }
+  .stock-move-table tr.stock-move {
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "article article article" "kind qty after" "when who who" "target target target";
+    align-items: center; column-gap: 0.65rem; padding: 0.75rem 0.9rem;
+    background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow);
+  }
+  .stock-move-table tr.stock-move > td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
+  .stock-move-table td.stock-move-article { grid-area: article; margin-bottom: 0.4rem; }
+  .stock-move-table .stock-move-article > a { display: block; max-width: none; padding-block: 0.65rem; margin-block: -0.65rem; overflow: visible; font-size: 1.0625rem; font-weight: 700; -webkit-line-clamp: none; line-clamp: none; }
+  .stock-move-table td.stock-move-kind { grid-area: kind; }
+  .stock-move-table td.stock-move-qty { grid-area: qty; font-weight: 700; }
+  .stock-move-table td.stock-move-after { grid-area: after; justify-self: end; color: var(--muted); white-space: normal; text-align: right; }
+  .stock-move-table td.stock-move-after::before { content: attr(data-label) " : "; }
+  .stock-move-table td.stock-move-when { grid-area: when; margin-top: 0.4rem; color: var(--muted); }
+  .stock-move-table td.stock-move-who { grid-area: who; margin-top: 0.4rem; overflow-wrap: anywhere; }
+  .stock-move-table td.stock-move-target { grid-area: target; margin-top: 0.4rem; }
+  .stock-move-table td.stock-move-target > a { display: block; max-width: none; padding-block: 0.65rem; margin-block: -0.65rem; -webkit-line-clamp: none; line-clamp: none; }
+}
+@media print {
+  .stock-move-type { display: none; }
+}
 /* Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028). */
 .stock-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-bottom: 0.6rem; }
 .stock-box-head h2 { display: flex; align-items: center; gap: 0.55rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }

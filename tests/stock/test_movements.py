@@ -42,7 +42,8 @@ def test_the_latest_movement_comes_first_with_its_columns(office, technicien, bu
     order = [listed.index(f">{kind}</span>") for kind in ("Entrée", "Prise", "Stock de départ")]
     assert order == sorted(order)
     assert "\u22122 pce" in html and "+5 pce" in html and "Livraison" in html
-    assert '<td class="stock-move-num">13 pce</td>' in html and "Tom T." in html
+    after = '<td class="stock-move-num stock-move-after" data-label="Stock après">13 pce</td>'
+    assert after in html and "Tom T." in html
     assert f'Intervention <span class="stock-move-number">{job.number}</span>' in html
     # G14 : un tableau à titres de colonnes, le type en pastille de couleur.
     for title in ("Date", "Type", "Article", "Quantité", "Stock après", "Personne"):
@@ -129,5 +130,21 @@ def test_an_inventory_shows_its_gap_and_the_counted_stock_after(office, bureau, 
     seen = services.last_movement(item)
     services.count(item, actor=bureau, counted=Decimal("7"), unit="pce", seen=seen)
     html = page(office, type="inventaires")
-    assert '<td class="stock-move-num">écart \u22123 pce</td>' in html
-    assert '<td class="stock-move-num">7 pce</td>' in html
+    assert '<td class="stock-move-num stock-move-qty">écart \u22123 pce</td>' in html
+    assert '<td class="stock-move-num stock-move-after" data-label="Stock après">7 pce</td>' in html
+
+
+def test_the_types_also_come_as_a_list_that_keeps_the_search(office, technicien, item):
+    """Relecture du 22.12.2026 : jusqu'à 1023 px, les six filtres dans une liste avec « Afficher »
+    (site.css) ; chaque type y dit son nombre, et la liste garde la recherche."""
+    _take(technicien, item)
+    html = page(office, type="prises", q="joint")
+    form = html[html.index('class="stock-move-type"') :]
+    form = form[: form.index("</form>")]
+    assert '<input type="hidden" name="q" value="joint">' in form
+    assert '<select id="stock-move-type" name="type">' in form
+    assert '<option value="">Tous (2)</option>' in form
+    assert '<option value="prises" selected>Prises (1)</option>' in form
+    assert '<option value="depart">Stock de départ (1)</option>' in form
+    assert 'name="chantier"' not in form
+    assert '<button type="submit" class="button secondary">Afficher</button>' in form

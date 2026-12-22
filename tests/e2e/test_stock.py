@@ -345,6 +345,58 @@ def _narrow(page: Page, path: str, wide: list) -> None:
         wide.append((path or page.url, _sideways(page)))
 
 
+@pytest.mark.parametrize(
+    "size",
+    [
+        pytest.param(
+            size, id=str(size["width"]), marks=pytest.mark.browser_context_args(viewport=size)
+        )
+        for size in ({"width": 390, "height": 844}, {"width": 820, "height": 1180}, DESKTOP)
+    ],
+)
+def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
+    """Relecture du 22.12.2026 : jusqu'à 1023 px, une carte par mouvement, l'article en titre et
+    en entier, puis la sorte et la quantité, puis la date et la personne ; les six filtres dans une
+    liste avec « Afficher », qui garde la recherche. Dès 1024 px, le tableau et les liens."""
+    token = _token()
+    family, name = f"Famille {token}", f"Raccord {token} {WIDE}"
+    office = _other(new_context, DESKTOP)
+    _login(office, "bureau.demo")
+    _family(office, family)
+    _article(office, family, name, start="5", threshold="1")
+    office.context.close()
+
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/depot/mouvements/?q={token}")
+    move = page.locator("main tr.stock-move").first
+    expect(move).to_contain_text("Stock de départ")
+    if size["width"] >= 1024:
+        expect(page.locator(".stock-move-table thead")).to_be_visible()
+        expect(page.locator("nav.stock-move-filters")).to_be_visible()
+        expect(page.locator("form.stock-move-type")).to_be_hidden()
+        return
+    expect(page.locator("nav.stock-move-filters")).to_be_hidden()
+    title = move.locator(".stock-move-article > a")
+    kind = move.locator(".stock-move-kind").bounding_box()
+    when = move.locator(".stock-move-when").bounding_box()
+    box = move.locator(".stock-move-article").bounding_box()
+    assert box and kind and when
+    assert box["y"] + box["height"] <= kind["y"] + 1, (box, kind)  # l'article en titre
+    assert kind["y"] + kind["height"] <= when["y"] + 1, (kind, when)  # puis la date
+    # Le nom entier, jamais coupé ni sorti de la carte.
+    assert title.evaluate(
+        "a => a.scrollHeight <= a.clientHeight + 1 && a.innerText.includes(a.title)"
+    )
+    assert _no_horizontal_scroll(page), _sideways(page)
+    _accessible(page)
+    page.get_by_role("combobox", name="Type de mouvement").select_option(
+        label="Stock de départ (1)"
+    )
+    page.get_by_role("button", name="Afficher").click()
+    expect(page).to_have_url(re.compile(rf"\?q={token}&type=depart$"))
+    expect(page.locator("main tr.stock-move")).to_have_count(1)
+
+
 @pytest.mark.browser_context_args(viewport=NARROW)
 def test_long_words_never_scroll_sideways(page: Page, new_context):
     """Pire cas, toujours le même : un mot de 30 lettres larges dans la famille, l'article,

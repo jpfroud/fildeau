@@ -436,6 +436,10 @@ def movements(request):
     context = {
         "page": page,
         "filters": filters,
+        # Jusqu'à 1023 px, les mêmes filtres dans une liste (relecture du 22.12.2026).
+        "type_choices": [("", "Tous", sum(counts.values()))]
+        + [(name, label, counts.get(value, 0)) for name, (value, label) in types.items()],
+        "type_key": key,
         "worksite": worksite,
         "search": text,
         "keep": [(name, value) for name, value in (("type", key), ("chantier", chosen)) if value],

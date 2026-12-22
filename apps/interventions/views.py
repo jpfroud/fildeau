@@ -73,7 +73,7 @@ def create(request):
     """Nouvelle intervention, avec son rendez-vous si on le donne (spéc. 023) : un seul envoi,
     toujours par ``creation.create_and_plan`` (revue technique R3)."""
     form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
-    files = AttachmentForm(request.POST or None, request.FILES or None)
+    files = AttachmentForm(request.POST or None, request.FILES or None, formats_above=True)
     # Depuis le planning, l'adresse préremplit la partie « Rendez-vous » (FR-013, lot L4b).
     initial = prefill(request.GET) if request.method == "GET" else {}
     meeting = NewAppointmentForm(request.POST or None, initial=initial)

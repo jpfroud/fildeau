@@ -2106,6 +2106,10 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 .field-row.aligned { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); column-gap: 1rem; }
 .field-row.aligned.slot-times { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); max-width: 27rem; }
 .field-row.aligned > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+/* L'écart avant le champ suivant vient de la rangée : la marge d'un champ en sous-grille se perd
+   quand sa rangée d'erreurs est vide (« Créneau » collé à l'aide du premier jour, D-468). */
+.field-row.aligned { margin-bottom: 1.1rem; }
+.field-row.aligned > .field { margin-bottom: 0; }
 .field-row.aligned > .field > label { align-self: end; }
 /* Deux champs courts sur une ligne, même au téléphone (spéc. 023, D-468) : Rue et N°, NPA et
    Localité, Premier et Dernier jour. Le champ court garde la place de sa valeur, l'autre prend le
@@ -2115,10 +2119,19 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 .field-row.pair > .field.narrow { flex: 0 1 6.5rem; }
 .field-row.pair > .field.grow { flex: 1 1 0; }
 .field-row.aligned.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* Champs courts d'une rangée : deux par ligne au téléphone (type et téléphone du demandeur). */
+/* Champs courts d'une rangée : deux par ligne au téléphone (type et téléphone du demandeur) ; le
+   champ large (l'e-mail) seul sur sa ligne, à toutes les tailles (D-468). */
 .field-row.compact > .field { flex-basis: 8rem; min-width: 0; }
-/* Un nom et son téléphone ; l'étage et la désignation du logement (D-468). */
-.field-row.pair > .field.tel { flex: 0 1 9.5rem; }
+.field-row.compact > .field.wide { flex-basis: 100%; }
+/* Un nom et son téléphone : le téléphone garde 11,5 rem (« +41 79 123 45 67 ») ; sur un écran
+   plus étroit qu'un téléphone courant, il passe sous le nom (D-468). */
+.field-row.pair:has(> .field.tel) { flex-wrap: wrap; }
+.field-row.pair:has(> .field.tel) > .field.grow { flex: 1 1 7rem; }
+.field-row.pair > .field.tel { flex: 0 0 11.5rem; }
+/* Libellé de la désignation qui suit la nature du lieu choisie (D-468) : « N° ou nom du
+   logement » ou « Emplacement », sans script. */
+.picker:has(input[name="location_kind"][value="partie_commune"]:checked) .for-lodging,
+.picker:not(:has(input[name="location_kind"][value="partie_commune"]:checked)) .for-common { display: none; }
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 fieldset.appointment > p.hint { margin-bottom: 0.9rem; }

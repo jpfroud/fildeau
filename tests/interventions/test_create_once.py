@@ -560,6 +560,59 @@ def test_short_choices_and_helps(office):
     ) in page
 
 
+def test_formats_once_and_who_sees_each_file(office):
+    """Retouche de la PR 77 (D-468) : les formats une fois au-dessus des tuiles ; sous chacune,
+    qui voit le fichier, ce que fait l'application (bon caché, autres documents visibles)."""
+    page = office.get(URL).content.decode().replace("&#x27;", "'")
+    assert page.count("20 Mo au plus par fichier") == 1
+    assert "PDF ou images, 20 Mo au plus par fichier." in page
+    assert "Caché au technicien ; vous pourrez le lui montrer." in page
+    assert "Visibles par le technicien ; vous pourrez les cacher." in page
+
+
+def test_the_lodging_label_follows_the_kind_without_script(office):
+    page = office.get(URL).content.decode()
+    assert (
+        '<label for="id_designation"><span class="for-lodging">N° ou nom du logement</span>'
+        '<span class="for-common">Emplacement</span></label>'
+    ) in page
+
+
+def test_the_email_has_its_own_line_and_the_phone_its_width(office):
+    page = office.get(URL).content.decode()
+    assert re.search(r'<div class="field wide">\s*<label for="id_requester_email">E-mail<', page)
+    assert '<div class="field tel">' in page
+
+
+def test_the_edit_page_saves_with_a_short_button(office, bureau):
+    """Règle commune du lot L2 : le bouton d'une modification s'appelle « Enregistrer »,
+    « Annuler » à sa droite ; la création garde « Enregistrer l'intervention »."""
+    item = factories.intervention(bureau)
+    page = office.get(f"/interventions/{item.number}/modifier/").content.decode()
+    actions = page[page.index('<div class="actions request-actions">') :]
+    actions = actions[: actions.index("</div>")]
+    button = '<button type="submit" class="cta i-check">Enregistrer</button>'
+    assert re.search(rf'{re.escape(button)}\s*<a class="button secondary"', actions)
+    assert "Enregistrer l'intervention</button>" in office.get(URL).content.decode()
+
+
+def test_files_are_who_sees_them_after_saving(office):
+    """La phrase sous chaque tuile dit vrai : le bon est caché au technicien, les autres
+    documents lui sont visibles (D-020)."""
+    response = office.post(
+        URL,
+        {
+            **PHONE_CALL,
+            "work_order_file": files.pdf("bon.pdf"),
+            "documents": [files.pdf("plan.pdf")],
+        },
+    )
+    assert response.status_code == 302, response.content.decode()[:2000]
+    created = Intervention.objects.get(number=response.url.split("/")[-2])
+    seen = {item.original_name: item.visible_to_field for item in created.attachments.all()}
+    assert seen == {"bon.pdf": False, "plan.pdf": True}
+
+
 # Droits (US5, T027, TM-095) ------------------------------------------------------------------
 
 

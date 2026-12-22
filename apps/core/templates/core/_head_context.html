@@ -1,5 +1,6 @@
 {% comment %}
 Ligne de contexte facultative de l'en-tête unique (N-G16, D-365) : de quoi parle la page, sous le titre
 (travail, rue, état). Chaque partie est facultative ; « state_class » colore l'état ; « late » ajoute
-la pastille « Date passée » (N-B1, D-440).
-{% endcomment %}<p class="head-context">{% if work %}<span>{{ work }}</span>{% endif %}{% if street %}{% if work %}<span aria-hidden="true">·</span>{% endif %}<span>{{ street }}</span>{% endif %}{% if state %}{% if work or street %}<span aria-hidden="true">·</span>{% endif %}<span{% if state_class %} class="{{ state_class }}"{% endif %}>{{ state }}</span>{% endif %}{% if late %}<span class="status status--overdue">{{ late }}</span>{% endif %}</p>
+la pastille « Date passée » (N-B1, D-440). Aucun « · » devant une pastille : la ligne qui passe à la
+ligne ne finit jamais sur un point seul (D-468).
+{% endcomment %}<p class="head-context">{% if work %}<span>{{ work }}</span>{% endif %}{% if street %}{% if work %}<span aria-hidden="true">·</span>{% endif %}<span>{{ street }}</span>{% endif %}{% if state %}{% if not state_class %}{% if work or street %}<span aria-hidden="true">·</span>{% endif %}{% endif %}<span{% if state_class %} class="{{ state_class }}"{% endif %}>{{ state }}</span>{% endif %}{% if late %}<span class="status status--overdue">{{ late }}</span>{% endif %}</p>

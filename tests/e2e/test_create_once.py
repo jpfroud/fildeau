@@ -77,7 +77,7 @@ def _request(page: Page, token: str, description: str) -> None:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 4")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 4")
     page.get_by_label(_label("Description de la demande")).fill(description)
 
 
@@ -213,6 +213,10 @@ CLEAR_OF_BUTTON = """() => {
 }"""
 
 
+# Le type du demandeur et son e-mail, dessous ; le nom du contact et son téléphone, à côté.
+BELOW, BESIDE = ("kind", "email"), ("name", "phone")
+
+
 def _same_line(page: Page, first: str, second: str) -> None:
     left, right = (page.get_by_label(_label(name)).bounding_box() for name in (first, second))
     assert abs(left["y"] - right["y"]) < 1 and right["x"] > left["x"], f"{first} et {second}"
@@ -251,3 +255,14 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
     expect(page.get_by_label(_label("Durée comptée"))).to_be_focused()
     page.wait_for_function(CLEAR_OF_BUTTON)
     expect(save).to_be_in_viewport()
+
+    # Retouches de la relecture (D-468) : l'e-mail du demandeur seul sur sa ligne ; le téléphone du
+    # contact large de 11,5 rem, sur la ligne du nom ; le libellé du logement suit la nature.
+    kind, email = (page.locator(f"#id_requester_{field}").bounding_box() for field in BELOW)
+    assert email["y"] > kind["y"] + kind["height"], "l'e-mail suit le type et le téléphone"
+    name, phone = (page.locator(f"#id_contact_{field}").bounding_box() for field in BESIDE)
+    assert phone["width"] >= 11.5 * 16 - 1 and abs(phone["y"] - name["y"]) < 1, (name, phone)
+    expect(page.get_by_label("N° ou nom du logement", exact=True)).to_be_visible()
+    page.get_by_label("Partie commune", exact=True).check()
+    expect(page.get_by_label("Emplacement", exact=True)).to_be_visible()
+    expect(page.get_by_label("N° ou nom du logement", exact=True)).to_have_count(0)

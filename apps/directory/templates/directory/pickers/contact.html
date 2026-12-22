@@ -8,7 +8,7 @@
   {% else %}
     <input type="hidden" name="contact_id" value="">
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
-    {# Nom et téléphone sur une ligne, même au téléphone ; l'aide dessous, sur toute la largeur (D-468). #}
+    {# Nom et téléphone sur une ligne dès que le téléphone garde 11,5 rem (« +41 79 123 45 67 ») ; l'aide dessous, sur toute la largeur (D-468). #}
     <div class="field-row pair">
       <div class="field grow{% if picker.errors.name %} has-error{% endif %}">
         <label for="id_contact_name">Nom</label>

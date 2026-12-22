@@ -79,7 +79,8 @@
         {# Repliée au téléphone par core/field.js (data-fold-below), sauf erreur ou fichiers à joindre à nouveau ; ouverte dès 1024 px et sans script (D-468). #}
         <details class="section fold attachments" open{% if not attachment_form.errors and not attachment_form.sent_files %} data-fold-below="64rem"{% endif %}>
           <summary>Pièces jointes <span class="optional">(facultatif)</span></summary>
-          <p class="hint">Elles peuvent aussi être ajoutées plus tard, sur la fiche de l'intervention.</p>
+          {# Les formats une seule fois, au-dessus des deux tuiles ; sous chacune, qui la voit (D-468, D-020). #}
+          <p class="hint">Elles peuvent aussi être ajoutées plus tard, sur la fiche de l'intervention. PDF ou images, 20 Mo au plus par fichier.</p>
           <div class="file-pair">
             {% block work_order_field %}<div class="field{% if attachment_form.work_order_file.errors %} has-error{% endif %}">{{ attachment_form.work_order_file.as_field_group }}</div>{% endblock %}
             <div class="field{% if attachment_form.documents.errors %} has-error{% endif %}">{{ attachment_form.documents.as_field_group }}</div>
@@ -98,7 +99,8 @@
     <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
     {# Bouton toujours visible, collé en bas de la fenêtre, au-dessus des onglets au téléphone (s1-09, D-468). #}
     <div class="actions request-actions">
-      <button type="submit" class="cta i-check">Enregistrer l'intervention</button>
+      {# « Enregistrer » pour une modification, « Annuler » à sa droite (règle commune du lot L2). #}
+      <button type="submit" class="cta i-check">{% if intervention %}Enregistrer{% else %}Enregistrer l'intervention{% endif %}</button>
       {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% endif %}
     </div>
   </form>

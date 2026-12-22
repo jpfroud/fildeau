@@ -82,7 +82,7 @@ def _request(page: Page, token: str) -> str:
     page.get_by_label(_label("NPA")).fill("1224")
     page.get_by_label(_label("Localité")).fill("Chêne-Bougeries")
     page.get_by_label(_label("Étage")).fill("2")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 21")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 21")
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)

@@ -254,7 +254,7 @@ def create_request(request, pk):
     if refused:
         return refused
     form = RequestForm(request.POST or None, initial=initial_for(order))
-    files = OtherDocumentsForm(request.POST or None, request.FILES or None)
+    files = OtherDocumentsForm(request.POST or None, request.FILES or None, formats_above=True)
     if request.method == "POST" and form.is_valid() and files.is_valid():
         try:
             intervention, added = services.create_request(

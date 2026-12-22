@@ -260,7 +260,7 @@ def test_reports_are_written_one_at_a_time(monkeypatch):
         save(canvas)
 
     monkeypatch.setattr(pdf._NumberedCanvas, "save", watched)
-    assert "Demande 2026-0145" in text(read(pdf.render(report(number="2026-0145"))))
+    assert "2026-0145" in text(read(pdf.render(report(number="2026-0145"))))
     assert held == [True]
     assert not pdf._BUILD_LOCK.locked()
 

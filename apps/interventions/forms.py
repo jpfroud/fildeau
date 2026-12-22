@@ -361,6 +361,12 @@ PRICES_HIDDEN = (
 )
 
 
+# Qui voit le fichier, en une phrase directe, sous chaque tuile : « Nouvelle intervention » et
+# « Ajouter un fichier » de la fiche disent la même chose (D-468, D-643, constat R05-9).
+BON_SEEN = "Caché au technicien ; vous pourrez le lui montrer."
+DOCUMENTS_SEEN = "« Bureau seulement » d'avance ; vous pourrez les montrer au technicien."
+
+
 class AttachmentForm(forms.Form):
     """Bon de travail et autres documents (FR-025, FR-026), reconnus d'après leur contenu.
 
@@ -370,13 +376,13 @@ class AttachmentForm(forms.Form):
     work_order_file = forms.FileField(
         label="Bon de travail",
         required=False,
-        help_text=f"{FILES_HINT} Non visible par le technicien, sauf si vous le décidez.",
+        help_text=f"{FILES_HINT} {BON_SEEN}",
         widget=forms.FileInput(attrs={"accept": ACCEPTED_FILES}),
     )
     documents = MultipleFileField(
         label="Autres documents",
         required=False,
-        help_text=f"{FILES_HINT} « Bureau seulement », sauf si vous les montrez au technicien.",
+        help_text=f"{FILES_HINT} {DOCUMENTS_SEEN}",
     )
     # « Contient des prix » et « Bureau seulement » d'avance, comme un document de chantier
     # (C-G11, D-643).
@@ -399,8 +405,8 @@ class AttachmentForm(forms.Form):
     # une fois au-dessus des deux (D-468). Le bon et les autres documents restent au bureau tant
     # qu'il ne les montre pas (D-020, D-643).
     WHO_SEES = {
-        "work_order_file": "Caché au technicien ; vous pourrez le lui montrer.",
-        "documents": "« Bureau seulement » d'avance ; vous pourrez les montrer au technicien.",
+        "work_order_file": BON_SEEN,
+        "documents": DOCUMENTS_SEEN,
     }
 
     def __init__(self, *args, require_file: bool = False, formats_above: bool = False, **kwargs):

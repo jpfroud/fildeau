@@ -54,6 +54,8 @@ def test_opening_shows_the_last_50_and_marks_everything_read(
     assert "Message n°011" not in page
     assert f'?avant={messages[11].id}"' in page  # « Messages précédents »
     assert "data-poll=" in page and "data-compose" in page
+    # Envoyée par son script : ni contrôle avant l'envoi, ni saisie gardée pendant la frappe (C2).
+    assert "data-compose data-own-send>" in page
     assert unread.total(technicien) == 0
     membership = group.memberships.get(user=technicien)
     assert membership.last_read_id == Message.objects.latest("id").id

@@ -131,3 +131,14 @@ def test_a_received_order_keeps_the_choices_for_its_documents(office, bureau):
     assert "Un document qui contient des prix reste au bureau." in page
     priced.refresh_from_db()
     assert not priced.visible_to_field
+
+
+def test_the_add_box_says_who_sees_each_file(office, bureau):
+    """Constat R05-9 : « Ajouter un fichier » de la fiche dit en une phrase directe qui voit
+    chaque fichier, comme « Nouvelle intervention »."""
+    job = factories.intervention(bureau)
+    url = reverse("interventions:detail", args=[job.number])
+    page = office.get(url).content.decode().replace("&#x27;", "'")
+    assert "Caché au technicien ; vous pourrez le lui montrer." in page
+    assert "« Bureau seulement » d'avance ; vous pourrez les montrer au technicien." in page
+    assert "sauf si vous" not in page

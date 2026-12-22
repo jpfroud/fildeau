@@ -66,5 +66,6 @@ Aucun secret ni code dans la session.
 | `auth.2fa_recovery_used` | connexion ou confirmation par code de secours | nombre de codes restants |
 | `auth.2fa_trusted_device` | connexion sans code par appareil reconnu | — |
 | `auth.2fa_refused` | connexion refusée : délai dépassé | — |
+| `auth.2fa_late_setup` | délai dépassé, seule personne de la Direction : connexion limitée à l'activation (D-720) | — |
 
 La connexion elle-même reste `auth.login` (signal de Django). Les entrées du mot de passe (`auth.login_refused`, `auth.current_password_failed`, `auth.current_password_throttled`, D-555 et D-556) sont décrites dans la spécification 001 (`data-model.md`, « core.AuditEntry »).

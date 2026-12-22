@@ -39,6 +39,11 @@ def text(value) -> str:
     return SPACES.sub(" ", str(value)).strip()
 
 
+def cut(written: str, most: int) -> str:
+    """Le début d'un texte trop long pour l'écran, suivi de « … »."""
+    return written if len(written) <= most else f"{written[:most].rstrip()}…"
+
+
 def heading(value) -> str:
     """Un titre de colonne, comparé sans majuscules, accents ni espaces en trop ; l'apostrophe
     typographique d'Excel (’) vaut l'apostrophe droite."""

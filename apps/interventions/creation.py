@@ -8,9 +8,13 @@ l'intervention qu'il a créée sans rien créer de plus (D-463).
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
+
+from apps.core.seen import reopen
 
 from . import billing, corrections, extensions, planning, services
 from .access import check_office
@@ -23,7 +27,7 @@ PLANNED = "planned"
 TO_PLAN = "to_plan"
 DONE = "done"
 
-FORM_USED = "Ce formulaire a déjà servi : rechargez la page, puis recommencez."
+FORM_USED = reopen("Ce formulaire a déjà servi : recommencez depuis sa dernière version.")
 DONE_NEEDS = "Pour un travail déjà fait, indiquez le jour et qui l'a fait."
 DONE_IN_FUTURE = "Un travail déjà fait ne peut pas être daté après aujourd'hui."
 # Clé du jeton : une erreur d'intégrité sur elle est un envoi jumeau ; toute autre est relancée
@@ -133,6 +137,7 @@ def _create(data, actor, token, appointment, workers, counted, done) -> Created:
         )
     if done:
         billing.apply(intervention, billing.COMPLETE, actor=actor, version=_version(intervention))
+        _received_on(intervention, appointment)
     FieldSubmission.objects.create(token=token, intervention=intervention, actor=actor)
     intervention.refresh_from_db()
     return Created(
@@ -141,6 +146,17 @@ def _create(data, actor, token, appointment, workers, counted, done) -> Created:
         conflicts=tuple(result.conflicts),
         absences=tuple(result.absences),
     )
+
+
+def _received_on(intervention, appointment) -> None:
+    """« Travail déjà fait » un jour passé : ce jour devient la date de réception (recette
+    R18-1), à l'heure du début si elle est écrite, sinon à celle de la saisie ; le journal garde
+    le moment réel de la saisie."""
+    noted = timezone.localtime(intervention.created_at)
+    if appointment.start_date is None or appointment.start_date >= noted.date():
+        return
+    at = datetime.combine(appointment.start_date, appointment.start_time or noted.time())
+    Intervention.objects.filter(pk=intervention.pk).update(created_at=timezone.make_aware(at))
 
 
 def _version(intervention) -> int:

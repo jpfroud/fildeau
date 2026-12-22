@@ -13,7 +13,9 @@ from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.accounts import two_factor
 from apps.accounts.models import Role
 from apps.core.models import SiteSettings, WorkingDay
 from apps.interventions.extensions import Box
@@ -31,10 +33,16 @@ class Missing:
     url: str
 
 
-def missing() -> list[Missing]:
-    """Ce qui manque encore, dans l'ordre de la partie 5.2 du cahier de recette ; cinq lectures
+def missing(user) -> list[Missing]:
+    """Ce qui manque encore, dans l'ordre de la partie 5.2 du cahier de recette ; six lectures
     courtes au plus, seulement pour la Direction."""
     found: list[Missing] = []
+    # La sienne : après la date, plus rien d'autre ne s'ouvre (D-162, D-720).
+    mine = two_factor.state(user)
+    if mine.kind == "due":
+        day = f"{timezone.localtime(mine.deadline):%d.%m}"
+        text = f"Activer votre double authentification avant le {day}"
+        found.append(Missing(text, reverse("accounts:two_factor")))
     company = SiteSettings.objects.filter(pk=1).first()
     if company is None or not company.company_name.strip():
         found.append(Missing("Saisir le nom de l'entreprise", reverse("site_settings")))
@@ -68,5 +76,5 @@ def home_box(request) -> list[Box]:
     chose."""
     if not request.user.allows("direction"):
         return []
-    lines = missing()
+    lines = missing(request.user)
     return [Box(TEMPLATE, {"lines": lines})] if lines else []

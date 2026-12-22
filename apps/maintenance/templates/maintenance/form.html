@@ -71,7 +71,7 @@
           <p><a href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Choisir plutôt un lieu du répertoire</a></p>
         {% else %}
         <div class="picker chosen">
-          <p class="chosen-item"><strong>{{ location.place }}</strong><span class="hint">{% dot %}{{ location.building }}</span></p>
+          <p class="chosen-item">{% if location.place %}<strong>{{ location.place }}</strong><span class="hint">{% dot %}{{ location.building }}</span>{% else %}<strong>{{ location.building }}</strong>{% endif %}</p>
           {% include "directory/pickers/errors.html" with errors=form.errors.location %}
           <a class="button secondary" href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Changer<span class="visually-hidden"> de lieu</span></a>
         </div>
@@ -90,8 +90,9 @@
       </fieldset>
 
       {# Aperçu du rythme (T015, revue technique R15) : seuls les cinq champs du rythme partent dans l'adresse, et le numéro de l'entretien sur la page de modification ; ni objet, ni description, ni jeton. #}
-      <fieldset class="section rule-rhythm" hx-get="{% url 'maintenance:preview' %}" hx-trigger="change, input delay:400ms" hx-include="#id_every, #id_unit, #id_next_due, #id_ends_on, #id_lead_days" hx-target="#rhythm-preview" hx-sync="this:replace"{% if rule %} hx-vals='{"entretien": "{{ rule.pk }}"}'{% endif %}>
+      <fieldset class="section rule-rhythm" hx-get="{% url 'maintenance:preview' %}" hx-trigger="change, input delay:400ms" hx-include="#id_every, #id_unit, #id_next_due, #id_ends_on, #id_lead_days{% if rule %}, #id_proposed_due{% endif %}" hx-target="#rhythm-preview" hx-sync="this:replace"{% if rule %} hx-vals='{"entretien": "{{ rule.pk }}"}'{% endif %}>
         <legend>Rythme</legend>
+        {% if rule %}{% include "maintenance/_proposed.html" %}{% endif %}
         <div class="field-row">
           <div class="field narrow{% if form.every.errors %} has-error{% endif %}">{{ form.every.as_field_group }}</div>
           <div class="field{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>

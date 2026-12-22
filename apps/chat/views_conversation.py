@@ -148,7 +148,7 @@ def older(request, pk):
     membership = membership_or_403(request.user, pk)
     before = _number(request.GET.get("avant"))
     if before is None:
-        return _json({"errors": ["Adresse incomplète : rechargez la page."]}, status=400)
+        return _json({"errors": ["Adresse incomplète."], "latest": True}, status=400)
     start = services.history_start(membership)
     reading = services.latest(membership.group, before=before, start=start)
     return _json(
@@ -191,7 +191,11 @@ def send(request, pk):
             errors = error.messages
     if errors:
         if _wants_json(request):
-            return _json({"errors": errors, "writable": status != 409}, status=status)
+            body = {"errors": errors, "writable": status != 409}
+            if services.STALE_FORM in errors:
+                # Envoi déjà servi : le script ajoute « Ouvrir la dernière version » (C2, D-665).
+                body["latest"] = True
+            return _json(body, status=status)
         if status == 409:
             messages.error(request, services.ARCHIVED)
         reading = services.latest(group, start=services.history_start(membership))

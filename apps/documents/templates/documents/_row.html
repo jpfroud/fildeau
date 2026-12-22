@@ -1,10 +1,10 @@
-{% load texts %}{# Rangée de la rubrique comme s1-16 : l'icône de la nature, ou la vignette d'une photo (relecture iOS du groupe 2, R-7, D-538), le titre, puis le rattachement, la date et l'auteur ; la pastille de visibilité pour le bureau seulement, seul à avoir sa colonne (R-8) ; toute la rangée mène à la place du fichier (D-281). #}
+{% load texts %}{# Rangée de la rubrique comme s1-16 : l'icône de la nature, ou la vignette d'une photo (relecture iOS du groupe 2, R-7, D-538), le titre, puis le rattachement, la date et l'auteur ; la pastille de visibilité pour le bureau seulement, seul à avoir sa colonne (R-8) ; la rue d'une intervention ou d'un chantier, par laquelle on cherche ; toute la rangée ouvre le fichier (R52-5, D-696). #}
 <li>
   <a class="doc-row{% if office %} doc-row--flags{% endif %}" href="{{ row.url }}">
     {% if row.thumb_url %}<img class="doc-tile doc-thumb" src="{{ row.thumb_url }}" alt="" loading="lazy" decoding="async">{% else %}<span class="doc-tile doc-tile--{{ row.nature }} {{ row.icon }}" aria-hidden="true"></span>{% endif %}
     <span class="doc-row-main">
       <span class="doc-row-title"><span class="visually-hidden">{{ row.nature_label }} : </span>{{ row.title }}</span>
-      <span class="doc-row-sub">{{ row.target_label|dotted }}{% dot %}{{ row.at|date:"d.m.Y" }}{% if row.author %}{% dot %}{{ row.author }}{% endif %}</span>
+      <span class="doc-row-sub">{{ row.target_label|dotted }}{% if row.street %}{% dot %}{{ row.street }}{% endif %}{% dot %}{{ row.at|date:"d.m.Y" }}{% if row.author %}{% dot %}{{ row.author }}{% endif %}</span>
     </span>
     {% if office %}{% with pill=row.visibility %}<span class="doc-row-flags"><span class="status status--{{ pill.1 }}">{{ pill.0 }}</span>{% if row.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endwith %}{% endif %}
   </a>

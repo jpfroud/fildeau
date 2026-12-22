@@ -44,6 +44,7 @@ VERSION = 1
 OUTCOME_LINES = {
     VisitOutcome.TERMINEE: "Travaux terminés",
     VisitOutcome.A_POURSUIVRE: "Travaux à poursuivre",
+    VisitOutcome.CONTINUE: "Travaux à continuer, comme prévu",
 }
 
 # Traits du doigt (D-192) : cadre de 1000 × 400, bornes de taille et de nombre (R4).

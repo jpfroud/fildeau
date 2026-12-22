@@ -22,7 +22,7 @@
     <section class="job-card" aria-labelledby="objet">
       <div class="job-title">
         <span class="icon-box {% if intervention.is_maintenance %}icon-box--maintenance i-refresh{% else %}i-wrench{% endif %}" aria-hidden="true"></span>
-        <h2 id="objet">{{ intervention.title|default:intervention.location.place }}</h2>
+        <h2 id="objet">{{ intervention.title|default:intervention.location.building.street_line }}</h2>
         {% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
       </div>
       <div class="job-meta">
@@ -36,7 +36,7 @@
       {% if timer and intervention.is_field_open %}<p class="job-note">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }}.</p>{% endif %}
       {# Seul, l'intervenant n'est pas nommé (la maquette ne montre personne) ; à plusieurs, ses collègues le sont. #}
       {% if others %}<p class="job-people i-users">Avec {{ others|join:", " }}</p>{% endif %}
-      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
+      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span>{% if intervention.location.place %} <span class="route-place">{{ intervention.location.place }}</span>{% endif %}</span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
     </section>
 
     {# Sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne chacun, pour que la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont. #}
@@ -164,6 +164,15 @@
       <div class="field-actions">
         {% if timer %}
           <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
+        {% elif next_day and intervention.status == "en_cours" or next_day and open_hours %}
+          {# Travail prévu sur plusieurs jours, avant le dernier (recette R14-1) : il continue ; « Reprendre le travail » en grand, « Terminer et faire signer » en second. #}
+          <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+            {% csrf_token %}
+            {{ start_form.token }}
+            {% include "interventions/field/_send.html" %}
+            <button type="submit" class="cta i-play">Reprendre le travail</button>
+          </form>
+          <p class="resume"><a class="button secondary i-report" href="{% url 'field:visit' intervention.number %}">Terminer et faire signer</a></p>
         {% elif intervention.status == "en_cours" or open_hours %}
           {# Temps arrêté ou heures saisies depuis le dernier rapport signé, rapport pas encore envoyé (constats R10-1, R10-2) : la suite est la fin du travail et la signature ; « Reprendre le travail » vient en second. Les heures d'un passage déjà signé ne comptent pas : à la visite suivante, « Démarrer l'intervention ». #}
           <a class="button cta i-report" href="{% url 'field:visit' intervention.number %}">Terminer et faire signer</a>

@@ -53,7 +53,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Location (logement ou partie commune)
 
-`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement.
+`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement. L'adresse seule (une maison, une ligne reprise d'Excel) est la partie commune de désignation « Lieu non précisé » (`UNSPECIFIED`), une par immeuble : `Location.place` est alors vide, jamais ces mots à l'écran (D-475, D-737).
 
 ### directory.Person (occupant ou contact)
 
@@ -61,7 +61,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Occupancy (occupation)
 
-`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle de l'occupant actuel (D-024).
+`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777).
 
 ### interventions.Intervention
 

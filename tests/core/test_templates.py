@@ -23,6 +23,21 @@ def test_template_comments_stay_on_one_line():
     assert not broken, broken
 
 
+def test_a_file_size_is_written_the_same_way_everywhere():
+    # R52-7, D-697 : « Kio » et « Mio » viennent du filtre de Django ; la seule écriture d'une
+    # taille est « |file_size » dans les pages, et la même règle dans les scripts.
+    pages = [*APPS.rglob("templates/**/*.html"), *APPS.rglob("static/**/*.js")]
+    assert pages
+    refused = re.compile(r"\bKio\b|\bMio\b|filesizeformat")
+    found = [
+        f"{path.relative_to(APPS.parent)}:{number}"
+        for path in sorted(pages)
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if refused.search(line)
+    ]
+    assert not found, found
+
+
 def _names_around_content() -> set[str]:
     """Noms que base.html pose avant le bloc « content » ({% with x=… %}, {% … as x %})."""
     head = BASE.read_text(encoding="utf-8").split("{% block content %}")[0]

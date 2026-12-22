@@ -4,21 +4,27 @@ Droits d'abord, à chaque requête : une personne qui ne peut pas ouvrir un docu
 (D-280) ; un rôle sans accès à la page reçoit 403.
 """
 
+import re
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from apps.core import office_files, ranges, video
+from apps.core import back, office_files, ranges, video
 from apps.core.policies import access_policy
 from apps.directory.models import Building, Location
+from apps.interventions.access import interventions_visible_to
+from apps.interventions.converters import NumberConverter
 from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
+from apps.worksites.converters import WorksiteNumberConverter
 from apps.worksites.files import CANCELLED
 
-from . import catalog, services, targets
+from . import catalog, services, sheets, targets
 from .access import documents_visible_to
 from .forms import AddForm, EditForm
 from .models import Document
@@ -26,6 +32,7 @@ from .models import Document
 office = access_policy("office")
 everyone = access_policy("authenticated")
 files_policy = access_policy("office_or_field")
+BACK_LABEL = "Retour aux documents"
 
 # Message du service → champ du formulaire qui le montre ; les autres vont aux fichiers (ajout)
 # ou en tête du formulaire (modification).
@@ -162,6 +169,7 @@ def _page_number(value) -> int:
 
 @everyone
 @require_GET
+@back.remembered(BACK_LABEL)
 def documents(request):
     """La rubrique (FR-009 à FR-011) : documents rangés ou tous les fichiers, filtres et pages
     dans l'adresse ; chaque personne n'y trouve que ce qu'elle peut ouvrir (R3)."""
@@ -211,38 +219,76 @@ def _visible(user, pk):
     )
 
 
-def _target_link(user, document) -> str:
-    """Page du rattachement que cette personne peut ouvrir (vide sinon)."""
-    target = document.target
-    if user.allows("office"):
-        return targets.url(target)
-    if isinstance(target, Intervention):
-        return reverse("field:detail", args=[target.number])
-    return ""
+def _number(request, name: str, converter) -> str:
+    """Numéro donné par l'adresse de la page ; vide s'il n'en a pas la forme."""
+    value = request.GET.get(name, "")
+    return value if re.fullmatch(converter.regex, value) else ""
+
+
+def _came_from(request) -> tuple[str, str]:
+    """« ‹ » de la fiche. L'intervention ou le chantier que nomme l'adresse, si cette personne
+    l'ouvre : le document était sur sa fiche. Sinon la page d'où l'on vient, telle qu'on l'a
+    laissée (la liste avec ses filtres, la recherche, l'immeuble, l'accueil)."""
+    user = request.user
+    number = _number(request, "intervention", NumberConverter)
+    if number and interventions_visible_to(user).filter(number=number).exists():
+        page = "interventions:detail" if user.allows("office") else "field:detail"
+        return reverse(page, args=[number]), f"Retour à l'intervention {number}"
+    number = _number(request, "chantier", WorksiteNumberConverter)
+    if number and worksites_visible_to(user).filter(number=number).exists():
+        place = reverse("worksites:detail", args=[number]) + "?onglet=documents"
+        return place, f"Retour au chantier {number}"
+    return back.back_to(request, reverse("documents:list"), BACK_LABEL)
+
+
+def _sheet(request, source: str, pk: int):
+    """Fiche d'un fichier en cartes C2 (s1-08) : nature, rattachement, ajout, fichier, aperçu ;
+    gestes du bureau. Le fichier que cette personne trouve dans la liste ; 404 sinon (D-280)."""
+    row = catalog.one(request.user, source, pk)
+    if row is None:
+        raise Http404
+    office = request.user.allows("office")
+    back_url, back_label = _came_from(request)
+    context = {
+        "file": row,
+        "links": sheets.links(row, office=office),
+        "office": office,
+        "back_url": back_url,
+        "back_label": back_label,
+    }
+    return render(request, "documents/detail.html", context)
 
 
 @everyone
 @require_GET
 def detail(request, pk):
-    """Fiche d'un document en cartes C2 (s1-08) : nature, rattachement, ajout, fichier,
-    aperçu ; gestes du bureau."""
-    document = _visible(request.user, pk)
-    file_url = reverse("documents:file", args=[document.pk])
-    context = {
-        "document": document,
-        "nature_label": catalog.LABELS[document.nature],
-        "icon": catalog.ICONS[document.nature],
-        "target_label": targets.label(document.target),
-        "target_url": _target_link(request.user, document),
-        "office": request.user.allows("office"),
-        "visibility": catalog.visibility(
-            team_visible=document.team_visible, has_prices=document.has_prices
-        ),
-        "author": document.uploaded_by.display_name,
-        "file_url": file_url,
-        "download_url": f"{file_url}?telecharger=1",
-    }
-    return render(request, "documents/detail.html", context)
+    """Document de la rubrique."""
+    return _sheet(request, catalog.DOC, pk)
+
+
+# Les trois autres sortes de la liste (R52-5, D-696) : la même fiche, avec les droits de
+# l'intervention ou du chantier qui garde le fichier.
+
+
+@everyone
+@require_GET
+def attachment(request, pk):
+    """Pièce jointe d'une intervention."""
+    return _sheet(request, catalog.ATT, pk)
+
+
+@everyone
+@require_GET
+def worksite_document(request, pk):
+    """Plan ou document d'un chantier."""
+    return _sheet(request, catalog.WSDOC, pk)
+
+
+@everyone
+@require_GET
+def worksite_photo(request, pk):
+    """Photo d'un chantier."""
+    return _sheet(request, catalog.WSPHOTO, pk)
 
 
 @files_policy

@@ -62,6 +62,16 @@ def label(target) -> str:
     return f"Immeuble : {target}"
 
 
+def street(target) -> str:
+    """La rue d'une intervention ou d'un chantier, que leur nom ne dit pas : une rangée trouvée par
+    sa rue la montre (R52-5). Un immeuble et un lieu s'appellent déjà par leur rue."""
+    if isinstance(target, Intervention):
+        return target.location.building.street_line
+    if isinstance(target, Worksite):
+        return target.building.street_line
+    return ""
+
+
 def url(target) -> str:
     """Page de l'objet de rattachement (vide pour l'entreprise)."""
     if isinstance(target, Intervention):

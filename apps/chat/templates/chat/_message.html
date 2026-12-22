@@ -19,10 +19,10 @@
               {% elif item.is_video %}
                 <figure class="chat-video">
                   <video class="chat-video-player" controls preload="none" playsinline src="{% url 'chat:file' item.pk %}" aria-label="Vidéo {{ item.original_name }}"></video>
-                  <figcaption><a class="chat-doc i-video" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><span class="chat-doc-name">{{ item.original_name }}</span> <span class="chat-doc-size">Vidéo, {{ item.size|filesizeformat }}</span></a></figcaption>
+                  <figcaption><a class="chat-doc i-video" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><span class="chat-doc-name">{{ item.original_name }}</span> <span class="chat-doc-size">Vidéo, {{ item.size|file_size }}</span></a></figcaption>
                 </figure>
               {% else %}
-                <a class="chat-doc i-file" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><span class="chat-doc-name">{{ item.original_name }}</span> <span class="chat-doc-size">PDF, {{ item.size|filesizeformat }}</span></a>
+                <a class="chat-doc i-file" href="{% url 'chat:file' item.pk %}" target="_blank" rel="noopener"><span class="chat-doc-name">{{ item.original_name }}</span> <span class="chat-doc-size">PDF, {{ item.size|file_size }}</span></a>
               {% endif %}
             {% endfor %}
           </div>

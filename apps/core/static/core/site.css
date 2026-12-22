@@ -221,6 +221,8 @@
   --i-file-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.4 22.1H5a1.8 1.8 0 0 1-1.8-1.8V3.7A1.8 1.8 0 0 1 5 1.9h7.6l5.6 5.6v4.1'/%3E%3Cpath d='M12.6 1.9v5.6h5.6M7.2 8.7h2.2M7.2 12.7h5.2M7.2 16.7h3.2M18.2 14.9v7M14.7 18.4h7'/%3E%3C/svg%3E");
   --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='13.5' height='12' rx='2'/%3E%3Cpath d='m16 10.5 5.5-3.5v10L16 13.5z'/%3E%3C/svg%3E");
   --i-calendar-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M7.6 17.2c1.7 0 2.2-2.2 3.9-2.2s2.2 2.2 5 1.6'/%3E%3C/svg%3E");
+  /* Le fourgon : « Géolocalisation », « Encore à son nom » et la recherche (D-540). */
+  --i-van: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
 
   /* Traînées lumineuses (bleu électrique → cyan → vert néon), effacées aux deux bouts. Dans ces
@@ -449,6 +451,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .i-plan { --icon: var(--i-plan); }
 .i-video { --icon: var(--i-video); }
 .i-calendar-edit { --icon: var(--i-calendar-edit); }
+.i-van { --icon: var(--i-van); }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Enveloppe : en-tête, logo, menu, barre du haut, onglets.                                   */

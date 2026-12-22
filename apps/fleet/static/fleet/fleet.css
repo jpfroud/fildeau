@@ -204,8 +204,6 @@
    plaque et conducteur, état en mots avec la date la plus proche (assez large pour « Échéance
    dépassée »), chevron ; tuiles comme le tableau de bord (s1-13) : le parc en bleu, les
    échéances proches en ambre, les dépassées en rouge, chacune avec son libellé. */
-:root { --i-van: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E"); }
-.i-van { --icon: var(--i-van); }
 .vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content; padding-right: 3rem; }
 .vehicle-avatar { color: #9fe6ff; }
 .vehicle-avatar::before { width: 1.5rem; height: 1.5rem; }

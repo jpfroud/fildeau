@@ -849,8 +849,8 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 Demandé par la session principale : au premier coup d'œil, chaque écran doit ressembler à sa maquette (s1-13 et s1-16
 au bureau, s1-07 à s1-10 au téléphone). Branche `look-lumiere` (copie `fildeau-lumiere`) depuis `affichage-groupe`
 (`ab29343`) ; elle contient `affichage-groupe-2` (`394f6c7` : L1, L2, L3 et L5), `l4a-interventions` (`4c55b92`,
-spécifications 023 et 026) et `l6-employes` (`e6da04b`, sa suite comprise). Ce lot est seul à tenir l'aspect : les
-autres lots y seront fusionnés, puis une dernière passe portera sur l'ensemble.
+spécifications 023 et 026) et `l6-employes` (`38d2fb9`, complet). Ce lot est seul à tenir l'aspect : les autres lots y
+seront fusionnés, puis une dernière passe portera sur l'ensemble.
 
 - **Fait** : police « Fildeau Sans » tirée d'Inter, en deux largeurs, avec sa recette rejouable (D-450, D-451) ;
   tailles du bureau et place des barres du planning (D-452) ; lumière du bureau, du téléphone et de la tablette
@@ -876,10 +876,10 @@ autres lots y seront fusionnés, puis une dernière passe portera sur l'ensemble
 - **Vu, laissé** : au téléphone, numéros du planning du jour de 20 px et ses « · » seuls (L4b) ; de 769 à 800 px de
   large, « À facturer » et « Suivi » dépassent de 14 et 26 px dans leur propre cadre, qui défile (`l4a-ios` y met des
   cartes) ; l'accueil d'un sous-traitant n'a pas été regardé dans cette lumière.
-- **Suite** : `l4b-planning` (`b326fd2`), L7, les horaires de chantier (024), `l4a-ios` et F13 fusionnés dans cette
-  branche, dernière passe, puis suite complète, Safari réel, revue et PR. À redessiner alors : barres d'absence et cases
-  vides de L4b, choix de F13 ; à passer à `{% dot %}` : les écrans de L4b et de L7 (`NEXT_LOTS` de
-  `tests/core/test_texts.py`).
+- **Suite** : `l4b-planning`, L7, `l4a-ios`, les spécifications 024 et 025 et F13, chacun au commit donné par la session
+  principale, fusionnés dans cette branche ; dernière passe, puis suite complète, Safari réel, revue et PR. À redessiner
+  alors : barres d'absence et cases vides de L4b, choix de F13 ; à passer à `{% dot %}` : les écrans de L4b et de L7
+  (`NEXT_LOTS` de `tests/core/test_texts.py`).
 - **Reprendre** : kit `.local/kit-lumiere/` (port 8812 : `look.sh start`, `reload`, `stop` ; `serie.sh` pour une série
   de captures, `DOIGT=1` pour un écran tactile ; `e2e-run.sh` comme la CI).
 
@@ -918,7 +918,7 @@ Demandé par la session principale (plan commun des lots ; relectures des employ
 - **Laissé aux autres lots** : cases et noms coupés du planning par mois et par jour (L4b) ; police, fonds et icônes (L8) ; dernières espaces insécables à 320 px (lot R) ; adresses `staff:photo_set` et `staff:photo_remove` (une page ouverte avant la mise à jour) à retirer au lot suivant. Pastilles rouges et rond du compte : texte blanc à 3,4 à 3,8 pour 1 (4,5 demandés), et la traînée passe derrière un nom très long sous le titre (L8). Tableau de bord à 1280 × 720 : quand une urgence envoyée porte une heure précise, sa rangée passe sur deux lignes et la troisième échéance est coupée de 11 px (`test_dashboard` échoue alors s'il passe après `test_notifications` ; pareil sur `bureau-finitions`, l'ordre de la CI ne le montre pas).
 - **Vérifié** : essais unitaires des applications touchées sur le code final (personnel, heures, comptes, sous-traitants, socle, notifications, interventions, frontières, confirmations, droits), 4 601 réussis, puis le socle seul (647) après la dernière retouche ; documents, annuaire, exports et essais transverses plus tôt dans la journée, sur un état antérieur. Pas passés sur cette branche, laissés à la CI : discussion, véhicules, demandes reçues, entretien, dépôt, tableaux, chantiers et exploitation (2 785 essais sur 7 983). Les 169 parcours au navigateur, en polices de la CI, par groupes et sur des états successifs du code : verts après trois parcours mis à jour (canton gardé, phrase d'introduction, rappel après le mot de passe), sauf le cas de `test_dashboard` dit plus haut. `ruff`, Bandit et `makemigrations --check` verts, Gitleaks sans fuite. Écrans : 122 pages et états à 440 × 956, 820 × 1180 et 1280 × 800, formulaires en erreur compris, sans défilement de côté ; les 552 liens visibles de ces pages s'ouvrent, rôle par rôle ; liste sous s1-16 et fiche sous s1-14 à 1024 × 576 ; les 64 planches regardées une à une. Avant les dernières retouches : axe-core sans violation sur 109 pages (440 et 1280 px), contraste mesuré au pixel (axe ne le voit pas sur ces fonds). Pas vérifié : un iPhone réel ou simulé (WebKit de Playwright seulement), la CI, une revue indépendante.
 - **Suite, même jour** (cahier de recette, vrai Safari d'iPhone, revue de sécurité ; D-540 à D-549, TM-111 ; spécifications 010 US10, 015 FR-041 à FR-044, 012 FR-031, 004 FR-031, 002 FR-011) :
-  - **Départ** : avant de désactiver un compte, puis sur sa page, ce qui est encore à son nom : interventions, étapes de chantier, demandes de congé, semaines d'heures à valider, groupes de discussion, avec le nombre et un lien. La désactivation reste possible.
+  - **Départ** : avant de désactiver un compte, puis sur sa page, ce qui est encore à son nom : interventions, étapes de chantier, chantiers ouverts (responsable, équipe par défaut), véhicules, demandes de congé, semaines d'heures à valider, groupes de discussion, avec le nombre et un lien. La désactivation reste possible.
   - **Téléphone perdu** : fermer les sessions, désactiver, poser un mot de passe provisoire ou réinitialiser la double authentification retire aussi les appareils des notifications ; les messages le disent.
   - **Temps partiel** : un congé ne prend que les demi-journées travaillées de la personne, le même nombre sur tous les écrans.
   - **Heures** : la personne est prévenue quand le bureau change ses heures ou rouvre sa semaine (une ligne par jour) ; une durée se saisit en deux cases, « h » et « min » ; « Mes heures » a les flèches du mois, qui reviennent sur sa carte.

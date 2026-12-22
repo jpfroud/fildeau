@@ -3,12 +3,15 @@ ce qui est encore à son nom, avec le nombre et un lien ; la même liste reste s
 désactivé tant qu'elle n'est pas vide. Données fictives, à une date figée."""
 
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts import open_work
+from apps.fleet import services as fleet
+from apps.fleet.models import Vehicle
 from apps.interventions import closures
 from apps.interventions.models import Status
 from apps.staff.models import Employee, LeaveRequest, LeaveStatus
@@ -19,6 +22,8 @@ from tests import factories
 from tests.worksites import make as sites
 
 pytestmark = pytest.mark.django_db
+
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 
 # Le mardi 22.12.2026, à 14:20 ; le compte existe depuis le mardi 08.12.2026.
 TODAY = date(2026, 12, 22)
@@ -66,27 +71,44 @@ def _validated(person, monday: date, actor) -> WeekValidation:
     )
 
 
+def _vehicle(name: str, plate: str, driver=None) -> Vehicle:
+    return Vehicle.objects.create(name=name, plate=plate, driver=driver)
+
+
 def _everything(person, direction, colleague) -> dict:
-    """Deux interventions, une étape, une demande et trois semaines encore à son nom ; à côté, ce
-    qui est fini, retiré, annulé, ou à quelqu'un d'autre."""
+    """Deux interventions, une étape, un chantier (responsable et équipe par défaut), un véhicule,
+    une demande et trois semaines encore à son nom ; à côté, ce qui est fini, retiré, annulé, ou à
+    quelqu'un d'autre."""
     late = factories.planned(direction, [person], TODAY - timedelta(days=1))
     coming = factories.planned(direction, [person, colleague], TODAY + timedelta(days=2))
     done = factories.planned(direction, [person], TODAY - timedelta(days=3))
     factories.force_status(done, "terminee")
     factories.planned(direction, [colleague], TODAY + timedelta(days=3))
-    site = sites.worksite(direction, name="Villa des Essais")
+    site = sites.worksite(
+        direction, name="Villa des Essais", manager=person, team=[person, colleague]
+    )
     step = sites.step(site, direction, label="Sanitaires", start=TODAY, team=[person])
     finished = sites.step(site, direction, label="Démolition", start=TODAY, team=[person])
     sites.finish(finished, direction)
     gone = sites.step(site, direction, label="Étape retirée", start=TODAY, team=[person])
     worksites.remove_step(gone, actor=direction)
-    cancelled = sites.worksite(direction, name="Chantier annulé")
+    cancelled = sites.worksite(direction, name="Chantier annulé", manager=person, team=[person])
     sites.step(cancelled, direction, label="Jamais faite", start=TODAY, team=[person])
     worksites.cancel(cancelled, actor=direction)
+    van = _vehicle("Fourgon 1", "GE 111111", person)
+    fleet.retire(_vehicle("Fourgon retiré", "GE 222222", person).pk, actor=direction)
+    _vehicle("Fourgon du collègue", "GE 333333", colleague)
     leave = _leave(person, date(2027, 1, 11))
     _leave(person, date(2027, 2, 1), LeaveStatus.REFUSED, decided_by=direction)
     _leave(colleague, date(2027, 1, 11))
-    return {"late": late, "coming": coming, "site": site, "step": step, "leave": leave}
+    return {
+        "late": late,
+        "coming": coming,
+        "site": site,
+        "step": step,
+        "van": van,
+        "leave": leave,
+    }
 
 
 def _groups(person) -> dict:
@@ -105,11 +127,22 @@ def _box(page: str) -> str:
 def test_what_is_still_in_the_name_of_a_person(direction, leaving, technicien_b):
     made = _everything(leaving, direction, technicien_b)
     groups = _groups(leaving)
-    assert list(groups) == ["interventions", "etapes", "conges", "heures"]
-    assert [group.count for group in groups.values()] == [2, 1, 1, 3]
+    assert list(groups) == [
+        "interventions",
+        "etapes",
+        "responsable",
+        "equipe",
+        "vehicules",
+        "conges",
+        "heures",
+    ]
+    assert [group.count for group in groups.values()] == [2, 1, 1, 1, 1, 1, 3]
     assert [group.label for group in groups.values()] == [
         "interventions à venir ou en cours",
         "étape de chantier",
+        "chantier sous sa responsabilité",
+        "chantier avec son nom dans l'équipe par défaut",
+        "véhicule",
         "demande de congé en attente",
         "semaines d'heures pas encore validées",
     ]
@@ -135,6 +168,95 @@ def test_every_open_state_counts_and_no_other(direction, leaving):
         factories.force_status(factories.planned(direction, [leaving], TODAY), state)
     group = _groups(leaving)["interventions"]
     assert group.count == 4  # à planifier, planifiée, en cours, à poursuivre
+
+
+@pytest.mark.parametrize(
+    ("anchor", "whose"),
+    [
+        ("responsable", lambda person: {"manager": person}),
+        ("equipe", lambda person: {"team": [person]}),
+    ],
+    ids=["responsable", "equipe"],
+)
+def test_only_open_worksites_are_to_hand_over(direction, leaving, technicien_b, anchor, whose):
+    """Responsable, ou dans l'équipe par défaut : en préparation et en cours, sans étape compris ;
+    ni terminé, ni facturé, ni annulé, ni celui d'un collègue. La même fiche règle les deux."""
+
+    def site(name, person=leaving, start=None):
+        made = sites.worksite(direction, name=name, **whose(person))
+        return made, sites.step(made, direction, start=start) if start else None
+
+    running, step = site("A en cours", start=TODAY - timedelta(days=4))
+    sites.step(running, direction, label="Finitions", start=TODAY + timedelta(days=9))
+    sites.finish(step, direction)
+    site("B à venir", start=TODAY + timedelta(days=10))
+    site("C sans étape")
+    finished, step = site("D terminé", start=TODAY)
+    sites.finish(step, direction)
+    invoiced, step = site("E facturé", start=TODAY)
+    sites.finish(step, direction)
+    worksites.set_invoice(invoiced, "FA-ESSAI-1", actor=direction)
+    worksites.cancel(site("F annulé")[0], actor=direction)
+    site("G du collègue", technicien_b, start=TODAY)
+    group = _groups(leaving)[anchor]
+    assert group.count == 3
+    assert [item.text.partition(" · ")[2] for item in group.items] == [
+        "A en cours",
+        "B à venir",
+        "C sans étape",
+    ]
+    assert [item.detail for item in group.items] == [
+        "Du 18.12.2026 au 31.12.2026 · En cours",
+        "Le 01.01.2027 · En préparation",
+        "Dates à fixer · En préparation",
+    ]
+    assert group.items[0].text.startswith(f"{running.number} · ")
+    assert group.items[0].url == reverse("worksites:edit", args=[running.number])
+    # Une étape rouverte rouvre le chantier : il attend de nouveau quelqu'un.
+    worksites.reopen_step(finished.steps.get(), actor=direction)
+    assert _groups(leaving)[anchor].count == 4
+
+
+def test_a_worksite_leaves_the_list_once_someone_else_has_it(direction, leaving, technicien_b):
+    made = sites.worksite(direction, manager=leaving, team=[leaving, technicien_b])
+    assert {"responsable", "equipe"} <= set(_groups(leaving))
+    worksites.update_worksite(made, actor=direction, manager=technicien_b)
+    assert "responsable" not in _groups(leaving)
+    assert _groups(leaving)["equipe"].count == 1
+    worksites.update_worksite(made, actor=direction, team=[technicien_b])
+    assert "equipe" not in _groups(leaving)
+
+
+def test_only_the_vehicles_of_the_fleet_are_to_hand_over(direction, leaving, technicien_b):
+    mine = _vehicle("Fourgon 2", "GE 200", leaving)
+    _vehicle("Fourgon 1", "GE 100", leaving)
+    gone = _vehicle("Fourgon 0", "GE 300", leaving)
+    fleet.retire(gone.pk, actor=direction)
+    _vehicle("Fourgon du collègue", "GE 400", technicien_b)
+    _vehicle("Fourgon libre", "GE 500")
+    group = _groups(leaving)["vehicules"]
+    assert (group.count, group.label) == (2, "véhicules")
+    assert [(item.text, item.detail) for item in group.items] == [
+        ("Fourgon 1", "GE 100"),
+        ("Fourgon 2", "GE 200"),
+    ]
+    assert group.items[1].url == reverse("fleet:vehicle_edit", args=[mine.pk])
+    # Repris par quelqu'un, il quitte la liste ; remis au parc, l'ancien y revient.
+    fleet.update(mine.pk, {"driver": technicien_b}, actor=direction)
+    assert _groups(leaving)["vehicules"].count == 1
+    fleet.restore(gone.pk, actor=direction)
+    assert _groups(leaving)["vehicules"].count == 2
+
+
+def test_every_icon_is_drawn_on_the_account_pages(direction, leaving, technicien_b):
+    """Ces pages ne chargent que ``site.css``, comme la recherche : une icône définie ailleurs n'y
+    serait qu'un point."""
+    _everything(leaving, direction, technicien_b)
+    factories.chat_group(direction, leaving, technicien_b)
+    icons = {group.icon for group in open_work.of(leaving)}
+    assert "i-van" in icons
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert [icon for icon in sorted(icons) if f"\n.{icon} {{ --icon: " not in css] == []
 
 
 def test_weeks_run_from_the_account_to_the_current_one(direction, leaving):
@@ -216,14 +338,16 @@ def test_reading_costs_the_same_whatever_the_number(
 ):
     _everything(leaving, direction, technicien_b)
     factories.chat_group(direction, leaving, technicien_b)
-    with django_assert_num_queries(8):
+    with django_assert_num_queries(11):
         open_work.of(leaving)
     site = Worksite.objects.get(name="Villa des Essais")
     for number in range(3):
+        _vehicle(f"Fourgon {number}", f"GE {number + 1}", leaving)
+        sites.worksite(direction, name=f"Villa {number}", manager=leaving, team=[leaving])
         factories.chat_group(direction, leaving, technicien_b)
         factories.planned(direction, [leaving], TODAY + timedelta(days=10 + number))
         sites.step(site, direction, label=f"Étape {number}", start=TODAY, team=[leaving])
-    with django_assert_num_queries(8):
+    with django_assert_num_queries(11):
         open_work.of(leaving)
 
 
@@ -241,6 +365,9 @@ def test_the_confirmation_shows_the_numbers_and_links(
     for anchor, count, label in (
         ("interventions", 2, "interventions à venir ou en cours"),
         ("etapes", 1, "étape de chantier"),
+        ("responsable", 1, "chantier sous sa responsabilité"),
+        ("equipe", 1, "chantier avec son nom dans l&#x27;équipe par défaut"),
+        ("vehicules", 1, "véhicule"),
         ("conges", 1, "demande de congé en attente"),
         ("heures", 3, "semaines d&#x27;heures pas encore validées"),
     ):
@@ -276,7 +403,8 @@ def test_deactivating_stays_possible_and_the_list_stays_until_empty(
     # Chaque point réglé quitte la liste ; vide, elle disparaît de la page du compte.
     for name in ("late", "coming"):
         factories.force_status(made[name], "terminee")
-    sites.finish(made["step"], direction)
+    sites.finish(made["step"], direction)  # le chantier est terminé : lui non plus n'attend plus
+    fleet.update(made["van"].pk, {"driver": technicien_b}, actor=direction)
     LeaveRequest.objects.filter(pk=made["leave"].pk).update(
         status=LeaveStatus.REFUSED, decided_by=direction, decided_at=timezone.now()
     )
@@ -290,11 +418,13 @@ def test_the_listing_leads_to_each_thing(direction, leaving, technicien_b, login
     made = _everything(leaving, direction, technicien_b)
     page = login_client(direction).get(f"/comptes/{leaving.pk}/a-son-nom/").content.decode()
     assert leaving.display_name in page
-    for anchor in ("interventions", "etapes", "conges", "heures"):
+    for anchor in _groups(leaving):
         assert f'id="{anchor}"' in page
     for url in (
         reverse("interventions:detail", args=[made["late"].number]),
         reverse("worksites:step_edit", args=[made["site"].number, made["step"].pk]),
+        reverse("worksites:edit", args=[made["site"].number]),
+        reverse("fleet:vehicle_edit", args=[made["van"].pk]),
         reverse("staff:employee_leave", args=[leaving.pk]),
         f"{reverse('timesheets:person', args=[leaving.pk])}?semaine=2026-12-14",
     ):

@@ -73,10 +73,10 @@ def section_tab(page: Page, section: str, tab: str, heading: str | None = None) 
     expect(title).to_be_visible()
     name = re.compile(rf"^{re.escape(tab)}( \(\d+\))?$")
     section_tabs(page).get_by_role("link", name=name).click()
-    # Le nom accessible, pas le texte : la pastille rouge du nombre suit le libellé (D-220). Au
-    # téléphone, la page qui s'ouvre a replié ses onglets.
-    opened = page.locator("nav.section-tabs").get_by_role("link", name=name, include_hidden=True)
-    expect(opened).to_have_attribute("aria-current", "page")
+    # Au téléphone, la page qui s'ouvre a replié ses onglets : leur texte se lit quand même. La
+    # pastille rouge du nombre y suit le libellé (D-220).
+    opened = page.locator("nav.section-tabs a[aria-current='page']")
+    expect(opened).to_have_text(re.compile(rf"^\s*{re.escape(tab)}"))
     expect(title).to_be_visible()
 
 

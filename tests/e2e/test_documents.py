@@ -63,9 +63,8 @@ TARGETS = (
     ".field.check label, select, textarea, "
     "input:not([type=hidden]):not([type=radio]):not([type=checkbox])"
 )
-PRICES_STAY = (
-    "Un document qui contient des prix reste au bureau : décochez « Montré à l'équipe » "
-    "ou « Contient des prix »."
+TITLE_FOR_ONE = (
+    "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
 
 
@@ -226,22 +225,30 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     expect(video).to_contain_text(f"Intervention {number}")
     expect(video).to_contain_text("Montré à l'équipe")
 
-    # « Contient des prix » avec « Montré à l'équipe » : refusé, la saisie reste.
+    # « Contient des prix » impose « Bureau seulement » tout de suite (C-G11) ; un refus (un
+    # titre pour deux fichiers) garde la saisie.
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"devis-{token}.pdf")])
-    page.get_by_label("Montré à l'équipe", exact=True).check()
+    page.get_by_label(_label("Fichiers")).set_input_files(
+        files=[_pdf(f"devis-{token}.pdf"), _pdf(f"annexe-{token}.pdf")]
+    )
+    page.get_by_label(_label("Titre (facultatif)")).fill("Un seul titre")
+    team = page.get_by_label("Montré à l'équipe", exact=True)
+    team.check()
     page.get_by_label(_label("Contient des prix")).check()
+    expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
+    expect(team).to_be_disabled()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text(
         "Rien n'est rangé : corrigez les éléments signalés."
     )
-    expect(page.get_by_text(PRICES_STAY, exact=True)).to_be_visible()
+    expect(page.get_by_text(TITLE_FOR_ONE, exact=True)).to_be_visible()
     expect(page.get_by_label("Intervention (n°)", exact=True)).to_be_checked()
     expect(page.get_by_label(_label("Numéro de l'intervention"))).to_have_value(number)
-    expect(page.get_by_label("Montré à l'équipe", exact=True)).to_be_checked()
     expect(page.get_by_label(_label("Contient des prix"))).to_be_checked()
+    expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
+    expect(team).to_be_disabled()
     _screen_ok(page, screen)
     page.goto(f"{BASE_URL}/documents/?q={token}")
     expect(page.locator("#doc-count")).to_have_text("3 documents")

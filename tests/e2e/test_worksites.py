@@ -385,7 +385,7 @@ def _photo(page: Page, sheet: str, step: str) -> None:
 
 def _document(page: Page, sheet: str, word: str) -> None:
     page.goto(f"{BASE_URL}{sheet}documents/ajouter/?nature=plan")
-    page.get_by_label(_label("Fichier (PDF ou image)")).set_input_files(
+    page.get_by_label(_label("Fichiers")).set_input_files(
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
     page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {word}")

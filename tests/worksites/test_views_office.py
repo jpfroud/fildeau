@@ -260,11 +260,11 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
         (reverse("worksites:step_remove", args=[number, step.pk]), {}),
         (
             reverse("worksites:document_add", args=[number]),
-            {"file": test_files.pdf("intrus.pdf"), "kind": "plan", "team_visible": "on"},
+            {"uploads": test_files.pdf("intrus.pdf"), "is_plan": "on", "visibility": "equipe"},
         ),
         (
             reverse("worksites:document_edit", args=[number, document.pk]),
-            {"kind": "document", "label": "Intrus", "has_prices": "on"},
+            {"label": "Intrus", "has_prices": "on"},
         ),
         (reverse("worksites:document_remove", args=[number, document.pk]), {}),
         (reverse("worksites:extra_classify", args=[number, work.pk]), {"state": "billable"}),

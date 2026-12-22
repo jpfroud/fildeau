@@ -38,7 +38,7 @@ def _file_url(site, document):
 def test_office_adds_a_plan_shown_to_the_team(office, field, site):
     response = office.post(
         reverse("worksites:document_add", args=[site.number]),
-        {"file": test_files.pdf("plan-sous-sol.pdf"), "kind": "plan", "team_visible": "on"},
+        {"uploads": test_files.pdf("plan-sous-sol.pdf"), "is_plan": "on", "visibility": "equipe"},
     )
     assert response.status_code == 302
     document = Document.objects.get()
@@ -57,14 +57,13 @@ def test_priced_and_visible_together_is_refused(office, site):
     response = office.post(
         reverse("worksites:document_add", args=[site.number]),
         {
-            "file": test_files.pdf("devis.pdf"),
-            "kind": "document",
+            "uploads": test_files.pdf("devis.pdf"),
             "has_prices": "on",
-            "team_visible": "on",
+            "visibility": "equipe",
         },
     )
     assert response.status_code == 200
-    assert "jamais montré à l&#x27;équipe" in response.content.decode()
+    assert "Un document qui contient des prix reste au bureau" in response.content.decode()
     assert not Document.objects.exists()
 
 
@@ -90,11 +89,12 @@ def test_team_never_reaches_a_priced_or_office_document(field, office, site, bur
 def test_a_priced_document_cannot_be_shared_afterwards(office, site, bureau):
     priced = _add(site, bureau, "devis.pdf", prices=True)
     url = reverse("worksites:document_edit", args=[site.number, priced.pk])
-    response = office.post(url, {"kind": "document", "has_prices": "on", "team_visible": "on"})
+    response = office.post(url, {"has_prices": "on", "visibility": "equipe"})
     assert response.status_code == 200
     priced.refresh_from_db()
     assert priced.team_visible is False
-    response = office.post(url, {"kind": "plan", "label": "Devis signé", "has_prices": "on"})
+    data = {"is_plan": "on", "label": "Devis signé", "has_prices": "on", "visibility": "bureau"}
+    response = office.post(url, data)
     assert response.status_code == 302
     entries = AuditEntry.objects.filter(action="worksite.document_update").order_by("field")
     assert [entry.field for entry in entries] == ["kind", "label"]
@@ -153,7 +153,57 @@ def test_a_document_belongs_to_its_worksite(office, site, bureau):
 def test_a_fake_pdf_is_refused(office, site):
     response = office.post(
         reverse("worksites:document_add", args=[site.number]),
-        {"file": test_files.pdf("faux.pdf", content=b"<html>pas un pdf</html>"), "kind": "plan"},
+        {
+            "uploads": test_files.pdf("faux.pdf", content=b"<html>pas un pdf</html>"),
+            "is_plan": "on",
+        },
     )
     assert response.status_code == 200
     assert not Document.objects.exists()
+
+
+def _order(page: str, names: list[str]) -> list[int]:
+    return [page.index(f'name="{name}"') for name in names]
+
+
+def test_both_add_forms_ask_the_same_things_in_the_same_order(office, site):
+    """C-G11, point 2 de f4 dans « décidé contre fait » : fichiers, plan ou document, titre,
+    contient des prix, qui le voit, avec les mêmes mots ; le chantier garde son rangement et la
+    rubrique son « Rattaché à » (D-538). La case des prix impose « Bureau seulement » (field.js)."""
+    on_site = office.get(reverse("worksites:document_add", args=[site.number])).content.decode()
+    in_rubric = office.get(reverse("documents:add")).content.decode()
+    positions = _order(on_site, ["uploads", "is_plan", "label", "has_prices", "visibility"])
+    assert positions == sorted(positions)
+    positions = _order(in_rubric, ["fichiers", "rattachement", "plan", "libelle", "prix"])
+    assert positions == sorted(positions) and positions[-1] < in_rubric.index('name="visibilite"')
+    for page, group in ((on_site, "visibility"), (in_rubric, "visibilite")):
+        for words in ("Fichiers", "C&#x27;est un plan", "Titre", "Contient des prix"):
+            assert words in page, words
+        assert "Bureau seulement" in page and "Montré à l&#x27;équipe" in page
+        assert "Un document qui contient des prix reste au bureau." in page
+        assert f'data-office-only="{group}"' in page
+    assert "Classer dans" not in on_site and "PDF ou image JPEG, PNG ou WebP" in on_site
+
+
+def test_several_files_are_added_at_once_or_not_at_all(office, site):
+    url = reverse("worksites:document_add", args=[site.number])
+    two = [test_files.pdf("plan-a.pdf"), test_files.pdf("plan-b.pdf")]
+    response = office.post(
+        url, {"uploads": two, "is_plan": "on", "visibility": "bureau"}, follow=True
+    )
+    assert "2 plans ajoutés." in response.content.decode()
+    assert sorted(Document.objects.values_list("original_name", "kind")) == [
+        ("plan-a.pdf", "plan"),
+        ("plan-b.pdf", "plan"),
+    ]
+    fake = test_files.pdf("faux.pdf", content=b"<html>pas un pdf</html>")
+    response = office.post(
+        url, {"uploads": [test_files.pdf("bon.pdf"), fake], "visibility": "bureau"}
+    )
+    assert response.status_code == 200 and Document.objects.count() == 2
+    titled = [test_files.pdf("c.pdf"), test_files.pdf("d.pdf")]
+    response = office.post(
+        url, {"uploads": titled, "label": "Un seul titre", "visibility": "bureau"}
+    )
+    assert response.status_code == 200 and Document.objects.count() == 2
+    assert "Un titre se donne à un seul fichier" in response.content.decode()

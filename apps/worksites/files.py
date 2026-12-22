@@ -200,45 +200,68 @@ def _check_team(actor, worksite: Worksite, step: Step) -> None:
 def add_document(
     worksite: Worksite, uploaded, *, actor, kind, label, has_prices, team_visible, step=None
 ):
-    """Plan ou document (FR-040) : jamais « avec prix » et « visible par l'équipe » ensemble
-    (formulaire, ici et contrainte de la base). Avec ``step`` : l'envoi d'un membre de son
-    équipe (``add_team_document``), contrôlé sous le verrou du chantier."""
+    """Un seul plan ou document ; avec ``step`` : l'envoi d'un membre de son équipe
+    (``add_team_document``), contrôlé sous le verrou du chantier."""
+    return add_documents(
+        worksite,
+        [uploaded],
+        actor=actor,
+        kind=kind,
+        label=label,
+        has_prices=has_prices,
+        team_visible=team_visible,
+        step=step,
+    )[0]
+
+
+def add_documents(
+    worksite: Worksite, uploads, *, actor, kind, label, has_prices, team_visible, step=None
+) -> list[Document]:
+    """Plans ou documents (FR-040), tout ou rien comme dans « Documents » (C-G11) : chaque
+    fichier contrôlé avant la moindre écriture, puis tous rangés ensemble ; jamais « avec prix »
+    et « visible par l'équipe » ensemble (formulaire, ici et contrainte de la base)."""
     if has_prices and team_visible:
         raise ValidationError("Un document qui contient des prix n'est jamais montré à l'équipe.")
-    checked = attachment_chain.check(uploaded)
-    name = save_upload(generated_name(DOCUMENTS, checked), uploaded)
+    checked = [attachment_chain.check(uploaded) for uploaded in uploads]
+    saved: list[str] = []
     try:
+        for item, uploaded in zip(checked, uploads, strict=True):
+            saved.append(save_upload(generated_name(DOCUMENTS, item), uploaded))
         with transaction.atomic():
             current = locked_open(worksite)
             if step is not None:
                 _check_team(actor, current, step)
-            document = Document(
-                worksite=current,
-                step=step,
-                kind=kind,
-                label=label,
-                file=name,
-                original_name=checked.original_name,
-                content_type=checked.content_type,
-                size=checked.size,
-                has_prices=has_prices,
-                team_visible=team_visible,
-                uploaded_by=actor,
-            )
-            document.full_clean()
-            document.save()
-            record(
-                "worksite.document_add",
-                actor=actor,
-                object_type="worksite",
-                object_id=current.pk,
-                field=kind,
-                new_value=document.title,
-            )
+            added = []
+            for item, name in zip(checked, saved, strict=True):
+                document = Document(
+                    worksite=current,
+                    step=step,
+                    kind=kind,
+                    label=label,
+                    file=name,
+                    original_name=item.original_name,
+                    content_type=item.content_type,
+                    size=item.size,
+                    has_prices=has_prices,
+                    team_visible=team_visible,
+                    uploaded_by=actor,
+                )
+                document.full_clean()
+                document.save()
+                added.append(document)
+                record(
+                    "worksite.document_add",
+                    actor=actor,
+                    object_type="worksite",
+                    object_id=current.pk,
+                    field=kind,
+                    new_value=document.title,
+                )
     except Exception:
-        default_storage.delete(name)
+        for name in saved:
+            default_storage.delete(name)
         raise
-    return document
+    return added
 
 
 def add_team_document(worksite: Worksite, uploaded, *, actor, step: Step, label: str):

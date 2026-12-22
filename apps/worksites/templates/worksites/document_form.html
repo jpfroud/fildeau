@@ -5,15 +5,15 @@
     <a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
     <h1 class="i-helmet">{% if document %}Modifier « {{ document.title }} »{% else %}Ajouter un plan ou un document{% endif %}</h1>
   </div>
-  {# Plans et documents (FR-040) : un document qui contient des prix n'est jamais visible par l'équipe. #}
+  {# Plans et documents (FR-040) : les champs, les mots et l'ordre de « Ajouter un document » de la rubrique (C-G11) ; « Contient des prix » coché impose « Bureau seulement » (field.js), le serveur refait le contrôle. #}
   <form method="post" class="request-form ws-form"{% if not document %} enctype="multipart/form-data"{% endif %} novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>Le document n'est pas enregistré : corrigez les éléments signalés.</p></div>{% endif %}
-    {% if form.file %}<div class="field{% if form.file.errors %} has-error{% endif %}">{{ form.file.as_field_group }}</div>{% endif %}
-    <div class="field{% if form.kind.errors %} has-error{% endif %}">{{ form.kind.as_field_group }}</div>
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>{% if document %}Le document n'est pas modifié{% else %}Rien n'est rangé{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
+    {% if form.uploads %}<div class="field{% if form.uploads.errors %} has-error{% endif %}">{{ form.uploads.as_field_group }}</div>{% endif %}
+    <div class="field check{% if form.is_plan.errors %} has-error{% endif %}">{{ form.is_plan.as_field_group }}</div>
     <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
     <div class="field check{% if form.has_prices.errors %} has-error{% endif %}">{{ form.has_prices.as_field_group }}</div>
-    <div class="field check{% if form.team_visible.errors %} has-error{% endif %}">{{ form.team_visible.as_field_group }}</div>
+    <div class="field{% if form.visibility.errors %} has-error{% endif %}">{{ form.visibility.as_field_group }}</div>
     <div class="actions">
       <button type="submit" class="cta {% if document %}i-check{% else %}i-plus{% endif %}">{% if document %}Enregistrer{% else %}Ajouter{% endif %}</button>
       <a class="button secondary" href="{% url 'worksites:detail' number %}">Annuler</a>

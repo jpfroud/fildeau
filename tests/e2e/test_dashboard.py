@@ -133,18 +133,19 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     for width, height in sizes["targets"]:
         assert width >= 24 and height >= 24, sizes
 
-    # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher sur une
-    # rangée de 44 px, comme les autres commandes tactiles (FR-025), que tout le libellé coche.
+    # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher (« C'est
+    # un plan », « Contient des prix ») sur une rangée de 44 px, comme les autres commandes
+    # tactiles (FR-025), que tout le libellé coche.
     page.set_viewport_size(PHONE)
     page.goto(f"{BASE_URL}/chantiers/{number}/documents/ajouter/")
     labels = page.locator(".field.check label")
     expect(labels).to_have_count(2)
     for height in labels.evaluate_all("(all) => all.map((l) => l.getBoundingClientRect().height)"):
         assert height >= 44, height
-    team = page.get_by_label("Montré à l'équipe")
-    before = team.is_checked()
-    labels.filter(has_text="Montré à l'équipe").click()
-    assert team.is_checked() != before
+    plan = page.get_by_label("C'est un plan")
+    before = plan.is_checked()
+    labels.filter(has_text="C'est un plan").click()
+    assert plan.is_checked() != before
     _accessible(page)
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page), _sideways(page)

@@ -56,14 +56,23 @@ class DocumentForm(forms.Form):
         help_text="Par exemple 2026-0012.",
         widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
     )
+    # Ordre et mots communs avec le formulaire d'un chantier (C-G11) : fichiers, plan ou
+    # document, titre, contient des prix, qui le voit ; « Rattaché à » reste ici (D-538).
+    plan = forms.BooleanField(
+        label="C'est un plan", required=False, help_text="Pour un PDF ou une image."
+    )
     libelle = forms.CharField(
         label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
         help_text="Sinon, le nom du fichier sert de titre.",
     )
-    plan = forms.BooleanField(
-        label="C'est un plan", required=False, help_text="Pour un PDF ou une image."
+    prix = forms.BooleanField(
+        label="Contient des prix",
+        required=False,
+        help_text="Un document qui contient des prix reste au bureau.",
+        # Coché, « Bureau seulement » est choisi tout de suite (core/field.js).
+        widget=forms.CheckboxInput(attrs={"data-office-only": "visibilite"}),
     )
     visibilite = forms.ChoiceField(
         label="Visibilité",
@@ -71,11 +80,6 @@ class DocumentForm(forms.Form):
         initial=OFFICE_ONLY,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         help_text=WHO_SEES,
-    )
-    prix = forms.BooleanField(
-        label="Contient des prix",
-        required=False,
-        help_text="Un document qui contient des prix reste au bureau.",
     )
 
     def __init__(self, *args, places=None, rubric=None, **kwargs):
@@ -132,7 +136,7 @@ class AddForm(DocumentForm):
         widget=MultipleFileInput(attrs={"accept": ACCEPT, "class": "upload-files"}),
     )
 
-    field_order = ["fichiers", "rattachement", "numero", "libelle", "plan", "visibilite", "prix"]
+    field_order = ["fichiers", "rattachement", "numero", "plan", "libelle", "prix", "visibilite"]
 
     def clean_fichiers(self):
         files = self.cleaned_data.get("fichiers") or []

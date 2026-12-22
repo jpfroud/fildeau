@@ -96,4 +96,4 @@ def test_the_worksite_document_form_says_shown_to_the_team(office, bureau):
     site = make.worksite(bureau)
     page = office.get(reverse("worksites:document_add", args=[site.number])).content.decode()
     assert "Montré à l&#x27;équipe" in page and "Visible par l" not in page
-    assert "L'équipe du chantier le voit au téléphone." in page
+    assert "Montré à l'équipe : l'équipe du chantier le voit au téléphone." in page

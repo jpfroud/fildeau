@@ -66,9 +66,13 @@ ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
 PHONE = re.compile(r"[0-9 +().\-]*")
 PHONE_ONLY = "Chiffres, espaces et « + ( ) - . » seulement."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
+# Les mots de « Documents » (C-G11), sous « Contient des prix » comme là-bas.
 PRICES_HIDDEN = (
-    "Un document qui contient des prix n'est jamais montré à l'équipe : décochez l'une des "
-    "deux cases."
+    "Un document qui contient des prix reste au bureau : choisissez «\u00a0Bureau "
+    "seulement\u00a0» ou décochez «\u00a0Contient des prix\u00a0»."
+)
+LABEL_FOR_ONE = (
+    "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
 
 
@@ -854,52 +858,95 @@ class DepositForm(forms.Form):
         return day
 
 
+# Qui voit un plan ou un document : les deux ronds de « Documents » (C-G11), mêmes valeurs, pour
+# que field.js décoche « Montré à l'équipe » dès que « Contient des prix » est coché.
+OFFICE_ONLY = "bureau"
+TEAM = "equipe"
+VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
+DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+FILES_HINT = f"De 1 à {MAX_FILES} fichiers : PDF ou image JPEG, PNG ou WebP de 20 Mo au plus."
+
+
 class DocumentForm(forms.Form):
-    """Plan ou document ajouté par le bureau (FR-040) : jamais « avec prix » et visible."""
+    """Plan ou document du bureau (FR-040) : mêmes champs, mêmes mots et même ordre que
+    « Ajouter un document » de la rubrique (C-G11) ; jamais « avec prix » et montré."""
 
     optional_fields = ("label",)
 
-    kind = forms.ChoiceField(
-        label="Classer dans",
-        choices=DocumentKind.choices,
-        initial=DocumentKind.DOCUMENT,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
-    )
+    is_plan = forms.BooleanField(label="C'est un plan", required=False)
     label = forms.CharField(
         label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
         help_text="Sinon, le nom du fichier sert de titre.",
     )
-    has_prices = forms.BooleanField(label="Contient des prix", required=False)
-    # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
-    team_visible = forms.BooleanField(
-        label="Montré à l'équipe",
+    has_prices = forms.BooleanField(
+        label="Contient des prix",
         required=False,
-        help_text="L'équipe du chantier le voit au téléphone.",
+        help_text="Un document qui contient des prix reste au bureau.",
+        widget=forms.CheckboxInput(attrs={"data-office-only": "visibility"}),
     )
+    # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
+    visibility = forms.ChoiceField(
+        label="Visibilité",
+        choices=VISIBILITY,
+        initial=OFFICE_ONLY,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Montré à l'équipe : l'équipe du chantier le voit au téléphone.",
+    )
+
+    @staticmethod
+    def initial_for(document) -> dict:
+        return {
+            "is_plan": document.kind == DocumentKind.PLAN,
+            "label": document.label,
+            "has_prices": document.has_prices,
+            "visibility": TEAM if document.team_visible else OFFICE_ONLY,
+        }
 
     def clean_label(self) -> str:
         return " ".join(self.cleaned_data.get("label", "").split())
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get("has_prices") and cleaned.get("team_visible"):
-            self.add_error("team_visible", PRICES_HIDDEN)
+        if cleaned.get("has_prices") and cleaned.get("visibility") == TEAM:
+            self.add_error("has_prices", PRICES_HIDDEN)
         return cleaned
 
-
-DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+    def values(self) -> dict:
+        """Les champs du document, dans les mots du modèle (service ``files``)."""
+        data = self.cleaned_data
+        return {
+            "kind": DocumentKind.PLAN if data["is_plan"] else DocumentKind.DOCUMENT,
+            "label": data["label"],
+            "has_prices": data["has_prices"],
+            "team_visible": data["visibility"] == TEAM,
+        }
 
 
 class DocumentAddForm(DocumentForm):
-    file = forms.FileField(
-        label="Fichier (PDF ou image)",
-        error_messages={"required": "Choisissez le fichier."},
-        widget=forms.ClearableFileInput(attrs={"accept": DOCUMENT_TYPES}),
+    uploads = MultipleFileField(
+        label="Fichiers",
+        help_text=FILES_HINT,
+        error_messages={"required": "Choisissez au moins un fichier."},
+        widget=MultipleFileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
 
-    field_order = ["file", "kind", "label", "has_prices", "team_visible"]
+    field_order = ["uploads", "is_plan", "label", "has_prices", "visibility"]
+
+    def clean_uploads(self):
+        uploads = self.cleaned_data.get("uploads") or []
+        if not uploads:
+            raise ValidationError("Choisissez au moins un fichier.")
+        if len(uploads) > MAX_FILES:
+            raise ValidationError(f"Envoyez {MAX_FILES} fichiers au plus à la fois.")
+        return uploads
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("label") and len(cleaned.get("uploads") or []) > 1:
+            self.add_error("label", LABEL_FOR_ONE)
+        return cleaned
 
 
 def team_steps(worksite, user):

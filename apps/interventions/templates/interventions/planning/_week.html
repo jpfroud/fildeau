@@ -28,6 +28,19 @@
         </tr>
       </thead>
       <tbody>
+        {% with offer_bars=week.offer_bars %}{% if offer_bars and not dashboard %}
+          {# Offres à rendre (recette R26-4) : elles n'ont personne, donc une rangée à elles en tête ; une case par offre, au jour où elle est à rendre, qui mène à sa fiche ; « Rendue » quand elle l'est. #}
+          <tr class="offers-row">
+            <th scope="row"><span class="worker"><span class="offers-head i-file">Offres à rendre</span></span></th>
+            <td class="lane days-{{ week.shown|length }}{% if week.today_column %} today-{{ week.today_column }}{% endif %}" colspan="{{ week.shown|length }}">
+              <ul class="bars">
+                {% for start, column, offer in offer_bars %}
+                  <li class="bar meeting-bar offer-bar at-{{ start }} span-2 dat-{{ column }} dsp-1 bar--tight"><a class="bar-link i-file" href="{% url 'planning:meeting' offer.pk %}" title="Offre à rendre – {{ offer.title }}{% if offer.is_handed %} · Rendue{% endif %}"><span class="bar-place"><span class="bar-kind">{% if offer.is_handed %}Rendue{% else %}À rendre{% endif %}<span class="bar-dash"> – </span></span><span class="bar-site">{{ offer.title }}</span></span></a></li>
+                {% endfor %}
+              </ul>
+            </td>
+          </tr>
+        {% endif %}{% endwith %}
         {% for row in week.rows %}
           <tr>
             <th scope="row"><span class="worker">{% if row.marker %}<span class="chip chip--{{ row.marker.color }}" aria-hidden="true">{{ row.marker.initials|framed }}</span>{% endif %}{% if dashboard and row.marker %}{% if row.is_present %}<span class="presence-dot" title="{{ row.presence.label }} aujourd'hui" aria-hidden="true"></span>{% endif %}<span class="worker-name" aria-hidden="true">{{ row.marker.short_name }}</span><span class="visually-hidden">{{ row.worker.display_name }}{% if row.is_present %}, {{ row.presence.label|lower }} aujourd'hui{% endif %}</span>{% else %}<span class="worker-name">{{ row.worker.display_name }}</span>{% endif %}</span>{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}{% if row.away %} <span class="worker-away">{{ row.away }}</span>{% endif %}</th>

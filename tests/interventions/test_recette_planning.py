@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import SiteSettings, WorkingDay
-from apps.interventions import agenda, away, planning, schedules
+from apps.interventions import agenda, away, meetings, planning, planning_person, schedules
 from apps.interventions.appointments import Appointment
 from apps.interventions.models import Absence
 from apps.interventions.schedules import HalfDays
@@ -376,3 +376,38 @@ def test_the_day_list_shows_the_steps_of_the_day_in_green(
     assert page.count('<span class="bar visit-bar ws-bar">') == 2
     assert "Villa des Essais – Gros œuvre" in page and "Étape 1 sur 2" in page
     assert "Aucun rendez-vous ce jour." not in page
+
+
+# Offres à rendre dans la semaine (recette R26-4) ---------------------------------------------
+
+
+def test_the_week_shows_the_offers_to_hand_in(hours, login_client, bureau, technicien):
+    """Tout ce qu'on note se voit au planning : l'offre à rendre a une rangée à elle en tête de la
+    grille, au jour où elle est à rendre, et vient en tête de son jour au téléphone, qui ne dit
+    plus « Rien de planifié » ; le planning d'une personne ne la montre pas (elle n'a personne)."""
+    offer = meetings.create_meeting(
+        actor=bureau,
+        people=[],
+        title="Rénovation Exemple",
+        kind="offre",
+        start_date=WEDNESDAY,
+        end_date=None,
+        slot="",
+        start_time=None,
+        end_time=None,
+        place="",
+        note="",
+    ).meeting
+    week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
+    assert [(start, column, found) for start, column, found in week.offer_bars] == [(5, 3, offer)]
+    by_day = {shown.day: shown for shown in week.by_day}
+    assert by_day[WEDNESDAY].offers == (offer,)
+    assert by_day[WEDNESDAY].summary.startswith("1 offre à rendre")
+    page = login_client(bureau).get(reverse("planning:week"), {"semaine": MONDAY.isoformat()})
+    page = unescape(page.content.decode())
+    assert '<tr class="offers-row">' in page
+    assert 'class="bar meeting-bar offer-bar at-5 span-2 dat-3 dsp-1 bar--tight"' in page
+    assert "Offre à rendre – Rénovation Exemple" in page
+    query = {"semaine": MONDAY.isoformat(), planning_person.PARAM: technicien.pk}
+    mine = login_client(bureau).get(reverse("planning:week"), query)
+    assert "Rénovation Exemple" not in mine.content.decode()

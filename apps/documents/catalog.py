@@ -44,7 +44,7 @@ from apps.worksites.models import Worksite
 
 from . import targets
 from .access import documents_visible_to
-from .files import IMAGES, VIDEOS
+from .files import IMAGES, SPREADSHEETS, VIDEOS
 from .models import Nature
 
 DOC, ATT, WSDOC, WSPHOTO = "doc", "att", "wsdoc", "wsphoto"
@@ -254,7 +254,8 @@ def _documents(user, filters: Filters):
     elif nature == Nature.PHOTO:
         found = found.filter(content_type__in=sorted(IMAGES), is_plan=False)
     elif nature == Nature.DOCUMENT:
-        found = found.filter(content_type=PDF, is_plan=False)
+        # PDF et tableurs (ceux-ci au bureau seulement, D-489).
+        found = found.filter(content_type__in=sorted({PDF, *SPREADSHEETS}), is_plan=False)
     elif nature == Nature.BON:
         return None
     return _text(_since(found, filters), filters, user=user, source=DOC, with_label=True)
@@ -457,11 +458,14 @@ class Row:
     @property
     def file_kind(self) -> str:
         """Sorte du fichier, pour l'icône du bloc « Documents récents » (s1-13 : PDF rouge, image
-        bleue) : ``pdf``, ``video`` ou ``image`` (un plan en PDF a l'icône d'un PDF)."""
+        bleue) : ``pdf``, ``video``, ``sheet`` (un tableur, D-489) ou ``image`` (un plan en PDF a
+        l'icône d'un PDF)."""
         if self.content_type == "application/pdf":
             return "pdf"
         if self.content_type.startswith("video/"):
             return "video"
+        if self.content_type in SPREADSHEETS:
+            return "sheet"
         return "image"
 
     @property

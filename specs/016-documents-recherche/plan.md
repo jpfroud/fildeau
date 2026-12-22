@@ -847,6 +847,16 @@ Demandes relevées par la relecture de couverture (rangs 11 et 18) ; décisions 
 - Droits inchangés : chaque branche garde son filtre (R3) ; le texte ne fait que restreindre. Le terrain ne lit jamais `REGIE`. La recherche globale (bureau) passe par le même catalogue.
 - Essais : `tests/documents/test_search_links.py` (adresse, lieu, intervention, chantier, régie au bureau ; terrain : exactement ce qu'il ouvre, rien par la régie ; autre technicien ; sous-traitant 403 et catalogue vide ; recherche globale).
 
+### Tableurs au bureau (US8, FR-030 à FR-033, D-489, TM-103)
+
+- `files.py` : `XLSX` et `CSV` dans `CONTENT_TYPES` (20 Mo, « tableur »), `SPREADSHEETS` ; le sélecteur de fichiers les propose (jamais .xls, .xlsm, .xlsb).
+- `spreadsheet.py` (nouveau, comme `video.py`) : choisi par l'extension dans `services._check` ; .xlsm, .xltm, .xlam, .xlsb et .xls refusés avec leur message ; .xlsx : en-tête ZIP, répertoire borné (`MAX_MEMBERS`, `MAX_UNZIPPED`), aucun élément actif (`vbaProject`, `xl/macrosheets/`, `xl/activeX/`, `xl/embeddings/`, `xl/workbook.bin`), `[Content_Types].xml` lu en 1 Mo au plus par `defusedxml.ElementTree` (`forbid_dtd=True` ; defusedxml est déjà dans `pyproject.toml` et `uv.lock`), aucun type « macro », « vbaProject », « activeX », « oleObject », et le type principal du classeur ordinaire ; erreurs de l'archive (`BadZipFile`, `zlib.error`, élément chiffré…) : « ne s'ouvre pas ». CSV : décodé par morceaux (UTF-8 avec ou sans marque, sinon Windows-1252), caractères de contrôle refusés. Rien n'est extrait ni écrit ailleurs que le fichier envoyé.
+- Modèle : `content_type` passe à 100 caractères (le type d'un .xlsx en a 65 ; élargissement admis par `migration_safety`) ; contraintes `documents_document_spreadsheet_office_only` et `documents_document_plan_not_spreadsheet` ; contraintes du type et de la taille refaites depuis la table (migration `0002_spreadsheets`). Retour arrière : l'ancienne version lit un tableur comme un document ; la contrainte de la base l'empêche de le montrer à l'équipe (une telle modification lui répondrait une erreur).
+- Service : `check_spreadsheet` à l'ajout et à la modification (`SPREADSHEET_OFFICE_ONLY`, `SPREADSHEET_NOT_PLAN`) ; formulaire de modification : ni « C'est un plan » ni « Montré à l'équipe » pour un tableur.
+- Lecture : `documents_visible_to` écarte les tableurs du terrain (en plus de la contrainte) ; filtre « Documents » : PDF et tableurs ; `Row.file_kind` « sheet » ; `documents:file` toujours en `attachment` pour un tableur ; fiche sans aperçu.
+- `.xls` : refusé faute de contrôle sûr des macros sans nouvelle dépendance (question à JP dans D-489 : garder ce refus, ou accepter une dépendance comme `olefile` pour l'analyser).
+- Essais : `tests/documents/test_spreadsheets.py` (classeur et CSV acceptés, quinze refus, archive bornée, bureau seulement, contraintes, terrain, téléchargement, modification, formulaire, sélecteur, icône) ; `tests/documents/test_files.py` (table).
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

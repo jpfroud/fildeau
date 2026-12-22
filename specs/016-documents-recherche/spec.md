@@ -29,6 +29,7 @@ Consigne de la session principale du 19.12.2026 : l'agent applique l'option reco
 Demandes du client relevées par la relecture de couverture (rangs 11 et 18, 22.12.2026) ; chaque réponse est l'option recommandée par l'agent, consignée dans `docs/project/decisions.md` comme « Proposé (agent, lot L5, 22.12.2026), à valider au premier usage ».
 
 - Q: Que lit la recherche d'un document, en plus de son nom et de son libellé, et que trouve le terrain ? → A: ce qui entoure le fichier : l'adresse de l'immeuble lié (directement, par le lieu, l'intervention ou le chantier), le numéro de l'intervention, le nom et le numéro du chantier ; au bureau seulement, la régie (client de l'intervention ou du chantier, gérance de l'immeuble). Le terrain ne trouve que ce qu'il ouvre déjà, jamais par le nom d'une régie ; le sous-traitant n'a pas la rubrique (D-486).
+- Q: Quels tableurs la rubrique accepte-t-elle, et qui les voit ? → A: le classeur Excel ordinaire (.xlsx) et le CSV, de 20 Mo au plus, au bureau seulement (jamais montrés à l'équipe ni trouvés par le terrain, jamais un plan), toujours téléchargés, jamais affichés ; refusés : classeur avec macros ou contenu actif, .xlsm, .xlsb et l'ancien .xls (aucune bibliothèque du projet ne sait y chercher des macros sans risque : « enregistrez-le en .xlsx » ; à confirmer par JP) (D-489).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -144,6 +145,26 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 
 ---
 
+### User Story 8 - Ranger un tableur au bureau (Priority: P2)
+
+Le bureau range un tableau Excel (tarifs d'un fournisseur, relevé de compteurs) ou un CSV avec les autres documents : il le retrouve dans la liste et la recherche, et le télécharge pour l'ouvrir dans Excel. Le terrain ne le voit jamais.
+
+**Why this priority**: demande du client (rang 18 de la relecture de couverture, 22.12.2026) ; ces fichiers circulent aujourd'hui par e-mail.
+
+**Independent Test**: le bureau ajoute « tarifs.xlsx » et « articles.csv » à un immeuble : ils sont dans la liste (« Documents »), la fiche propose « Télécharger » sans aperçu ; un classeur avec macros, un .xlsm et un .xls sont refusés avec un message qui dit quoi faire ; un technicien de cet immeuble ne les voit ni ne les trouve, et leur adresse lui répond 404.
+
+**Acceptance Scenarios**:
+
+1. **Given** le bureau, **When** il ajoute un classeur .xlsx ordinaire ou un CSV « Bureau seulement », **Then** il est rangé comme document, avec son nom d'origine, et passe au journal.
+2. **Given** un classeur qui contient des macros ou du contenu actif (projet VBA, feuille de macros, ActiveX, objet intégré), un .xlsm, .xltm, .xlam ou .xlsb, **When** il est envoyé, **Then** il est refusé et le message dit de l'enregistrer en « Classeur Excel (.xlsx) ».
+3. **Given** un ancien classeur .xls, **When** il est envoyé, **Then** il est refusé et le message dit de l'enregistrer en .xlsx ou en CSV.
+4. **Given** une archive .xlsx énorme une fois ouverte, abîmée, protégée par un mot de passe, ou dont la description est piégée (entités XML), ou un CSV qui n'est pas du texte, **When** il est envoyé, **Then** il est refusé sans rien ranger.
+5. **Given** un tableur, **When** le bureau choisit « Montré à l'équipe » ou « C'est un plan », **Then** Fildeau refuse avec un message clair ; la modification ne propose que « Bureau seulement ».
+6. **Given** un tableur rangé, **When** quelqu'un du bureau ouvre sa fiche ou son fichier, **Then** aucun aperçu n'est montré et le fichier est toujours téléchargé.
+7. **Given** un technicien, **When** il ouvre la liste, cherche, ou ouvre l'adresse du tableur, **Then** il ne le voit pas, ne le trouve pas, et reçoit 404.
+
+---
+
 ### Edge Cases
 
 - Un envoi de plus de 200 Mo en tout (par exemple cinq vidéos de 50 Mo) : la page prévient avant l'envoi et le bouton reste inactif ; si l'envoi part quand même, il est refusé sans rien ranger.
@@ -202,6 +223,13 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 - **FR-023**: Le bloc « Documents récents » DOIT remplacer son cadre « Bientôt » : les trois derniers documents rangés, avec l'icône de leur nature, leur nom, « Ajouté aujourd'hui – 10:14 », « Ajouté hier – 16:32 » ou la date, un lien vers chacun et « Voir tout » (vue « Documents ») ; sans document récent, une phrase le dit.
 - **FR-024**: Le nombre des demandes « À planifier » DOIT rester visible du bureau hors du tableau de bord (D-282) : en pastille sur l'entrée « Planning » du menu (lue « n à planifier », absente à 0), sur le bouton « À planifier » de la page Planning, sur l'onglet « À planifier » (D-175) et sur l'accueil du bureau au téléphone.
 - **FR-025**: Les écrans DOIVENT suivre la maquette s1-13 (tuile, bloc, champ, entrée du menu), les rangées de s1-16 (liste) et les cartes C2 (fiche) ; contraste WCAG AA, jamais la couleur seule, lecteurs d'écran, cibles de 44 px au téléphone, aucun défilement de côté de 320 px au grand écran.
+
+**Tableurs (US8, lot L5, D-489, TM-103)**
+
+- **FR-030**: La rubrique DOIT accepter le classeur Excel ordinaire (.xlsx) et le CSV, de 20 Mo au plus, reconnus sur leur contenu : un .xlsx est une archive ZIP de 2 000 éléments et 300 Mo une fois ouverte au plus (d'après son répertoire, rien n'est extrait), dont la description des types (1 Mo au plus, lue sans DTD ni entités) déclare un classeur ordinaire ; un CSV est du texte UTF-8 ou Windows-1252, sans caractère nul ni de contrôle.
+- **FR-031**: Un classeur avec macros ou contenu actif (projet VBA, feuille de macros, type « macro », ActiveX, objet OLE intégré, classeur binaire), un .xlsm, .xltm, .xlam ou .xlsb, et l'ancien .xls DOIVENT être refusés avec un message qui dit de l'enregistrer en « Classeur Excel (.xlsx) » (ou en CSV pour un .xls) ; rien n'est rangé.
+- **FR-032**: Un tableur DOIT rester au bureau : jamais « Montré à l'équipe », jamais un plan (formulaire, service et contraintes de la base) ; le terrain ne le voit, ne le trouve ni ne l'ouvre jamais (404).
+- **FR-033**: Un tableur DOIT toujours être servi en téléchargement (`Content-Disposition: attachment`), jamais affiché ; sa fiche dit qu'il n'a pas d'aperçu et propose « Télécharger ».
 
 **Journal, conservation et exploitation**
 

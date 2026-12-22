@@ -41,6 +41,10 @@
     {% if document.is_video %}
       <video class="doc-video" controls preload="metadata" playsinline src="{{ file_url }}"></video>
       <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger la vidéo</a></p>
+    {% elif document.is_spreadsheet %}
+      {# Tableur (lot L5, rang 18, D-489) : jamais affiché dans la page, toujours téléchargé. #}
+      <p class="hint">Aperçu impossible pour un tableur : téléchargez-le, puis ouvrez-le dans Excel.</p>
+      <p class="doc-preview-actions"><a class="button" href="{{ download_url }}">Télécharger</a></p>
     {% elif document.is_image %}
       <a class="doc-image-link" href="{{ file_url }}"><img class="doc-image" src="{{ file_url }}" alt="{{ document.title }}" loading="lazy" decoding="async"></a>
       <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger</a></p>

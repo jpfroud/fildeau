@@ -676,7 +676,6 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   gap: 0.75rem;
 }
 .signed-in .main-col { position: static; }
-.topbar .new-request { display: none; }
 /* Recherche des interventions (bureau) : celle du « Suivi », dans la barre du haut (M4). */
 .top-search { display: none; position: relative; width: 15.5rem; margin: 0; }
 .top-search::before {
@@ -1669,7 +1668,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   html .list-search-clear, html :is(.list-bar, .chat-bar, .chat-all-actions) :is(.button, button) { min-height: 44px; }
   html .bell, html .account-chip { min-width: 44px; min-height: 44px; height: 44px; }
   html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented, .filter-links) a,
-  html :is(.week-nav .week-other, .today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
+  html :is(.today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
   html .dash-planning .week-nav a.week-step,
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link,
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 44px; }
@@ -3128,7 +3127,7 @@ dl.details dd { margin: 0; }
     padding-block: calc((44px - 1.1em) / 2);
   }
   main h1 > a:not(.button), .head-number a,
-  .ts-item-number a, a.ts-day-request, .ts-row-foot .hint a, .ntf-devices-hint a, .chat-subtitle a, .chosen-item a.tel {
+  .ts-item-number a, a.ts-day-request, .ntf-devices-hint a, .chat-subtitle a, .chosen-item a.tel {
     padding-block: calc((44px - 1.1em) / 2);
   }
   /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande, téléphone
@@ -3138,7 +3137,6 @@ dl.details dd { margin: 0; }
      celle de la maquette. */
   dl.details dd > a:not(.button), dl.details dd > .hint > a.tel, .ws-facts dd > a:not(.button),
   .info-body > p:not(.info-label + p:last-child) > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
-  .checks > div > label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
      l'écart avec un bouton « Retirer » passé à la ligne, et la rangée ne grandit que de 4 px. */
@@ -3168,7 +3166,6 @@ dl.details dd { margin: 0; }
 
 .search { max-width: 36rem; }
 .search label { display: block; font-weight: 700; margin-bottom: 0.35rem; }
-.search-row { display: flex; gap: 0.5rem; }
 
 /* Pagination, semaines et onglets : des pastilles. */
 .pagination, .week-nav {
@@ -3575,35 +3572,6 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .state-dot--later { --icon: var(--i-refresh); }
 .state-dot--later::before { width: 0.85rem; height: 0.85rem; background-color: var(--amber); }
 
-/* Tuiles d'accès (M5 : Planning, Heures, Congés, Absences) : icône cyan et libellé. */
-.quick-tiles {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.9rem;
-  margin: 1rem 0;
-  padding: 0;
-}
-.quick-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 5.5rem;
-  padding: 0.85rem 0.6rem;
-  color: var(--text);
-  font-weight: 700;
-  text-align: center;
-  text-decoration: none;
-  background: linear-gradient(180deg, rgba(2, 22, 34, 0.95), rgba(1, 15, 25, 0.95));
-  border: 1px solid rgba(34, 211, 245, 0.55);
-  border-radius: var(--radius);
-  box-shadow: 0 0 12px rgba(34, 211, 245, 0.2), inset 0 0 14px rgba(34, 211, 245, 0.06);
-}
-.quick-tile::before { width: 2rem; height: 2rem; background-color: var(--cyan); }
-.quick-tile:hover { box-shadow: 0 0 18px rgba(34, 211, 245, 0.35), inset 0 0 14px rgba(34, 211, 245, 0.1); }
-
 /* Lignes de liste au style de la rubrique Employés (M5). */
 .rows { list-style: none; display: grid; gap: 0.6rem; margin: 0 0 1rem; padding: 0; }
 .rows > li {
@@ -3690,7 +3658,6 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 }
 .week-nav a.week-step::before { width: 1.05rem; height: 1.05rem; }
 .week-nav a.week-step:hover { background: radial-gradient(circle, #13324a 0 14px, var(--cyan) 14.5px 15.5px, transparent 16px); }
-.week-nav .week-other { min-height: 36px; padding: 0 0.85rem; font-size: 0.95rem; }
 .segmented {
   display: inline-flex;
   padding: 3px;
@@ -7311,9 +7278,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-schedule-history > li { min-width: 0; overflow-wrap: anywhere; }
 .availability .ts-off { color: var(--muted); }
 
-/* Heures d'un chantier (US7) : le total en grand, puis une ligne par personne. */
-.ts-site-hours { margin: 1rem 0; padding-top: 0.75rem; border-top: 1px solid var(--edge); }
-.ts-site-total { margin: 0.25rem 0 0.5rem; font-size: 1.6rem; font-weight: 700; color: var(--green-text); }
+/* Heures d'un chantier (US7) : une ligne par personne, sous celle du total (`.ws-hours-line`). */
 .ts-site-people { display: grid; gap: 0.35rem; margin: 0 0 0.5rem; padding: 0; list-style: none; }
 .ts-site-people > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; min-width: 0; }
 .ts-site-name { min-width: 0; overflow-wrap: anywhere; }

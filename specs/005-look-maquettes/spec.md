@@ -311,7 +311,7 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Ce qui aide à décider sous le formulaire | Corrigé (D-368) : au-dessus au téléphone, à droite dès 1024 px (`form-with-aid`), d'abord au dépôt | Décision 14 |
 | « Annuler » absent d'un formulaire sur deux ; quatre textes pour « Enregistrer » ; formulaire du véhicule dans un cadre de toute la largeur | Corrigé (D-368) : « Annuler » à droite du bouton principal, « Enregistrer » pour une modification, un seul cadre de 46 rem | C-F9, V-G17 |
 | Message après un enregistrement avant l'en-tête, à côté de la barre du haut | Corrigé (D-365) : juste après l'en-tête, sur toute la largeur ; lien d'un message gardé, après tout l'en-tête d'une conversation, lu au téléphone sur l'accueil du bureau (revue du lot L2) | defauts.md F8, G12 |
-| Titre long coupé au milieu d'un mot court (« Pe-tit ») | Corrigé (D-365) : coupure à la syllabe pour un mot de 12 lettres au moins | Balayage L2 |
+| Titre long coupé au milieu d'un mot court (« Pe-tit ») | Corrigé (D-365), puis plus aucun mot coupé dans un titre (partie H, D-408) | Balayage L2 |
 | Carré d'icône et pastille collés au bas de la carte d'en-tête (document, entreprise, sous-traitant) ; icône collée aux titres d'un chantier | Corrigé : même marge en bas qu'en haut ; icône centrée à 8 px du mot | C-F1, C-F2 |
 | Recherche du répertoire avec un bouton « Rechercher » | Corrigé : la barre de recherche commune des listes, envoyée par Entrée | C-F13 |
 | Heures du profil : carte plus large que son formulaire, date et durée l'une sous l'autre | Corrigé (D-368) : le formulaire est la carte, date et durée côte à côte | TAB-F5 |
@@ -348,7 +348,7 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Traînée derrière la ligne de contexte (« Planifier ») | Corrigé (D-458) : elle part après le texte, ou s'éteint | — |
 | Barres du planning qui abrègent la rue dès 13 rem, et place comptée pour une police plus large | Corrigé (D-452) : place mesurée avec « Fildeau Sans » ; la rue entière reste jusqu'à 9,75 rem (14 rem si elle a plus de 20 caractères) | À 1024 px, un nom de rue composé reste coupé dans une barre de moins de 165 px |
 | Titres des cartes de l'accueil coupés (« Interventions ur… », « Documents r… ») de 1024 à 1152 px, la largeur d'un iPad couché | Corrigé (D-452) : ils suivent la largeur, comme une maquette réduite ; au-delà de deux urgentes, le leur prend deux lignes sous 1264 px | — |
-| Étage coupé sous la rue dans les listes (« Logement App. 21, é… »), même à 1440 px | Corrigé (D-452) : la colonne « Lieu » compte cette ligne ; un lieu plus long en prend deux | De 769 à 1023 px, il reste coupé dans « À facturer » (huit colonnes) |
+| Étage coupé sous la rue dans les listes (« Logement App. 21, é… »), même à 1440 px | Corrigé (D-452) : la colonne « Lieu » compte cette ligne ; un lieu plus long en prend deux, sur tablette aussi | — |
 | Étape de chantier en retard en rouge plein, comme une urgence (B-G2) | Corrigé (D-453) : barre verte bordée de rouge, triangle d'alerte | Aucune maquette ne montre un chantier en retard au planning |
 | Titre « Employés » plus grand sur s1-16 (32 px contre 28 px) | Gardé | Une seule taille pour toutes les pages ; s1-13 prime (D-136) |
 | Menu plus gros que sur s1-16, qui poussait la traînée hors d'un écran de 576 px de haut (essai de bout en bout) | Corrigé (D-452) : 17 px sur un écran de 704 px de haut au plus, « Groupes de discussion » sur une ligne | — |
@@ -362,12 +362,25 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Goutte d'un logo large contre la loupe | Corrigé (D-455) : 12 px à 320, 390 et 440 px, le logo toujours au milieu | Relevé dans le vrai Safari d'iOS (I-12) |
 | Pastilles d'état, carré d'icône, bande des cartes, nature du travail en aplats | Corrigé (D-456, D-457) | — |
 | Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) ; le fil change de couleur au bord des cartes, au bureau aussi | — |
-| Onglets d'« Interventions » à faire défiler à 390 px (I-17) | Corrigé (D-455) : marges resserrées, les trois tiennent dès 360 px, nombres compris | À 320 px, ils défilent encore, comme les cinq onglets de « Bons régie / Demandes » |
+| Onglets d'« Interventions » à faire défiler à 390 px (I-17) | Corrigé (D-455, D-406) : marges resserrées, les trois tiennent dès 320 px, nombres compris | — |
 | Recherche de « Chantiers » arrêtée 27 px avant le bord des cartes à 440 px (I-10) | Corrigé : elle va jusqu'au bord, comme les autres listes ; un essai le vérifie | Défaut déjà corrigé par le lot L2, ramené par une règle du lot L5 |
 | Rapport : cartes à 16 px l'une de l'autre, contre 10 sur la fiche ; adresse sur deux lignes, les deux issues aussi | Corrigé (D-455) : le même écart que la fiche, l'adresse sur une ligne à 14 px, les issues sur une rangée ; la signature et « Terminer et envoyer le rapport » remontent d'environ 150 px à 390 px | À 360 px, une adresse longue passe encore à la ligne : à moins de 14 px, elle ne se lirait plus |
 | Accueil du technicien : cartes plus hautes et plus espacées que sur s1-07, dessins au trait, dates d'un chantier sur leur propre rangée | Corrigé (D-457) : trois interventions et un chantier se voient en entier à 390 × 844 ; tuyau, robinet et plan en métal, faits maison ; période courte à la place des heures | — |
 | Accueil du technicien : heures, adresses et « Étape 2 sur 3 » un quart plus grandes que sur s1-07 ; sélecteur et bouton vert plus hauts | Gardé | À la taille de s1-07, ces textes feraient 11 px ; cibles de 44 px (FR-051) |
 | Boutons « ‹ », cloche et « Appeler » plus grands que sur s1-08 ; ronds des étapes plus grands que sur s1-10 | Gardé | Cibles de 44 px (FR-051) ; mise en page de D-229 |
+| Ligne d'un pixel sous la barre du bas, où la page se devinait ; trait cyan de l'onglet ouvert confondu avec le bord de sa case | Corrigé (D-455) : un seul fond jusqu'au bas de l'écran, trait net sous le mot, comme s1-07 | La ligne ne paraissait que quand la hauteur n'est pas un nombre entier de pixels |
+
+**Règles communes** (relevés du vrai Safari d'iPhone et d'iPad, et de la passe du bureau ; D-405 à D-409)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Environ 30 px vides au bas des cartes d'un formulaire ; sur tablette, carte arrêtée à 46 rem et vide à droite (I-24, R-76) | Corrigé (D-405) : espaces du haut et du bas égaux, toute la largeur sous 1024 px | — |
+| Dix onglets de « Paramètres » qui défilent, « Répertoire » caché à droite de cinq onglets (I-22, R-10) | Corrigé (D-406) : toutes les pages d'une rubrique en vue, une ligne dépliante au téléphone au-delà de cinq | Dès 768 px, la même barre d'onglets partout plutôt qu'une liste à gauche, qui prendrait sa largeur aux tableaux |
+| « · » seul au bout d'une ligne ou devant rien (I-20) | Corrigé (D-407) : un point dessiné sur l'espace, qui disparaît quand la ligne se coupe là | Les écrans des lots L4b et L7 suivront à leur fusion (liste `NEXT_LOTS` de l'essai) |
+| Titres coupés en plein mot, « 2026- » puis « 0308 » (R-3) | Corrigé (D-408) : passage à la ligne entre les mots, numéros entiers, pastilles dessous au besoin | — |
+| Flèche d'une liste posée sur la fin du texte (R-2) | Corrigé (D-409) : sa place est gardée sur toutes les rangées | — |
+| Ordre des filtres, « Annuler », « (facultatif) », textes des tuiles de fichiers, journal, barre du bas du bureau, cibles et champs sur un iPad (I-23, R-48, R-63, R-69 à R-71, R-75, R-95, R-104, R-105, R-114, R-129, R-130) | Corrigé (D-409) | — |
+| Troisième échéance de l'accueil coupée ; blanc peu lisible sur le rouge (I-18, I-19) | Corrigé (D-454, D-409) | — |
 
 ## Suites
 

@@ -34,6 +34,7 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/interventions/nouvelle/` | GET, POST | office | Saisie sur un seul écran ; éléments inconnus créés à l'enregistrement (FR-021, FR-024). Depuis une fiche du répertoire, `demandeur`, `immeuble`, `logement` ou `contact` (identifiants) préremplissent la page ; un identifiant inconnu est ignoré (D-597). `contact` : la personne, contact sur place, dans le logement qu'elle habite, ou dans l'immeuble dont elle est le concierge (D-785) ; `personne` reste l'intervenant choisi au planning (spéc. 023) |
 | `/interventions/<numéro>/` | GET | office | Fiche de la demande et de ses pièces jointes |
 | `/interventions/<numéro>/modifier/` | GET, POST | office | Correction de la demande, journalisée ; refus d'une modification simultanée (FR-047) |
+| `/interventions/<numéro>/occupant/` | POST | office | Réponse à « Le répertoire note encore … dans ce logement » (D-782) : `reponse=habite` avec `start_date` enregistre le contact comme occupant, `reponse=laisser` ne change rien et ne redemande plus ; `vu` porte la question montrée, une autre depuis : rien n'est enregistré |
 | `/interventions/<numéro>/pieces-jointes/` | POST | office | Joindre un bon (et sa référence) ou des documents (FR-025, FR-026) |
 | `/pieces-jointes/<id>/` | GET | office (depuis L2 : `office_or_field`, voir L2) | Fichier servi après contrôle ; retiré → 404 (FR-027) |
 | `/pieces-jointes/<id>/visibilite/` | POST | office | Case « visible par le technicien », journalisée (D-020) |

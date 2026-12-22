@@ -60,12 +60,7 @@
       {% endif %}
     </dl>
 
-    {% if other_occupant %}
-      <div class="notice" role="note">
-        <p>{{ intervention.onsite_contact.name }} n'est pas l'occupant enregistré de ce logement ({{ occupancy.person.name }}, depuis le {{ occupancy.start_date|date:"d.m.Y" }}).
-          S'il y a emménagé, enregistrez-le : <a href="{% url 'directory:occupant' intervention.location.pk %}?personne={{ intervention.onsite_contact.pk }}">Nouvel occupant</a>.</p>
-      </div>
-    {% endif %}
+    {% if noted %}{% include "interventions/_still_noted.html" %}{% endif %}
 
     {% if hours_prompt %}
       <div class="notice" role="status">

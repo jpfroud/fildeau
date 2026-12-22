@@ -238,16 +238,20 @@ def test_the_suggestions_put_the_occupant_of_the_day_first(home, bureau):
 def test_the_intervention_compares_its_contact_with_who_lives_there_today(
     login_client, bureau, home, clock
 ):
+    """La demande est à un tiers : elle le compare à l'occupant du jour, pas au dernier noté."""
     job = factories.intervention(
         bureau,
         location_=home,
-        onsite_contact=home.now,
+        onsite_contact=factories.person("M. Tiers Modèle"),
         onsite_contact_role=ContactRole.OCCUPANT,
     )
     url = reverse("interventions:detail", args=[job.number])
-    assert "occupant enregistré" not in login_client(bureau).get(url).content.decode()
-    clock(2027, 3, 1)
-    assert "occupant enregistré" in login_client(bureau).get(url).content.decode()
+    page = login_client(bureau).get(url).content.decode()
+    block = page[page.index("Le répertoire note encore") :][:200]
+    assert "M. Nouveau Modèle" in block and "Mme Future Modèle" not in page
+    clock(2027, 3, 1)  # Mme Future est entrée depuis la demande : rien à redire
+    page = login_client(bureau).get(url).content.decode()
+    assert "Le répertoire note encore" not in page
 
 
 def test_searching_a_name_ignores_who_has_not_moved_in(home, bureau, clock):

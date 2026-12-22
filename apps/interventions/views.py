@@ -13,19 +13,20 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import back
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Person, Requester
 from apps.directory.search import current_places
-from apps.directory.services import current_occupancy
+from apps.directory.services import record_occupant
 
 from . import (
     attachments,
     creation,
     extensions,
     fieldwork,
+    occupants,
     overdue,
     planning,
     services,
@@ -298,21 +299,12 @@ def _nobody_to_call(request, intervention) -> bool:
     return intervention.status in PLANNABLE or just_done
 
 
-def detail_page(request, intervention, *, add_form=None):
+def detail_page(request, intervention, *, add_form=None, moved_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
-    location, contact = intervention.location, intervention.onsite_contact
-    occupancy = current_occupancy(location) if location.is_logement else None
-    # Un appel ne remplace jamais l'occupant : le bureau le fait sur la fiche du logement (D-024).
-    other_occupant = (
-        contact is not None
-        and intervention.onsite_contact_role == ContactRole.OCCUPANT
-        and occupancy is not None
-        and occupancy.person_id != contact.pk
-    )
     context = {
         "intervention": intervention,
-        "occupancy": occupancy,
-        "other_occupant": other_occupant,
+        # Un appel ne remplace jamais l'occupant (D-024) : le bureau répond ici (D-782).
+        **occupants.question(intervention, moved_form),
         "nobody_to_call": _nobody_to_call(request, intervention),
         "attachments": intervention.attachments.select_related("uploaded_by", "removed_by"),
         "add_form": add_form or LaterWorkOrderForm(),
@@ -406,6 +398,39 @@ def fieldwork_summary(intervention) -> dict:
 @require_GET
 def detail(request, number):
     return detail_page(request, visible_intervention(request, number))
+
+
+@office
+@require_POST
+def occupant(request, number):
+    """« … y habite maintenant » ou « Laisser » (R09-1, R09-3, D-782)."""
+    intervention = visible_intervention(request, number)
+    sheet = redirect("interventions:detail", number=intervention.number)
+    noted, contact = occupants.still_noted(intervention), intervention.onsite_contact
+    if noted is None or request.POST.get("vu") != occupants.seen(intervention, noted):
+        messages.info(request, occupants.CHANGED)
+        return sheet
+    if request.POST.get("reponse") == "laisser":
+        occupants.leave(intervention, noted, actor=request.user)
+        messages.info(request, f"Le répertoire garde {noted.person.name} dans ce logement.")
+        return sheet
+    form = occupants.MovedInForm(request.POST, location=intervention.location)
+    if form.is_valid():
+        day = form.cleaned_data["start_date"]
+        try:
+            record_occupant(
+                location=intervention.location, person=contact, start_date=day, actor=request.user
+            )
+        except ValidationError as error:  # un autre occupant enregistré au même instant
+            form.add_error("start_date", error)
+        else:
+            messages.success(
+                request,
+                f"Occupant enregistré : {contact.name}, depuis le {day:%d.%m.%Y}. "
+                f"{noted.person.name} reste dans l'historique du logement.",
+            )
+            return sheet
+    return detail_page(request, intervention, moved_form=form)
 
 
 @office

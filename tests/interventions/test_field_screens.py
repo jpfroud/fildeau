@@ -290,6 +290,29 @@ def test_detail_offers_the_actions_while_open(field, planned):
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
 
 
+def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
+    """TAB-G5 et G1 (D-400) : le lieu, le contact, la description et les photos dans une colonne ;
+    les tuiles, les heures, le matériel, le compte rendu et la grande action dans l'autre. Dans la
+    page, l'ordre de s1-08 au téléphone."""
+    page = _page(field.get(_url("detail", planned)))
+    marks = [
+        '<div class="sheet-columns">',
+        '<div class="sheet-main">',
+        'class="job-card"',
+        'id="contact"',
+        'id="description"',
+        'id="documents"',
+        '<div class="sheet-side">',
+        'class="field-menu"',
+        'id="heures"',
+        'id="materiel"',
+        'id="compte-rendu"',
+        'class="field-actions"',
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+
+
 def test_route_opens_apple_maps_on_an_iphone(login_client, technicien, planned):
     page = _page(login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=IPHONE))
     assert "https://maps.apple.com/?daddr=" in page

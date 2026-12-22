@@ -3,8 +3,10 @@
 Accueil (TAB-G2) : le travail du jour à gauche, « Pas encore terminées » à droite, côte à côte ;
 « Accès rapide » dessous, ses tuiles sur une rangée (TAB-F2) ; les tuiles du jour vont jusqu'au
 bord droit (TAB-F1). « Mon planning » : aujourd'hui à gauche, le reste à droite ; « Ma semaine » :
-deux colonnes de jours (TAB-G5, D-401). Tablette droite (820 × 1180) et couchée (1180 × 820,
-menu à gauche) ; au téléphone, une seule colonne.
+deux colonnes de jours (TAB-G5, D-401). Fiche : le lieu et les photos à gauche ; les tuiles,
+trois par rangée, et la grande action à droite, qui ne cache plus rien (TAB-G1, G5, F2).
+Tablette droite (820 × 1180) et couchée (1180 × 820, menu à gauche) ; au téléphone, une seule
+colonne, la grande action collée en bas de l'écran dès l'arrivée.
 """
 
 import os
@@ -118,3 +120,46 @@ def test_planning_and_week_use_two_columns_on_a_tablet(new_context):
         assert side["left"] >= main["right"] and side["top"] < main["bottom"], (width, main, side)
         assert second["left"] >= first["right"], (width, first, second)
         assert abs(second["top"] - first["top"]) < 2, (width, first, second)
+
+
+SHEET = """() => {
+  const box = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width};
+  };
+  const menu = document.querySelector('.field-menu');
+  return {
+    main: box(document.querySelector('.sheet-main')),
+    side: box(document.querySelector('.sheet-side')),
+    band: box(document.querySelector('.field-actions')),
+    button: box(document.querySelector('.field-actions button')),
+    columns: getComputedStyle(menu).gridTemplateColumns.split(' ').length,
+    height: innerHeight,
+  };
+}"""
+
+
+def test_sheet_puts_the_place_left_and_the_work_right_on_a_tablet(new_context):
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, _token())
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    page = new_context(viewport={"width": 390, "height": 844}).new_page()
+    _login(page, "technicien.demo")
+    for width, height in TABLETS:
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(f"{BASE_URL}/mes-interventions/{number}/")
+        found = page.evaluate(SHEET)
+        main, side, band, button = found["main"], found["side"], found["band"], found["button"]
+        assert side["left"] >= main["right"] and abs(side["top"] - main["top"]) < 2, found
+        # La bande de la grande action reste dans sa colonne, et le bouton est à l'écran.
+        assert band["left"] >= side["left"] - 1 and band["right"] <= side["right"] + 1, found
+        assert button["bottom"] <= found["height"], found
+        assert found["columns"] == 3, found
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{BASE_URL}/mes-interventions/{number}/")
+    found = page.evaluate(SHEET)
+    # Au téléphone : collée en bas de l'écran, au-dessus des onglets, dès l'arrivée (D-087).
+    assert found["height"] - 200 < found["button"]["bottom"] <= found["height"], found
+    assert found["columns"] == 3, found

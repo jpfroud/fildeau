@@ -7431,7 +7431,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media (max-width: 21.99rem) {
   .section-tabs a { padding: 0 0.2rem; font-size: 0.8125rem; }
 }
-/* Cinq onglets au téléphone (« Bons régie / Demandes » ; R-10, D-406) : trois, puis deux ; tout se
+/* Quatre onglets (« Bons régie / Demandes ») : sur une ligne dès 384 px, sinon deux par deux ; à
+   360 px, « Répertoire » sortait de la barre quand « Bons reçus » avait un nombre à deux chiffres. */
+@media (max-width: 23.99rem) {
+  .section-tabs:has(> :nth-child(4):last-child) { flex-wrap: wrap; }
+  .section-tabs:has(> :nth-child(4):last-child) > a { flex: 1 1 45%; }
+}
+/* Cinq onglets au téléphone (« Tableaux » pour le bureau ; R-10, D-406) : trois, puis deux ; tout se
    voit et s'ouvre en un toucher. Un onglet ne descend jamais sous la largeur de son texte. */
 @media (max-width: 41.99rem) {
   .section-tabs:has(> :nth-child(5):last-child) { flex-wrap: wrap; }

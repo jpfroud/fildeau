@@ -225,18 +225,25 @@ def test_the_settings_tabs_stay_open_on_wider_screens(page: Page, width: int, ro
     assert tabs["scrolls"] is False and tabs["page"] <= 0, tabs
 
 
-@pytest.mark.parametrize("width", [440, 390, 360, 320])
-def test_five_tabs_all_show_on_phone(page: Page, width: int):
-    """R-10, D-406 : les cinq onglets de « Bons régie / Demandes » se voient tous, sur deux rangées,
-    « Bons reçus » avec un nombre à deux chiffres ; aucun texte ne sort de son onglet."""
+@pytest.mark.parametrize("width", [440, 390, 375, 360, 320])
+@pytest.mark.parametrize(("address", "count"), [("repertoire/", 4), ("tableaux/chantiers/", 5)])
+def test_every_tab_of_a_section_shows_on_phone(page: Page, address: str, count: int, width: int):
+    """R-10, D-406 : les quatre onglets de « Bons régie / Demandes » (« Bons reçus » avec un nombre
+    à deux chiffres) et les cinq de « Tableaux » pour le bureau se voient tous, sur deux rangées au
+    plus (trois pour « Tableaux » à 320 px) ; aucun texte ne sort de son onglet."""
     page.set_viewport_size({"width": width, "height": 844})
     _login(page, "bureau.demo")
-    page.goto(f"{BASE_URL}/repertoire/")
+    page.goto(f"{BASE_URL}/{address}")
     page.evaluate("document.fonts.ready")
     page.evaluate(REAL_LETTERS)
-    page.evaluate("document.querySelector('nav.section-tabs a').textContent = 'Bons reçus (12)'")
+    expect(page.locator("nav.section-tabs a")).to_have_count(count)
+    if count == 4:
+        page.evaluate(
+            "document.querySelector('nav.section-tabs a').textContent = 'Bons reçus (12)'"
+        )
     tabs = page.evaluate(TABS, "nav.section-tabs")
-    assert tabs["rows"] == 2 and tabs["scrolls"] is False, tabs
+    rows = 3 if (count, width) == (5, 320) else 2
+    assert tabs["rows"] <= rows and tabs["scrolls"] is False, tabs
     assert tabs["lowest"] >= 44 and tabs["page"] <= 0, tabs
     cut = page.evaluate(
         "[...document.querySelectorAll('nav.section-tabs a')]"
@@ -282,12 +289,13 @@ def test_intervention_tabs_fit_with_their_counts(page: Page, width: int):
 
 @pytest.mark.parametrize("width", [440, 390, 320])
 def test_a_title_never_cuts_a_word_or_a_number(page: Page, width: int):
-    """R-3, D-408 : la fiche d'une demande urgente née d'un entretien garde « Intervention » et son
-    numéro entiers, ses pastilles dessous ; « Modifier l'intervention … » de même."""
+    """R-3, D-408 : la fiche d'une demande urgente née d'un entretien garde les mots de son titre
+    entiers, ses pastilles à côté ou dessous, jamais dessus ; « Modifier l'intervention … » garde
+    aussi son numéro."""
     page.set_viewport_size({"width": width, "height": 844})
     _login(page, "bureau.demo")
-    page.goto(f"{BASE_URL}/interventions/")
-    page.locator("table.row-table .row-name a").first.click()
+    page.goto(f"{BASE_URL}/suivi/")
+    page.locator("table.row-table .iv-title").first.click()
     expect(page).to_have_url(NUMBER)
     page.evaluate(BOTH_PILLS)
     page.evaluate("document.fonts.ready")
@@ -295,7 +303,9 @@ def test_a_title_never_cuts_a_word_or_a_number(page: Page, width: int):
     assert page.evaluate(CUT_WORDS) == []
     words = page.locator("main h1 .title-line > span").first.bounding_box()
     pill = page.locator("main h1 .badge.urgent").bounding_box()
-    assert words and pill and pill["y"] >= words["y"] + words["height"] - 1, (words, pill)
+    assert words and pill, (words, pill)
+    beside = pill["x"] >= words["x"] + words["width"]
+    assert beside or pill["y"] >= words["y"] + words["height"] - 1, (words, pill)
     assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
     page.goto(f"{page.url}modifier/")
     page.evaluate("document.fonts.ready")

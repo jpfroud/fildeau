@@ -158,8 +158,9 @@ def test_sheet_buttons_and_the_invoice_button_keep_their_place(page: Page, scree
 
 
 def test_on_the_phone_planifier_takes_its_own_row(new_context):
-    """Une intervention à planifier : « Planifier » sur toute la largeur, puis les deux autres
-    côte à côte (choix de la session t1, à défaut de maquette de la fiche au téléphone)."""
+    """Une intervention à planifier : « Planifier » puis « Modifier », chacun sur toute la
+    largeur, puis « Annuler l'intervention », plus discret, sur sa propre ligne (choix de la
+    session t1 ; décision 29)."""
     page = new_context(viewport={"width": 390, "height": 844}).new_page()
     _login(page, "bureau.demo")
     new_request(page)
@@ -168,12 +169,13 @@ def test_on_the_phone_planifier_takes_its_own_row(new_context):
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     top = _boxes(page, ".sheet-actions > .button")
-    assert [box["text"] for box in top] == ["Planifier", "Annuler l'intervention", "Modifier"]
-    plan, status, edit = top
+    assert [box["text"] for box in top] == ["Planifier", "Modifier"]
     row = page.locator(".sheet-actions").bounding_box()
-    assert abs(plan["width"] - row["width"]) <= 1
-    assert status["top"] >= plan["bottom"]
-    assert abs(status["top"] - edit["top"]) < 1 and abs(status["width"] - edit["width"]) <= 1
+    assert all(abs(box["width"] - row["width"]) <= 1 for box in top), top
+    cancel = page.locator(".sheet-actions > .sheet-cancel")
+    expect(cancel).to_have_text("Annuler l'intervention")
+    box = cancel.bounding_box()
+    assert box["y"] >= top[-1]["bottom"] and box["height"] >= 44, (top, box)
 
 
 def _top(page: Page, selector: str) -> float:

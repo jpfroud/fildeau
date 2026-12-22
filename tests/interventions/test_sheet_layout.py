@@ -64,18 +64,23 @@ def test_appointment_place_and_contact_come_before_the_buttons_and_the_urgency(
 
 
 @pytest.mark.parametrize(
-    ("status", "plan", "state"),
+    ("status", "plan", "state", "cancel"),
     [
-        (Status.A_PLANIFIER, "Planifier", "Annuler l'intervention"),
-        (Status.PLANIFIEE, "Changer le rendez-vous", "Annuler l'intervention"),
-        (Status.EN_COURS, "Changer le rendez-vous", "Annuler l'intervention"),
-        (Status.A_POURSUIVRE, "Reprogrammer", "Annuler l'intervention"),
-        (Status.TERMINEE, None, "Facturer"),
-        (Status.FACTUREE, None, "État et facturation"),
-        (Status.ANNULEE, None, "État et facturation"),
+        (Status.A_PLANIFIER, "Planifier", None, True),
+        (Status.PLANIFIEE, "Changer le rendez-vous", "Marquer « Terminée »", True),
+        (Status.EN_COURS, "Changer le rendez-vous", "Marquer « Terminée »", True),
+        (Status.A_POURSUIVRE, "Reprogrammer", "Marquer « Terminée »", True),
+        (Status.TERMINEE, None, "Facturer", False),
+        (Status.FACTUREE, None, "État et facturation", False),
+        (Status.NON_FACTURABLE, None, "État et facturation", False),
+        (Status.ANNULEE, None, "État et facturation", False),
     ],
 )
-def test_each_button_says_what_it_opens(office, bureau, technicien, status, plan, state):
+def test_each_button_says_what_it_opens(office, bureau, technicien, status, plan, state, cancel):
+    """Décision 29 (G15) : chaque bouton dit ce qu'il ouvre. « Marquer « Terminée » » tant que
+    le travail a commencé ou est prévu, « Annuler l'intervention » plus discret tant qu'elle
+    n'est pas finie (seule action de l'état pour « À planifier »), « Facturer » une fois
+    terminée, « État et facturation » ensuite."""
     job = (
         factories.intervention(bureau)
         if status == Status.A_PLANIFIER
@@ -89,17 +94,24 @@ def test_each_button_says_what_it_opens(office, bureau, technicien, status, plan
         assert f'<a class="button sheet-plan" href="{plan_url}">{plan}</a>' in buttons
     else:
         assert "sheet-plan" not in buttons
-    anchor = {"Facturer": "#action-invoice", "Annuler l'intervention": "#action-cancel"}
-    style = "button" if state == "Facturer" else "button secondary"
-    assert f'<a class="{style}" href="{status_url}{anchor.get(state, "")}">{state}</a>' in buttons
-    for other in {"Facturer", "Annuler l'intervention", "État et facturation"} - {state}:
+    anchor = {"Facturer": "#action-invoice", "Marquer « Terminée »": "#action-complete"}
+    states = {"Facturer", "Marquer « Terminée »", "État et facturation"}
+    if state:
+        style = "button" if state == "Facturer" else "button secondary"
+        link = f'<a class="{style}" href="{status_url}{anchor.get(state, "")}">{state}</a>'
+        assert link in buttons
+    for other in states - {state}:
         assert f">{other}</a>" not in buttons
+    discreet = f'<a class="sheet-cancel" href="{status_url}#action-cancel">'
+    assert (f"{discreet}Annuler l'intervention</a>" in buttons) is cancel
+    assert buttons.count("Annuler l'intervention") == (1 if cancel else 0)
 
 
 def test_status_page_has_the_anchors_the_sheet_opens(office, bureau, technicien):
     job = factories.planned(bureau, [technicien], MONDAY)
     page = office.get(reverse("interventions:status", args=[job.number])).content.decode()
     assert 'id="action-cancel"' in page
+    assert 'id="action-complete"' in page
     factories.force_status(job, Status.TERMINEE)
     page = office.get(reverse("interventions:status", args=[job.number])).content.decode()
     assert 'id="action-invoice"' in page

@@ -874,8 +874,8 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   « À facturer » dite comme la colonne du bureau (D-443) ; « À facturer » vert-jaune aussi dans les travaux
   supplémentaires d'un chantier (rang 21, qui précise la décision 19). R-133 et décision 29, fiche d'une
   intervention : le travail en titre, le numéro en petit ; les faits d'abord, puis les boutons (« Changer
-  le rendez-vous » quand il y en a un ; « Annuler l'intervention » avant la fin, « Facturer » une fois
-  terminée), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
+  le rendez-vous » quand il y en a un ; « Marquer « Terminée » » une fois planifiée, « Facturer » une
+  fois terminée ; « Annuler l'intervention », plus discret, tant qu'elle n'est pas finie), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
   carte vide en une ligne avec « Ajouter » (D-047) ; « Retour sans enregistrer » pour quitter « Modifier »
   et « Classer sans suite » (D-046).
 

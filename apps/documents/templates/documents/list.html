@@ -64,9 +64,10 @@
   {% elif filters.any %}
     <p>Aucun fichier ne correspond à ces filtres. <a href="{{ clear_url }}">Tout afficher</a></p>
   {% elif office %}
-    <p>Aucun document rangé pour l'instant : ajoutez le premier avec « Ajouter un document ».</p>
+    {# Liste vide en carte, le bouton dedans (D-535, point 11 de f4 ; style : branche du look). #}
+    <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun document rangé pour l'instant.</p><a class="button secondary" href="{% url 'documents:add' %}">Ajouter un document</a></div>
   {% else %}
-    <p>Aucun document ne vous est montré pour l'instant.</p>
+    <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun document ne vous est montré pour l'instant.</p></div>
   {% endif %}
   </div>
 {% endblock %}

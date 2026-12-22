@@ -30,6 +30,7 @@
   {% elif query %}
     <p>Aucun sous-traitant ne correspond à « {{ query }} ».</p>
   {% else %}
-    <p>Aucun sous-traitant à afficher.{% if chosen == "actifs" %} Ajoutez le premier avec «&nbsp;Ajouter&nbsp;».{% endif %}</p>
+    {# Liste vide en carte, le bouton dedans (D-535, point 11 de f4 ; style : branche du look). #}
+    <div class="card empty-state"><span class="row-icon i-helmet" aria-hidden="true"></span><p>Aucun sous-traitant à afficher.</p>{% if chosen == "actifs" %}<a class="button secondary" href="{% url 'subcontractors:create' %}">Ajouter<span class="visually-hidden"> un sous-traitant</span></a>{% endif %}</div>
   {% endif %}
 {% endblock %}

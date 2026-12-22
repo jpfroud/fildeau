@@ -129,8 +129,11 @@ def test_a_trapped_title_stays_text(office, bureau):
 
 
 def test_empty_states(office, field):
-    assert "ajoutez le premier" in office.get(URL).content.decode()
-    assert "Aucun document ne vous est montré" in field.get(URL).content.decode()
+    # Point 11 de f4 : la liste vide est une carte, avec le bouton pour le bureau seulement.
+    add = f'<a class="button secondary" href="{reverse("documents:add")}">Ajouter un document</a>'
+    assert add in office.get(URL).content.decode()
+    shown = field.get(URL).content.decode()
+    assert "Aucun document ne vous est montré" in shown and add not in shown
     filtered = office.get(URL, {"nature": "video"}).content.decode()
     assert "Aucun fichier ne correspond à ces filtres." in filtered
 

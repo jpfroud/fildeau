@@ -41,7 +41,7 @@
   {% elif search %}
     <p>Aucune demande ne correspond à « {{ search }} ».</p>
   {% else %}
-    {# Écran vide (partie 5.3, D-535). #}
-    <p>Aucune demande pour le moment. Créez la première avec «&nbsp;Nouvelle demande&nbsp;», ou depuis un bon reçu par e-mail.</p>
+    {# Écran vide (partie 5.3, D-535) en carte, le bouton dedans (point 11 de f4 ; style : branche du look). #}
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucune demande pour le moment. La première peut aussi venir d'un bon reçu par e-mail.</p><a class="button secondary" href="{% url 'interventions:create' %}">Nouvelle intervention</a></div>
   {% endif %}
 {% endblock %}

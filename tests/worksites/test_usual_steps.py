@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.worksites import usual
+from apps.worksites import services, usual
 from apps.worksites.models import Step, UsualSteps, Worksite
 from tests import factories
 from tests.worksites import make
@@ -231,9 +231,7 @@ def test_a_page_opened_before_the_change_is_read_by_its_dates(office):
 def test_add_step_proposes_the_usual_names_not_yet_used(office, bureau):
     worksite = make.worksite(bureau)
     make.step(worksite, bureau, label="Dépose")
-    removed = make.step(worksite, bureau, label="Appareillage")
-    removed.removed_at = timezone.now()
-    removed.save(update_fields=["removed_at"])
+    services.remove_step(make.step(worksite, bureau, label="Appareillage"), actor=bureau)
     page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
     assert 'list="ws-usual-steps"' in page
     options = re.findall(r'<option value="([^"]*)"></option>', page)

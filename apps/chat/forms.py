@@ -10,6 +10,7 @@ from apps.interventions.forms import (
     MultipleFileField,
     MultipleFileInput,
 )
+from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 from .models import MAX_NAME, MAX_TEXT
 from .services import clean_name
@@ -99,7 +100,13 @@ class MessageForm(forms.Form):
         label="Joindre",
         required=False,
         help_text=FILES_HINT,
-        widget=MultipleFileInput(attrs={"accept": ACCEPTED_FILES, "data-reduce": ""}),
+        widget=MultipleFileInput(
+            attrs={
+                "accept": ACCEPTED_FILES,
+                "data-reduce": "",
+                "data-max-size": MAX_ATTACHMENT_SIZE,
+            }
+        ),
     )
     token = forms.UUIDField(widget=forms.HiddenInput)
     apres = forms.IntegerField(required=False, min_value=0, widget=forms.HiddenInput)

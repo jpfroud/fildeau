@@ -386,9 +386,32 @@
       errors.hidden = messages.length === 0;
     };
 
+    /* Un fichier plus lourd que la limite (20 Mo) est dit dès son choix, avant tout envoi
+       (constat R52-1) ; pas une photo, que le téléphone réduit avant l'envoi. Le serveur refait
+       le contrôle. */
+    var limit = files ? Number(files.getAttribute("data-max-size")) || 0 : 0;
+    var heavyShown = false;
+    var heavy = function () {
+      for (var i = 0; files && limit && i < files.files.length; i += 1) {
+        var file = files.files[i];
+        if (file.size > limit && !(file.type && file.type.indexOf("image/") === 0)) {
+          return "Le fichier « " + file.name + " » dépasse " + Math.round(limit / (1024 * 1024)) + " Mo.";
+        }
+      }
+      return "";
+    };
+
     var showChosen = function () {
       if (!chosen || !files) {
         return;
+      }
+      var tooHeavy = heavy();
+      if (tooHeavy) {
+        showErrors([tooHeavy]);
+        heavyShown = true;
+      } else if (heavyShown) {
+        showErrors([]);
+        heavyShown = false;
       }
       chosen.textContent = "";
       var count = files.files.length;
@@ -442,6 +465,10 @@
       if (!text.value.trim() && !(files && files.files.length)) {
         showErrors([EMPTY]);
         text.focus();
+        return;
+      }
+      if (heavy()) {
+        showErrors([heavy()]);
         return;
       }
       sending = true;

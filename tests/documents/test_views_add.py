@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from apps.documents import targets, views
+from apps.documents.files import DOCUMENT_MAX_SIZE, VIDEO_MAX_SIZE
 from apps.documents.models import Document
 from tests import factories
 from tests import files as test_files
@@ -47,6 +48,14 @@ def test_from_the_rubric_company_or_an_intervention_number(office):
     assert 'name="numero"' in page
     assert 'enctype="multipart/form-data"' in page
     assert "documents/upload.js" in page
+
+
+def test_the_page_gives_the_limit_of_each_file_to_the_script(office):
+    """Constat R52-1 : une vidéo de plus de 50 Mo, un autre fichier de plus de 20 Mo, dits dès
+    leur choix, avant l'envoi ; le serveur refait le contrôle."""
+    page = office.get(URL).content.decode()
+    assert f'data-max-video="{VIDEO_MAX_SIZE}"' in page
+    assert f'data-max-file="{DOCUMENT_MAX_SIZE}"' in page
 
 
 def test_from_a_building_the_building_is_already_chosen(office):

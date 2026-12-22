@@ -18,7 +18,7 @@ from apps.worksites.access import worksites_visible_to
 
 from . import catalog, ranges, services, targets
 from .access import documents_visible_to
-from .files import MAX_TOTAL_SIZE
+from .files import DOCUMENT_MAX_SIZE, MAX_TOTAL_SIZE, VIDEO_MAX_SIZE
 from .forms import AddForm, EditForm
 from .models import Document
 
@@ -100,7 +100,14 @@ def _origin(request) -> _Origin:
 
 
 def _form_page(request, form, origin: _Origin, document=None):
-    context = {"form": form, "origin": origin, "document": document, "max_total": MAX_TOTAL_SIZE}
+    context = {
+        "form": form,
+        "origin": origin,
+        "document": document,
+        "max_total": MAX_TOTAL_SIZE,
+        "max_video": VIDEO_MAX_SIZE,
+        "max_file": DOCUMENT_MAX_SIZE,
+    }
     return render(request, "documents/form.html", context)
 
 

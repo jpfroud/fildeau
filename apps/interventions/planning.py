@@ -198,6 +198,20 @@ def stranded_keys(spans, hours: dict[int, DayHours]) -> frozenset:
     )
 
 
+def _day_runs(pieces) -> list[tuple[date, date, int, int]]:
+    """Barres d'une étape d'une partie du jour (``(jour, début, fin)`` en colonnes) : une par jour,
+    sauf des jours qui se suivent dans la semaine montrée et dont chaque barre prend le jour entier
+    (ses deux moitiés), réunis en une seule (recette R23-11, D-634)."""
+    runs: list[list] = []
+    for day, start, end in pieces:
+        whole = start % 2 == 0 and end == start + 1
+        if runs and whole and runs[-1][4] and start == runs[-1][3] + 1:
+            runs[-1][1], runs[-1][3] = day, end
+            continue
+        runs.append([day, day, start, end, whole])
+    return [(first, last, start, end) for first, last, start, end, _whole in runs]
+
+
 def site_days(start: date, end: date, days: frozenset[date]) -> list[date]:
     """Jours qu'une étape occupe (D-271) : ses jours ouvrés, parmi ceux lus pour la page. Un
     jour fermé n'est jamais occupé ; une étape posée sur des jours fermés n'en occupe aucun."""
@@ -457,7 +471,8 @@ class Bar:
     s'allonge pour montrer son libellé entier, comme sur la maquette, sans dépasser la semaine.
     Le créneau exact reste écrit dans la barre pour les lecteurs d'écran et dans son infobulle.
     ``fill`` : la vraie durée quand la barre est rallongée (décision 28) ; la vraie durée en plein,
-    la rallonge en contour pâle ; 0 quand la barre a sa vraie longueur."""
+    la rallonge sans cadre ni fond, où seul le texte déborde (recette R25-1, D-633) ; 0 quand la
+    barre a sa vraie longueur."""
 
     entry: Entry | None
     start: int
@@ -473,7 +488,7 @@ class Bar:
     # « du lundi 14.12 au mercredi 16.12 », écrits au téléphone comme les jours d'un rendez-vous.
     days: str = ""
     # Rendez-vous simple (spécification 025, R4) : ses demi-journées exactes en plein (rallonge
-    # pâle pour son libellé, décision 28) ; icône et bord propres, un lien vers sa fiche ;
+    # pour son libellé, décision 28, D-633) ; icône et bord propres, un lien vers sa fiche ;
     # ``place`` : son lieu.
     meeting: Meeting | None = None
     fill: int = 0  # vraie durée d'une barre rallongée (décision 28)
@@ -486,6 +501,11 @@ class Bar:
     # Étape dont tous les jours sont fermés (recette R28-2, D-629) : sur ses jours montrés,
     # « Fermé », à déplacer.
     closed: bool = False
+    # Libellé trop long pour la place, même rallongée : sur deux lignes (recette R25-1, D-633).
+    tight: bool = False
+    # Étape d'une partie du jour : les jours montrés de sa barre, un seul ou une suite de jours
+    # entiers (recette R23-11, D-634) ; vide pour toute autre barre.
+    run: tuple = ()
 
     @property
     def kind(self) -> str:
@@ -546,9 +566,21 @@ class Bar:
 
     @property
     def halves(self) -> int:
-        """Vraie durée de la barre en demi-journées, sans sa rallonge pâle (décision 28) : une
+        """Vraie durée de la barre en demi-journées, sans sa rallonge (décision 28, D-633) : une
         étape du matin rallongée pour son nom reste une demi-barre (spec 024)."""
         return self.fill or self.span
+
+    @property
+    def day_start(self) -> int:
+        """Colonne de départ sous 1024 px (recette R24-8, D-634) : une demi-journée prend toute la
+        largeur de son jour, son moment écrit ; la demi-case n'est dessinée que dès 1024 px."""
+        return self.start if self.start % 2 else self.start - 1
+
+    @property
+    def day_span(self) -> int:
+        """Nombre de colonnes sous 1024 px : ses jours entiers, sans rallonge (D-634)."""
+        end = self.start + self.halves - 1
+        return (end if end % 2 == 0 else end + 1) - self.day_start + 1
 
     @property
     def order(self) -> tuple:
@@ -607,8 +639,10 @@ def _bars(
     son premier à son dernier jour occupé montré (``occupied`` : jours ouvrés et horaires de la
     semaine, D-271) ; une étape d'une partie du jour (spec 024, R5) a une barre par jour occupé,
     en plein sur les seules moitiés que couvre son moment (revue technique RV1 : son temps n'est
-    jamais allongé), le nom du chantier dans une rallonge pâle sur la demi-journée libre d'à
-    côté (décision 28, comme un rendez-vous), les flèches sur la première et la dernière.
+    jamais allongé), sauf des jours qui se suivent où ses heures prennent le matin et
+    l'après-midi : une seule barre pour eux (recette R23-11, D-634). Le nom du chantier d'abord,
+    ses heures ensuite, dans la rallonge sur les demi-journées libres d'à côté (décision 28,
+    D-633, comme un rendez-vous), les flèches sur la première et la dernière.
     Toutes sont placées avec les interventions pour que les libellés tiennent compte de toutes.
 
     ``absences`` : absences de la ligne (rang 13) ; chacune couvre exactement ses demi-journées
@@ -697,16 +731,25 @@ def _bars(
                 )
             )
             continue
-        last = len(days) - 1
-        for index, day in enumerate(days):
+        pieces = []
+        for day in days:
             hours = occupied.hours_of(day)
             begin, finish = span.moment.window(hours)
             middle = split(hours)
             start = 2 * columns[day] + (1 if begin >= middle else 0)
             end = 2 * columns[day] + (0 if finish <= middle else 1)
-            first_bar, last_bar = before and index == 0, after and index == last
+            pieces.append((day, start, end))
+        # Le chantier d'abord, ses heures ensuite (recette R23-11, D-634) : le libellé à écrire.
+        label = f"{span.title} · {span.moment.when}"
+        for first, last, start, end in _day_runs(pieces):
+            first_bar = before and first == days[0]
+            last_bar = after and last == days[-1]
+            # Une suite de jours entiers (des heures qui prennent le matin et l'après-midi) fait une
+            # seule barre, comme une étape de toute la journée (recette R23-11, D-634).
+            run = tuple(day for day in days if first <= day <= last)
+            shown_days = "" if len(run) == 1 else days_text(first, last)
             placed.append(
-                (None, span, None, start, end, first_bar, last_bar, span.title, "", None, day)
+                (None, span, None, start, end, first_bar, last_bar, label, shown_days, None, run)
             )
     for absence in absences:
         away = Away.of(absence)
@@ -717,7 +760,7 @@ def _bars(
         begin, finish = away.span.minutes()
         start = 2 * columns[days[0]] + (1 if begin >= NOON and not before else 0)
         end = 2 * columns[days[-1]] + (0 if finish <= NOON and not after else 1)
-        placed.append((None, None, away, start, end, before, after, away.label, "", None, None))
+        placed.append((None, None, away, start, end, before, after, away.label, "", None, ()))
     for meeting in meetings:
         span = meeting.span()
         days = [day for day in shown if span.covers(day)]
@@ -727,31 +770,44 @@ def _bars(
         begin, finish = span.minutes()
         start = 2 * columns[days[0]] + (1 if begin >= NOON and not before else 0)
         end = 2 * columns[days[-1]] + (0 if finish <= NOON and not after else 1)
-        placed.append((None, None, None, start, end, before, after, "", "", meeting, None))
+        placed.append((None, None, None, start, end, before, after, "", "", meeting, ()))
     starts = [item[3] for item in placed]
     bars = []
-    for entry, span, away, start, end, before, after, label, shown_days, meeting, day in placed:
+    for entry, span, away, start, end, before, after, label, shown_days, meeting, run in placed:
+        run = run or ()  # les jours d'une barre d'étape d'une partie du jour seulement
         if away:
             bars.append(Bar(None, start + 1, end - start + 1, before, after, away=away))
             continue
         # La barre s'allonge pour son libellé jusqu'à la barre suivante ; la rallonge n'est pas
-        # du temps pris : la vraie durée reste pleine, la rallonge en contour pâle (décision 28).
-        # Une étape d'une partie du jour aussi : le nom du chantier dans sa rallonge pâle.
+        # du temps pris : la vraie durée reste pleine, la rallonge sans cadre ni fond, seul le
+        # texte y déborde (décision 28, D-633). Une étape d'une partie du jour aussi.
         length = end - start + 1
         room = min((other for other in starts if other > end), default=halves) - start
         if meeting:  # « Séance – Point avec l'architecte » (``meetings.label``)
             label = f"{meeting.get_kind_display()} – {meeting.title}"
         wanted = label_halves(label, len(shown), lane_px)
-        if day:
-            # Étape d'une partie du jour (RV1) : une demi-barre prend au plus la demi-journée
-            # libre d'à côté pour son nom ; sur deux moitiés, ses heures suffisent.
-            wanted = min(wanted, 2) if length == 1 else 0
         width = max(length, min(wanted, room))
         fill = length if width > length else 0
+        # Faute de place, le libellé passe sur deux lignes dans la même hauteur (R25-1, D-633) :
+        # seulement si son texte le plus court (sans la sorte, que la barre étroite cache) ne
+        # tient pas sur une ligne ; sinon il garde sa taille.
+        if entry is not None:
+            short = entry.intervention.location.building.street_line
+        else:
+            short = meeting.title if meeting else label
+        tight = label_halves(short, len(shown), lane_px) > width
         if meeting:
             bars.append(
                 Bar(
-                    None, start + 1, width, before, after, meeting.place, meeting=meeting, fill=fill
+                    None,
+                    start + 1,
+                    width,
+                    before,
+                    after,
+                    meeting.place,
+                    meeting=meeting,
+                    fill=fill,
+                    tight=tight,
                 )
             )
             continue
@@ -767,8 +823,10 @@ def _bars(
                 site=span,
                 days=shown_days,
                 fill=fill,
-                day=day,
+                day=run[0] if len(run) == 1 else None,
                 closed=span is not None and span.key in stranded,
+                tight=tight,
+                run=run,
             )
         )
     return sorted(bars, key=lambda bar: (bar.start, bar.order))
@@ -849,12 +907,13 @@ class DayMeeting:
 
 def _bar_days(bar, occupied: Opening, shown=()) -> list[date]:
     """Jours d'une barre d'étape dans la semaine au téléphone (R-135) : une étape d'une partie
-    du jour a une barre par jour (spec 024), qui ne compte que pour le sien ; une étape dont tous
-    les jours sont fermés, ses jours montrés (R28-2) ; sinon, les jours que l'étape occupe."""
+    du jour a une barre par jour ou par suite de jours entiers (spec 024, R23-11), qui ne compte
+    que pour les siens ; une étape dont tous les jours sont fermés, ses jours montrés (R28-2) ;
+    sinon, les jours que l'étape occupe."""
     if bar.closed:
         return [day for day in shown if bar.site.start <= day <= bar.site.end]
-    if bar.day:
-        return [bar.day]
+    if bar.run:
+        return list(bar.run)
     return occupied.site_days(bar.site.start, bar.site.end, bar.site.moment)
 
 
@@ -1178,14 +1237,14 @@ def office_week(
 
 
 def _bar_span(bar: Bar) -> Appointment:
-    """Les jours et le moment d'une barre de travail : intervention, rendez-vous ou étape (le
-    jour de sa barre pour une étape d'une partie du jour, spec 024)."""
+    """Les jours et le moment d'une barre de travail : intervention, rendez-vous ou étape (les
+    jours de sa barre pour une étape d'une partie du jour, spec 024, R23-11)."""
     if bar.entry:
         return Appointment.of(bar.entry.intervention)
     if bar.meeting:
         return bar.meeting.span()
     moment = bar.site.moment
-    first, last = (bar.day, bar.day) if bar.day else (bar.site.start, bar.site.end)
+    first, last = (bar.run[0], bar.run[-1]) if bar.run else (bar.site.start, bar.site.end)
     return Appointment(first, last, moment.slot, moment.start_time, moment.end_time)
 
 

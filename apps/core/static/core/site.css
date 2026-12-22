@@ -4466,12 +4466,9 @@ a.bar-link::before { width: 1.15rem; height: 1.15rem; background-color: var(--ba
 }
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Barre de chantier : le moment écrit (des heures précises) passe avant le nom, qui seul prend
-   les points de suspension et emporte le « · » qui l'annonce ; trop étroite même pour elles, la
-   barre coupe les heures à leur tour, par des points de suspension (QA de la spec 024, ISSUE-001). */
-.bar-place:has(> .bar-site) { display: flex; column-gap: 0.3em; }
-.bar-place > .bar-when { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.bar-place > .bar-site { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Barre de chantier : le chantier d'abord, son moment ensuite, partout (recette R23-11, D-634) ;
+   trop étroite, la ligne perd d'abord les heures, puis la fin du nom, par des points de
+   suspension. */
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
 .bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : l'adresse garde la
@@ -4518,27 +4515,46 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-/* Décision 28 : une barre rallongée pour que son libellé tienne garde sa vraie durée en plein ;
-   la rallonge (la place du texte, pas du temps pris) est un contour pâle. ``fill-N`` : sa vraie
-   durée, ``span-M`` : sa longueur ; le voile pâle commence à N/M de la barre (marges des barres
-   comprises). Au téléphone, chaque barre est une rangée entière : rien à distinguer. */
-@media (min-width: 48rem) {
-  .bar.bar--extended { position: relative; box-shadow: none; }
-  .bar.bar--extended > a.bar-link { position: relative; z-index: 1; }
-  .bar.bar--extended::after {
+/* Décision 28, changée d'après la recette (R25-1, R23-6, D-633) : une barre rallongée pour que
+   son libellé tienne garde sa vraie durée en plein ; la rallonge n'a ni cadre ni fond : seul le
+   texte déborde sur les demi-journées libres, comme dans un tableur, et elles restent à toucher
+   (la case dessous ouvre « Nouvelle intervention »). ``fill-N`` : sa vraie durée, ``span-M`` : sa
+   longueur ; le tube n'est dessiné que sur ses N premières demi-journées (marges comprises), par
+   « ::before », avec le fond, le trait et la lueur de la barre ; seul ce morceau ouvre la fiche
+   (« ::after » du lien). Sous 1024 px, une barre prend ses jours entiers, sans rallonge (R24-8) ;
+   au téléphone, chaque barre est une rangée entière. */
+@media (min-width: 64rem) {
+  .lane .bars > .bar.bar--extended {
+    position: relative;
+    z-index: 0;
+    padding: 1.6px;
+    background-size: 0 0;
+    border-width: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .lane .bars > .bar.bar--extended::before,
+  .lane .bars > .bar.bar--extended > a.bar-link::after {
     content: "";
     position: absolute;
-    top: -1.5px;
-    right: -1.5px;
-    bottom: -1.5px;
-    left: calc((100% + 0.4rem + 3px) * var(--fill) / var(--span) - 0.2rem - 1.5px);
-    border: 1.5px solid rgba(190, 215, 255, 0.45);
-    border-left: 1.5px solid;
-    border-left-color: inherit;
-    border-radius: 0 6px 6px 0;
-    background: rgba(4, 12, 26, 0.88);
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc((100% + 0.4rem) * var(--fill) / var(--span) - 0.4rem);
   }
-  .bar--after.bar--extended::after { right: 0; border-right: 0; border-radius: 0; }
+  .lane .bars > .bar.bar--extended::before {
+    z-index: -1;
+    background: inherit;
+    background-size: auto;
+    border: 1.6px solid transparent;
+    border-radius: inherit;
+    box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
+  }
+  .lane .bars > .bar.bar--extended > a.bar-link::after { pointer-events: auto; }
+  .lane .bars > .bar--before.bar--extended::before { border-left-width: 0; }
+  .lane .bars > .bar.ws-bar--late.bar--extended::before { border: 2px solid #ff5a64; box-shadow: 0 0 7px rgba(var(--bar-near), 0.7), inset 0 0 4px rgba(60, 200, 0, 0.4); }
+  .lane .bars > .bar.bar--clash.bar--extended::before { border-top-width: 2px; border-bottom-width: 2px; box-shadow: 0 0 7px rgba(var(--bar-near), 0.7); }
+  .lane .bars > .bar.meeting-bar.bar--extended::before { border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
   .fill-1 { --fill: 1; }
   .fill-2 { --fill: 2; }
   .fill-3 { --fill: 3; }
@@ -4565,6 +4581,30 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
   .bar--extended.span-12 { --span: 12; }
   .bar--extended.span-13 { --span: 13; }
   .bar--extended.span-14 { --span: 14; }
+  /* Barre étroite, même rallongée : le texte sur deux lignes dans la même hauteur (R25-1). */
+  .bars > .bar.bar--tight .bar-place {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 0.7rem;
+    line-height: 0.97;
+    white-space: normal;
+    hyphens: auto;
+  }
+}
+@media (min-width: 64rem) and (hover: hover) {
+  .lane .bars > .bar.bar--extended:hover::before { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(var(--bar-near), 0.6); }
+}
+/* Au doigt (iPad compris), une barre fait au moins 40 px de haut, 6 px de l'une à l'autre : le doigt
+   n'en couvre qu'une (recette R24-11, D-635) ; une barre étroite garde ses deux lignes, en grand. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  .bars { row-gap: 0.375rem; }
+}
+@media (min-width: 64rem) and (pointer: coarse) {
+  .bars { min-height: 2.5rem; }
+  .bars > .bar { height: 2.5rem; }
+  .bars > .bar.bar--tight .bar-place { font-size: 0.78rem; line-height: 1.15; }
 }
 /* Rang 13 : une absence à la semaine et au tableau de bord, en barre grise en pointillé comme le
    repère « absent » du mois (.chip--absent) : « Congé » ou « Absent », jamais le motif ; ni lien,
@@ -4639,7 +4679,6 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   .bar { container-type: normal; }
   a.bar-link { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
   .bar-place { flex: 1 1 0; white-space: normal; }
-  .bar-place:has(> .bar-site) { display: block; }
   .bar-when--half { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
@@ -4713,8 +4752,26 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   table.planning .bar-time { display: block; grid-area: time; min-width: 0; overflow: hidden; color: #d7e9ff; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   table.planning .away-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "place" "time"; }
   table.planning .away-bar .bar-time { color: var(--muted); }
-  table.planning .ws-bar a.bar-link { grid-template-areas: "icon place"; }
-  table.planning .ws-bar .bar-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  table.planning .ws-bar a.bar-link:not(:has(> .bar-time)) { grid-template-areas: "icon place"; }
+  table.planning .ws-bar a.bar-link:not(:has(> .bar-time)) .bar-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; hyphens: auto; }
+  table.planning .ws-bar .bar-when { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Recette R24-8 (D-634) : une demi-journée prend toute la largeur de son jour, son moment écrit
+     en deuxième ligne ; la demi-case n'est dessinée que dès 1024 px. */
+  table.planning .bars > .bar { grid-column: var(--dat) / span var(--dsp); }
+  .dat-1 { --dat: 1; }
+  .dat-3 { --dat: 3; }
+  .dat-5 { --dat: 5; }
+  .dat-7 { --dat: 7; }
+  .dat-9 { --dat: 9; }
+  .dat-11 { --dat: 11; }
+  .dat-13 { --dat: 13; }
+  .dsp-2 { --dsp: 2; }
+  .dsp-4 { --dsp: 4; }
+  .dsp-6 { --dsp: 6; }
+  .dsp-8 { --dsp: 8; }
+  .dsp-10 { --dsp: 10; }
+  .dsp-12 { --dsp: 12; }
+  .dsp-14 { --dsp: 14; }
 }
 @container (max-width: 5.6rem) {
   .bar-time-end { display: none; }

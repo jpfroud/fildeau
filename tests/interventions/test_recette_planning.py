@@ -10,6 +10,7 @@
   (R24-1, R24-4 ; D-630).
 """
 
+import re
 from datetime import date, time, timedelta
 from html import unescape
 
@@ -280,3 +281,33 @@ def test_a_morning_job_leaves_the_afternoon_free_each_range_with_its_plus(
             f"{create}?jour=2026-12-14&personne={technicien_b.pk}"
             f"&moment=heure&debut={start}&fin={end}"
         ) in html
+
+
+# Barres de la semaine (recette R25-1, R23-6, R24-8, D-633, D-634) ------------------------------
+
+
+def test_a_bar_with_free_halves_after_it_is_extended_and_one_without_is_tight(
+    hours, direction, technicien, login_client, bureau
+):
+    """Après-midi et jours libres après lui : le libellé d'un travail du lundi matin déborde sur les
+    demi-journées libres (``fill`` : sa vraie durée). Un travail du jeudi matin suivi d'un autre
+    l'après-midi n'a pas de place : son libellé passe sur deux lignes (``tight``). Sous 1024 px,
+    chaque barre prend son jour entier (``day_start``, ``day_span``)."""
+    thursday = MONDAY + timedelta(days=3)
+    factories.planned(direction, [technicien], MONDAY, "matin")
+    factories.planned(direction, [technicien], thursday, "matin")
+    factories.planned(direction, [technicien], thursday, "apres_midi")
+    week = planning.office_week(MONDAY, today=TODAY, lane_px=planning.WEEK_LANE_PX)
+    [row] = [row for row in week.rows if row.worker == technicien]
+    monday, morning, afternoon = (bar for bar in row.bars if bar.entry)
+    assert (monday.start, monday.fill, monday.span > 1, monday.tight) == (1, 1, True, False)
+    assert (morning.start, morning.span, morning.fill, morning.tight) == (7, 1, 0, True)
+    assert [(bar.day_start, bar.day_span) for bar in (monday, morning, afternoon)] == [
+        (1, 2),
+        (7, 2),
+        (7, 2),
+    ]
+    html = login_client(bureau).get(reverse("planning:week"), {"semaine": "2026-12-14"})
+    html = html.content.decode()
+    assert 'class="bar at-7 span-1 dat-7 dsp-2 bar--tight"' in html
+    assert re.search(r'class="bar at-1 span-\d+ dat-1 dsp-2 bar--extended fill-1"', html)

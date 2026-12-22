@@ -23,7 +23,7 @@
     </form>
     {% if office %}<a class="button i-plus" href="{% url 'documents:add' %}">Ajouter un document</a>{% endif %}
   </div>
-  <form method="get" class="doc-filters" aria-label="Filtres de la liste">
+  <form method="get" class="doc-filters" aria-label="Filtres de la liste" hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#doc-results" hx-select="#doc-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#doc-clear">
     {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
     {% if filters.text %}<input type="hidden" name="q" value="{{ filters.text }}">{% endif %}
     <div class="doc-filter">
@@ -47,9 +47,11 @@
         {% for value, label in periods %}<option value="{{ value }}"{% if value == filters.period %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>
-    <button type="submit" class="secondary">Filtrer</button>
-    {% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}
+    <button type="submit" class="secondary filter-submit">Filtrer</button>
+    <span id="doc-clear">{% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}</span>
   </form>
+  {# Décision 16 (D-399) : un choix met à jour cette région et le lien « Tout afficher ». #}
+  <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>
   {% if page.rows %}
     <ul class="doc-list" aria-describedby="doc-count">
@@ -69,4 +71,5 @@
   {% else %}
     <p>Aucun document ne vous est montré pour l'instant.</p>
   {% endif %}
+  </div>
 {% endblock %}

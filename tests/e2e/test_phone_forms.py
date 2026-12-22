@@ -8,6 +8,7 @@ plus petit, et au bureau pour ce qui n'y change pas.
 """
 
 import os
+import re
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -137,4 +138,8 @@ def test_tracking_filters_always_open_at_the_desk(page: Page):
     page.goto(f"{BASE_URL}/suivi/")
     expect(page.locator("details.filters-fold > summary")).to_be_hidden()
     expect(page.get_by_label("État")).to_be_visible()
-    expect(page.get_by_role("button", name="Filtrer")).to_be_visible()
+    # Décision 16 (D-399) : les filtres agissent au choix, sans bouton « Filtrer » à l'écran.
+    assert page.get_by_role("button", name="Filtrer").bounding_box()["width"] <= 1
+    page.get_by_label("État").select_option("toutes")
+    expect(page).to_have_url(re.compile("etat=toutes"))
+    expect(page.get_by_role("status")).to_contain_text("intervention")

@@ -2597,6 +2597,15 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 }
 .filter-links a:hover { color: #e8f1f8; border-bottom-color: var(--edge-strong); }
 .filter-links a[aria-current] { color: var(--cyan); border-bottom-color: var(--cyan); }
+/* Les formulaires de filtres agissent au choix (décision 16, D-399) : avec les scripts, leur bouton
+   « Filtrer » est caché à l'écran ; il reste le bouton par défaut (Entrée dans un champ) et
+   réapparaît quand on y arrive au clavier. Sans script, il reste affiché. */
+@media (scripting: enabled) {
+  .filter-submit:not(:focus-visible) {
+    position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; margin: 0; padding: 0;
+    border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
 
 /* Planning des équipes (M4, D-130, D-137) : une ligne serrée par intervenant (repère rond et
    nom), une barre bleue par intervention, d'une ligne, en demi-journées ; le jour en cours en

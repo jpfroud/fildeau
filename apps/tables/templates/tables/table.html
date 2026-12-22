@@ -1,16 +1,18 @@
 {% extends "tables/base.html" %}
 {% block table %}
   {# Un tableau du bureau (lot F15, FR-009, FR-010) : filtres et recherche dans l'adresse, nombre de lignes filtrées, tableau trié par ses titres, pages de 50 lignes, exports de toute la liste filtrée. #}
-  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate>
+  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     <div class="field-row">
       {% for field in form %}<div class="field{% if field.name == 'q' %} grow{% endif %}{% if field.widget_type == 'checkbox' %} tbl-check{% endif %}">{{ field.as_field_group }}</div>{% endfor %}
     </div>
     {% if ordering.key != table.sort or ordering.order != table.order %}<input type="hidden" name="tri" value="{{ ordering.key }}"><input type="hidden" name="ordre" value="{{ ordering.order }}">{% endif %}
     <div class="actions">
-      <button type="submit">Filtrer</button>
+      <button type="submit" class="filter-submit">Filtrer</button>
       <a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>
     </div>
   </form>
+  {# Décision 16 (D-399) : un choix met à jour cette région seule, le formulaire reste tel quel. #}
+  <div id="tbl-results">
   <div class="list-head">
     <p role="status"><strong>{{ count }}</strong></p>
     {% if page.paginator.count %}
@@ -27,4 +29,5 @@
   {% else %}
     <p class="tbl-empty">{{ table.empty }}</p>
   {% endif %}
+  </div>
 {% endblock %}

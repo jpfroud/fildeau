@@ -155,14 +155,13 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     section_tab(page, "Tableaux", "Chantiers", heading="Tableaux")
     assert page.locator("nav.section-tabs").get_by_role("link").all_inner_texts() == OFFICE_TABS
     page.get_by_label(_label("Rechercher")).fill(token)
-    page.get_by_role("button", name="Filtrer").click()
+    page.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
     row = page.locator(".tbl tbody tr", has_text=token)
     expect(row).to_contain_text(client)
     page.set_viewport_size({"width": 375, "height": 812})
     assert page.evaluate(FRAME_SCROLLS)
     _fits(page, DESK)
     page.get_by_label(_label("En retard")).check()
-    page.get_by_role("button", name="Filtrer").click()
     expect(page).to_have_url(re.compile("retard=on"))
     expect(page.locator(".tbl tbody tr", has_text=token)).to_have_count(0)
     page.get_by_role("link", name="Effacer les filtres").click()
@@ -181,7 +180,6 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
             months = page.get_by_label(_label("Mois")).locator("option")
             other = months.nth(1).get_attribute("value")
             page.get_by_label(_label("Mois")).select_option(other)
-            page.get_by_role("button", name="Filtrer").click()
             expect(page).to_have_url(re.compile(f"mois={other}"))
     for path in DIRECTION_PATHS:
         assert page.goto(f"{BASE_URL}{path}").status == 403, path

@@ -279,9 +279,8 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.get_by_text("Page 2 sur 2")).to_be_visible()
     _screen_ok(page, screen)
 
-    # Filtrer garde la recherche ; passer de page garde les deux.
+    # Le choix agit seul (D-399) et garde la recherche ; passer de page garde les deux.
     page.get_by_label("Nature").select_option(label="Documents")
-    page.get_by_role("button", name="Filtrer").click()
     expect(page).to_have_url(re.compile(rf"nature=document&q={token}|q={token}&nature=document"))
     expect(page.locator("#doc-count")).to_have_text("28 documents")
     page.get_by_role("link", name="Suivante →").click()

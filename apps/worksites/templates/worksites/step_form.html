@@ -7,7 +7,7 @@
   </div>
   {# Étape datée avec son équipe (FR-005) : l'équipe par défaut du chantier est proposée à l'ajout. #}
   <form method="post" class="request-form ws-form" novalidate>
-    {% csrf_token %}
+    {% csrf_token %}{% if step %}{{ form.seen }}{% endif %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>L'étape n'est pas enregistrée : corrigez les éléments signalés.</p></div>{% endif %}
     {# Sous le nom, son aide, puis un bouton par étape habituelle pas encore créée, qui remplit le nom (relecture iOS R-139, D-539) : au téléphone, la liste du champ ne se voit pas ; elle reste pour la saisie au clavier. #}
     <div class="field{% if form.label.errors %} has-error{% endif %}">

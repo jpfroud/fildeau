@@ -633,22 +633,41 @@ class JournalRow:
     field: str
     old: str
     new: str
+    prints: tuple[str, ...] = ()
 
 
 # Une action qui nomme déjà son champ ne le redit pas (relecture de l'iPhone : « Rendez-vous ·
 # Rendez-vous », « Changement d'état · État ») : la cellule reste vide, et son « · » avec elle.
-SAYS_ITS_FIELD = {("intervention.status", "status"), ("intervention.appointment", "appointment")}
+SAYS_ITS_FIELD = {
+    ("intervention.status", "status"),
+    ("intervention.appointment", "appointment"),
+    ("visit.record", "visit"),
+    ("assignment.add", "worker"),
+    ("assignment.remove", "worker"),
+}
+
+
+def _prints(text: str) -> tuple[str, tuple[str, ...]]:
+    """Les empreintes d'un passage (« récapitulatif SHA-256 … ») restent dans la base et le PDF ;
+    à l'écran, elles se replient sous « Empreintes » (liste t1, V10)."""
+    parts = text.split(" · ")
+    prints = tuple(part for part in parts if "SHA-256 " in part)
+    if not prints:
+        return text, ()
+    return " · ".join(part for part in parts if "SHA-256 " not in part), prints
 
 
 def journal_row(entry) -> JournalRow:
     said = (entry.action, entry.field) in SAYS_ITS_FIELD
+    new, prints = _prints(entry.new_value)
     return JournalRow(
         at=timezone.localtime(entry.at),
         who=entry.actor.display_name if entry.actor else "Système",
         action=ACTIONS.get(entry.action, entry.action),
         field="" if said else FIELDS.get(entry.field, entry.field),
         old=entry.old_value,
-        new=entry.new_value,
+        new=new,
+        prints=prints,
     )
 
 

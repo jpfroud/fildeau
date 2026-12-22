@@ -17,9 +17,9 @@ from apps.core.policies import access_policy
 from apps.core.submissions import AlreadyRecordedError, recorded_once
 
 from . import extras, files, finance, sheets, states
-from .forms import DepositForm, ExtraWorkForm, InvoiceForm, LabourCostForm
+from .forms import DepositForm, ExtraStateForm, ExtraWorkForm, InvoiceForm, LabourCostForm
 from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Worksite
-from .views import refused, to_detail, visible_worksite
+from .views import corrected_worksite, refused, to_detail, visible_worksite
 from .views_files import _already, _cancelled, _chosen_step, _page, _sent
 
 office = access_policy("office")
@@ -70,15 +70,33 @@ def extra_add(request, number):
     return _sent(request, worksite)
 
 
+def _classified_meanwhile(request, work) -> bool:
+    """Quelqu'un a classé ce travail depuis que cette fiche du bureau est ouverte : sa décision
+    est dite, rien ne la remplace sans avoir été lue (D-671). Jamais au terrain, qui n'apprend
+    pas l'état d'un travail (D-330)."""
+    form = ExtraStateForm(request.POST, initial={"state": work.state})
+    if form.is_valid():
+        return False
+    state = work.get_state_display()
+    messages.error(
+        request,
+        f"Quelqu'un vient de classer ce travail « {state} » : rien n'est changé. Vérifiez, puis "
+        "recommencez ici si besoin.",
+    )
+    return True
+
+
 @office
 @require_POST
 def extra_classify(request, number, work_id):
     """« À facturer » ou « Non facturable » (FR-004) ; même état : rien n'est écrit."""
-    worksite = visible_worksite(request, number)
+    worksite = corrected_worksite(request, number)
     work = _work(worksite, work_id)
     state = request.POST.get("state", "")
     if state not in extras.CLASSES:
         messages.error(request, "Choisissez « À facturer » ou « Non facturable ».")
+        return to_detail(worksite)
+    if _classified_meanwhile(request, work):
         return to_detail(worksite)
     try:
         if extras.classify(work, state, actor=request.user):
@@ -96,8 +114,10 @@ def extra_classify(request, number, work_id):
 def extra_remove(request, number, work_id):
     """Retrait doux (D-330) : son auteur tant qu'il est « À classer », le bureau tant que le
     chantier n'est ni annulé ni facturé ; 403 pour une autre personne ; ses photos restent."""
-    worksite = visible_worksite(request, number)
+    worksite = corrected_worksite(request, number)
     work = _work(worksite, work_id)
+    if request.user.allows("office") and _classified_meanwhile(request, work):
+        return to_detail(worksite)
     try:
         if extras.remove(work, actor=request.user):
             messages.success(request, "Travail supplémentaire retiré.")
@@ -128,7 +148,7 @@ def recap(request, number):
         "today": today,
         # La suite (C-G14) : la référence de la facture à la fin, comme sur la fiche (FR-061).
         "number": worksite.number,
-        "invoice_form": InvoiceForm(initial={"invoice_reference": worksite.invoice_reference}),
+        "invoice_form": InvoiceForm(initial=InvoiceForm.initial_for(worksite)),
         "is_invoiced": worksite.is_invoiced,
         "invoiced": sheets.invoiced_text(worksite),
     }
@@ -169,14 +189,15 @@ def _deposit_page(request, worksite, form):
 @require_http_methods(["GET", "POST"])
 def deposit_add(request, number):
     """Acompte : montant, date (aujourd'hui proposé), référence bexio facultative (FR-012) ;
-    refusé sur un chantier annulé ou facturé. Aucun appel à bexio (lot F13)."""
-    worksite = visible_worksite(request, number)
+    refusé sur un chantier annulé ou facturé, et quand un autre acompte a été noté ou retiré
+    depuis que la page est ouverte (D-671). Aucun appel à bexio (lot F13)."""
+    worksite = corrected_worksite(request, number)
     if _deposit_refused(request, worksite):
         return _to_card(request, worksite)
-    today = timezone.localdate()
+    shown = {"today": timezone.localdate(), "paid": finance.paid(worksite)}
     if request.method != "POST":
-        return _deposit_page(request, worksite, DepositForm(today=today))
-    form = DepositForm(request.POST, today=today)
+        return _deposit_page(request, worksite, DepositForm(**shown))
+    form = DepositForm(request.POST, **shown)
     if not form.is_valid():
         return _deposit_page(request, worksite, form)
     data = form.cleaned_data
@@ -216,7 +237,10 @@ def deposit_remove(request, number, deposit_id):
 def cost_settings(request):
     """Onglet « Coût horaire » de Paramètres (FR-017, D-334) : montant actuel, dernier
     réglage, changements passés ; la Direction seulement (FR-019)."""
-    current = LabourCost.objects.select_related("updated_by").filter(pk=1).first()
+    saved = LabourCost.objects.select_related("updated_by").filter(pk=1)
+    if request.method == "POST":
+        saved = saved.select_for_update(of=("self",))
+    current = saved.first()
     initial = {"hourly_rate": current.hourly_rate} if current else {}
     form = LabourCostForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():

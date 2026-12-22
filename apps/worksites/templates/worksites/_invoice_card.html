@@ -2,7 +2,7 @@
 <section class="card ws-invoice-card{% if extra_class %} {{ extra_class }}{% endif %}" aria-labelledby="ws-invoice-title">
   <h2 id="ws-invoice-title" class="card-title i-file">Facture</h2>
   <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
-    {% csrf_token %}
+    {% csrf_token %}{{ invoice_form.seen }}
     <div class="field">{{ invoice_form.invoice_reference.as_field_group }}</div>
     <p class="hint">{% if is_invoiced %}Facturé {{ invoiced }}. Si vous effacez la référence, le chantier revient dans «&nbsp;À facturer&nbsp;».{% else %}Terminé : il reste dans «&nbsp;À facturer&nbsp;» jusqu'à la saisie de sa référence.{% endif %}</p>
     {# « Enregistrer » suffit sous ce champ ; le nom complet reste pour les lecteurs d'écran (relecture iOS R-126). #}

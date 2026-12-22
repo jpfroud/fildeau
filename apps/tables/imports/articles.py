@@ -6,6 +6,7 @@ Article déjà présent : même nom, sans majuscules, dans la même famille, arc
 montant dans les textes (règle du dépôt : les techniciens les lisent).
 """
 
+from apps.stock import display
 from apps.stock import services as stock
 from apps.stock.models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_UNIT, Article, Family
 
@@ -40,6 +41,11 @@ class Articles(Kind):
             text = line.values.get(column.key)
             if isinstance(text, str) and stock.has_money(text):
                 line.refuse(column.title, stock.MONEY)
+            # Pièces, boîtes, rouleaux et sacs : des nombres entiers (D-690).
+            if column.key in ("quantity", "threshold"):
+                refusal = display.whole_refusal(text, line.values.get("unit") or "")
+                if refusal:
+                    line.refuse(column.title, refusal)
 
     def key(self, row: dict) -> tuple:
         return (same(row["family"]), same(row["name"]))

@@ -6,6 +6,7 @@ règle, à deux longueurs.
 """
 
 import re
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 
@@ -43,10 +44,27 @@ def headline(text: str, limit: int = TITLE_CHARS) -> str:
     return head.rstrip(" ,;:–-") + "…"
 
 
+# Unités qui prennent un pluriel (D-690) ; « pce », « m », « kg » et « l » sont des abréviations.
+PLURALS = {
+    "boîte": "boîtes",
+    "rouleau": "rouleaux",
+    "sac": "sacs",
+    "pièce": "pièces",
+    "lot": "lots",
+}
+
+
+def unit_text(quantity, unit: str) -> str:
+    """L'unité accordée avec ce nombre : « 1 boîte », « 3 boîtes », « −2 sacs », « 3 pce ».
+    ``quantity`` : un nombre, ou le nombre déjà écrit (« 1,5 »)."""
+    number = Decimal(str(quantity).replace(",", "."))
+    return PLURALS.get(unit.casefold(), unit) if abs(number) >= 2 else unit
+
+
 def used_label(label: str, quantity: str, unit: str) -> str:
     """Ligne de matériel du rapport (s1-09, D-148) : « Joint 40 mm × 2 » ; l'unité sauf la
     pièce : « Tube × 3 m ». ``quantity`` est déjà écrite (« 1,5 »)."""
-    shown_unit = "" if unit == "pce" else f" {unit}"
+    shown_unit = "" if unit == "pce" else f" {unit_text(quantity, unit)}"
     return f"{label} × {quantity}{shown_unit}"
 
 

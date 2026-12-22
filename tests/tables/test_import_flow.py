@@ -117,7 +117,8 @@ def _import(content, user):
 
 
 def test_the_import_creates_everything_and_says_so(direction):
-    done = _import(_file(_row("Mitigeur", "4"), _row("Vanne", "2,5")), direction)
+    tube = ("Robinetterie", "Tube", "m", "2,5", "", "")
+    done = _import(_file(_row("Mitigeur", "4"), tube), direction)
     assert done.summary == "2 articles créés, 0 déjà présents"
     entry = AuditEntry.objects.get(action="import.done")
     assert (entry.object_type, entry.object_id, entry.new_value) == (

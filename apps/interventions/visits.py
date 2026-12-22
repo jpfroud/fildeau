@@ -38,7 +38,7 @@ from .models import (
     duration_label,
 )
 from .planning import name_order
-from .text import used_label
+from .text import unit_text, used_label
 
 VERSION = 1
 OUTCOME_LINES = {
@@ -118,7 +118,7 @@ class MaterialRow:
     label: str
 
     def __str__(self) -> str:
-        return f"{self.quantity} {self.unit} · {self.label}"
+        return f"{self.quantity} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def used_label(self) -> str:

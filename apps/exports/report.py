@@ -29,6 +29,7 @@ from apps.interventions import photos, visits
 from apps.interventions.appointments import long_date
 from apps.interventions.models import AttachmentKind, VisitProof, duration_label
 from apps.interventions.planning import name_order
+from apps.interventions.text import unit_text
 
 from . import pdf
 
@@ -295,7 +296,7 @@ def build(intervention, *, produced_at) -> pdf.Report:
         material=tuple(
             pdf.MaterialRow(
                 line.quantity_display,
-                line.unit,
+                unit_text(line.quantity, line.unit),
                 line.label,
                 added_after=visits.added_after_last_visit(line, has_visits),
             )

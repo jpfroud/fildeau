@@ -284,7 +284,9 @@ def test_every_new_office_screen(page: Page, screen: str):
     page.get_by_role("link", name="Annuler l'intervention", exact=True).click()
     _checked(page, "État et facturation")
     page.get_by_role("button", name="Annuler l'intervention").click()
-    expect(page.get_by_text("Indiquez le motif.")).to_be_visible()
+    # Sous le champ, et en lien dans le message du haut (liste C2, R26-1).
+    expect(page.locator(".errorlist").get_by_text("Indiquez le motif.")).to_be_visible()
+    expect(page.get_by_role("alert").get_by_role("link", name="Indiquez le motif.")).to_be_visible()
     _accessible(page)
     _detail(page, number)
     page.get_by_role("link", name="Journal", exact=True).click()

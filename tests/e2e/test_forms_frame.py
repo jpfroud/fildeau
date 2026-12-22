@@ -165,7 +165,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     [
         ("/documents/ajouter/", "Ajouter un document"),  # lien « ← Documents » avant
         ("/interventions/nouvelle/", "Nouvelle intervention"),  # sans retour avant
-        ("/comptes/nouveau/", "Ajouter un employé"),  # sans retour avant
+        ("/employes/nouveau/", "Ajouter un employé"),  # sans retour avant
     ],
 )
 def test_one_page_head(page: Page, screen: str, address: str, title: str):

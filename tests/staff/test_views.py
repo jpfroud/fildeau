@@ -42,6 +42,7 @@ def _office_pages(person):
 
 def _direction_pages(person):
     return [
+        reverse("staff:new"),
         reverse("staff:edit", args=[person.pk]),
         reverse("staff:leave_add", args=[person.pk]),
         reverse("staff:leave_new"),
@@ -53,6 +54,7 @@ def _direction_pages(person):
 
 def _direction_actions(person, item, closure):
     return [
+        reverse("staff:new"),
         reverse("staff:edit", args=[person.pk]),
         reverse("staff:photo_set", args=[person.pk]),
         reverse("staff:photo_remove", args=[person.pk]),

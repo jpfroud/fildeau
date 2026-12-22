@@ -343,10 +343,9 @@ EXPORT_BUTTONS = {
 # nomment les routes de ``staff``. Un renommage casserait ces pages : ce test le montre.
 LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
-    "accounts/templates/accounts/account_create.html": ["staff:list"],
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
     "accounts/templates/accounts/profile.html": ["staff:my_documents", "staff:my_leave"],
-    "accounts/views_manage.py": ["staff:detail", "staff:list"],
+    "accounts/views_manage.py": ["staff:list", "staff:new"],
     "core/sections.py": [
         "staff:closure_add",
         "staff:closure_remove",

@@ -81,7 +81,7 @@ SCENES = {
         ("working_hours", ("heure", "erreurs")),
         ("staff:holidays", ("date", "liste", "erreurs")),
         ("hourly_cost:settings", ("clavier", "erreurs")),
-        ("accounts:create", ("clavier", "liste", "erreurs")),
+        ("staff:new", ("clavier", "date", "liste", "erreurs")),
         ("subcontractors:create", ("clavier", "date", "erreurs")),
     ],
 }

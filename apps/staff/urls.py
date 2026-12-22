@@ -8,10 +8,12 @@ app_name = "staff"
 
 urlpatterns = [
     path("employes/", views.employee_list, name="list"),
+    path("employes/nouveau/", views.employee_new, name="new"),
     path("employes/<int:pk>/", views.employee_detail, name="detail"),
     path("employes/<int:pk>/modifier/", views.employee_edit, name="edit"),
-    path("employes/<int:pk>/photo/ajouter/", views.photo_set, name="photo_set"),
-    path("employes/<int:pk>/photo/retirer/", views.photo_remove, name="photo_remove"),
+    # Anciens envois de la photo, à part de la fiche (avant D-427) : à retirer au lot suivant.
+    path("employes/<int:pk>/photo/ajouter/", views.photo_moved, name="photo_set"),
+    path("employes/<int:pk>/photo/retirer/", views.photo_moved, name="photo_remove"),
     path("employes/<int:pk>/photo/", views.photo, name="photo"),
     path("employes/<int:pk>/conges/", views.employee_leave, name="employee_leave"),
     path("employes/<int:pk>/conges/droit/", views.entitlement, name="entitlement"),

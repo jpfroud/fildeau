@@ -84,7 +84,7 @@ def _create_office_account(page: Page, username: str, provisional: str) -> None:
     role.select_option("bureau")
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
     page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill(provisional)
-    page.get_by_role("button", name="Créer le compte").click()
+    page.get_by_role("button", name="Ajouter l'employé").click()
     expect(page.get_by_text(f"Compte « {username} » créé.")).to_be_visible()
     logout(page)
 

@@ -13,9 +13,11 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.html import format_html
 
+from apps.accounts.forms import AccountCreateForm, propose_username
 from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
+from apps.interventions.colors import initials
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
 
 from . import holidays, leave, schedules
@@ -50,8 +52,8 @@ PHONE_HELP = (
 )
 
 
-class EmployeeForm(forms.Form):
-    """Fiche d'un employé et couleur de planning d'un intervenant (Direction, FR-005)."""
+class CardFields(forms.Form):
+    """Champs de la fiche, les mêmes en ajoutant un employé et en modifiant sa fiche (D-427)."""
 
     optional_fields = ("job_title", "work_phone", "work_email", "start_date")
 
@@ -74,27 +76,6 @@ class EmployeeForm(forms.Form):
         },
     )
     start_date = forms.DateField(label="Entrée en fonction", required=False, widget=_date_input())
-    activity_rate = forms.TypedChoiceField(
-        label="Taux d'activité",
-        coerce=int,
-        choices=[(rate, f"{rate} %") for rate in reversed(ACTIVITY_RATES)],
-        initial=100,
-    )
-
-    def __init__(self, *args, field_worker: bool = False, color: str = "", **kwargs):
-        super().__init__(*args, **kwargs)
-        if field_worker:
-            choices = list(PlanningColor.choices)
-            if not color:
-                choices.insert(0, ("", "Automatique (pas encore choisie)"))
-            self.fields["color"] = forms.ChoiceField(
-                label="Couleur au planning",
-                choices=choices,
-                required=False,
-                initial=color,
-                help_text="Au planning, la couleur s'affiche avec les initiales. Une couleur "
-                "déjà prise reste possible : la page vous le signale.",
-            )
 
     def clean_work_phone(self):
         phone = " ".join(self.cleaned_data["work_phone"].split())
@@ -106,24 +87,107 @@ class EmployeeForm(forms.Form):
         return " ".join(self.cleaned_data["job_title"].split())
 
 
-class PhotoForm(forms.Form):
-    """Photo de la fiche : seulement avec l'accord de la personne (FR-006)."""
+def _color_choices(person, *, chosen: bool) -> list[tuple[str, str]]:
+    """Chaque couleur avec le repère de la personne tel qu'au planning (B-F15), et son nom ;
+    « Automatique » tant qu'aucune n'est choisie."""
+    mark = initials([person])[person.pk]
+    choices = [
+        (
+            color,
+            format_html(
+                '<span class="chip chip--{}" aria-hidden="true">{}</span> {}', color, mark, name
+            ),
+        )
+        for color, name in PlanningColor.choices
+    ]
+    return choices if chosen else [("", "Automatique"), *choices]
 
+
+class EmployeeForm(CardFields):
+    """« Modifier la fiche » (Direction, FR-005) : la fiche, la couleur de planning d'un intervenant
+    et la photo, avec l'accord de la personne (FR-006) ; un seul enregistrement (E-G10, D-427)."""
+
+    optional_fields = (*CardFields.optional_fields, "photo")
+
+    activity_rate = forms.TypedChoiceField(
+        label="Taux d'activité",
+        coerce=int,
+        choices=[(rate, f"{rate} %") for rate in reversed(ACTIVITY_RATES)],
+        initial=100,
+    )
     photo = forms.FileField(
         label="Photo",
+        required=False,
         widget=forms.FileInput(attrs={"accept": PHOTO_TYPES}),
         help_text="JPEG, PNG ou WebP, 20 Mo au plus.",
     )
     consent = forms.BooleanField(
-        label="La personne a donné son accord pour cette photo",
-        required=True,
-        error_messages={"required": "Cochez l'accord de la personne : sans lui, pas de photo."},
+        label="La personne a donné son accord pour cette photo", required=False
     )
+
+    def __init__(self, *args, person, color: str = "", has_photo: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if has_photo:
+            self.fields["photo"].label = "Nouvelle photo"
+            self.fields["remove_photo"] = forms.BooleanField(
+                label="Retirer la photo actuelle",
+                required=False,
+                help_text="Elle sera effacée pour de bon.",
+            )
+        if person.is_field_worker:
+            self.fields["color"] = forms.ChoiceField(
+                label="Couleur au planning",
+                choices=_color_choices(person, chosen=bool(color)),
+                required=False,
+                initial=color,
+                widget=forms.RadioSelect(attrs={"class": "choice-row emp-colors"}),
+                help_text="Une couleur déjà prise reste possible : la page vous le signale.",
+            )
 
     def clean_photo(self):
         uploaded = self.cleaned_data["photo"]
-        field_photos.check(uploaded)  # en-tête seulement : rien n'est décodé ici
+        if uploaded:
+            field_photos.check(uploaded)  # en-tête seulement : rien n'est décodé ici
         return uploaded
+
+    def clean(self):
+        cleaned = super().clean()
+        sent = self.files.get("photo")
+        if sent and not cleaned.get("consent"):
+            self.add_error("consent", "Cochez l'accord de la personne : sans lui, pas de photo.")
+        elif cleaned.get("consent") and not sent:
+            # Après une erreur, l'accord reste coché mais le navigateur a oublié la photo : sans
+            # ce rappel, la fiche s'enregistrerait sans elle.
+            self.add_error("photo", "Choisissez la photo, ou décochez l'accord de la personne.")
+        return cleaned
+
+
+class NewEmployeeForm(AccountCreateForm, CardFields):
+    """« Ajouter un employé » : la personne et sa connexion, d'une page (E-G11, D-427)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, missing in (
+            ("first_name", "Indiquez le prénom."),
+            ("last_name", "Indiquez le nom de famille."),
+        ):
+            self.fields[name].required = True
+            self.fields[name].error_messages["required"] = missing
+        self.fields["role"].help_text = "Vous pourrez le changer ensuite."
+        username = self.fields["username"]
+        username.required = False
+        username.help_text = "Proposé d'après le prénom et le nom ; vous pouvez le changer."
+        # Proposé pendant la saisie (staff/new_employee.js) ; laissé vide, le serveur le propose.
+        username.widget.attrs["data-username-from"] = "id_first_name id_last_name"
+
+    def clean(self):
+        cleaned = self.cleaned_data
+        names = cleaned.get("first_name"), cleaned.get("last_name")
+        if all(names) and not cleaned.get("username") and "username" not in self.errors:
+            cleaned["username"] = propose_username(*names)
+            if not cleaned["username"]:
+                self.add_error("username", "Indiquez l'identifiant, par exemple prenom.nom.")
+        return super().clean()
 
 
 class DocumentForm(forms.Form):

@@ -11,7 +11,7 @@ Chaque route déclare une politique ; un test échoue si une route n'en a pas. R
 | `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; depuis L2 : résumé et planning pour le bureau, « Mon planning » pour un intervenant ; voir L2) |
 | `/comptes/` | GET | direction | Liste des comptes (nom, rôle, terrain, actif, dernière connexion) |
-| `/comptes/nouveau/` | GET, POST | direction | Création avec mot de passe provisoire |
+| `/comptes/nouveau/` | GET, POST | direction | Création avec mot de passe provisoire ; depuis D-427, renvoie vers `/employes/nouveau/` |
 | `/comptes/<id>/` | GET, POST | direction | Modifier rôle, nom, « intervient sur le terrain » |
 | `/comptes/<id>/desactiver/`, `/comptes/<id>/reactiver/` | POST | direction | Une Direction ne peut pas se désactiver elle-même |
 | `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire, `must_change_password` vrai, sessions fermées |

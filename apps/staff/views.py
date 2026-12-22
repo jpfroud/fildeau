@@ -23,6 +23,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core.audit import record
 from apps.core.policies import access_policy
 from apps.core.templatetags.texts import de
 from apps.interventions import colors
@@ -40,7 +41,7 @@ from .forms import (
     HolidaySettingsForm,
     LeaveForForm,
     LeaveForm,
-    PhotoForm,
+    NewEmployeeForm,
     RefuseForm,
     RetentionForm,
     WorkScheduleForm,
@@ -160,39 +161,58 @@ def _color_of(user) -> str:
     return WorkerColor.objects.filter(worker=user).values_list("color", flat=True).first() or ""
 
 
-def _edit_page(request, user, *, form=None, photo_form=None, status=200):
-    employee = employee_of(user)
-    if form is None:
-        form = EmployeeForm(
-            initial={name: getattr(employee, name) for name in FIELDS},
-            field_worker=user.is_field_worker,
-            color=_color_of(user),
+@direction_only
+@require_http_methods(["GET", "POST"])
+def employee_new(request):
+    """« Ajouter un employé » (E-G11, D-427) : la personne et sa connexion, d'une page ; sa fiche
+    est remplie avec son compte."""
+    form = NewEmployeeForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        account = form.save()
+        record(
+            "account.create",
+            actor=request.user,
+            object_type="account",
+            object_id=account.pk,
+            new_value=f"{account.username} ({account.get_role_display()})",
         )
-    return render(
-        request,
-        "staff/employee_edit.html",
-        {
-            "person": user,
-            "employee": employee,
-            "photo_url": photos.url(employee),
-            "form": form,
-            "photo_form": photo_form or PhotoForm(),
-        },
-        status=status,
-    )
+        save_employee(account, form.cleaned_data, actor=request.user)
+        messages.success(
+            request,
+            f"Compte « {account.username} » créé. Communiquez le mot de passe provisoire de vive "
+            "voix : il devra être changé à la première connexion.",
+        )
+        return redirect("staff:detail", pk=account.pk)
+    return render(request, "staff/employee_new.html", {"form": form})
 
 
 @direction_only
 @require_http_methods(["GET", "POST"])
 def employee_edit(request, pk):
-    """Fiche et couleur de planning (Direction, FR-005)."""
+    """Fiche, couleur de planning et photo d'un employé, en un enregistrement (Direction, FR-005,
+    FR-006, D-427). La photo est contrôlée et réduite avant toute écriture, l'ancienne effacée."""
     user = _staff_user(pk)
-    if request.method == "GET":
-        return _edit_page(request, user)
-    color = _color_of(user)
-    form = EmployeeForm(request.POST, field_worker=user.is_field_worker, color=color)
+    employee, color = employee_of(user), _color_of(user)
+    form = EmployeeForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES or None,
+        initial={name: getattr(employee, name) for name in FIELDS},
+        person=user,
+        color=color,
+        has_photo=bool(employee.photo),
+    )
+    reduced = None
+    if form.is_valid() and form.cleaned_data["photo"]:
+        try:
+            reduced = photos.reduce(form.cleaned_data["photo"])
+        except ValidationError as error:
+            form.add_error("photo", error)
     if not form.is_valid():
-        return _edit_page(request, user, form=form)
+        return render(
+            request,
+            "staff/employee_edit.html",
+            {"person": user, "photo_url": photos.url(employee), "form": form},
+        )
     changed = save_employee(user, form.cleaned_data, actor=request.user)
     new_color = form.cleaned_data.get("color") or ""
     if user.is_field_worker and new_color and new_color != color:
@@ -206,36 +226,26 @@ def employee_edit(request, pk):
                 f"La couleur « {label} » est aussi celle de {names} : les initiales les "
                 "distinguent au planning.",
             )
+    if reduced is not None:
+        photos.set_photo(user, reduced, actor=request.user)
+        changed.append("photo")
+    elif form.cleaned_data.get("remove_photo") and photos.remove_photo(user, actor=request.user):
+        changed.append("photo")
     messages.success(request, "Fiche enregistrée." if changed else "Rien n'a changé.")
     return redirect("staff:detail", pk=user.pk)
 
 
 @direction_only
 @require_POST
-def photo_set(request, pk):
-    """Photo avec l'accord de la personne (FR-006) : contrôlée, réduite, l'ancienne effacée."""
+def photo_moved(request, pk):
+    """Une page « Modifier la fiche » ouverte avant la mise à jour envoyait la photo à part : elle
+    revient à la fiche, où la photo se choisit et se retire avec le reste (D-427, D-071)."""
     user = _staff_user(pk)
-    form = PhotoForm(request.POST, request.FILES)
-    if form.is_valid():
-        try:
-            reduced = photos.reduce(form.cleaned_data["photo"])
-        except ValidationError as error:
-            form.add_error("photo", error)
-        else:
-            photos.set_photo(user, reduced, actor=request.user)
-            messages.success(request, "Photo enregistrée.")
-            return redirect("staff:edit", pk=user.pk)
-    return _edit_page(request, user, photo_form=form)
-
-
-@direction_only
-@require_POST
-def photo_remove(request, pk):
-    user = _staff_user(pk, employee=False)
-    if photos.remove_photo(user, actor=request.user):
-        messages.success(request, "Photo retirée.")
-    else:
-        messages.info(request, "Cette fiche n'avait pas de photo.")
+    messages.info(
+        request,
+        "Rien n'a changé : la photo se choisit et se retire maintenant ici, avec « Enregistrer "
+        "la fiche ».",
+    )
     return redirect("staff:edit", pk=user.pk)
 
 

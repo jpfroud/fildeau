@@ -355,7 +355,7 @@ def test_profile_shows_the_state(login_client, bureau, enroll):
 def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, technicien, enroll):
     """US5 : facultative, puis comme pour le bureau ; seule la Direction la retire (D-166)."""
     client = login_client(technicien)
-    assert "Facultative" in _text(client.get("/profil/"))
+    assert "Pas activée (facultative)" in _text(client.get("/profil/"))
     enroll(technicien)
     status = _text(client.get(TWO_FACTOR_URL))
     assert "Changer de téléphone" in status and "Nouveaux codes de secours" in status

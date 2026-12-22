@@ -1846,7 +1846,6 @@ table.planning th[scope="row"] .hint,
   .emp-panels > .emp-side { grid-column: 2; grid-row: 1 / span 2; }
   .emp-panels > :nth-child(3) { grid-column: 1; grid-row: 2; }
 }
-.emp-photo-current { margin: 0 0 0.75rem; }
 .emp-photo-preview { display: block; width: 8rem; height: 8rem; object-fit: cover; border: 1px solid var(--edge); border-radius: 12px; }
 /* Solde (s1-14, carte « Congés / Vacances ») : trois cases, « Pris » en vert, « Restant » en cyan. */
 .emp-balance {
@@ -1961,6 +1960,42 @@ span.emp-missing { color: var(--muted); }
   .emp-facts dd::before { display: none; }
   .emp-phone { white-space: normal; }
 }
+/* Liste (B-G15, B-F4) : au téléphone, les quatre tuiles avant la liste et la recherche sur toute la
+   largeur ; un nom ou une fonction longs passent à la ligne au lieu d'être coupés. */
+.staff-list :is(.person-title, .person-role) { overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 48rem) {
+  .emp-list-bar > .list-search--bar { flex: 1 1 100%; }
+  .emp-list-page { display: flex; flex-direction: column; }
+  .emp-list-page > .staff-tiles { order: -1; margin: 0 0 1rem; }
+}
+@media (pointer: coarse) { .emp-list-bar input[type="search"] { min-height: 44px; } }
+/* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
+.emp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; align-items: start; max-width: 46rem; }
+.content .emp-two > * { min-width: 0; margin: 0 0 1rem; }
+.emp-two > form > .actions:last-child { margin-bottom: 0; }
+.emp-intro { margin: 0 0 1rem; }
+@media (min-width: 64rem) { .emp-two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; } }
+/* Compte et accès (E-G5) : chaque information sous son mot, puis les gestes, de la même largeur. */
+.emp-access { margin: 0 0 1rem; }
+.emp-access > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+.emp-access > div:first-child { padding-top: 0; }
+.emp-access dt { flex: 0 0 11.5rem; color: var(--label); }
+.emp-access dd { flex: 1 1 12rem; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.emp-access dd .hint { margin: 0.35rem 0 0; font-weight: 400; }
+.emp-access-acts { display: grid; gap: 0.6rem; }
+.emp-access-acts > * { min-width: 0; margin: 0; }
+.emp-access-acts > .button, .emp-access-acts > details > summary, .emp-access-acts > form > button { display: flex; width: 100%; justify-content: center; text-align: center; }
+/* Modifier la fiche (E-G10, B-F15) : chaque couleur avec le repère de la personne au planning. */
+div.choice-row.emp-colors { grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr)); }
+div.choice-row.emp-colors label { justify-content: flex-start; }
+.emp-colors .chip { flex: none; }
+/* La photo actuelle, et « Retirer » à côté d'elle. */
+.emp-photo-now { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin: 0 0 1.1rem; }
+.emp-photo-now > .field { flex: 1 1 12rem; margin: 0; }
+.emp-account-link { margin: 1rem 0 0; }
+/* Jours de travail (B-F10) : le jour et ses cases sur la même ligne, « Jour » au-dessus des jours. */
+.ts-halves-table :is(th, td) { vertical-align: middle; }
+.ts-halves-table thead th:first-child { text-align: left; }
 /* Absences et fermetures (E-G6, D-429) : une ligne chacune, le geste à droite ; au téléphone, ses
    mots l'un sous l'autre. La grille « appointments » reste aux rendez-vous du planning du jour. */
 .emp-lines { container-type: inline-size; margin: 0 0 0.75rem; padding: 0; background: rgba(1, 12, 21, 0.55); border: 1px solid var(--edge); border-radius: 12px; list-style: none; }

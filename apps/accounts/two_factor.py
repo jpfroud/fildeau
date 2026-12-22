@@ -209,7 +209,7 @@ class State:
             "active": "activée",
             "overdue": "délai dépassé",
             "not_asked": "pas encore demandée",
-        }.get(self.kind, "facultative")
+        }.get(self.kind, "pas activée (facultative)")
 
     @property
     def css(self) -> str:

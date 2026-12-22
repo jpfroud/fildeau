@@ -8,10 +8,12 @@
   {# initiales, nom et fonction, pastille de l'état du jour, chevron), puis les quatre tuiles. #}
   {# Identifiant, dernière connexion et double authentification : « Compte et accès » (D-201). #}
   {# Le Bureau ne voit que les employés actifs (revue R2). #}
-  <div class="list-bar">
+  <div class="list-bar emp-list-bar">
     {% include "core/_list_search.html" with label="Rechercher un employé" placeholder="Rechercher un employé…" %}
-    {% if direction %}<a class="button i-plus" href="{% url 'accounts:create' %}">Ajouter un employé</a>{% endif %}
+    {% if direction %}<a class="button i-plus" href="{% url 'staff:new' %}">Ajouter un employé</a>{% endif %}
   </div>
+  {# Au téléphone, les tuiles passent avant la liste (B-G15), sauf pendant une recherche. #}
+  <div{% if not search %} class="emp-list-page"{% endif %}>
   {% if rows %}
     <ul class="staff-list">
       {% for row in rows %}
@@ -33,4 +35,5 @@
     <a class="staff-tile i-plane" href="{% url 'staff:leave' %}">Congés / Vacances</a>
     <a class="staff-tile i-aid" href="{% url 'planning:absences' %}">Absences</a>
   </nav>
+  </div>
 {% endblock %}

@@ -54,6 +54,11 @@ SKIP = ("/static/", "/media/", "/deconnexion", "/__ios/")
 MAX_FETCH = 500
 MAX_PAGES = 170
 STALL = 45  # secondes sans nouvelle de la sonde : la page suivante
+# Premier démarrage de Safari dans un simulateur neuf : plus de 45 s avant son premier message.
+START = 240
+LOGIN_TRIES = 3  # une connexion sans réponse est refaite : elle porte toutes les pages du rôle
+ENOUGH = 0.9  # part des pages à mesurer en dessous de laquelle le contrôle échoue
+RESUME = "/__ios/resume"
 TOKEN = re.compile(r'name="csrfmiddlewaretoken" value="([^"]+)"')
 TAG = b'<script src="/__ios/probe.js" defer></script>'
 # En-têtes propres à une connexion, jamais relayés ; sans Accept-Encoding, gunicorn répond en
@@ -490,7 +495,8 @@ class Run:
         self.lock = threading.Lock()
         self.fresh = False  # session retirée des requêtes jusqu'à la prochaine connexion
         self.finished = threading.Event()
-        self.beat = time.monotonic()
+        self.beat = self.started = time.monotonic()
+        self.heard = False  # la sonde a déjà parlé
         self.stalls = 0
         self.environments: dict[str, dict] = {}
         self.reported = 0
@@ -501,6 +507,17 @@ class Run:
     def advance(self) -> None:
         self.index += 1
 
+    def hear(self) -> None:
+        """La sonde a parlé (verrou déjà pris) : le compte à rebours repart."""
+        self.beat = time.monotonic()
+        if not self.heard:
+            self.heard = True
+            print(f"première réponse de Safari : {self.beat - self.started:.0f} s", flush=True)
+
+    def silent(self) -> bool:
+        """La sonde se tait trop longtemps ; le premier démarrage a sa propre limite."""
+        return time.monotonic() - self.beat > (STALL if self.heard else START)
+
     def skip_role(self, role: str, reason: str) -> None:
         while (task := self.current()) is not None and task["role"] == role:
             task.setdefault("state", "failed")
@@ -509,7 +526,7 @@ class Run:
 
     def step(self, payload: dict) -> dict:
         with self.lock:
-            self.beat = time.monotonic()
+            self.hear()
             parts = urlsplit(payload.get("href", ""))
             here = parts.path + (f"?{parts.query}" if parts.query else "")
             for _ in range(len(self.tasks) + 2):
@@ -524,8 +541,10 @@ class Run:
 
     def decide(self, task: dict, here: str, payload: dict) -> dict | None:
         state = task.get("state")
+        # La page de reprise n'est jamais mesurée : elle renvoie à la page en cours, même deux fois.
+        resumed = here == RESUME and state == "going"
         if task["kind"] == "login":
-            if state is None:
+            if state is None or resumed:
                 task["state"] = "going"
                 self.fresh = True
                 return {"do": "go", "url": "/connexion/"}
@@ -546,7 +565,7 @@ class Run:
             self.advance()
             self.skip_role(task["role"], "connexion impossible")
             return None
-        if state is None:
+        if state is None or resumed:
             task["state"] = "going"
             return {"do": "go", "url": task["url"]}
         if state == "going":
@@ -564,7 +583,7 @@ class Run:
 
     def report(self, payload: dict) -> dict:
         with self.lock:
-            self.beat = time.monotonic()
+            self.hear()
             self.stalls = 0
             task = next((task for task in self.tasks if task["id"] == payload.get("id")), None)
             if task is None or task.get("state") != "measuring":
@@ -588,12 +607,14 @@ class Run:
     def shot(self, payload: dict) -> dict:
         if payload.get("id") == "echauffement":
             # Après l'échauffement (bulle d'aide de Safari fermée) : la preuve à l'écran.
+            with self.lock:
+                self.hear()
             screenshot(self.udid, self.out / "captures" / "000-apres-echauffement.jpg")
             with self.lock:
                 self.beat = time.monotonic()
             return {"ok": True}
         with self.lock:
-            self.beat = time.monotonic()
+            self.hear()
             task = next((task for task in self.tasks if task["id"] == payload.get("id")), None)
         if task is None:
             return {"ok": False}
@@ -605,15 +626,20 @@ class Run:
         return {"ok": True}
 
     def stalled(self) -> None:
-        """Rien depuis STALL secondes : la tâche en cours échoue, Safari reprend à la suivante."""
+        """Silence trop long : la page échoue et Safari reprend à la suivante ; une connexion, qui
+        porte toutes les pages du rôle, est refaite avant d'être abandonnée."""
         with self.lock:
             task = self.current()
             if task is not None:
-                task["state"] = "failed"
-                task["error"] = task.get("error") or "délai dépassé"
-                self.advance()
-                if task["kind"] == "login":
-                    self.skip_role(task["role"], "connexion impossible")
+                task["tries"] = task.get("tries", 0) + 1
+                if task["kind"] == "login" and task["tries"] < LOGIN_TRIES:
+                    task.pop("state", None)
+                else:
+                    task["state"] = "failed"
+                    task["error"] = task.get("error") or "délai dépassé"
+                    self.advance()
+                    if task["kind"] == "login":
+                        self.skip_role(task["role"], "connexion impossible")
             self.stalls += 1
             self.beat = time.monotonic()
 
@@ -670,7 +696,7 @@ class Relay(BaseHTTPRequestHandler):
         if path == "/__ios/probe.js":
             self.reply(200, PROBE.read_bytes(), "text/javascript; charset=utf-8")
             return
-        if path == "/__ios/resume":
+        if path == RESUME:
             page = (
                 b"<!doctype html><html lang=fr><meta charset=utf-8>"
                 b"<meta name=viewport content='width=device-width, initial-scale=1'>"
@@ -801,7 +827,8 @@ def run(out: Path) -> None:
         json.dumps(inventory, ensure_ascii=False, indent=1), encoding="utf-8"
     )
     tasks = plan(inventory, only)
-    print(f"{sum(task['kind'] == 'visit' for task in tasks)} pages à mesurer dans Safari")
+    visits = sum(task["kind"] == "visit" for task in tasks)
+    print(f"{visits} pages à mesurer dans Safari", flush=True)
     state = Run(tasks, udid, out, password)
     servers = serve(state)
     # Premier lancement de Safari : un écran pour le journal, puis le parcours.
@@ -811,13 +838,15 @@ def run(out: Path) -> None:
     )  # fmt: skip
     time.sleep(6)
     screenshot(udid, out / "captures" / "000-safari-au-lancement.jpg")
-    xcrun("simctl", "openurl", udid, f"{ORIGIN}/__ios/resume")
+    xcrun("simctl", "openurl", udid, f"{ORIGIN}{RESUME}")
+    state.beat = time.monotonic()
+    print(f"Safari ouvert sur la page de reprise : {state.beat - state.started:.0f} s", flush=True)
     deadline = time.monotonic() + float(os.environ.get("IOS_MINUTES", "50")) * 60
     while not state.finished.wait(5):
         if time.monotonic() > deadline:
             print("durée maximale atteinte", flush=True)
             break
-        if time.monotonic() - state.beat > STALL:
+        if state.silent():
             task = state.current()
             print(f"sans nouvelle de Safari : {task and task.get('id')}", flush=True)
             screenshot(udid, out / "captures" / f"zz-bloque-{int(time.time())}.jpg")
@@ -825,11 +854,18 @@ def run(out: Path) -> None:
                 print("Safari ne répond plus : arrêt", flush=True)
                 break
             state.stalled()
-            xcrun("simctl", "openurl", udid, f"{ORIGIN}/__ios/resume", check=False)
+            if state.current() is None:
+                break
+            xcrun("simctl", "openurl", udid, f"{ORIGIN}{RESUME}", check=False)
     for server in servers:
         server.shutdown()
     state.save()
     summarize(state, out)
+    visits = [task for task in state.tasks if task["kind"] == "visit"]
+    missing = sum(task.get("state") != "reported" for task in visits)
+    if not visits or missing > len(visits) * (1 - ENOUGH):
+        # Une course qui n'a presque rien mesuré ne doit jamais passer pour réussie.
+        raise SystemExit(f"contrôle incomplet : {missing} pages sans mesure sur {len(visits)}")
 
 
 def summarize(state: Run, out: Path) -> None:

@@ -170,7 +170,7 @@ def article_edit(request, pk):
     page = {
         "title": "Modifier l'article",
         "back_url": reverse("stock:article", args=[item.pk]),
-        "submit": "Enregistrer les changements",
+        "submit": "Enregistrer",
         "article": item,
     }
     if request.method != "POST":

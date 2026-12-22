@@ -2723,6 +2723,20 @@ table.planning td.lane {
     repeating-linear-gradient(90deg, rgba(126, 170, 196, 0.14) 0 1px, transparent 1px calc(100% / var(--days))),
     linear-gradient(90deg, transparent calc(100% / var(--days) * (var(--today) - 1)), rgba(0, 120, 255, 0.09) calc(100% / var(--days) * (var(--today) - 1)) calc(100% / var(--days) * var(--today)), transparent calc(100% / var(--days) * var(--today)));
 }
+/* Rang 3 : une case vide de la semaine ouvre « Nouvelle intervention » sur ce jour, pour cette personne
+   (souris ou doigt ; au clavier, le bouton de la barre). Les barres restent au-dessus ; rien au téléphone,
+   où les barres passent en liste. */
+table.planning td.lane { position: relative; }
+.slots { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.slots a { display: block; height: 100%; }
+.lane .bars { position: relative; pointer-events: none; }
+.lane .bars > .bar { pointer-events: auto; }
+@media (hover: hover) {
+  .slots a:hover { background: rgba(0, 150, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(34, 211, 245, 0.45); }
+}
+@media (max-width: 47.99rem) {
+  .slots { display: none; }
+}
 /* Les barres d'un intervenant qui se croisent passent l'une sous l'autre (placement « dense »). */
 .bars {
   display: grid;

@@ -28,3 +28,15 @@ def test_the_day_view_opens_the_new_intervention_on_its_day(login_client, bureau
 @pytest.mark.parametrize("view", VIEWS)
 def test_a_technician_has_no_office_planning(login_client, technicien, view):
     assert login_client(technicien).get(reverse(view)).status_code == 403
+
+
+def test_an_empty_day_of_the_week_opens_a_new_intervention_for_that_person(
+    login_client, bureau, technicien
+):
+    office = login_client(bureau)
+    page = office.get(reverse("planning:week"), {"semaine": "2026-12-21"}).content.decode()
+    create = reverse("interventions:create")
+    assert '<ol class="slots" aria-hidden="true">' in page
+    assert f'<a href="{create}?jour=2026-12-21&amp;personne={technicien.pk}" tabindex="-1"' in page
+    # Le planning des équipes du tableau de bord n'ouvre rien d'une case vide.
+    assert 'class="slots"' not in office.get("/").content.decode()

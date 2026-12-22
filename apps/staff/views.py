@@ -808,8 +808,10 @@ def leave_refuse(request, leave_id):
 @require_POST
 def leave_withdraw(request, leave_id):
     item = _leave_to_decide(leave_id)
+    form = RefuseForm(request.POST)  # le même motif facultatif (constat R46-6, D-641)
+    note = form.cleaned_data["note"] if form.is_valid() else ""
     try:
-        leave.withdraw(leave_id, actor=request.user)
+        leave.withdraw(leave_id, actor=request.user, note=note)
     except ValidationError as error:
         for message in error.messages:
             messages.error(request, message)

@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.directory.models import Building
 from apps.interventions import billing, meetings
 from apps.interventions.models import Absence
 from apps.notifications import urgent, views, views_urgent
@@ -566,6 +567,35 @@ def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(
     page = login_client(technicien).get(url).content.decode()
     assert "Déjà prise par Lou L." in page
     assert "Camille Contact" not in page
+
+
+def test_the_card_shows_the_concierge_only_without_a_contact(
+    login_client, bureau, technicien, technicien_b, request_for
+):
+    """Sans contact sur place, le concierge de l'immeuble, aux mêmes conditions que le contact :
+    rien dans une proposition encore ouverte (spéc. 023, FR-026)."""
+    concierge = factories.person(name="Paul Concierge", phone="000 333 33 33")
+
+    def at_building_with_concierge(**extra):
+        job = request_for(**extra)
+        Building.objects.filter(pk=job.location.building_id).update(concierge=concierge)
+        return job
+
+    sent = _send(at_building_with_concierge(subject="Robinet qui fuit"), technicien, bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[sent.pk]))
+    page = page.content.decode()
+    assert "Paul Concierge" in page
+    assert 'href="tel:0003333333"' in page
+    contact = factories.person(name="Camille Contact")
+    extra = {"onsite_contact": contact, "onsite_contact_role": "occupant"}
+    sent = _send(at_building_with_concierge(subject="Inondation", **extra), technicien_b, bureau)
+    page = login_client(technicien_b).get(reverse("notifications:card", args=[sent.pk]))
+    page = page.content.decode()
+    assert "Camille Contact" in page
+    assert "Paul Concierge" not in page
+    proposal = _propose(at_building_with_concierge(subject="Fuite"), bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[proposal.pk]))
+    assert b"Paul Concierge" not in page.content
 
 
 def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, request_for):

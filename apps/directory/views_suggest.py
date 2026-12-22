@@ -112,13 +112,19 @@ def choose(request, kind):
         return _pickers(request, pickers.requester_picker(prefix, selected=selected))
     if kind == "immeubles":
         selected = (
-            Building.objects.select_related("managing_agency").filter(pk=pk).first() if pk else None
+            Building.objects.select_related("managing_agency", "concierge").filter(pk=pk).first()
+            if pk
+            else None
         )
-        # Le lieu dépend de l'immeuble : son sélecteur est remplacé en même temps (hors bande).
+        # Le lieu et le concierge dépendent de l'immeuble : leurs sélecteurs sont remplacés en
+        # même temps (hors bande ; spéc. 023, FR-025).
         return _pickers(
             request,
             pickers.building_picker(selected=selected),
             pickers.location_picker(building=selected, oob=True),
+            pickers.person_picker(
+                "concierge", selected=selected.concierge if selected else None, oob=True
+            ),
         )
     if kind == "lieux":
         selected = Location.objects.select_related("building").filter(pk=pk).first() if pk else None

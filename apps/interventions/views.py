@@ -40,6 +40,7 @@ def visible_intervention(request, number):
         "requester",
         "invoice_recipient",
         "location__building__managing_agency",
+        "location__building__concierge",
         "onsite_contact",
         "created_by",
     )

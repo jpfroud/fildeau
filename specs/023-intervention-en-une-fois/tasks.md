@@ -225,9 +225,9 @@ pytest tests/interventions/test_create_once.py -k "service or token or views"
 
 - [X] T043 [US6] Essais d'abord (`tests/directory/test_concierge.py`), puis `Building.concierge` (migration `directory` 0002, ajout seul), `services.set_concierge`, sélecteur « concierge » (`pickers/concierge.html`, préfixe dans `views_suggest.py`), « Modifier l'immeuble », fiches de l'immeuble et de la personne (FR-023)
 - [X] T044 [US6] Essais d'abord (`tests/intake/test_proposals.py`, `test_views.py`, `test_services.py`), puis le concierge en plus du contact dans `apps/intake/proposals.py` (téléphone de chacun près de son nom), trois colonnes d'ajout (migration `intake` 0004) effacées au traitement, ligne « Concierge » de la fiche d'un bon (FR-024)
-- [ ] T045 [US6] « Concierge de l'immeuble » sous le contact dans « Nouvelle intervention » et sa modification (même sélecteur, prérempli par l'immeuble et par un bon via `initial_for`), rôle « Concierge » qui remplit l'immeuble sans double saisie, saisie depuis le planning comprise (FR-025)
-- [ ] T046 [US6] Ligne « Concierge » (nom, téléphone, « Appeler ») sur la carte du contact des fiches du bureau, du technicien et du sous-traitant, jamais deux fois la même personne ; carte d'urgence sans contact seulement (FR-026, maquette s1-08)
-- [ ] T047 [US6] Essais négatifs : technicien et sous-traitant ne lisent le concierge que sur leurs interventions (pages, fragments, parcours permanent `tests/two_teams.py`) (FR-027)
+- [X] T045 [US6] « Concierge de l'immeuble » sous le contact dans « Nouvelle intervention » et sa modification (même sélecteur, prérempli par l'immeuble et par un bon via `initial_for`), rôle « Concierge » qui remplit l'immeuble sans double saisie, saisie depuis le planning comprise (FR-025)
+- [X] T046 [US6] Ligne « Concierge » (nom, téléphone, « Appeler ») sur la carte du contact des fiches du bureau, du technicien et du sous-traitant, jamais deux fois la même personne ; carte d'urgence sans contact seulement (FR-026, maquette s1-08)
+- [X] T047 [US6] Essais négatifs : le technicien ne lit le concierge que sur ses interventions, le sous-traitant sur aucune (il ne voit aucun dépannage) ; répertoire et fragments refusés aux deux (`tests/interventions/test_concierge.py`, carte d'urgence dans `tests/notifications/test_views.py`) (FR-027)
 
 ## Analyse (/speckit-analyze, 22.12.2026)
 

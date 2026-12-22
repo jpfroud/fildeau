@@ -214,16 +214,36 @@ def resolve_parties(data: dict, *, actor) -> dict:
     }
 
 
+def keep_concierge(data: dict, parties: dict, *, actor) -> bool:
+    """Concierge de l'immeuble (spéc. 023, FR-025, D-616) : celui du formulaire, sinon le
+    contact enregistré avec le rôle « Concierge » si l'immeuble n'en a pas. Un champ vide ne le
+    retire pas : cela se fait dans « Modifier l'immeuble ». Vrai si l'immeuble a changé."""
+    building = parties["location"].building
+    person, name = data.get("concierge"), data.get("concierge_name", "")
+    if person is None and not name:
+        contact = parties["onsite_contact"]
+        if contact is None or building.concierge_id:
+            return False
+        if parties["onsite_contact_role"] != ContactRole.CONCIERGE:
+            return False
+        person = contact
+    return directory.set_concierge(
+        building, actor=actor, person=person, name=name, phone=data.get("concierge_phone", "")
+    )
+
+
 @transaction.atomic
 def submit_request(data: dict, *, actor) -> Intervention:
     """Nouvelle demande saisie sur un seul écran (FR-021, FR-024)."""
+    parties = resolve_parties(data, actor=actor)
+    keep_concierge(data, parties, actor=actor)
     return create_intervention(
         actor=actor,
         description=data["description"],
         priority=data["priority"],
         work_order_ref=data["work_order_ref"],
         subject=data.get("subject", ""),
-        **resolve_parties(data, actor=actor),
+        **parties,
     )
 
 
@@ -262,6 +282,8 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
         raise StaleVersionError(STALE)
     before = {name: getattr(current, name) for name in EDITABLE}
     changes = resolve_parties(data, actor=actor)
+    # Le concierge est celui de l'immeuble : changé seul, la correction est tout de même faite.
+    concierge = keep_concierge(data, changes, actor=actor)
     changes.update(
         work_order_ref=data["work_order_ref"].strip(),
         subject=squeeze(data.get("subject", "")),
@@ -272,7 +294,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
         setattr(current, name, value)
     changed = [name for name in EDITABLE if getattr(current, name) != before[name]]
     if not changed:
-        return []
+        return ["concierge"] if concierge else []
     current.version += 1
     current.save()
     for name in changed:

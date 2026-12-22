@@ -23,6 +23,11 @@
         <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
       <dt>Contact sur place</dt>
       <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+      {# Concierge de l'immeuble (spéc. 023, FR-026) : jamais deux fois la même personne. #}
+      {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
+        <dt>Concierge</dt>
+        <dd><a href="{% url 'directory:person' concierge.pk %}">{{ concierge.name }}</a>{% if concierge.phone %}<span class="hint">{% dot %}{{ concierge.phone|phone_link }}</span>{% endif %}</dd>
+      {% endif %}{% endwith %}
       {% if intervention.continue_reason_kind %}
         <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
         <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>

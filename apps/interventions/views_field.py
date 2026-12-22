@@ -81,7 +81,11 @@ def week(request):
 def _intervention(request, number, *, full=False):
     queryset = interventions_assigned_to(request.user).select_related("location__building")
     if full:
-        queryset = with_workers(queryset.select_related("onsite_contact", "report_updated_by"))
+        queryset = with_workers(
+            queryset.select_related(
+                "onsite_contact", "location__building__concierge", "report_updated_by"
+            )
+        )
     return get_object_or_404(queryset, number=number)
 
 

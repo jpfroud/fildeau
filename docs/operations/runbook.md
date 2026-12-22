@@ -643,7 +643,7 @@ sudo -iu deploy /srv/fildeau/bin/fildeau compose run --rm --no-deps app \
 
 Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changement de mot de passe à la première connexion, dans les 30 jours. Les autres comptes se créent ensuite dans l'application : « Employés », « Ajouter un employé » ; le compte d'un employé s'ouvre depuis sa fiche, bouton « Compte et accès » (lot F4, D-180).
 
-**Mot de passe provisoire** (D-556) : valable 30 jours ; la fiche du compte dit jusqu'à quand, ou qu'il en faut un nouveau (« Réinitialiser le mot de passe »). Pour les comptes créés avant la mise en ligne de cette règle, les 30 jours partent de la mise en ligne. **Rôle changé** pour Bureau ou Direction (D-551) : la personne est déconnectée et se reconnecte ; sans double authentification, elle a alors 7 jours pour l'activer.
+**Mot de passe provisoire** (D-556) : valable 30 jours ; la fiche du compte dit jusqu'à quand, ou qu'il en faut un nouveau (« Nouveau mot de passe provisoire »). Pour les comptes créés avant la mise en ligne de cette règle, les 30 jours partent de la mise en ligne. **Rôle changé** pour Bureau ou Direction (D-551) : la personne est déconnectée et se reconnecte ; sans double authentification, elle a alors 7 jours pour l'activer.
 
 **Double authentification** (D-166) : la Direction la réinitialise depuis la fiche du compte (« Réinitialiser la double authentification »), jamais pour son propre compte. Sans autre compte Direction (le seul a perdu son téléphone et ses codes de secours), sur le serveur :
 

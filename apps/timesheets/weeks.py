@@ -7,10 +7,11 @@ une saisie et une validation simultanées passent l'une après l'autre (la saisi
 relevé, ou elle est refusée), deux validations simultanées n'en enregistrent qu'une (la
 seconde voit la première). Aucune ``IntegrityError`` n'est attrapée (revue technique, 1.3).
 
-**Refus** (FR-013) : semaine pas terminée, horaires non saisis, canton non choisi, compte
-désactivé ou qui n'intervient plus, chronomètre démarré un jour de la semaine qui tourne encore
-sur une intervention de la personne (revue technique, R1). Une demande de correction en
-attente n'empêche rien.
+**Refus** (FR-013) : semaine pas terminée, horaires non saisis, canton non choisi, semaine
+entièrement avant l'entrée ou après le départ de la personne (D-611), compte désactivé ou qui
+n'intervient plus, chronomètre démarré un jour de la semaine qui tourne encore sur une
+intervention de la personne (revue technique, R1). Une demande de correction en attente
+n'empêche rien.
 
 La validation ne notifie personne (FR-009) ; la réouverture prévient la personne, dont les heures
 peuvent de nouveau changer (lot L6, D-543, FR-041) ; les deux vont au journal.
@@ -42,6 +43,7 @@ ACCOUNT = "account"
 TIMER = "timer"
 ALREADY = "already"
 NOT_VALIDATED = "not_validated"
+NOT_DUE = "not_due"
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,13 @@ def _account_refusal(person) -> Refusal:
     )
 
 
+def _not_due_refusal(person, outside: str) -> Refusal:
+    return Refusal(
+        NOT_DUE,
+        f"La semaine {de(person.display_name)} est {outside.lower()} : rien à valider.",
+    )
+
+
 def _timer_refusal(started: datetime, number: str) -> Refusal:
     when = timezone.localtime(started)
     return Refusal(
@@ -174,6 +183,9 @@ def validate(person_ids, monday: date, *, actor, now: datetime | None = None) ->
         if sheet.validation(person.pk, monday) is not None:
             already = f"La semaine {de(person.display_name)} est déjà validée."
             outcomes.append(Outcome(person, False, Refusal(ALREADY, already)))
+            continue
+        if outside := sheet.employments[person.pk].outside(monday):
+            outcomes.append(Outcome(person, False, _not_due_refusal(person, outside)))
             continue
         if person.pk in refusals:
             outcomes.append(Outcome(person, False, refusals[person.pk]))
@@ -363,13 +375,15 @@ def week_rows(monday: date, *, now: datetime) -> Week:
     for person in people:
         week = sheet.week(person.pk, monday)
         validation = sheet.validation(person.pk, monday)
+        state = week_state(monday, today, validation, sheet.employments[person.pk])
+        asked = validation is None and state.due
         rows.append(
             Row(
                 person=person,
                 days=tuple(DayView(day, day.day == today, day.day > today) for day in week),
                 totals=rules.totals(week),
-                state=week_state(monday, today, validation),
-                refusal=None if validation is not None else refusals.get(person.pk),
+                state=state,
+                refusal=refusals.get(person.pk) if asked else None,
                 pending=pending.get(person.pk, 0),
                 differs=tuple(differing_days(week)),
             )

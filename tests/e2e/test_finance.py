@@ -97,7 +97,7 @@ def _touch_keeps(page: Page) -> None:
 def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, ...] = ()) -> None:
     """La tuile « Travaux supplémentaires » de la fiche, puis le formulaire (FR-001)."""
     page.goto(f"{BASE_URL}{sheet}")
-    page.locator("a.ws-action--extra").click()
+    page.locator("a.ws-action--extra:visible").click()
     expect(
         page.get_by_role("heading", name="Ajouter un travail supplémentaire", exact=True)
     ).to_be_visible()  # C-F10, point 20 de f4
@@ -117,7 +117,32 @@ def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, 
 
 def _tiles(page: Page, sheet: str) -> int:
     page.goto(f"{BASE_URL}{sheet}")
-    return page.locator(".ws-action").count()
+    return page.locator(".ws-action:visible").count()
+
+
+def _tiles_follow_the_width(page: Page, sheet: str) -> None:
+    """Constat 1 des captures iPad (D-610, s1-10) : plus étroit que 1024 px, la fiche du bureau
+    prend toute la largeur et sa rangée des ajouts vient sous les étapes, sur une seule ligne à la
+    tablette ; dès 1024 px, en tête de la colonne de droite. Jamais les deux à la fois."""
+    before = page.viewport_size
+    page.goto(f"{BASE_URL}{sheet}")
+    for width, place in (
+        (440, ".ws-main"),
+        (820, ".ws-main"),
+        (1023, ".ws-main"),
+        (1024, ".ws-side"),
+    ):
+        page.set_viewport_size({"width": width, "height": 1000})
+        expect(page.locator(".ws-action:visible")).to_have_count(4)
+        expect(page.locator(f"{place} .ws-action:visible")).to_have_count(4)
+        card, sheet_box = (page.locator(s).bounding_box() for s in (".ws-card", ".ws-layout"))
+        assert (abs(card["width"] - sheet_box["width"]) < 1) == (width < 1024), width
+    page.set_viewport_size({"width": 820, "height": 1180})
+    lines = page.locator(".ws-action:visible").evaluate_all(
+        "tiles => new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size"
+    )
+    assert lines == 1
+    page.set_viewport_size(before)
 
 
 def _field_safe(page: Page) -> None:
@@ -215,6 +240,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     # Au bureau : quatre tuiles, classement, acompte en saisie suisse, budget d'heures.
     _login(page, "bureau.demo")
     assert _tiles(page, sheet) == 4
+    _tiles_follow_the_width(page, sheet)
     _classify(page, sheet, work)
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")

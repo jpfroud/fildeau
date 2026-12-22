@@ -40,6 +40,7 @@ ABSENCE_LABELS = {
     AbsenceReason.AUTRE: "Absence",
 }
 OVERTIME_TEXT = "Heures supplémentaires"
+AFTER_LEAVING_LABEL = "Après le départ"
 
 
 def tracked(user) -> bool:
@@ -52,10 +53,42 @@ def start_missing(user) -> bool:
     return not Employee.objects.filter(user=user, start_date__isnull=False).exists()
 
 
+@dataclass(frozen=True)
+class Employment:
+    """Le temps d'une personne dans l'entreprise : du premier jour compté (``first``) au dernier
+    d'un compte désactivé (``last``, vide sinon)."""
+
+    first: date
+    last: date | None = None
+
+    def outside(self, monday: date) -> str:
+        """« Avant l'entrée » ou « Après le départ » : la semaine entière est hors de ce temps, et
+        personne n'a à la valider (D-611). "" pour les autres, même à cheval sur l'entrée."""
+        if monday + timedelta(days=6) < self.first:
+            return rules.BEFORE_START_LABEL
+        if self.last is not None and monday > self.last:
+            return AFTER_LEAVING_LABEL
+        return ""
+
+
+def _employment(user, start_date: date | None, inactive_since: date | None) -> Employment:
+    """Premier jour compté : l'entrée en fonction, sinon la création du compte. ``inactive_since``
+    est posé par la purge de la nuit qui suit la désactivation (D-423) : le dernier jour est la
+    veille ; pas encore posé, le compte vient d'être désactivé."""
+    last = None
+    if not user.is_active and inactive_since:
+        last = inactive_since - timedelta(days=1)
+    return Employment(start_date or timezone.localdate(user.date_joined), last)
+
+
+def employment(user) -> Employment:
+    card = Employee.objects.filter(user=user).values_list("start_date", "inactive_since").first()
+    return _employment(user, *(card or (None, None)))
+
+
 def first_day(user) -> date:
     """Premier jour compté : l'entrée en fonction, sinon la création du compte."""
-    started = Employee.objects.filter(user=user).values_list("start_date", flat=True).first()
-    return started or timezone.localdate(user.date_joined)
+    return employment(user).first
 
 
 def ever_tracked(user) -> bool:
@@ -84,6 +117,7 @@ class Sheet:
     # Horaires de l'entreprise par jour de la semaine : la séparation du matin (spec 024, R8).
     hours: dict = field(default_factory=dict)
     validations: dict[tuple[int, date], WeekValidation] = field(default_factory=dict)
+    employments: dict[int, Employment] = field(default_factory=dict)
 
     def day(self, worker_id: int, day: date) -> rules.DayCount:
         return self.days[worker_id, day]
@@ -234,7 +268,12 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
     plans = staff_schedules.half_days(ids, start, end)
     entries = _entries(ids, start, end)
     overtime, overtime_items = _overtime(ids, start, end)
-    starts = dict(Employee.objects.filter(user_id__in=ids).values_list("user_id", "start_date"))
+    cards = {
+        user_id: dates
+        for user_id, *dates in Employee.objects.filter(user_id__in=ids).values_list(
+            "user_id", "start_date", "inactive_since"
+        )
+    }
     validations = WeekValidation.objects.filter(
         worker_id__in=ids,
         reopened_at__isnull=True,
@@ -250,7 +289,8 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
 
     now_minutes = now.hour * 60 + now.minute
     for user in users:
-        first_day = starts.get(user.pk) or timezone.localdate(user.date_joined)
+        employed = _employment(user, *cards.get(user.pk, (None, None)))
+        sheet.employments[user.pk] = employed
         is_tracked = tracked(user)
         day = start
         while day <= end:
@@ -264,7 +304,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
                 closure="" if day in observed else closures.get(day, ""),
                 absence=absence,
                 absence_label=absence_label,
-                before_start=day < first_day,
+                before_start=day < employed.first,
                 tracked=is_tracked,
                 entries=tuple(entries.get(key, ())),
                 overtime=overtime.get(key, 0),

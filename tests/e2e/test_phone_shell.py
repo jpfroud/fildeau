@@ -195,7 +195,7 @@ def test_the_settings_pages_unfold_from_one_line_on_phone(page: Page, screen: st
     expect(links.first).to_be_hidden()
     assert links.count() > 5
     expect(line).to_contain_text("Coût horaire")
-    expect(line).to_contain_text(f"{links.count()} pages")
+    expect(line).to_contain_text(f"{links.count()} réglages")
     box = line.bounding_box()
     assert box and box["height"] >= 44, box
     line.click()

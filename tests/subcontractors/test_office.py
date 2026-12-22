@@ -574,25 +574,28 @@ def test_the_form_pairs_names_contacts_and_passwords(office, subcontractor):
 def test_ending_access_and_resetting_two_factor_ask_first(office, firm, ended):
     """Décision 11 du plan (D-392), point 18 de f4 dans « décidé contre fait » : « Mettre fin à
     l'accès » et « Réinitialiser la double authentification » ouvrent un encadré qui dit ce qui
-    part ; le bouton rouge confirme, « Annuler » referme. Accès déjà fini : rien à finir."""
+    part ; le bouton rouge confirme, « Annuler » referme. Accès déjà fini : rien à finir. Ce qui
+    coupe l'accès est rouge dès la fiche, comme « Désactiver le compte » d'un employé (D-614)."""
     person = factories.subcontractor(firm, ends_on=day(20))
     page = page_text(office.get(detail(person)))
-    for verb, name, said in (
+    for verb, look, name, said in (
         (
             "Réinitialiser la double authentification",
+            "secondary",
             "subcontractors:two_factor_reset",
             "Réinitialiser la double authentification de Sam Exemple ? Son application et ses "
             "codes de secours ne fonctionneront plus",
         ),
         (
             "Mettre fin à l'accès",
+            "danger",
             "subcontractors:end_access",
             "Mettre fin à l'accès de Sam Exemple ? Ses sessions sont fermées tout de suite",
         ),
     ):
         url = reverse(name, args=[person.pk])
         box = re.search(
-            rf'<details class="remove">\s*<summary class="button secondary[^"]*">{re.escape(verb)}'
+            rf'<details class="remove">\s*<summary class="button {look}[^"]*">{re.escape(verb)}'
             rf'</summary>\s*<form method="post" action="{re.escape(url)}">(.*?)</details>',
             page,
             re.S,
@@ -604,11 +607,13 @@ def test_ending_access_and_resetting_two_factor_ask_first(office, firm, ended):
     assert "Mettre fin à l'accès" not in page_text(office.get(detail(ended)))
 
 
-def test_a_record_without_contact_details_says_so_with_a_link(office, firm):
-    """Relecture iOS R-109 (D-539) : la phrase et le lien de la fiche d'un client ou d'une
-    régie, au lieu de « Téléphone : — » et « E-mail : — » ; ses cartes vont par deux (R-123)."""
+def test_a_record_without_contact_details_says_so(office, firm):
+    """Relecture iOS R-109 (D-539) : la phrase de la fiche d'un client ou d'une régie, au lieu de
+    « Téléphone : — » et « E-mail : — » ; « Modifier », sur la même fiche, les ajoute (D-615).
+    Ses cartes vont par deux (R-123)."""
     person = factories.subcontractor(firm)
     page = page_text(office.get(detail(person)))
-    assert f'Aucune coordonnée. <a href="{edit(person)}">Les ajouter</a>' in page
+    assert "<p>Aucune coordonnée.</p>" in page
+    assert page.count(f'href="{edit(person)}"') == 1 and "Les ajouter" not in page
     assert "Téléphone : —" not in page and "E-mail : —" not in page
     assert '<div class="sheet-cards">' in page

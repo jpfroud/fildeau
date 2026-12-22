@@ -170,8 +170,10 @@ def test_file_values_are_real_spreadsheet_values_and_empty_when_absent():
 
     assert value(QUOTE, Decimal("48763.20")) == Decimal("48763.20")
     assert value(HOURS, 5790) == Decimal("96.50")
-    assert value(HOURS, 20) == Decimal("0.33")
-    assert value(LATE, 12) == Decimal("12")
+    # Recette R55-2 (D-659) : la valeur exacte, que le tableur montre à deux décimales.
+    assert value(HOURS, 20) == Decimal(20) / Decimal(60)
+    assert value(LATE, 12) == 12
+    assert isinstance(value(LATE, 12), int)  # R55-3 : sans décimales
     assert value(WORKS, 3) == Decimal("3")
     assert value(DUE, date(2026, 12, 5)) == date(2026, 12, 5)
     assert value(NUMBER, Link("CH-2026-001", "/x/")) == "CH-2026-001"
@@ -187,12 +189,36 @@ def test_heads_link_to_the_sort_and_keep_the_filters_without_the_page():
         head.column.key: head for head in columns.heads(office, Ordering("quote", "asc"), params)
     }
     assert heads["quote"].sort == "ascending"
-    assert heads["quote"].url == "?etat=en_cours&q=villa&tri=quote&ordre=desc"
+    assert heads["quote"].url == "?etat=en_cours&q=villa&tri=quote&ordre=desc#col-quote"
     assert heads["client"].sort == ""
-    assert heads["client"].url == "?etat=en_cours&q=villa&tri=client&ordre=asc"
+    assert heads["client"].url == "?etat=en_cours&q=villa&tri=client&ordre=asc#col-client"
     assert heads["note"].url == ""
     down = columns.heads(office, Ordering("quote", "desc"), params)
     assert next(head for head in down if head.column.key == "quote").sort == "descending"
+
+
+def test_text_columns_are_wide_enough_for_two_lines_of_their_longest_text():
+    """Recette R55-9 (D-786) : à l'ordinateur, une colonne de texte prend la largeur qui fait
+    tenir son plus long texte de la page en deux lignes (par paliers de 2 rem) ; un numéro
+    (jamais coupé) et un texte court n'en ont pas ; la première de deux colonnes gardées en vue
+    garde sa largeur fixe."""
+    shown = (
+        Column("number", "Numéro", "link", nowrap=True),
+        Column("client", "Client"),
+        Column("note", "Note"),
+    )
+    long = "Gérance immobilière du Grand-Pré et associés"
+    rows = columns.display_rows(
+        [{"number": Link("CH-2026-001", "/x"), "client": long, "note": "Fuite"}], shown
+    )
+    heads = columns.heads(shown, Ordering("number", "asc"), QueryDict(""))
+    assert [head.width for head in columns.with_widths(heads, rows, 1)] == [0, 14, 0]
+    rows = columns.display_rows([{"client": "Régie Exemple Fictive", "note": "Fuite"}], shown)
+    assert [head.width for head in columns.with_widths(heads, rows, 1)] == [0, 8, 0]
+    shown = (Column("client", "Client"), shown[0])
+    rows = columns.display_rows([{"client": long, "number": Link("CH-2026-001", "/x")}], shown)
+    heads = columns.heads(shown, Ordering("number", "asc"), QueryDict(""))
+    assert [head.width for head in columns.with_widths(heads, rows, 2)] == [0, 0]
 
 
 def test_the_query_of_the_page_keeps_the_filters_and_the_sort():

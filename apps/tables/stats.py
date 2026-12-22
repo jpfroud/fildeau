@@ -10,11 +10,13 @@ chiffres que la fiche.
 """
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from statistics import median
 
+from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
 
@@ -35,7 +37,7 @@ YEARS_BACK = 4  # l'année en cours et les quatre précédentes
 NO_RATE = "Coût horaire pas encore réglé"
 STARTED = "assignment.start"
 STATUS = "intervention.status"
-# Lot L7 (D-477) : une intervention importée n'a été ni demandée ni suivie dans Fildeau.
+# Lot L7 : une intervention importée est fermée dès l'import, sans jour de demande connu (D-656).
 IMPORTED = "intervention.import"
 TENTH = Decimal("0.1")
 DAY_SECONDS = 86_400
@@ -79,10 +81,6 @@ def period(value: str, today: date) -> Period:
 def month_label(first: date) -> str:
     """« Novembre 2026 »."""
     return f"{MONTHS[first.month - 1].capitalize()} {first.year}"
-
-
-def _month_of(moment: datetime) -> date:
-    return timezone.localtime(moment).date().replace(day=1)
 
 
 def _bounds(chosen: Period) -> tuple[datetime, datetime]:
@@ -131,41 +129,90 @@ class Month:
         return month_label(self.first)
 
 
+# Recette R56-2 et R56-3 (D-656) : le jour du travail, le dernier de son rendez-vous.
+WORK_DAY = Coalesce("appointment_end_date", "appointment_start_date")
+
+
+def _not_after(day: date, work: date | None) -> date:
+    """Le jour noté, ou celui du travail s'il est plus tôt : un travail saisi après coup compte
+    le jour où il a été fait (recette R56-3, D-656)."""
+    return day if work is None else min(day, work)
+
+
+@dataclass(frozen=True)
+class Whole:
+    """Toute la période (recette R55-6) : sommes, et délais médians de toutes ses interventions."""
+
+    requested: int
+    finished: int
+    start_delay: Delay
+    end_delay: Delay
+
+
 def interventions(user, chosen: Period) -> list[Month]:
-    """Demandées et terminées par mois ; délais par mois de création (D-342). Les interventions
-    importées (journal « Importée ») ne sont ni demandées, ni terminées, ni dans les délais, même
-    quand le bureau les remet à facturer après l'import (D-477)."""
+    return series(user, chosen)[0]
+
+
+def series(user, chosen: Period) -> tuple[list[Month], Whole]:
+    """Demandées et terminées par mois, chacune dans le mois où le travail a été demandé ou fait ;
+    délais par mois de création (D-342).
+
+    Recette R56-2 et R56-3 (D-656, remplace D-477) : un travail saisi après coup (rendez-vous
+    passé, « Travail déjà fait ») ou fermé plus tard au bureau compte le jour de son rendez-vous ;
+    une intervention importée, demandée et terminée le jour de son travail. Ni l'un ni l'autre
+    n'entre dans les délais : leur jour de demande n'est pas connu. Quatre lectures, quel que
+    soit le nombre (R14)."""
     start, end = _bounds(chosen)
-    imported = _firsts(IMPORTED)  # une requête de plus, quel que soit leur nombre (R14)
-    created = {
-        pk: moment
-        for pk, moment in interventions_visible_to(user)
-        .filter(created_at__gte=start, created_at__lt=end)
-        .values_list("pk", "created_at")
-        if pk not in imported
-    }
+    imported = _firsts(IMPORTED)
     done = _firsts(STATUS, new_value=Status.TERMINEE.label)
     started = _firsts(STARTED)
-    requested = Counter(_month_of(moment) for moment in created.values())
-    finished = Counter(
-        _month_of(moment)
-        for pk, moment in done.items()
-        if pk not in imported and start <= moment < end
+    ended_here = [pk for pk, moment in done.items() if start <= moment < end]
+    rows = (
+        interventions_visible_to(user)
+        .annotate(work_day=WORK_DAY)
+        .filter(
+            Q(created_at__gte=start, created_at__lt=end)
+            | Q(work_day__gte=chosen.first, work_day__lte=chosen.last)
+            | Q(pk__in=ended_here)
+        )
+        .values_list("pk", "created_at", "work_day")
     )
+    requested: Counter[date] = Counter()
+    finished: Counter[date] = Counter()
     to_start: dict[date, list[float]] = defaultdict(list)
     to_end: dict[date, list[float]] = defaultdict(list)
-    for pk, moment in created.items():
-        month = _month_of(moment)
-        if pk in started and started[pk] >= moment:
-            to_start[month].append((started[pk] - moment).total_seconds() / DAY_SECONDS)
-        if pk in done and done[pk] >= moment:
-            to_end[month].append((done[pk] - moment).total_seconds() / DAY_SECONDS)
-    return [
+    for pk, created, work in rows:
+        received = timezone.localtime(created).date()
+        asked = _not_after(received, work)
+        if chosen.first <= asked <= chosen.last:
+            requested[asked.replace(day=1)] += 1
+        ended = None
+        if pk in imported:
+            ended = work or received  # fermée dès l'import, le jour de son travail
+        elif pk in done:
+            ended = _not_after(timezone.localtime(done[pk]).date(), work)
+        if ended is not None and chosen.first <= ended <= chosen.last:
+            finished[ended.replace(day=1)] += 1
+        if pk in imported or asked < received or not start <= created < end:
+            continue  # importée ou saisie après coup : aucun jour de demande connu (D-656)
+        month = received.replace(day=1)
+        if pk in started and started[pk] >= created:
+            to_start[month].append((started[pk] - created).total_seconds() / DAY_SECONDS)
+        if pk in done and done[pk] >= created:
+            to_end[month].append((done[pk] - created).total_seconds() / DAY_SECONDS)
+    months = [
         Month(
             month, requested[month], finished[month], _delay(to_start[month]), _delay(to_end[month])
         )
         for month in chosen.months
     ]
+    whole = Whole(
+        sum(requested.values()),
+        sum(finished.values()),
+        _delay([value for values in to_start.values() for value in values]),
+        _delay([value for values in to_end.values() for value in values]),
+    )
+    return months, whole
 
 
 def hours_by_person(chosen: Period, now: datetime) -> list[tuple[str, int]]:
@@ -230,6 +277,11 @@ NO_HOURS = "Aucune heure dans cette période."
 NO_SITE = "Aucun chantier terminé dans cette période."
 
 
+def count_text(value: int) -> str:
+    """« 2'891 » : groupé par milliers, comme les heures des tableaux (R-89)."""
+    return f"{value:,}".replace(",", "'")
+
+
 def days_text(value: Decimal) -> str:
     """« 2,5 » ou « 1 » jour, comme dans les tuiles."""
     return floatformat(value, -1)
@@ -268,8 +320,8 @@ def _delay_words(delay: Delay) -> str:
 
 
 def _delay_tile(delay: Delay, label: str, icon: str) -> Tile:
-    """Tuile d'un délai avec son unité, plus petite que le nombre ; le mois est écrit une fois,
-    au-dessus des tuiles."""
+    """Tuile d'un délai avec son unité, plus petite que le nombre ; la période est écrite une
+    fois, au-dessus des tuiles."""
     count, unit = _delay_parts(delay)
     return Tile(count, label, icon, unit)
 
@@ -278,9 +330,11 @@ def _delay_tile(delay: Delay, label: str, icon: str) -> Tile:
 NO_DELAY = (
     "Aucune intervention démarrée ou terminée sur la période : pas encore de délai à montrer."
 )
+# Recette R56-3 (D-656) : sans jour de demande connu, un délai « le jour même » serait faux.
+NOT_TIMED = "Les travaux repris d'Excel ou notés après coup ne comptent pas dans les délais."
 
 
-def _interventions_cards(months: list[Month], span: str) -> list[Card]:
+def _interventions_cards(months: list[Month], whole: Whole, span: str) -> list[Card]:
     labels = [f"{SHORT_MONTHS[month.first.month - 1]} {month.first:%y}" for month in months]
     counts = "Interventions par mois"
     delays = "Délais par mois"
@@ -301,7 +355,11 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
             charts.Figures(
                 f"{counts}, {span}",
                 ("Mois", "Demandées", "Terminées"),
-                tuple((month.label, str(month.requested), str(month.finished)) for month in months),
+                tuple(
+                    (month.label, count_text(month.requested), count_text(month.finished))
+                    for month in months
+                ),
+                ("Total", count_text(whole.requested), count_text(whole.finished)),
             ),
         ),
         Card(
@@ -341,17 +399,25 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
                     (
                         month.label,
                         _delay_words(month.start_delay),
-                        str(month.start_delay.count),
+                        count_text(month.start_delay.count),
                         _delay_words(month.end_delay),
-                        str(month.end_delay.count),
+                        count_text(month.end_delay.count),
                     )
                     for month in months
+                ),
+                (
+                    "Toute la période",
+                    _delay_words(whole.start_delay),
+                    count_text(whole.start_delay.count),
+                    _delay_words(whole.end_delay),
+                    count_text(whole.end_delay.count),
                 ),
             ),
         ),
     ]
     if all(month.start_delay.median is None and month.end_delay.median is None for month in months):
         cards[-1] = Card(delays, note=NO_DELAY)
+    cards[-1] = replace(cards[-1], reserve=NOT_TIMED)
     return cards
 
 
@@ -415,23 +481,35 @@ def _profit_card(found: Profits | None, span: str) -> Card:
     )
 
 
+def span_title(first: date, last: date) -> str:
+    """Le titre des tuiles (recette R55-6) : « Janvier 2027 », « Année 2025 », « Janvier à juin
+    2025 », « Avril 2026 à mars 2027 »."""
+    if first == last:
+        return month_label(first)
+    if (first.month, last.month) == (1, 12) and first.year == last.year:
+        return f"Année {first.year}"
+    if first.year == last.year:
+        return f"{MONTHS[first.month - 1].capitalize()} à {MONTHS[last.month - 1]} {last.year}"
+    return f"{month_label(first)} à {MONTHS[last.month - 1]} {last.year}"
+
+
 def page(user, chosen: Period, today: date, now: datetime) -> dict:
     """Ce que montre l'onglet « Statistiques » pour cette période."""
-    months = interventions(user, chosen)
+    months, whole = series(user, chosen)
     first, last = months[0].first, months[-1].first
     if first == last:
         span = f"en {MONTHS[first.month - 1]} {first.year}"
     else:
         span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
-    latest = months[-1]
-    # Relecture du 22.12.2026 : le mois une fois, au-dessus des tuiles ; des titres courts.
+    # Relecture du 22.12.2026 : la période une fois, au-dessus des tuiles ; des titres courts.
+    # Recette R55-6 : les tuiles disent toute la période choisie, pas son dernier mois.
     tiles = [
-        Tile(str(latest.requested), "Demandes", "tbl-tile--requested"),
-        Tile(str(latest.finished), "Terminées", "tbl-tile--finished"),
-        _delay_tile(latest.start_delay, "Délai avant le début", "tbl-tile--start"),
-        _delay_tile(latest.end_delay, "Délai jusqu'à la fin", "tbl-tile--end"),
+        Tile(count_text(whole.requested), "Demandes", "tbl-tile--requested"),
+        Tile(count_text(whole.finished), "Terminées", "tbl-tile--finished"),
+        _delay_tile(whole.start_delay, "Délai avant le début", "tbl-tile--start"),
+        _delay_tile(whole.end_delay, "Délai jusqu'à la fin", "tbl-tile--end"),
     ]
-    counts, delays = _interventions_cards(months, span)
+    counts, delays = _interventions_cards(months, whole, span)
     # « Rentabilité », le plus attendu, en deuxième (F14).
     cards = [
         counts,
@@ -442,7 +520,7 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
     return {
         "period": chosen,
         "periods": choices(today),
-        "month": latest.label,
+        "month": span_title(first, last),
         "tiles": tiles,
         "cards": cards,
     }

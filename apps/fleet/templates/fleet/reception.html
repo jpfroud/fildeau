@@ -12,7 +12,7 @@
     {% if settings.reception_on and secret %}<span class="status status--ok">Réception activée</span>{% else %}<span class="status status--off">Réception coupée</span>{% endif %}
     {% if settings.changed_at %} · {% if settings.reception_on %}activée{% else %}coupée{% endif %} le {{ settings.changed_at|date:"d.m.Y à H:i" }}{% if settings.changed_by %} par {{ settings.changed_by.display_name }}{% endif %}{% endif %}
   </p>
-  <section class="card" aria-labelledby="reception-cles">
+  <section class="card reception-card" aria-labelledby="reception-cles">
     <h2 id="reception-cles" class="card-title">Ce qu'il faut pour recevoir les positions</h2>
     <dl class="details reception-details">
       <dt>Code du fournisseur des traceurs</dt><dd>{% if secret %}en place{% else %}pas encore en place : demandez à la personne qui gère Fildeau{% endif %}</dd>
@@ -28,7 +28,7 @@
       <button type="submit" class="danger">Couper la réception</button>
     </form>
   {% elif secret %}
-    <section class="card" aria-labelledby="reception-activer">
+    <section class="card reception-card" aria-labelledby="reception-activer">
       <h2 id="reception-activer" class="card-title">Activer la réception</h2>
       <form method="post" action="{% url 'fleet:reception_on' %}" class="request-form" novalidate>
         {% csrf_token %}

@@ -53,6 +53,29 @@ def _date_input():
     return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
+class NextDueForm(forms.Form):
+    """« Service fait » ou « Expertise passée » (G4) : la prochaine date seule, après
+    aujourd'hui."""
+
+    due = forms.DateField(
+        widget=_date_input(),
+        error_messages={
+            "required": "Indiquez la prochaine date.",
+            "invalid": "Indiquez une date valide.",
+        },
+    )
+
+    def __init__(self, *args, label: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["due"].label = label
+
+    def clean_due(self):
+        due = self.cleaned_data["due"]
+        if due <= timezone.localdate():
+            raise ValidationError("Indiquez une date après aujourd'hui.")
+        return due
+
+
 class DriverField(forms.ModelChoiceField):
     def label_from_instance(self, user):
         name = user.display_name

@@ -61,7 +61,7 @@ def on_monday(monkeypatch):
 
 
 def _place(page: str, place_id: str) -> str:
-    start = page.index(f'<li class="day-place" id="{place_id}">')
+    start = page.index(f'<li class="day-place" id="{place_id}" data-kind="')
     return page[start : page.index("</li>", start)]
 
 
@@ -91,6 +91,14 @@ def test_the_list_of_the_day_is_in_the_page_and_nothing_goes_out(
     scripts = re.findall(r'<script src="([^"]+)" defer>', page)
     assert scripts[-2:] == ["/static/fleet/leaflet/leaflet.js", "/static/fleet/map.js"]
     assert "La carte ne s'affiche pas ; la liste reste complète." in page
+    # F5 et G5 : titres de carte, légende des deux couleurs, sorte de chaque lieu pour map.js.
+    assert '<h2 id="carte-titre" class="card-title i-pin">' in page
+    assert '<h2 id="lieux-titre" class="card-title i-list">' in page
+    assert 'class="day-map-key day-map-key--job">Intervention<' in page
+    assert 'class="day-map-key day-map-key--step">Étape de chantier<' in page
+    assert 'data-map-count role="status"' in page and "data-map-none hidden" in page
+    assert f'id="lieu-i-{planned.number}" data-kind="job"' in page
+    assert 'class="secondary day-place-show i-pin" hidden' in page
 
 
 def test_a_known_unplaced_address_is_marked_at_once(login_client, bureau, technicien, on_monday):
@@ -101,9 +109,24 @@ def test_a_known_unplaced_address_is_marked_at_once(login_client, bureau, techni
         retry_after=timezone.now() + timedelta(days=7),
     )  # fmt: skip
     page = login_client(bureau).get(reverse("fleet:map")).content.decode()
-    marked = '<span class="day-place-unplaced">Pas placé sur la carte</span>'
+    # G5 : la raison et la suite, avec le lien vers l'immeuble à corriger.
+    fix = reverse("directory:building_update", args=[lost.location.building.pk])
+    marked = (
+        '<span class="day-place-unplaced">Adresse introuvable : '
+        f'<a href="{fix}">corriger l\'adresse</a></span>'
+    )
     assert marked in _place(page, f"lieu-i-{lost.number}")
-    assert marked not in _place(page, f"lieu-i-{fresh.number}")
+    assert '<span class="day-place-unplaced" hidden>Pas placé sur la carte</span>' in _place(
+        page, f"lieu-i-{fresh.number}"
+    )
+    GeocodedAddress.objects.filter(key=lost.location.building.normalized_key).update(
+        outcome=Outcome.FAILED
+    )
+    page = login_client(bureau).get(reverse("fleet:map")).content.decode()
+    failed = "Recherche de l'adresse en échec : nouvel essai plus tard"
+    assert f'<span class="day-place-unplaced">{failed}</span>' in _place(
+        page, f"lieu-i-{lost.number}"
+    )
 
 
 def test_a_day_without_place_says_so_with_a_link_to_the_planning(login_client, bureau, on_monday):

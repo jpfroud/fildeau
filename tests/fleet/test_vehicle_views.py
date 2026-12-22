@@ -58,7 +58,9 @@ def test_the_list_shows_tiles_and_one_row_per_vehicle(login_client, bureau, tech
     assert '<span class="status status--ok">À jour</span>' in _row(page, fine)
     assert "Aucune échéance saisie" in _row(page, bare)
     assert "Fourgon E" not in page
-    assert page.index("Fourgon A") < page.index("Fourgon B") < page.index("Fourgon D")
+    # G4 : dépassée, proche, à jour, sans échéance (et non plus l'ordre des noms).
+    order = [page.index(f"Fourgon {letter}") for letter in "BACD"]
+    assert order == sorted(order)
     assert '<a href="?retires=1">Véhicules retirés (1)</a>' in page
     assert f'href="{reverse("fleet:vehicle_add")}"' in page
 
@@ -257,3 +259,80 @@ def test_the_direction_is_warned_when_the_deadline_check_is_late(login_client, d
     assert warning not in _page(login_client(bureau))
     FleetSettings.objects.create(pk=1, deadlines_checked_at=timezone.now() - timedelta(hours=25))
     assert warning not in _page(login_client(direction))
+
+
+# Relecture du bureau, G4 : ordre, tuiles qui filtrent, date passée, échéance faite ------------
+
+
+def test_the_most_urgent_vehicles_come_first(login_client, bureau):
+    """Dépassées, puis proches, puis à jour, puis sans échéance ; la date la plus proche d'abord."""
+    none = _vehicle("Aaa sans date", "GE 10")
+    ok = _vehicle("Bbb à jour", "GE 11", service_due=MONDAY + timedelta(days=90))
+    soon = _vehicle("Ccc proche", "GE 12", service_due=MONDAY + timedelta(days=20))
+    sooner = _vehicle("Ddd plus proche", "GE 13", inspection_due=MONDAY + timedelta(days=3))
+    late = _vehicle("Eee dépassé", "GE 14", service_due=MONDAY - timedelta(days=2))
+    page = _page(login_client(bureau))
+    found = [
+        page.index(f'href="{reverse("fleet:vehicle", args=[item.pk])}"')
+        for item in (late, sooner, soon, ok, none)
+    ]
+    assert found == sorted(found)
+
+
+def test_a_tile_filters_the_list(login_client, bureau):
+    late = _vehicle("Fourgon dépassé", "GE 20", service_due=MONDAY - timedelta(days=1))
+    soon = _vehicle("Fourgon proche", "GE 21", inspection_due=MONDAY + timedelta(days=10))
+    client = login_client(bureau)
+    page = _page(client, echeances="depassees")
+    assert "Fourgon dépassé" in page and "Fourgon proche" not in page
+    assert 'href="?echeances=depassees" aria-current="true"' in page
+    assert "Échéances dépassées : 1 véhicule · " in page and "Tous les véhicules" in page
+    page = _page(client, echeances="proches")
+    assert "Fourgon proche" in page and "Fourgon dépassé" not in page
+    page = _page(client, echeances="inconnu")
+    assert (
+        "Fourgon proche" in page and "Fourgon dépassé" in page and "Tous les véhicules" not in page
+    )
+    services.update(late.pk, {"service_due": MONDAY + timedelta(days=200)}, actor=bureau)
+    assert "Aucune échéance dépassée." in _page(client, echeances="depassees")
+    assert soon.pk
+
+
+def test_a_past_date_is_red_and_offers_the_quick_action(login_client, bureau):
+    late = _vehicle(
+        "Fourgon 9",
+        "GE 9",
+        service_due=MONDAY - timedelta(days=1),
+        inspection_due=MONDAY + timedelta(days=200),
+    )
+    page = _page(login_client(bureau), "fleet:vehicle", late.pk)
+    assert '<dd class="vehicle-date--late">13.12.2026 · dépassé</dd>' in page
+    assert ">Service fait</a>" in page and "Expertise passée" not in page
+    assert 'class="button secondary" href="' + reverse("fleet:vehicle_edit", args=[late.pk]) in page
+
+
+def test_service_done_asks_only_for_the_next_date(login_client, bureau):
+    late = _vehicle(
+        "Fourgon 7", "GE 7", service_due=MONDAY - timedelta(days=5), inspection_due=date(2027, 3, 1)
+    )
+    client = login_client(bureau)
+    url = reverse("fleet:service_done", args=[late.pk])
+    page = _page(client, "fleet:service_done", late.pk)
+    assert "Le service prévu le 09.12.2026 est fait : indiquez la prochaine date." in page
+    assert "Prochain service" in page and 'name="due"' in page and 'name="plate"' not in page
+    response = client.post(url, {"due": "2026-12-14"})
+    assert "Indiquez une date après aujourd&#x27;hui." in response.content.decode()
+    response = client.post(url, {"due": "2027-12-09"})
+    assert response.status_code == 302
+    late.refresh_from_db()
+    assert late.service_due == date(2027, 12, 9) and late.inspection_due == date(2027, 3, 1)
+    assert AuditEntry.objects.filter(action="fleet.vehicle.update", object_id=late.pk).count() == 1
+
+
+def test_a_retired_vehicle_has_no_quick_action(login_client, bureau):
+    gone = _vehicle("Fourgon 8", "GE 8", inspection_due=MONDAY - timedelta(days=1))
+    services.retire(gone.pk, actor=bureau)
+    client = login_client(bureau)
+    assert client.get(reverse("fleet:inspection_done", args=[gone.pk])).status_code == 404
+    page = _page(client, "fleet:vehicle", gone.pk)
+    assert "Expertise passée" not in page and "vehicle-date--late" not in page

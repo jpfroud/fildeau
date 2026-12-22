@@ -323,6 +323,11 @@ def test_the_day_map_shows_each_place_and_its_marker(page: Page, screen: str):
         expect(page.locator(f"#{place['id']} .day-place-unplaced")).to_be_hidden()
     expect(_marker(page, lost["address"])).to_have_count(0)
     expect(page.locator(f"#{lost['id']}").get_by_text(UNPLACED)).to_be_visible()
+    # G5 : repère bleu d'une intervention, et la légende compte les lieux placés ou non.
+    expect(_marker(page, placed[0]["address"]).locator(".day-map-pin--job")).to_have_count(1)
+    counted = page.locator("[data-map-count]")
+    expect(counted).to_contain_text("sur la carte")
+    expect(counted).to_contain_text("sans position")
     expect(page.get_by_text(FAILED)).to_be_hidden()
 
     page.locator(f"#{placed[1]['id']}").get_by_role("button", name="Sur la carte").click()

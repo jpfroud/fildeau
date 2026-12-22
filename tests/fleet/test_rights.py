@@ -30,6 +30,8 @@ ROUTES = [
     ("fleet:vehicle_add", False, ("get", "post"), "office"),
     ("fleet:vehicle", True, ("get",), "office"),
     ("fleet:vehicle_edit", True, ("get", "post"), "office"),
+    ("fleet:service_done", True, ("get", "post"), "office"),
+    ("fleet:inspection_done", True, ("get", "post"), "office"),
     ("fleet:vehicle_retire", True, ("post",), "office"),
     ("fleet:vehicle_restore", True, ("post",), "office"),
     ("fleet:reception", False, ("get",), "direction"),

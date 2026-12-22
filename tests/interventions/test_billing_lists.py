@@ -65,8 +65,11 @@ def test_to_invoice_titles_its_interventions_like_the_worksites(office, bureau, 
     page = office.get(reverse("billing:to_invoice")).content.decode()
     assert "Interventions terminées (2)</h2>" in page
     assert page.count("Facture à Tiers payeur") == 1
-    assert "<span>Durée à facturer : 1 h 30</span>" in page
-    assert '<span>Durée à facturer : <span class="ts-overrun">aucune heure</span></span>' in page
+    assert '<span>Durée à facturer : <span class="iv-value">1 h 30</span></span>' in page
+    assert (
+        '<span>Durée à facturer : <span class="ts-overrun iv-value">aucune heure</span></span>'
+        in page
+    )
     assert other.number in page
 
 

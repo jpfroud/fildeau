@@ -2104,6 +2104,7 @@ table.row-table td.iv-cell { display: none; }
 /* « Voir la photo » du motif (À reprogrammer) : 44 px au doigt (D-357), la ligne grandit seulement
    quand la photo est là. */
 .iv-extra a { display: inline-flex; align-items: center; min-height: 44px; }
+.iv-value { white-space: nowrap; }
 .iv-card a.row-go { right: 0; }
 .iv-card--alone { padding: 0.55rem 3.4rem 0.55rem 0.9rem; background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96)); border: 1px solid var(--edge); border-radius: 12px; }
 .iv-card--alone a.row-go { right: 0.4rem; }

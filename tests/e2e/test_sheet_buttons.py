@@ -5,8 +5,9 @@ Au téléphone, la fiche montre d'abord le rendez-vous, le lieu et le contact, p
 sous l'autre s'ils ne tiennent pas), « Planifier » au-dessus quand il y est ; « Urgence » vient
 après (R-133). Le journal, le rapport et son envoi sont dans la carte « Rapport », après le compte
 rendu. Sur ordinateur, la rangée reste entière ; dès 1280 px, au-dessus de deux colonnes
-(décision 29). Dans « À facturer », « Facturer » ne couvre plus « Aucune heure » : il passe à la
-ligne quand la durée ne lui laisse pas la place. Chaque passage crée sa propre intervention,
+(décision 29). Dans « À facturer », « Facturer » ne couvre plus « Aucune heure » : dans le tableau,
+il passe à la ligne quand la durée ne lui laisse pas la place ; au téléphone, il reste à côté de la
+carte commune des listes (R-131) ou dessous. Chaque passage crée sa propre intervention,
 terminée sans heure (« Travail déjà fait »).
 """
 
@@ -109,8 +110,28 @@ def _sheet(page: Page, screen: str) -> None:
     assert abs(pdf["top"] - journal["top"]) < 1 and abs(pdf["width"] - journal["width"]) <= 1
 
 
+def _invoice_card(page: Page, number: str) -> None:
+    """Au téléphone, la carte commune des listes (R-131) : « Durée à facturer : aucune heure »
+    dans la carte, « Facturer » à côté ou dessous, jamais dessus."""
+    card = page.locator("td.iv-cell", has=page.locator(f"a[href$='/interventions/{number}/']"))
+    expect(card).to_have_count(1)
+    duration = card.locator(".ts-overrun")
+    expect(duration).to_have_text("aucune heure")
+    assert duration.evaluate(ONE_LINE) == 1
+    text = duration.bounding_box()
+    row = page.locator("tbody tr", has=card)
+    button = row.get_by_role("link", name=re.compile("^Facturer")).bounding_box()
+    beside = button["x"] >= text["x"] + text["width"] - 0.5
+    below = button["y"] >= text["y"] + text["height"] - 0.5
+    assert beside or below, (text, button)
+    _no_side_scroll(page)
+
+
 def _invoice_row(page: Page, screen: str, number: str) -> None:
     page.goto(f"{BASE_URL}/a-facturer/?q={number}")
+    if screen != "1280":
+        _invoice_card(page, number)
+        return
     row = page.locator("tbody tr", has=page.get_by_role("link", name=number, exact=True))
     expect(row).to_have_count(1)
     duration = row.locator("td.num .ts-overrun")
@@ -123,10 +144,6 @@ def _invoice_row(page: Page, screen: str, number: str) -> None:
     below = button["y"] >= text["y"] + text["height"] - 0.5
     assert beside or below, (text, button)
     assert text["x"] + text["width"] <= cell["x"] + cell["width"] + 0.5, (text, cell)
-    if screen == "390":
-        # La durée ne laisse pas la place du bouton : il passe à la ligne, le texte reste entier.
-        assert duration.evaluate(ONE_LINE) == 1
-        assert button["y"] >= cell["y"] + cell["height"] - 0.5, (cell, button)
     _no_side_scroll(page)
 
 

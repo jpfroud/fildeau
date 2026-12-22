@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.templatetags.texts import unbroken
 from apps.worksites import extras, finance, services
 from apps.worksites import hours as site_hours
 from apps.worksites.models import Deposit, ExtraWorkState, Worksite
@@ -35,12 +36,14 @@ def _frozen(monkeypatch):
 class FixedHours:
     """Fournisseur des heures du lot F6 pour les tests : un total fixe, ou rien."""
 
-    def __init__(self, minutes):
-        self.minutes = minutes
+    def __init__(self, minutes, *left_out):
+        self.minutes, self.left_out = minutes, left_out
 
     def of(self, worksite, now):
         total = finance.hours_label(self.minutes) if self.minutes is not None else "—"
-        return site_hours.WorksiteHours(total=total, minutes=self.minutes)
+        return site_hours.WorksiteHours(
+            total=total, minutes=self.minutes, left_out=tuple(self.left_out)
+        )
 
 
 @pytest.fixture
@@ -144,8 +147,10 @@ def test_the_card_names_only_the_works_left_to_classify(office, site, bureau, te
     words = "1 travail supplémentaire : à facturer ou non ?"
     link = f'<a href="?onglet=etapes#ws-extras-title">{words}</a>'
     assert f'<span class="status status--warn">À décider</span> {link}' in card
-    assert "1 travail supplémentaire noté après la facture." in card
-    assert "En plus du devis : 2 travaux supplémentaires à facturer, sans prix" in card
+    # Classés avant la facture : elle les comprend, plus rien « en plus » (R38-4, D-673).
+    included = '2 travaux supplémentaires compris dans la facture <span class="doc-ref">'
+    assert f"{included}FA-ESSAI-22</span>." in card
+    assert "En plus" not in card
     assert "Non facturable" not in card and "fin-count" not in card
     assert "Vanne fictive" not in card  # ni texte ni prix : des nombres
 
@@ -182,11 +187,12 @@ def test_an_invoiced_site_writes_its_invoice_instead_of_a_rest(office, site, bur
     services.set_invoice(site, "FA-ESSAI-24", actor=bureau)
     card = _card(office, site)
     assert "Reste à facturer" not in card
-    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in pages.as_read(card)
+    invoiced = '<dt>Facturé</dt><dd><span class="doc-ref">FA-ESSAI-24</span> · 15.12.2026</dd>'
+    assert invoiced in pages.as_read(card)
     assert "<dt>Acomptes</dt><dd>CHF 2&#x27;400.00</dd>" in card
     recap = office.get(reverse("worksites:recap", args=[site.number])).content.decode()
     assert "Reste à facturer" not in recap
-    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in pages.as_read(recap)
+    assert invoiced in pages.as_read(recap)
 
 
 def test_a_cancelled_site_keeps_its_card_frozen(office, site, bureau):
@@ -209,7 +215,7 @@ def test_the_budget_line_compares_the_hours_and_writes_the_overrun(office, site)
     _budgeted(site, 80)
     with site_hours.use(FixedHours(SC_MINUTES)):
         hours = _hours(office, site)
-    assert '<p class="ws-hours-line">96 h 30 sur 80 h (121 %)</p>' in hours
+    assert f'<p class="ws-hours-line">{unbroken("96 h 30 sur 80 h (121 %)")}</p>' in hours
     assert '<progress class="fin-budget-bar" max="100" value="121"' in hours
     assert '<p class="fin-over i-alert">Dépassé de 16 h 30</p>' in hours
     assert "fin-budget--over" in hours
@@ -220,14 +226,14 @@ def test_within_the_budget_no_overrun_is_written(office, site):
     _budgeted(site, 100)
     with site_hours.use(FixedHours(45)):
         hours = _hours(office, site)
-    assert '<p class="ws-hours-line">45 min sur 100 h (1 %)</p>' in hours
+    assert f'<p class="ws-hours-line">{unbroken("45 min sur 100 h (1 %)")}</p>' in hours
     assert "Dépassé" not in hours and "fin-budget--over" not in hours
 
 
 def test_without_a_budget_no_line_and_without_hours_no_comparison(office, site):
     with site_hours.use(FixedHours(SC_MINUTES)):
         hours = _hours(office, site)
-    assert '<p class="ws-hours-line">96 h 30</p>' in hours
+    assert f'<p class="ws-hours-line">{unbroken("96 h 30")}</p>' in hours
     assert " sur " not in hours and "fin-budget-bar" not in hours and "Budget" not in hours
     _budgeted(site, 80)
     for provider in (FixedHours(None), None):
@@ -382,3 +388,30 @@ def test_the_sheet_reads_a_fixed_number_of_queries(
             created_by=bureau,
         )
     assert count() == small
+
+
+# Des jours laissés de côté (R37-1, D-675) ---------------------------------------------------
+
+LEFT_OUT = "Les jours de Tom Terrain avant le 22.12.2026 ne sont pas comptés"
+
+
+def test_days_left_out_are_told_next_to_the_hours_and_the_profit(
+    login_client, direction, office, field, site, technicien
+):
+    """« Heures » et « Rentabilité » disent de qui des jours manquent : la Direction complète la
+    fiche, le bureau sait à qui le demander ; jamais au terrain."""
+    boss = login_client(direction)
+    site.team.add(technicien)
+    left = site_hours.LeftOut("Tom Terrain", date(2026, 12, 22), "/employes/7/modifier/")
+    finance.set_rate(Decimal("65"), actor=site.created_by)
+    with site_hours.use(FixedHours(960, left)):
+        for text in (_hours(boss, site), _card(boss, site)):
+            assert LEFT_OUT in text
+            assert '<a href="/employes/7/modifier/">Compléter sa fiche</a>' in text
+        assert LEFT_OUT in _hours(office, site)
+        assert "À compléter par la Direction." in _hours(office, site)
+        assert "Compléter sa fiche" not in _hours(office, site)
+        assert LEFT_OUT not in _card(office, site)  # pas de rentabilité pour le Bureau
+        assert "ne sont pas comptés" not in field.get(_detail(site)).content.decode()
+    with site_hours.use(FixedHours(960)):
+        assert "ne sont pas comptés" not in _hours(boss, site)

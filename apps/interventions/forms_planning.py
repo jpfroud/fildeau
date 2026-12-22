@@ -95,6 +95,11 @@ class AppointmentFields(forms.Form):
             return cleaned
         start, end = cleaned.get("start_date"), cleaned.get("end_date")
         times = (cleaned.get("start_time"), cleaned.get("end_time"))
+        if cleaned.get("slot") != AppointmentSlot.HEURE:
+            # Heures cachées par « Toute la journée », « Matin » ou « Après-midi » (recette R25-6,
+            # D-627) : ignorées, jamais refusées ; comme le rendez-vous simple (forms_meetings).
+            times = (None, None)
+            cleaned["start_time"] = cleaned["end_time"] = None
         if start is None and end is None and times == (None, None):
             # Premier jour effacé : le rendez-vous est retiré, le créneau choisi ne compte pas.
             cleaned["appointment"] = Appointment()

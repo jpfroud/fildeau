@@ -1,9 +1,10 @@
 """Ce qui est encore au nom d'une personne (lot L6, spec 010, FR-040, D-540 et D-549).
 
 Avant de désactiver un compte, la Direction voit ce que la personne laisse : interventions,
-étapes de chantier, chantiers ouverts (responsable, équipe par défaut), véhicules, demandes de
-congé, semaines d'heures à valider, groupes de discussion. Ceux-ci comptent aussi pour un compte
-actif qui change de rôle : il les lit encore. Cette app ne connaît aucune de ces choses
+rendez-vous à venir, étapes de chantier, chantiers ouverts (responsable, équipe par défaut),
+véhicules, demandes de congé, semaines d'heures à valider, demandes de correction en attente,
+groupes de discussion. Ceux-ci comptent aussi pour un compte actif qui change de rôle : il les lit
+encore. Cette app ne connaît aucune de ces choses
 (frontières : accounts ← interventions ← staff, worksites et chat ← timesheets et fleet,
 tests/test_boundaries.py) : chaque app du dessus inscrit au démarrage, à sa place, une fonction qui
 rend son groupe, avec les adresses où chaque chose se règle.
@@ -16,7 +17,19 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 # Places dans la liste : ce qui attend sur le terrain d'abord, puis ce qui ne tient qu'à elle.
-INTERVENTIONS, STEPS, MANAGED, TEAMS, VEHICLES, LEAVES, WEEKS, DISCUSSIONS = range(8)
+# Rendez-vous et demandes de correction : recette R48-3 (D-652).
+(
+    INTERVENTIONS,
+    MEETINGS,
+    STEPS,
+    MANAGED,
+    TEAMS,
+    VEHICLES,
+    LEAVES,
+    WEEKS,
+    CORRECTIONS,
+    DISCUSSIONS,
+) = range(10)
 
 
 @dataclass(frozen=True)

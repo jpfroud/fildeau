@@ -26,7 +26,15 @@ from tests import pages
 from tests.worksites import make
 
 # Champs de la vue du bureau d'un travail supplémentaire, jamais dans celle du terrain (D-330).
-OFFICE_ONLY_FIELDS = ("state", "state_label", "after_invoice", "choices", "classify_url", "tone")
+OFFICE_ONLY_FIELDS = (
+    "state",
+    "state_label",
+    "reference",
+    "note",
+    "choices",
+    "classify_url",
+    "tone",
+)
 
 pytestmark = pytest.mark.django_db
 SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
@@ -482,7 +490,7 @@ def test_the_team_reads_the_works_newest_first_without_any_state(
     assert block.index("Second travail fictif") < block.index("Premier travail fictif")
     assert "Travail retiré fictif" not in page
     assert "Basile Bureau" in block and "Tom Terrain" in block
-    assert "étape « Colonnes »" in block
+    assert "étape «&nbsp;Colonnes&nbsp;»" in block
     assert block.count("Retirer<span") == 1  # le sien seulement, encore à classer
     response = field.get(_detail(site))
     shown = response.context["sheet"].extras

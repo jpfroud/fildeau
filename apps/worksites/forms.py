@@ -811,7 +811,7 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
 
 class LabourCostForm(forms.Form):
     """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
-    même pour tous les intervenants ; réglé par la Direction."""
+    même pour toute l'équipe ; réglé par la Direction."""
 
     hourly_rate = AmountField(
         label="Coût horaire moyen (CHF de l'heure)",

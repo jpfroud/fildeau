@@ -524,3 +524,42 @@ def test_the_hours_budget_help_names_the_hours_card(office):
         page
     )
     assert "« Suivi financier » le compare" not in page
+
+
+def _sections(page: str) -> dict[str, str]:
+    """Chaque section du formulaire d'un chantier, par sa légende, jusqu'à la section suivante
+    (l'équipe est elle-même un groupe de cases dans un fieldset)."""
+    found = {}
+    for part in page.split('<fieldset class="section')[1:]:
+        found[re.search(r"<legend>([^<]+)</legend>", part).group(1)] = part
+    return found
+
+
+@pytest.mark.parametrize("editing", [False, True], ids=["nouveau", "modifier"])
+def test_the_hours_budget_sits_with_the_team_and_the_dates_come_from_the_steps(
+    office, bureau, editing
+):
+    """C-G10 (décision 23), point 13 de f4 dans « décidé contre fait » : le budget d'heures sous
+    « Équipe », « équipe » partout au lieu de « intervenants », et la fiche dit d'où viennent
+    les dates."""
+    url = reverse("worksites:create")
+    if editing:
+        url = reverse("worksites:edit", args=[make.worksite(bureau, name="Villa Budget").number])
+    page = office.get(url).content.decode()
+    sections = _sections(page)
+    assert 'name="hours_budget"' in sections["Équipe"]
+    assert 'name="hours_budget"' not in sections["Devis"]
+    assert "Réservé au bureau : jamais montré à l&#x27;équipe." in sections["Devis"] or (
+        "Réservé au bureau : jamais montré à l'équipe." in sections["Devis"]
+    )
+    assert "Les dates viennent des étapes." in sections["Chantier"]
+    assert "intervenant" not in page.split('<form method="post" class="request-form ws-form"')[1]
+
+
+def test_the_hourly_cost_is_the_same_for_the_whole_team(login_client, direction):
+    """C-G10 : « équipe » au lieu de « intervenants » dans Paramètres aussi."""
+    page = login_client(direction).get(reverse("hourly_cost:settings")).content.decode()
+    assert "Un seul montant, le même pour toute l&#x27;équipe." in page or (
+        "Un seul montant, le même pour toute l'équipe." in page
+    )
+    assert "intervenants" not in page

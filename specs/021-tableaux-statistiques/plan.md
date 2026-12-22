@@ -494,6 +494,7 @@ Mesure (T039, 21.12.2026) [measured: kit outils-f15 sur le poste de développeme
 - transactions validées comme en service (une requête, une transaction) : répertoire de 5 000 lignes, 21,0 s pour « Vérifier » et 19,5 s pour « Importer » ; chantiers de 5 000 lignes, 37,6 s et 47,8 s ; à 3 000 lignes, répertoire 14,0 s et 13,2 s, chantiers 23,2 s et 26,0 s ;
 - première mesure, plus dure que le service, dans une seule transaction jamais validée (les trois sortes à la suite) : répertoire 39,8 s et 35,8 s, chantiers 52,5 s et 79,6 s, articles 45,1 s et 26,2 s.
 Résultat : dans les conditions du service, chaque requête reste sous 60 s ; D-341 garde 5 000 lignes. Marge la plus faible : « Importer » des chantiers (47,8 s pour 60 s). Le serveur peut être plus lent que ce poste : à remesurer au premier gros import réel ; une requête plus longue n'est pas coupée (gthread) et un déploiement attend jusqu'à 120 s la fin des requêtes en cours.
+Mesure du rang 7 (T060, 22.12.2026) [measured: branche l7-depot-tableaux dans le kit du bureau sur le poste de développement (Docker, PostgreSQL 18) ; fichier .xlsx de 5 000 lignes fictives de la sorte « interventions », toutes nouvelles (un immeuble neuf par ligne, 50 régies, une ligne sur deux avec un numéro de facture), envoyé à « Vérifier » puis à « Importer » par le client de test de Django, transactions validées comme en service ; fichier d'essai temporaire, non commité] : 44,4 s pour « Vérifier » et 50,6 s pour « Importer ». Résultat : chaque requête reste sous 60 s ; D-341 garde 5 000 lignes. Marge la plus faible désormais : « Importer » des interventions sans bon (50,6 s pour 60 s) ; à remesurer au premier gros import réel sur le serveur.
 
 ### R5: Règle des heures des chantiers (constat A1)
 Finding: A1, INFORMATIONAL, 8/10, plan.md:95-97 ; apps/timesheets/sites.py:103 et :143 ; reviewer plan-eng-review
@@ -1276,7 +1277,7 @@ Liste précédente sur la branche : T1 à T8 (revue du 21.12.2026, ci-dessus), i
   - Surfaced by: Architecture, constats A4 et A5 (`billing.py:294`, `decisions.md:551`) ; P2 ; R12, R16, R17
   - Files: `apps/tables/imports/interventions.py`, `tests/tables/test_import_kinds.py`, `tests/tables/test_import_concurrency.py`
   - Verify: `uv run pytest tests/tables/test_import_kinds.py tests/tables/test_import_concurrency.py -q`
-- [ ] **T13 (P2, human: ~2 h / CC: ~20min)** — import (mesure) — Mesurer 5 000 lignes de la sorte nouvelle, « Vérifier » et « Importer » chacun sous 60 s, sinon abaisser D-341
+- [x] **T13 (P2, human: ~2 h / CC: ~20min)** — import (mesure) — Mesurer 5 000 lignes de la sorte nouvelle, « Vérifier » et « Importer » chacun sous 60 s, sinon abaisser D-341
   - Surfaced by: Performance, constat P1 (`flow.py:212-215`) ; R4 (approuvée le 21.12.2026)
   - Files: `specs/021-tableaux-statistiques/plan.md` (mesure), `docs/project/decisions.md` (si D-341 baisse)
   - Verify: mesure dans le kit local, notée [measured] dans le plan

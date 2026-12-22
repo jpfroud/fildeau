@@ -7,6 +7,10 @@
   tri, page, export), ouvre « Sans bon reçu », change de mois dans « Heures par mois », ouvre
   « À facturer » et « Entretiens à venir » ; ni les statistiques ni l'import.
 - Un technicien n'a pas la rubrique : rien au menu, 403 sur chaque adresse.
+- La Direction importe des interventions sans bon (scénario 5, lot L7), au bureau et au
+  téléphone : une date à venir et un client absent nommés, puis corrigés ; 8 annoncées pour
+  « À facturer » ; 12 closes au lieu non précisé, « Sans bon reçu » sans les facturées puis
+  avec « Toutes » ; le même fichier renvoyé est tout déjà présent.
 - Chaque écran passe axe-core au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone,
   le tableau défile dans son cadre, jamais la page ; aucun défilement horizontal à 320 px avec le
   pire cas fixe (« W » puis 29 « m ») dans un nom de chantier, un nom de client et une raison
@@ -21,6 +25,7 @@ import io
 import re
 import secrets
 import string
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -65,6 +70,7 @@ WORKSITES = (
     "NPA",
     "Localité",
 )
+INTERVENTIONS = (*DIRECTORY, "Travail", "Date d'intervention", "N° de facture")
 DONE = re.compile(r"créée?, 0 déjà présente?s")
 FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return !!f && "
 FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
@@ -194,6 +200,75 @@ def test_a_technician_has_no_tables(page: Page):
         response = page.goto(f"{BASE_URL}{path}")
         assert response.status == 403, path
         expect(page.locator(".tbl")).to_have_count(0)
+
+
+def _day(days: int) -> str:
+    return (date.today() + timedelta(days=days)).strftime("%d.%m.%Y")
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_direction_imports_interventions_without_an_order(page: Page, screen):
+    """Scénario 5 (lot L7, D-472 à D-479) : deux lignes nommées, corrigées, puis 12
+    interventions closes, 4 facturées avec leur numéro et 8 dans « Sans bon reçu »."""
+    errors: list[str] = []
+    page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+    token, back = _token(), page.viewport_size
+    client, street = f"Régie {token} {WIDE}", f"Rue {token}"
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/tableaux/import/")
+    _import(page, "repertoire", _csv(DIRECTORY, ("Régie", client, street, "1", "1200", "Genève")))
+    rows = [
+        (
+            "Régie",
+            client,
+            street,
+            str(1 + n % 3),
+            "1200",
+            "Genève",
+            f"Travail {n} {token}",
+            _day(-30 - n),
+            f"F-{token}-{n}" if n < 4 else "",
+        )
+        for n in range(12)
+    ]
+    wrong = list(rows)
+    wrong[2] = (*rows[2][:7], _day(30), rows[2][8])  # ligne 4 : date à venir
+    wrong[7] = (rows[7][0], f"Inconnue {token}", *rows[7][2:])  # ligne 9 : client absent
+    _check(page, "interventions", _csv(INTERVENTIONS, *wrong))
+    found = page.locator(".tbl-import-errors")
+    expect(found.locator("tbody th")).to_have_count(2)
+    assert sorted(found.locator("tbody th").all_inner_texts(), key=int) == ["4", "9"]
+    expect(found).to_contain_text("Date d'intervention")
+    expect(found).to_contain_text("Nom du client")
+    expect(page.get_by_role("button", name="Importer")).to_have_count(0)
+    _fits(page, back)
+    content = _csv(INTERVENTIONS, *rows)
+    _check(page, "interventions", content)
+    expect(page.locator("#apercu")).to_contain_text(
+        "8 interventions sans numéro de facture entreront dans « À facturer »."
+    )
+    page.get_by_role("button", name="Importer").click()
+    expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
+    expect(page.get_by_text("12 interventions créées, 0 déjà présentes")).to_be_visible()
+    _check(page, "interventions", content)
+    expect(page.locator(".tbl-import-counts")).to_contain_text("À créer : 0")
+    expect(page.locator(".tbl-import-counts")).to_contain_text("Déjà présentes : 12")
+
+    page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}")
+    found = page.locator(".tbl tbody tr", has_text=token)
+    expect(found).to_have_count(8)
+    expect(found.filter(has_text="Terminée")).to_have_count(8)
+    expect(found.first).to_contain_text("Lieu non précisé")
+    page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}&etat=toutes")
+    expect(found).to_have_count(12)
+    billed = found.filter(has_text="Facturée")
+    expect(billed).to_have_count(4)
+    for n in range(4):
+        expect(billed.filter(has_text=f"F-{token}-{n}")).to_have_count(1)
+    if screen == "telephone":
+        assert page.evaluate(FRAME_SCROLLS)
+    _fits(page, back)
+    assert errors == []
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)

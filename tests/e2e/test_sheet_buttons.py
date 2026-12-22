@@ -41,6 +41,9 @@ SCREENS = [
         "320", marks=pytest.mark.browser_context_args(viewport={"width": 320, "height": 640})
     ),
     pytest.param(
+        "440", marks=pytest.mark.browser_context_args(viewport={"width": 440, "height": 956})
+    ),
+    pytest.param(
         "1280", marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
     ),
 ]
@@ -124,6 +127,16 @@ def _invoice_card(page: Page, number: str) -> None:
     beside = button["x"] >= text["x"] + text["width"] - 0.5
     below = button["y"] >= text["y"] + text["height"] - 0.5
     assert beside or below, (text, button)
+    # La carte prend toute la largeur de la rangée, comme dans les autres listes (t1 n° 22) :
+    # l'état et la flèche au bord droit, même avec une adresse courte ; « Facturer » dessous, à
+    # droite.
+    box = card.bounding_box()
+    frame = row.bounding_box()
+    assert box["width"] >= frame["width"] - 3, (box, frame)
+    assert button["y"] >= box["y"] + box["height"] - 0.5, (box, button)
+    assert button["x"] + button["width"] >= frame["x"] + frame["width"] - 24, (button, frame)
+    state = card.locator(".iv-state").bounding_box()
+    assert state["x"] + state["width"] >= frame["x"] + frame["width"] - 64, (state, frame)
     _no_side_scroll(page)
 
 

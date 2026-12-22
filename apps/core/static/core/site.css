@@ -5438,18 +5438,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-to-invoice .dash-row .status { grid-column: 2; grid-row: 1; }
   .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
 }
-/* Cartes d'« À facturer » au téléphone (retouche du 22.12.2026) : la date à droite du numéro,
-   « Facturer » à droite de la durée ; deux rangées de moins par carte. Quand la durée ne lui
-   laisse pas la place (« Aucune heure » à 390 px, que le bouton couvrait), « Facturer » passe à
-   la ligne, à droite (relecture de la PR 77) : une rangée flexible coupe là où le texte entier
-   ne tient plus, ce qu'une grille ne sait pas faire. */
+/* Cartes d'« À facturer » au téléphone : la carte unique (R-131) prend toute la largeur, comme
+   dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse est courte) ;
+   « Facturer » dessous, à droite. Les autres cellules sont cachées sous 1024 px. */
 @media (max-width: 48rem) {
   table.row-table.invoice-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
   table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
-  table.row-table.invoice-table td.number { flex: 1 1 0; }
-  table.row-table.invoice-table td.number + td { flex: none; text-align: right; white-space: nowrap; }
-  table.row-table.invoice-table td:is(.row-work, .row-bill-to) { flex: 1 1 100%; }
-  table.row-table.invoice-table td.num { flex: 1 1 auto; white-space: normal; }
+  table.row-table.invoice-table td.iv-cell { flex: 1 1 100%; }
   table.row-table.invoice-table td.row-action { flex: none; margin-left: auto; }
 }
 

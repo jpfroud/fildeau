@@ -211,6 +211,7 @@ def test_the_order_of_the_groups_is_fixed():
         "immeubles",
         "demandeurs",
         "personnes",
+        "entreprises",
         "employes",
         "depot",
         "bons",

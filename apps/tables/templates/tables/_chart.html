@@ -12,6 +12,7 @@
       <caption id="{{ chart.uid }}-chiffres">{{ figures.caption }}</caption>
       <thead><tr>{% for head in figures.headers %}<th scope="col"{% if not forloop.first %} class="tbl-int"{% endif %}>{{ head }}</th>{% endfor %}</tr></thead>
       <tbody>{% for row in figures.rows %}<tr>{% for value in row %}{% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td class="tbl-int">{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+      {% if figures.total %}<tfoot><tr>{% for value in figures.total %}{% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td class="tbl-int">{{ value }}</td>{% endif %}{% endfor %}</tr></tfoot>{% endif %}
     </table>
   </div>
 </details>

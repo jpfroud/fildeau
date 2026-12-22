@@ -95,7 +95,8 @@
     if (status === 413) {
       text = MESSAGES.tooLarge;
     } else if (status === 403 || status === 404) {
-      text = MESSAGES.gone;
+      var form = formOf(event);
+      text = (form && form.getAttribute("data-gone")) || MESSAGES.gone; // sa propre phrase (chantier)
     }
     show(event, text);
   });
@@ -273,9 +274,13 @@
     if (form) {
       setPreparing(form, 1);
     }
+    var adds = input.hasAttribute("data-adds");
     reducedAll(Array.prototype.slice.call(input.files)).then(function (files) {
-      // Choix changé entre-temps : seul le dernier compte.
-      if (input.getAttribute("data-reduce-run") === run) {
+      if (adds) {
+        // Photos montrées avant l'envoi (core/photo_pick.js) : chaque choix s'ajoute aux autres.
+        input.dispatchEvent(new CustomEvent("photos:ready", { bubbles: true, detail: { files: files } }));
+      } else if (input.getAttribute("data-reduce-run") === run) {
+        // Choix changé entre-temps : seul le dernier compte.
         replaceFiles(input, files);
       }
     }).finally(function () {

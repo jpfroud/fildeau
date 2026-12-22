@@ -97,6 +97,7 @@ class Figures:
     caption: str
     headers: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
+    total: tuple[str, ...] = ()  # recette R55-6 : la ligne de toute la période, en pied
 
 
 def _text(series: Series, value) -> str:

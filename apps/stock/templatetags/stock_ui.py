@@ -26,11 +26,17 @@ def amount(value, unit) -> str:
 
 
 @register.filter
-def signed(value) -> str:
-    """« +20 », « −2 », « 0 » : quantité d'un mouvement avec son signe."""
+def agreed(unit, value) -> str:
+    """L'unité seule, accordée avec ce nombre : « boîtes », à côté d'un nombre en grand."""
+    return display.unit_text(value, unit)
+
+
+@register.filter
+def signed(value, unit) -> str:
+    """« +20 pce », « −2 boîtes », « 0 m » : un mouvement avec son signe et son unité."""
     if value is None or value == "":
         return ""
-    text = display.quantity_text(value)
+    text = display.amount_text(value, unit)
     return f"+{text}" if value > 0 else text
 
 

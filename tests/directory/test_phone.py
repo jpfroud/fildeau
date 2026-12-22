@@ -71,6 +71,25 @@ def _forms() -> list[type[forms.BaseForm]]:
     return [form for form in below(forms.BaseForm) if form.__module__.startswith("apps.")]
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "same"),
+    [
+        ("079 000 60 01", "0790006001", True),
+        ("079 000 60 01", "+41 79 000 60 01", True),
+        ("0041 79 000 60 01", "+41790006001", True),
+        ("04 50 00 60 01", "+33 4 50 00 60 01", True),
+        ("079 000 60 01", "079 000 60 02", False),
+        ("079 000 60 01", "", False),
+        ("117", "0117", False),
+        ("", "", True),
+    ],
+)
+def test_the_same_number_whatever_the_way_it_is_written(first, second, same):
+    """« C'est le demandeur » (D-735) : un numéro écrit autrement n'est pas un nouveau numéro."""
+    assert normalize.same_number(first, second) is same
+    assert normalize.same_number(second, first) is same
+
+
 def test_every_phone_field_of_the_application_follows_the_rule():
     """Un nouveau champ de téléphone écrit autrement ferait échouer cet essai."""
     found = {

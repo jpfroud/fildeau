@@ -601,3 +601,10 @@ def test_the_paper_has_nothing_to_touch(page: Page):
     expect(chosen).to_have_text([re.compile("Actifs")])
     page.locator("main h1").evaluate(PHONE_LINK)
     expect(page.locator("main a.call")).to_be_visible()
+    # La semaine sur une feuille couchée : « Démo / Technicien », jamais « Technicie / n ».
+    page.set_viewport_size({"width": 1000, "height": 700})
+    page.goto(f"{BASE_URL}/planning/")
+    name = page.locator("table.planning th .worker-name", has_text=TEAM[0]).first
+    expect(name).to_be_visible()
+    lines = "(n) => n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)"
+    assert round(name.evaluate(lines)) <= 2

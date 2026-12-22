@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -35,6 +36,7 @@ from .forms_billing import (
 )
 from .forms_field import UNITS
 from .models import AttachmentKind, Intervention, MaterialLine, Status, TimeEntry, duration_label
+from .planning import name_order
 from .services import StaleVersionError
 from .views import URGENT_FIRST, visible_intervention, with_workers
 
@@ -243,12 +245,15 @@ def _counted_form(intervention, data=None) -> CountedForm:
     return CountedForm(data, initial=initial)
 
 
-def _hours_page(request, intervention, form, counted_form=None):
+def _hours_page(request, intervention, form, counted_form=None, *, done_work=False):
     entries = list(intervention.time_entries.select_related("worker", "entered_by", "removed_by"))
     kept = [entry for entry in entries if not entry.is_removed]
     context = {
         "intervention": intervention,
         "form": form,
+        # Venu de « Travail déjà fait », ou rien encore à corriger : ajouter d'abord (R18-2).
+        "done_work": done_work,
+        "add_first": done_work or not kept,
         "entries": kept,
         "removed": [entry for entry in entries if entry.is_removed],
         "invoiced": intervention.status == Status.FACTUREE,
@@ -262,12 +267,20 @@ def _hours_page(request, intervention, form, counted_form=None):
 @office
 @require_http_methods(["GET", "POST"])
 def hours(request, number):
-    """« Corriger les heures » : la liste, et des heures ajoutées par le bureau (D-047)."""
+    """« Corriger les heures » : la liste, et des heures ajoutées par le bureau (D-047).
+
+    ``?fait=1`` vient de « Travail déjà fait » (recette R18-2) : le formulaire en tête, le jour,
+    le début, la fin et la première personne sans heures déjà remplis ; après l'ajout, la
+    suivante, tant qu'il en reste."""
     intervention = visible_intervention(request, number)
+    done_work = request.GET.get("fait") == "1"
+    initial = {"version": intervention.version}
+    if done_work and request.method == "GET":
+        initial |= _done_work_initial(intervention)
     form = OfficeHoursForm(
         request.POST or None,
         workers=corrections.eligible_workers(intervention),
-        initial={"version": intervention.version},
+        initial=initial,
     )
     if request.method == "POST" and form.is_valid():
         try:
@@ -285,8 +298,36 @@ def hours(request, number):
             form.add_error(None, error)
         else:
             _corrected(request, intervention, "Heures ajoutées.")
-            return redirect("interventions:hours", number=number)
-    return _hours_page(request, intervention, form)
+            target = reverse("interventions:hours", kwargs={"number": number})
+            if done_work and _without_hours(intervention):
+                target += "?fait=1"
+            return redirect(target)
+    return _hours_page(request, intervention, form, done_work=done_work)
+
+
+def _without_hours(intervention) -> list:
+    """Les intervenants de l'intervention qui n'ont encore aucune heure, dans l'ordre des noms."""
+    with_hours = set(
+        intervention.time_entries.filter(removed_at__isnull=True).values_list(
+            "worker_id", flat=True
+        )
+    )
+    workers = (a.worker for a in intervention.assignments.select_related("worker"))
+    return sorted((w for w in workers if w.pk not in with_hours), key=name_order)
+
+
+def _done_work_initial(intervention) -> dict:
+    """Le rendez-vous du travail déjà fait : son premier jour, ses heures précises s'il en a,
+    et la première personne sans heures (recette R18-2)."""
+    initial = {
+        "day": intervention.appointment_start_date,
+        "start_time": intervention.start_time,
+        "end_time": intervention.end_time,
+    }
+    waiting = _without_hours(intervention)
+    if waiting:
+        initial["worker"] = waiting[0].pk
+    return {key: value for key, value in initial.items() if value is not None}
 
 
 @office

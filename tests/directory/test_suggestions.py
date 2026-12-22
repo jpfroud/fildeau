@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -194,6 +195,31 @@ def test_pages_load_htmx_from_the_site_without_inline_script(office):
     assert any('src="/static/django_htmx/htmx-2' in tag for tag in scripts), scripts
     assert '"allowEval":false' in page.replace(" ", "")
     assert "<style" not in page
+
+
+@pytest.mark.parametrize("route", ["interventions:create", "worksites:create", "directory:index"])
+def test_the_keyboard_of_the_lists_is_on_every_office_page(office, route):
+    """Constat P43-3 : un seul script pour tous les champs à propositions (D-740)."""
+    assert office.get(reverse(route)).content.decode().count("core/suggestions.js") == 1
+
+
+def test_a_worker_has_no_list_and_no_script_for_it(login_client, technicien):
+    page = login_client(technicien).get(reverse("field:planning")).content.decode()
+    assert "core/field.js" in page and "core/suggestions.js" not in page
+
+
+def test_every_field_with_suggestions_follows_the_same_shape():
+    """Ce que lit ``core/suggestions.js`` : le champ vise une liste « suggestions », et chaque
+    ligne est une « suggestion ». Un champ écrit autrement perdrait le clavier sans un mot."""
+    pages = {path: path.read_text(encoding="utf-8") for path in Path("apps").rglob("*.html")}
+    written = "\n".join(pages.values())
+    fields = set(re.findall(r'<input[^>]*hx-target="#(suggest-[^"]+)"', written))
+    assert {"suggest-building", "suggest-contact", "suggest-location"} <= fields
+    for name in fields:
+        assert f'id="{name}" class="suggestions" aria-live="polite"' in written, name
+    for path, page in pages.items():
+        for lines in re.findall(r'<ul class="suggestion-list">(.*?)</ul>', page, re.S):
+            assert re.search(r'<(button|a)[^>]*class="suggestion[ "]', lines), path
 
 
 def test_choosing_a_contact_fills_the_picker(office):

@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import JSONField, OuterRef, Q, Subquery, Value
 from django.utils import timezone
 
 from apps.interventions.models import ContactRole
@@ -214,6 +214,77 @@ class ReceivedOrder(models.Model):
     # plus (body.KEPT), pour le bureau seul ; effacé au traitement.
     message_text = models.TextField("texte de l'e-mail", blank=True, default="", db_default="")
     message_cut = models.BooleanField("texte coupé", default=False, db_default=False)
+    # Recette du 22.12.2026 (D-742 à D-750). Plusieurs adresses possibles, chacune en un toucher ;
+    # vide quand une seule est sûre.
+    proposed_addresses = JSONField(
+        "adresses possibles", default=list, blank=True, db_default=Value([], JSONField())
+    )
+    proposed_lodging = models.CharField(
+        "logement proposé", max_length=100, blank=True, default="", db_default=""
+    )
+    urgent = models.BooleanField("urgent", default=False, db_default=False)
+    # Demandeur écrit sur le bon mais absent du répertoire : proposé comme nouveau (R01-7, R04-6).
+    read_requester_name = models.CharField(
+        "demandeur lu", max_length=200, blank=True, default="", db_default=""
+    )
+    read_requester_kind = models.CharField(
+        "type du demandeur lu", max_length=20, blank=True, default="", db_default=""
+    )
+    read_requester_phone = models.CharField(
+        "téléphone du demandeur lu", max_length=50, blank=True, default="", db_default=""
+    )
+    read_requester_email = models.CharField(
+        "e-mail du demandeur lu", max_length=254, blank=True, default="", db_default=""
+    )
+    # Photo reçue avec un autre bon (R03-2) : elle le suit partout, cachée des listes.
+    main = models.ForeignKey(
+        "self",
+        verbose_name="bon qu'elle accompagne",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="companions",
+    )
+    # « Bon 2 sur 2 de ce PDF » (R01-8) ; 0 sur 2 : ce PDF contient peut-être plusieurs bons.
+    part = models.PositiveSmallIntegerField("rang dans le PDF", default=0, db_default=0)
+    parts = models.PositiveSmallIntegerField("bons dans le PDF", default=0, db_default=0)
+    protected = models.BooleanField("PDF protégé", default=False, db_default=False)
+    # Adresse lue dans l'e-mail quand le PDF n'en écrit pas (R03-5) ; vide pour celles d'avant.
+    address_read_from = models.CharField(
+        "adresse lue dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    # Ce que ce bon a écrit sur l'intervention en s'y rattachant, et ce qu'il y avait avant :
+    # « Détacher » le remet (R06-1, R06-3, D-747).
+    given_reference = models.CharField(
+        "référence apportée", max_length=100, blank=True, default="", db_default=""
+    )
+    replaced_reference = models.CharField(
+        "référence remplacée", max_length=100, blank=True, default="", db_default=""
+    )
+    given_contact = models.ForeignKey(
+        "directory.Person",
+        verbose_name="contact apporté",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    replaced_contact = models.ForeignKey(
+        "directory.Person",
+        verbose_name="contact remplacé",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    replaced_contact_role = models.CharField(
+        "rôle du contact remplacé", max_length=20, blank=True, default="", db_default=""
+    )
     intervention = models.ForeignKey(
         "interventions.Intervention",
         verbose_name="demande",
@@ -258,6 +329,11 @@ class ReceivedOrder(models.Model):
         "contact_read_from",
         "phone_read_from",
         "problem_read_from",
+        "proposed_addresses",
+        "read_requester_name",
+        "read_requester_kind",
+        "read_requester_phone",
+        "read_requester_email",
     )
 
     class Meta:

@@ -118,6 +118,42 @@ def phone(value) -> str:
     return f"{written[: places[0]]}0{written[places[0] :]}"
 
 
+# Un numéro se cherche dès six chiffres : à moins, ce serait un NPA ou un numéro de rue.
+_SEARCHED_DIGITS = 6
+
+
+def _national(number: str) -> list[str]:
+    """Sans son 0 ni son pays : entier, il suffit ; pas encore, il commence un téléphone."""
+    return [number] if len(number) > 8 else [f"0{number}", f"41{number}"]
+
+
+def phone_parts(typed) -> list[str]:
+    """Un numéro tapé, tel qu'il peut se lire dans les chiffres d'un téléphone enregistré : « 078 »,
+    « +41 78 » et « 0041 78 » commencent le même (R09-8, D-781). Rien si ce n'est pas un numéro."""
+    written = str(typed or "").strip()
+    if not (_PHONE_SIGNS | {"+"}).issuperset(written):
+        return []
+    digits = "".join(sign for sign in written if sign in _DIGITS)
+    abroad = written.startswith("+") or (digits.startswith("00") and digits[2:3] != "0")
+    if abroad:
+        digits = digits.removeprefix("00")
+    if digits.startswith("41") and (abroad or len(digits) == 11):
+        parts = _national(digits[2:].removeprefix("0"))
+    elif digits.startswith("0"):
+        parts = _national(digits[1:])
+    else:
+        # Un autre pays : ses neuf derniers chiffres, s'il est entier ; sinon un morceau, tel quel.
+        parts = [digits[-9:] if abroad and len(digits) > 10 else digits]
+    return parts if len(parts[0]) >= _SEARCHED_DIGITS else []
+
+
+def same_number(first: str, second: str) -> bool:
+    """Deux écritures du même téléphone : « 079 … », « +41 79 … » et « 0041 79 … » ont les mêmes
+    neuf derniers chiffres."""
+    ends = ["".join(filter(_DIGITS.__contains__, text))[-9:] for text in (first, second)]
+    return ends[0] == ends[1]
+
+
 def designation_key(value) -> str:
     """« App. 12 », « N° 12 » et « 12 » donnent « 12 » ; « 12 A » donne « 12a »."""
     words = tokens(value)

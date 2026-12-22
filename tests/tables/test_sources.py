@@ -5,6 +5,7 @@ facturé n'a plus de reste à facturer ; les annulés n'apparaissent qu'avec leu
 rentabilité n'existe que pour la Direction. Chantiers fictifs de ``make.table_sites``.
 """
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -15,7 +16,9 @@ from django.utils import timezone
 
 from apps.interventions.counted import billable
 from apps.interventions.models import Status
-from apps.maintenance.models import MaintenanceRule
+from apps.interventions.templatetags.intervention_ui import TONES
+from apps.maintenance import generate, schedule
+from apps.maintenance.models import MaintenanceRule, Occurrence
 from apps.maintenance.models import State as MaintenanceState
 from apps.tables.columns import Column, Link, Note, Pill, file_rows
 from apps.tables.sources import hours as month_hours
@@ -37,8 +40,13 @@ def _rows(user, sites, **params):
     return {row["number"].text: row for row in source.rows(user, filters, sites.today)}
 
 
+def _every_row(user, sites, **params):
+    """Chaque chantier : la vue par défaut ne garde que les actifs (recette R55-4, D-658)."""
+    return _rows(user, sites, etat="tous", **params)
+
+
 def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
-    found = _rows(bureau, sites)
+    found = _every_row(bureau, sites)
     running = found[sites.running.number]
     url = reverse("worksites:detail", args=[sites.running.number])
     assert running == {
@@ -82,7 +90,9 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
     )
     assert (no_quote["quote"], no_quote["remaining"]) == (None, None)
     assert no_quote["hours"] == Note("Heures pas disponibles")
-    assert sites.cancelled.number not in found
+    # Recette R55-4 (D-658) : un chantier annulé n'est que dans « Tous » et « Annulés », sans reste.
+    assert sites.cancelled.number not in _rows(bureau, sites)
+    assert found[sites.cancelled.number]["remaining"] is None
     assert all("profit" not in row for row in found.values())
 
 
@@ -97,7 +107,7 @@ def test_the_figures_are_those_of_the_financial_card(bureau, sites, name):
         finished=name == "finished",
         direction=False,
     )
-    row = _rows(bureau, sites)[worksite.number]
+    row = _every_row(bureau, sites)[worksite.number]
     assert row["quote"] == card.quote
     assert row["deposits"] == card.balance.deposits
     assert row["remaining"] == card.balance.remaining
@@ -111,13 +121,14 @@ def test_direction_reads_the_profitability(bureau, direction, sites):
     """Décision 20 du plan du bureau (lot L5, D-411) : un chiffre pour un chantier terminé ou
     facturé ; rien (« — ») tant qu'il ne l'est pas, son chiffre changerait à chaque journée."""
     make.hourly_rate(bureau)
-    found = _rows(direction, sites)
+    found = _every_row(direction, sites)
     assert found[sites.finished.number]["profit"] == make.FINISHED_PROFIT
     assert found[sites.billed.number]["profit"] == make.BILLED_PROFIT
     for name in ("running", "late", "no_quote"):
         assert found[getattr(sites, name).number]["profit"] is None, name
     # Une seule réserve, celle de la fiche du chantier, sous le tableau (D-430 et D-411 réunies).
-    assert source.TABLE.columns[-1].note == finance.PROFIT_RESERVE
+    notes = [column.note for column in source.TABLE.columns if column.note]
+    assert notes == [finance.PROFIT_RESERVE]
 
 
 def test_a_finished_site_says_what_is_missing(bureau, direction, sites):
@@ -125,15 +136,64 @@ def test_a_finished_site_says_what_is_missing(bureau, direction, sites):
     make.dated_step(
         site, bureau, start=sites.today - timedelta(9), end=sites.today - timedelta(8), done=True
     )
-    assert _rows(direction, sites)[site.number]["profit"] == Note(
+    assert _every_row(direction, sites)[site.number]["profit"] == Note(
         "Il manque le montant du devis, les heures du chantier, le coût horaire moyen"
     )
 
 
 def test_without_hourly_rate_the_profitability_says_what_is_missing(direction, sites):
-    assert _rows(direction, sites)[sites.finished.number]["profit"] == Note(
+    assert _every_row(direction, sites)[sites.finished.number]["profit"] == Note(
         "Il manque le coût horaire moyen"
     )
+
+
+def _shown_numbers(page: str) -> list[str]:
+    found = []
+    for number in re.findall(r"CH-\d{4}-\d{3,}", page):
+        if number not in found:
+            found.append(number)
+    return found
+
+
+def test_the_table_opens_on_the_active_worksites_the_most_recent_first(boss, sites):
+    """Recette R55-4 (D-658) : « Chantiers » s'ouvre sur les chantiers actifs, le plus récent
+    d'abord ; la ligne du nombre dit le nombre de tout et « Voir tous » y mène, actifs d'abord.
+    Aucune colonne n'est dite triée ; un clic sur « Numéro » trie comme avant."""
+    actives = [sites.no_quote, sites.late, sites.running]
+    others = [sites.billed, sites.finished, sites.cancelled]
+    page = boss.get("/tableaux/chantiers/").content.decode()
+    assert _shown_numbers(page) == [site.number for site in actives]
+    assert "<strong>3 chantiers actifs</strong> sur 6" in page
+    assert '<a href="?etat=tous">Voir tous</a>' in page
+    assert "aria-sort" not in page
+    everything = boss.get("/tableaux/chantiers/", {"etat": "tous"}).content.decode()
+    assert _shown_numbers(everything)[:3] == [site.number for site in actives]
+    assert set(_shown_numbers(everything)[3:]) == {site.number for site in others}
+    assert "Voir tous" not in everything and "<strong>6 chantiers</strong>" in everything
+    sorted_page = boss.get("/tableaux/chantiers/", {"tri": "number", "etat": "tous"})
+    expected = sorted(site.number for site in actives + others)
+    assert _shown_numbers(sorted_page.content.decode()) == expected
+    assert source._recent_first(sites.running) > source._recent_first(sites.no_quote)
+
+
+def test_the_worksites_table_reads_like_a_spreadsheet(boss, sites):
+    """Recette R37-6, R55-7, R55-1 et R55-8 (D-786, D-787) : le cadre défile comme un tableur,
+    le nom et le numéro restent en vue (la phrase « Glissez le tableau : … » au-dessus, remplie
+    par tables/frame.js) ; un titre trie et ramène à sa colonne (#col-…) ; au téléphone, « Trier
+    par » dans « Filtrer », avec les mêmes tris, garde le tri dans l'adresse."""
+    page = boss.get("/tableaux/chantiers/", {"etat": "tous"}).content.decode()
+    assert '<p class="hint tbl-more" hidden></p>\n<div class="tbl-view">' in page
+    assert "tables/frame.js" in page
+    assert re.search(r'class="[^"]* tbl-frozen tbl-frozen-1"[^>]* id="col-name"', page)
+    second = r'class="tbl-link tbl-nowrap tbl-frozen tbl-frozen-2"[^>]* id="col-number"'
+    assert re.search(second, page)
+    assert 'href="?etat=tous&amp;tri=number&amp;ordre=asc#col-number"' in page
+    assert '<select id="tbl-tri" name="tri"><option value="">Ordre habituel</option>' in page
+    assert '<option value="late">Retard</option>' in page
+    chosen = boss.get("/tableaux/chantiers/", {"tri": "late", "ordre": "desc"}).content.decode()
+    assert '<option value="late" selected>Retard</option>' in chosen
+    assert '<option value="desc" selected>Décroissant</option>' in chosen
+    assert 'type="hidden" name="tri"' not in chosen
 
 
 def test_filters_change_the_rows(bureau, technicien, sites):
@@ -147,14 +207,17 @@ def test_filters_change_the_rows(bureau, technicien, sites):
         sites.billed.number,
         sites.no_quote.number,
     }
-    assert numbers() == everyone
+    actives = {sites.running.number, sites.late.number, sites.no_quote.number}
+    assert numbers() == actives  # recette R55-4 : les actifs par défaut
     assert numbers(etat="annules") == {sites.cancelled.number}
     assert numbers(etat="tous") == everyone | {sites.cancelled.number}
     assert numbers(etat="termines") == {sites.finished.number, sites.billed.number}
     assert numbers(responsable=technicien.pk) == {sites.running.number}
     assert numbers(retard="on") == {sites.late.number}
-    assert numbers(reste="on") == {sites.running.number, sites.late.number, sites.finished.number}
-    assert numbers(q="riviere") == {sites.finished.number}
+    assert numbers(reste="on") == {sites.running.number, sites.late.number}
+    remaining = {sites.running.number, sites.late.number, sites.finished.number}
+    assert numbers(reste="on", etat="tous") == remaining
+    assert numbers(q="riviere", etat="tous") == {sites.finished.number}
     assert numbers(q=sites.late.number) == {sites.late.number}
 
 
@@ -408,9 +471,10 @@ def test_to_invoice_finds_a_worksite_like_the_worksite_list(bureau, sites, ready
 
 
 def test_the_worksite_table_finds_the_quote_and_the_invoice(bureau, sites):
-    """R38-11 (D-678) : la même recherche que la liste des chantiers."""
+    """R38-11 (D-678) : la même recherche que la liste des chantiers, « Terminés » compris avec
+    « Tous » (D-658)."""
     type(sites.finished).objects.filter(pk=sites.finished.pk).update(quote_reference="DE-2026-0147")
-    assert set(_rows(bureau, sites, q="DE-2026-0147")) == {sites.finished.number}
+    assert set(_every_row(bureau, sites, q="DE-2026-0147")) == {sites.finished.number}
 
 
 # Tableau « Entretiens à venir » (US4, FR-008, data-model.md « Tableau Entretiens à venir ») --
@@ -446,6 +510,46 @@ def test_upcoming_maintenance_in_the_chosen_period(bureau, upkeep):
     assert row["state"] == Pill("Actif", "ok")  # G13 : pastille de la liste des entretiens
     assert row["rhythm"] == "Tous les 6 mois"
     assert row["created"] <= row["due"]
+
+
+def rule_due(rule, rank: int):
+    return schedule.due(schedule.Rhythm.of(rule), rank)
+
+
+def _monthly(user, today, periode):
+    filters = upcoming.Filters({"periode": str(periode), "q": "mensuel"}).filters()
+    return upcoming.rows(user, filters, today)
+
+
+def test_a_due_stays_with_its_request_and_every_due_of_the_period_shows(bureau, upkeep):
+    """Recette R55-5 (D-655) : un entretien de chaque mois dès dans 5 jours. Avant le passage, sa
+    demande n'a jamais un jour de création passé. Le passage crée sa demande : en 30 jours,
+    l'échéance reste, avec l'état et le jour de création de sa demande ; en 60 jours, l'échéance
+    du mois suivant aussi, encore sans demande."""
+    today = upkeep
+    rule = factories.maintenance_rule(
+        bureau,
+        every=1,
+        unit="month",
+        first_due=today + timedelta(days=5),
+        subject="Contrôle mensuel",
+    )
+    before = _monthly(bureau, today, 30)
+    assert [(row["due"] - today).days for row in before] == [5]
+    assert before[0]["created"] > today
+    generate.run(today)
+    request = Occurrence.objects.get(rule=rule).intervention
+    within = _monthly(bureau, today, 30)
+    assert [(row["due"] - today).days for row in within] == [5]
+    tone = TONES.get(request.status, "").removeprefix("status--")
+    assert within[0]["state"] == Pill(request.get_status_display(), tone)
+    assert within[0]["created"] == today
+    url = reverse("interventions:detail", args=[request.number])
+    assert within[0]["request"] == Link(request.number, url)
+    assert "request" not in _monthly(bureau, today, 60)[1]  # pas encore de demande : « — »
+    later = _monthly(bureau, today, 60)
+    assert [row["due"] for row in later] == [today + timedelta(days=5), rule_due(rule, 1)]
+    assert later[1]["state"] == Pill("Actif", "ok") and later[1]["created"] > today
 
 
 def test_the_file_takes_the_value_kept_for_the_export():

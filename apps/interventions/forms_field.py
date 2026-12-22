@@ -37,6 +37,7 @@ from .models import (
     VisitOutcome,
     VisitProof,
 )
+from .planning import short_date
 
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
@@ -98,6 +99,9 @@ class HoursForm(forms.Form):
     # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
     # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
     outside_hours = forms.BooleanField(label="En dehors des heures de travail", required=False)
+    # Recette R10-6 : la pause de midi comprise dans la plage, retirée si la case est cochée ; la
+    # page la montre et la coche d'elle-même quand la plage contient toute la pause (hours.js).
+    remove_break = forms.BooleanField(label="Retirer la pause", required=False)
 
     def clean_duration(self) -> int | None:
         return parse_minutes(
@@ -135,6 +139,7 @@ class HoursForm(forms.Form):
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
             "outside_hours": data["outside_hours"],
+            "remove_break": data["remove_break"],
         }
 
 
@@ -366,7 +371,7 @@ class VisitForm(FieldForm):
 
     outcome = forms.ChoiceField(
         label="Résultat",
-        choices=VisitOutcome.choices,
+        choices=[choice for choice in VisitOutcome.choices if choice[0] != VisitOutcome.CONTINUE],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
     )
@@ -444,6 +449,22 @@ class VisitForm(FieldForm):
         required=False,
         widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
     )
+    hours_break = forms.BooleanField(
+        label="Retirer la pause",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"form": "rapport"}),
+    )
+
+    def __init__(self, *args, next_day=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : premier
+        # choix, coché d'avance, « Continue mardi 05.01, comme prévu », sans motif demandé.
+        if next_day is not None:
+            self.fields["outcome"].choices = [
+                (VisitOutcome.CONTINUE, f"Continue {short_date(next_day)}, comme prévu"),
+                *self.fields["outcome"].choices,
+            ]
+            self.initial.setdefault("outcome", VisitOutcome.CONTINUE)
 
     def clean(self):
         cleaned = super().clean()

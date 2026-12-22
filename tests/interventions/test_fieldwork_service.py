@@ -208,6 +208,15 @@ def test_day_must_be_between_the_request_and_today(planned, technicien, day, exp
     _hours(planned, technicien, day=date(2026, 12, 10))
 
 
+def test_work_planned_before_it_was_noted_takes_its_hours(bureau, technicien):
+    """Recette R18-1 : planifié le lundi 7, noté le jeudi 10 ; les heures du 7 sont acceptées,
+    celles du dimanche 6 refusées, avec le premier jour planifié."""
+    job = _created_earlier(factories.planned(bureau, [technicien], date(2026, 12, 7)))
+    _hours(job, technicien, day=date(2026, 12, 7))
+    with pytest.raises(ValidationError, match="avant le premier jour planifié de l'intervention"):
+        _hours(job, technicien, day=date(2026, 12, 6))
+
+
 def test_end_must_follow_start(planned, technicien):
     with pytest.raises(ValidationError, match="fin doit suivre le début"):
         _hours(planned, technicien, "10:00", "09:00")

@@ -16,7 +16,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import AuditEntry
+from apps.core.models import AuditEntry, WorkingDay
 from apps.interventions import billing, fieldwork, services
 from apps.interventions.models import Assignment, ContinueReason, Status, TimeEntry
 from apps.interventions.planning import Appointment
@@ -305,6 +305,97 @@ def test_the_report_fills_the_running_hours_and_sends_them(
     }
     assert all(entry.visit_id is not None for entry in entries)
     assert fieldwork.running_timer(planned) is None
+
+
+def test_a_report_sent_after_midnight_keeps_the_hours_of_the_start_day(
+    clock, tom, planned, technicien, technicien_b
+):
+    """Relecture de R10-5 : rapport ouvert à 23:55 et envoyé après minuit ; les heures montrées
+    partent au jour du démarrage, jamais « Choisissez au moins un intervenant. »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 23, 55))
+    assert 'name="hours_end" value="23:55"' in _page(tom.get(_url("visit", planned)))
+    reference = fieldwork.running_timer(planned).reference
+    clock.set(_moment(DAY + timedelta(days=1), 0, 5))
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="23:55")
+    response = tom.post(_url("visit", planned), data)
+    assert response.status_code == 302, _page(response)
+    entries = TimeEntry.objects.filter(intervention=planned)
+    assert {(e.worker_id, e.day, e.start_time, e.end_time) for e in entries} == {
+        (technicien.pk, DAY, time(10), time(23, 55)),
+        (technicien_b.pk, DAY, time(10), time(23, 55)),
+    }
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_a_report_showing_a_stopped_start_comes_back_unsaved(clock, tom, lou, planned):
+    """Relecture de R10-5 : le démarrage montré par le rapport a été arrêté par un collègue ;
+    rien n'est enregistré, la page revient avec le rappel, sans « Choisissez au moins un
+    intervenant. »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    assert lou.post(_url("stop", planned), {"timer": reference}).status_code == 302
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="11:30")
+    response = tom.post(_url("visit", planned), data)
+    page = _page(response)
+    assert response.status_code == 200
+    assert "Choisissez au moins un intervenant" not in page
+    assert "Le récapitulatif a changé" in page
+    assert 'name="hours_timer" value=""' in page or 'name="hours_timer"' not in page
+    planned.refresh_from_db()
+    assert planned.status == Status.EN_COURS
+    assert not planned.visits.exists() and not TimeEntry.objects.filter(intervention=planned)
+
+
+def test_the_report_removes_the_lunch_break_when_ticked(clock, tom, planned, technicien):
+    """Recette R10-6 sur le rapport : la plage contient toute la pause de midi de l'entreprise ;
+    « Retirer la pause » cochée, deux lignes d'heures pour chacun."""
+    WorkingDay.objects.update_or_create(
+        weekday=DAY.weekday(),
+        defaults={
+            "morning_start": time(7, 30),
+            "morning_end": time(12),
+            "afternoon_start": time(13),
+            "afternoon_end": time(17),
+        },
+    )
+    _start(tom, planned)
+    clock.set(_moment(DAY, 14, 30))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(
+        planned, hours_timer=reference, hours_start="10:00", hours_end="14:30", hours_break="on"
+    )
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    mine = TimeEntry.objects.filter(intervention=planned, worker=technicien).order_by("start_time")
+    assert [(e.start_time, e.end_time) for e in mine] == [
+        (time(10), time(12)),
+        (time(13), time(14, 30)),
+    ]
+
+
+def test_the_report_keeps_a_noon_to_one_job_whole(clock, tom, planned, technicien):
+    """Relecture de R10-6 sur le rapport : une urgence de 12:00 à 13:00 pile garde son heure,
+    même « Retirer la pause » envoyée cochée."""
+    WorkingDay.objects.update_or_create(
+        weekday=DAY.weekday(),
+        defaults={
+            "morning_start": time(7, 30),
+            "morning_end": time(12),
+            "afternoon_start": time(13),
+            "afternoon_end": time(17),
+        },
+    )
+    clock.set(_moment(DAY, 12))
+    _start(tom, planned)
+    clock.set(_moment(DAY, 13))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(
+        planned, hours_timer=reference, hours_start="12:00", hours_end="13:00", hours_break="on"
+    )
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    mine = TimeEntry.objects.filter(intervention=planned, worker=technicien)
+    assert [(e.start_time, e.end_time) for e in mine] == [(time(12), time(13))]
 
 
 @pytest.mark.parametrize(

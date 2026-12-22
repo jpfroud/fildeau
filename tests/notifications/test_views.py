@@ -17,8 +17,9 @@ from django.utils.html import escape
 
 from apps.directory.models import Building
 from apps.interventions import billing, meetings
-from apps.interventions.models import Absence
-from apps.notifications import urgent, views, views_urgent
+from apps.interventions.models import Absence, Status
+from apps.interventions.planning import find_conflicts
+from apps.notifications import services, urgent, views, views_urgent
 from apps.notifications.models import (
     Device,
     Kind,
@@ -352,7 +353,9 @@ def test_the_office_page_offers_to_send_then_shows_the_state(
     assert response["Location"] == detail
     assert _messages(response) == [
         f"Urgence {open_request.number} envoyée à Tom Terrain, aujourd'hui à 09:05. Le bureau "
-        "est alerté s'il ne répond pas dans les 10 minutes."
+        "est alerté s'il ne répond pas dans les 10 minutes.",
+        # Aucun appareil inscrit : le bureau le lit aussitôt (constat R16-2).
+        "Tom T. ne reçoit pas les notifications.",
     ]
     page = pages.as_read(client.get(detail).content.decode())
     assert "Envoyée à Tom T. · " in page
@@ -370,6 +373,78 @@ def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien
     # La phrase finit par le lien « Ouvrir la dernière version » (liste C2, R26-7).
     assert views_urgent.STALE_DISPATCH in response.content.decode()
     assert not UrgentDispatch.objects.exists()
+
+
+def test_the_answered_urgency_offers_to_start(login_client, bureau, technicien, open_request):
+    """Constat R16-5 : l'urgence prise propose en grand « Démarrer l'intervention », qui démarre
+    vraiment ; une fois démarrée, le bouton disparaît."""
+    sent = urgent.send_designated(
+        open_request,
+        worker=technicien,
+        start=time(9, 7),
+        duration=60,
+        message="",
+        version=open_request.version,
+        actor=bureau,
+    )
+    urgent.answer(sent.dispatch.pk, actor=technicien, accept=True)
+    client = login_client(technicien)
+    card = reverse("notifications:card", args=[sent.dispatch.pk])
+    start = reverse("field:start", args=[open_request.number])
+    page = client.get(card).content.decode()
+    assert f'action="{start}"' in page
+    assert "Démarrer l'intervention</button>" in page
+    token = re.search(r'name="token" value="([^"]+)"', page).group(1)
+    client.post(start, {"token": token})
+    open_request.refresh_from_db()
+    assert open_request.status == Status.EN_COURS
+    assert f'action="{start}"' not in client.get(card).content.decode()
+
+
+def test_the_office_reads_who_will_not_be_alerted(login_client, bureau, technicien_b, open_request):
+    """Constat R16-2 : avant la proposition à l'équipe, après, et sur la fiche, le bureau lit
+    qui ne sera pas averti ; plus rien quand chacun reçoit les notifications."""
+    team = urgent.available_workers(timezone.now(), exclude=bureau)
+    assert technicien_b in team
+    for number, person in enumerate(team, start=1):
+        if person != technicien_b:
+            _device(person, number)
+    silent = f"{services.name_of(technicien_b)} ne reçoit pas les notifications."
+    client = login_client(bureau)
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    assert silent in client.get(url).content.decode()
+    data = {"mode": Mode.TEAM, "duration": 60, "message": "", "version": open_request.version}
+    response = client.post(url, data)
+    assert silent in _messages(response)
+    detail = reverse("interventions:detail", args=[open_request.number])
+    assert silent in client.get(detail).content.decode()
+    _device(technicien_b, 99)
+    assert silent not in client.get(detail).content.decode()
+
+
+def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):
+    """Constat R16-1 : l'urgence envoyée à quelqu'un qui a déjà une intervention à cette heure le
+    dit en une phrase, comme le planning ; jamais le texte du programme."""
+    other = factories.planned(bureau, [technicien], timezone.localdate())
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    data = {
+        "mode": Mode.DESIGNATED,
+        "worker": technicien.pk,
+        "start": "09:07",
+        "duration": 60,
+        "message": "Fuite au 2e",
+        "version": open_request.version,
+    }
+    response = login_client(bureau).post(url, data)
+    assert response.status_code == 302
+    said = [message.message for message in get_messages(response.wsgi_request)]
+    busy = f"Attention : {technicien.display_name} a déjà l'intervention {other.number} le "
+    assert any(text.startswith(busy) for text in said), said
+    for text in said:
+        assert not any(code in text for code in ("<", "=", "datetime", "Conflict")), text
+    open_request.refresh_from_db()
+    conflicts = find_conflicts(open_request)
+    assert conflicts and [str(c) for c in conflicts] == [c.message() for c in conflicts]
 
 
 def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_request):

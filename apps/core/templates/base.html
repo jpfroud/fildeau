@@ -14,10 +14,10 @@
   {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
   <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">
-  {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. #}
+  {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. Le lancement et la barre du navigateur ont la couleur de fond du téléphone (D-728). #}
   <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
   <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#020e18">
+  <meta name="theme-color" content="#03070a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fildeau">
@@ -30,8 +30,11 @@
     <script src="{% static 'core/refused.js' %}" defer></script>
     <script src="{% static 'core/signature.js' %}" defer></script>
     <script src="{% static 'core/shell.js' %}" defer></script>
+    {# Le clavier dans les champs à propositions, tous au bureau (P43-3, D-740). #}
+    {% if user.is_office %}<script src="{% static 'core/suggestions.js' %}" defer></script>{% endif %}
     <script src="{% static 'notifications/bell.js' %}" defer></script>
     <script src="{% static 'notifications/devices.js' %}" defer></script>
+    <script src="{% static 'interventions/hours.js' %}" defer></script>
   {% endif %}
 </head>
 <body>
@@ -109,6 +112,8 @@
           </summary>
           <div class="account-panel">
             <p class="who">{{ user.display_name }}{% dot %}{{ user.get_role_display }}</p>
+            {# Le nom entier : le bouton coupe un nom de plus d'une trentaine de lettres (D-727). #}
+            {% if site_settings.company_name %}<p class="who who-org">{{ site_settings.company_name }}</p>{% endif %}
             <a class="account-link i-user" href="{% url 'accounts:profile' %}">Profil</a>
             <a class="account-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a>
             <form method="post" action="{% url 'accounts:logout' %}">

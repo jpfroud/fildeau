@@ -12,7 +12,7 @@ from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
 from .appointments import Appointment, AppointmentSlot, long_date
-from .text import headline, used_label
+from .text import headline, unit_text, used_label
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 MAX_SUBJECT = 80
@@ -742,7 +742,7 @@ class MaterialLine(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.quantity_display} {self.unit} · {self.label}"
+        return f"{self.quantity_display} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def is_removed(self) -> bool:
@@ -1160,6 +1160,9 @@ def continue_reason_text(kind: str, access: str, reason: str) -> str:
 class VisitOutcome(models.TextChoices):
     TERMINEE = "terminee", "Intervention terminée"
     A_POURSUIVRE = "a_poursuivre", "À poursuivre"
+    # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : le passage est
+    # enregistré, l'intervention reste planifiée aux jours restants, sans motif.
+    CONTINUE = "continue", "Continue comme prévu"
 
 
 class VisitProof(models.TextChoices):
@@ -1244,11 +1247,12 @@ class Visit(AppendOnlyModel):
                 condition=Q(continue_access__in=["", *ContinueAccess.values]),
                 name="interventions_visit_continue_access_valid",
             ),
-            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151).
+            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151) ; « Continue
+            # comme prévu » n'en a pas (recette R14-1, D-756).
             models.CheckConstraint(
                 condition=(Q(outcome=VisitOutcome.A_POURSUIVRE) & ~Q(continue_reason_kind=""))
                 | (
-                    Q(outcome=VisitOutcome.TERMINEE)
+                    Q(outcome__in=[VisitOutcome.TERMINEE, VisitOutcome.CONTINUE])
                     & Q(continue_reason_kind="", continue_access="", continue_reason="")
                 ),
                 name="interventions_visit_reason_with_continue",

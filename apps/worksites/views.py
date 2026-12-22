@@ -339,7 +339,7 @@ def _usual_steps(*, lock: bool = False) -> dict:
 @office
 @require_http_methods(["GET", "POST"])
 def usual_steps_settings(request):
-    """Onglet « Étapes des chantiers » de Paramètres (rang 10, D-485) : la liste proposée à
+    """Onglet « Chantiers » de Paramètres (rang 10, D-485) : la liste proposée à
     « Nouveau chantier », réglée par le bureau (Direction et Bureau)."""
     if request.method == "POST":
         form = UsualStepsForm(request.POST, initial=_usual_steps(lock=True))

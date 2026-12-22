@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui static %}
+{% load intervention_ui static texts %}
 {% block title %}Rattacher à une intervention{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -8,6 +8,19 @@
     <h1 class="page-title i-file">Rattacher à une intervention</h1>
   </div>
   <p class="hint">Le bon devient la pièce jointe « Bon de travail » de l'intervention choisie, non visible par le technicien. Une référence saisie en bas remplace celle de l'intervention.</p>
+  {# L'intervention a déjà un autre contact que celui du bon : les deux sous les yeux, rien ne change sans un choix (recette du 22.12.2026, R06-3, D-747). #}
+  {% if question %}
+    <div class="notice contact-question" role="alert">
+      <fieldset class="choices">
+        <legend>L'intervention {{ question.number }} a déjà un contact sur place. Lequel garder ?</legend>
+        <input type="hidden" name="contact_for" value="{{ question.number }}" form="attach-form">
+        <div class="radios">
+          <div><label for="contact-garder"><input type="radio" name="contact_choice" value="garder" id="contact-garder" form="attach-form" checked> Garder {{ question.person.name }}{% if question.person.phone %}, {{ question.person.phone }}{% endif %}</label></div>
+          <div><label for="contact-remplacer"><input type="radio" name="contact_choice" value="remplacer" id="contact-remplacer" form="attach-form"> Mettre {{ question.read.name }}{% if question.read.phone %}, {{ question.read.phone }}{% endif %}, lu sur le bon</label></div>
+        </div>
+      </fieldset>
+    </div>
+  {% endif %}
   {# Le bon reste sous les yeux pendant le choix (décision 25 du plan commun, D-441) : en haut au téléphone, à côté de la liste sur un grand écran. #}
   <div class="attach-layout">
     <aside class="card attach-order" aria-labelledby="attach-order-title">
@@ -15,26 +28,32 @@
       <dl class="details intake-facts">
         {% if order.subject %}<dt>Objet</dt><dd>{{ order.subject }}</dd>{% endif %}
         <dt>Adresse</dt><dd>{{ order.proposed_address|default:"Aucune" }}</dd>
+        {% if order.proposed_floor %}<dt>Étage</dt><dd>{{ order.proposed_floor }}</dd>{% endif %}
+        {% if order.proposed_problem %}<dt>Problème</dt><dd><span class="message-text clamp-3">{{ order.proposed_problem }}</span></dd>{% endif %}
+        {% if contact %}<dt>Contact</dt><dd>{{ contact.name }}{% if contact.phone %}, {{ contact.phone }}{% endif %}</dd>{% endif %}
         <dt>Régie</dt><dd>{% if order.proposed_requester %}{{ order.proposed_requester.name }}{% else %}Aucune{% endif %}</dd>
         <dt>Référence</dt><dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
       </dl>
-      {% if order.has_file %}<p><a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le fichier du bon</a></p>{% endif %}
+      {% if order.has_file %}<p><a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>{% endif %}
+      {% if contact and groups %}
+        <p class="attach-contact"><label for="{{ form.add_contact.id_for_label }}"><input type="checkbox" name="{{ form.add_contact.html_name }}" id="{{ form.add_contact.id_for_label }}" form="attach-form"{% if form.add_contact.value %} checked{% endif %}> Ajouter le contact du bon : {{ contact.name }}{% if contact.phone %}, {{ contact.phone }}{% endif %}</label></p>
+      {% endif %}
     </aside>
     <div class="attach-choice">
       <div class="list-bar">
-        {% include "core/_list_search.html" with label="Rechercher une intervention" placeholder="Numéro, adresse ou demandeur…" %}
+        {% include "core/_list_search.html" with label="Rechercher une intervention" placeholder="Numéro, adresse ou travail…" %}
       </div>
-      <form method="post" class="intake-form" novalidate>
+      <form method="post" id="attach-form" class="intake-form" novalidate>
         {% csrf_token %}
         {% if form.errors %}
           <div class="errors" role="alert"><p>Le bon n'est pas rattaché : corrigez les éléments signalés.</p></div>
         {% endif %}
         {% if groups %}
-          <fieldset class="choices intake-pick">
+          <fieldset class="choices intake-pick"{% if form.demande.errors %} aria-invalid="true" aria-describedby="demande-error"{% endif %}>
             <legend>Intervention</legend>
-            {% if form.demande.errors %}<div class="errors">{% for error in form.demande.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-            {% for title, rows in groups %}
-              <h3 class="pick-group" id="pick-group-{{ forloop.counter }}">{{ title }}</h3>
+            {% if form.demande.errors %}<div class="errors" id="demande-error">{% for error in form.demande.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+            {% for group in groups %}
+              <h3 class="pick-group" id="pick-group-{{ forloop.counter }}">{{ group.title }}</h3>
               <div class="table-wrap">
                 <table class="row-table" aria-labelledby="pick-group-{{ forloop.counter }}">
                   <thead>
@@ -47,18 +66,19 @@
                     </tr>
                   </thead>
                   <tbody>
-                    {% for intervention in rows %}
+                    {% for intervention in group.rows %}
                       <tr>
-                        <td class="number"><div class="row-lead"><input type="radio" name="demande" value="{{ intervention.number }}" id="demande-{{ forloop.parentloop.counter }}-{{ forloop.counter }}" aria-describedby="travail-{{ forloop.parentloop.counter }}-{{ forloop.counter }}"{% if form.demande.value == intervention.number %} checked{% endif %}><span class="row-name"><label for="demande-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ intervention.number }}</label><span class="hint">Reçue le {{ intervention.created_at|date:"d.m.Y" }}</span></span></div></td>
+                        <td class="number"><div class="row-lead"><input type="radio" name="demande" value="{{ intervention.number }}" id="demande-{{ forloop.parentloop.counter }}-{{ forloop.counter }}" aria-describedby="travail-{{ forloop.parentloop.counter }}-{{ forloop.counter }}"{% if form.demande.value == intervention.number %} checked{% endif %}><span class="row-name"><label for="demande-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ intervention.number }}</label><span class="hint">{{ intervention.day_and_workers }}</span></span></div></td>
                         <td class="row-work"><span class="clamp-2" id="travail-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ intervention.title }}</span></td>
-                        <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
+                        <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place|keep_number }}</span></td>
                         <td class="row-who"><span class="clamp-2">{{ intervention.requester.name }}</span></td>
-                        <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.work_order_ref %}<span class="hint">réf. {{ intervention.work_order_ref }}</span>{% endif %}</td>
+                        <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.work_order_ref %}<span class="hint row-ref">réf. {{ intervention.work_order_ref }}</span>{% endif %}</td>
                       </tr>
                     {% endfor %}
                   </tbody>
                 </table>
               </div>
+              {% if group.is_cut %}<p class="hint group-cut">{{ group.rows|length }} sur {{ group.total }} : cherchez par numéro, adresse ou travail.</p>{% endif %}
             {% endfor %}
           </fieldset>
           {# La référence du bon et le bouton toujours visibles, collés en bas de la fenêtre (N-B2, décision 27) ; le bouton dit le numéro choisi (son script). #}

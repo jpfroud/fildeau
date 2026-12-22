@@ -4,6 +4,7 @@ Application `staff` (`app_name = "staff"`), incluse dans `config/urls.py` avant 
 
 | Méthode | Adresse | Nom | Politique | Rôle |
 |---|---|---|---|---|
+| GET | `/demarrer/<point>/` | `staff:start_step` | direction | un point de « À faire pour démarrer » : retient que l'on vient de la liste, puis ouvre l'écran à remplir (302) ; point inconnu : 404 (D-721) |
 | GET | `/employes/` | `staff:list` | office | liste « Employés » (s1-16), recherche `?q=` ; remplace `soon:employes` |
 | GET, POST | `/employes/nouveau/` | `staff:new` | direction | « Ajouter un employé » : la personne, ce que la Direction sait de sa fiche, et sa connexion (D-427) |
 | GET | `/employes/<pk>/` | `staff:detail` | office | fiche : en-tête et tuiles |

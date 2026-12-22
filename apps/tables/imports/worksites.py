@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 
+from apps.core.templatetags.texts import chf
 from apps.directory import normalize
 from apps.directory import services as directory_services
 from apps.directory.models import Requester, RequesterKind
@@ -21,7 +22,7 @@ from apps.worksites import services as sites
 from apps.worksites.models import MAX_HOURS_BUDGET, MAX_NAME, MAX_REFERENCE, Worksite
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem, same
+from .base import NEW, PRESENT, Column, Kind, Line, Problem, address_text, same
 from .directory import NAMESAKES, client_kind, place, postal_code
 
 UNKNOWN_CLIENT = "Client inconnu : importez d'abord le répertoire."
@@ -61,6 +62,12 @@ def _client_problem(count: int) -> str:
     return UNKNOWN_CLIENT if count == 0 else NAMESAKES if count > 1 else ""
 
 
+def client_name(row: dict) -> str:
+    """Le client de la ligne tel que le répertoire l'écrit."""
+    found = Requester.objects.filter(kind=row["kind"], name_key=normalize.name_key(row["client"]))
+    return found.values_list("name", flat=True).first() or row["client"]
+
+
 class Worksites(Kind):
     slug = "chantiers"
     title = "Chantiers"
@@ -84,6 +91,13 @@ class Worksites(Kind):
         "est laissé de côté.",
         "Le chantier est créé « En préparation », sans étape ni équipe.",
     )
+    shown = (
+        *("Chantier", "Client", "Adresse", "Devis", "Montant du devis", "Budget d'heures"),
+        "Responsable",
+    )
+    created_link = "Voir les chantiers créés"
+    list_route = "worksites:list"
+    list_filters = "?etat=preparation"
 
     def rules(self, line: Line) -> None:
         budget = line.values.get("hours_budget")
@@ -127,6 +141,15 @@ class Worksites(Kind):
 
     def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
         return [WAIT] if lines else []
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        row, manager = line.values, ""
+        if row["manager_name"]:
+            (pk,) = people()[values.heading(row["manager_name"])]
+            manager = get_user_model().objects.get(pk=pk).display_name
+        hours = f"{row['hours_budget']} h" if row["hours_budget"] else ""
+        quote = (row["quote_reference"], chf(row["quote_amount"]))
+        return row["name"], client_name(row), address_text(row), *quote, hours, manager
 
     def create(self, row: dict, *, actor) -> None:
         matches = list(

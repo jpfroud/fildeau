@@ -31,8 +31,8 @@
           {# La rue et la ville, comme la fiche et s1-09 : le numéro postal coupait la ligne (T-E16). #}
           <p class="recap-address i-pin">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</p>
           {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
-          {# Rien tant que l'issue n'est pas choisie plus bas ; puis « Travaux terminés » ou « Travaux à poursuivre », sans script (site.css, D-404). #}
-          <p class="outcome-line"><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
+          {# Rien tant que l'issue n'est pas choisie plus bas ; puis « Travaux terminés », « Travaux à poursuivre » ou, avant le dernier jour prévu, « Travaux à continuer » (recette R14-1), sans script (site.css, D-404). #}
+          <p class="outcome-line"><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span>{% if next_day %}<span class="outcome-continue">Travaux à continuer {{ next_day|date:"d.m" }}, comme prévu</span>{% endif %}</p>
         </div>
         {# Sans heure, « À saisir » mène à la saisie (T-E16) : toute la case est le lien. #}
         {% if summary.total_minutes %}<p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>{% else %}<a class="duration duration-add" href="{% url 'field:hours' intervention.number %}?retour=fin"><span class="duration-label i-clock">Durée</span> <span class="duration-value">À saisir</span><span class="visually-hidden"> : saisir des heures</span></a>{% endif %}
@@ -53,9 +53,9 @@
           {% for photo, removable in photos %}
             <li class="thumb-item">
               {% if photo.has_thumbnail %}
-                <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
+                <a class="media-tile media-thumb" href="{% url 'attachments:photo_open' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
               {% else %}
-                <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
+                <a class="media-tile i-image" href="{% url 'attachments:photo_open' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
               {% endif %}
               {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
             </li>
@@ -94,13 +94,14 @@
         {% endif %}
         {% if report_timer %}
           {# Recette R10-5 : le travail tourne encore. Ses heures, déjà remplies depuis « Démarrer » et corrigeables, partent avec le rapport, pour toute l'équipe comme « Terminer » ; plus de rappel jaune. #}
-          <div class="report-hours" id="heures-rapport">
+          <div class="report-hours" id="heures-rapport" data-hours-box data-hours-day="{{ report_timer.started_at|date:'Y-m-d' }}">
             <p class="hint">Démarré à {{ report_timer.started_at|time:"H:i" }} : ces heures partent avec le rapport{% if report_team %}, pour {{ report_team }} (<a href="{{ finish_link }}">changer</a>){% endif %}.</p>
             {{ form.hours_timer }}
             <div class="report-hours-pair">
               <div class="field{% if form.hours_start.errors %} has-error{% endif %}">{{ form.hours_start.as_field_group }}</div>
               <div class="field{% if form.hours_end.errors %} has-error{% endif %}">{{ form.hours_end.as_field_group }}</div>
             </div>
+            {% include "interventions/_hours_live.html" with field=form.hours_break %}
           </div>
         {% endif %}
       </section>

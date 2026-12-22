@@ -8,20 +8,23 @@ contenu ni le texte d'une recherche.
 
 import io
 import re
-from datetime import timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from apps.core.models import AuditEntry
 from apps.core.templatetags.texts import MONTHS
 from apps.exports import spreadsheet
 from apps.tables import exporting
+from tests import factories
 from tests.tables import make
 from tests.tables.trial import PROFIT
+from tests.timesheets.conftest import hours_entry
 
 pytestmark = pytest.mark.django_db
 
@@ -138,10 +141,10 @@ def test_office_files_never_hold_the_direction_column(office, boss, trial):
 
 def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
 
-    params = {"tri": "remaining", "ordre": "desc"}
+    params = {"tri": "remaining", "ordre": "desc", "etat": "tous"}
     page = office.get(reverse("tables:worksites"), params).content.decode()
     shown = re.findall(
-        r'<td class="tbl-link tbl-nowrap" data-label="[^"]*">'
+        r'<td class="tbl-link tbl-nowrap[^"]*" data-label="[^"]*">'
         r'<a href="/chantiers/[^"]+">([^<]+)</a></td><td',
         page,
     )
@@ -152,10 +155,13 @@ def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
     assert shown[:3] == [sites.late.number, sites.running.number, sites.finished.number]
     remaining = rows[0].index("Reste à facturer")
     assert [row[remaining] for row in rows[1:4]] == [48763.2, 38763.2, 15000]
-    assert rows[0].index("Heures du chantier") == rows[0].index("Budget d'heures") + 1
+    hours, budget = "Heures du chantier (centièmes)", "Budget d'heures (centièmes)"
+    assert rows[0].index(hours) == rows[0].index(budget) + 2
+    assert rows[0][rows[0].index(hours) + 1] == "Heures du chantier (h:min)"
     running = next(row for row in rows if row[1] == sites.running.number)
-    assert running[rows[0].index("Heures du chantier")] == 25.5  # 1 530 min en heures décimales
-    assert running[rows[0].index("Budget d'heures")] == 40
+    assert running[rows[0].index(hours)] == 25.5  # 1 530 min en heures décimales
+    assert running[rows[0].index(hours) + 1] == timedelta(minutes=1530)  # 25:30, en durée
+    assert running[rows[0].index(budget)] == 40
     assert running[rows[0].index("Travaux à facturer")] == 2
     assert "Rentabilité" not in rows[0]
 
@@ -169,12 +175,61 @@ def test_the_hours_page_and_file_end_with_the_total(office, technicien, technici
     assert '<option value="2026-11" selected>Novembre 2026</option>' in page
     data = office.get(reverse("tables:export", args=["heures", "xlsx"]), {"mois": "2026-11"})
     rows = make.sheet_rows(data.content)
-    titles = ["Personne", "Heures effectuées", "Heures supplémentaires", "Semaines validées"]
+    titles = [
+        "Personne",
+        "Heures effectuées (centièmes)",
+        "Heures effectuées (h:min)",
+        "Heures supplémentaires (centièmes)",
+        "Heures supplémentaires (h:min)",
+        "Semaines validées",
+    ]
     assert list(rows[0]) == titles
     assert [row[0] for row in rows[1:-1]] == sorted(
         [technicien.display_name, technicien_b.display_name]
     )
-    assert list(rows[-1]) == ["Total", 2 * make.FULL_NOVEMBER / 60 + 2, 2, "2 sur 10"]
+    worked = 2 * make.FULL_NOVEMBER + 120
+    total = ["Total", worked / 60, timedelta(minutes=worked), 2, timedelta(hours=2), "2 sur 10"]
+    assert list(rows[-1]) == total
+
+
+def test_exported_hours_say_they_are_hundredths_and_add_up_to_the_total(
+    office, bureau, technicien, technicien_b, team_hours
+):
+    """Recette R55-2 (D-659) : 16 h 07 à l'écran s'écrit 16.12 dans le fichier, sous un titre qui
+    dit « centièmes » (D-269 garde les heures décimales, que la paie multiplie), et 16:07 dans
+    la colonne « (h:min) » qui la suit, au format durée. Le tableur garde la valeur exacte : la
+    somme de la colonne retombe sur la ligne « Total » ; le CSV écrit deux décimales. Recette
+    R55-3 : chaque colonne est aussi large que son titre entier ; un nombre sans décimales."""
+    job = factories.intervention(bureau)
+    hours_entry(job, technicien_b, date(2026, 11, 11), time(20), time(20, 7))
+    url = reverse("tables:export", args=["heures", "xlsx"])
+    rows = make.sheet_rows(office.get(url, {"mois": "2026-11"}).content)
+    worked = rows[0].index("Heures effectuées (centièmes)")
+    assert rows[0][worked + 1] == "Heures effectuées (h:min)"
+    people = {row[0]: row[worked] for row in rows[1:-1]}
+    assert people[technicien_b.display_name] == pytest.approx((make.FULL_NOVEMBER + 7) / 60)
+    assert round(sum(people.values()), 2) == round(rows[-1][worked], 2)
+    clock = {row[0]: row[worked + 1] for row in rows[1:-1]}
+    assert clock[technicien_b.display_name] == timedelta(minutes=make.FULL_NOVEMBER + 7)
+    assert sum(clock.values(), timedelta()) == rows[-1][worked + 1]
+    book = load_workbook(io.BytesIO(office.get(url, {"mois": "2026-11"}).content))
+    try:
+        sheet = book.worksheets[0]
+        assert sheet.cell(row=2, column=worked + 1).number_format == "0.00"
+        assert sheet.cell(row=2, column=worked + 2).number_format == "[h]:mm"
+        for index, title in enumerate(rows[0], start=1):
+            assert sheet.column_dimensions[get_column_letter(index)].width >= len(title) + 2
+    finally:
+        book.close()
+    csv = make.csv_rows(
+        office.get(reverse("tables:export", args=["heures", "csv"]), {"mois": "2026-11"}).content
+    )
+    written = {row[0]: row[worked] for row in csv[1:-1]}
+    assert written[technicien_b.display_name] == f"{(make.FULL_NOVEMBER + 7) / 60:.2f}"
+    hours, minutes = divmod(make.FULL_NOVEMBER + 7, 60)
+    assert {row[0]: row[worked + 1] for row in csv[1:-1]}[technicien_b.display_name] == (
+        f"{hours}:{minutes:02d}"
+    )
 
 
 def test_the_hours_of_a_month_name_their_month_in_the_file_and_on_the_sheet(office, trial):

@@ -15,17 +15,20 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonRespo
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from apps.accounts import sessions
-from apps.core import ranges
+from apps.core import photo_viewer, ranges
 from apps.core.policies import access_policy
 from apps.interventions import photos
+from apps.interventions.colors import short_name
 
 from . import display, services
 from .access import can_manage, membership_or_403
 from .forms import MessageForm
-from .models import Membership, Message, MessageFile
+from .models import JPEG, Membership, Message, MessageFile
+from .templatetags.chat import split_name
 
 authenticated = access_policy("authenticated")
 
@@ -293,17 +296,22 @@ def thumbs_up(request, pk, message_id):
     return redirect(reverse("chat:conversation", args=[pk]) + f"#m{message_id}")
 
 
-def _file_of(request, pk) -> MessageFile:
-    """Le fichier d'un message, pour un membre de son groupe ; retiré ou absent : 404 ; envoyé
-    avant l'arrivée d'un sous-traitant dans le groupe : 403 (lot F11, revue R5)."""
-    item = get_object_or_404(MessageFile.objects.select_related("message"), pk=pk)
+def _file_and_start(request, pk) -> tuple:
+    """Le fichier d'un message, pour un membre de son groupe, et le début de ce qu'il en lit ;
+    retiré ou absent : 404 ; envoyé avant l'arrivée d'un sous-traitant dans le groupe : 403 (lot
+    F11, revue R5)."""
+    item = get_object_or_404(MessageFile.objects.select_related("message__group"), pk=pk)
     membership = membership_or_403(request.user, item.message.group_id)
     start = services.history_start(membership)
     if start is not None and item.message.created_at < start:
         raise PermissionDenied
     if item.message.is_retracted:
         raise Http404
-    return item
+    return item, start
+
+
+def _file_of(request, pk) -> MessageFile:
+    return _file_and_start(request, pk)[0]
 
 
 @authenticated
@@ -316,6 +324,44 @@ def file(request, pk):
     return ranges.response(
         request, item.file, content_type=item.content_type, filename=item.original_name
     )
+
+
+@authenticated
+@require_GET
+def photo_open(request, pk):
+    """Une photo du groupe en grand, avec les autres (recette R33-2, D-679) : mêmes droits que
+    son fichier, contrôlés à chaque demande ; un sous-traitant n'y trouve que les photos envoyées
+    depuis son arrivée. « Fermer » revient au message, même plus ancien que les 50 derniers."""
+    item, start = _file_and_start(request, pk)
+    if not item.is_photo:
+        raise Http404
+    group = item.message.group
+    shown = MessageFile.objects.filter(
+        message__group=group, message__retracted_at__isnull=True, content_type=JPEG
+    )
+    if start is not None:
+        shown = shown.filter(message__created_at__gte=start)
+    album = shown.order_by("message_id", "position")
+
+    def slides(pks):
+        for photo in album.filter(pk__in=pks).select_related("message__author"):
+            yield photo_viewer.Slide(
+                pk=photo.pk,
+                url=reverse("chat:photo_open", args=[photo.pk]),
+                image=reverse("chat:file", args=[photo.pk]),
+                thumb=reverse("chat:thumb", args=[photo.pk]),
+                name=photo.original_name,
+                title=split_name(group.name)[0],
+                author=short_name(photo.message.author),
+                at=timezone.localtime(photo.message.created_at),
+            )
+
+    address = reverse("chat:conversation", args=[group.pk])
+    if services.is_older(item.message, start=start):
+        address += f"?avant={item.message_id + 1}"
+    pks = list(album.values_list("pk", flat=True))
+    close = f"{address}#m{item.message_id}"
+    return photo_viewer.show(request, pks, item.pk, slides, close=close, by_link=True)
 
 
 @sessions.passive_view

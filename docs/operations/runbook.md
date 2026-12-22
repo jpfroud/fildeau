@@ -647,7 +647,7 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 
 **Connexion bloquée** (D-712, D-713) : cinq mots de passe faux bloquent un compte 15 minutes depuis cette adresse ; la page dit jusqu'à quelle heure, et réessayer ne prolonge rien. Pour ne pas attendre : « Débloquer » dans « Compte et accès » (Direction) ou sur la fiche d'un sous-traitant (bureau), ou un nouveau mot de passe provisoire. Rien à faire sur le serveur.
 
-**Double authentification** (D-166) : la Direction la réinitialise depuis la fiche du compte (« Réinitialiser la double authentification »), jamais pour son propre compte. Sans autre compte Direction (le seul a perdu son téléphone et ses codes de secours), sur le serveur :
+**Double authentification** (D-166) : la Direction la réinitialise depuis la fiche du compte (« Réinitialiser la double authentification »), jamais pour son propre compte. Délai de 7 jours dépassé et personne d'autre à la Direction pour la réinitialiser : rien à faire sur le serveur, l'activation s'ouvre après le mot de passe (D-720 ; `auth.2fa_late_setup` au journal). Sans autre compte Direction (le seul a perdu son téléphone et ses codes de secours), sur le serveur :
 
 ```bash
 sudo -iu deploy /srv/fildeau/bin/fildeau compose run --rm --no-deps app \
@@ -697,7 +697,7 @@ Les deux ferment les sessions du compte, oublient ses appareils reconnus et ouvr
 | Alerte « application » avec un motif (texte « Fildeau, surveillance du serveur : … ») | Le texte donne chaque motif et sa mesure : « Surveillance et alertes », tableau des motifs. Texte qui commence par « ESSAI (aucune panne) » : un essai, rien à faire. |
 | Alerte CodeQL (étape « Seuil » du job `codeql` en échec, tableau dans son résumé) | « Analyse du code (CodeQL) ». |
 | Téléphone perdu ou changé (double authentification) | Avec un code de secours : se connecter avec lui, puis profil → « Double authentification » → « Changer de téléphone ». Sans code de secours : réinitialisation par la Direction, ou par la commande pour le dernier compte Direction (« Comptes »). |
-| « Connexion refusée : la double authentification n'a pas été activée dans les 7 jours » | Normal pour un compte de la Direction ou du Bureau qui ne l'a pas activée à temps : la Direction réinitialise (« Comptes »), un nouveau délai de 7 jours s'ouvre. |
+| « Connexion refusée : la double authentification n'a pas été activée dans les 7 jours » | Normal pour un compte de la Direction ou du Bureau qui ne l'a pas activée à temps : une autre personne de la Direction réinitialise (« Comptes »), un nouveau délai de 7 jours s'ouvre. La seule personne de la Direction ne lit jamais ce message : elle l'active après son mot de passe (D-720). |
 | « Trop de codes faux. Pour votre sécurité, réessayez après le … » | Attente croissante après 5 codes faux, 24 h au plus (D-165) ; elle se lève seule. Si quelqu'un d'autre envoie des codes faux, changer le mot de passe du compte ; le journal garde chaque code faux et chaque attente. |
 | « Votre mot de passe provisoire n'est plus valable… » | Mot de passe provisoire donné il y a plus de 30 jours et jamais changé (D-556) : en donner un nouveau depuis la fiche du compte (Direction), ou celle du sous-traitant (bureau). |
 | « Trop d'essais avec un mauvais mot de passe actuel… » | Page « Changer mon mot de passe » : même attente que pour les codes (D-555), qui se lève seule ; la connexion n'est pas touchée. Mot de passe oublié : la Direction en donne un provisoire, ce qui lève l'attente. |

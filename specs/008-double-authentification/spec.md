@@ -18,7 +18,8 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 
 - Q: Quand commencent les 7 jours pour s'équiper ? → A: À la première connexion par mot de passe d'un compte du bureau après la mise en ligne (ou après une réinitialisation par la Direction), comme le dit D-114 (« mise en place à la connexion suivante »). Une personne absente une semaine n'est donc pas bloquée à son retour sans avoir été prévenue (D-162).
 - Q: Que veut dire « refusé » passé le délai ? → A: Une nouvelle connexion par mot de passe d'un compte du bureau sans application est refusée, avec un message qui dit de demander à la Direction de rouvrir l'accès ; un mot de passe volé ne peut donc plus servir à installer une application à la place de la personne. Une session déjà ouverte par la personne pendant le délai n'est pas coupée : elle ne donne plus accès qu'à l'activation (comme le mot de passe provisoire à changer) (D-162).
-- Q: Comment la personne est-elle prévenue ? → A: Par un message à la connexion et une fois par jour pendant le délai (date limite, où activer, ce qui arrive après) ; la rubrique « Double authentification » est dans « Profil ». Pas de page imposée à la connexion pendant le délai : la personne arrive là où elle allait (D-162).
+- Q: Et si personne d'autre ne peut rouvrir l'accès ? → A: La seule personne de la Direction n'est jamais dehors : après son mot de passe, elle arrive sur l'activation, et rien d'autre ne s'ouvre avant (D-720, recette du 22.12.2026).
+- Q: Comment la personne est-elle prévenue ? → A: Par un message à la connexion et une fois par jour pendant le délai (date limite, où activer, ce qui arrive après), qui reste à l'accueil jusqu'à l'activation (D-720) ; la rubrique « Double authentification » est dans « Profil ». Pas de page imposée à la connexion pendant le délai : la personne arrive là où elle allait (D-162).
 - Q: Les sessions ouvertes avant la mise en ligne ? → A: Elles continuent : une mise en ligne ne déconnecte personne (D-071). Leur délai de 7 jours part de leur première requête après la mise en ligne, comme à une connexion (converge : une session vit jusqu'à 30 jours après la connexion ; sans cela, un compte du bureau pourrait y travailler tout ce temps sans double authentification ni rappel) ; la Direction peut fermer les sessions d'un compte pour imposer la double authentification tout de suite (D-162).
 - Q: Combien d'essais de code ? → A: 5 codes faux, puis 15 minutes d'attente ; chaque code faux suivant double l'attente (30 minutes, 1 heure…, 24 heures au plus). Compté par compte, quel que soit l'appareil ou l'adresse, codes de secours compris ; remis à zéro par un code juste ou par une réinitialisation (D-165).
 - Q: Les codes de secours ? → A: 10 codes de 10 caractères (sans les caractères qu'on confond : 0, O, 1, I, L, U), montrés une seule fois, chacun utilisable une seule fois ; de nouveaux codes remplacent tous les anciens, après confirmation par un code (D-163).
@@ -44,7 +45,8 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 1. **Given** un compte Bureau sans application qui se connecte pour la première fois depuis la mise en ligne, **When** le mot de passe est juste, **Then** la personne arrive sur la page demandée, avec un message « … avant le <date dans 7 jours> … », et la date limite est notée au journal.
 2. **Given** la page « Double authentification » d'un compte sans application, **When** elle s'affiche, **Then** elle montre un code QR produit par le serveur, la clé en clair à recopier, un lien « Ajouter à l'application » et un champ pour le code ; recharger la page garde le même code QR.
 3. **Given** le code QR affiché, **When** la personne saisit le code juste de son application, **Then** la double authentification est active, 10 codes de secours s'affichent une seule fois, et l'activation est au journal ; **When** le code est faux, **Then** rien n'est activé et un message dit quoi vérifier (l'heure du téléphone).
-4. **Given** un compte Bureau sans application dont la date limite est passée, **When** son mot de passe juste est saisi, **Then** la connexion est refusée avec « demandez à la direction de rouvrir l'accès », et le refus est au journal.
+4. **Given** un compte Bureau sans application dont la date limite est passée, **When** son mot de passe juste est saisi, **Then** la connexion est refusée avec « Demandez à la Direction de la réinitialiser », et le refus est au journal ; de même pour une personne de la Direction, si une autre peut réinitialiser la sienne.
+   **Given** la seule personne de la Direction, date limite passée, **When** son mot de passe juste est saisi, **Then** elle arrive sur l'activation, aucune autre page ne s'ouvre avant le code juste, et le journal le note ; **When** le mot de passe est faux, **Then** la page est celle d'un compte qui n'existe pas (D-720).
 5. **Given** une session ouverte pendant le délai, **When** la date limite passe, **Then** toute page renvoie vers l'activation (seules l'activation, le changement de mot de passe et la déconnexion restent permises ; le logo de l'en-tête s'affiche), jusqu'à l'activation.
 
 ---
@@ -138,7 +140,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 - Rôle changé pour Bureau ou Direction : les sessions du compte sont fermées, la fiche le dit, et la date limite commence à la connexion suivante, sauf si elle est déjà fixée (D-551) ; de Bureau à Technicien : la session reste ouverte sans les droits du bureau, et l'application active reste demandée.
 - Mot de passe provisoire à changer : le changement passe d'abord ; le message de rappel suit. Pas changé dans les 30 jours : la connexion est refusée, même avec un code juste en attente, et la page dit d'en demander un nouveau (D-556).
 - Poste partagé au bureau : la case « appareil reconnu » n'est pas cochée par défaut ; le cookie distingue les comptes (5 au plus).
-- Dernier compte Direction bloqué (téléphone et codes perdus, délai dépassé) : commande de secours sur le serveur (runbook).
+- Dernier compte Direction bloqué (téléphone et codes perdus) : commande de secours sur le serveur (runbook). Délai dépassé sans application : l'activation, après le mot de passe (D-720).
 - Clé secrète Django changée sans garder l'ancienne : les secrets deviennent illisibles ; chaque compte doit être réinitialisé (procédure du runbook pour l'éviter).
 - Requête HTMX pendant le délai : pas de message de rappel dans une réponse partielle (il serait perdu).
 - Page d'activation ouverte sur deux appareils : seule la dernière clé affichée peut être activée, depuis la session qui l'a affichée ; l'autre page le dit et montre une nouvelle clé à scanner.
@@ -152,14 +154,14 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 - **FR-001**: La double authentification DOIT être obligatoire pour les comptes Direction et Bureau, et facultative pour les comptes Technicien.
 - **FR-002**: À la première connexion par mot de passe réussie d'un compte du bureau sans application (depuis la mise en ligne ou depuis une réinitialisation), ou à la première requête d'une session ouverte avant la mise en ligne (converge), le système DOIT fixer une date limite à 7 jours, la noter au journal et ouvrir la session.
-- **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion (après le changement d'un mot de passe provisoire, qui passe d'abord) puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; jamais dans une réponse partielle.
-- **FR-004**: Passé la date limite, une connexion par mot de passe d'un compte du bureau sans application DOIT être refusée (aucune session ouverte), avec un message qui renvoie vers la Direction, et le refus DOIT être journalisé.
+- **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion (après le changement d'un mot de passe provisoire, qui passe d'abord) puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; à l'accueil, le rappel DOIT rester jusqu'à l'activation (D-720) ; jamais dans une réponse partielle.
+- **FR-004**: Passé la date limite, une connexion par mot de passe d'un compte du bureau sans application DOIT être refusée (aucune session ouverte), avec un message qui renvoie vers la Direction, et le refus DOIT être journalisé. Seule exception (D-720) : une personne de la Direction, quand aucune autre personne de la Direction ne peut réinitialiser la sienne (compte actif, qui entre encore lui-même : mot de passe provisoire valable, double authentification active ou dans son délai) ; après son mot de passe, elle NE DOIT accéder qu'à ce que permet FR-005, et le journal DOIT le noter.
 - **FR-005**: Une session ouverte pendant le délai et toujours active à la date limite DOIT ne plus donner accès qu'à l'activation, au changement de mot de passe et à la déconnexion, jusqu'à l'activation.
 
 **Activation et code QR**
 
 - **FR-006**: La page « Double authentification » DOIT afficher, pour un compte sans application, un code QR produit par le serveur (aucun service externe), la clé en clair groupée par 4 caractères, un lien `otpauth://` et un champ pour le code ; la clé en attente DOIT rester la même, dans la session qui l'a affichée, tant qu'elle n'est pas confirmée ; affichée dans une autre session, la page DOIT en créer une nouvelle, et seule la session qui a affiché la clé en attente DOIT pouvoir l'activer (revue de sécurité de la PR 29 : une clé copiée pendant le délai par quelqu'un qui connaît le mot de passe ne doit jamais devenir l'application active).
-- **FR-007**: L'activation DOIT exiger un code juste de la nouvelle application ; elle DOIT alors produire 10 codes de secours affichés une seule fois, et être journalisée.
+- **FR-007**: L'activation DOIT exiger un code juste de la nouvelle application ; elle DOIT alors produire 10 codes de secours affichés une seule fois, et être journalisée. La page des codes DOIT permettre de les copier, de les enregistrer dans un fichier fait dans la page (sans nom ni identifiant, jamais renvoyé par le serveur) et, à l'ordinateur, de les imprimer ; elle DOIT demander de cocher « Je les ai gardés dans un endroit sûr » avant de continuer (D-724).
 - **FR-008**: Les paramètres des codes DOIVENT être ceux que toutes les applications courantes acceptent : HMAC-SHA1, 6 chiffres, 30 secondes ; secret de 160 bits tiré au hasard ; le nom affiché dans l'application est le nom de l'entreprise des Réglages, sinon « Fildeau », suivi de l'identifiant.
 
 **Connexion**
@@ -173,7 +175,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 **Codes de secours**
 
 - **FR-014**: Un code de secours DOIT être accepté à la place du code de l'application, sur une page à part, quelle que soit la casse et avec ou sans tiret ou espace ; chaque code NE DOIT servir qu'une fois, y compris en cas d'envois simultanés ; l'usage est journalisé et le nombre de codes restants est affiché.
-- **FR-015**: La personne DOIT pouvoir remplacer tous ses codes de secours par 10 nouveaux, après confirmation par un code de moins de 15 minutes ; les anciens cessent alors de fonctionner (journal).
+- **FR-015**: La personne DOIT pouvoir remplacer tous ses codes de secours par 10 nouveaux, après confirmation par un code de moins de 15 minutes ; les anciens cessent alors de fonctionner (journal). Leur page est celle de FR-007.
 - **FR-016**: Les codes de secours NE DOIVENT être conservés que sous forme d'empreinte salée et dépendante d'une clé du serveur ; ils NE DOIVENT jamais être réaffichés.
 
 **Changement de téléphone et réinitialisation**
@@ -187,7 +189,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 - **FR-021**: Les secrets des applications (actifs et en attente) DOIVENT être chiffrés dans la base par une clé dérivée de la clé secrète Django (aucun nouveau secret à créer) ; une ancienne clé gardée dans les clés de secours de Django DOIT encore permettre de les lire.
 - **FR-022**: Aucun secret, code ni code de secours NE DOIT apparaître dans les journaux (journal de l'application, journaux du serveur, rapports d'erreur), dans une adresse (URL) ni dans la session ; les pages qui en montrent ne DOIVENT pas être gardées en cache.
-- **FR-023**: Les nouvelles pages DOIVENT suivre le système de design en place (comme la page de connexion), fonctionner sans script côté connexion, au téléphone (aucun défilement horizontal, cibles de 44 px) et au bureau, avec des libellés, des messages d'erreur liés aux champs, un clavier numérique pour le code et une alternative textuelle au code QR.
+- **FR-023**: Les nouvelles pages DOIVENT suivre le système de design en place (comme la page de connexion), fonctionner sans script côté connexion, au téléphone (aucun défilement horizontal, cibles de 44 px) et au bureau, avec des libellés, des messages d'erreur liés aux champs, un clavier numérique pour le code, le curseur dans son champ à l'ouverture (D-723) et une alternative textuelle au code QR.
 - **FR-024**: Le choix du rôle NE DOIT plus proposer de valeur vide ; « Technicien » DOIT être proposé par défaut à la création d'un compte.
 
 ### Key Entities
@@ -195,13 +197,13 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 - **Double authentification d'un compte** : une par compte concerné ; secret de l'application active (chiffré) et date d'activation ; secret en attente de confirmation (chiffré) ; dernière période de code acceptée ; date limite pour s'équiper ; nombre de codes faux de suite et date du dernier. Conservée tant que le compte existe ; effacée en partie par une réinitialisation.
 - **Code de secours** : appartient à un compte ; empreinte, sel, date d'usage. Les 10 codes sont remplacés ensemble ; une réinitialisation les efface.
 - **Appareil reconnu** : rien dans la base ; un cookie signé du navigateur (compte, date), valable 30 jours sous conditions.
-- **Entrées du journal** : date limite fixée, activation, changement de téléphone, nouveaux codes, réinitialisation (Direction ou commande), code faux, essai refusé par l'attente, code de secours utilisé, connexion par appareil reconnu, connexion refusée faute d'application. Jamais de secret ni de code.
+- **Entrées du journal** : date limite fixée, activation, changement de téléphone, nouveaux codes, réinitialisation (Direction ou commande), code faux, essai refusé par l'attente, code de secours utilisé, connexion par appareil reconnu, connexion refusée faute d'application, activation après le délai par la seule personne de la Direction. Jamais de secret ni de code.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Passé la date limite, 100 % des connexions par mot de passe seul d'un compte du bureau sans application sont refusées (tests pour la Direction et le Bureau, session ouverte comprise).
+- **SC-001**: Passé la date limite, 100 % des connexions par mot de passe seul d'un compte du bureau sans application sont refusées, ou limitées à l'activation pour la seule personne de la Direction (tests pour la Direction et le Bureau, session ouverte comprise).
 - **SC-002**: Un code de secours ouvre une session une fois et une seule, y compris avec deux envois simultanés ; un code de l'application ne sert qu'une fois (tests de concurrence).
 - **SC-003**: Chaque réinitialisation (fiche du compte ou commande du serveur) laisse une entrée de journal avec la date, le compte et l'auteur (ou « commande du serveur »).
 - **SC-004**: Sur les parcours complets (activation, connexions par code et par code de secours, nouveaux codes, changement de téléphone, réinitialisation, essais faux), aucun secret, code ni code de secours n'apparaît dans les journaux capturés, le journal de l'application, la session ou les adresses ; la base ne contient ni secret ni code de secours en clair.

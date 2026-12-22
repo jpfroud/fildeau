@@ -11,7 +11,7 @@
     <a class="button i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
   </div>
   {% if page.object_list %}
-    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} interventions pas encore planifiées, urgentes d'abord, puis les entretiens en retard, puis les plus anciennes ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
     {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
       <table class="row-table">
@@ -28,8 +28,8 @@
           {% for intervention in page.object_list %}
             <tr>
               <td class="iv-cell">{% include "interventions/_card.html" with extra="interventions/planning/_card_to_plan.html" %}</td>
-              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint{% if intervention.is_maintenance %} due-hint{% endif %}">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% include "interventions/_urgent_state.html" %} {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} <span class="due-date">Échéance le {{ intervention.due_date|date:"d.m.Y" }}</span>{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span>{% with workers=intervention.assignments.all %}{% if intervention.appointment and not workers %}<span class="hint">Date fixée, sans intervenant</span>{% elif workers and not intervention.appointment %}<span class="hint">Intervenant choisi, sans date</span>{% endif %}{% endwith %}</span></div></td>
-              <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
+              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint{% if intervention.is_maintenance %} due-hint{% endif %}">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% include "interventions/_urgent_state.html" %} {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} <span class="due-date">{% include "interventions/_due_date.html" %}</span>{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span>{% with workers=intervention.assignments.all %}{% if intervention.appointment and not workers %}<span class="hint">Date fixée, sans intervenant</span>{% elif workers and not intervention.appointment %}<span class="hint">Intervenant choisi, sans date</span>{% endif %}{% endwith %}</span></div></td>
+              <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span>{% if intervention.location.place %}<span class="hint">{{ intervention.location.place }}</span>{% endif %}</td>
               <td class="row-who"><span class="clamp-2">{{ intervention.requester.name }}</span>{% with contact=intervention.onsite_contact %}{% if contact %}<span class="hint">{{ contact.name }}{% if contact.phone %}{% dot %}{{ contact.phone|phone_link }}{% endif %}</span>{% endif %}{% endwith %}</td>
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
               <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Planifier<span class="visually-hidden"> l'intervention {{ intervention.number }}</span></a></td>

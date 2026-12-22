@@ -4,7 +4,6 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core.audit import record
@@ -18,7 +17,7 @@ from .sessions import passive_view
 
 REFUSED_WITHOUT_TWO_FACTOR = (
     "Connexion refusée : la double authentification n'a pas été activée dans les 7 jours. "
-    "Demandez à la direction de la réinitialiser."
+    "Demandez à la Direction de la réinitialiser."
 )
 
 
@@ -29,8 +28,10 @@ class LimitedLoginView(LoginView):
     appareil reconnu), refus après la date limite d'un compte du bureau sans application,
     sinon session ouverte, avec le rappel du délai (``two_factor``, D-162) ; un sous-traitant
     sans application n'est jamais refusé : sa session est limitée à l'activation (lot F11,
-    D-307). Mot de passe juste d'un compte qui n'entre plus : 403, avec la raison (accès d'un
-    sous-traitant terminé, D-303 ; mot de passe provisoire trop ancien, D-556).
+    D-307), comme celle de la Direction quand personne d'autre ne peut réinitialiser la sienne
+    (D-720). Mot de passe juste d'un compte qui n'entre plus : 403, avec la raison (accès d'un
+    sous-traitant terminé, D-303 ; mot de passe provisoire trop ancien, D-556 ; compte désactivé,
+    D-722).
     """
 
     template_name = "accounts/login.html"
@@ -38,6 +39,9 @@ class LimitedLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
+        # Ce que la page de connexion avait à dire (session finie) ne se lit plus une fois le mot
+        # de passe accepté : ces phrases sont lues ici (R58-6).
+        list(messages.get_messages(self.request))
         user = form.get_user()
         step = two_factor.password_step(self.request, user)
         if step.kind == "code":
@@ -48,14 +52,9 @@ class LimitedLoginView(LoginView):
             return self.render_to_response(self.get_context_data(form=form), status=403)
         response = super().form_valid(form)
         limits.remember_device(self.request, response, user)
-        # Mot de passe provisoire : son changement passe d'abord, le rappel suit (spec 008) ; sur
-        # la page imposée, son lien ne mènerait nulle part.
-        remind = not user.must_change_password
-        two_factor.mark_deadline(self.request.session, step.deadline, reminded=remind)
-        # Le rappel du délai, pas pour une date limite déjà passée (sous-traitant, D-307) : sa
-        # première page est l'activation, qui dit pourquoi.
-        if remind and step.deadline is not None and timezone.now() < step.deadline:
-            messages.warning(self.request, two_factor.reminder_text(step.deadline))
+        # Le rappel du délai se lit sur la première page ouverte ensuite, une seule fois
+        # (``TwoFactorPolicyMiddleware``) ; date déjà passée : l'activation, qui dit pourquoi.
+        two_factor.mark_deadline(self.request.session, step.deadline)
         return response
 
     def form_invalid(self, form):
@@ -63,7 +62,7 @@ class LimitedLoginView(LoginView):
         if limits.limited_until(self.request) is not None:
             response.status_code = 429
         elif form.has_error(NON_FIELD_ERRORS, REFUSED_CODE):
-            # Compte qui n'entre plus, après un mot de passe juste (D-303, D-556).
+            # Compte qui n'entre plus, après un mot de passe juste (D-303, D-556, D-722).
             response.status_code = 403
         return response
 

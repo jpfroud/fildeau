@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import SeenMixin
 
 from . import phrases
 from .models import MAX_PHRASE, StockPhrase
@@ -31,6 +32,10 @@ class PhraseForm(forms.Form):
 
     def clean_text(self) -> str:
         return phrases.clean_text(self.cleaned_data.get("text"))
+
+
+class PhraseUpdateForm(SeenMixin, PhraseForm):
+    """Une phrase déjà enregistrée : la correction d'une autre personne ne s'efface pas (D-717)."""
 
 
 @direction
@@ -61,8 +66,12 @@ def phrase_list(request):
 @direction
 @require_http_methods(["GET", "POST"])
 def phrase_update(request, pk):
+    if request.method == "POST":
+        # Le verrou de la liste, comme chaque changement : un second envoi au même instant attend le
+        # premier, puis se compare à ce qu'il a écrit (D-661).
+        phrases.lock()
     phrase = get_object_or_404(StockPhrase, pk=pk)
-    form = PhraseForm(request.POST or None, initial={"text": phrase.text})
+    form = PhraseUpdateForm(request.POST or None, initial={"text": phrase.text})
     if request.method == "POST" and form.is_valid():
         if phrases.update(phrase.pk, form.cleaned_data["text"], actor=request.user):
             messages.success(request, "Phrase modifiée.")

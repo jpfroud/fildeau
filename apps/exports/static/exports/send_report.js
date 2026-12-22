@@ -11,6 +11,8 @@
   var status = document.querySelector("[data-send-report-status]");
   var token = button.parentElement.querySelector("input[name=csrfmiddlewaretoken]");
   var label = button.textContent;
+  var FAILED = "Le rapport n'a pas pu être préparé : rechargez la page, puis réessayez.";
+  var UNNOTED = " L'envoi n'a pas pu être noté au journal.";
   var ready = null;
   var busy = false;
 
@@ -20,6 +22,8 @@
     }
   }
 
+  // Vrai seulement si le journal a noté l'envoi (204) : une session terminée renvoie la page de
+  // connexion, une erreur rien du tout (revue GStack, I1).
   function note(way) {
     var data = new FormData();
     data.append("way", way);
@@ -30,9 +34,14 @@
       method: "POST",
       body: data,
       credentials: "same-origin",
-    }).catch(function () {
-      return null;
-    });
+    }).then(
+      function (response) {
+        return response.status === 204;
+      },
+      function () {
+        return false;
+      }
+    );
   }
 
   function open(href, name) {
@@ -47,18 +56,13 @@
     link.remove();
   }
 
-  // Sans partage de fichiers : le PDF téléchargé, puis le message prérempli.
-  function fallback() {
-    open(button.dataset.sendReport, button.dataset.file);
-    open(button.dataset.mailto);
-    note("message");
-    say("Rapport téléchargé : joignez-le au message qui s'ouvre.");
-  }
-
+  // Le PDF lui-même, jamais autre chose : après une session terminée, la page de connexion
+  // reçue à sa place n'est ni partagée ni téléchargée (revue GStack, I1).
   function load() {
     return fetch(button.dataset.sendReport, { credentials: "same-origin" })
       .then(function (response) {
-        if (!response.ok) {
+        var type = response.headers.get("Content-Type") || "";
+        if (!response.ok || response.redirected || type.indexOf("application/pdf") !== 0) {
           throw new Error("rapport " + response.status);
         }
         return response.blob();
@@ -68,17 +72,44 @@
       });
   }
 
+  function save(file) {
+    var url = URL.createObjectURL(file);
+    open(url, file.name);
+    // Le téléchargement est parti : l'adresse du fichier en mémoire est rendue une minute après.
+    window.setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 60000);
+  }
+
+  // Sans partage de fichiers : le PDF vérifié est téléchargé, puis le message prérempli s'ouvre,
+  // le PDF à y joindre.
+  function fallback() {
+    return (ready ? Promise.resolve(ready) : load())
+      .then(function (file) {
+        ready = file;
+        save(file);
+        open(button.dataset.mailto);
+        return note("message");
+      })
+      .then(function (noted) {
+        say("Rapport téléchargé : joignez-le au message qui s'ouvre." + (noted ? "" : UNNOTED));
+      });
+  }
+
   function share(file) {
     var data = { files: [file], title: button.dataset.subject, text: button.dataset.text };
     if (!navigator.canShare(data)) {
-      fallback();
-      return Promise.resolve();
+      return fallback();
     }
-    return navigator.share(data).then(function () {
-      button.textContent = label;
-      note("partage");
-      say("Rapport partagé.");
-    });
+    return navigator
+      .share(data)
+      .then(function () {
+        button.textContent = label;
+        return note("partage");
+      })
+      .then(function (noted) {
+        say("Rapport partagé." + (noted ? "" : UNNOTED));
+      });
   }
 
   function idle() {
@@ -91,15 +122,14 @@
     if (busy) {
       return;
     }
-    if (typeof navigator.canShare !== "function" || typeof navigator.share !== "function") {
-      fallback();
-      return;
-    }
     // Un seul envoi à la fois : un second toucher pendant la préparation ou le partage ne fait rien.
     busy = true;
     button.disabled = true;
     var step;
-    if (ready) {
+    if (typeof navigator.canShare !== "function" || typeof navigator.share !== "function") {
+      say("Préparation du rapport…");
+      step = fallback();
+    } else if (ready) {
       step = share(ready);
     } else {
       say("Préparation du rapport…");
@@ -109,7 +139,6 @@
       });
     }
     step.then(idle, function (error) {
-      idle();
       var name = error && error.name;
       if (name === "AbortError") {
         say("");
@@ -117,11 +146,17 @@
         // Safari : le partage doit suivre le toucher ; le PDF est prêt pour un second toucher.
         button.textContent = "Partager le rapport";
         say("Rapport prêt : touchez « Partager le rapport ».");
-      } else if (!ready) {
-        say("Le rapport n'a pas pu être préparé : réessayez.");
+      } else if (ready) {
+        // Partage du fichier refusé autrement : le message prérempli et le PDF téléchargé.
+        fallback().then(idle, function () {
+          idle();
+          say(FAILED);
+        });
+        return;
       } else {
-        fallback();
+        say(FAILED);
       }
+      idle();
     });
   });
 })();

@@ -68,12 +68,17 @@ def test_find_a_new_request_then_see_all(page: Page, screen: str):
         loupe.click()
         expect(page).to_have_url(re.compile(r"/recherche/$"))
         page.get_by_label(FIELD).fill(token)
+        # « Rechercher » à côté du champ, sur la même ligne (B-F20, liste t1 n° 16).
+        button = page.get_by_role("button", name="Rechercher", exact=True)
+        field, push = page.get_by_label(FIELD).bounding_box(), button.bounding_box()
+        assert push["height"] >= 44 and abs(field["y"] - push["y"]) < 2, (field, push)
+        button.click()
     else:
         # Pas de recherche générale sur une page qui a son bouton « ‹ » (D-143, D-365) : celle
         # de l'accueil.
         page.goto(f"{BASE_URL}/")
         page.locator(".top-search").get_by_label(FIELD).fill(token)
-    page.keyboard.press("Enter")
+        page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(rf"/recherche/\?q={token}$"))
     expect(page.get_by_role("heading", name="Recherche", exact=True)).to_be_visible()
     # La demande, son demandeur et son immeuble, chacun dans son groupe, dans l'ordre fixe.
@@ -82,9 +87,13 @@ def test_find_a_new_request_then_see_all(page: Page, screen: str):
     expect(card).to_have_attribute("href", f"/interventions/{number}/")
     expect(interventions).to_contain_text(number)
     expect(_group(page, "Immeubles")).to_contain_text(f"Rue {token} 7")
-    expect(_group(page, "Demandeurs")).to_contain_text(f"Régie Planning {token}")
+    expect(_group(page, "Clients et régies")).to_contain_text(f"Régie Planning {token}")
     titles = page.locator(".search-group-name").all_inner_texts()
-    assert titles.index("Interventions") < titles.index("Immeubles") < titles.index("Demandeurs")
+    assert (
+        titles.index("Interventions")
+        < titles.index("Immeubles")
+        < titles.index("Clients et régies")
+    )
     assert _no_horizontal_scroll(page)
     _accessible(page)
     # « Voir tout » : le suivi dans tous les états, filtré par le même texte.
@@ -113,7 +122,7 @@ def test_long_words_never_scroll_sideways(page: Page):
     number = _new_request(page, WIDE)
     page.goto(f"{BASE_URL}/recherche/?q={WIDE}")
     expect(_group(page, "Interventions")).to_contain_text(number)
-    expect(_group(page, "Demandeurs")).to_contain_text(f"Régie Planning {WIDE}")
+    expect(_group(page, "Clients et régies")).to_contain_text(f"Régie Planning {WIDE}")
     assert _no_horizontal_scroll(page)
     page.goto(f"{BASE_URL}/recherche/?q={WIDE}x")
     expect(page.get_by_role("status")).to_contain_text(f"Aucun résultat pour « {WIDE}x »")

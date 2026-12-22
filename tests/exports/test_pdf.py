@@ -51,7 +51,7 @@ BASE = pdf.Report(
     status="Terminée",
     requester="Régie Zürich & Fils",
     building="Rue de Neuchâtel 3, 1000 Genève",
-    place="Logement App. 21, étage 2e",
+    place="App. 21, étage 2",
     work_order_ref="BT-100",
     appointment="lundi 14.12.2026, le matin",
     workers=("Lou Lavabo", "Tom Terrain"),
@@ -95,7 +95,7 @@ def test_the_report_has_its_title_details_and_sections():
         "Terminée",
         "Régie Zürich & Fils",
         "Rue de Neuchâtel 3, 1000 Genève",
-        "Logement App. 21, étage 2e",
+        "App. 21, étage 2",
         "BT-100",
         "lundi 14.12.2026, le matin",
         "Lou Lavabo, Tom Terrain",
@@ -227,7 +227,7 @@ def test_empty_parts_say_so():
     empty = pdf.Report(number="2026-0007", produced_on="16.12.2026 à 10:05")
     content = text(read(pdf.render(empty)))
     for expected in (
-        "Pas encore planifiée",
+        "Pas encore fixé",
         "Aucun",
         "Aucune heure saisie.",
         "Aucun matériel.",

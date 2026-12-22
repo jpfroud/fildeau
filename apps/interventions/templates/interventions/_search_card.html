@@ -1,1 +1,1 @@
-{# Carte d'une intervention dans la recherche (R-131) : la même que dans les listes, seule. #}{% include "interventions/_card.html" with intervention=item alone=True %}
+{# Carte d'une intervention dans la recherche (R-131) : la même que dans les listes, seule, avec l'état de son urgence ouverte (N-G10). #}{% include "interventions/_card.html" with intervention=item alone=True urgent_states=item.urgent_states %}

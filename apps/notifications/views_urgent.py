@@ -27,7 +27,7 @@ office = access_policy("office")
 direction = access_policy("direction")
 
 STALE_DISPATCH = (
-    "Cette demande a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
+    "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
     "envoyée. Rechargez la page pour voir la dernière version, puis envoyez-la de nouveau."
 )
 NO_LONGER_CURRENT = "Cette urgence n'est plus en cours."

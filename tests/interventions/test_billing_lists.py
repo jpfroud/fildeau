@@ -11,6 +11,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.interventions import views_billing
 from apps.interventions.models import Status, TimeEntry
@@ -25,6 +26,10 @@ ROW_NUMBER = re.compile(
     r'<span class="row-icon [^"]+" aria-hidden="true"></span>'
     r'<span class="row-name"><a href="[^"]+">(\d{4}-\d{4,})</a>'
 )
+
+
+# Écran vide en carte, comme partout (B-F13, D-535 ; liste t1 n° 18).
+EMPTY_CARD = '<div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true">'
 
 
 @pytest.fixture
@@ -122,6 +127,9 @@ def test_to_invoice_shows_bill_to_and_hours_total(office, bureau, technicien, te
 def test_to_invoice_empty(office):
     page = office.get(reverse("billing:to_invoice")).content.decode()
     assert "Aucune intervention à facturer." in page
+    # La carte de l'écran vide, avec l'action suivante (B-F13, D-535 ; liste t1 n° 18).
+    assert EMPTY_CARD in page
+    assert f'href="{reverse("billing:tracking")}">Voir le suivi</a></div>' in page
 
 
 def test_to_invoice_has_pages(office, bureau, technicien, monkeypatch):
@@ -178,11 +186,17 @@ def test_to_reschedule_shows_reason_appointment_workers_and_action(
     assert "Lou Lavabo" in page and "Tom Terrain" in page
     assert reverse("interventions:plan", args=[urgent.number]) in page
     assert "Reprogrammer" in page
+    # Le travail à faire, au bureau aussi (liste t1 n° 8).
+    headers = re.findall(r'<th scope="col">([^<]+)</th>', page)
+    assert headers == ["Numéro", "Travail", "Lieu", "Motif", "Dernier rendez-vous"]
+    assert f'<td class="row-work"><span class="clamp-2">{escape(late.title)}</span></td>' in page
 
 
 def test_to_reschedule_empty(office):
     page = office.get(reverse("billing:to_reschedule")).content.decode()
     assert "Aucune intervention à reprogrammer." in page
+    assert EMPTY_CARD in page
+    assert f'href="{reverse("planning:month")}">Ouvrir le planning</a></div>' in page
 
 
 # Accueil et navigation ----------------------------------------------------------------------

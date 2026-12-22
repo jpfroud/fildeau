@@ -1,8 +1,0 @@
-{# Pages d'une liste du dépôt ; avec at_top, le même gabarit au-dessus de la liste, avec la règle et les classes du gabarit commun (interventions/billing/_pages.html, décision 9, D-606) : dès 1024 px, dès qu'il y a plus d'une page ; au téléphone et à la tablette, à partir de la page 2 seulement. Copie : les pages du dépôt sont celles de stock/queries.py (Page), leurs adresses viennent de stock/views.py. #}
-{% if page.pages > 1 %}
-  <nav class="pagination{% if at_top %} pagination--top{% if page.number == 1 %} pagination--first{% endif %}{% endif %}" aria-label="{% if at_top %}Pages, en haut de la liste{% else %}Pages{% endif %}">
-    {% if previous_url %}<a href="{{ previous_url }}" rel="prev">← Précédente</a>{% endif %}
-    <span>Page {{ page.number }} sur {{ page.pages }}</span>
-    {% if next_url %}<a href="{{ next_url }}" rel="next">Suivante →</a>{% endif %}
-  </nav>
-{% endif %}

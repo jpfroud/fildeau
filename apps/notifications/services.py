@@ -445,7 +445,7 @@ def link(
     if target == TO_TO_PLAN and user.allows("office"):
         if note.intervention_id in visible:
             return reverse("interventions:detail", args=[number])
-        return reverse("planning:to_plan")
+        return reverse("interventions:list")
     if target == TO_MAINTENANCE and user.allows("office"):
         return reverse("maintenance:list")
     # Heures (lot F6, FR-029) : les demandes pour la Direction, « Mes heures » pour qui

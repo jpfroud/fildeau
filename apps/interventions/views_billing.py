@@ -15,10 +15,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import back
 from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
 
-from . import billing, corrections, fieldwork, services, sites, tracking
+from . import billing, corrections, extensions, fieldwork, services, sites, tracking
 from .access import interventions_visible_to
 from .counted import billable
 from .forms_billing import (
@@ -34,8 +35,7 @@ from .forms_billing import (
 from .forms_field import UNITS
 from .models import AttachmentKind, Intervention, MaterialLine, Status, TimeEntry, duration_label
 from .services import StaleVersionError
-from .views import URGENT_FIRST, visible_intervention
-from .views_planning import with_workers
+from .views import URGENT_FIRST, visible_intervention, with_workers
 
 office = access_policy("office")
 
@@ -53,6 +53,7 @@ def _page(request, queryset, size):
 
 @office
 @require_GET
+@back.remembered("Retour à « À facturer »")
 def to_invoice(request):
     """Exactement les « Terminée » : urgentes d'abord, puis les plus anciennes (D-049) ; lignes
     partagées avec le tableau « À facturer » (lot F15, ``billing.ready_to_invoice``)."""
@@ -70,6 +71,7 @@ def to_invoice(request):
 
 @office
 @require_GET
+@back.remembered("Retour à « À reprogrammer »")
 def to_reschedule(request):
     """Exactement les « À poursuivre » : urgentes d'abord, puis les plus anciennes (D-049)."""
     interventions = with_workers(
@@ -81,18 +83,24 @@ def to_reschedule(request):
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
-    context = {"page": page, **tracking.search_context(text)}
+    context = {
+        "page": page,
+        "urgent_states": extensions.urgent_states(page.object_list),
+        **tracking.search_context(text),
+    }
     return render(request, "interventions/billing/to_reschedule.html", context)
 
 
 @office
 @require_GET
+@back.remembered("Retour au suivi")
 def tracking_page(request):
     """Vue de suivi filtrable (US5-7, D-050) ; aucune liste si un filtre est invalide."""
     result = tracking.tracked(request.GET, queryset=interventions_visible_to(request.user))
     page = rows = None
     if result.interventions is not None:
-        page = _page(request, result.interventions, PAGE_SIZE)
+        # Les intervenants de chaque ligne (colonne « Intervenant », N-G11), lus avec la page.
+        page = _page(request, with_workers(result.interventions), PAGE_SIZE)
         rows = [(intervention, tracking.row(intervention)) for intervention in page.object_list]
     params = request.GET.copy()
     params.pop("page", None)
@@ -101,8 +109,10 @@ def tracking_page(request):
         "listed": page is not None,
         "page": page,
         "rows": rows,
-        "columns": tracking.COLUMNS,
+        "columns": tracking.PAGE_COLUMNS,
         "query": params.urlencode(),
+        # Urgence ouverte à côté de l'état (N-G10) : lue une fois pour la page.
+        "urgent_states": extensions.urgent_states(page.object_list if page else []),
     }
     return render(request, "interventions/billing/tracking.html", context)
 
@@ -131,6 +141,9 @@ def _status_page(request, intervention, posted=None, lost=None):
         "forms": forms,
         "lost": lost,
         "reschedule": intervention.status == Status.A_POURSUIVRE,
+        # Pourquoi « Facturée » n'est pas encore là (N-G15, D-596).
+        "billing_later": intervention.status
+        in {Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE},
     }
     return render(request, "interventions/billing/status.html", context)
 
@@ -544,7 +557,7 @@ ACTIONS = {
     "intervention.create": "Demande créée",
     "intervention.import": "Importée",  # lot L7 (D-476) : intervention sans bon importée
     "intervention.update": "Modification",
-    "intervention.status": "Changement de statut",
+    "intervention.status": "Changement d'état",  # « État », jamais « Statut »
     "intervention.appointment": "Rendez-vous",
     "assignment.add": "Intervenant ajouté",
     "assignment.remove": "Intervenant retiré",
@@ -622,12 +635,18 @@ class JournalRow:
     new: str
 
 
+# Une action qui nomme déjà son champ ne le redit pas (relecture de l'iPhone : « Rendez-vous ·
+# Rendez-vous », « Changement d'état · État ») : la cellule reste vide, et son « · » avec elle.
+SAYS_ITS_FIELD = {("intervention.status", "status"), ("intervention.appointment", "appointment")}
+
+
 def journal_row(entry) -> JournalRow:
+    said = (entry.action, entry.field) in SAYS_ITS_FIELD
     return JournalRow(
         at=timezone.localtime(entry.at),
         who=entry.actor.display_name if entry.actor else "Système",
         action=ACTIONS.get(entry.action, entry.action),
-        field=FIELDS.get(entry.field, entry.field),
+        field="" if said else FIELDS.get(entry.field, entry.field),
         old=entry.old_value,
         new=entry.new_value,
     )

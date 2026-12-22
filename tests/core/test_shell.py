@@ -204,7 +204,6 @@ def test_current_section_is_marked(login_client, bureau):
             (
                 "intake:inbox",
                 "interventions:list",
-                "planning:to_plan",
                 "maintenance:list",
                 "directory:index",
             ),
@@ -218,7 +217,7 @@ def test_current_section_is_marked(login_client, bureau):
     ],
 )
 def test_the_bottom_tab_of_the_office_follows_its_section(login_client, bureau, names, tab):
-    """R-129 : « Demandes » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
+    """R-129 : « À planifier » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
     sans onglet n'en allume aucun."""
     client = login_client(bureau)
     for name in names:

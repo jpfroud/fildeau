@@ -32,9 +32,9 @@
   <section class="stock-moves" aria-labelledby="stock-moves-title">
     <h2 id="stock-moves-title">Mouvements ({{ page.total }})</h2>
     {% if page.rows %}
-      {% if everything %}{% include "stock/_pages.html" with at_top=True %}{% endif %}
+      {% if everything %}{% include "interventions/billing/_pages.html" with at_top=True %}{% endif %}
       {% include "stock/_movement_table.html" with show_target=True labelled_by="stock-moves-title" %}
-      {% if everything %}{% include "stock/_pages.html" %}{% elif page.total > page.rows|length %}<p class="stock-moves-more"><a class="see-all" href="{{ all_url }}">Voir tout<span class="visually-hidden"> : les {{ page.total }} mouvements de l'article</span></a></p>{% endif %}
+      {% if everything %}{% include "interventions/billing/_pages.html" %}{% elif page.total > page.rows|length %}<p class="stock-moves-more"><a class="see-all" href="{{ all_url }}">Voir tout<span class="visually-hidden"> : les {{ page.total }} mouvements de l'article</span></a></p>{% endif %}
     {% else %}
       <p class="hint">Aucun mouvement.</p>
     {% endif %}

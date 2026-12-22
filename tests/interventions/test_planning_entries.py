@@ -34,7 +34,9 @@ def test_each_view_offers_a_new_intervention_and_the_requests_to_plan(login_clie
         '<span class="add-short" aria-hidden="true">Intervention</span></a>'
     )
     assert page.count(named) == 2
-    to_plan = reverse("planning:to_plan")
+    # L'onglet unique « À planifier » (décision 27) : /a-planifier/ n'y renvoie que pour les
+    # liens gardés.
+    to_plan = reverse("interventions:list")
     assert f'<a class="button secondary to-plan" href="{to_plan}">À planifier' in page
     # Aucun commentaire de gabarit écrit dans la page.
     assert "{#" not in page and "comment %}" not in page

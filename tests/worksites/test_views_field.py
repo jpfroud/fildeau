@@ -547,7 +547,9 @@ def test_with_a_mouse_neither_camera_nor_keyboard_microphone(field, site, step, 
     if dictated:
         assert re.search(r'<div class="field dictate[^"]*">.*?Le micro du clavier', page, re.S)
     css = SITE_CSS.read_text(encoding="utf-8")
-    rule = css.split("@media (hover: hover) and (pointer: fine) {", 1)[1].split("}", 1)[0]
+    # La règle de leur bloc « pointeur fin » (la feuille en a plusieurs, D-595).
+    blocks = css.split("@media (hover: hover) and (pointer: fine) {")[1:]
+    rule = next((b.split("}", 1)[0] for b in blocks if ".file-pair > .touch-only" in b), "")
     assert ".file-pair > .touch-only" in rule and ".dictate > .helptext" in rule
     assert "display: none" in rule
 

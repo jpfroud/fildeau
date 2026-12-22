@@ -6,7 +6,9 @@
     <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
     <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
   </div>
-  <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
+    {# Le bon à droite de sa fiche dès 1280 px (N-G13 ; liste t1 n° 13, D-595). #}
+    {% if order.has_file %}<div class="with-document"><div class="document-main">{% endif %}
+    <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
   {# Une ligne « aucune pièce jointe » devient une intervention ; sans fichier, rien à rattacher (spéc. 026, D-449). #}
@@ -44,7 +46,7 @@
   {% if order.problem %}
     <div class="notice" role="note">
       <p><strong>{{ order.get_problem_display }}.</strong>
-        {% if order.problem == "heic" %}Demandez à l'expéditeur de l'envoyer en JPEG ou en PDF, ou déposez une capture de la photo.
+        {% if order.problem == "heic" %}Vous pouvez aussi déposer une capture de la photo.
         {% elif order.problem == "too_large" or order.problem == "message_too_large" %}Demandez à l'expéditeur un fichier plus léger, ou déposez le bon à la main.
         {% elif order.problem == "too_many" %}Les 10 premières sont des bons à traiter ; déposez les suivantes à la main.
         {% elif order.problem == "unreadable_message" %}Lisez cet e-mail dans la boîte des bons et déposez son bon à la main.
@@ -60,7 +62,7 @@
       {% if order.is_photo %}
         <img class="intake-photo" src="{% url 'intake:file' order.pk %}" alt="Photo du bon {{ order.title }}">
       {% endif %}
-      <p><a class="button secondary" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">{% if order.is_pdf %}Ouvrir le PDF{% else %}Ouvrir la photo{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></a> <span class="hint">{{ order.original_name }}{% dot %}{{ order.size|filesizeformat }}</span></p>
+      <p><a class="button secondary" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">{% if order.is_pdf %}Ouvrir le PDF{% else %}Ouvrir la photo{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></a> <span class="hint">{{ order.original_name }}</span></p>
     </div>
   {% elif order.attachment %}
     <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de l'intervention {{ order.intervention.number }}.</p>
@@ -81,7 +83,7 @@
       <p class="hint">Même immeuble ou même régie : si ce message concerne l'une d'elles, classez-le sans suite.</p>
       <ul class="plain-list">
         {% for intervention in nearby %}
-          <li><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% dot %}{{ intervention.location.building.street_line }}{% dot %}{{ intervention.get_status_display|lower }}</span></li>
+            <li><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a> {{ intervention.title }}<span class="hint">{% dot %}{{ intervention.location.building.street_line }}{% dot %}{{ intervention.get_status_display|lower }}</span></li>
         {% endfor %}
       </ul>
     </section>
@@ -96,7 +98,8 @@
       <dt>Envoyé le</dt>
       <dd>{{ order.sent_at|date:"d.m.Y à H:i"|default:"Date inconnue" }}</dd>
     {% endif %}
-    {% if order.is_pdf %}
+    {# Rien quand la lecture a réussi (liste t1 n° 13) : seulement ce qui empêche de proposer. #}
+    {% if order.is_pdf and order.reading != "found" %}
       <dt>Lecture du PDF</dt>
       <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %}<span class="hint">{% dot %}rien n'est proposé : lisez le bon</span>{% endif %}</dd>
     {% endif %}
@@ -122,4 +125,5 @@
       <dd>{{ order.dismiss_reason }}</dd>
     {% endif %}
   </dl>
+  {% if order.has_file %}</div>{% include "intake/_document_pane.html" %}</div>{% endif %}
 {% endblock %}

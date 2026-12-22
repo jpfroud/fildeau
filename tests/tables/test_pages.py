@@ -71,8 +71,11 @@ def test_pages_hold_fifty_rows_and_keep_the_query(office, trial):
     assert 'href="?etat=&amp;page=3"' in page
     assert "Le fichier contient toute la liste filtrée (120 lignes)" in page
     # Décision 9 : le même changement de page aussi au-dessus de la liste.
-    assert page.count('<nav class="pagination"') == 2
-    top = page.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    assert page.count('<nav class="pagination') == 2
+    # En page 2, les pages du haut se montrent à toutes les largeurs (D-606).
+    top = page.index(
+        '<nav class="pagination pagination--top" aria-label="Pages, en haut de la liste">'
+    )
     assert top < page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
 
 

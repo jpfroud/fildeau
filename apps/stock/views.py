@@ -41,12 +41,11 @@ def _url(name: str, **params) -> str:
     return reverse(name) + (f"?{urlencode(kept)}" if kept else "")
 
 
-def _page_urls(name: str, page, **params) -> dict:
-    """Adresses des pages voisines, les autres paramètres gardés."""
-    return {
-        "previous_url": _url(name, **params, page=page.number - 1) if page.has_previous else "",
-        "next_url": _url(name, **params, page=page.number + 1) if page.has_next else "",
-    }
+def _page_query(**params) -> dict:
+    """Les autres paramètres de la liste, que gardent les liens du gabarit commun des pages
+    (« ?<query>&page=N »)."""
+    kept = {key: value for key, value in params.items() if value not in (None, "")}
+    return {"query": urlencode(kept)}
 
 
 def _form(
@@ -122,7 +121,7 @@ def index(request):
         "clear_search_url": _url("stock:index", famille=kept, filtre=chosen),
         "all_filters_url": _url("stock:index", q=search, famille=kept),
         "field": request.user.allows("field"),
-        **_page_urls("stock:index", page, q=search, famille=kept, filtre=chosen),
+        **_page_query(q=search, famille=kept, filtre=chosen),
     }
     return render(request, "stock/index.html", context)
 
@@ -194,8 +193,7 @@ def article(request, pk):
         "page": page,
         "everything": everything,
         "all_url": base + "#stock-moves-title",
-        "previous_url": f"{base}&page={page.number - 1}" if page.has_previous else "",
-        "next_url": f"{base}&page={page.number + 1}" if page.has_next else "",
+        "query": "mouvements=tout",
     }
     return render(request, "stock/article.html", context)
 
@@ -461,7 +459,7 @@ def movements(request):
         "clear_url": _url("stock:movements", type=key or None, chantier=chosen),
         "all_types_url": filters[0][3],  # liste vide d'un type : tous les mouvements (B-F13)
         "all_url": _url("stock:movements", type=key or None, q=searched),
-        **_page_urls("stock:movements", page, type=key or None, chantier=chosen, q=searched),
+        **_page_query(type=key or None, chantier=chosen, q=searched),
     }
     return render(request, "stock/movements.html", context)
 

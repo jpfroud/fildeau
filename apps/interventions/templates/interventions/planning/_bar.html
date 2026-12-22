@@ -6,6 +6,6 @@ Barre des vues du planning, sur la semaine, le mois et le jour (rang 3 du plan d
 {% endcomment %}
 <div class="planning-bar">
   {% include "interventions/planning/_tabs.html" %}
-  <a class="button secondary to-plan" href="{% url 'planning:to_plan' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
+  <a class="button secondary to-plan" href="{% url 'interventions:list' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
   {% include "interventions/planning/_new_intervention.html" with place="bar" %}
 </div>

@@ -48,12 +48,14 @@ COLUMNS = [
     "Référence de facture",
 ]
 COUNT = re.compile(r"(\d+) intervention")
-# Cellules telles qu'affichées : sans le badge « Urgent », un saut de ligne pour chaque <br>.
-# La carte d'une rangée (téléphone et tablette, R-131) redit les colonnes : elle n'en est pas une.
+# Cellules telles qu'affichées : sans le badge « Urgent », ni l'état d'une urgence ouverte, ni
+# les mentions grises (« Rendez-vous » ou « Réception » sous la date, N-G11), un saut de ligne
+# pour chaque <br>. La carte d'une rangée (téléphone et tablette, R-131) redit les colonnes :
+# elle n'en est pas une.
 ROWS_SCRIPT = """() => [...document.querySelectorAll("tbody tr")].map((row) =>
   [...row.querySelectorAll("td:not(.iv-cell)")].map((cell) => {
     const copy = cell.cloneNode(true);
-    copy.querySelectorAll(".badge").forEach((badge) => badge.remove());
+    copy.querySelectorAll(".badge, .urg-state, .hint").forEach((extra) => extra.remove());
     copy.querySelectorAll("br").forEach((br) => br.replaceWith("\\n"));
     return copy.textContent.trim();
   }))"""
@@ -80,7 +82,15 @@ def _screen(page: Page) -> list[list[str]]:
     return rows
 
 
+def _exports(page: Page) -> None:
+    """Ouvre « Exporter », replié sous la liste du Suivi (N-G11, décision 23)."""
+    exports = page.locator("details.list-exports")
+    if exports.count() and exports.get_attribute("open") is None:
+        exports.locator("summary").click()
+
+
 def _download(page: Page, name: str, folder) -> tuple[str, bytes]:
+    _exports(page)
     with page.expect_download() as started:
         page.get_by_role("link", name=name, exact=True).click()
     download = started.value
@@ -153,17 +163,22 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     expect(office.locator("tbody")).to_contain_text(number)
     _accessible(office)
     screen = _screen(office)
-    expected = [COLUMNS] + [[neutralize(value) for value in row] for row in screen]
-    assert number in [row[0] for row in screen]
+    assert [row[-1] for row in screen if row[0] == number] == [TECHNICIAN]
 
-    # Le tableur et le CSV contiennent exactement la liste affichée (CA-8).
+    # Le tableur et le CSV contiennent exactement la liste affichée (CA-8) : mêmes lignes, même
+    # ordre, mêmes valeurs. La dernière colonne de l'écran dit l'intervenant ; celle des fichiers
+    # garde la référence de facture (N-G11, D-053), vide pour celle-ci, qui n'est pas facturée.
+    shown = [[neutralize(value) for value in row[:-1]] for row in screen]
     day = datetime.now(ZoneInfo("Europe/Zurich")).date().isoformat()
-    name, content = _download(office, "Exporter en tableur (.xlsx)", tmp_path)
+    name, content = _download(office, "Exporter vers Excel", tmp_path)
     assert name == f"suivi-{day}.xlsx"
-    assert _xlsx(content) == expected
+    xlsx = _xlsx(content)
     name, content = _download(office, "Exporter en CSV", tmp_path)
     assert name == f"suivi-{day}.csv"
-    assert _csv(content) == expected
+    for rows in (xlsx, _csv(content)):
+        assert rows[0] == COLUMNS
+        assert [row[:-1] for row in rows[1:]] == shown
+        assert [row[-1] for row in rows[1:] if row[0] == number] == [""]
 
     # Le rapport PDF de l'intervention, avec sa photo, est produit puis lu.
     _detail(office, number)
@@ -205,7 +220,10 @@ def test_the_export_buttons_at_both_sizes(page: Page, screen: str, tmp_path):
 
     page.goto(f"{BASE_URL}/suivi/?q={number}")
     _checked(page, "Suivi")
-    for name in ("Exporter en tableur (.xlsx)", "Exporter en CSV"):
+    # Un seul « Exporter », replié sous la liste (N-G11) ; ses deux choix s'ouvrent dessous.
+    expect(page.get_by_role("link", name="Exporter vers Excel", exact=True)).to_be_hidden()
+    _exports(page)
+    for name in ("Exporter vers Excel", "Exporter en CSV"):
         expect(page.get_by_role("link", name=name, exact=True)).to_be_visible()
     _, content = _download(page, "Exporter en CSV", tmp_path)
     assert [row[0] for row in _csv(content)] == ["Numéro", number]
@@ -220,6 +238,7 @@ def test_the_export_buttons_at_both_sizes(page: Page, screen: str, tmp_path):
     # Session terminée entre-temps : le bouton mène à la connexion, jamais à un fichier HTML.
     page.goto(f"{BASE_URL}/suivi/?q={number}")
     page.context.clear_cookies()
+    _exports(page)
     page.get_by_role("link", name="Exporter en CSV", exact=True).click()
     expect(page).to_have_url(re.compile(r"/connexion/\?next=/exports/liste\.csv"))
     expect(page.get_by_role("button", name="Se connecter")).to_be_visible()

@@ -30,7 +30,7 @@ from .models import (
 from .text import clean_reference, squeeze
 
 STALE = (
-    "Cette demande a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
+    "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
     "Rechargez la page pour voir la dernière version, puis refaites votre correction."
 )
 
@@ -49,7 +49,7 @@ EDITABLE = (
 
 
 STALE_PLANNING = (
-    "Cette demande a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
+    "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
     "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
 )
 # Rendez-vous modifiable : à planifier, planifiée, en cours (D-032, D-043), ou à poursuivre,
@@ -75,7 +75,7 @@ class NotPlannableError(ValidationError):
 
 def not_plannable_message(intervention) -> str:
     return (
-        f"La demande {intervention.number} ne se planifie plus : "
+        f"L'intervention {intervention.number} ne se planifie plus : "
         f"elle est « {intervention.get_status_display()} »."
     )
 
@@ -378,7 +378,7 @@ def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:
     )
 
 
-URGENT_STATUS = "La demande {number} ne s'envoie plus en urgence : elle est « {status} »."
+URGENT_STATUS = "L'intervention {number} ne s'envoie plus en urgence : elle est « {status} »."
 
 
 @transaction.atomic

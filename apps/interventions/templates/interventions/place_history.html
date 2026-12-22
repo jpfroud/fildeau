@@ -10,7 +10,7 @@
           <tr>
             <th scope="col">Numéro</th>
             {% if show_place %}<th scope="col">Lieu</th>{% endif %}
-            <th scope="col">Demande</th>
+            <th scope="col">Objet</th>
             <th scope="col">État</th>
           </tr>
         </thead>
@@ -27,8 +27,8 @@
         </tbody>
       </table>
     </div>
-    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} demandes {{ of_place }}</span></a>{% endif %}
+    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} interventions {{ of_place }}</span></a>{% endif %}
   {% else %}
-    <p class="hint">Aucune demande pour ce lieu.</p>
+    <p class="hint">Aucune intervention pour ce lieu.</p>
   {% endif %}
 </section>

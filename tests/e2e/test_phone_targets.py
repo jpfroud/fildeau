@@ -68,9 +68,8 @@ PAGES = {
         "/heures/",
         "/heures/demandes/",
         ("/heures/", (r"/heures/\d+/",), ""),
-        # « Demandes » ne montre que ce qui n'est pas encore planifié (décision 27), parfois rien
-        # dans les données fictives : la fiche, son demandeur, l'immeuble et le lieu s'ouvrent
-        # depuis le « Suivi ».
+        # « À planifier » ne montre que ce qui n'est pas encore planifié (décision 27), parfois rien
+        # dans les données fictives : la fiche et ses liens s'ouvrent depuis le « Suivi ».
         "/interventions/",
         ("/suivi/", (REQUEST,), ""),
         ("/suivi/", (REQUEST, r"/repertoire/demandeurs/\d+/"), ""),

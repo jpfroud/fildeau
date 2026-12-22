@@ -169,7 +169,8 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
     expect(office.locator("tbody tr")).to_have_count(1)
     expect(_row(office, first)).to_contain_text("Facturée")
-    expect(_row(office, first)).to_contain_text(reference)
+    # La ligne dit l'intervenant ; la référence reste sur la fiche et dans les exports (D-593).
+    expect(_row(office, first)).to_contain_text(TECHNICIAN)
     _accessible(office)
 
     # Le journal garde qui, quand, l'élément, l'avant et l'après (CA-6).
@@ -179,6 +180,13 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     journal = office.locator("table.journal")
     for text in ("Heures corrigées", "Référence de facture", reference, "Facturée", "Démo Bureau"):
         expect(journal).to_contain_text(text)
+    # Au bureau, un changement par ligne, « avant → après » (N-F8, liste t1 n° 20).
+    if office.viewport_size["width"] >= 1024:
+        row = journal.locator("tbody tr", has_text="Référence de facture").first
+        cells = row.locator("td")
+        when, after = cells.nth(0).bounding_box(), cells.nth(5).bounding_box()
+        assert abs(when["y"] - after["y"]) < 4, (when, after)
+        assert office.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     # Le technicien la voit seulement « Terminée » ; aucun écran de facturation (FR-005).
     phone.goto(_field_url(first))
@@ -202,7 +210,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(office.get_by_label(_label("Dernier jour"))).to_have_value("")
     office.get_by_label(_label("Premier jour")).fill(_tomorrow())
     office.get_by_label("Matin", exact=True).check()
-    office.get_by_role("button", name="Enregistrer le planning").click()
+    office.get_by_role("button", name="Enregistrer le rendez-vous").click()
     _message(office, f"Intervention {second} planifiée.")
     expect(office.locator("main")).to_contain_text("Planifiée")
     tomorrow = date.fromisoformat(_tomorrow())

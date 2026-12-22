@@ -249,7 +249,7 @@ def test_see_all_pages_by_fifty_with_page_links_above_and_below(office, bureau, 
         'aria-label="Pages, en haut de la liste">'
     )
     assert top < first.index('class="stock-move-table"') < first.index('aria-label="Pages">')
-    assert f'href="{url}?mouvements=tout&amp;page=2"' in first
+    assert 'href="?mouvements=tout&amp;page=2"' in first
     second = office.get(url, {"mouvements": "tout", "page": "2"}).content.decode()
     assert second.count('<tr class="stock-move">') == 1 and "Page 2 sur 2" in second
     assert '<nav class="pagination pagination--top" aria-label="Pages, en haut' in second

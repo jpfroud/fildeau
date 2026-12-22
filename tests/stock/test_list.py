@@ -110,7 +110,7 @@ def test_fifty_rows_a_page_with_neighbours(office, bureau):
         factories.article(bureau, family, name=f"Pièce d'essai {number:03d}")
     first = page(office, q="piece")
     assert first.count('class="person stock-row') == queries.LIST_SIZE
-    assert "Page 1 sur 2" in first and 'href="/depot/?q=piece&amp;page=2"' in first
+    assert "Page 1 sur 2" in first and 'href="?q=piece&amp;page=2"' in first
     # Décision 9 : le même changement de page aussi au-dessus de la liste ; en page 1, caché au
     # téléphone et à la tablette (classes du gabarit commun, D-606).
     top = first.index(

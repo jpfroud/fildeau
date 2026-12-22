@@ -38,7 +38,7 @@ from .forms_field import (
     VisitForm,
 )
 from .models import MAX_DAY_MINUTES, AttachmentKind, duration_label
-from .views_planning import with_workers
+from .views import with_workers
 
 field = access_policy("field")
 

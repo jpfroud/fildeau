@@ -24,12 +24,13 @@ from .models import Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
-# « À traiter » : tout sauf ce qui est clos (D-050) ; la page le signale.
+# « En cours et à venir » (N-G11, ancien « À traiter ») : tout sauf ce qui est clos (D-050) ;
+# la page le signale. La valeur de l'adresse reste « a_traiter » (liens et favoris gardés).
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
 # « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
 _SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
 STATES = [
-    (TO_PROCESS, "À traiter"),
+    (TO_PROCESS, "En cours et à venir"),
     (ALL, "Toutes"),
     *Status.choices[:_SPLIT],
     (overdue.STATE, overdue.LABEL),
@@ -39,6 +40,10 @@ UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 PLACE_GONE = "Cet immeuble ou ce lieu n'existe plus : effacez les filtres."
+
+# Filtres repliés sous « Plus de filtres » au bureau (N-G11) : ouverts dès que l'un a une valeur
+# ou une erreur.
+MORE_FIELDS = ("demandeur", "priorite", "adresse")
 
 # « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
 COLUMNS = (
@@ -50,6 +55,10 @@ COLUMNS = (
     "État",
     "Référence de facture",
 )
+# Colonnes de la page (N-G11) : « Intervenant » à la place de « Référence de facture », qui
+# restait vide tant que les facturées sont masquées. Les exports gardent ``COLUMNS`` et la
+# référence (rapprochement mensuel avec bexio, SC-011, D-053) ; la fiche la montre aussi.
+PAGE_COLUMNS = (*COLUMNS[:-1], "Intervenant")
 
 # Date de l'intervention : premier jour du rendez-vous, sinon jour de réception à Zurich.
 INTERVENTION_DATE = Coalesce("appointment_start_date", TruncDate("created_at"))
@@ -255,10 +264,14 @@ class Tracking:
     # Chaque filtre choisi, sur sa ligne (R-20) ; l'immeuble ou le lieu de « Voir toutes » d'une
     # fiche (I-4) en est un.
     shown: tuple = ()
+    # « Plus de filtres » (N-G11) : nombre de ses filtres choisis, et s'il s'ouvre à l'affichage.
+    more: int = 0
+    more_open: bool = False
 
 
 def active_filters(params) -> int:
-    """Filtres remplis dans l'adresse ; l'état par défaut (« À traiter ») ne compte pas."""
+    """Filtres remplis dans l'adresse ; l'état par défaut (« En cours et à venir ») ne compte
+    pas."""
     count = 0
     for name in TrackingForm.base_fields:
         value = (params.get(name) or "").strip()
@@ -271,7 +284,7 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
     """Chaque filtre choisi d'un formulaire valide, dans son ordre, avec sa valeur en clair
     (relecture du Safari d'iPhone, R-20) : « Filtrer (2) » ne disait pas lesquels, et le nom
     d'une régie venue par « Voir toutes » n'était écrit nulle part. L'état par défaut
-    (« À traiter ») n'en est pas un, comme pour ``active_filters``."""
+    (« En cours et à venir ») n'en est pas un, comme pour ``active_filters``."""
     shown = []
     for name, field in form.fields.items():
         raw = (params.get(name) or "").strip()
@@ -296,8 +309,10 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
 def tracked(params, *, queryset) -> Tracking:
     form = TrackingForm(params)
     active = active_filters(params)
+    more = sum(1 for name in MORE_FIELDS if (params.get(name) or "").strip())
     if not form.is_valid():
-        return Tracking(form, active=active)
+        more_open = bool(more) or any(name in form.errors for name in MORE_FIELDS)
+        return Tracking(form, active=active, more=more, more_open=more_open)
     state = form.cleaned_data.get("etat") or TO_PROCESS
     return Tracking(
         form,
@@ -305,4 +320,6 @@ def tracked(params, *, queryset) -> Tracking:
         hides_closed=state == TO_PROCESS,
         active=active,
         shown=tuple(shown_filters(form, params)),
+        more=more,
+        more_open=bool(more),
     )

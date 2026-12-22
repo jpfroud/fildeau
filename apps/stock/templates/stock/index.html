@@ -18,7 +18,7 @@
   {# « À racheter » est la liste des achats : elle s'imprime telle quelle (G3). #}
   {% if filter == "a-racheter" and groups %}<p class="stock-print"><button type="button" class="secondary" data-print>Imprimer la liste</button></p>{% endif %}
   {% if groups %}
-    {% include "stock/_pages.html" with at_top=True %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     {% for family, items in groups %}
       <section class="stock-family" aria-labelledby="stock-family-{{ family.pk }}">
         <h2 id="stock-family-{{ family.pk }}" class="stock-family-title">{{ family.name }}</h2>
@@ -27,7 +27,7 @@
         </ul>
       </section>
     {% endfor %}
-    {% include "stock/_pages.html" %}
+    {% include "interventions/billing/_pages.html" %}
   {# Liste vide (B-F13) : une carte, l'icône du dépôt, une phrase, puis l'action suivante. #}
   {% elif search %}
     <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article ne correspond à « {{ search }} ».</p><a class="button secondary" href="{{ clear_search_url }}">Effacer la recherche</a></div>

@@ -1,38 +1,38 @@
 {% extends "base.html" %}
 {% load intervention_ui shell texts %}
-{% block title %}Demandes{% endblock %}
+{% block title %}À planifier{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-clipboard">Bons régie / Demandes</h1>
-  {# Rubrique « Bons régie / Demandes » : onglets, recherche et « Nouvelle intervention » en tête de #}
-  {# la liste, comme « Ajouter un employé » sur la maquette « Employés » (M5, D-144, D-140). #}
+  {# Onglet « À planifier » de la rubrique (D-144, décision 27) : il remplace « Demandes » et l'ancienne page « À planifier », qui montraient les mêmes interventions ; l'ancienne adresse y renvoie. « Nouvelle intervention » et la recherche en tête (M5, D-140), « Planifier » sur chaque ligne, le demandeur et le téléphone du contact pour fixer la date sans ouvrir la fiche (N-G14) ; sous le numéro, ce qui est déjà prévu, seulement s'il y a quelque chose. #}
   <div class="list-bar">
     {% section_tabs %}
-    {% include "core/_list_search.html" with label="Rechercher une intervention" placeholder="Rechercher une intervention…" %}
+    {% include "core/_list_search.html" with label="Rechercher une intervention à planifier" placeholder="Rechercher une intervention…" %}
     <a class="button i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
   </div>
   {% if page.object_list %}
-    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} demandes pas encore planifiées, urgentes d'abord, puis les plus anciennes ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
       <table class="row-table">
         <thead>
           <tr>
             <th scope="col">Numéro</th>
             <th scope="col">Lieu</th>
-            <th scope="col" class="col-opt">Demandeur</th>
-            <th scope="col">Demande</th>
-            <th scope="col">État</th>
+            <th scope="col">Demandeur et contact</th>
+            <th scope="col">Objet</th>
+            <th scope="col"><span class="visually-hidden">Action</span></th>
           </tr>
         </thead>
         <tbody>
           {% for intervention in page.object_list %}
             <tr>
-              <td class="iv-cell">{% include "interventions/_card.html" %}</td>
-              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} {% endif %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}</span></span></div></td>
+              <td class="iv-cell">{% include "interventions/_card.html" with extra="interventions/planning/_card_to_plan.html" %}</td>
+              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint{% if intervention.is_maintenance %} due-hint{% endif %}">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% include "interventions/_urgent_state.html" %} {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} <span class="due-date">Échéance le {{ intervention.due_date|date:"d.m.Y" }}</span>{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span>{% with workers=intervention.assignments.all %}{% if intervention.appointment and not workers %}<span class="hint">Date fixée, sans intervenant</span>{% elif workers and not intervention.appointment %}<span class="hint">Intervenant choisi, sans date</span>{% endif %}{% endwith %}</span></div></td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
-              <td class="row-who col-opt"><span class="clamp-2">{{ intervention.requester.name }}</span></td>
+              <td class="row-who"><span class="clamp-2">{{ intervention.requester.name }}</span>{% with contact=intervention.onsite_contact %}{% if contact %}<span class="hint">{{ contact.name }}{% if contact.phone %}{% dot %}{{ contact.phone|phone_link }}{% endif %}</span>{% endif %}{% endwith %}</td>
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
-              <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% with appointment=intervention.appointment %}{% if appointment %}<span class="hint">{{ appointment.start_date|date:"d.m.Y" }}{% if appointment.end_date != appointment.start_date %} au {{ appointment.end_date|date:"d.m.Y" }}{% endif %}{% dot %}{{ appointment.when }}</span>{% endif %}{% endwith %}{% include "interventions/_row_go.html" %}</td>
+              <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Planifier<span class="visually-hidden"> l'intervention {{ intervention.number }}</span></a></td>
             </tr>
           {% endfor %}
         </tbody>
@@ -40,9 +40,9 @@
     </div>
     {% include "interventions/billing/_pages.html" %}
   {% elif search %}
-    <p>Aucune demande à planifier ne correspond à « {{ search }} » ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
+    <p>Aucune intervention à planifier ne correspond à « {{ search }} » ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
   {% else %}
-    {# Écran vide (partie 5.3, D-535) en carte, le bouton dedans : « Nouvelle intervention » est déjà dans la barre, la carte mène à l'autre source, les bons reçus. #}
-    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucune demande à planifier pour le moment ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p><a class="button secondary" href="{% url 'intake:inbox' %}">Voir les bons reçus</a></div>
+    {# Écran vide qui dit d'où viendront les lignes et l'action suivante (D-535, B-F13) : « Nouvelle intervention » est déjà dans la barre, la carte mène à l'autre source, les bons reçus. #}
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucune intervention à planifier. Chaque nouvelle intervention arrive ici, saisie au bureau ou créée depuis un bon reçu, tant qu'il lui manque la date ou un intervenant.</p><a class="button secondary" href="{% url 'intake:inbox' %}">Voir les bons reçus</a></div>
   {% endif %}
 {% endblock %}

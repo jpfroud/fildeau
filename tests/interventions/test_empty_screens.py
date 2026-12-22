@@ -24,7 +24,8 @@ def test_the_office_lists_say_where_their_lines_come_from(login_client, bureau):
     expected = {
         "billing:to_invoice": "Une intervention arrive ici quand le technicien la termine",
         "billing:to_reschedule": "quand le technicien la laisse «&nbsp;À poursuivre&nbsp;»",
-        "planning:to_plan": "Chaque nouvelle demande arrive ici",
+        # L'onglet unique « À planifier » (décision 27) ; /a-planifier/ y renvoie.
+        "interventions:list": "Chaque nouvelle intervention arrive ici",
     }
     for name, text in expected.items():
         assert text in _page(office, name), name
@@ -34,10 +35,12 @@ def test_the_office_lists_say_where_their_lines_come_from(login_client, bureau):
 # phrase de D-535 raccourcie, bouton dans la carte) ; le style est celui de la branche du look.
 # « Nouvelle intervention », jamais « Nouvelle demande ».
 EMPTY_LISTS = [
+    # « À planifier » : « Nouvelle intervention » est déjà dans sa barre ; la carte mène à
+    # l'autre source, les bons reçus (liste t1 n° 18).
     (
         "interventions:list",
         "i-clipboard",
-        "Aucune demande à planifier pour le moment",
+        "Aucune intervention à planifier",
         "intake:inbox",
         "Voir les bons reçus",
     ),

@@ -27,9 +27,9 @@
   </form>
   {% if page.rows %}
     <h2 id="stock-moves-title" class="visually-hidden">Mouvements</h2>
-    {% include "stock/_pages.html" with at_top=True %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     {% if worksite %}{% include "stock/_movement_table.html" with show_article=True labelled_by="stock-moves-title" %}{% else %}{% include "stock/_movement_table.html" with show_article=True show_target=True labelled_by="stock-moves-title" %}{% endif %}
-    {% include "stock/_pages.html" %}
+    {% include "interventions/billing/_pages.html" %}
   {# Liste vide (B-F13) : une carte, l'icône du dépôt, une phrase, puis l'action suivante. #}
   {% elif search %}
     <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun mouvement pour « {{ search }} »{% if worksite %} sur ce chantier{% endif %}.</p><a class="button secondary" href="{{ clear_url }}">Effacer la recherche</a></div>

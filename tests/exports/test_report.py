@@ -215,7 +215,7 @@ def test_the_report_holds_what_the_field_sees(done, company):
     assert (data.company, data.status) == ("Sanitaires Fictifs Sàrl", "Terminée")
     assert data.requester == "Régie Zürich & Fils"
     assert data.building == "Rue de Neuchâtel 3, 1000 Exempleville"
-    assert data.place == "Logement App. 21, étage 2e"
+    assert data.place == "App. 21, étage 2"
     assert data.work_order_ref == "BT-100"
     assert data.appointment == ("du lundi 14.12.2026 au mardi 15.12.2026, le matin chaque jour")
     assert data.workers == ("Lou Lavabo", "Tom Terrain")

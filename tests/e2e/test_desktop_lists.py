@@ -4,12 +4,12 @@ Une rue très longue ne cache plus la fin des listes (D-361).
 
 Pire cas fixe saisi par l'interface : une demande sur une rue de plus de soixante lettres, et un
 bon reçu (photo) à rattacher. De la tablette en portrait (820 × 1180) au portable courant
-(1366 × 768) : dans « À planifier », « Demandes » et « Rattacher à une intervention », la page ne
+(1366 × 768) : dans « À planifier » et « Rattacher à une intervention », la page ne
 défile pas de côté et la dernière colonne de chaque rangée (bouton « Planifier », état, chevron)
 reste dans le cadre du tableau, sans le faire défiler. « Suivi » et « À facturer » (sept et huit
 colonnes) tiennent aussi, quelles que soient leurs rangées du moment ; de 1152 à 1279 px, la
-barre de « Demandes » (cinq onglets, recherche, bouton) ne fait plus défiler la page, ni les sept
-onglets de « Tableaux » à 1024 px. Sous la rue, le logement et l'étage se lisent en entier.
+barre d'« À planifier » (quatre onglets, recherche, bouton) ne fait plus défiler la page, ni les
+sept onglets de « Tableaux » à 1024 px. Sous la rue, le logement et l'étage se lisent en entier.
 
 Planning (D-362) : une barre étroite écrit la rue sans « Rue du » ; sous 90 px, plus d'icône,
 sauf l'alerte d'une urgence ; dans le planning du jour, une pastille d'initiales reste entière
@@ -133,8 +133,7 @@ def test_a_long_street_never_hides_the_end_of_the_lists(page: Page):
     number = _request(page, token)
     attach = _bon(page, token)
     pages = {
-        "À planifier": (f"{BASE_URL}/a-planifier/?q={token}", number),
-        "Demandes": (f"{BASE_URL}/interventions/?q={token}", number),
+        "À planifier": (f"{BASE_URL}/interventions/?q={token}", number),
         "Rattacher à une intervention": (f"{attach}?q={token}", number),
         "Suivi": (f"{BASE_URL}/suivi/?q={token}", number),
         "À facturer": (f"{BASE_URL}/a-facturer/", None),

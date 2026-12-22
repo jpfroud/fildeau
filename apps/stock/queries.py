@@ -8,6 +8,7 @@ ignorés (``apps.core.search.containing``) ; jamais un article archivé hors du 
 """
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from django.db.models import Count, Exists, F, OuterRef, Q
 from django.utils import timezone
@@ -186,6 +187,24 @@ class Page:
     @property
     def has_next(self) -> bool:
         return self.number < self.pages
+
+    # Ce que lit le gabarit commun des pages (interventions/billing/_pages.html), comme sur une
+    # page de Django : le dépôt n'a plus sa copie (décision 9, D-606).
+    @property
+    def has_other_pages(self) -> bool:
+        return self.pages > 1
+
+    @property
+    def previous_page_number(self) -> int:
+        return self.number - 1
+
+    @property
+    def next_page_number(self) -> int:
+        return self.number + 1
+
+    @property
+    def paginator(self) -> SimpleNamespace:
+        return SimpleNamespace(num_pages=self.pages)
 
 
 def _bounds(total: int, number: int) -> tuple[int, int]:

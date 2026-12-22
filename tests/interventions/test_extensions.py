@@ -15,7 +15,7 @@ from django.urls import reverse
 from apps.core.models import AuditEntry
 from apps.interventions import billing, extensions, planning, services
 from apps.interventions.appointments import Appointment, AppointmentSlot
-from apps.interventions.models import Intervention, Priority, Status
+from apps.interventions.models import ContinueReason, Intervention, Priority, Status
 from apps.interventions.services import NotPlannableError, StaleVersionError
 from apps.interventions.templatetags.intervention_ui import urgent_of
 from tests import factories
@@ -237,3 +237,36 @@ def test_urgent_of_reads_a_state_by_intervention_or_by_day(bureau):
     assert urgent_of({MONDAY: [state]}, MONDAY) == [state]
     assert urgent_of({}, job) is None
     assert urgent_of(None, job) is None
+
+
+# Urgence ouverte dans les listes (N-G10, liste t1 n° 4) ------------------------------------
+
+
+def test_every_list_says_the_open_urgency_next_to_the_state(office, bureau, technicien):
+    """« Sans réponse » à côté de l'état dans « À planifier », « Suivi », « À reprogrammer » et
+    la recherche, en bref, en entier pour le lecteur d'écran ; une lecture des urgences par
+    page."""
+    to_plan = factories.intervention(bureau, priority=Priority.URGENT, subject="Fuite urgente")
+    planned = factories.planned(bureau, [technicien], MONDAY, priority=Priority.URGENT)
+    to_continue = factories.intervention(bureau, priority=Priority.URGENT)
+    Intervention.objects.filter(pk=to_continue.pk).update(
+        status=Status.A_POURSUIVRE, continue_reason_kind=ContinueReason.ACCES_IMPOSSIBLE
+    )
+    late = _state("Sans réponse depuis 09:10", 0, "Sans réponse", "late")
+    reader = _reader({job.pk: late for job in (to_plan, planned, to_continue)})
+    shown = (
+        '<span class="urg-state urg-state--late" title="Sans réponse depuis 09:10">'
+        '<span aria-hidden="true">Sans réponse</span>'
+        '<span class="visually-hidden">Sans réponse depuis 09:10</span></span>'
+    )
+    pages = {
+        reverse("interventions:list"): {},
+        reverse("billing:tracking"): {"etat": "toutes"},
+        reverse("billing:to_reschedule"): {},
+        reverse("search"): {"q": to_plan.number[:4]},
+    }
+    with extensions.use(readers=[reader]):
+        for url, params in pages.items():
+            page = office.get(url, params).content.decode()
+            assert shown in page, url
+    assert len(reader.calls) == len(pages)  # une lecture par page

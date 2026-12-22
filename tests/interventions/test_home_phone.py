@@ -31,7 +31,7 @@ OFFICE_ONLY = (
     "billing:to_invoice",
     "billing:to_reschedule",
     "planning:month",
-    "planning:to_plan",
+    "interventions:list",
     "directory:index",
     "staff:list",
     "fleet:map",
@@ -173,7 +173,7 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
     assert _hrefs(tiles) == [
         reverse("planning:day"),
         reverse("worksites:list") + "?etat=en-cours",
-        reverse("planning:to_plan"),
+        reverse("interventions:list"),
         reverse("billing:to_invoice"),
     ]
     # « À facturer » : le document coché du tableau de bord du bureau, pas un ticket (N-G4).
@@ -314,7 +314,7 @@ def test_latest_activities_are_the_last_ten_events(bureau):
         ("intervention.status", "Terminée", "Intervention terminée"),
         ("intervention.status", "À poursuivre", "Mise « À poursuivre »"),
         ("intervention.status", "Facturée", "Intervention facturée"),
-        ("intervention.status", "Statut inconnu", "Changement de statut"),
+        ("intervention.status", "Statut inconnu", "Changement d'état"),
         (
             "visit.record",
             "Passage 1 · Intervention terminée · Signature du client · récapitulatif SHA-256 0",

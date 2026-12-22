@@ -35,6 +35,7 @@ CARD = """() => {
     where: part('.iv-where'),
     num: part('.iv-num'),
     who: part('.iv-who'),
+    extra: part('.iv-extra'),
     number: box(card.closest('tr').querySelector('td.number')),
   };
 }"""
@@ -43,7 +44,7 @@ CARD = """() => {
 def _first_card(page: Page, path: str) -> dict:
     _login(page, "bureau.demo")
     if path == "/interventions/":
-        # « Demandes » : ce qui n'est pas encore planifié (décision 27) ; une demande d'essai.
+        # « À planifier » : ce qui n'est pas encore planifié (décision 27) ; une demande d'essai.
         _new_request(page, "".join(secrets.choice(string.ascii_lowercase) for _ in range(8)))
     page.goto(f"{BASE_URL}{path}")
     boxes = page.evaluate(CARD)
@@ -81,7 +82,35 @@ def test_tablet_card_holds_on_two_lines(page: Page, path: str):
     assert on(first, "num") and on(first, "state"), boxes
     assert on(second, "when") and on(second, "who"), boxes
     assert second["top"] >= first["bottom"] - 1, boxes
-    assert boxes["card"]["height"] < 100, boxes
+    # Deux lignes ; dans « À planifier », le contact et son téléphone en plus, dessous (N-G14).
+    end = boxes["extra"]["top"] if boxes["extra"] else boxes["card"]["bottom"]
+    assert end - boxes["card"]["top"] < 100, boxes
+    if boxes["extra"]:
+        assert boxes["extra"]["top"] >= second["bottom"] - 1, boxes
+
+
+JUST_ABOVE_THE_PHONE = [
+    pytest.param(
+        width,
+        marks=pytest.mark.browser_context_args(viewport={"width": width, "height": 1024}),
+        id=str(width),
+    )
+    for width in (769, 800)
+]
+
+
+@pytest.mark.parametrize("width", JUST_ABOVE_THE_PHONE)
+@pytest.mark.parametrize("path", ["/a-facturer/", "/suivi/"])
+def test_lists_stay_in_the_screen_just_above_the_phone(page: Page, path: str, width: int):
+    """R-113 : de 769 à 800 px, « À facturer » et le « Suivi » sont des cartes dans la largeur de
+    l'écran ; rien ne fait glisser la page de côté."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}{path}")
+    cards = page.locator("table.row-table tbody td.iv-cell .iv-card")
+    if cards.count():
+        box = cards.first.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width, box
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
 
 
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})

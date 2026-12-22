@@ -5,7 +5,9 @@
 {% block content %}
   {# Conversation d'un groupe (spec 012, FR-007 à FR-012) : en-tête (retour, nom, membres, notifications), bulles (les siennes à droite), séparateurs de jour, zone d'écriture collée en bas. Sans script : formulaires et liens classiques ; avec chat.js : envoi sans rechargement et rafraîchissement d'environ 15 s (D-236). #}
   <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}"{% if read is not None %} data-read="{{ read }}"{% endif %}{% endif %}>
-    <div class="chat-head" data-page-head>
+    {# Au bureau, un fond plein, large comme la colonne, derrière l'en-tête et la barre du haut : aucune bulle ne passe à côté ni au-dessus (R53-4, D-707) ; au téléphone, sans boîte à lui. #}
+    <div class="chat-top" data-page-head>
+    <div class="chat-head">
       <a class="back" href="{% url 'chat:groups' %}" title="Retour aux groupes"><span class="visually-hidden">Retour aux groupes</span></a>
       <span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span>
       {% with number=group.name|group_number %}
@@ -25,6 +27,7 @@
         </form>
       </div>
       {% endwith %}
+    </div>
     </div>
     {# Tout ce qui suit l'en-tête : au bureau, une colonne qui remplit le reste de l'écran, le champ d'écriture en bas (TAB-G16, D-587) ; au téléphone, sans boîte à elle (display: contents). #}
     <div class="chat-body">

@@ -430,3 +430,44 @@ def test_one_arrives_at_the_first_unread_message(browser: Browser):
 # Compte les défilements demandés par la page (``window.moves``).
 # Bulles atteintes par un point de l'écran, du haut jusqu'au bas de l'en-tête et sur toute la
 # largeur de la conversation (R53-4).
+ABOVE = """() => {
+  const thread = document.querySelector('.chat-thread').getBoundingClientRect();
+  const head = document.querySelector('.chat-head').getBoundingClientRect();
+  const seen = [];
+  for (let y = 0; y <= head.bottom; y += 3) {
+    for (let x = thread.left; x < thread.right; x += 6) {
+      const found = document.elementFromPoint(x, y);
+      if (found && found.closest('.chat-messages')) seen.push([Math.round(x), Math.round(y)]);
+    }
+  }
+  return seen.slice(0, 5);
+}"""
+
+
+def test_no_bubble_passes_beside_or_above_the_head(browser: Browser):
+    """R53-4 : en lisant au bureau, l'en-tête s'arrêtait 100 à 200 px avant les messages ; les
+    bulles bleues passaient à sa droite et au-dessus de lui. L'en-tête est sur un fond plein, de
+    toute la largeur de la conversation, avec la cloche et le compte à sa droite ; rien ne se lit
+    non plus sous le champ d'écriture."""
+    with _browser(browser, "bureau.demo") as office:
+        url = _group(office, f"Fond {_token()}")  # personne d'autre : rien à lire pour personne
+        _post(office, url, 1, 30)
+        for width, height in ((1024, 768), (1180, 820), (1280, 800), (1440, 900)):
+            office.set_viewport_size({"width": width, "height": height})
+            office.goto(url)
+            for step in range(4):
+                office.evaluate(f"window.scrollBy(0, -{120 + 7 * step})")
+                assert office.evaluate(ABOVE) == [], f"{width} × {height}, pas {step}"
+            expect(office.locator(".topbar .bell")).to_be_in_viewport()
+            expect(office.locator(".topbar .account-chip")).to_be_in_viewport()
+            field = office.locator(".chat-compose").bounding_box()
+            assert field
+            under = {
+                "x": field["x"],
+                "y": field["y"] + field["height"] + 1,
+                "width": field["width"],
+                "height": height - field["y"] - field["height"] - 1,
+            }
+            strip = Image.open(io.BytesIO(office.screenshot(clip=under))).convert("L")
+            assert strip.getextrema()[1] < 30, f"{width} × {height} : une bulle sous le champ"
+        _no_csp_violation(office)

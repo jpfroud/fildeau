@@ -308,7 +308,7 @@
     }
     stopped = true;
     schedule();
-    var head = root.querySelector(".chat-head");
+    var head = root.querySelector("[data-page-head]");
     if (head) {
       head.insertAdjacentElement("afterend", notice(text));
     }

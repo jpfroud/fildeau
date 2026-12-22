@@ -8364,17 +8364,34 @@ button.chat-chosen-clear:focus-visible { outline-offset: -3px; }
   .page.signed-in:has(.chat-compose) > .main-col { display: flex; flex: 1 0 auto; flex-direction: column; }
   .main-col > .content:has(.chat-compose) { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; }
   .content > .chat:has(.chat-compose) { flex: 1 0 auto; }
-  /* Ce qui suit l'en-tête (TAB-G16, D-587) n'a pas de boîte à lui ici : messages et champ
-     restent dans la colonne de la conversation, comme avant. */
-  .chat-body { display: contents; }
+  /* Le fond de l'en-tête (R53-4) et ce qui le suit (TAB-G16, D-587) n'ont pas de boîte à eux ici :
+     en-tête, messages et champ restent dans la colonne de la conversation, comme avant. */
+  .chat-top, .chat-body { display: contents; }
 }
 @media (min-width: 64rem) {
   /* G2 : en lisant, l'en-tête du groupe reste en haut, opaque comme la zone d'écriture ; un lien
      vers un message s'arrête sous lui. */
-  .chat-head { position: sticky; z-index: 6; top: 0.5rem; margin: 0 0 1rem; padding: 0.6rem 0.8rem; background: linear-gradient(180deg, #0c1822, #08121b); }
+  .chat-head { margin: 0; padding: 0.6rem 0.8rem; background: linear-gradient(180deg, #0c1822, #08121b); }
   html:has(.chat-head) { scroll-padding-top: 6rem; }
-  /* Au bureau, carte flottante en bas de la colonne. */
-  .chat-compose { bottom: 0.75rem; margin: 1rem 0 0.75rem; padding: 0.6rem; border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+  /* R53-4 (D-707) : en lisant, les bulles passaient au-dessus de l'en-tête et à sa droite, sous la
+     barre du haut. L'en-tête est posé sur un fond plein, du haut de l'écran et sur toute la colonne ;
+     la cloche et le compte restent en haut avec lui. Le fond est celui de la page, sa lueur
+     comprise ; il s'efface en bas sur quelques pixels et dépasse l'écran d'un pixel en haut (une
+     bulle s'y devinait dans Safari). */
+  .chat-top {
+    position: sticky;
+    z-index: 6;
+    top: -1px;
+    margin: calc(-0.1rem - 1px) 0 0.5rem;
+    padding: calc(0.5rem + 1px) 0 0.5rem;
+    background:
+      radial-gradient(58rem 15rem at calc(58vw - 14.5rem) -4rem, rgba(0, 62, 104, 0.34), transparent 72%),
+      linear-gradient(180deg, var(--bg) calc(100% - 0.5rem), rgba(1, 6, 11, 0));
+  }
+  .signed-in .main-col:has(.chat-top) > .topbar { position: sticky; top: 0.7rem; }
+  /* Au bureau, carte flottante en bas de la colonne ; rien ne se lit non plus autour d'elle ni
+     dessous, coins compris (trois ombres pleines, de la couleur de la page). */
+  .chat-compose { bottom: 0.75rem; margin: 1rem 0 0.75rem; padding: 0.6rem; border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: 0 0 0 0.5rem var(--bg), -0.5rem 1.1rem 0 var(--bg), 0.5rem 1.1rem 0 var(--bg); }
   .chat-msg { max-width: min(80%, 34rem); }
   html:has(.chat-compose) { scroll-padding-bottom: 7rem; }
 }
@@ -8384,7 +8401,7 @@ button.chat-chosen-clear:focus-visible { outline-offset: -3px; }
    colonne, 56 rem au plus (G5, D-363). */
 @media (min-width: 64rem) {
   .chat { display: block; }
-  .chat > .chat-head ~ * { clear: right; }
+  .chat > .chat-top ~ * { clear: right; }
 }
 /* TAB-G16 (D-587) : au bureau et sur une tablette couchée aussi, une conversation courte remplit
    l'écran et le champ d'écriture se pose en bas (comme I-7 au téléphone), au lieu de rester sous
@@ -8401,15 +8418,14 @@ button.chat-chosen-clear:focus-visible { outline-offset: -3px; }
     .signed-in .main-col:has(.chat-compose) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: auto minmax(0, 1fr);
       min-height: 100vh;
       min-height: 100dvh;
     }
-    .main-col:has(.chat-compose) > .topbar { grid-area: 1 / 2; }
+    .main-col:has(.chat-compose) > .topbar { grid-area: 1 / 2; align-self: start; }
     /* En-tête, puis les messages du site et l'avis d'une session terminée s'il y en a, puis le
        reste, qui prend la hauteur libre. */
     .main-col > .content:has(.chat-compose) {
-      grid-area: 1 / 1 / 3 / 3;
+      grid-area: 1 / 1 / 2 / 3;
       display: grid;
       grid-template-columns: subgrid;
       grid-template-rows: auto auto auto minmax(0, 1fr);
@@ -8417,7 +8433,8 @@ button.chat-chosen-clear:focus-visible { outline-offset: -3px; }
     }
     .content > .chat:has(.chat-compose) { display: contents; }
     .chat:has(.chat-compose) > * { grid-column: 1 / -1; min-width: 0; max-width: 56rem; }
-    .chat:has(.chat-compose) > .chat-head { grid-area: 1 / 1; }
+    .chat:has(.chat-compose) > .chat-top { grid-area: 1 / 1 / 2 / 3; display: grid; grid-template-columns: subgrid; max-width: none; }
+    .chat:has(.chat-compose) .chat-head { max-width: 56rem; }
     .chat:has(.chat-compose) > .chat-body { grid-row: -2; display: flex; flex-direction: column; }
   }
 }

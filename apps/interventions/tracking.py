@@ -161,11 +161,13 @@ def search_context(text: str) -> dict:
 
 
 def today_first(today: date) -> tuple:
-    """Ordre du suivi (décision 27) : les interventions du jour, puis les jours suivants, la plus
-    proche d'abord, puis les plus anciennes, la plus récente d'abord ; à date égale, la dernière
-    reçue d'abord. L'écran, l'export et la recherche suivent cet ordre."""
+    """Ordre du suivi (décision 27) : les interventions du jour (un rendez-vous de plusieurs jours
+    commencé avant compte aussi pour aujourd'hui), puis les jours suivants, la plus proche
+    d'abord, puis les plus anciennes, la plus récente d'abord ; à date égale, la dernière reçue
+    d'abord. L'écran, l'export et la recherche suivent cet ordre."""
     period = Case(
         When(intervention_date=today, then=Value(0)),
+        When(appointment_start_date__lt=today, appointment_end_date__gte=today, then=Value(0)),
         When(intervention_date__gt=today, then=Value(1)),
         default=Value(2),
         output_field=IntegerField(),

@@ -162,7 +162,13 @@ def test_today_first_then_the_coming_days_then_the_oldest(office, bureau, techni
     Intervention.objects.filter(pk=received.pk).update(
         created_at=timezone.now() - timedelta(days=5)
     )
-    expected = [item.number for item in (now, tomorrow, later, yesterday, received)]
+    # Un rendez-vous de plusieurs jours commencé hier et fini demain compte pour aujourd'hui.
+    ongoing = planned(-1, "Rue En Cours")
+    Intervention.objects.filter(pk=ongoing.pk).update(
+        appointment_start_date=today - timedelta(days=1),
+        appointment_end_date=today + timedelta(days=1),
+    )
+    expected = [item.number for item in (now, ongoing, tomorrow, later, yesterday, received)]
 
     assert _found(office) == expected
     found = tracking.filter_interventions(Intervention.objects.all(), {"etat": tracking.ALL})

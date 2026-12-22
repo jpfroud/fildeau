@@ -17,6 +17,7 @@ CHOOSE_TARGET = "Choisissez pour quoi : une intervention, un chantier ou rien de
 
 # « Pour » d'une prise : « rien », « intervention-<numéro> » ou « chantier-<numéro> ».
 NOTHING = "rien"
+NOTHING_LABEL = "Rien de précis"
 FOR_INTERVENTION = "intervention"
 FOR_WORKSITE = "chantier"
 
@@ -41,6 +42,14 @@ class TakeForm(FieldForm):
         error_messages={"required": NOT_A_NUMBER},
     )
     pour = forms.CharField(max_length=40, required=True, error_messages={"required": CHOOSE_TARGET})
+
+    def show(self, unit: str) -> None:
+        """La page affiche et renvoie l'unité actuelle de l'article : changée pendant la saisie,
+        le refus le dit une fois, et l'envoi suivant porte la nouvelle (revue R3)."""
+        self["quantity"].label = f"Quantité ({unit})"
+        if self.is_bound:
+            self.data = self.data.copy()
+            self.data["unit"] = unit
 
     def clean_quantity(self) -> Decimal:
         return parse_quantity(self.cleaned_data["quantity"])

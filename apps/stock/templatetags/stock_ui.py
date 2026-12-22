@@ -18,6 +18,14 @@ def qty(value) -> str:
 
 
 @register.filter
+def amount(value, unit) -> str:
+    """« 3 boîtes », « 1,5 m », « −2 pce » : un nombre et son unité accordée (D-690)."""
+    if value is None or value == "":
+        return ""
+    return display.amount_text(value, unit)
+
+
+@register.filter
 def signed(value) -> str:
     """« +20 », « −2 », « 0 » : quantité d'un mouvement avec son signe."""
     if value is None or value == "":

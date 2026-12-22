@@ -15,11 +15,11 @@ from django.utils import timezone
 
 from apps.core.search import containing, enough
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import FIELD_OPEN
+from apps.interventions.models import FIELD_OPEN, Intervention
 from apps.interventions.planning import START_MINUTE
 from apps.worksites import states
 from apps.worksites.access import worksites_visible_to
-from apps.worksites.models import Worksite
+from apps.worksites.models import Step, Worksite
 
 from .models import Article, Family, Kind, Movement
 from .services import LINE_GONE, UNIT_CHANGED_SINCE, day_bounds  # noqa: F401 (lus par les tests)
@@ -69,27 +69,47 @@ def field_families() -> list[Family]:
     return list(Family.objects.filter(Exists(active)).order_by("name"))
 
 
-def open_interventions(actor):
-    """Interventions proposées : affectées à la personne, « Planifiées » ou « En cours », dans
-    l'ordre de son planning (numéro, objet, rue, rendez-vous)."""
-    return (
+def open_interventions(actor) -> list[Intervention]:
+    """Interventions proposées : affectées à la personne, « Planifiées » ou « En cours » ; celles
+    du jour d'abord, dans l'ordre du planning, puis celles à venir, puis celles dont la date est
+    passée, le jour le plus proche en tête (D-688)."""
+    today = timezone.localdate()
+
+    def nearest(job) -> tuple:
+        appointment = job.appointment
+        if not appointment:
+            return 3, 0, 0, job.number
+        if appointment.covers(today):
+            rank, days = 0, 0
+        elif appointment.start_date > today:
+            rank, days = 1, (appointment.start_date - today).days
+        else:
+            rank, days = 2, (today - appointment.end_date).days
+        return rank, days, job.start_minute, job.number
+
+    found = (
         interventions_assigned_to(actor)
         .filter(status__in=FIELD_OPEN)
         .select_related("location__building")
         .annotate(start_minute=START_MINUTE)
-        .order_by("appointment_start_date", "start_minute", "number")
     )
+    return sorted(found, key=nearest)
 
 
 def open_worksites(actor) -> list[Worksite]:
     """Chantiers proposés : ceux que la personne peut ouvrir, « En préparation » ou « En cours »
-    (nom, rue), par nom ; l'état se lit en une requête (``with_progress``)."""
+    (nom, rue) ; ceux dont une étape court aujourd'hui d'abord (``is_today``, D-688), puis par
+    nom ; l'état se lit en une requête (``with_progress``)."""
     today = timezone.localdate()
+    current = Step.objects.active().filter(
+        worksite=OuterRef("pk"), done_at__isnull=True, start_date__lte=today, end_date__gte=today
+    )
     rows = (
         worksites_visible_to(actor)
         .with_progress(today)
+        .annotate(is_today=Exists(current))
         .select_related("building")
-        .order_by("name", "number")
+        .order_by("-is_today", "name", "number")
     )
     return [row for row in rows if states.summary(row, today).is_active]
 

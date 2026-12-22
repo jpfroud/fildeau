@@ -552,7 +552,7 @@
         var video = videoTypes.indexOf(file.type) >= 0 || videoTypes.indexOf(extension) >= 0;
         if (file.size > (video ? maxVideo : maxFile)) {
           var message = files.getAttribute(video ? "data-too-large-video" : "data-too-large-file");
-          messages.push(message.replace("{name}", file.name));
+          messages.push(message.replace("{name}", () => file.name)); // nom tel quel, « $& » compris
         }
       });
       return messages;

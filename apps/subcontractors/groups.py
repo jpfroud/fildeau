@@ -200,32 +200,32 @@ def _create_company_group(company: Company, people, *, actor, on_behalf=None):
     CompanyGroup.objects.create(company=company, group=group, access_open=True)
 
 
-def _reactivate(group, *, actor) -> None:
-    """Réactivé sous son nom, ou sous le premier nom libre si un groupe actif l'a repris."""
+def _reactivate(group, *, actor) -> bool:
+    """Réactivé sous son nom, ou sous le premier nom libre si un groupe actif l'a repris.
+    Déjà actif (rouvert à la main) : rien (False)."""
     base = group.name
     for attempt in count(1):
         try:
             with transaction.atomic():
-                chat.linked_reactivate(
+                return chat.linked_reactivate(
                     group, actor=actor, name=None if attempt == 1 else numbered("", base, attempt)
                 )
-                return
         except IntegrityError as error:
             if not _name_taken(error) or attempt >= NAME_TRIES:
                 raise
+    raise AssertionError("inaccessible")  # pragma: no cover
 
 
 def _follow_access(link: CompanyGroup, is_open: bool, *, actor) -> str:
     """Archivé quand plus aucun accès ne court, réactivé quand un accès reprend, et seulement
-    quand l'accès de l'entreprise change (FR-033) : rend « archived », « reactivated » ou « »."""
+    quand l'accès de l'entreprise change (FR-033) : rend « archived », « reactivated » ou « »
+    (rien quand le groupe était déjà dans cet état, archivé ou rouvert à la main : revue GStack)."""
     if link.access_open == is_open:
         return ""
     if is_open:
-        _reactivate(link.group, actor=actor)
-        outcome = "reactivated"
+        outcome = "reactivated" if _reactivate(link.group, actor=actor) else ""
     else:
-        chat.linked_archive(link.group, actor=actor)
-        outcome = "archived"
+        outcome = "archived" if chat.linked_archive(link.group, actor=actor) else ""
     link.access_open = is_open
     link.save(update_fields=["access_open"])
     return outcome

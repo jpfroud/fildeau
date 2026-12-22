@@ -172,6 +172,15 @@ def test_a_manual_archive_stays_while_the_access_runs(bureau, direction, firm):
     assert not group.is_active
 
 
+def test_the_night_counts_only_what_it_changed(bureau, direction, firm):
+    """Revue GStack du lot L7 : un groupe déjà archivé à la main n'est pas compté « archivé »
+    quand l'accès de l'entreprise prend fin ; l'état de l'accès est quand même noté."""
+    create(bureau, firm, "lou.fontaine.test", ends=1)
+    chat.archive(link_of(firm).group, actor=direction)
+    assert groups.nightly(today=day(2)).archived == 0
+    assert not link_of(firm).access_open
+
+
 def test_the_night_creates_the_group_of_an_older_company(bureau, direction, firm):
     person = factories.subcontractor(firm)
     night = groups.nightly()

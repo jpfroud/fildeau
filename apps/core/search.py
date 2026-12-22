@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import F, Func, Q, TextField, Value
+from django.db.models import Case, F, Func, Q, TextField, Value, When
 from django.db.models.functions import Concat, Replace
 from django.db.models.lookups import Contains, Regex
 
@@ -143,7 +143,7 @@ def _replaced(expression):
 def _translated(expression) -> Func:
     # TRANSLATE retire les caractères de la source qui n'ont pas de correspondant : les accents
     # posés à part, en fin de source. Il relit toute la table pour chaque caractère du texte :
-    # c'est la partie chère, que ``matching`` ne fait qu'après son tri rapide.
+    # c'est la partie chère, que ``matching`` évite (constat R22-1, D-619).
     return Func(
         expression,
         Value(_SQL_FROM),
@@ -158,20 +158,25 @@ def folded(expression) -> Func:
     return _translated(_replaced(expression))
 
 
-# Tri rapide de ``matching`` (mesure de T042, SC-001) : chaque lettre tapée avec toutes celles
-# que ``fold`` ramène à elle (« e » : « e », « E », « é », « È »…), suivie d'accents posés à part.
+# Règle de ``matching``, lue sur le texte après ``_replaced`` seulement, sans TRANSLATE (T042,
+# puis constat R22-1 et D-619 : 4 à 17 s sur dix ans de documents) : chaque lettre tapée avec
+# toutes celles que ``fold`` ramène à elle (« e » : « e », « E », « é », « È »…), suivie
+# d'accents posés à part ; devant le mot, le début du texte ou un caractère que ``fold`` ne
+# change ni en lettre ni en chiffre, puis des accents posés à part (que TRANSLATE retire).
 _SOURCES = {
     plain: plain + "".join(raw for raw, folded_char in _SINGLE.items() if folded_char == plain)
     for plain in "abcdefghijklmnopqrstuvwxyz0123456789"
 }
 _MARKS = f"[{_COMBINING[0]}-{_COMBINING[-1]}]*"
+_LETTERS = "".join(sorted({*"abcdefghijklmnopqrstuvwxyz0123456789", *_SINGLE}))
+_BOUNDARY = f"(^|[^{_LETTERS}{_COMBINING[0]}-{_COMBINING[-1]}]){_MARKS}"
+_ANY_MULTIPLE = "[" + "".join(_MULTIPLE) + "]"
 
 
 def _loose(word: str) -> str | None:
-    """Motif du tri rapide d'un mot tapé, lu sur le texte après ``_replaced`` seulement (sans
-    TRANSLATE) : il trouve tout ce que trouve la règle exacte, et un peu plus (le mot peut être
-    au milieu d'un mot) ; aucun motif pour un mot qui n'est pas fait de lettres et de chiffres
-    ``a-z0-9`` (la règle exacte décide seule)."""
+    """Motif d'un mot tapé, lu sur le texte après ``_replaced`` seulement (sans TRANSLATE) ;
+    aucun motif pour un mot qui n'est pas fait de lettres et de chiffres ``a-z0-9`` (la règle
+    écrite sur le texte entièrement ramené décide alors seule)."""
     if not re.fullmatch(r"[a-z0-9]+", word):
         return None
     return "".join(f"[{_SOURCES[char]}]{_MARKS}" for char in word)
@@ -202,13 +207,24 @@ def matching(expression, typed_words: list[str]) -> Q:
     et des chiffres, et chacun est échappé."""
     if not typed_words:
         return Q(pk__in=[])
-    replaced = _replaced(expression)
-    text = _translated(replaced)
-    # Le tri rapide d'abord : PostgreSQL lit les conditions d'un ET dans l'ordre et s'arrête à
-    # la première fausse ; TRANSLATE ne se fait que sur les lignes qui restent (T042).
-    quick = [Q(Regex(replaced, loose)) for word in typed_words if (loose := _loose(word))]
-    exact = [Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")) for word in typed_words]
-    return functools.reduce(operator.and_, [*quick, *exact])
+    if isinstance(expression, str):
+        expression = F(expression)
+    # Les remplacements des lettres multiples seulement si le texte en contient une : ils
+    # coûtent une lecture du texte par lettre de la table, et ne changent rien autrement.
+    replaced = Case(
+        When(Regex(expression, _ANY_MULTIPLE), then=_replaced(expression)),
+        default=expression,
+        output_field=TextField(),
+    )
+    conditions = []
+    for word in typed_words:
+        if loose := _loose(word):
+            # Même réponse que ``(^|[^a-z0-9])mot`` sur ``folded`` (essai d'équivalence).
+            conditions.append(Q(Regex(replaced, _BOUNDARY + loose)))
+        else:
+            text = folded(expression)
+            conditions.append(Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")))
+    return functools.reduce(operator.and_, conditions)
 
 
 def containing(expression, typed: str) -> Q:

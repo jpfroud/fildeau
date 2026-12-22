@@ -318,6 +318,30 @@ def test_the_visits_are_listed_with_signature_or_mention_and_mark():
     assert len(images(reader)) == len(images(read(pdf.render(BASE)))) + 1
 
 
+def test_the_visits_follow_on_the_same_page_when_they_fit():
+    """Constat R10-4 : la section des passages partait toujours sur une nouvelle page (la
+    signature seule en page 3, alors que la page 2 était à moitié vide)."""
+    assert len(read(pdf.render(report(photos=()))).pages) == 1
+    reader = read(pdf.render(report(photos=(), visits=(SIGNED, ABSENT))))
+    assert len(reader.pages) == 1
+    assert "Signé par Camille Exemple" in reader.pages[0].extract_text()
+
+
+def test_a_visit_is_never_cut_between_two_pages():
+    visits = tuple(
+        dataclasses.replace(SIGNED, recorded=f"14.12.2026 à 11:{n:02d}", signer=f"Personne {n}")
+        for n in range(12)
+    )
+    reader = read(pdf.render(report(visits=visits)))
+    pages = [" ".join(page.extract_text().split()) for page in reader.pages]
+    assert len(pages) > 1
+    for n in range(12):
+        page = next(page for page in pages if f"11:{n:02d} ·" in page)
+        assert f"Signé par Personne {n}" in page
+    title = next(page for page in pages if "Passages et signatures" in page)
+    assert "11:00 ·" in title
+
+
 def test_without_visits_there_is_no_section():
     assert "Passages et signatures" not in text(read(pdf.render(BASE)))
 

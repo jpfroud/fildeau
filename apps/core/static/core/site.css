@@ -3392,6 +3392,14 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
    logement » ou « Emplacement », sans script. */
 .picker:has(input[name="location_kind"][value="partie_commune"]:checked) .for-lodging,
 .picker:not(:has(input[name="location_kind"][value="partie_commune"]:checked)) .for-common { display: none; }
+/* « Emplacement » d'une partie commune propose une liste (constat R05-2) : la flèche des listes. */
+.picker:has(input[name="location_kind"][value="partie_commune"]:checked) input[list] {
+  padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4'%3E%3Cpath d='m5.5 9.5 6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1.1rem;
+}
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }
@@ -5424,6 +5432,11 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 .field-actions .button, .field-actions button { width: 100%; min-height: 52px; font-size: 1.2rem; }
 .field-actions .button::before, .field-actions button::before { width: 1.45rem; height: 1.45rem; }
 .field-actions .sending, .field-actions .send-error { margin: 0 0 0.6rem; }
+/* Temps arrêté, rapport à faire (constat R10-2) : « Reprendre » sous le rapport, plus discret,
+   à la hauteur du doigt. */
+.field-actions .resume { margin-top: 0.5rem; }
+.field-actions .resume button { min-height: 44px; font-size: 1rem; }
+.field-actions .resume button::before { width: 1.15rem; height: 1.15rem; }
 @media (min-width: 64rem) {
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */

@@ -148,6 +148,23 @@ def test_the_four_proposals_show_on_the_bon_and_prefill_the_request(office, depo
     assert escape(samples.PROBLEM) in page
 
 
+def test_the_concierge_named_beside_the_tenant_shows_on_the_bon(office, deposit):
+    """Demande A10, D-618 : un bon qui nomme un locataire et un concierge propose les deux ;
+    sans concierge, la fiche n'a pas de ligne « Concierge »."""
+    both = deposit(
+        samples.text_pdf(
+            f"Locataire : {samples.TENANT}, tél. {samples.TENANT_PHONE}",
+            "Concierge : M. Jean Fictif, natel 079 000 00 08",
+        )
+    )
+    detail = pages.as_read(office.get(reverse("intake:detail", args=[both.pk])).content.decode())
+    assert "<dt>Concierge</dt>" in detail
+    assert "M. Jean Fictif" in detail and "079 000 00 08" in detail
+    alone = deposit(samples.full_pdf())
+    page = office.get(reverse("intake:detail", args=[alone.pk])).content.decode()
+    assert "<dt>Concierge</dt>" not in page
+
+
 def test_initial_for_fills_the_contact_the_floor_and_the_description():
     """data-model.md « Formulaire prérempli » : rôle lu, sinon « Occupant » ; description : le
     problème lu, sinon, pour un bon sans fichier, la partie du message de son texte."""

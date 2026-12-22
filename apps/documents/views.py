@@ -19,7 +19,7 @@ from apps.worksites.access import worksites_visible_to
 
 from . import catalog, services, targets
 from .access import documents_visible_to
-from .files import MAX_TOTAL_SIZE
+from .files import DOCUMENT_MAX_SIZE, MAX_TOTAL_SIZE, VIDEO_MAX_SIZE
 from .forms import AddForm, EditForm
 from .models import Document
 
@@ -101,7 +101,14 @@ def _origin(request) -> _Origin:
 
 
 def _form_page(request, form, origin: _Origin, document=None):
-    context = {"form": form, "origin": origin, "document": document, "max_total": MAX_TOTAL_SIZE}
+    context = {
+        "form": form,
+        "origin": origin,
+        "document": document,
+        "max_total": MAX_TOTAL_SIZE,
+        "max_video": VIDEO_MAX_SIZE,
+        "max_file": DOCUMENT_MAX_SIZE,
+    }
     return render(request, "documents/form.html", context)
 
 
@@ -177,12 +184,8 @@ def documents(request):
         "count_label": f"{found.total} {word}{'s' if found.total > 1 else ''}",
         "clear_url": filters.query(nature="", rattachement="", periode="", q=""),
         "clear_search_url": filters.query(q=""),
-        "previous_url": (
-            filters.query(page=found.number - 1 if found.number > 2 else "")
-            if found.has_previous
-            else ""
-        ),
-        "next_url": filters.query(page=found.number + 1) if found.has_next else "",
+        # Filtres sans « ? » ni page, pour le gabarit commun des pages (D-606).
+        "page_query": filters.query().removeprefix("?"),
     }
     return render(request, "documents/list.html", context)
 

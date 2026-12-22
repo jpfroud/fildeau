@@ -1,0 +1,28 @@
+{% load texts %}
+{# Concierge de l'immeuble (demande A10, D-617) : même sélecteur que le contact sur place, avec ses propres noms de champs. Ce que vaut un champ vide est dit par la page (immeuble, intervention). #}
+<div id="picker-concierge"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
+  {% if picker.selected %}
+    <input type="hidden" name="concierge_id" value="{{ picker.selected.pk }}">
+    <p class="chosen-item"><strong>{{ picker.selected.name }}</strong>{% if picker.selected.phone %}<span class="hint">{% dot %}{{ picker.selected.phone|phone_link }}</span>{% endif %}</p>
+    {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
+    <button type="button" class="secondary" hx-get="{% url 'directory:choose' 'personnes' %}?prefixe=concierge" hx-target="#picker-concierge" hx-swap="outerHTML">Changer<span class="visually-hidden"> de concierge</span></button>
+  {% else %}
+    <input type="hidden" name="concierge_id" value="">
+    {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
+    <div class="field-row pair">
+      <div class="field grow{% if picker.errors.name %} has-error{% endif %}">
+        <label for="id_concierge_name">Nom</label>
+        <input type="text" id="id_concierge_name"{% if picker.errors.name %} aria-invalid="true"{% endif %} name="concierge_name" value="{{ picker.values.name }}" maxlength="200" autocomplete="off" aria-describedby="hint-concierge{% if picker.errors.name %} id_concierge_name_error{% endif %}"
+          hx-get="{% url 'directory:suggest' 'personnes' %}?prefixe=concierge" hx-trigger="input changed delay:300ms" hx-target="#suggest-concierge" hx-sync="this:replace">
+        {% include "directory/pickers/errors.html" with errors=picker.errors.name error_for="concierge_name" %}
+      </div>
+      <div class="field tel{% if picker.errors.phone %} has-error{% endif %}">
+        <label for="id_concierge_phone">Téléphone</label>
+        <input type="tel" id="id_concierge_phone"{% if picker.errors.phone %} aria-invalid="true" aria-describedby="id_concierge_phone_error"{% endif %} name="concierge_phone" value="{{ picker.values.phone }}" maxlength="50" autocomplete="off">
+        {% include "directory/pickers/errors.html" with errors=picker.errors.phone error_for="concierge_phone" %}
+      </div>
+    </div>
+    <p id="hint-concierge" class="hint">Choisissez une personne du répertoire ou écrivez son nom.</p>
+    <div id="suggest-concierge" class="suggestions" aria-live="polite"></div>
+  {% endif %}
+</div>

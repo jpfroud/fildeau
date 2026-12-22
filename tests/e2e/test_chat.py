@@ -68,6 +68,22 @@ GEOMETRY = """() => {
     };
 }"""
 
+# Champ d'écriture au bureau (TAB-G16, D-587) : écart entre le bas du champ et le bas de
+# l'écran, celui attendu (0,75 rem), bas du dernier message et haut du champ.
+DESK_FIELD = """() => {
+    const field = document.querySelector("[data-compose]").getBoundingClientRect();
+    const newest = document.querySelector("[data-messages]").lastElementChild;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return {
+        gap: window.innerHeight - field.bottom,
+        expected: 0.75 * rem,
+        overflow: document.documentElement.scrollHeight - window.innerHeight,
+        scroll: window.scrollY,
+        newest: newest.getBoundingClientRect().bottom,
+        field: field.top,
+    };
+}"""
+
 pytestmark = pytest.mark.e2e
 
 
@@ -415,13 +431,22 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
         page.goto(url)
         expect(_compose(page)).to_have_attribute("placeholder", f"Écrire à « {name} »…")
         assert page.evaluate("window.scrollY") > 0
+        # TAB-G16 (D-587) : ouverte sur son dernier message, le champ collé à 0,75 rem du bas.
+        seen = page.evaluate(DESK_FIELD)
+        assert abs(seen["gap"] - seen["expected"]) <= 1, seen
+        assert seen["newest"] <= seen["field"] + 1, seen
         expect(page.get_by_role("heading", name=name, exact=True)).to_be_in_viewport()
         page.get_by_role("button", name="Couper les notifications de ce groupe").click()
         expect(page.get_by_text("Notifications coupées pour ce groupe")).to_be_visible()
         page.get_by_role("button", name="Rétablir les notifications de ce groupe").click()
-        expect(
-            page.get_by_role("button", name="Couper les notifications de ce groupe")
-        ).to_be_visible()
+        mute = page.get_by_role("button", name="Couper les notifications de ce groupe")
+        expect(mute).to_be_visible()
+        # Au doigt (décision 17, I-23) : 44 px de haut, sans changer la ligne de l'en-tête.
+        page.set_viewport_size({"width": 390, "height": 844})
+        line = page.locator(".chat-subtitle").bounding_box()
+        box = mute.bounding_box()
+        assert box and box["height"] >= 44 - 0.5, box
+        assert line and line["height"] < 44, line
         _no_csp_violation(page)
     _read_by_the_technician(browser, url, name)
 

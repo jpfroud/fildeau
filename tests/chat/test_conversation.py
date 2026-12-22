@@ -137,7 +137,7 @@ def test_a_retracted_message_and_its_menu(login_client, bureau, technicien, grou
     page = _page(login_client(technicien), group)
     assert "Texte effacé" not in page
     assert "Message retiré" in page
-    assert page.count("Actions du message") == 1
+    assert page.count('<summary class="i-more" title="Actions du message">') == 1
     assert reverse("chat:retract", args=[group.pk, mine.pk]) in page
 
 
@@ -181,6 +181,28 @@ def test_the_head_has_one_way_to_the_members_and_a_written_mute_button(
     assert "chat-tool" not in page  # plus de cloche du groupe comme la cloche générale
     assert f'placeholder="{escape(write_to(group.name))}"' in page
     assert "Écrire à « Secrétariat »…" in page
+
+
+def test_icons_say_their_name_on_hover_and_the_body_follows_the_head(
+    login_client, technicien, group
+):
+    """V-G16 (décision 17, I-23) : le trombone, « Envoyer » et les trois points d'un message
+    disent leur nom à la souris, le même que celui lu par les lecteurs d'écran. TAB-G16
+    (D-587) : messages et champ dans la colonne qui suit l'en-tête."""
+    factories.chat_message(group, technicien, text="Le mien")
+    page = _page(login_client(technicien), group)
+    assert (
+        'title="Joindre des photos, des documents (PDF) ou des vidéos, 10 au plus">'
+        '<span class="visually-hidden">Joindre des photos, des documents (PDF) ou des vidéos, '
+        "10 au plus</span>"
+    ) in page
+    assert 'title="Envoyer"><span class="visually-hidden">Envoyer</span>' in page
+    assert (
+        '<summary class="i-more" title="Actions du message">'
+        '<span class="visually-hidden">Actions du message</span></summary>'
+    ) in page
+    head, body = page.index('class="chat-head"'), page.index('<div class="chat-body">')
+    assert head < body < page.index('class="chat-thread"') < page.index("data-compose")
 
 
 def test_a_long_group_name_is_cut_in_the_field():

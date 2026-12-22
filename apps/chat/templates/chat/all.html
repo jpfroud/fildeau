@@ -30,6 +30,6 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucun groupe pour l'instant.</p>
+    <div class="card empty-state"><span class="row-icon i-chat" aria-hidden="true"></span><p>Aucun groupe pour l'instant.</p><a class="button secondary" href="{% url 'chat:create' %}">Nouveau groupe</a></div>
   {% endif %}
 {% endblock %}

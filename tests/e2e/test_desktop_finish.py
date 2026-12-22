@@ -11,7 +11,16 @@ Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py.
 import pytest
 from playwright.sync_api import Browser, expect
 
-from tests.e2e.test_chat import TECHNICIAN, _browser, _create_group, _send, _token
+from tests.e2e.test_chat import (
+    DESK_FIELD,
+    TECHNICIAN,
+    _browser,
+    _create_group,
+    _no_csp_violation,
+    _read_by_the_technician,
+    _send,
+    _token,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -60,3 +69,34 @@ def test_a_conversation_uses_the_whole_column_beside_the_top_bar(browser: Browse
         phone.reload()
         menu = phone.locator("#site-nav")
         expect(menu.get_by_role("link", name="Groupes de discussion", exact=True)).to_be_visible()
+
+
+# Place de l'en-tête de la conversation et de la barre du haut (TAB-G16, D-587).
+HEAD = """() => {
+  const head = document.querySelector('.chat-head').getBoundingClientRect();
+  const topbar = document.querySelector('.topbar').getBoundingClientRect();
+  return {top: head.top, right: head.right, barLeft: topbar.left, barBottom: topbar.bottom};
+}"""
+
+
+def test_a_short_conversation_rests_the_field_at_the_bottom_of_the_screen(browser: Browser):
+    """TAB-G16 (D-587) : de 1024 à 1440 px, tablette couchée comprise (1180 px), le champ d'une
+    conversation courte se pose en bas de l'écran, à 0,75 rem comme quand il reste collé en
+    lisant, sans faire défiler la page ; l'en-tête reste à côté de la barre du haut, sans passer
+    dessous."""
+    token = _token()
+    name = f"Champ {token}"
+    with _browser(browser, "bureau.demo", viewport={"width": 1024, "height": 768}) as office:
+        url = _create_group(office, name, TECHNICIAN)
+        _send(office, f"Un seul message {token}")
+        for width, height in ((1024, 768), (1180, 820), (1280, 800), (1440, 900)):
+            office.set_viewport_size({"width": width, "height": height})
+            office.goto(url)
+            seen, head = office.evaluate(DESK_FIELD), office.evaluate(HEAD)
+            note = f"{width} × {height} : {seen} {head}"
+            assert abs(seen["gap"] - seen["expected"]) <= 1, f"champ loin du bas — {note}"
+            assert seen["overflow"] <= 0 and seen["scroll"] == 0, f"la page défile — {note}"
+            assert head["top"] < head["barBottom"], f"en-tête sous la barre — {note}"
+            assert head["right"] <= head["barLeft"], f"en-tête sous la barre — {note}"
+        _no_csp_violation(office)
+    _read_by_the_technician(browser, url, name)

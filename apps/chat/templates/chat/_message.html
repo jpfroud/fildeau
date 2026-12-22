@@ -32,7 +32,7 @@
       <p class="chat-meta"><time datetime="{{ message.created_at|date:'c' }}">{{ message.time }}</time></p>
       {% if message.mine and not message.is_retracted and group.is_active %}
         <details class="chat-actions">
-          <summary class="i-more"><span class="visually-hidden">Actions du message</span></summary>
+          <summary class="i-more" title="Actions du message"><span class="visually-hidden">Actions du message</span></summary>
           <form method="post" action="{% url 'chat:retract' group.pk message.pk %}" class="chat-retract" data-retract>
             {% csrf_token %}
             <p>Retirer ce message pour tout le groupe ? Le texte et les fichiers disparaissent.</p>

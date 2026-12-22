@@ -5842,6 +5842,10 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   box-shadow: none;
 }
 .chat-subtitle .chat-mute-button:hover { color: #9fe0ff; text-decoration-thickness: 2px; }
+/* Au doigt, 44 px de haut sans changer la ligne (décision 17, I-23), comme les liens de l'en-tête. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .chat-subtitle .chat-mute-button { padding-block: calc((44px - 1lh) / 2); margin-block: calc((1lh - 44px) / 2); }
+}
 .chat-muted-hint { margin: 0 0 0.6rem; font-size: 0.875rem; }
 .chat-notice {
   margin: 0 0 0.75rem;
@@ -6063,7 +6067,10 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .page.signed-in:has(.chat-compose) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
   .page.signed-in:has(.chat-compose) > .main-col { display: flex; flex: 1 0 auto; flex-direction: column; }
   .main-col > .content:has(.chat-compose) { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; }
-  .content > .chat:has(> .chat-compose) { flex: 1 0 auto; }
+  .content > .chat:has(.chat-compose) { flex: 1 0 auto; }
+  /* Ce qui suit l'en-tête (TAB-G16, D-587) n'a pas de boîte à lui ici : messages et champ
+     restent dans la colonne de la conversation, comme avant. */
+  .chat-body { display: contents; }
 }
 @media (min-width: 64rem) {
   /* G2 : en lisant, l'en-tête du groupe reste en haut, opaque comme la zone d'écriture ; un lien
@@ -6082,6 +6089,41 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 @media (min-width: 64rem) {
   .chat { display: block; }
   .chat > .chat-head ~ * { clear: right; }
+}
+/* TAB-G16 (D-587) : au bureau et sur une tablette couchée aussi, une conversation courte remplit
+   l'écran et le champ d'écriture se pose en bas (comme I-7 au téléphone), au lieu de rester sous
+   le dernier message avec un grand vide dessous. Une boîte flexible ne passe pas à côté du
+   flottant de la barre du haut (D-363) : sur une conversation où l'on écrit, la colonne
+   principale devient une grille de deux colonnes, la barre dans la seconde, à la même place ;
+   le contenu en reprend les colonnes (subgrid). L'en-tête du groupe tient dans la première, à
+   côté de la barre comme avant ; les messages et le champ prennent toute la colonne (56 rem au
+   plus) et le reste de la hauteur de l'écran visible (dvh). Le bas du champ est à 0,75 rem du
+   bas de l'écran, là où il reste collé en lisant une longue conversation. Sans subgrid ou sans
+   :has, la mise en page flottante d'avant. */
+@supports (grid-template-columns: subgrid) {
+  @media (min-width: 64rem) {
+    .signed-in .main-col:has(.chat-compose) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+    .main-col:has(.chat-compose) > .topbar { grid-area: 1 / 2; }
+    /* En-tête, puis les messages du site et l'avis d'une session terminée s'il y en a, puis le
+       reste, qui prend la hauteur libre. */
+    .main-col > .content:has(.chat-compose) {
+      grid-area: 1 / 1 / 3 / 3;
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      padding-bottom: 0;
+    }
+    .content > .chat:has(.chat-compose) { display: contents; }
+    .chat:has(.chat-compose) > * { grid-column: 1 / -1; min-width: 0; max-width: 56rem; }
+    .chat:has(.chat-compose) > .chat-head { grid-area: 1 / 1; }
+    .chat:has(.chat-compose) > .chat-body { grid-row: -2; display: flex; flex-direction: column; }
+  }
 }
 @media (forced-colors: active) {
   .chat-badge, .chat-bubble, .chat-row, .chat-tag { border: 1px solid CanvasText; }

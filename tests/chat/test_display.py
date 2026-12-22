@@ -66,6 +66,18 @@ def test_an_empty_list_never_says_there_is_no_group_at_all(client, direction, bu
     assert "Aucun groupe pour l" not in page
 
 
+def test_no_group_at_all_is_a_card_with_the_next_step(client, direction):
+    """B-F13 (point 11 de la liste L7) : « Tous les groupes » vide, une carte avec l'icône de la
+    rubrique, la phrase et « Nouveau groupe », comme les autres listes vides."""
+    client.force_login(direction)
+    page = client.get(reverse("chat:all")).content.decode()
+    assert (
+        '<div class="card empty-state"><span class="row-icon i-chat" aria-hidden="true"></span>'
+        "<p>Aucun groupe pour l'instant.</p>"
+        f'<a class="button secondary" href="{reverse("chat:create")}">Nouveau groupe</a></div>'
+    ) in page
+
+
 def test_the_office_without_the_direction_gets_no_link_to_all_groups(client, bureau):
     client.force_login(bureau)
     page = client.get(reverse("chat:groups")).content.decode()

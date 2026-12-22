@@ -137,6 +137,26 @@ COMMON_PLACES = (
     "Extérieurs",
 )
 
+# L'adresse seule, sans étage ni logement : une maison, un bon qui ne dit que la rue, une ligne
+# reprise d'Excel (D-475, D-737). En base, une partie commune de ce nom, une seule par immeuble ;
+# à l'écran, jamais : ``Location.place`` n'écrit rien et l'adresse suffit.
+UNSPECIFIED = "Lieu non précisé"
+
+
+class LocationQuerySet(models.QuerySet):
+    """L'adresse seule (``UNSPECIFIED``), et tous les autres lieux, ceux qu'une liste montre."""
+
+    @staticmethod
+    def _address_only() -> Q:
+        key = normalize.designation_key(UNSPECIFIED)
+        return Q(kind=LocationKind.PARTIE_COMMUNE, designation_key=key)
+
+    def unspecified(self):
+        return self.filter(self._address_only())
+
+    def named(self):
+        return self.exclude(self._address_only())
+
 
 class Location(models.Model):
     """Logement (étage, désignation) ou partie commune (emplacement) d'un immeuble."""
@@ -158,6 +178,8 @@ class Location(models.Model):
         blank=True,
         editable=False,
     )
+
+    objects = LocationQuerySet.as_manager()
 
     class Meta:
         verbose_name = "lieu"
@@ -184,7 +206,8 @@ class Location(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.building} — {self.place}"
+        place = self.place
+        return f"{self.building} — {place}" if place else str(self.building)
 
     def save(self, *args, **kwargs):
         self.floor_key = normalize.floor_key(self.floor)
@@ -201,6 +224,12 @@ class Location(models.Model):
         return self.kind == LocationKind.LOGEMENT
 
     @property
+    def is_unspecified(self) -> bool:
+        """L'adresse seule : ni étage, ni logement, ni emplacement."""
+        written = normalize.designation_key(self.designation)
+        return not self.is_logement and written == normalize.designation_key(UNSPECIFIED)
+
+    @property
     def floor_label(self) -> str:
         """L'étage tel qu'on le dit (décision 31) : « étage 2 » pour « 2 », « 2e » ou « 2ème
         étage » ; un étage écrit en lettres reste tel quel (« rez », « sous-sol »)."""
@@ -212,7 +241,10 @@ class Location(models.Model):
     def place(self) -> str:
         """Le lieu dans l'immeuble, écrit pareil sur toutes les pages (décision 31) : « App. 21,
         étage 2 », « Logement Studio B, étage 2 », « App. 3, rez », « Partie commune : Cave ».
-        « Logement » ne précède que ce qui ne commence pas par « App »."""
+        « Logement » ne précède que ce qui ne commence pas par « App ». Vide pour une adresse
+        seule (D-737) : qui l'écrit ne met alors ni virgule ni point médian."""
+        if self.is_unspecified:
+            return ""
         designation = self.designation.strip()
         details = ", ".join(part for part in (designation, self.floor_label) if part)
         if not self.is_logement:

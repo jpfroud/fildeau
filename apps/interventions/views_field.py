@@ -38,7 +38,7 @@ from .forms_field import (
     TimeEntryForm,
     VisitForm,
 )
-from .models import MAX_DAY_MINUTES, AttachmentKind, duration_label
+from .models import MAX_DAY_MINUTES, AttachmentKind, VisitOutcome, duration_label
 from .views import with_workers
 
 field = access_policy("field")
@@ -95,6 +95,8 @@ def _intervention(request, number, *, full=False):
 # « Modifier », les photos et le matériel (D-148) ; sans le champ, ou fermée, c'est la fiche.
 RETURNS = {"fin": "field:visit"}
 FINISHED_HOURS = "Heures enregistrées. Il reste le rapport à envoyer."
+# Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756).
+CONTINUES = "Heures enregistrées. Ce travail continue {day} : rien d'autre à faire ce soir."
 
 
 def _return_to(request) -> str:
@@ -249,6 +251,9 @@ def detail(request, number):
         # Heures du passage en cours, pas encore dans un rapport signé (recettes R10-1, R10-2) :
         # à la visite suivante d'une intervention « À poursuivre », on démarre d'abord.
         "open_hours": any(entry.visit_id is None for entry in entries),
+        # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1) : « Reprendre le
+        # travail » en grand, « Terminer et faire signer » en second.
+        "next_day": planning.next_planned_day(intervention, timezone.localdate()),
         "material": material,
         "tile_states": _tile_states(intervention, entries, material),
         # Issue et preuve de chaque passage (FR-010) ; jamais l'image de la signature.
@@ -429,6 +434,16 @@ def hours(request, number):
         form.initial["workers"] = [worker.pk for worker in form.fields["workers"].queryset]
     if request.method == "POST":
         if form.is_valid():
+            # « Terminer » mène au rapport, la suite du travail (recette R10-1) : l'ouvrier ne
+            # croit plus avoir fini quand il reste la signature et l'envoi. Avant le dernier
+            # jour prévu, il revient à la fiche : le travail continue (recette R14-1).
+            next_day = planning.next_planned_day(intervention, now.date()) if finishing else None
+            if next_day is not None:
+                message, to = CONTINUES.format(day=planning.short_date(next_day)), "field:detail"
+            elif finishing:
+                message, to = FINISHED_HOURS, "field:visit"
+            else:
+                message, to = "Heures enregistrées.", ""
             response = _write(
                 request,
                 intervention,
@@ -440,10 +455,8 @@ def hours(request, number):
                     token=_token(form),
                     **form.hours(),
                 ),
-                # « Terminer » mène au rapport, la suite du travail (recette R10-1) : l'ouvrier
-                # ne croit plus avoir fini quand il reste la signature et l'envoi.
-                FINISHED_HOURS if finishing else "Heures enregistrées.",
-                to="field:visit" if finishing else "",
+                message,
+                to=to,
             )
             if response:
                 return response
@@ -752,14 +765,17 @@ def visit(request, number):
     team = _report_team(intervention, request.user) if timer else []
     if not team:
         timer = None  # chacun a déjà ses heures : le démarrage s'efface à l'envoi, comme avant
-    form = VisitForm()
+    next_day = planning.next_planned_day(intervention, now.date())
+    form = VisitForm(next_day=next_day)
     if request.method == "POST":
-        form = VisitForm(request.POST, request.FILES or None)
+        form = VisitForm(request.POST, request.FILES or None, next_day=next_day)
         if posted and (timer is None or posted != timer.reference):
             # Heures d'un démarrage qui n'est plus celui en marche (arrêté, ou repris, par un
             # collègue) : rien n'est enregistré, la page revient avec l'état du moment, sans
             # « Choisissez au moins un intervenant. » (relecture de R10-5).
-            form = _summary_changed(request, request.POST.get("shown", ""), timer=timer, now=now)
+            form = _summary_changed(
+                request, request.POST.get("shown", ""), timer=timer, now=now, next_day=next_day
+            )
         elif form.is_valid():
             data = form.cleaned_data
             try:
@@ -779,7 +795,11 @@ def visit(request, number):
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                return _done(request, intervention, outcome, "Rapport envoyé au bureau.")
+                message = "Rapport envoyé au bureau."
+                if data["outcome"] == VisitOutcome.CONTINUE and next_day is not None:
+                    day = planning.short_date(next_day)
+                    message = f"Rapport envoyé au bureau. Ce travail continue {day}."
+                return _done(request, intervention, outcome, message)
         elif not intervention.is_field_open:
             return _closed(request, intervention)
     if form.is_bound:  # compte rendu et objet d'après l'envoi refusé
@@ -797,7 +817,7 @@ def visit(request, number):
                 "hours_end": values.get("end_time"),
             }
     elif form.data.get("shown") != shown:
-        form = _summary_changed(request, shown, timer=timer, now=now)
+        form = _summary_changed(request, shown, timer=timer, now=now, next_day=next_day)
     tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}
     # Comme la page des photos : on ne retire que les siennes (corbeille sur la vignette, C2).
     shown_photos = [tiles[pk] for pk in covered.photos if pk in tiles]
@@ -809,6 +829,7 @@ def visit(request, number):
         "photos": [(photo, photo.uploaded_by_id == request.user.pk) for photo in shown_photos],
         "has_visits": intervention.visits.exists(),
         "report_timer": timer,
+        "next_day": next_day,
         # Le nom de chacun, sauf quand les heures sont seulement les siennes.
         "report_team": "" if [w.pk for w in team] == [request.user.pk] else _names(team),
         "finish_link": _reminder_pages(intervention)["finish"],
@@ -832,7 +853,7 @@ VISIT_FIELDS = (
 )
 
 
-def _summary_changed(request, shown, *, timer=None, now=None):
+def _summary_changed(request, shown, *, timer=None, now=None, next_day=None):
     """Récapitulatif changé depuis l'affichage (D-193) : les saisies restent, la signature
     tracée est effacée et le formulaire porte l'empreinte du nouveau récapitulatif. Les heures
     du travail en marche suivent le démarrage du moment (``timer``, recette R10-5) : un autre
@@ -845,6 +866,6 @@ def _summary_changed(request, shown, *, timer=None, now=None):
         values = _finish_values(timer, now)[0] if timer is not None else {}
         for name, field in (("hours_start", "start_time"), ("hours_end", "end_time")):
             data[name] = f"{values[field]:%H:%M}" if values.get(field) else ""
-    form = VisitForm(data, request.FILES or None)
+    form = VisitForm(data, request.FILES or None, next_day=next_day)
     form.add_error(None, fieldwork.SummaryChangedError())
     return form

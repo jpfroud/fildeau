@@ -2,11 +2,11 @@
 bon » ; D-472 à D-479).
 
 Une intervention déjà faite, tenue dans un tableur. Client déjà dans le répertoire (sinon :
-l'importer d'abord) ; immeuble repris ou créé ; lieu : la partie commune « Lieu non précisé » de
-l'immeuble (D-475). Déjà présente : même client, même immeuble, même date d'intervention (date
-de « Suivi » : premier jour du rendez-vous, sinon jour de réception) et même travail comparé sans
-majuscules, accents ni espaces en trop (D-473). Créée close par ``create_closed_intervention`` :
-« Terminée » sans numéro de facture, « Facturée » avec (D-476, D-478).
+l'importer d'abord) ; immeuble repris ou créé ; lieu : l'adresse seule (D-475, D-737). Déjà
+présente : même client, même immeuble, même date d'intervention (date de « Suivi » : premier jour
+du rendez-vous, sinon jour de réception) et même travail comparé sans majuscules, accents ni
+espaces en trop (D-473). Créée close par ``create_closed_intervention`` : « Terminée » sans numéro
+de facture, « Facturée » avec (D-476, D-478).
 """
 
 from collections import defaultdict
@@ -20,21 +20,21 @@ from django.utils import timezone
 from apps.directory import normalize
 from apps.directory import services as directory_services
 from apps.directory.models import LocationKind, Requester, RequesterKind
-from apps.interventions.models import Intervention
+from apps.interventions.models import Intervention, Status
 from apps.interventions.services import create_closed_intervention
 from apps.interventions.text import clean_reference
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem, line_numbers
+from .base import NEW, PRESENT, Column, Kind, Line, Problem, address_text, line_numbers
 from .directory import NAMESAKES, client_kind, place, postal_code
-from .worksites import UNKNOWN_CLIENT
+from .worksites import UNKNOWN_CLIENT, client_name
 
 MAX_WORK = 5000  # comme la description d'une demande saisie (apps/interventions/forms.py)
+SHOWN_WORK = 100  # le début du travail, à l'aperçu
 FIRST_YEAR = 2000
 DAY_TITLE = "Date d'intervention"
 FUTURE = "La date d'intervention ne peut pas être à venir."
 TOO_OLD = f"La date d'intervention doit être en {FIRST_YEAR} ou après."
-UNSPECIFIED = "Lieu non précisé"
 # Aperçu (D-479) : annoncé sans refuser ; rien n'est gardé sur la sorte d'une étape à l'autre.
 ALIKE_ONE = (
     "La ligne {lines} ressemble à une intervention déjà dans Fildeau (même client, même adresse "
@@ -111,6 +111,11 @@ class Interventions(Kind):
         f"Au plus {max_rows:_} lignes par fichier : partagez un fichier plus long, puis importez "
         "les parties l'une après l'autre.".replace("_", "\u202f"),
     )
+    shown = ("Client", "Adresse", "Travail", "Date", "N° de facture", "État")
+    created_link = "Voir les interventions créées"
+    list_route = "tables:no_order"
+    # Sans ces filtres, « Sans bon reçu » cache les closes et les particuliers (D-471).
+    list_filters = "?etat=toutes&clients=tous"
 
     def rules(self, line: Line) -> None:
         day = line.values.get("day")
@@ -222,6 +227,17 @@ class Interventions(Kind):
             or line.values["invoice_ref"].lower() in invoices - {""}
         ]
 
+    def show(self, line: Line) -> tuple[str, ...]:
+        row = line.values
+        return (
+            client_name(row),
+            address_text(row),
+            values.cut(values.text(row["description"]), SHOWN_WORK),
+            f"{row['day']:%d.%m.%Y}",
+            row["invoice_ref"],
+            (Status.FACTUREE if row["invoice_ref"] else Status.TERMINEE).label,
+        )
+
     def create(self, row: dict, *, actor) -> None:
         matches = list(
             Requester.objects.filter(kind=row["kind"], name_key=normalize.name_key(row["client"]))[
@@ -242,9 +258,9 @@ class Interventions(Kind):
         # Le tableur ne dit que l'adresse : un lieu par immeuble, corrigé à la main au besoin.
         location, _ = directory_services.find_or_create_location(
             building=building,
-            kind=LocationKind.PARTIE_COMMUNE,
+            kind=LocationKind.LOGEMENT,
             floor="",
-            designation=UNSPECIFIED,
+            designation="",
             actor=actor,
         )
         create_closed_intervention(

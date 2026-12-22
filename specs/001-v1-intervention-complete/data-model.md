@@ -53,7 +53,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Location (logement ou partie commune)
 
-`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement.
+`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement. L'adresse seule (une maison, une ligne reprise d'Excel) est la partie commune de désignation « Lieu non précisé » (`UNSPECIFIED`), une par immeuble : `Location.place` est alors vide, jamais ces mots à l'écran (D-475, D-737).
 
 ### directory.Person (occupant ou contact)
 

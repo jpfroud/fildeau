@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import string
+from datetime import date
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
@@ -200,7 +201,7 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
 
     # Son adresse écrite sur sa fiche, puis « Nouvelle intervention » depuis elle.
     page.goto(f"{BASE_URL}/repertoire/?q={token}")
-    page.locator("main").get_by_role("link", name=client).click()
+    page.locator("main a[href*='/demandeurs/']").filter(has_text=client).click()
     page.locator("main").get_by_role("link", name="Modifier").click()
     page.locator("#id_address").fill(f"{street} 3\n1212 Exempleville")
     page.get_by_role("button", name="Enregistrer").click()
@@ -235,6 +236,106 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     building.get_by_role("button", name=re.compile("^Changer")).click()
     expect(own.get_by_role("button")).to_contain_text(address)
     assert _no_horizontal_scroll(page)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_a_private_person_is_written_once_and_the_worker_can_call_her(page: Page, screen: str):
+    """Constats R05-5 et R05-6 (D-735) : « C'est le demandeur » suit ce qui est écrit au-dessus,
+    cochée d'avance pour un particulier ; l'ouvrier lit chez qui il va. Sans contact, la fiche le
+    dit et mène au bon endroit."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    client, phone = f"Mme Essai {token}", "000 000 60 01"
+    _login(page, "bureau.demo")
+    new_request(page)
+    box = page.get_by_role("checkbox", name=re.compile("^C'est le demandeur"))
+    contact = page.locator("#id_contact_name")
+    kind = page.locator("#id_requester_kind")
+    expect(box).not_to_be_checked()
+    expect(box).to_have_accessible_name("C'est le demandeur")
+    page.get_by_label(_label("Nom ou raison sociale")).fill(client)
+    page.locator("#id_requester_phone").fill(phone)
+    expect(box).to_have_accessible_name(f"C'est le demandeur ({client}, {phone})")
+    kind.select_option("regie")
+    expect(box).not_to_be_checked()
+    expect(contact).to_be_visible()
+    # Un particulier : cochée d'avance, rien à écrire une seconde fois.
+    kind.select_option("particulier")
+    expect(box).to_be_checked()
+    expect(contact).to_be_hidden()
+    # Décochée à la main, elle le reste quand on corrige le téléphone ; puis recochée.
+    box.uncheck()
+    expect(contact).to_be_visible()
+    page.locator("#id_requester_phone").fill("000 000 60 02")
+    expect(box).to_have_accessible_name(f"C'est le demandeur ({client}, 000 000 60 02)")
+    expect(box).not_to_be_checked()
+    # Page rechargée : la saisie gardée (D-662) remet la case comme on l'avait laissée.
+    page.reload()
+    expect(page.locator(".send-kept")).to_be_visible()
+    expect(box).to_have_accessible_name(f"C'est le demandeur ({client}, 000 000 60 02)")
+    expect(kind).to_have_value("particulier")
+    expect(box).not_to_be_checked()
+    box.check()
+    page.get_by_label(_label("Rue")).fill(f"Chemin {token}")
+    page.get_by_label(_label("N°")).fill("7")
+    page.get_by_label(_label("NPA")).fill("1000")
+    page.get_by_label(_label("Localité")).fill("Exempleville")
+    page.get_by_label(_label("Étage")).fill("1er")
+    page.get_by_label(_label("Description de la demande")).fill("Robinet d'essai qui goutte.")
+    today = date.today().isoformat()
+    page.get_by_label(_label("Premier jour")).fill(today)
+    page.get_by_label("Toute la journée", exact=True).check()
+    worker = page.locator("#workers-day label").filter(has_text=re.compile("Démo Technicien(?! 2)"))
+    expect(page.locator("#workers-day-hint")).to_contain_text(f"{date.today():%d.%m.%Y}")
+    worker.first.locator("input").check()
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(NUMBER)
+    visited = NUMBER.search(page.url).group(1)
+    expect(page.locator("dl.details").first).to_contain_text(client)
+    expect(page.get_by_text("Le technicien ne verra ni nom ni téléphone.")).to_have_count(0)
+
+    # Une seconde intervention pour elle : choisie dans la liste, la case se coche aussi.
+    new_request(page)
+    page.get_by_label(_label("Nom ou raison sociale")).fill(f"essai {token}")
+    _choose(page, "requester", client)
+    expect(box).to_have_accessible_name(f"C'est le demandeur ({client}, 000 000 60 02)")
+    expect(box).to_be_checked()
+    page.locator("#picker-requester").get_by_role("button", name=re.compile("^Changer")).click()
+    expect(box).to_have_accessible_name("C'est le demandeur")
+    expect(box).not_to_be_checked()
+
+    # Une régie sans contact : enregistrée, et la fiche dit ce que l'ouvrier ne verra pas.
+    page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Essai {token}")
+    kind.select_option("regie")
+    page.get_by_label(_label("Rue")).fill(f"Chemin {token}")
+    page.get_by_label(_label("N°")).fill("9")
+    page.get_by_label(_label("NPA")).fill("1000")
+    page.get_by_label(_label("Localité")).fill("Exempleville")
+    page.get_by_label(_label("Étage")).fill("2e")
+    page.get_by_label(_label("Description de la demande")).fill("Fuite d'essai sous l'évier.")
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(NUMBER)
+    warning = page.get_by_text("Le technicien ne verra ni nom ni téléphone.")
+    expect(warning).to_be_in_viewport()
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    page.get_by_role("link", name="Ajouter un contact").click()
+    expect(page.locator("#contact-sur-place")).to_be_in_viewport()
+    contact.fill(f"Camille {token}")
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page).to_have_url(NUMBER)
+    expect(page.locator("dl.details").first).to_contain_text(f"Camille {token}")
+    expect(warning).to_have_count(0)
+
+    # Chez l'ouvrier : le nom, le téléphone et « Appeler » ; jamais « Demandeur ».
+    logout(page)
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/mes-interventions/{visited}/")
+    card = page.locator("section.info-card").filter(has_text=client)
+    expect(card).to_contain_text("000 000 60 02")
+    expect(card.get_by_role("link", name=f"Appeler {client}")).to_be_visible()
+    expect(page.get_by_text("Demandeur")).to_have_count(0)
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)

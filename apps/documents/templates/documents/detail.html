@@ -38,7 +38,7 @@
     <dl class="ws-facts">
       <div><dt>Rattaché à</dt><dd>{% if links.target %}<a href="{{ links.target }}">{{ file.target_label|dotted }}</a>{% else %}{{ file.target_label|dotted }}{% endif %}{% if file.street %}{% dot %}{{ file.street }}{% endif %}</dd></div>
       <div><dt>Ajouté</dt><dd>Le {{ file.at|date:"d.m.Y" }} à {{ file.at|time:"H:i" }}, par {{ file.author }}</dd></div>
-      <div><dt>Fichier</dt><dd class="doc-file-name">{{ file.original_name }}{% dot %}{{ file.size|filesizeformat }}</dd></div>
+      <div><dt>Fichier</dt><dd class="doc-file-name">{{ file.original_name }}{% dot %}{{ file.size|file_size }}</dd></div>
     </dl>
   </section>
 

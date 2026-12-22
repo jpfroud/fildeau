@@ -9,6 +9,7 @@ montant dans les textes (règle du dépôt : les techniciens les lisent).
 from collections.abc import Sequence
 
 from apps.stock import services as stock
+from apps.stock.display import amount_text, quantity_text
 from apps.stock.models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_UNIT, Article, Family
 
 from . import values
@@ -36,6 +37,9 @@ class Articles(Kind):
         "Une famille absente est créée.",
         "Aucun prix ni montant : les techniciens lisent ces textes.",
     )
+    shown = ("Article", "Famille", "Stock de départ", "Seuil d'alerte", "Emplacement")
+    created_link = "Voir les articles créés"
+    list_route = "stock:index"
 
     def rules(self, line: Line) -> None:
         for column in self.columns:
@@ -58,6 +62,17 @@ class Articles(Kind):
         wanted = {same(line.values["family"]): line.values["family"] for line in lines}
         new = sorted((name for key, name in wanted.items() if key not in known), key=same)
         return [f"Familles à créer : {len(new)} ({', '.join(new)})"] if new else []
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        row = line.values
+        known = Family.objects.filter(name__iexact=row["family"])
+        return (
+            row["name"],
+            known.values_list("name", flat=True).first() or row["family"],
+            amount_text(row["quantity"], row["unit"]),
+            quantity_text(row["threshold"]) if row["threshold"] else "",
+            row["location"],
+        )
 
     def create(self, row: dict, *, actor) -> None:
         family = Family.objects.filter(name__iexact=row["family"]).first()

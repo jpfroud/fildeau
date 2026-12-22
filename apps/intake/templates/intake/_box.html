@@ -8,6 +8,7 @@
         {% csrf_token %}
         <button type="submit" class="secondary">Détacher ce bon<span class="visually-hidden"> « {{ order.title }} »</span></button>
       </form>
+      {% if order.effects %}<p class="hint order-box-effects">{{ order.effects|join:" " }}</p>{% endif %}
     </div>
   {% endfor %}
   <p class="hint">« Détacher ce bon » le retire de cette intervention et le remet « À traiter », avec son fichier.</p>

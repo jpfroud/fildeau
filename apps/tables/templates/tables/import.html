@@ -13,7 +13,7 @@
       <div class="field-row">
         {# Gabarit commun du champ (D-364) : libellé, champ, aide puis erreur ; le fichier dans sa tuile (D-367). #}
         <div class="field{% if form.sorte.errors %} has-error{% endif %}">{{ form.sorte.as_field_group }}</div>
-        <div class="field{% if form.fichier.errors %} has-error{% endif %}">{{ form.fichier.as_field_group }}</div>
+        <div class="field{% if form.fichier.errors %} has-error{% endif %}" id="champ-fichier">{{ form.fichier.as_field_group }}</div>
       </div>
       <p class="tbl-hint">{{ limits }}</p>
       {# F15 : on ose vérifier, rien n'est enregistré à cette étape. #}

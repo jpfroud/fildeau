@@ -118,7 +118,7 @@ def _place(params, building):
     """Le lieu suit l'immeuble, mais ce que la page en sait reste écrit (constat R04-4, D-740) :
     l'étage et le logement tapés ou lus sur le bon, ou ceux du lieu choisi dans l'immeuble d'avant.
     Un lieu connu qui leur correspond est proposé, jamais imposé."""
-    before = Location.objects.filter(pk=_int(params.get("location_id"))).first()
+    before = Location.objects.named().filter(pk=_int(params.get("location_id"))).first()
     if before:
         kind, floor, designation = before.kind, before.floor, before.designation
     else:

@@ -9,7 +9,7 @@
     <h1 class="i-wrench">Envoyer en urgence</h1>
   </div>
   <p class="detail-title">{{ intervention.title }}</p>
-  <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
+  <p>{{ intervention.location.building }}{% if intervention.location.place %}<br><span class="hint">{{ intervention.location.place }}</span>{% endif %}</p>
   {% if replaces %}
     <p class="notice">Cette intervention a déjà une urgence en cours ({{ replaces.get_state_display|lower }})&nbsp;: ce nouvel envoi la remplace.</p>
   {% endif %}

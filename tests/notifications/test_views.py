@@ -17,7 +17,7 @@ from django.utils.html import escape
 
 from apps.directory.models import Building
 from apps.interventions import billing, meetings
-from apps.interventions.models import Absence
+from apps.interventions.models import Absence, Status
 from apps.interventions.planning import find_conflicts
 from apps.notifications import urgent, views, views_urgent
 from apps.notifications.models import (
@@ -371,6 +371,32 @@ def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien
     # La phrase finit par le lien « Ouvrir la dernière version » (liste C2, R26-7).
     assert views_urgent.STALE_DISPATCH in response.content.decode()
     assert not UrgentDispatch.objects.exists()
+
+
+def test_the_answered_urgency_offers_to_start(login_client, bureau, technicien, open_request):
+    """Constat R16-5 : l'urgence prise propose en grand « Démarrer l'intervention », qui démarre
+    vraiment ; une fois démarrée, le bouton disparaît."""
+    sent = urgent.send_designated(
+        open_request,
+        worker=technicien,
+        start=time(9, 7),
+        duration=60,
+        message="",
+        version=open_request.version,
+        actor=bureau,
+    )
+    urgent.answer(sent.dispatch.pk, actor=technicien, accept=True)
+    client = login_client(technicien)
+    card = reverse("notifications:card", args=[sent.dispatch.pk])
+    start = reverse("field:start", args=[open_request.number])
+    page = client.get(card).content.decode()
+    assert f'action="{start}"' in page
+    assert "Démarrer l'intervention</button>" in page
+    token = re.search(r'name="token" value="([^"]+)"', page).group(1)
+    client.post(start, {"token": token})
+    open_request.refresh_from_db()
+    assert open_request.status == Status.EN_COURS
+    assert f'action="{start}"' not in client.get(card).content.decode()
 
 
 def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):

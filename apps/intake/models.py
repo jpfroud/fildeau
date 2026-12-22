@@ -249,13 +249,41 @@ class ReceivedOrder(models.Model):
     part = models.PositiveSmallIntegerField("rang dans le PDF", default=0, db_default=0)
     parts = models.PositiveSmallIntegerField("bons dans le PDF", default=0, db_default=0)
     protected = models.BooleanField("PDF protégé", default=False, db_default=False)
-    # Référence écrite par ce bon sur l'intervention, et celle d'avant : « Détacher » la remet
-    # (R06-1, D-747).
+    # Adresse lue dans l'e-mail quand le PDF n'en écrit pas (R03-5) ; vide pour celles d'avant.
+    address_read_from = models.CharField(
+        "adresse lue dans",
+        max_length=5,
+        choices=ReadFrom.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    # Ce que ce bon a écrit sur l'intervention en s'y rattachant, et ce qu'il y avait avant :
+    # « Détacher » le remet (R06-1, R06-3, D-747).
     given_reference = models.CharField(
         "référence apportée", max_length=100, blank=True, default="", db_default=""
     )
     replaced_reference = models.CharField(
         "référence remplacée", max_length=100, blank=True, default="", db_default=""
+    )
+    given_contact = models.ForeignKey(
+        "directory.Person",
+        verbose_name="contact apporté",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    replaced_contact = models.ForeignKey(
+        "directory.Person",
+        verbose_name="contact remplacé",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    replaced_contact_role = models.CharField(
+        "rôle du contact remplacé", max_length=20, blank=True, default="", db_default=""
     )
     intervention = models.ForeignKey(
         "interventions.Intervention",

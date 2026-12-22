@@ -814,9 +814,14 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
    son ombre reste courte pour ne pas éteindre le bouton posé au-dessus. L'onglet ouvert se fond
    dans la barre : une lueur bleue derrière l'icône et le texte (s1-08), un trait cyan net sous le
    mot (s1-07) (D-145, D-455). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la barre
-   fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
+   fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). La barre du bouton principal
+   prend alors leur place (R02-3, D-766), sinon elle flotte 85 px trop haut, sur les champs et les
+   propositions. Tout revient 0,3 s après le champ quitté : le doigt posé sur « Enregistrer » le
+   quitte, et le bouton ne doit pas partir sous lui. */
 @media (max-width: 47.99rem) {
-  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { display: none; }
+  .tabbar, .field-actions, .request-actions, .urg-form > .actions { transition: visibility 0s 0.3s, bottom 0s 0.3s !important; }
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) :is(.tabbar, .field-actions, .request-actions, .urg-form > .actions) { bottom: env(safe-area-inset-bottom); transition-delay: 0s !important; }
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { visibility: hidden; }
 }
 .tabbar {
   position: fixed;
@@ -1593,10 +1598,10 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: var(--form
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
 }
-/* « Nouvelle intervention » et sa correction (spéc. 023, D-468) : trois groupes dans l'ordre du
-   téléphone. Dès 1024 px, deux colonnes : qui et où, puis pièces jointes et facture à gauche ; la
-   demande et son rendez-vous à droite, sur la hauteur des deux groupes de gauche (la rangée du
-   second groupe prend le reste, il suit donc le premier sans vide). Seulement le formulaire en
+/* « Nouvelle intervention » et sa correction (spéc. 023, D-468, D-792) : trois groupes dans l'ordre
+   du téléphone. Dès 1024 px, deux colonnes : qui et où, puis la facture à gauche ; la demande, son
+   rendez-vous et ses pièces jointes à droite, sur la hauteur des deux groupes de gauche (la rangée
+   du second groupe prend le reste, il suit donc le premier sans vide). Seulement le formulaire en
    groupes : les autres formulaires « request-form » gardent leur carte de 46 rem. */
 @media (min-width: 64rem) {
   .content form.request-form:has(> .request-what) {
@@ -2553,9 +2558,9 @@ a.row-card::after {
    manque de place, et un nom ou un chantier sans coupure possible revient à la ligne. */
 .sub-card .job-title { flex-wrap: wrap; }
 /* Fiche d'un sous-traitant (R-55, D-539) : les gestes à la largeur des cartes, deux par rangée dès qu'ils tiennent. */
-.sub-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
+.sub-actions { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
 .sub-actions form { margin: 0; }
-.sub-actions :is(.button, button) { justify-content: center; width: 100%; }
+.sub-actions > .button, .sub-actions > details > summary { justify-content: center; width: 100%; }
 /* Un bouton qui déplie prend la hauteur de ses voisins quand leur texte passe sur deux lignes. */
 .sub-actions > details:not([open]) > summary { height: 100%; }
 /* Un encadré de confirmation ouvert (D-392) prend toute la rangée des gestes. */
@@ -2865,13 +2870,9 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-line-act { justify-self: end; }
 .emp-line > details.remove > summary { display: flex; justify-content: center; width: max-content; margin-left: auto; }
 .emp-line > details.remove[open] { grid-column: 1 / -1; justify-self: stretch; }
-/* L'encadré ouvert : « Retirer » reste à sa place, à droite de la ligne ; l'encadré vient dessous. */
-.emp-line:has(> details.remove[open]) { position: relative; grid-template-columns: minmax(0, 1fr) 5.5rem; row-gap: 0.6rem; }
-.emp-line:has(> details.remove[open]) > .emp-line-text { min-height: var(--touch); align-content: center; }
-.emp-line > details.remove[open]:not(:only-child) > summary { position: absolute; top: 0.6rem; right: 0.9rem; margin: 0; }
 .emp-line > .button.emp-line-act { padding-inline: 0.7rem; font-size: 0.9375rem; white-space: nowrap; }
 @container (min-width: 40rem) {
-  .emp-line, .emp-line:has(> details.remove[open]) { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .emp-line { grid-template-columns: minmax(0, 1fr) 9rem; }
   .emp-line { min-height: 3.75rem; }
   .emp-line-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.3fr); align-items: center; }
   .emp-lines--own .emp-line-text { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
@@ -3626,6 +3627,9 @@ form.card > :is(h2.card-title, input[type="hidden"]:first-child + p) { margin-to
   background: #0a1a26;
 }
 .suggestion-list li + li { border-top: 1px solid rgba(126, 170, 196, 0.18); }
+/* La première proposition vient au-dessus de la barre du bouton principal (shell.js) ; quand le
+   clavier n'en laisse pas la place, elle passe devant la barre, jamais dessous (R02-3, D-766). */
+.picker:focus-within .suggestion-list > li:first-child { position: relative; z-index: 6; background: #0a1a26; }
 button.suggestion {
   width: 100%;
   justify-content: flex-start;
@@ -3638,6 +3642,18 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Ligne choisie au clavier (constat P43-3, D-740 ; core/suggestions.js) : sa couleur et sa barre. */
+.suggestion.active { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--cyan); }
+/* « Lieux connus de cet immeuble… » part avec sa liste (constat R05-8, D-740). */
+.known-places:not(:has(+ .suggestions:not([hidden]) > ul)) { display: none; }
+/* « C'est le demandeur » (constats R05-5 et R05-6, D-735) : cochée, le contact ne s'écrit pas une
+   seconde fois, ses champs se cachent. Sur la fiche, sans contact ni concierge, la phrase en jaune
+   et son bouton, sous « Aucun ». */
+.same-person { margin-bottom: 0.6rem; }
+.same-person:has(input:checked) ~ #picker-contact { display: none; }
+.same-person label { overflow-wrap: anywhere; }
+.nobody-to-call > p { display: flex; align-items: center; gap: 0.4rem; margin: 0.25rem 0 0.6rem; color: var(--amber-text); font-weight: 600; }
+.nobody-to-call > p::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 /* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
    l'aide de la rue ; le NPA et la suite du formulaire ne descendent pas. */
 #hint-building:has(+ .suggestions > .hint) { display: none; }
@@ -5427,6 +5443,30 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .attach-actions > .field { flex: 1 1 14rem; min-width: 0; margin: 0; }
 /* Son aide est dite en tête de page : la barre reste basse au téléphone (lue par le lecteur d'écran). */
 .attach-actions > .field .helptext { display: none; }
+/* « Rattacher » après la recette du 22.12.2026. Au téléphone, « Rattacher à 2026-0303 » prend toute la
+   largeur et « Annuler » passe dessous, comme dans les autres formulaires (R06-11) ; le libellé de la
+   référence reste à gauche de son champ, la barre reste basse. */
+@media (max-width: 47.99rem) {
+  .request-actions.attach-actions { flex-wrap: wrap; gap: 0.5rem; }
+  .request-actions.attach-actions > :is(.cta, .button.secondary) { flex: 1 1 100%; }
+  .attach-actions > .field { display: flex; flex: 1 1 100%; align-items: center; gap: 0.6rem; }
+  .attach-actions > .field > label { flex: 0 1 auto; margin: 0; }
+  .attach-actions > .field > input { flex: 1 1 8rem; width: 8rem; min-width: 0; }
+  html:has(.attach-actions) { scroll-padding-bottom: calc(18rem + env(safe-area-inset-bottom)); }
+}
+/* Le contact du bon, à ajouter à l'intervention choisie (R06-3) : une case, sur sa hauteur de doigt. */
+.attach-contact label { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); cursor: pointer; }
+.attach-contact input { flex: none; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--cyan); }
+.contact-question fieldset { margin: 0; }
+.contact-question .radios { flex-direction: column; gap: 0; }
+/* Une longue référence passe à la ligne dans sa colonne, « Travail » garde la sienne (R06-8). */
+.intake-pick table.row-table td.row-end .row-ref { max-width: 11rem; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 64rem) {
+  .intake-pick table.row-table td.row-work { min-width: 9rem; }
+}
+/* La date du travail et l'ouvrier, sous le numéro : deux lignes plutôt qu'une colonne trop large. */
+.intake-pick table.row-table td.number .hint { max-width: 12rem; white-space: normal; }
+.group-cut { margin: 0 0 0.6rem; }
 @media (min-width: 80rem) {
   .attach-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); }
   .attach-order { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; align-self: start; }
@@ -5500,7 +5540,10 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
    la marge de la rangée, la date reste donc juste sous le numéro, comme dans les listes. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
 .intake-pick .row-name label { display: inline-flex; align-items: center; min-height: var(--touch); margin-block: -0.6rem; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
-.intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
+/* La rangée choisie s'éclaire autour d'elle, sans trait entre ses cellules (recette, R06-9). */
+@media (min-width: 64rem) {
+  .intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 1px rgba(0, 150, 255, 0.3), inset 0 -1px rgba(0, 150, 255, 0.3); }
+}
 /* Le cadre du choix ne s'élargit plus au tableau des demandes (D-361) : il garde la largeur de
    la page, et le tableau défile au besoin dans son cadre, jamais la page. */
 @media (min-width: 48.01rem) {
@@ -5536,8 +5579,10 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 /* Temps arrêté, rapport à faire (constat R10-2) : « Reprendre » sous le rapport, plus discret,
    à la hauteur du doigt. */
 .field-actions .resume { margin-top: 0.5rem; }
-.field-actions .resume button { min-height: var(--touch); font-size: 1rem; }
-.field-actions .resume button::before { width: 1.15rem; height: 1.15rem; }
+.field-actions .resume :is(button, .button) { min-height: var(--touch); font-size: 1rem; }
+.field-actions .resume :is(button, .button)::before { width: 1.15rem; height: 1.15rem; }
+/* Travail de plusieurs jours (recette R14-1) : « Terminer et faire signer » en second, un lien. */
+.field-actions p.resume { margin-bottom: 0; }
 @media (min-width: 64rem) {
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */
@@ -6389,11 +6434,12 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 /* Ligne d'issue du récapitulatif : rien tant qu'aucune issue n'est choisie (D-404) ; sans `:has`,
    jamais montrée. */
 .outcome-line { display: none; margin: 0.45rem 0 0; color: var(--sky-text); font-weight: 700; }
-.outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre { display: none; }
+.outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre, .outcome-line > .outcome-continue { display: none; }
 @supports selector(:has(*)) {
   .visit-page:has(input[name="outcome"]:checked) .outcome-line { display: block; }
   .visit-page:has(input[name="outcome"][value="terminee"]:checked) .outcome-line > .outcome-terminee,
-  .visit-page:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre { display: inline; }
+  .visit-page:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre,
+  .visit-page:has(input[name="outcome"][value="continue"]:checked) .outcome-line > .outcome-continue { display: inline; }
   .visit-form:not(:has(input[name="outcome"][value="a_poursuivre"]:checked)) .continue-fields { display: none; }
   .visit-form:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked) .proof-signature { display: none; }
   .visit-form:not(:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked)) .proof-remark { display: none; }
@@ -6611,6 +6657,11 @@ button.signature-clear {
 .ntf-device-actions details.remove summary { min-height: max(44px, 2.875rem); padding: 0.55rem 1.15rem; }
 /* « Cet appareil » : celui qu'on tient, dans la liste (constat R58-4). */
 .ntf-this { color: var(--cyan); }
+/* « Retirer » ouvert : les deux boutons restent en place, la question prend toute la carte (D-767). */
+.ntf-device:has(details[open]) { justify-content: flex-start; column-gap: 0.5rem; }
+.ntf-device:has(details[open]) > .ntf-device-text { flex: 1 1 0; }
+.ntf-device:has(details[open]) > .ntf-device-actions { display: contents; }
+@media (max-width: 30rem) { .ntf-device > .ntf-device-text, .ntf-device:has(details[open]) > .ntf-device-text { flex: 1 1 100%; } }
 
 /* État d'une urgence ouverte (FR-023) : le texte dit l'état ; la teinte le double (rouge : sans
    réponse ou refusée ; ambre : en attente ; vert : prise). */
@@ -6799,8 +6850,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .urg-form > .actions { position: sticky; z-index: 5; bottom: calc(4.6rem + env(safe-area-inset-bottom)); margin: 1rem -0.9rem 0; padding: 0.9rem 0.9rem 0.5rem; background: linear-gradient(180deg, transparent, var(--bg) 0.8rem); }
   .urg-form > .actions .urg-send { width: 100%; min-height: 52px; }
   html:has(.urg-form) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
-  /* Les onglets se cachent tant qu'un champ attend le clavier : le bouton descend à leur place. */
-  body:has(.urg-form :is(input:not([type="radio"], [type="checkbox"]), textarea, select):focus) .urg-form > .actions { bottom: env(safe-area-inset-bottom); }
 }
 /* N-G1 (D-484, FR-015 de la spéc. 004) : sous le nom, sa journée en mots courts, une ligne par
    rendez-vous ou absence, qui passe à la ligne plutôt que d'être coupée ; « Ne reçoit pas les
@@ -7140,7 +7189,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-steps--office .ws-step-actions:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, auto); }
   .ws-steps--office .ws-step-actions:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(-n + 3) { grid-column: span 2; }
-  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(n + 4):not([open]) { grid-column: span 3; }
+  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(n + 4):not([open]),
+  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > details[open] > summary { grid-column: span 3; }
 }
 .ws-step-photos { list-style: none; display: grid; grid-template-columns: repeat(2, 4.35rem); align-self: start; gap: 0.35rem; margin: 0; padding: 0; }
 @media (max-width: 23rem) {
@@ -9193,6 +9243,12 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-list-bar .list-search--bar input[type="search"],
   .doc-list-bar .list-search-clear { min-height: 44px; }
 }
+/* Tablette (R52-6, D-698) : onglets, recherche avec son texte d'aide entier et « Ajouter un
+   document » sur la même rangée, comme s1-16 ; le bouton passait seul dessous. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .doc-list-bar { --search-text: 12.5rem; column-gap: 0.75rem; }
+  .doc-list-bar .tabs a { padding-inline: 0.7rem; }
+}
 /* Ajout, modification, retrait : un nom ou une adresse d'un seul long mot passe à la ligne
    (titre, retour, choix du rattachement) au lieu de faire défiler la page de côté à 320 px. */
 .doc-page { overflow-wrap: anywhere; }
@@ -9215,9 +9271,6 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 #doc-search-keep, #doc-search-clear { display: contents; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
-/* Colonne de la visibilité de largeur fixe, pastille calée à gauche : la colonne ne bouge pas
-   d'une rangée à l'autre (lot L5, C-F3) ; elle tient « Bureau seulement » et la marque « Prix »
-   (C-G2), qui passe dessous si la police est plus large. */
 .doc-row {
   position: relative;
   display: grid;
@@ -9244,15 +9297,27 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
 @media (hover: hover) { .doc-row:hover { border-color: rgba(34, 211, 245, 0.5); } }
-/* Relecture iOS du groupe 2 (R-8, D-538) : la colonne de la pastille n'existe que pour le
-   bureau, seul à la voir ; dans une liste plus étroite que 52 rem (tablette), elle passe sous le
-   titre comme au téléphone, plutôt que de couper la date à côté d'une place vide. */
+/* Pastilles du bureau, seul à les voir (R-8, D-538). Étroit : sous le texte. Dès 38 rem (tablette
+   comprise, R52-6, D-698) : une colonne à droite, comme s1-16, à la largeur de la plus longue, la
+   même pour toute la liste (« subgrid » ; largeur fixe là où il manque) ; « Bureau seulement » et
+   « Prix » toujours côte à côte, et une rangée d'une ou de deux lignes a la même hauteur. */
 .doc-list { container-type: inline-size; }
-.doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr) 14rem; }
-@container (max-width: 52rem) {
-  .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding-block: 0.55rem; }
-  .doc-row--flags .doc-row-flags { grid-column: 2; }
+.doc-list--flags { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.3rem; }
+.doc-list--flags > li { grid-column: 1 / -1; min-width: 0; }
+.doc-row--flags { row-gap: 0.3rem; padding-block: 0.55rem; }
+.doc-row--flags > .doc-row-flags { grid-column: 2; }
+@container (min-width: 38rem) {
+  .doc-list--flags > li, .doc-list--flags > li > .doc-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 3.05rem minmax(0, 1fr) 16rem;
+    grid-template-columns: subgrid;
+    column-gap: 1.3rem;
+  }
+  .doc-list--flags > li > .doc-row { min-height: 4.5rem; padding-block: 0.1rem; }
+  .doc-row--flags > .doc-row-flags { flex-wrap: nowrap; grid-column: 3; white-space: nowrap; }
 }
+@container (min-width: 60rem) { .doc-list--flags > li > .doc-row { min-height: 3.3rem; } }
 /* Vignette d'une photo (R-7) : le rond de la nature, rempli par l'image. */
 .doc-thumb { object-fit: cover; padding: 0; background: #0a2437; }
 .doc-tile {
@@ -9282,9 +9347,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Marque « Prix » d'un document « Bureau seulement » (lot L5, C-G2) : ambre, mot écrit, à la taille
    de la pastille « Bureau seulement », partout (R-62, D-539, D-615). */
 .doc-price-mark { display: inline-flex; align-items: center; min-height: 1.9rem; padding: 0 0.8rem; color: var(--amber-text); font-size: 0.9375rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
-@media (max-width: 48rem) {
-  .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
-  .doc-row-flags { grid-column: 2; }
+@media (max-width: 47.99rem) {
+  .doc-row { padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
 }
 /* « Rattaché à » en tapant (R52-2, D-692) : la liste d'aide de « Nouvelle intervention », où chaque
    ligne dit ce qu'elle est : icône ronde, nom, puis la sorte et la rue dessous. */
@@ -10020,7 +10084,6 @@ details.remove > summary.link-button {
 }
 details.remove[open] { flex-basis: 100%; }
 details.remove > form {
-  max-width: 36rem;
   margin: 0;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--danger-text);
@@ -10029,6 +10092,20 @@ details.remove > form {
 }
 details.remove > form > p { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
 details.remove > form .actions { margin: 0; }
+/* Où la question s'ouvre (R32-5, R39-10, D-767) : sous la rangée de son bouton, sur toute la largeur.
+   « details » n'a plus de boîte à lui : son bouton garde sa place, ses voisins aussi. Les congés et
+   les prises au dépôt, qui tenaient déjà leur bouton en place, gardent leur règle. */
+@supports selector(::details-content) {
+  details.remove[open]:not(.emp-leave-do, .take-cancel, .emp-decide > *) {
+    display: contents;
+    & > summary { justify-self: start; margin-bottom: 0; }
+    &::details-content { flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; margin-top: 0.5rem; contain: inline-size; }
+  }
+  /* Un bouton après lui (« Nouvel envoi ») reste sur la rangée : la question vient après tous. */
+  .actions:not(.sub-actions) > details.remove[open]::details-content { order: 1; }
+  .emp-line > details.remove[open] > summary { justify-self: end; }
+  .chat-member-remove[open] > summary { grid-column: -2; }
+}
 .chat-member-remove > summary { min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; white-space: nowrap; }
 .chat-retract .actions { margin: 0; }
 .thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }

@@ -137,6 +137,8 @@ class RequestForm(DirectoryChoices, forms.Form):
     location_kind = forms.ChoiceField(required=False, choices=LocationKind.choices)
     floor = forms.CharField(required=False, max_length=50)
     designation = forms.CharField(required=False, max_length=100)
+    # « C'est le demandeur » (R05-5, R05-6, D-735) : le contact est la personne de « Demandeur ».
+    contact_is_requester = forms.BooleanField(required=False)
     contact_id = forms.IntegerField(required=False, min_value=1)
     contact_name = forms.CharField(required=False, max_length=200)
     contact_phone = PhoneField(required=False, max_length=50)
@@ -227,18 +229,26 @@ class RequestForm(DirectoryChoices, forms.Form):
             self._clean_new_location()
 
     def _clean_new_location(self) -> None:
+        """Étage et logement sont facultatifs : une maison n'en a pas, un bon ne les dit pas
+        toujours ; vides, le lieu est l'adresse seule (constat R05-2, D-737)."""
         data = self.cleaned_data
         kind = data.get("location_kind") or LocationKind.LOGEMENT
         data["location_kind"] = kind
-        floor_key = normalize.floor_key(data.get("floor"))
-        designation_key = normalize.designation_key(data.get("designation"))
-        if kind == LocationKind.PARTIE_COMMUNE and not designation_key:
+        if kind == LocationKind.PARTIE_COMMUNE and not normalize.designation_key(
+            data.get("designation")
+        ):
             self.add_error("designation", "Indiquez l'emplacement de la partie commune.")
-        elif kind == LocationKind.LOGEMENT and not floor_key and not designation_key:
-            self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
 
     def _clean_contact(self) -> None:
         data = self.cleaned_data
+        if data.get("contact_is_requester"):
+            # La case cache le contact choisi ou écrit : il ne compte plus, ses erreurs non plus.
+            # Une personne choisie ne sert qu'à reconnaître le demandeur (``requester_on_site``).
+            for name in ("contact_id", "contact_name", "contact_phone"):
+                self.errors.pop(name, None)
+            data["contact"] = Person.objects.filter(pk=data.get("contact_id")).first()
+            data["contact_name"] = data["contact_phone"] = ""
+            return
         data["contact"] = self._existing(Person.objects, "contact_id", "Ce contact")
         if not normalize.text(data.get("contact_name")):
             data["contact_name"] = ""
@@ -260,6 +270,14 @@ class RequestForm(DirectoryChoices, forms.Form):
         if location and building and location.building_id != building.pk:
             location = None
         requester = self._requester_picker("requester")
+        contact = pickers.contact_picker(
+            selected=self._chosen(Person.objects, "contact_id"),
+            values={
+                "name": self._submitted("contact_name"),
+                "phone": self._submitted("contact_phone"),
+            },
+            errors=self._picker_errors(id="contact_id", name="contact_name", phone="contact_phone"),
+        )
         return {
             "requester": requester,
             "invoice": self._requester_picker("invoice"),
@@ -280,16 +298,8 @@ class RequestForm(DirectoryChoices, forms.Form):
                     id="location_id", kind="location_kind", floor="floor", designation="designation"
                 ),
             ),
-            "contact": pickers.contact_picker(
-                selected=self._chosen(Person.objects, "contact_id"),
-                values={
-                    "name": self._submitted("contact_name"),
-                    "phone": self._submitted("contact_phone"),
-                },
-                errors=self._picker_errors(
-                    id="contact_id", name="contact_name", phone="contact_phone"
-                ),
-            ),
+            "same": pickers.SamePerson(self._same_person(requester, contact), requester.who),
+            "contact": contact,
             "concierge": pickers.person_picker(
                 "concierge",
                 selected=self._concierge(building),
@@ -302,6 +312,14 @@ class RequestForm(DirectoryChoices, forms.Form):
                 ),
             ),
         }
+
+    def _same_person(self, requester, contact) -> bool:
+        """« C'est le demandeur » : cochée d'avance pour un particulier, sauf si un contact est déjà
+        écrit (un bon) ; ensuite, telle que la personne l'a laissée (D-735)."""
+        ticked = self["contact_is_requester"].value()
+        if ticked is None:
+            return requester.who_kind == RequesterKind.PARTICULIER and not contact.filled
+        return bool(ticked)
 
     def _typed_place(self) -> str:
         """Clé de l'adresse écrite dans les champs, pour ne pas proposer la même."""
@@ -329,6 +347,10 @@ class RequestUpdateForm(RequestForm):
             "building_id": intervention.location.building_id,
             "location_id": intervention.location_id,
             "location_kind": intervention.location.kind,
+            # Jamais cochée d'avance ici : corriger autre chose n'ajoute pas un contact (D-735).
+            "contact_is_requester": directory.is_requester(
+                intervention.onsite_contact, intervention.requester
+            ),
             "contact_id": intervention.onsite_contact_id,
             "contact_role": intervention.onsite_contact_role or ContactRole.OCCUPANT,
             "subject": intervention.subject,

@@ -236,7 +236,7 @@ def row(intervention) -> tuple[str, ...]:
         f"{intervention.intervention_date:%d.%m.%Y}",
         intervention.title,
         intervention.requester.name,
-        f"{location.building}\n{location.place}",
+        "\n".join(part for part in (str(location.building), location.place) if part),
         intervention.get_status_display(),
         intervention.invoice_ref,
     )

@@ -119,6 +119,7 @@ class DirectoryChoices:
 
 
 class RequestForm(DirectoryChoices, forms.Form):
+    optional_fields = ("subject", "work_order_ref")
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
@@ -144,7 +145,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     )
     # Objet facultatif (F1, D-190, FR-001) : le titre de l'intervention partout.
     subject = forms.CharField(
-        label="Objet (facultatif)",
+        label="Objet",
         required=False,
         strip=False,
         widget=forms.TextInput(attrs={"maxlength": MAX_SUBJECT}),
@@ -168,7 +169,7 @@ class RequestForm(DirectoryChoices, forms.Form):
         label="Référence du bon",
         required=False,
         max_length=100,
-        help_text="Facultative : elle peut être complétée plus tard.",
+        help_text="Elle peut être complétée plus tard.",
     )
 
     invoice_id = forms.IntegerField(required=False, min_value=1)
@@ -365,11 +366,13 @@ class AttachmentForm(forms.Form):
 class LaterWorkOrderForm(AttachmentForm):
     """Ajout sur la fiche : le bon reçu plus tard et sa référence (FR-025, US2-7)."""
 
+    optional_fields = ("work_order_ref",)
+
     work_order_ref = forms.CharField(
         label="Référence du bon",
         required=False,
         max_length=100,
-        help_text="Facultative ; remplace la référence actuelle si vous en saisissez une.",
+        help_text="Remplace la référence actuelle si vous en saisissez une.",
     )
 
     def __init__(self, *args, **kwargs):

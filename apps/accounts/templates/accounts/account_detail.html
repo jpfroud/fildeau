@@ -3,7 +3,7 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:detail' account.pk %}"><span class="visually-hidden">Retour à la fiche de {{ account.display_name }}</span></a>
-    <h1>Compte et accès</h1>
+    <h1 class="i-users">Compte et accès</h1>
   </div>
   <p><strong>{{ account.display_name }}</strong></p>
   <p>Identifiant : <strong>{{ account.username }}</strong> · <span class="status {{ account.is_active|yesno:'status--ok,status--off' }}">{{ account.is_active|yesno:"Actif,Désactivé" }}</span></p>
@@ -13,7 +13,7 @@
   <form method="post" class="stack card" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
-    <button type="submit">Enregistrer</button>
+    <button type="submit" class="cta i-check">Enregistrer</button>
   </form>
 
   <h2>Sécurité</h2>
@@ -47,7 +47,7 @@
       {% else %}
         <form method="post" action="{% url 'accounts:reactivate' account.pk %}">
           {% csrf_token %}
-          <button type="submit">Réactiver le compte</button>
+          <button type="submit" class="cta i-check">Réactiver le compte</button>
         </form>
       {% endif %}
     {% endif %}

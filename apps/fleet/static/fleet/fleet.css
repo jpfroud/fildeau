@@ -213,13 +213,13 @@
 .vehicle-state { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
 .vehicle-due { color: #d4e0e9; font-size: 0.875rem; white-space: nowrap; }
 .vehicle-list-title { margin: 0.5rem 0 0.75rem; }
-/* Un nom long (pire cas des mots longs) passe à la ligne dans le titre de la fiche et le lien
-   de retour du formulaire : jamais de défilement de côté à 320 px. */
-h1.vehicle-heading, .vehicle-back { overflow-wrap: anywhere; }
+/* Un nom long (pire cas des mots longs) passe à la ligne dans le titre de la fiche : jamais de
+   défilement de côté à 320 px. Le retour est le bouton carré de l'en-tête commun (D-365). */
+h1.vehicle-heading { overflow-wrap: anywhere; }
 .vehicle-heading { min-width: 0; }
 .vehicle-retired-link { margin: 1rem 0 0; }
-/* Liens de retour et liens sous la liste : cibles de 44 px (FR-033), comme « Voir tout ». */
-.vehicle-back a, .vehicle-retired-link a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Liens sous la liste : cibles de 44 px (FR-033), comme « Voir tout ». */
+.vehicle-retired-link a { display: inline-flex; align-items: center; min-height: 44px; }
 .vehicle-tiles .tile { cursor: default; }
 /* Mêmes dessins et même lumière que les tuiles du tableau de bord (« --tile-… », site.css, L8) :
    seules les couleurs changent. */

@@ -16,8 +16,9 @@
   <form method="post" enctype="multipart/form-data" action="{% url 'tables:import_check' %}" class="request-form tbl-import-form" hx-encoding="multipart/form-data" novalidate>
     {% csrf_token %}
     <div class="field-row">
-      <div class="field">{{ form.sorte.label_tag }}{{ form.sorte }}{{ form.sorte.errors }}</div>
-      <div class="field">{{ form.fichier.label_tag }}{{ form.fichier }}{{ form.fichier.errors }}</div>
+      {# Gabarit commun du champ (D-364) : libellé, champ, aide puis erreur ; le fichier dans sa tuile (D-367). #}
+      <div class="field{% if form.sorte.errors %} has-error{% endif %}">{{ form.sorte.as_field_group }}</div>
+      <div class="field{% if form.fichier.errors %} has-error{% endif %}">{{ form.fichier.as_field_group }}</div>
     </div>
     <p class="tbl-hint">{{ limits }}</p>
     <div class="actions"><button type="submit" hx-post="{% url 'tables:import_check' %}" hx-target="#apercu">Vérifier</button></div>

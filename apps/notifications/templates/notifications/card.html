@@ -5,7 +5,7 @@
   {# Fiche réduite de l'urgence (spec 004, FR-026), bâtie comme la fiche du technicien (s1-08, C2, D-203) : carte d'en-tête (tuile d'icône, objet, pastilles « Urgent » et heure, adresse avec chevron), « Contact » seulement pour qui voit déjà la fiche, « Description » avec la consigne du bureau, puis la grande action. Jamais de prix, de facturation, de pièces jointes ni d'historique. #}
   <div class="page-head field-head">
     <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
-    <h1 class="urg-title">Urgence</h1>
+    <h1 class="urg-title i-wrench">Urgence</h1>
     <span class="head-number">{{ intervention.number }}</span>
   </div>
   {% if closed_text %}

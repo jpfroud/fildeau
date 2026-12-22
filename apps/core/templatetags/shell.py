@@ -1,7 +1,10 @@
 """Petits filtres de l'enveloppe des pages (look « Noir Premium », docs/design)."""
 
+from datetime import timedelta
+
 from django import template
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
 
@@ -52,3 +55,20 @@ def initials(user) -> str:
     if first or last:
         return f"{first[:1]}{last[:1]}".upper()
     return (getattr(user, "username", "") or "?")[:2].upper()
+
+
+@register.filter
+def day_and_time(value) -> str:
+    """Moment d'un événement écrit comme au tableau de bord (N-F6) : « aujourd'hui – 14:23 »,
+    « hier – 16:32 », sinon « 12.12.2026 – 14:21 ». Vide sans date."""
+    if not value:
+        return ""
+    local = timezone.localtime(value)
+    today = timezone.localdate()
+    if local.date() == today:
+        day = "aujourd'hui"
+    elif local.date() == today - timedelta(days=1):
+        day = "hier"
+    else:
+        day = f"{local:%d.%m.%Y}"
+    return f"{day} – {local:%H:%M}"

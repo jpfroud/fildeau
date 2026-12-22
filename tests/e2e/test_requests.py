@@ -20,6 +20,7 @@ BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
 NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+TOP = "node => node.getBoundingClientRect().top + window.scrollY"
 
 VIEWPORTS = [
     pytest.param(
@@ -89,9 +90,17 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(page.locator("#suggest-requester")).to_contain_text("il sera ajouté au répertoire")
     page.locator("#id_requester_kind").select_option("regie")
     page.locator("#id_requester_phone").fill("000 000 00 00")
+    postal_code = page.get_by_label(_label("NPA"))
+    before = postal_code.evaluate(TOP)
     page.get_by_label(_label("Rue")).fill(street)
     page.get_by_label(_label("N°")).fill("5")
-    page.get_by_label(_label("NPA")).fill("1000")
+    # Adresse inconnue : une phrase à la place de l'aide, et les champs ne descendent pas (R04-9).
+    expect(page.locator("#suggest-building")).to_have_text(
+        "Adresse inconnue : l'immeuble sera ajouté au répertoire."
+    )
+    expect(page.locator("#hint-building")).to_be_hidden()
+    assert abs(postal_code.evaluate(TOP) - before) <= 1
+    postal_code.fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("2e")
     page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 21")
@@ -114,9 +123,17 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"essai {token[:4]}")
     _choose(page, "requester", requester)
     expect(page.locator("#picker-requester")).to_contain_text(requester)
+    # L'étage déjà écrit reste quand l'immeuble est choisi, puis changé (R04-4).
+    page.get_by_label(_label("Étage")).fill("2e")
     page.get_by_label(_label("Rue")).fill(f"rue {token[:5]}")
     _choose(page, "building", street)
     expect(page.locator("#picker-building")).to_contain_text(f"{street} 5, 1000 Exempleville")
+    expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
+    page.locator("#picker-building").get_by_role("button", name=re.compile("^Changer")).click()
+    expect(page.locator("#suggest-location")).to_have_count(0)
+    expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
+    page.get_by_label(_label("Rue")).fill(f"rue {token[:5]}")
+    _choose(page, "building", street)
     _choose(page, "location", "App. 21, étage 2")
     # Logement choisi : son occupant est proposé comme contact.
     expect(page.locator("#picker-contact")).to_contain_text(occupant)

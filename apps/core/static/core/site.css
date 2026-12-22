@@ -3212,7 +3212,9 @@ fieldset.section > legend {
   font-weight: 700;
   font-size: 1.1rem;
 }
-fieldset.section > legend + * { clear: both; }
+/* Tout ce qui suit le titre, pas seulement le premier élément : une partie encore vide (« Son
+   adresse ») n'est pas affichée, et la rangée d'après perdait sa largeur à côté du titre. */
+fieldset.section > legend ~ * { clear: both; }
 /* Partie repliable d'un formulaire (« Facturer à quelqu'un d'autre », et « Pièces jointes » au
    téléphone, dans « Nouvelle intervention », spéc. 023, D-468) : une carte comme les autres
    parties, son titre est le bouton qui l'ouvre (cible de 44 px). */
@@ -3606,6 +3608,11 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
+   l'aide de la rue ; le NPA et la suite du formulaire ne descendent pas. */
+#hint-building:has(+ .suggestions > .hint) { display: none; }
+#hint-building + .suggestions:has(> .hint) { margin-top: -0.7rem; }
+#hint-building + .suggestions > .hint { margin: 0; }
 
 /* Détails : étiquettes en bleu clair au-dessus des valeurs (M1). */
 dl.details { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: 0.75rem 1.25rem; }

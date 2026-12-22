@@ -10,8 +10,9 @@ from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
-from django.db.models import Case, IntegerField, Q, Value, When
+from django.db.models import Case, DateField, F, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
 
 from apps.core import search
 from apps.directory import normalize
@@ -37,7 +38,7 @@ COLUMNS = (
     "Objet",
     "Demandeur",
     "Adresse et lieu",
-    "Statut",
+    "État",
     "Référence de facture",
 )
 
@@ -63,7 +64,7 @@ class TrackingForm(forms.Form):
     """Filtres de la vue de suivi ; tous facultatifs, lus dans l'adresse de la page."""
 
     etat = forms.ChoiceField(
-        label="Statut",
+        label="État",
         choices=STATES,
         required=False,
         error_messages={"invalid_choice": UNKNOWN_CHOICE},
@@ -150,8 +151,33 @@ def search_context(text: str) -> dict:
     return {"search": text, "query": urlencode({"q": text}) if text else ""}
 
 
+def today_first(today: date) -> tuple:
+    """Ordre du suivi (décision 27) : les interventions du jour, puis les jours suivants, la plus
+    proche d'abord, puis les plus anciennes, la plus récente d'abord ; à date égale, la dernière
+    reçue d'abord. L'écran, l'export et la recherche suivent cet ordre."""
+    period = Case(
+        When(intervention_date=today, then=Value(0)),
+        When(intervention_date__gt=today, then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+    upcoming = Case(
+        When(intervention_date__gt=today, then=F("intervention_date")),
+        default=Value(None),
+        output_field=DateField(),
+    )
+    return (
+        period.asc(),
+        upcoming.asc(nulls_last=True),
+        F("intervention_date").desc(),
+        F("created_at").desc(),
+        F("pk").desc(),
+    )
+
+
 def filter_interventions(queryset, filters: dict):
-    """La liste de la vue de suivi, la plus récente d'abord : une seule fonction (CA-8)."""
+    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) : une seule fonction
+    pour l'écran, l'export et la recherche (CA-8)."""
     state = filters.get("etat") or TO_PROCESS
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
@@ -175,7 +201,7 @@ def filter_interventions(queryset, filters: dict):
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
     return found.select_related("requester", "location__building").order_by(
-        "-intervention_date", "-created_at", "-pk"
+        *today_first(timezone.localdate())
     )
 
 

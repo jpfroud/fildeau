@@ -39,6 +39,8 @@ class InterventionSearch:
                 ),
                 url=reverse("interventions:detail", args=[intervention.number]),
                 icon="i-wrench",
+                card="interventions/_search_card.html",
+                item=intervention,
             )
             for intervention in rows
         ]

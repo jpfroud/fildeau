@@ -274,10 +274,12 @@ def test_office_search_finds_an_invoiced_intervention(login_client, bureau):
     done = factories.intervention(bureau, description="Chauffe-eau d'essai")
     factories.force_status(done, "facturee")
     client = login_client(bureau)
+    row = f'href="{reverse("interventions:detail", args=[done.number])}"'
     found = client.get(reverse("billing:tracking"), {"etat": "toutes", "q": done.number})
-    assert f">{done.number}<" in found.content.decode()
+    assert row in found.content.decode()
+    # Le nombre cherché reste écrit dans les filtres choisis (R-20), sans rangée.
     default = client.get(reverse("billing:tracking"), {"q": done.number})
-    assert f">{done.number}<" not in default.content.decode()
+    assert row not in default.content.decode()
 
 
 @pytest.mark.django_db

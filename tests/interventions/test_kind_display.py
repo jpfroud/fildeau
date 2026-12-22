@@ -99,7 +99,8 @@ def test_to_plan_shows_the_pill_and_the_due_date(login_client, bureau, rule):
     assert f'{PILL} <span class="due-date">Échéance le 31.08.2027</span>' in page
     assert '<span class="hint due-hint">' in page
     assert occurrence.intervention.number in page and repair.number in page
-    assert page.count("job-kind--maintenance") == 1
+    # La carte (téléphone, tablette) et la rangée du bureau (R-131) : l'entretien seulement.
+    assert page.count("job-kind--maintenance") == 2
 
 
 def test_the_office_list_and_detail_show_the_pill(login_client, bureau, rule):
@@ -107,7 +108,7 @@ def test_the_office_list_and_detail_show_the_pill(login_client, bureau, rule):
     repair = factories.intervention(bureau)
     office = login_client(bureau)
     listing = office.get(reverse("interventions:list")).content.decode()
-    assert listing.count("job-kind--maintenance") == 1
+    assert listing.count("job-kind--maintenance") == 2  # la carte et la rangée (R-131)
     detail = office.get(
         reverse("interventions:detail", args=[occurrence.intervention.number])
     ).content.decode()

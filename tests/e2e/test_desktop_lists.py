@@ -47,7 +47,8 @@ ROWS = """() => {
     if (!table || !table.tBodies.length) continue;
     const frame = wrap.getBoundingClientRect();
     for (const row of table.tBodies[0].rows) {
-      const name = row.cells[0].innerText.trim().split('\\n')[0];
+      const num = row.querySelector('.iv-num');
+      const name = num ? num.textContent.trim() : row.cells[0].innerText.trim().split('\\n')[0];
       out.rows.push(name);
       const last = row.cells[row.cells.length - 1].getBoundingClientRect();
       const over = Math.round(last.right - frame.right);

@@ -11,7 +11,7 @@
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
   <div class="actions">
     {% if intervention.status == "a_poursuivre" %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
-    <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">Statut et facturation</a>
+    <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>
     <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
     <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
     <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>

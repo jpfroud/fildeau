@@ -26,6 +26,7 @@
         <tbody>
           {% for intervention in page.object_list %}
             <tr>
+              <td class="iv-cell">{% include "interventions/_card.html" with when_label="Dernier rendez-vous" extra="interventions/billing/_card_reschedule.html" %}</td>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td><span class="clamp-2">{{ intervention.continue_reason_display }}</span>{% include "interventions/_continue_photo.html" %}</td>

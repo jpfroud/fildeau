@@ -214,7 +214,7 @@ def to_plan(request):
     interventions = with_workers(
         interventions_visible_to(request.user)
         .filter(status=Status.A_PLANIFIER)
-        .select_related("location__building")
+        .select_related("requester", "location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)

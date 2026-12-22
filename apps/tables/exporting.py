@@ -67,7 +67,7 @@ def download(data: bytes, extension: str, name: str) -> HttpResponse:
 
 
 def chosen_filters(listing, filters: dict) -> str:
-    """Filtres choisis, en mots : « Statut : Annulés, En retard, Recherche » ; le texte d'une
+    """Filtres choisis, en mots : « État : Annulés, En retard, Recherche » ; le texte d'une
     recherche n'est jamais noté (il peut contenir un nom)."""
     form = listing.form()
     chosen = []

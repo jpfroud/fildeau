@@ -149,8 +149,8 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
 
     # Il saisit la référence bexio : « Facturée ».
     _detail(office, first)
-    office.get_by_role("link", name="Statut et facturation", exact=True).click()
-    _checked(office, "Statut et facturation")
+    office.get_by_role("link", name="État et facturation", exact=True).click()
+    _checked(office, "État et facturation")
     office.get_by_label(_label("Référence de la facture bexio")).fill(reference)
     office.get_by_role("button", name="Marquer « Facturée »").click()
     _message(office, f"Intervention {first} : « Facturée ».")
@@ -160,7 +160,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
 
     # Visible dans la vue de suivi, filtrée par état et par référence.
     _interventions(office)
-    office.get_by_label(_label("Statut")).select_option("facturee")
+    office.get_by_label(_label("État")).select_option("facturee")
     office.get_by_label(_label("Rechercher")).fill(reference)
     office.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
@@ -269,8 +269,8 @@ def test_every_new_office_screen(page: Page, screen: str):
     page.get_by_label(_label("Compte rendu")).fill(f"Joint {token} changé.")
     page.get_by_role("button", name="Enregistrer le compte rendu").click()
     _message(page, "Compte rendu enregistré.")
-    page.get_by_role("link", name="Statut et facturation", exact=True).click()
-    _checked(page, "Statut et facturation")
+    page.get_by_role("link", name="État et facturation", exact=True).click()
+    _checked(page, "État et facturation")
     page.get_by_role("button", name="Annuler l'intervention").click()
     expect(page.get_by_text("Indiquez le motif.")).to_be_visible()
     _accessible(page)

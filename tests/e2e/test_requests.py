@@ -141,7 +141,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     # Liste « Demandes » : la demande urgente porte son badge.
     requests_list(page)
     row = page.get_by_role("row").filter(has_text=first)
-    expect(row.locator(".badge.urgent")).to_have_text("Urgent")
+    expect(row.locator(".badge.urgent:visible")).to_have_text("Urgent")
     assert _no_horizontal_scroll(page)
     _accessible(page)
 

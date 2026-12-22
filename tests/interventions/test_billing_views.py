@@ -1,4 +1,4 @@
-"""Écrans du bureau de L4 : fiche, « Statut et facturation », corrections et journal (T149).
+"""Écrans du bureau de L4 : fiche, « État et facturation », corrections et journal (T149).
 
 US5-2 à US5-6, US5-9 ; FR-044, FR-047 ; CA-6 ; D-044 à D-048, D-051.
 """
@@ -108,7 +108,7 @@ def test_detail_offers_rescheduling_for_to_continue(office, planned):
     assert "Motif de « À poursuivre »" in page
 
 
-# « Statut et facturation » -------------------------------------------------------------------
+# « État et facturation » -------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -136,14 +136,14 @@ def test_status_page_offers_the_actions_of_the_status(office, planned, status, o
 
 def test_status_page_says_the_state_once(office, planned):
     """Relecture du Safari d'iPhone (R-23) : l'état sous le titre, puis seul dans une carte
-    « Statut » ; la carte reste pour la référence de facture ou le motif."""
+    « État » ; la carte reste pour la référence de facture ou le motif."""
     _at(planned, "terminee")
     page = _page(office.get(_url("status", planned)))
-    assert "<dt>Statut</dt>" not in page and '<dl class="details">' not in page
+    assert "<dt>État</dt>" not in page and '<dl class="details">' not in page
     assert page.count(">Terminée<") == 1
     _status_post(office, planned, billing.INVOICE, reference="FA-12")
     page = _page(office.get(_url("status", planned)))
-    assert "<dt>Référence de facture</dt>" in page and "<dt>Statut</dt>" not in page
+    assert "<dt>Référence de facture</dt>" in page and "<dt>État</dt>" not in page
 
 
 def test_invoicing_from_the_status_page(office, planned):

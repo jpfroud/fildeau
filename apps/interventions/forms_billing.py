@@ -27,7 +27,7 @@ class VersionForm(forms.Form):
 
 
 class StatusChangeForm(VersionForm):
-    """Une action de « Statut et facturation », avec la référence ou le motif qu'elle demande."""
+    """Une action de « État et facturation », avec la référence ou le motif qu'elle demande."""
 
     reference = forms.CharField(
         label="Référence de la facture bexio",

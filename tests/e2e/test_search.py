@@ -78,7 +78,9 @@ def test_find_a_new_request_then_see_all(page: Page, screen: str):
     expect(page.get_by_role("heading", name="Recherche", exact=True)).to_be_visible()
     # La demande, son demandeur et son immeuble, chacun dans son groupe, dans l'ordre fixe.
     interventions = _group(page, "Interventions")
-    expect(interventions.get_by_role("link", name=re.compile(re.escape(number)))).to_be_visible()
+    card = interventions.get_by_role("link", name=re.compile(rf"^Robinet {token} qui fuit"))
+    expect(card).to_have_attribute("href", f"/interventions/{number}/")
+    expect(interventions).to_contain_text(number)
     expect(_group(page, "Immeubles")).to_contain_text(f"Rue {token} 7")
     expect(_group(page, "Demandeurs")).to_contain_text(f"Régie Planning {token}")
     titles = page.locator(".search-group-name").all_inner_texts()
@@ -88,7 +90,7 @@ def test_find_a_new_request_then_see_all(page: Page, screen: str):
     # « Voir tout » : le suivi dans tous les états, filtré par le même texte.
     interventions.get_by_role("link", name="Voir tout : interventions").click()
     expect(page).to_have_url(re.compile(rf"/suivi/\?etat=toutes&q={token}$"))
-    expect(page.get_by_role("link", name=number, exact=True)).to_be_visible()
+    expect(page.locator(f'main a[href="/interventions/{number}/"]:visible').first).to_be_visible()
     logout(page)
 
 

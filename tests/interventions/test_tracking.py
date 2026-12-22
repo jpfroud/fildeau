@@ -5,11 +5,12 @@ le fichier aura exactement la liste et les colonnes affichées (CA-8).
 """
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from django.utils.html import escape
 
 from apps.directory.models import Occupancy
@@ -137,6 +138,37 @@ def test_all_states_most_recent_first(office, world):
         world["warranty"],
         world["cancelled"],
     ]
+
+
+def test_today_first_then_the_coming_days_then_the_oldest(office, bureau, technicien):
+    """Décision 27 : les interventions du jour, puis les jours suivants (la plus proche d'abord),
+    puis les plus anciennes (la plus récente d'abord) ; l'export suit le même ordre (CA-8)."""
+    today = timezone.localdate()
+    requester = factories.requester("Régie Ordre")
+
+    def planned(days, street):
+        day = today + timedelta(days=days)
+        return _planned(
+            bureau, technicien, day, "planifiee", requester=requester, street=street, number="1"
+        )
+
+    later, yesterday = planned(3, "Rue Plus Tard"), planned(-1, "Rue Hier")
+    tomorrow, now = planned(1, "Rue Demain"), planned(0, "Rue du Jour")
+    received = factories.intervention(
+        bureau,
+        requester_=requester,
+        location_=factories.location(factories.building(street="Rue Reçue", number="2")),
+    )
+    Intervention.objects.filter(pk=received.pk).update(
+        created_at=timezone.now() - timedelta(days=5)
+    )
+    expected = [item.number for item in (now, tomorrow, later, yesterday, received)]
+
+    assert _found(office) == expected
+    found = tracking.filter_interventions(Intervention.objects.all(), {"etat": tracking.ALL})
+    assert [item.number for item in found] == expected
+    page = office.get(URL).content.decode()
+    assert "Aujourd'hui d'abord, puis les jours suivants" in page
 
 
 @pytest.mark.parametrize(
@@ -362,7 +394,7 @@ def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau
     shown = re.findall(r'<li><span>(.*?)</span> <a class="button secondary" href="(.*?)">', page)
     assert shown == [
         (
-            "Statut : <strong>Terminée</strong>",
+            "État : <strong>Terminée</strong>",
             "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
         ),
         ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),

@@ -11,7 +11,7 @@
     {% section_tabs %}
     <a class="button i-plus" href="{% url 'maintenance:create' %}">Nouvel entretien</a>
   </div>
-  <nav class="filter-links rule-states" aria-label="Statut des entretiens">
+  <nav class="filter-links rule-states" aria-label="État des entretiens">
     {% for key, label, count, selected in filters %}<a href="{% url 'maintenance:list' %}{% if key != 'actifs' %}?etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if rows %}

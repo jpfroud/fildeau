@@ -1,0 +1,19 @@
+{% load intervention_ui %}{% comment %}
+Une seule carte d'intervention (relecture de l'iPhone, R-131 et R-132 ; décisions 7 et 13), la même
+dans « Demandes », « Suivi », « À planifier », « À reprogrammer », « À facturer », la recherche et
+l'historique d'un immeuble, d'un lieu ou d'une régie. Au téléphone : l'objet en titre (deux lignes au
+plus), l'état en haut à droite, la flèche ; puis le rendez-vous (sinon l'échéance d'un entretien ou
+la réception), l'adresse, et en petit le numéro et le demandeur. De 768 à 1023 px : deux lignes
+(site.css). Dès 1024 px, les listes reprennent leurs colonnes et la carte s'efface ; la recherche la
+garde (« alone »).
+Paramètres : intervention ; when_label, mot devant la date (« Dernier rendez-vous ») ; extra,
+gabarit de la ligne en plus selon la page ; alone, carte hors d'un tableau.
+{% endcomment %}<div class="iv-card{% if alone %} iv-card--alone{% endif %}">
+  <a class="iv-title" href="{% url 'interventions:detail' intervention.number %}"><span class="clamp-2">{{ intervention.title }}</span></a>
+  <span class="iv-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></span>
+  <span class="iv-when i-calendar">{% with appointment=intervention.appointment %}<span>{% if when_label %}{{ when_label }} : {% endif %}{% if appointment %}{{ appointment.short }}{% elif intervention.is_maintenance and intervention.due_date %}Échéance le {{ intervention.due_date|date:"d.m.Y" }}{% elif when_label %}aucun{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span>{% endwith %}</span>
+  <span class="iv-where i-pin"><span class="clamp-2">{{ intervention.location.building.street_line }}{% if intervention.location.place %}, {{ intervention.location.place }}{% endif %}</span></span>
+  <span class="iv-meta">{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %}{% endif %}<span class="iv-num">{{ intervention.number }}</span><span class="iv-who">{{ intervention.requester.name }}</span></span>
+  {% if extra %}<span class="iv-extra">{% include extra %}</span>{% endif %}
+  {% include "interventions/_row_go.html" %}
+</div>

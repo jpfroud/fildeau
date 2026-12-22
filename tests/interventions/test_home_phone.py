@@ -237,8 +237,9 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
 def test_add_photos_leads_to_each_intervention_in_progress(
     login_client, bureau, technicien, technicien_b
 ):
-    """FR-040 : « Ajouter des photos » dans la carte de chaque intervention en cours, comme
-    « Démarrer » dans la sienne (T-E1, D-359) ; plus rien entre les tuiles et la liste."""
+    """FR-040 : « Ajouter des photos » dans la carte de chaque intervention en cours du jour, comme
+    « Démarrer » dans la sienne (T-E1, D-359), « Terminer » si le rendez-vous est passé (R-26) ;
+    plus rien entre les tuiles et la liste."""
     started = factories.planned(bureau, [technicien], planning.today(), "matin")
     factories.force_status(started, Status.EN_COURS)
     factories.planned(bureau, [technicien], planning.today(), "apres_midi")  # pas démarrée
@@ -250,15 +251,17 @@ def test_add_photos_leads_to_each_intervention_in_progress(
     page = _home(client)
     cards = re.findall(r'<li class="job[^"]*">.*?</li>', page, flags=re.S)
     with_photos = [card for card in cards if "Ajouter des photos" in card]
-    jobs = (started, past)
     assert [_hrefs(card)[-1] for card in with_photos] == [
-        reverse("field:photos", args=[job.number]) for job in jobs
+        reverse("field:photos", args=[started.number])
     ]
-    assert all(job.number in card for job, card in zip(jobs, with_photos, strict=True))
+    # Rendez-vous passé, toujours en cours : « Terminer », comme dans « Mon planning » (R-26).
+    finish = [card for card in cards if ">Terminer<" in card]
+    assert [_hrefs(card)[-1] for card in finish] == [reverse("field:visit", args=[past.number])]
+    assert started.number in with_photos[0] and past.number in finish[0]
     assert "home-actions" not in page
     assert client.get(reverse("field:photos", args=[started.number])).status_code == 200
     # Plus rien en cours : plus de bouton.
-    for job in jobs:
+    for job in (started, past):
         factories.force_status(job, Status.TERMINEE)
     assert "Ajouter des photos" not in _home(client)
 

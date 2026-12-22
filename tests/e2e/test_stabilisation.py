@@ -233,7 +233,12 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     _accessible(phone)
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    expect(phone.get_by_text("Choisissez pourquoi l'accès est impossible.")).to_be_visible()
+    # Sous le champ, et dans le bandeau en lien vers la carte du résultat (R-97).
+    missing = "Choisissez pourquoi l'accès est impossible."
+    reasons = phone.get_by_role("group", name="Pourquoi l'accès est impossible")
+    expect(reasons.get_by_text(missing)).to_be_visible()
+    link = phone.get_by_role("alert").get_by_role("link", name=missing)
+    expect(link).to_have_attribute("href", "#resultat")
     phone.get_by_label("Clé non disponible", exact=True).check()
     phone.get_by_label(_label("Photo (facultatif)")).set_input_files(door)
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()

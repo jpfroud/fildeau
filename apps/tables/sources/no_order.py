@@ -29,7 +29,7 @@ TABLE = Table(
         Column("since", "Depuis", "days"),
         Column("client", "Client"),
         Column("place", "Lieu"),
-        Column("state", "Statut"),
+        Column("state", "État"),
         Column("workers", "Intervenants"),
     ),
     sort="since",
@@ -44,7 +44,7 @@ STATES = [("", "Tous"), *(choice for choice in Status.choices if choice[0] != St
 class Filters(FilterForm):
     search_help = "Numéro, adresse, demandeur, objet ou référence du bon."
     depuis = choice("Sans bon depuis", SINCE)
-    etat = choice("Statut", STATES)
+    etat = choice("État", STATES)
 
 
 def rows(user, filters: dict, today: date) -> list[dict]:

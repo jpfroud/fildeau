@@ -20,7 +20,7 @@ from . import attachments, extensions, fieldwork, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
-from .models import ContactRole, duration_label
+from .models import ContactRole, Status, duration_label
 from .planning import name_order
 from .services import PLANNABLE
 
@@ -54,9 +54,11 @@ def request_form_page(request, form, *, template="interventions/request_form.htm
 @office
 @require_GET
 def intervention_list(request):
-    """Urgentes d'abord, puis les plus anciennes (FR-030, D-021)."""
+    """Les demandes pas encore planifiées (décision 27 ; les autres sont dans « Suivi ») :
+    urgentes d'abord, puis les plus anciennes (FR-030, D-021)."""
     interventions = (
         interventions_visible_to(request.user)
+        .filter(status=Status.A_PLANIFIER)
         .select_related("requester", "location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )

@@ -859,11 +859,18 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   (limite commune relevée de 48 à 64 rem, décision 13 du plan du bureau, D-361 et D-354 précisées) ; les deux
   exports du Suivi et leurs phrases d'aide passent sous la liste. R-115, fiche d'une demande dès 768 px :
   « Heures », « Matériel » et « Compte rendu » côte à côte, de même largeur (« Heures » sur toute la rangée avec
-  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116 :
-  « Statut » au lieu de « État » dans les listes et les filtres (demande de la session principale, qui
-  remplace le mot « État » de la décision 27 du plan du bureau). Fusion : le bloc « À facturer » de
+  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116
+  (« Statut » dans les listes et les filtres) est revenu sur « État » le même jour (bulle suivante). Fusion : le bloc « À facturer » de
   `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
   fiche se place après la `</div>` de `sheet-trio`.
+- Relecture du bureau sur un vrai iPhone, même branche `l4a-ios` (22.12.2026) : R-131 et R-132, une seule
+  carte d'intervention (`interventions/_card.html`) dans les sept listes d'interventions et la recherche,
+  deux lignes de 768 à 1023 px (D-132 précisée) ; « Suivi » aujourd'hui d'abord, puis les jours suivants,
+  puis les plus anciennes, avec le nombre et « Filtrer » sur une seule ligne au téléphone (D-050) ;
+  « Demandes » limitée à ce qui n'est pas encore planifié (D-144) ; un seul mot, « État », bouton « État
+  et facturation » compris (décision 27 du plan du bureau) ; R-136, « Interventions terminées (n) » au-dessus
+  des interventions de « À facturer » (D-049). Fusion avec `l4a-interventions` : sa fiche range déjà les
+  boutons ; le bouton « Statut et facturation » s'y renomme aussi.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

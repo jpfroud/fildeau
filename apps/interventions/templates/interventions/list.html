@@ -12,7 +12,7 @@
     <a class="button i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
   </div>
   {% if page.object_list %}
-    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} demandes urgentes d'abord, puis les plus anciennes.</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} demandes pas encore planifiées, urgentes d'abord, puis les plus anciennes ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
     <div class="table-wrap">
       <table class="row-table">
         <thead>
@@ -21,12 +21,13 @@
             <th scope="col">Lieu</th>
             <th scope="col" class="col-opt">Demandeur</th>
             <th scope="col">Demande</th>
-            <th scope="col">Statut</th>
+            <th scope="col">État</th>
           </tr>
         </thead>
         <tbody>
           {% for intervention in page.object_list %}
             <tr>
+              <td class="iv-cell">{% include "interventions/_card.html" %}</td>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} {% endif %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}</span></span></div></td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td class="row-who col-opt"><span class="clamp-2">{{ intervention.requester.name }}</span></td>
@@ -39,8 +40,8 @@
     </div>
     {% include "interventions/billing/_pages.html" %}
   {% elif search %}
-    <p>Aucune demande ne correspond à « {{ search }} ».</p>
+    <p>Aucune demande à planifier ne correspond à « {{ search }} » ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
   {% else %}
-    <p>Aucune demande pour le moment.</p>
+    <p>Aucune demande à planifier pour le moment ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
   {% endif %}
 {% endblock %}

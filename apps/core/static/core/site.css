@@ -1955,6 +1955,67 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   table.row-table .button { min-height: 44px; }
   a.row-go { width: 44px; min-height: 44px; margin-top: -22px; }
 }
+/* Une seule carte d'intervention (relecture de l'iPhone, R-131 et R-132 ; décisions 7 et 13) : en
+   tête de chaque rangée d'une liste d'interventions, une cellule « carte » (interventions/_card.html),
+   seule montrée jusqu'à 1023 px avec la cellule d'une action (« Planifier », « Reprogrammer ») ; dès
+   1024 px, la carte s'efface et la rangée garde ses colonnes. La recherche montre la même carte,
+   seule (« iv-card--alone »), à toutes les tailles. Au téléphone : l'objet en titre (deux lignes au
+   plus), l'état en haut à droite, la flèche ; le rendez-vous, l'adresse, puis en petit le numéro et
+   le demandeur ; la ligne en plus de la page (« À reprogrammer », « À facturer »). */
+table.row-table td.iv-cell { display: none; }
+.iv-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title state" "when when" "where where" "meta meta" "extra extra";
+  gap: 0.15rem 0.75rem;
+  padding-right: 3rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.iv-title { grid-area: title; display: flex; align-items: center; min-width: 0; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
+.iv-title:hover { color: var(--cyan); text-decoration: underline; }
+.iv-state { grid-area: state; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; align-self: center; }
+.iv-state .status { white-space: nowrap; }
+.iv-when, .iv-where { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
+.iv-when { grid-area: when; }
+.iv-where { grid-area: where; }
+.iv-when::before, .iv-where::before { width: 1rem; height: 1rem; margin-top: 0.15rem; background-color: var(--cyan); }
+.iv-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
+.iv-num { font-weight: 600; }
+.iv-extra { grid-area: extra; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; font-size: 0.85rem; }
+/* « Voir la photo » du motif (À reprogrammer) : 44 px au doigt (D-357), la ligne grandit seulement
+   quand la photo est là. */
+.iv-extra a { display: inline-flex; align-items: center; min-height: 44px; }
+.iv-card a.row-go { right: 0; }
+.iv-card--alone { padding: 0.55rem 3.4rem 0.55rem 0.9rem; background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96)); border: 1px solid var(--edge); border-radius: 12px; }
+.iv-card--alone a.row-go { right: 0.4rem; }
+@media (max-width: 63.99rem) {
+  table.row-table tbody tr:has(> td.iv-cell) > td:not(.iv-cell, .row-action) { display: none; }
+  table.row-table tbody tr > td.iv-cell { display: block; padding: 0.2rem 0.9rem; }
+}
+@media (min-width: 64rem) {
+  /* La carte s'efface : la cellule suivante ouvre la rangée arrondie. */
+  table.row-table tbody td.iv-cell + td { border-left: 1px solid var(--edge); border-radius: 12px 0 0 12px; }
+}
+@media (min-width: 48rem) {
+  /* Deux lignes (décision 13, R-132) : l'objet, le numéro en petit et l'état ; puis l'adresse, la
+     date et le demandeur. Chaque ligne partage sa largeur : l'objet et l'adresse prennent le reste
+     et se coupent d'un point de suspension ; la ligne en plus de la page vient dessous. */
+  .iv-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 1rem; }
+  .iv-card::after { content: ""; order: 4; flex-basis: 100%; height: 0; }
+  .iv-meta { display: contents; }
+  .iv-title { order: 1; flex: 1 1 0; }
+  .iv-title .clamp-2, .iv-where .clamp-2 { -webkit-line-clamp: 1; line-clamp: 1; }
+  .iv-meta .job-kind { order: 2; }
+  .iv-num { order: 2; color: var(--muted); font-size: 0.85rem; }
+  .iv-state { order: 3; flex-direction: row; align-items: center; }
+  .iv-where { order: 5; flex: 1 1 0; }
+  .iv-when { order: 6; flex: none; }
+  .iv-who { order: 7; flex: 0 1 auto; max-width: 13rem; overflow: hidden; color: var(--muted); font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+  .iv-extra { order: 8; flex-basis: 100%; }
+}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Badges et pastilles d'état                                                                 */
@@ -2142,6 +2203,23 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 /* Compte, exports et ordre d'une liste sur une ligne. */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.5rem; }
 .list-head p, .list-head .actions { margin: 0; }
+/* « Suivi » (décision 27) : entre les onglets et la première carte, une seule ligne, le nombre
+   d'interventions à gauche et « Filtrer » à droite, dans la même case de grille (le pli ouvert
+   s'étend dessous) ; les phrases d'aide et les exports viennent sous la liste. Au bureau, les
+   filtres sont ouverts et le nombre vient sous eux. */
+.list-top { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.list-top > * { grid-area: 1 / 1; }
+.list-top > .filters-fold { text-align: right; }
+.list-top > .filters-fold > form { text-align: left; }
+.list-top > .list-count { display: flex; align-items: center; justify-self: start; min-height: 44px; margin: 0; pointer-events: none; }
+.list-top > .list-count:empty { display: none; }
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .list-top { display: block; }
+    .list-top > .list-count { min-height: 0; margin: 0 0 0.5rem; }
+  }
+}
+.list-note { margin: 0.4rem 0 0; }
 /* Pages d'erreur : une carte avec son icône ronde (D-133). */
 .notice-card { display: flex; align-items: flex-start; gap: 0.25rem; max-width: 42rem; }
 .notice-card .row-icon { width: 3rem; height: 3rem; }

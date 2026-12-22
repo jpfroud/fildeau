@@ -22,6 +22,7 @@ from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
 from .forms import ExtraStateForm, person_name, team_names
+from .gallery import WITHOUT_STEP
 from .models import (
     Document,
     DocumentKind,
@@ -178,7 +179,7 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict, *, shut: boo
     return PhotoView(
         pk=photo.pk,
         name=photo.original_name,
-        url=reverse("worksites:photo", args=[number, photo.pk]),
+        url=reverse("worksites:photo_open", args=[number, photo.pk]),
         thumb_url=reverse("worksites:photo_thumb", args=[number, photo.pk]),
         step_label=step.label if step else "",
         author=author_name(photo.uploaded_by),
@@ -186,6 +187,25 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict, *, shut: boo
         can_remove=can_remove(user, photo) and not shut,
         remove_url=reverse("worksites:photo_remove", args=[number, photo.pk]),
     )
+
+
+@dataclass(frozen=True)
+class PhotoGroup:
+    """Photos d'une étape dans l'onglet « Photos » (R33-4, D-680), le nom de l'étape en titre."""
+
+    title: str
+    photos: tuple
+
+
+def photo_groups(steps, by_step: dict, photos) -> list[PhotoGroup]:
+    """Photos par étape, dans l'ordre du chantier (``steps``), chacune la plus récente d'abord ;
+    « Sans étape » à la fin (même ordre que ``gallery.tab_order``)."""
+    groups = [
+        PhotoGroup(step.label, tuple(by_step[step.pk])) for step in steps if step.pk in by_step
+    ]
+    placed = {photo.pk for group in groups for photo in group.photos}
+    rest = tuple(photo for photo in photos if photo.pk not in placed)
+    return [*groups, PhotoGroup(WITHOUT_STEP, rest)] if rest else groups
 
 
 @dataclass(frozen=True)
@@ -515,7 +535,7 @@ class Sheet:
 
     card: Card
     steps: list
-    photos: list
+    photo_groups: list
     observations: list  # celles du chantier, sans étape
     plans: list
     documents: list
@@ -957,7 +977,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
     return Sheet(
         card=card(row, today, office=office),
         steps=step_views,
-        photos=photo_views,
+        photo_groups=photo_groups(active, by_step, photo_views),
         observations=list(notes.get(None, ())),
         plans=[item for item in shown_documents if item.kind == DocumentKind.PLAN],
         documents=[item for item in shown_documents if item.kind == DocumentKind.DOCUMENT],

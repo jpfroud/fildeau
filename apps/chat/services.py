@@ -127,6 +127,12 @@ def latest(group, *, before=None, start=None) -> Reading:
     return Reading(messages, older=older, last=messages[-1].id if messages else 0)
 
 
+def is_older(message, *, start=None) -> bool:
+    """Le message n'est plus parmi ceux que la conversation montre en s'ouvrant (``latest``)."""
+    later = _from(Message.objects.filter(group=message.group_id, id__gt=message.id), start)
+    return later[:PAGE_SIZE].count() == PAGE_SIZE
+
+
 def after(group, after_id: int, *, start=None) -> Reading:
     """Les messages arrivés après ``after_id`` (rafraîchissement), avec leur séparateur de jour
     par rapport au message qui les précède vraiment (revue R9).

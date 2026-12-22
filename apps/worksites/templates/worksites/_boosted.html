@@ -1,0 +1,4 @@
+{% comment %}Attributs d'un formulaire du chantier envoyé par HTMX (D-040) : la page revient avec la saisie
+quand le serveur refuse. « data-gone » : ce que dit la page quand le chantier ne répond plus (annulé, ou
+équipe changée), à la place de la phrase des interventions (core/field.js, R35-4) ; la même pour tous,
+elle ne révèle rien.{% endcomment %}hx-boost="true" hx-push-url="false" hx-disabled-elt="find button[type=submit]" hx-request='{"timeout": 600000}' data-gone="Ce chantier n'est plus ouvert pour vous&nbsp;: il est annulé, ou l'équipe a changé. Demandez au bureau&nbsp;; votre saisie reste ici."

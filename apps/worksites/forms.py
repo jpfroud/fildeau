@@ -747,45 +747,67 @@ class StepChoiceField(forms.ModelChoiceField):
         return obj.label
 
 
+PHOTO_NEEDED = "Choisissez au moins une photo."
+OBSERVATION_NEEDED = "Écrivez l'observation."
+WORK_NEEDED = "Décrivez le travail."
+
+
 class PhotosMixin:
     """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs), comme celles
     d'une intervention (D-038) : contrôlées ici d'après leur contenu et leur en-tête, jamais
-    décodées avant l'enregistrement (``files.add_photos``, D-065)."""
+    décodées avant l'enregistrement (``files.add_photos``, D-065).
 
-    PHOTOS_REQUIRED = False
+    La page montre les photos choisies avant l'envoi et les garde quand le serveur le refuse
+    (core/photo_pick.js, D-682) : chaque refus est sous son champ, et ``refused_photos`` dit
+    lesquelles (leur rang dans l'envoi, l'appareil photo avant la galerie)."""
+
+    photo_needed = ""  # le message quand l'envoi doit avoir au moins une photo
+    refused_photos: tuple[int, ...] = ()
 
     def _clean_photos(self, cleaned) -> None:
         uploads = [("camera", cleaned["camera"])] if cleaned.get("camera") else []
         uploads += [("gallery", uploaded) for uploaded in cleaned.get("gallery") or []]
         cleaned["uploads"] = [uploaded for _, uploaded in uploads]
         if not uploads:
-            if self.PHOTOS_REQUIRED and not self.errors:
-                raise ValidationError("Choisissez au moins une photo.")
+            if self.photo_needed and not {"camera", "gallery"} & self.errors.keys():
+                self.add_error("gallery", self.photo_needed)
             return
         if len(uploads) > MAX_FILES:
-            raise ValidationError(TOO_MANY)
-        for name, uploaded in uploads:
+            self.add_error("gallery", TOO_MANY)
+            return
+        for rank, (name, uploaded) in enumerate(uploads, 1):
             try:
                 photo_chain.check(uploaded)
             except ValidationError as error:
+                self.refused_photos += (rank,)
                 self.add_error(name, error)
+
+    def refuse(self, error: ValidationError) -> None:
+        """Refus dit à l'enregistrement : sous les photos quand l'une d'elles est en cause
+        (``files.RefusedPhoto``), sinon en tête du formulaire."""
+        rank = getattr(error, "rank", None)
+        if rank is None:
+            self.add_error(None, error)
+            return
+        self.refused_photos = (rank,)
+        self.add_error("gallery", error)
+
+
+# ``hx-preserve`` : quand la page revient avec un refus, HTMX y garde le champ et ses fichiers.
+_PHOTOS = {"accept": PHOTO_TYPES, "data-reduce": "", "hx-preserve": "true"}
 
 
 def _camera(label):
     return forms.FileField(
         label=label,
         required=False,
-        widget=forms.FileInput(
-            attrs={"accept": PHOTO_TYPES, "capture": "environment", "data-reduce": ""}
-        ),
+        widget=forms.FileInput(attrs={**_PHOTOS, "capture": "environment"}),
     )
 
 
 def _gallery(label):
     return MultipleFileField(
-        label=label,
-        required=False,
-        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        label=label, required=False, widget=MultipleFileInput(attrs=dict(_PHOTOS))
     )
 
 
@@ -798,6 +820,17 @@ def steps_for(worksite, user=None):
     return steps
 
 
+def current_step(worksite, user):
+    """Étape où cette personne travaille : commencée, pas terminée, elle dans son équipe ; s'il y
+    en a plusieurs, la dernière commencée. Le bureau, d'aucune équipe : celle du chantier."""
+    started = worksite.steps.active().filter(
+        done_at__isnull=True, start_date__lte=timezone.localdate()
+    )
+    started = started.order_by("-start_date", "-end_date", "-pk")
+    mine = started.filter(team=user).first()
+    return mine or (started.first() if user.allows("office") else None)
+
+
 def _step_field():
     return StepChoiceField(
         label="Étape", required=False, queryset=None, empty_label="Le chantier (sans étape)"
@@ -807,7 +840,7 @@ def _step_field():
 class PhotoForm(PhotosMixin, OnceForm):
     """Photos d'un chantier ou d'une étape au choix (FR-014) : plusieurs à la fois."""
 
-    PHOTOS_REQUIRED = True
+    photo_needed = PHOTO_NEEDED
 
     step = _step_field()
     camera = _camera("Prendre une photo")
@@ -830,8 +863,9 @@ class ObservationForm(PhotosMixin, OnceForm):
     text = forms.CharField(
         label="Votre observation",  # « Observation » partout (R-49)
         max_length=MAX_OBSERVATION,
-        widget=forms.Textarea(attrs={"rows": 5}),
-        error_messages={"required": "Écrivez l'observation."},
+        # ``data-needed`` : ce que la page dit déjà avant l'envoi (core/photo_pick.js).
+        widget=forms.Textarea(attrs={"rows": 5, "data-needed": OBSERVATION_NEEDED}),
+        error_messages={"required": OBSERVATION_NEEDED},
         help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo")
@@ -844,7 +878,7 @@ class ObservationForm(PhotosMixin, OnceForm):
     def clean_text(self) -> str:
         text = self.cleaned_data["text"].strip()
         if not text:
-            raise ValidationError("Écrivez l'observation.")
+            raise ValidationError(OBSERVATION_NEEDED)
         return text
 
     def clean(self):
@@ -861,8 +895,8 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
     text = forms.CharField(
         label="Description du travail",
         max_length=MAX_OBSERVATION,
-        widget=forms.Textarea(attrs={"rows": 5}),
-        error_messages={"required": "Décrivez le travail."},
+        widget=forms.Textarea(attrs={"rows": 5, "data-needed": WORK_NEEDED}),
+        error_messages={"required": WORK_NEEDED},
         help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo")
@@ -875,7 +909,7 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
     def clean_text(self) -> str:
         text = self.cleaned_data["text"].strip()
         if not text:
-            raise ValidationError("Décrivez le travail.")
+            raise ValidationError(WORK_NEEDED)
         return text
 
     def clean(self):

@@ -1,0 +1,43 @@
+{% load static texts %}<!doctype html>
+{# La photo en grand, sur fond noir (R33-2, D-679) : une page à elle, sans menu ni onglets, pour que la photo ait tout l'écran ; « Fermer » revient d'où l'on vient. Des liens ; le script n'ajoute que les flèches, le doigt et un historique court. #}
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <title>{{ slide.title }}{% if total > 1 %}, photo {{ rank }} sur {{ total }}{% endif %} · Fildeau</title>
+  <link rel="preload" href="{% static 'core/fonts/fildeau-sans.woff2' %}" as="font" type="font/woff2" media="(max-width: 63.99rem)" crossorigin>
+  <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">
+  <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fildeau">
+  <script src="{% static 'core/photo_viewer.js' %}" defer></script>
+</head>
+<body class="viewer">
+  <main id="contenu" class="viewer-main">
+    <a class="viewer-close i-x" href="{{ close }}" data-viewer-close{% if by_link %}="lien"{% endif %}>Fermer</a>
+    {% if total > 1 %}<p class="viewer-rank">{{ rank }} sur {{ total }}</p>{% endif %}
+    <img class="viewer-photo" src="{{ slide.image }}" alt="Photo {{ slide.name }}">
+    <div class="viewer-text">
+      <h1>{{ slide.title }}</h1>
+      <p>{{ slide.author }}{% dot %}{{ slide.at|date:"d.m.Y à H:i" }}</p>
+    </div>
+    {% if total > 1 %}
+      <nav class="viewer-nav" aria-label="Les autres photos">
+        {% if previous %}<a class="button secondary viewer-go viewer-go--back i-chevron-left" href="{{ previous.url }}" rel="prev">Précédente</a>{% endif %}
+        <ul class="viewer-strip">
+          {% for number, near in strip %}
+            <li><a href="{{ near.url }}"{% if near.pk == slide.pk %} aria-current="true"{% endif %}><img src="{{ near.thumb }}" alt="Photo {{ number }} sur {{ total }}" loading="lazy" decoding="async"></a></li>
+          {% endfor %}
+        </ul>
+        {% if next %}<a class="button secondary viewer-go viewer-go--on i-chevron-right" href="{{ next.url }}" rel="next">Suivante</a>{% endif %}
+      </nav>
+    {% endif %}
+  </main>
+</body>
+</html>

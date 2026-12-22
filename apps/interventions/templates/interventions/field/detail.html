@@ -78,7 +78,7 @@
         <ul class="media-tiles">
           {% for attachment in files %}
             {% if attachment.has_thumbnail %}
-              <li><a class="media-tile media-thumb" href="{% url 'attachments:serve' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
+              <li><a class="media-tile media-thumb" href="{% url 'attachments:photo_open' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
             {% else %}
               <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
             {% endif %}

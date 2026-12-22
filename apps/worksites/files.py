@@ -65,9 +65,23 @@ def _delete_later(name: str) -> None:
     transaction.on_commit(lambda: default_storage.delete(name))
 
 
+class RefusedPhoto(ValidationError):
+    """Photo que le serveur n'a pas pu lire ou réduire ; ``rank`` : la combientième de l'envoi."""
+
+    def __init__(self, error: ValidationError, rank: int):
+        super().__init__(error)
+        self.rank = rank
+
+
 def reduce_all(uploads) -> list:
-    """Photos réduites, une à une (tour de décodage commun, D-065) ; ValidationError sinon."""
-    return [photo_chain.reduce(uploaded) for uploaded in uploads]
+    """Photos réduites, une à une (tour de décodage commun, D-065) ; ``RefusedPhoto`` sinon."""
+    reduced = []
+    for rank, uploaded in enumerate(uploads, 1):
+        try:
+            reduced.append(photo_chain.reduce(uploaded))
+        except ValidationError as error:
+            raise RefusedPhoto(error, rank) from error
+    return reduced
 
 
 def add_photos(

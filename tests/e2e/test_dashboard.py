@@ -5,8 +5,9 @@ Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Le passa
 demandes urgentes, dont une planifiée aujourd'hui, un chantier commencé avec une étape à finir et
 un plan rangé sur ce chantier ; puis il remplit chaque bloc jusqu'à son nombre de lignes le plus
 grand en copiant ses lignes dans la page (comme tests/e2e/test_exports.py). La page ne défile
-pas ; la colonne de droite garde la hauteur du planning et montre ses lignes en entier ; le titre
-des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
+pas et le planning montre six employés en entier ; avec plus d'employés, sa carte grandit et rien
+n'est coupé (D-454). La colonne de droite garde la hauteur du planning et montre ses lignes en
+entier ; le titre des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
 """
 
 import re
@@ -54,15 +55,27 @@ FILL = """(list, count) => {
   }
   return list.children.length;
 }"""
+# Le planning de même : ``count`` lignes copiées ou retirées, un rendez-vous chacune.
+PLANNING_ROWS = 6
+FILL_PLANNING = """(body, count) => {
+  while (body.rows.length > count) body.lastElementChild.remove();
+  while (body.rows.length < count) body.append(body.rows[0].cloneNode(true));
+  for (const row of body.rows) {
+    for (const bar of [...row.querySelectorAll('.bar')].slice(1)) bar.remove();
+  }
+}"""
 MEASURE = """() => {
   const box = (selector) => document.querySelector(selector).getBoundingClientRect();
   const title = document.querySelector('#urgentes');
   const count = document.createRange();
   count.selectNodeContents(title.lastChild);
   const deadlines = document.querySelector('.home-desk ul.ws-deadline-rows');
+  const frame = document.querySelector('.dash-planning .table-wrap');
   return {
     page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
     planning: [box('.dash-planning').top, box('.dash-planning').bottom],
+    rows: box('.dash-planning tbody').bottom,
+    hidden: frame.scrollHeight - frame.clientHeight,
     side: [box('.dash-side').top, box('.dash-side').bottom],
     deadlines: [deadlines.scrollHeight, deadlines.clientHeight],
     title: title.getBoundingClientRect().height,
@@ -118,10 +131,13 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     _accessible(page)
     for selector, count in FULL.items():
         assert desk.locator(selector).evaluate(FILL, count) == count, selector
+    planning = desk.locator(".dash-planning table.planning tbody")
+    planning.evaluate(FILL_PLANNING, PLANNING_ROWS)
     sizes = page.evaluate(MEASURE)
-    # Rien ne défile sur 1280 × 720 (D-138) ; le planning défile dans sa carte s'il le faut.
+    # Rien ne défile sur 1280 × 720 (D-138) et les six employés se voient en entier (D-454).
     assert sizes["page"][0] <= DESK_720["width"], sizes
     assert sizes["page"][1] <= DESK_720["height"], sizes
+    assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
     # La colonne de droite a la hauteur du planning et montre ses trois échéances en entier.
     assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
     assert sizes["deadlines"][0] <= sizes["deadlines"][1] + 1, sizes
@@ -132,6 +148,11 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     assert sizes["targets"], sizes
     for width, height in sizes["targets"]:
         assert width >= 24 and height >= 24, sizes
+    # Plus d'employés : la carte grandit et la page défile, aucune ligne coupée ni cachée (D-454).
+    planning.evaluate(FILL_PLANNING, 2 * PLANNING_ROWS)
+    sizes = page.evaluate(MEASURE)
+    assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
+    assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
 
     # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher sur une
     # rangée de 44 px, comme les autres commandes tactiles (FR-025), que tout le libellé coche.

@@ -2465,8 +2465,8 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-side > .dash-soon { flex: 1 1 auto; }
   /* La colonne de droite prend la hauteur du planning sans jamais l'agrandir (contain: size,
      D-207) : deux urgentes, puis les échéances jusqu'au bas de la carte, comme s1-13. Si leurs
-     lignes n'y tenaient pas (texte agrandi), elles défileraient dans leur carte, comme le
-     planning ; la page, elle, ne grandit pas (D-138). */
+     lignes n'y tenaient pas (texte agrandi), elles défileraient dans leur carte ; la page, elle,
+     ne grandit pas pour elles (D-138). */
   .dash-side { contain: size; }
   .dash-side > .ws-deadlines { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
   .dash-side .ws-deadline-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
@@ -2488,20 +2488,13 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning > :not(h2, .week-head) { grid-column: 1 / -1; align-self: start; }
   .dash-planning .week-head { justify-content: flex-end; gap: 0.4rem; }
   .dash-planning .week-head .week-nav { gap: 0.7rem; margin-left: 1.6rem; }
-  /* Le planning garde la place des autres blocs : sa carte a une hauteur tirée de celle de
-     l'écran, que le tableau remplit sans l'agrandir (contain: size) ; la colonne de droite
-     (urgentes, échéances des chantiers) s'aligne sur elle. S'il a plus de lignes, il défile dans
-     sa carte, en-tête des jours fixe ; un en-tête sur deux lignes (police plus large que celle de
-     la maquette) se prend sur le tableau, jamais sur la page (D-138, D-207). */
-  .dashboard .dash-planning { height: calc(max(13rem, 100vh - 30rem) + 3.375rem); }
-  .dash-planning .table-wrap {
-    align-self: stretch;
-    contain: size;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .dash-planning table.planning thead th { position: sticky; top: 0; z-index: 1; background-color: #04131c; }
+  /* Le planning laisse leur place aux autres blocs : sa carte remplit la hauteur de l'écran, et
+     la colonne de droite (urgentes, échéances des chantiers) s'aligne sur elle. Six employés y
+     tiennent en entier sur 1280 × 720, sans défilement ; avec plus de lignes, ou des rendez-vous
+     qui se croisent, la carte grandit et la page défile : aucune ligne n'est coupée ni cachée
+     (D-454, qui précise D-138 et D-207). */
+  .dashboard .dash-planning { min-height: calc(max(13rem, 100vh - 30rem) + 3.875rem); }
+  .dash-planning table.planning thead th { background-color: #04131c; }
 }
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }

@@ -30,6 +30,11 @@ pytestmark = pytest.mark.django_db
 
 LINE = json.dumps([[[x, 200] for x in range(100, 400, 20)]])
 NAME = "Camille Exemple"
+# Le rapport ferme l'intervention : renvoyé, il mène au bureau pour ce qui aurait changé (D-566).
+ARRIVED_AND_CLOSED = (
+    "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque chose "
+    "depuis, vérifiez ici et dites au bureau ce qui manque."
+)
 
 
 @pytest.fixture(autouse=True)
@@ -289,7 +294,22 @@ def test_the_same_send_twice_records_one_visit(field, planned):
     data = _signed(planned)
     field.post(_url("visit", planned), data)
     response = field.post(_url("visit", planned), data)
-    assert "Déjà enregistré" in field.get(response.url).content.decode()
+    assert ARRIVED_AND_CLOSED in field.get(response.url).content.decode()
+    assert Visit.objects.count() == 1
+
+
+def test_a_double_tap_reads_that_the_first_send_closed_it(field, planned, monkeypatch):
+    """Au même instant, le second envoi a ouvert l'intervention avant que le premier la ferme :
+    le message suit l'état enregistré, pas celui de l'ouverture."""
+    record = fieldwork.record_visit
+
+    def twice(*args, **values):
+        record(*args, **values)
+        return record(*args, **values)
+
+    monkeypatch.setattr(fieldwork, "record_visit", twice)
+    response = field.post(_url("visit", planned), _signed(planned))
+    assert ARRIVED_AND_CLOSED in field.get(response.url).content.decode()
     assert Visit.objects.count() == 1
 
 

@@ -24,6 +24,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
+from apps.core.submissions import ALREADY, ARRIVED, already
 
 from . import attachments, extensions, fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
@@ -41,7 +42,6 @@ from .views_planning import with_workers
 
 field = access_policy("field")
 
-ALREADY = "Déjà enregistré : cet envoi était bien arrivé."
 NO_CHANGE = "Aucune modification."
 
 
@@ -125,9 +125,31 @@ def _closed(request, intervention):
     return _back(request, intervention, closed=True)
 
 
+# Saisies dont la fiche ouverte ne montre que l'état, dans leur tuile (T-E3) : le détail est
+# derrière. Les photos y sont en vignettes ; la page du rapport et la fiche fermée montrent tout.
+DETAIL_IN_TILE = {
+    "hours": "Saisir des heures",
+    "material": "Matériel",
+    "report": "Compte rendu",
+}
+
+
+def _already(intervention, tile="") -> str:
+    """Message d'un formulaire renvoyé (D-040, D-566) : où vérifier ce qui est enregistré, et quoi
+    faire de ce qui avait changé. L'état est relu : le premier envoi a pu fermer l'intervention."""
+    intervention.refresh_from_db(fields=["status"])
+    if not intervention.is_field_open:
+        return already("vérifiez ici et dites au bureau ce qui manque")
+    if tile:
+        return already(f"ouvrez « {tile} », vérifiez et ajoutez ce qui manque")
+    return ALREADY
+
+
 def _done(request, intervention, outcome, message):
     if outcome.replayed:
-        messages.info(request, ALREADY)
+        on_sheet = not _return_to(request)
+        tile = DETAIL_IN_TILE.get(request.resolver_match.url_name, "") if on_sheet else ""
+        messages.info(request, _already(intervention, tile))
     elif outcome.changed:
         messages.success(request, message)
     else:
@@ -260,7 +282,7 @@ def start(request, number):
         messages.error(request, " ".join(error.messages))
         return _back(request, intervention)
     if outcome.replayed:
-        messages.info(request, ALREADY)
+        messages.info(request, ARRIVED)  # rien à saisir : rien n'a pu changer
     else:
         at = f"{timezone.localtime(outcome.started_at):%H:%M}"
         if outcome.changed:
@@ -606,7 +628,7 @@ def report(request, number):
 def _phrase_added(request, intervention, outcome):
     """Phrase ajoutée et enregistrée : l'écran du compte rendu reste ouvert (FR-020)."""
     if outcome.replayed:
-        messages.info(request, ALREADY)
+        messages.info(request, _already(intervention))
     else:
         messages.success(request, "Phrase ajoutée au compte rendu.")
     return redirect("field:report", number=intervention.number)

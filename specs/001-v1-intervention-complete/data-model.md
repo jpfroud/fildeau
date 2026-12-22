@@ -116,6 +116,10 @@ Les choix de `status` sont tous déclarés dès L1 (contrainte en base) ; seules
 
 `token` (UUID, clé primaire), `intervention`, `actor`, `created_at`. Écrit dans la même transaction que la saisie du terrain qu'il accompagne : un formulaire renvoyé (réponse perdue sur un réseau faible) est reconnu et n'enregistre rien deux fois (D-040).
 
+### core.FormSubmission (jeton d'envoi hors des interventions, 22.12.2026)
+
+`token` (UUID, clé primaire), `path` (adresse du formulaire), `actor`, `created_at`. Même règle que `interventions.FieldSubmission`, pour les formulaires qui n'ont pas d'intervention : photos, observation, travail supplémentaire et document d'un chantier, heures supplémentaires, entrée au dépôt (D-562). Jamais effacé ; un jeton d'un autre compte ou d'une autre adresse est refusé.
+
 Photos du terrain (L3, D-038) : des `Attachment` de nature `photo`, visibles par le technicien, enregistrées après réduction (JPEG, 2048 px au plus, sans métadonnées).
 
 ### interventions.Attachment (pièce jointe, L1/L3)

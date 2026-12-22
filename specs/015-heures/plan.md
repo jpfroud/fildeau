@@ -185,7 +185,7 @@ Le compteur de l'accueil reçoit son adresse de son fournisseur, sans nommer la 
 **Demandes de correction.**
 
 - `CorrectionRequest` : personne, jour, message (1 à 500 caractères), état (en attente, retirée, traitée), réponse (0 à 500), qui et quand.
-- Une seule en attente par personne et par jour (index unique partiel). Permise même dans une semaine validée. Au plus cinq envoyées par personne et par jour, retirées comprises ; le formulaire rappelle de ne pas écrire de détail médical ; le message et la réponse ne vont pas au journal.
+- Une seule en attente par personne et par jour (index unique partiel). Permise même dans une semaine validée. Au plus cinq envoyées par personne et par jour, retirées comprises ; le formulaire rappelle de n'écrire aucune raison de santé (D-564) ; le message et la réponse ne vont pas au journal.
 - Retrait par la personne tant qu'elle est en attente ; réponse par la Direction seulement ; au journal.
 
 **Notifications.**

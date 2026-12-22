@@ -72,7 +72,7 @@ Les autres routes des pièces jointes (`visibilite/`, `retirer/`) et toutes cell
 
 ## L3 (détaillé le 12.12.2026)
 
-Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique.
+Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique. Jeton déjà reçu : la même redirection, avec « Déjà enregistré » et quoi faire si la saisie avait changé (D-566).
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|

@@ -168,7 +168,7 @@ class PhotoView:
     remove_url: str
 
 
-def photo_view(worksite: Worksite, photo: Photo, user, steps: dict) -> PhotoView:
+def photo_view(worksite: Worksite, photo: Photo, user, steps: dict, *, shut: bool) -> PhotoView:
     number = worksite.number
     step = steps.get(photo.step_id)
     return PhotoView(
@@ -179,7 +179,7 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict) -> PhotoView
         step_label=step.label if step else "",
         author=author_name(photo.uploaded_by),
         at=timezone.localtime(photo.uploaded_at),
-        can_remove=can_remove(user, photo),
+        can_remove=can_remove(user, photo) and not shut,
         remove_url=reverse("worksites:photo_remove", args=[number, photo.pk]),
     )
 
@@ -765,7 +765,12 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
         .select_related("author")
         .order_by("-created_at", "-pk")
     )
-    photo_views = [photo_view(worksite, photo, user, by_pk) for photo in photos]
+    # Sous-traitant, chantier terminé ou facturé (``access.closed_to_subcontractors``, lu ici des
+    # étapes déjà chargées) : il n'y ajoute ni n'y retire plus rien (FR-023).
+    shut = (
+        user.is_subcontractor and bool(active) and all(step.done_at is not None for step in active)
+    )
+    photo_views = [photo_view(worksite, photo, user, by_pk, shut=shut) for photo in photos]
     by_observation: dict[int, list] = {}
     by_work: dict[int, list] = {}
     by_step: dict[int, list] = {}
@@ -787,7 +792,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 at=timezone.localtime(observation.created_at),
                 step_label=step.label if step else "",
                 photos=tuple(by_observation.get(observation.pk, ())),
-                can_remove=can_remove(user, observation),
+                can_remove=can_remove(user, observation) and not shut,
                 remove_url=reverse(
                     "worksites:observation_remove", args=[worksite.number, observation.pk]
                 ),
@@ -842,13 +847,12 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
     shown_documents = [_document_view(worksite, item, office=office) for item in documents]
     # Membre de l'équipe d'une étape, chantier ni annulé ni facturé ; pour un sous-traitant,
-    # chantier non terminé (``access.closed_to_subcontractors``).
-    all_done = bool(active) and all(step.done_at is not None for step in active)
+    # chantier non terminé.
     can_send_document = (
         not office
         and not frozen
         and any(member.pk == user.pk for step in active for member in step.team.all())
-        and not (user.is_subcontractor and all_done)
+        and not shut
     )
     return Sheet(
         card=card(row, today, office=office),

@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image, ImageFile
 
+from apps.core.submissions import ALREADY
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
@@ -848,18 +849,110 @@ def test_nothing_is_editable_after_the_end(field, technicien, planned, today, na
     assert not line.is_removed
 
 
-def test_a_resent_form_says_already_recorded(field, technicien, planned, today):
-    data = {
-        "token": _token(),
-        "day": today.isoformat(),
-        "duration": "1",
-        "workers": [technicien.pk],
+# Formulaire renvoyé (D-040, D-566) ----------------------------------------------------------
+
+# Chaque saisie, et la tuile de la fiche qui en montre le détail (T-E3) ; les photos y sont en
+# vignettes.
+RESENT = [
+    ("hours", "Saisir des heures"),
+    ("material", "Matériel"),
+    ("report", "Compte rendu"),
+    ("photos", ""),
+]
+# La première saisie, comme une page la montre : « vérifiez » n'est vrai que là.
+SHOWN = {
+    "hours": r"Tom Terrain · [^<]*\b1 h\b",
+    "material": r"2 pce · Joint|Joint × 2",
+    "report": r"Joint changé\.<",
+    "photos": r'alt="Photo photo\.jpg"',
+}
+ARRIVED = "Déjà enregistré : votre premier envoi était bien arrivé."
+
+
+def _resend(client, name, intervention, worker, today):
+    """Le même formulaire, à renvoyer autant de fois qu'on veut, avec des changements ou non."""
+    token = _token()
+
+    def send(**changes):
+        data = {
+            "token": token,
+            "day": today.isoformat(),
+            "duration": "1",
+            "workers": [worker.pk],
+            "quantity": "2",
+            "unit": "pce",
+            "label": "" if name == "photos" else "Joint",
+            "text": "Joint changé.",
+            "base": fieldwork.fingerprint(""),
+            "camera": _jpeg(),
+        }
+        response = client.post(_url(name, intervention), data | changes)
+        assert response.status_code == 302
+        return response
+
+    return send
+
+
+def _recorded(intervention) -> dict:
+    intervention.refresh_from_db()
+    return {
+        "hours": [entry.minutes for entry in TimeEntry.objects.all()],
+        "material": [str(line) for line in MaterialLine.objects.all()],
+        "report": intervention.report,
+        "photos": Attachment.objects.count(),
     }
-    field.post(_url("hours", planned), data)
-    response = field.post(_url("hours", planned), data)
-    assert response.status_code == 302
-    assert "Déjà enregistré" in _messages(field, response)
-    assert TimeEntry.objects.count() == 1
+
+
+@pytest.mark.parametrize(("name", "tile"), RESENT)
+def test_a_resent_form_says_where_to_check(field, technicien, planned, today, name, tile):
+    """Une saisie changée entre les deux envois n'est ni comparée ni enregistrée : le message le
+    dit et mène à ce qui l'est. La fiche n'en montre que l'état ; le rapport montre tout."""
+    send = _resend(field, name, planned, technicien, today)
+    assert send().url == _url("detail", planned)
+    before = _recorded(planned)
+    assert before[name]
+    changes = {"duration": "2", "quantity": "9", "text": "Joint changé, siphon à revoir."}
+
+    page = _messages(field, send(**changes))
+    where = f"ouvrez « {tile} », vérifiez" if tile else "vérifiez ici"
+    assert (
+        f"{ARRIVED} Si vous avez changé quelque chose depuis, {where} et ajoutez ce qui manque."
+    ) in page
+    if tile:
+        assert re.search(rf'<a class="button secondary"[^>]*>{tile}<', page)
+        page = _page(field.get(_url(name, planned)))
+    assert re.search(SHOWN[name], page)
+
+    again = send(retour="fin", **changes)
+    assert again.url == _url("visit", planned)
+    page = _messages(field, again)
+    assert ALREADY in page
+    assert re.search(SHOWN[name], page)
+    assert _recorded(planned) == before
+
+
+@pytest.mark.parametrize("name", [name for name, _ in RESENT])
+def test_a_form_resent_after_the_end_leads_to_the_office(field, technicien, planned, today, name):
+    """L'intervention s'est terminée entre les deux envois : l'intervenant n'y ajoute plus rien,
+    la fiche fermée montre tout ce qui a été noté."""
+    send = _resend(field, name, planned, technicien, today)
+    send()
+    factories.force_status(planned, Status.TERMINEE)
+    page = _messages(field, send())
+    assert (
+        f"{ARRIVED} Si vous avez changé quelque chose depuis, "
+        "vérifiez ici et dites au bureau ce qui manque."
+    ) in page
+    assert re.search(SHOWN[name], page)
+
+
+def test_a_start_sent_again_only_says_it_arrived(field, planned):
+    """« Démarrer » n'a rien à saisir : rien n'a pu changer entre les deux envois."""
+    data = {"token": _token()}
+    field.get(field.post(_url("start", planned), data).url)
+    page = _messages(field, field.post(_url("start", planned), data))
+    assert ARRIVED in page
+    assert "Si vous avez changé" not in page
 
 
 # Envoi par HTMX et réseau faible (D-040) ----------------------------------------------------

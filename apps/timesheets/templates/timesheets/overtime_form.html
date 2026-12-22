@@ -9,7 +9,7 @@
     <h1 class="page-title i-clock">{{ title }}</h1>
   </div>
   <form method="post" action="{{ action }}" class="request-form ts-overtime-form" novalidate>
-    {% csrf_token %}
+    {% csrf_token %}{{ form.token }}
     {% if form.errors %}
       <div class="errors" role="alert">
         {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est enregistré : corrigez les éléments signalés.</p>{% endif %}

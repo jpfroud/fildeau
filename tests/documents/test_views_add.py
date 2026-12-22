@@ -37,13 +37,13 @@ def test_the_technician_is_refused_in_get_and_post(field, media):
     assert not Document.objects.exists()
 
 
-def test_from_the_rubric_company_or_an_intervention_number(office):
+def test_from_the_rubric_company_or_a_search(office):
     response = office.get(URL)
     assert response.status_code == 200
-    assert _choices(response) == ["entreprise", "intervention"]
+    assert _choices(response) == ["entreprise", "recherche"]
     page = response.content.decode()
     assert response.context["form"]["rattachement"].value() == "entreprise"
-    assert 'name="numero"' in page
+    assert 'name="recherche"' in page
     assert 'enctype="multipart/form-data"' in page
     assert "documents/upload.js" in page
 
@@ -60,7 +60,7 @@ def test_from_a_building_the_building_is_already_chosen(office):
     building = factories.building()
     response = office.get(URL, {"immeuble": building.pk})
     assert _choices(response) == [f"immeuble-{building.pk}"]
-    assert 'name="numero"' not in response.content.decode()
+    assert 'name="recherche"' not in response.content.decode()
 
 
 def test_from_a_place_the_place_and_its_building(office):
@@ -141,8 +141,8 @@ def test_an_intervention_by_its_number_from_the_rubric(office, bureau, media):
     intervention = factories.intervention(bureau)
     response = _post(
         office,
-        rattachement="intervention",
-        numero=f" {intervention.number} ",
+        rattachement="recherche",
+        recherche=f" {intervention.number} ",
         fichiers=[videos.upload(videos.mp4(), "visite.mp4")],
         libelle="Visite du local",
     )
@@ -156,11 +156,12 @@ def test_an_intervention_by_its_number_from_the_rubric(office, bureau, media):
 
 def test_an_unknown_number_keeps_the_rest_of_the_form(office, media):
     response = _post(
-        office, rattachement="intervention", numero="2026-9999", libelle="Libellé gardé"
+        office, rattachement="recherche", recherche="2026-9999", libelle="Libellé gardé"
     )
     assert response.status_code == 200
     page = response.content.decode()
-    assert "Aucune intervention ne porte le numéro « 2026-9999 »." in page
+    assert "Aucune intervention, aucun chantier ni immeuble trouvé" in page
+    assert 'value="2026-9999"' in page
     assert 'value="Libellé gardé"' in page
     assert "Rien n'est rangé" in page
     assert not Document.objects.exists()

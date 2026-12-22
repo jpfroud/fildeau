@@ -16,6 +16,8 @@ from apps.core import video
 from apps.core.audit import record
 from apps.core.uploads import safe_name, save_upload
 from apps.interventions.access import check_office
+from apps.worksites import files as worksite_files
+from apps.worksites.models import DocumentKind, Worksite
 
 from . import spreadsheet, targets
 from .files import (
@@ -103,9 +105,12 @@ def add(
     is_plan: bool = False,
     team_visible: bool = False,
     has_prices: bool = False,
-) -> list[Document]:
-    """Range 1 à 10 fichiers avec ce rattachement (un objet du répertoire ou une intervention ;
-    None : l'entreprise). Tous les contrôles avant la moindre écriture ; tout ou rien."""
+) -> list:
+    """Range 1 à 10 fichiers avec ce rattachement (un objet du répertoire, une intervention ou un
+    chantier ; None : l'entreprise). Tous les contrôles avant la moindre écriture ; tout ou rien.
+
+    Un chantier garde lui-même ses plans et documents (D-289) : son propre service les range, avec
+    ses contrôles et ses droits ; rien n'entre alors dans la rubrique."""
     check_office(actor)
     files = [uploaded for uploaded in files if uploaded]
     if not files:
@@ -117,6 +122,16 @@ def add(
     label = clean_label(label)
     if label and len(files) > 1:
         raise ValidationError(LABEL_FOR_ONE)
+    if isinstance(target, Worksite):
+        return worksite_files.add_documents(
+            target,
+            files,
+            actor=actor,
+            kind=DocumentKind.PLAN if is_plan else DocumentKind.DOCUMENT,
+            label=label,
+            has_prices=has_prices,
+            team_visible=team_visible,
+        )
     attached = targets.fields(target)
     errors, checked = [], []
     for uploaded in files:

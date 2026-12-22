@@ -16,6 +16,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
+from apps.worksites.files import CANCELLED
 
 from . import catalog, services, targets
 from .access import documents_visible_to
@@ -37,6 +38,7 @@ _FIELD_OF = {
     services.SPREADSHEET_OFFICE_ONLY: "visibilite",
     services.PRICES_STAY_IN_OFFICE: "prix",
     services.TARGET_GONE: "rattachement",
+    CANCELLED: "recherche",
 }
 
 
@@ -100,6 +102,16 @@ def _origin(request) -> _Origin:
     return _Origin()
 
 
+def _sent(data):
+    """D-071 : une page ouverte avant D-692 envoie « Intervention (n°) » et son numéro ; ils se
+    lisent comme le texte tapé d'aujourd'hui, et rien n'est refusé."""
+    if data.get("rattachement") != targets.OLD_NUMBER:
+        return data
+    data = data.copy()
+    data["rattachement"], data["recherche"] = targets.SEARCH, data.get("numero", "")
+    return data
+
+
 def _form_page(request, form, origin: _Origin, document=None):
     context = {
         "form": form,
@@ -121,8 +133,8 @@ def add(request):
     elle échoue (comme les photos du terrain, D-065)."""
     origin = _origin(request)
     if request.method != "POST":
-        return _form_page(request, AddForm(places=origin.places), origin)
-    form = AddForm(request.POST, request.FILES, places=origin.places)
+        return _form_page(request, AddForm(user=request.user, places=origin.places), origin)
+    form = AddForm(_sent(request.POST), request.FILES, user=request.user, places=origin.places)
     if not form.is_valid():
         return _form_page(request, form, origin)
     data = form.cleaned_data
@@ -258,8 +270,9 @@ def edit(request, pk):
         back_url=reverse("documents:detail", args=[document.pk]), back_label=document.title
     )
     if request.method != "POST":
-        return _form_page(request, EditForm(document=document), origin, document)
-    form = EditForm(request.POST, document=document)
+        form = EditForm(user=request.user, document=document)
+        return _form_page(request, form, origin, document)
+    form = EditForm(_sent(request.POST), user=request.user, document=document)
     if form.is_valid():
         data = form.cleaned_data
         try:

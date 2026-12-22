@@ -1940,7 +1940,7 @@ a.file-tile > .file-tile-label { color: inherit; }
    avec « Heures précises » seulement ; numéro d'intervention d'un document rattaché à une
    intervention seulement. */
 form:not(:has(input[name="slot"][value="heure"]:checked)) .slot-times:not(:has(.has-error)) { display: none; }
-form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-number:not(.has-error) { display: none; }
+form:not(:has(input[name="rattachement"][value="recherche"]:checked)) .doc-place:not(.has-error) { display: none; }
 /* Au bureau, une tuile de 26 rem suffit ; en dessous, elle a la largeur de sa carte (R-76). */
 @media (min-width: 64rem) {
   .file-tile, .field .file-tile { max-width: 26rem; }
@@ -9070,6 +9070,16 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row-flags { grid-column: 2; }
 }
+/* « Rattaché à » en tapant (R52-2, D-692) : la liste d'aide de « Nouvelle intervention », où chaque
+   ligne dit ce qu'elle est : icône ronde, nom, puis la sorte et la rue dessous. */
+button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; line-height: 1.3; }
+.place-line .row-icon { width: 2.2rem; height: 2.2rem; margin-right: 0; }
+.place-line .row-name { gap: 0.1rem; overflow-wrap: anywhere; }
+.place-line .hint { margin: 0; font-weight: 400; }
+.place-title { font-weight: 600; }
+.doc-place > .picker { margin-bottom: 1.1rem; }
+.doc-place > .picker.chosen .hint { display: block; margin: 0.1rem 0 0; }
+.doc-place .suggestions > .hint:last-child { margin: 0.45rem 0 0; }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }

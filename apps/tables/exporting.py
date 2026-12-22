@@ -30,7 +30,16 @@ TOO_MANY = (
     "Aucun fichier n'a été produit."
 )
 # Largeur des colonnes du tableur selon leur sorte, en caractères.
-WIDTHS = {"text": 28, "link": 16, "money": 14, "minutes": 12, "date": 12, "days": 10, "int": 10}
+WIDTHS = {
+    "text": 28,
+    "link": 16,
+    "money": 14,
+    "profit": 14,
+    "minutes": 12,
+    "date": 12,
+    "days": 10,
+    "int": 10,
+}
 
 
 def widths(shown: tuple[Column, ...]) -> list[int]:

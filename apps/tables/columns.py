@@ -21,7 +21,7 @@ from django.template.defaultfilters import floatformat
 
 from apps.interventions.models import duration_label
 
-KINDS = frozenset({"text", "link", "int", "money", "minutes", "date", "days"})
+KINDS = frozenset({"text", "link", "int", "money", "minutes", "date", "days", "profit"})
 ROLES = frozenset({"office", "direction"})
 ORDERS = ("asc", "desc")
 PAGE_SIZE = 50
@@ -40,6 +40,7 @@ class Column:
     kind: str = "text"
     roles: str = "office"
     sortable: bool = True
+    note: str = ""  # phrase sous le tableau quand la colonne est montrée (décision 20)
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -155,6 +156,11 @@ def money_text(amount: Decimal) -> str:
     return f"CHF {floatformat(amount, '2g')}"
 
 
+def profit_text(amount: Decimal) -> str:
+    """Rentabilité : « CHF 16 504,00 », une perte « Perte de CHF 1 200,50 » (décision 20, D-334)."""
+    return f"Perte de {money_text(-amount)}" if amount < 0 else money_text(amount)
+
+
 def minutes_text(minutes: int) -> str:
     """« 96 h 30 », « 45 min » ou « 0 h » (même écriture que les heures du lot F6)."""
     return duration_label(minutes) if minutes else "0 h"
@@ -166,6 +172,7 @@ def days_text(days: int) -> str:
 
 TEXTS = {
     "money": money_text,
+    "profit": profit_text,
     "minutes": minutes_text,
     "days": days_text,
     "date": lambda day: f"{day:%d.%m.%Y}",
@@ -203,7 +210,7 @@ def file_value(column: Column, value) -> str | date | Decimal:
         return (Decimal(value) / 60).quantize(HUNDREDTH, rounding=ROUND_HALF_UP)
     if column.kind in {"int", "days"}:
         return Decimal(value)
-    if column.kind in {"money", "date"}:
+    if column.kind in {"money", "profit", "date"}:
         return value
     return str(value)
 

@@ -25,6 +25,7 @@
   {% if page.paginator.count %}
     {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
     {% include "tables/_table.html" %}
+    {% for head in heads %}{% if head.column.note %}<p class="hint">{{ head.column.note }}</p>{% endif %}{% endfor %}
     {% include "interventions/billing/_pages.html" %}
   {% else %}
     <p class="tbl-empty">{{ table.empty }}</p>

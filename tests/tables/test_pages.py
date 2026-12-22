@@ -8,6 +8,8 @@ import re
 import pytest
 from django.urls import reverse
 
+from apps.tables.sources import worksites
+
 pytestmark = pytest.mark.django_db
 
 URL = "/tableaux/chantiers/"
@@ -85,3 +87,9 @@ def test_office_never_gets_the_direction_column_even_by_its_sort_key(office, bos
     assert _numbers(page) == ["E-00001", "E-00002", "E-00003", "E-00004"]
     direction = boss.get(URL).content.decode()
     assert ">Rentabilité</a></th>" in direction
+
+
+def test_the_profit_note_follows_the_profit_column(office, boss, sites):
+    """Réserve sous le tableau (décision 20, D-430) : pour la Direction, jamais pour le Bureau."""
+    assert worksites.PROFIT_NOTE in boss.get("/tableaux/chantiers/").content.decode()
+    assert worksites.PROFIT_NOTE not in office.get("/tableaux/chantiers/").content.decode()

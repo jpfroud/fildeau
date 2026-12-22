@@ -5,7 +5,9 @@ Mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7) : ét
 budget d'heures et heures du registre du lot F6 (lecture groupée ``hours.many``) ; travaux
 supplémentaires classés « À facturer ». Un chantier facturé n'a plus de reste à facturer
 (spec, cas limites). La rentabilité (``finance.profitability``) n'est calculée que pour la
-Direction : pour le Bureau, ni le coût horaire ni la rentabilité ne sont lus (TM-085).
+Direction : pour le Bureau, ni le coût horaire ni la rentabilité ne sont lus (TM-085). Elle
+n'est montrée que pour un chantier terminé ou facturé, sinon « — », comme les statistiques ;
+une perte s'écrit « Perte de CHF … » (décision 20 du plan bureau, D-430).
 Requêtes en nombre fixe, quel que soit le nombre de chantiers (tests/tables/test_queries.py).
 """
 
@@ -28,6 +30,14 @@ from apps.worksites.sheets import place_of
 from ..columns import Column, Link, Note, Table
 from ..forms import FilterForm, choice
 
+# Décision 20 du plan bureau (D-430) : le chiffre attend la fin du chantier ; la réserve de la
+# fiche, sous le tableau et sous le graphique des statistiques.
+PROFIT_STATES = (states.FINISHED, states.INVOICED)
+PROFIT_NOTE = (
+    "Rentabilité : montrée quand le chantier est terminé ou facturé ; devis moins les heures au "
+    "coût horaire moyen, sans le matériel ni les travaux supplémentaires."
+)
+
 NOUN = ("chantier", "chantiers")
 TABLE = Table(
     slug="chantiers",
@@ -48,7 +58,7 @@ TABLE = Table(
         Column("budget", "Budget d'heures", "minutes"),
         Column("hours", "Heures du chantier", "minutes"),
         Column("works", "Travaux à facturer", "int"),
-        Column("profit", "Rentabilité", "money", roles="direction"),
+        Column("profit", "Rentabilité", "profit", roles="direction", note=PROFIT_NOTE),
     ),
     sort="number",
     empty="Aucun chantier ne correspond à ces filtres.",
@@ -83,8 +93,11 @@ class Filters(FilterForm):
         ]
 
 
-def _profit(worksite, minutes: int | None, rate: Decimal | None):
-    """Rentabilité (D-334) ; une valeur manque : ce qui manque, à la place du montant."""
+def _profit(worksite, state: str, minutes: int | None, rate: Decimal | None):
+    """Rentabilité (D-334) d'un chantier terminé ou facturé, sinon rien (« — ») ; une valeur
+    manque : ce qui manque, à la place du montant."""
+    if state not in PROFIT_STATES:
+        return None
     found = finance.profitability(worksite.quote_amount, minutes, rate)
     if found.amount is None:
         return Note(f"Il manque {', '.join(found.missing)}")
@@ -150,6 +163,6 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             "works": works.get(worksite.pk, 0),
         }
         if direction:
-            line["profit"] = _profit(worksite, minutes, rate)
+            line["profit"] = _profit(worksite, summary.state, minutes, rate)
         lines.append(line)
     return lines

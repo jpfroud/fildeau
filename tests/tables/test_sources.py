@@ -98,18 +98,20 @@ def test_the_figures_are_those_of_the_financial_card(bureau, sites, name):
     assert row["hours"] == hours.of(worksite, timezone.now()).minutes
 
 
-def test_direction_reads_the_profitability(bureau, direction, sites):
+def test_direction_reads_the_profitability_of_finished_worksites_only(bureau, direction, sites):
+    """Décision 20 du plan bureau (D-430) : le chiffre d'un chantier terminé ou facturé ; rien
+    (« — ») pour un chantier en préparation ou en cours, même quand le calcul est possible."""
     make.hourly_rate(bureau)
     found = _rows(direction, sites)
-    assert found[sites.running.number]["profit"] == make.RUNNING_PROFIT
     assert found[sites.finished.number]["profit"] == make.FINISHED_PROFIT
-    assert found[sites.no_quote.number]["profit"] == Note(
-        "Il manque le montant du devis, les heures du chantier"
-    )
+    assert found[sites.billed.number]["profit"] == Decimal("48064.00")
+    for site in (sites.running, sites.late, sites.no_quote):
+        assert found[site.number]["profit"] is None, site.name
+    assert source.TABLE.columns[-1].note == source.PROFIT_NOTE
 
 
 def test_without_hourly_rate_the_profitability_says_what_is_missing(direction, sites):
-    assert _rows(direction, sites)[sites.running.number]["profit"] == Note(
+    assert _rows(direction, sites)[sites.finished.number]["profit"] == Note(
         "Il manque le coût horaire moyen"
     )
 

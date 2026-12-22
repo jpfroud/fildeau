@@ -225,3 +225,13 @@ def test_texts_with_numbers_sort_as_read():
     rows = [{"progress": "10 / 12"}, {"progress": "3 / 5"}]
     found = columns.sort_rows(rows, [progress], columns.Ordering("progress", "asc"))
     assert [row["progress"] for row in found] == ["3 / 5", "10 / 12"]
+
+
+def test_a_loss_is_written_as_a_loss_and_stays_a_number_in_the_file():
+    """Décision 20 du plan bureau (D-430) : « Perte de CHF … » à l'écran, nombre négatif dans le
+    fichier ; colonne alignée à droite comme un montant."""
+    profit = Column("profit", "Rentabilité", "profit", roles="direction")
+    assert columns.cell(profit, Decimal("-1200.50")).text == "Perte de CHF 1\xa0200,50"
+    assert columns.cell(profit, Decimal("16504")).text == "CHF 16\xa0504,00"
+    assert columns.cell(profit, None).text == columns.ABSENT
+    assert columns.file_value(profit, Decimal("-1200.50")) == Decimal("-1200.50")

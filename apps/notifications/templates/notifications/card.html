@@ -68,9 +68,9 @@
       <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-decline">
         {% csrf_token %}
         <input type="hidden" name="answer" value="non">
-        <label for="urg-raison">Je ne peux pas&nbsp;: pourquoi (facultatif)</label>
+        {# Le gabarit commun des champs (décision 4, look-c n° 19) : « Pourquoi (facultatif) », sans deux-points. #}
         <div class="urg-decline-row">
-          <input type="text" id="urg-raison" name="reason" maxlength="200">
+          <div class="urg-decline-field">{{ answer_form.reason.as_field_group }}</div>
           <button type="submit" class="button secondary urg-no">Je ne peux pas</button>
         </div>
       </form>

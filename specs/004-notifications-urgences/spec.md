@@ -215,6 +215,8 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **FR-030**: Les données fictives locales DOIVENT couvrir ces parcours (urgences dans chaque état, notifications, appareils de test).
 - **FR-031** (recette finale, look-c n° 6 ; N-G8, N-F12, B-G12) : dès 1280 px, envoyée à un intervenant, la page d'envoi DOIT montrer les personnes à gauche et l'heure de début, la durée et le message à droite (proposée à l'équipe, la seule carte qui reste garde la largeur d'un formulaire) ; la phrase sous le formulaire DOIT dire le vrai délai réglé par la Direction, « Sans réponse après 10 minutes, tout le bureau est alerté », et la pastille de chacun l'état du moment de la liste « Employés » (FR-003 de la spécification 010).
 - **FR-032** (recette finale, look-c n° 9 ; décision 7) : une carte des « Urgences à traiter » du technicien DOIT donner le travail en titre (deux lignes au plus, « Urgent » au-dessus), puis la rue, puis ce qu'il faut faire et le numéro en petit (« À confirmer · n° 2026-0002 », « À prendre » pour une proposition à l'équipe).
+- **FR-033** (recette finale, look-c n° 18 ; B-F14, T-A27) : « Tout marquer comme lu » DOIT être un petit lien au-dessus de la liste, aligné à droite, plus un bouton ; le titre reste seul dans la barre du haut du bureau.
+- **FR-034** (recette finale, look-c n° 19 ; décision 4) : sur l'urgence reçue, le motif du refus DOIT passer par le gabarit commun des champs : « Pourquoi (facultatif) », sans deux-points ni « Je ne peux pas » répété ; le champ et le bouton « Je ne peux pas » restent sur une ligne quand la place le permet.
 
 ### Key Entities *(include if feature involves data)*
 

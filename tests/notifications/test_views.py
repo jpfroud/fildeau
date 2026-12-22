@@ -171,7 +171,9 @@ def test_the_list_marks_unread_with_words_and_reads_all(login_client, technicien
     client = login_client(technicien)
     page = client.get(reverse("notifications:list")).content.decode()
     assert page.count("Non lue : </span>") == 2
-    assert "Tout marquer comme lu" in page
+    # Un petit lien au-dessus de la liste, plus un bouton (look-c n° 18).
+    head = page[page.index('<h1 class="page-title i-bell">') : page.index('<ul class="ntf-list">')]
+    assert '<button type="submit" class="link-button">Tout marquer comme lu</button>' in head
     assert client.get(reverse("notifications:read_all")).status_code == 405
     response = client.post(reverse("notifications:read_all"))
     assert response.status_code == 302
@@ -538,6 +540,11 @@ def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, requ
     )
     assert ">23:20–23:55<" in page
     assert "Rendez-vous : aujourd&#x27;hui, de 23:20 à 23:55" in page
+    # Le gabarit commun des champs (décision 4, look-c n° 19) : sans deux-points.
+    assert (
+        '<label for="id_reason">Pourquoi <span class="optional">(facultatif)</span></label>' in page
+    )
+    assert "pourquoi (facultatif)" not in page
 
 
 def test_the_field_sheet_says_urgent_once(login_client, bureau, technicien):

@@ -3880,7 +3880,8 @@ button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; 
 /* Étiquette d'une photo (F1) : liste et bouton sur une ligne, qui passe à la ligne au besoin. */
 .photo-label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
 .photo-label select { min-height: 44px; width: auto; }
-h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
+/* 12 px entre le nom du jour et sa carte (T-A17, look-c n° 17). */
+h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
 /* « Aujourd'hui » ou « À venir » de l'accueil du téléphone (s1-07), « Jour » ou « Semaine » du
    planning (T-A8) : deux moitiés, l'une allumée. */
 .switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; margin: 0 0 0.9rem; padding: 0.15rem; background: rgba(5, 13, 19, 0.85); border: 1px solid var(--edge-strong); border-radius: 999px; }
@@ -4328,8 +4329,22 @@ button.signature-clear {
 /* Liste des notifications : une carte par notification, la plus récente d'abord ; non lue :
    trait cyan à gauche, point et texte gras (et « Non lue » lu, jamais la couleur seule) ;
    urgente : trait rouge. */
-/* « Tout marquer comme lu » : au-dessus de la liste, aligné sur son bord droit. */
-.ntf-read-all { display: flex; justify-content: flex-end; margin: 0 0 0.5rem; }
+/* « Tout marquer comme lu » : un petit lien au-dessus de la liste, aligné sur son bord droit
+   (B-F14, T-A27, look-c n° 18), plus un bouton ; cible de 44 px. */
+.ntf-read-all { display: flex; justify-content: flex-end; margin: -0.35rem 0 0; }
+.ntf-read-all .link-button {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.ntf-read-all .link-button:hover { color: #9fe0ff; background: none; }
 /* Liste en pleine largeur, comme les autres listes (décision 14, N-F6). */
 .ntf-list { display: grid; gap: 0.5rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
 .ntf-link {
@@ -4496,8 +4511,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-hint, .urg-open { max-width: 40rem; }
 .urg-decline { display: grid; gap: 0.4rem; max-width: 40rem; margin: 0 0 0.75rem; }
 .urg-decline label { font-weight: 600; }
-.urg-decline-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.urg-decline-row input { flex: 1 1 9rem; min-width: 0; }
+.urg-decline-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+.urg-decline-field { display: grid; flex: 1 1 9rem; gap: 0.4rem; min-width: 0; }
+.urg-decline-field input { width: 100%; min-width: 0; }
 .urg-decline-row .button { flex: 0 0 auto; }
 .urg-answered {
   padding: 0.6rem 0.8rem;

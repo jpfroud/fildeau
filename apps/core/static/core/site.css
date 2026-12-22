@@ -1412,28 +1412,26 @@ div.section {
 /* Fiche d'une intervention au bureau (décision 29, G7 ; relecture de l'iPhone, R-133) : au
    téléphone et à la tablette, l'une sous l'autre, les faits d'abord (rendez-vous, intervenants,
    lieu, contact, description), puis les boutons, l'urgence et le travail fait ; dès 1280 px, deux
-   colonnes sous la rangée des boutons : à gauche les faits et l'urgence, à droite les heures, le
-   matériel, le compte rendu et les pièces jointes. */
+   colonnes sous la rangée des boutons : à gauche les faits, l'urgence et les passages, à droite
+   les heures, le matériel, le compte rendu et le rapport ; les pièces jointes dessous, sur toute la
+   largeur, leurs commandes sur une rangée (liste t1, V3 et V4). */
 @media (min-width: 80rem) {
   .sheet-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "buttons buttons" "facts work" "urgency work";
-    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "buttons buttons" "facts work" "urgency work" "passages work" "files files";
+    grid-template-rows: auto auto auto 1fr auto;
     column-gap: 1.25rem;
     align-items: start;
   }
   .sheet-buttons { grid-area: buttons; }
   .sheet-facts { grid-area: facts; }
   .sheet-urgency { grid-area: urgency; }
-  .sheet-work, .sheet-side { grid-area: work; }
+  .sheet-work { grid-area: work; }
   .sheet-urgency .urg-box { max-width: none; }
-  /* Du travail saisi (heures, matériel, compte rendu ou passage ; liste t1, V3) : les passages et
-     les pièces jointes passent à gauche, sous les faits et l'urgence ; à droite, les heures, le
-     matériel, le compte rendu et le rapport. Sans travail, ils restent sous les cartes vides. */
-  .sheet-grid:has(.sheet-trio > section:not(.sheet-empty), .visit-list) { grid-template-areas: "buttons buttons" "facts work" "urgency work" "files work"; grid-template-rows: auto auto auto 1fr; }
-  .sheet-grid:has(.sheet-trio > section:not(.sheet-empty), .visit-list) .sheet-side { display: contents; }
-  .sheet-files { grid-area: files; }
+  .sheet-flow, .sheet-files { display: contents; }
+  .sheet-passages { grid-area: passages; }
+  .sheet-attachments { grid-area: files; }
 }
 /* Le travail en titre, le numéro en petit (décision 29) : à droite du titre dès 768 px ; au
    téléphone, dessous, aligné sur le titre, pour lui laisser la largeur. */

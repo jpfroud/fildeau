@@ -12,7 +12,7 @@
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %}{% dot %}facture {{ intervention.invoice_ref }}{% endif %}</p>
   {# Sur sa ligne, sous les pastilles, en gris (liste t1, V5). #}
   <p class="detail-received">Reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
-  {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait ; les passages et les pièces jointes sous le travail, ou à gauche sous l'urgence quand du travail est saisi (liste t1, V3) ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
+  {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait ; les passages à gauche sous l'urgence et les pièces jointes sur toute la largeur, dessous (liste t1, V3) ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
   <div class="sheet-grid">
     <div class="sheet-facts">
     <dl class="details">
@@ -85,7 +85,7 @@
       {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici ; après les faits et les boutons (R-133). #}
       {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
     </div>{% endif %}
-    <div class="sheet-side">
+    <div class="sheet-flow">
     <div class="sheet-work">
     {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). Dès 768 px, côte à côte (R-115, site.css). #}
     <div class="sheet-trio">
@@ -204,7 +204,7 @@
     <div class="sheet-files">
     {% if visit_rows %}
       {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}
-      <section aria-labelledby="passages">
+      <section class="sheet-passages" aria-labelledby="passages">
         <h2 id="passages">Passages et signatures</h2>
         <ol class="visit-list">
           {% for row in visit_rows %}
@@ -245,7 +245,7 @@
       </section>
     {% endif %}
 
-    <section aria-labelledby="pieces-jointes">
+    <section class="sheet-attachments" aria-labelledby="pieces-jointes">
       <h2 id="pieces-jointes">Pièces jointes</h2>
       <p class="hint">Rapport PDF : seules les photos visibles par le technicien y figurent.</p>
       {% if attachments %}

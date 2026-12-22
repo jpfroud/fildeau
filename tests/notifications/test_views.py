@@ -130,6 +130,41 @@ def test_the_list_reads_a_fixed_number_of_times(login_client, bureau, technicien
     assert "?page=2" in page
 
 
+def _row(page: str, text: str) -> str:
+    """La rangée de la liste qui porte ``text``."""
+    return next(row for row in page.split('<li class="ntf-item')[1:] if text in row)
+
+
+def test_a_row_names_the_job_then_the_news_then_the_street(login_client, bureau, technicien):
+    """T-A27 : l'objet du travail en titre, puis ce qui arrive (avec le jour) et la rue ; le point
+    des non lues dans sa propre colonne, sur chaque rangée. Sans accès à l'intervention, le texte
+    de la notification fait le titre, rien d'autre."""
+    job = factories.planned(bureau, [technicien], timezone.localdate() + timedelta(days=1))
+    news = "Affectation n° 1 : demain, le matin"
+    Notification.objects.create(
+        recipient=technicien, kind=Kind.ASSIGNED, text=news, intervention=job
+    )
+    other = factories.intervention(bureau)
+    Notification.objects.create(
+        recipient=technicien, kind=Kind.ASSIGNED, text="Affectation n° 2", intervention=other
+    )
+    page = login_client(technicien).get(reverse("notifications:list")).content.decode()
+    seen = _row(page, news)
+    order = [
+        seen.index('class="ntf-title"'),
+        seen.index(escape(job.title)),
+        seen.index('class="ntf-text"'),
+        seen.index(news),
+        seen.index(escape(job.location.building.street_line)),
+    ]
+    assert order == sorted(order)
+    hidden = _row(page, "Affectation n° 2")
+    assert re.search(r'class="ntf-title">.*Affectation n° 2</span>', hidden)
+    assert escape(other.title) not in hidden and 'class="ntf-text"' not in hidden
+    dot = '<span class="ntf-dot" aria-hidden="true"></span>'
+    assert page.count(dot) == page.count('<li class="ntf-item') >= 2
+
+
 def test_the_list_marks_unread_with_words_and_reads_all(login_client, technicien, technicien_b):
     _notes(technicien, 2)
     other = _notes(technicien_b, 1)[0]

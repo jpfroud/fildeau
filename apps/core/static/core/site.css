@@ -3824,19 +3824,15 @@ button.signature-clear {
 .ntf-link:hover { border-color: rgba(34, 211, 245, 0.55); }
 .ntf-item--unread .ntf-link { border-left-color: var(--cyan); }
 .ntf-item--urgent .ntf-link, .ntf-item--urgent .ntf-link:hover { border-left-color: #ff4b55; }
-.ntf-text { overflow-wrap: anywhere; font-weight: 500; }
-.ntf-item--unread .ntf-text { font-weight: 700; }
-.ntf-item--unread .ntf-text::before {
-  content: "";
-  display: inline-block;
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-right: 0.45rem;
-  vertical-align: 0.08em;
-  background: var(--cyan);
-  border-radius: 999px;
-  box-shadow: 0 0 6px var(--cyan);
-}
+/* L'objet du travail en titre, puis ce qui arrive (type, numéro, jour) et la rue (T-A27) ; le
+   point des non lues dans sa propre colonne, à gauche de toutes les lignes, vide une fois lue. */
+.ntf-link { grid-template-columns: 0.55rem minmax(0, 1fr); column-gap: 0.6rem; }
+.ntf-link > * { grid-column: 2; }
+.ntf-link > .ntf-dot { grid-row: 1; grid-column: 1; width: 0.55rem; height: 0.55rem; margin-top: 0.45rem; border-radius: 999px; }
+.ntf-item--unread .ntf-dot { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.ntf-title { overflow-wrap: anywhere; font-weight: 600; }
+.ntf-item--unread .ntf-title { font-weight: 700; }
+.ntf-text { color: #dbe6ee; font-size: 0.9rem; overflow-wrap: anywhere; }
 .ntf-about { color: #dbe6ee; font-size: 0.875rem; overflow-wrap: anywhere; }
 .ntf-time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .ntf-alone { max-width: 48rem; }

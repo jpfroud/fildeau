@@ -2731,21 +2731,17 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
   :is(.emp-leave, .emp-line) details.remove .actions { gap: 0.6rem; }
   :is(.emp-leave, .emp-line) details.remove .actions > * { flex: 1 1 auto; padding-inline: 0.7rem; }
 }
-/* Jours fériés (E-F4, D-428) : sur une à trois colonnes, la date alignée puis le nom ; en gris, un
-   jour férié de week-end. Les deux années voisines restent sur une seule rangée (I-11). */
-.emp-years-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }
-.content .emp-years-head > h2 { margin: 0; }
-.emp-years { display: flex; flex: none; gap: 0.6rem; }
-.emp-years > .button { min-height: 44px; padding: 0 0.9rem 0 0.6rem; gap: 0.3rem; font-variant-numeric: tabular-nums; }
-.emp-years > .emp-year-next { flex-direction: row-reverse; padding: 0 0.6rem 0 0.9rem; }
+/* Jours fériés (E-F4, D-428, D-612) : sur une à trois colonnes, « jeu 01.01.2026 » jamais coupé, puis
+   le nom, tous alignés ; en gris, un jour férié de week-end, et pourquoi. */
 .emp-canton { max-width: 24rem; }
-.emp-holidays { columns: 3 17rem; column-gap: 1.25rem; }
+.emp-holidays { columns: 3 17rem; column-gap: 0.5rem; }
 .emp-holidays > div { break-inside: avoid; }
-.emp-holidays label { display: flex; align-items: center; gap: 0.7rem; min-height: 2.6rem; font-weight: 400; cursor: pointer; }
+.emp-holidays label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.6rem; font-weight: 400; cursor: pointer; }
 .emp-holidays input { flex: none; margin: 0; }
-.emp-feast { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 0.5rem; }
-.emp-day { font-variant-numeric: tabular-nums; }
+.emp-feast { display: grid; grid-template-columns: minmax(7.7em, max-content) minmax(0, 1fr); gap: 0 0.35rem; }
+.emp-day { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .emp-feast--weekend { color: var(--muted); }
+.emp-feast-why { display: inline-block; }
 @media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
 .emp-short-form > :first-child { margin-top: 0; }
 /* Ce qui se déplie (jours fériés, code QR) : le chevron des autres pages, pas le triangle du
@@ -2794,9 +2790,11 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 .phrase-move::before { width: 1rem; height: 1rem; transform: rotate(-90deg); }
 .phrase-move--down::before { transform: rotate(90deg); }
 /* « ‹ Soldes 2026 › » en titre de carte : ses flèches de 44 px ne décalent pas le titre de celui de
-   la carte voisine. */
-.content section > .emp-year-head { justify-content: space-between; margin: -0.55rem 0 0.2rem -0.45rem; }
-.emp-year-head .week-nav .week-title { margin: 0; font-size: 1.1rem; font-weight: 700; }
+   la carte voisine. Seules les flèches débordent à gauche : un lien passé à la ligne (« Droits
+   annuels 2026 ») commence au bord du texte de la carte (D-615). */
+.content section > .emp-year-head { justify-content: space-between; margin: -0.55rem 0 0.2rem; }
+.week-head.emp-year-head > .week-nav { margin-left: -0.45rem; }
+.week-head.emp-year-head .week-title { min-width: 0; margin: 0; font-size: 1.1rem; font-weight: 700; }
 .emp-days { display: inline-block; }
 /* Le solde à côté du formulaire : les jours choisis, puis une ligne par année. */
 .emp-aid { max-width: var(--form-width); }
@@ -3329,6 +3327,12 @@ dl.details dd { margin: 0; }
   /* Sur la fiche d'un chantier, plusieurs colonnes dès la tablette : le premier lien reste à la hauteur
      des textes voisins, sa cible déborde sur son libellé (D-610). */
   .ws-facts dd > a:not(.button):first-child { margin-top: -10px; }
+  /* « Droit 2027 à saisir » (D-612) : 44 px, qui débordent sur les textes voisins, jamais sur une autre
+     année. */
+  .emp-after > a { display: inline-flex; align-items: center; min-height: 44px; }
+  .emp-leave .emp-after:has(> a) { margin-block: -8px; }
+  .emp-aid .emp-after:has(> a) { margin-block: calc(0.2rem - 10px); }
+  .emp-leave .emp-after:has(> a) + .emp-after:has(> a) { margin-top: 8px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
      l'écart avec un bouton « Retirer » passé à la ligne, et la rangée ne grandit que de 4 px. */
   .attachments a.name:not(.photo-name) { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }

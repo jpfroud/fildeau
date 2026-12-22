@@ -183,6 +183,32 @@ KINDS = {
     Kind.VEHICLE_SOON: KindInfo("{facts}", "Échéance proche d'un véhicule", TO_VEHICLE),
     Kind.VEHICLE_OVERDUE: KindInfo("{facts}", "Échéance dépassée d'un véhicule", TO_VEHICLE),
 }
+# Types qu'un seul rôle reçoit (lot L6, D-549) : un compte qui quitte ce rôle perd ces lignes
+# (``services.forget_reserved``). Tous les autres s'adressent à la personne elle-même ; un type
+# ajouté se range d'un côté ou de l'autre (tests/notifications/test_role_change.py).
+OFFICE_KINDS = frozenset(
+    {
+        Kind.URGENT_ACK,
+        Kind.URGENT_TAKEN,
+        Kind.URGENT_DECLINED,
+        Kind.URGENT_UNANSWERED,
+        Kind.ORDER_RECEIVED,
+        Kind.MAINTENANCE_DUE,
+        Kind.MAINTENANCE_FAILED,
+    }
+)
+DIRECTION_KINDS = frozenset(
+    {
+        Kind.LEAVE_REQUEST,
+        Kind.LEAVE_CANCELLED,
+        Kind.WORKSITE_LATE,
+        Kind.HOURS_REQUEST,
+        Kind.STOCK_TAKEN,
+        Kind.STOCK_LOW,
+        Kind.VEHICLE_SOON,
+        Kind.VEHICLE_OVERDUE,
+    }
+)
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
 GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN})

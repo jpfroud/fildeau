@@ -15,7 +15,7 @@ class NotificationsConfig(AppConfig):
     verbose_name = "Notifications"
 
     def ready(self):
-        from apps.accounts import devices
+        from apps.accounts import devices, roles
         from apps.intake import notify as received
         from apps.interventions import extensions
         from apps.staff import notify
@@ -36,6 +36,8 @@ class NotificationsConfig(AppConfig):
 
         # Téléphone perdu (lot L6, D-541) : un compte dont on ferme les sessions perd ses appareils.
         devices.register(services.forget_devices)
+        # Compte qui quitte le Bureau ou la Direction (D-549) : les lignes réservées à son rôle.
+        roles.register(services.forget_reserved)
         extensions.register_planning_listener(planning.on_planning_changed)
         extensions.register_urgent_states(urgent.states)
         extensions.register_detail_box(boxes.detail_boxes)

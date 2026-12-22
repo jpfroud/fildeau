@@ -213,6 +213,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **FR-028**: Les nouveaux écrans DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px), au style du lot look, et accessibles (la cloche et l'état des urgences sont lisibles sans couleur et par les lecteurs d'écran).
 - **FR-029**: La mise à jour NE DOIT ni interrompre le travail ni modifier les données existantes (D-071) ; les clés nécessaires aux notifications des appareils DOIVENT être créées sur le serveur, hors du dépôt, sans action de JP.
 - **FR-030**: Les données fictives locales DOIVENT couvrir ces parcours (urgences dans chaque état, notifications, appareils de test).
+- **FR-031** (lot L6, 22.12.2026, D-549): Quand un compte quitte la Direction ou le Bureau, les lignes de sa cloche réservées à ce rôle DOIVENT s'effacer dans le même enregistrement. Pour la Direction : congés demandés ou annulés, demandes de correction des heures, chantiers en retard, dépôt, échéances des véhicules. Pour le Bureau et la Direction : réponses et alertes des urgences, bons reçus, entretiens. Celles qui s'adressent à la personne restent. Un type ajouté DOIT dire à qui il s'adresse.
 
 ### Key Entities *(include if feature involves data)*
 

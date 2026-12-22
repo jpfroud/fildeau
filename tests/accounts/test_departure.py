@@ -215,13 +215,15 @@ def test_reading_costs_the_same_whatever_the_number(
     direction, leaving, technicien_b, django_assert_num_queries
 ):
     _everything(leaving, direction, technicien_b)
-    with django_assert_num_queries(5):
+    factories.chat_group(direction, leaving, technicien_b)
+    with django_assert_num_queries(8):
         open_work.of(leaving)
     site = Worksite.objects.get(name="Villa des Essais")
     for number in range(3):
+        factories.chat_group(direction, leaving, technicien_b)
         factories.planned(direction, [leaving], TODAY + timedelta(days=10 + number))
         sites.step(site, direction, label=f"Étape {number}", start=TODAY, team=[leaving])
-    with django_assert_num_queries(5):
+    with django_assert_num_queries(8):
         open_work.of(leaving)
 
 

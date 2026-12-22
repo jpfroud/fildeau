@@ -16,6 +16,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import logout, menu
+from tests.e2e.test_chat import _create_group
 from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, VIEWPORTS, _label, _login
 from tests.e2e.test_staff_documents import WIDE, _checked
 from tests.files import image_bytes
@@ -123,6 +124,45 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     expect(page.locator(".head-context .status")).to_have_text("Désactivé")
     page.locator(".emp-open-card .row-link").click()
     expect(page.get_by_role("heading", name="Encore à son nom")).to_be_visible()
+    _checked(page)
+    logout(page)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_an_account_that_leaves_the_office_leaves_a_group(page: Page, screen: str):
+    """D-549 : le nouveau rôle enregistré, la Direction lit les groupes de ce compte et l'en
+    retire sans quitter la liste. Le nom et le groupe : 30 lettres larges, sans espace."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    first, provisional = token.capitalize(), f"Provisoire-{secrets.token_hex(6)}!"
+    name, group = f"{first} {WIDE}", f"{token} {WIDE}"
+
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/comptes/nouveau/")
+    page.get_by_label(_label("Prénom")).fill(first)
+    page.get_by_label(_label("Nom de famille")).fill(WIDE)
+    page.get_by_label(_label("Identifiant")).fill(f"e2e.{token}")
+    page.get_by_label(_label("Rôle")).select_option(label="Bureau")
+    page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
+    page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill(provisional)
+    page.get_by_role("button", name="Ajouter l'employé").click()
+    expect(page.get_by_text(f"Compte « e2e.{token} » créé.")).to_be_visible()
+    sheet = page.url
+    _create_group(page, group, f"{name} · Bureau")
+
+    page.goto(sheet)
+    page.get_by_role("link", name="Compte et accès").click()
+    expect(page.get_by_role("link", name="1 groupe", exact=True)).to_be_visible()
+    page.get_by_label(_label("Rôle")).select_option(label="Technicien")
+    page.get_by_role("button", name="Enregistrer").click()
+    expect(page.get_by_text("reste membre de ses groupes de discussion")).to_be_visible()
+    row = page.locator(".emp-line", has_text=group)
+    expect(row).to_contain_text("de la direction")
+    _checked(page)
+    row.locator("summary").click()
+    _checked(page)
+    row.get_by_role("button", name=re.compile("^Retirer")).click()
+    expect(page.get_by_text(f"{name} ne fait plus partie du groupe « {group} ».")).to_be_visible()
+    expect(row).to_have_count(0)
     _checked(page)
     logout(page)
 

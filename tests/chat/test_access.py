@@ -31,6 +31,8 @@ MEMBER_ONLY = {
 DIRECTION_ONLY = {"join", "archive", "reactivate"}
 LISTS = {"groups", "all", "create"}
 MEMBERS = "members"
+# « Retirer » depuis le compte d'une personne (FR-031) : tests/accounts/test_role_change.py.
+FROM_AN_ACCOUNT = {"take_out"}
 UNKNOWN = 10_000
 
 
@@ -55,7 +57,7 @@ def _call(client, name, group_id, photo, **extra):
 
 def test_every_route_of_the_groups_is_classified():
     names = {pattern.name for pattern in urls.urlpatterns if isinstance(pattern, URLPattern)}
-    assert names == set(MEMBER_ONLY) | DIRECTION_ONLY | LISTS | {MEMBERS}
+    assert names == set(MEMBER_ONLY) | DIRECTION_ONLY | LISTS | {MEMBERS} | FROM_AN_ACCOUNT
 
 
 @pytest.mark.parametrize("name", sorted(MEMBER_ONLY))

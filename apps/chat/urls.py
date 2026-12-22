@@ -23,6 +23,7 @@ urlpatterns = [
         name="retract",
     ),
     path("<int:pk>/membres/", views.members, name="members"),
+    path("<int:pk>/membres/<int:user_id>/retirer/", views.take_out, name="take_out"),
     path("<int:pk>/rejoindre/", views.join, name="join"),
     path("<int:pk>/archiver/", views.archive, name="archive"),
     path("<int:pk>/reactiver/", views.reactivate, name="reactivate"),

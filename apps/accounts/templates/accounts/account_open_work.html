@@ -3,7 +3,7 @@
 {% block title %}Encore au nom {{ account.display_name|de }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Départ d'un employé (D-540) : tout ce que la personne laisse, chaque ligne mène à la page où elle se règle. #}
+  {# Départ d'un employé (D-540) : tout ce que la personne laisse, chaque ligne mène à la page où elle se règle. Ses groupes de discussion (D-549) : « Retirer » à côté de chacun, sans quitter la liste. #}
   <div class="page-head">
     <a class="back" href="{% url 'accounts:detail' account.pk %}"><span class="visually-hidden">Retour au compte {{ account.display_name|de }}</span></a>
     <h1 class="i-users">Encore à son nom</h1>
@@ -13,11 +13,29 @@
     <section class="emp-open-group" aria-labelledby="{{ group.anchor }}">
       <h2 id="{{ group.anchor }}" class="card-title {{ group.icon }}">{{ group.count }} {{ group.label }}</h2>
       {% if group.advice %}<p class="hint">{{ group.advice }}</p>{% endif %}
-      <ul class="rows rows--links emp-open">
-        {% for item in group.items %}
-          <li><a class="row-link" href="{{ item.url }}"><span class="row-label">{{ item.text }}{% if item.detail %}<span class="hint">{{ item.detail }}</span>{% endif %}</span></a></li>
-        {% endfor %}
-      </ul>
+      {% if group.removable %}
+        <ul class="emp-lines emp-lines--own">
+          {% for item in group.items %}
+            <li class="emp-line">
+              <p class="emp-line-text"><a class="emp-line-name" href="{{ item.url }}">{{ item.text }}</a> <span class="emp-line-note">{{ item.detail }}</span></p>
+              <details class="remove emp-line-act">
+                <summary class="button secondary">Retirer<span class="visually-hidden"> {{ item.removal.what }}</span></summary>
+                <form method="post" action="{{ item.removal.url }}">
+                  {% csrf_token %}
+                  <p>{{ item.removal.question }}</p>
+                  <div class="actions"><button type="submit" class="danger">Retirer<span class="visually-hidden"> {{ item.removal.what }}</span></button>{% include "core/_cancel.html" %}</div>
+                </form>
+              </details>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <ul class="rows rows--links emp-open">
+          {% for item in group.items %}
+            <li><a class="row-link" href="{{ item.url }}"><span class="row-label">{{ item.text }}{% if item.detail %}<span class="hint">{{ item.detail }}</span>{% endif %}</span></a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
       {% if group.more %}<p class="hint">Et {{ group.more }} autre{{ group.more|pluralize }}, plus récente{{ group.more|pluralize }}.</p>{% endif %}
     </section>
   {% empty %}

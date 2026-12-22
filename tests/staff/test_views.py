@@ -440,6 +440,27 @@ def test_a_refusal_shows_its_reason_to_the_employee(login_client, direction, tec
     assert reverse("staff:my_leave_cancel", args=[pending.pk]) not in page
 
 
+def test_the_reason_of_a_refusal_is_for_the_person_and_the_direction(
+    login_client, direction, bureau, technicien, pending
+):
+    """Comme la remarque de la demande (FR-009, D-183) : le Bureau voit la réponse, pas le motif."""
+    client = login_client(direction)
+    client.post(
+        reverse("staff:leave_refuse", args=[pending.pk]),
+        {"note": "Semaine de forte demande", "back": "employee"},
+    )
+    year = {"annee": pending.start_date.year}
+    listing = reverse("staff:employee_leave", args=[technicien.pk])
+    office = login_client(bureau)
+    seen = office.get(listing, year).content.decode()
+    assert "Refusée" in seen
+    for url in _office_pages(technicien):
+        page = office.get(url, year).content.decode()
+        assert "Semaine de forte demande" not in page and "Motif :" not in page, url
+        assert "Rendez-vous chez le notaire" not in page, url
+    assert "Motif : Semaine de forte demande" in client.get(listing, year).content.decode()
+
+
 def test_an_unknown_leave_is_not_found(login_client, direction):
     response = login_client(direction).post(reverse("staff:leave_accept", args=[999999]))
     assert response.status_code == 404

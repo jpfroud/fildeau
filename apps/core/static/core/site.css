@@ -2006,6 +2006,7 @@ span.emp-missing { color: var(--muted); }
 .emp-access dt { flex: 0 0 11.5rem; color: var(--label); }
 .emp-access dd { flex: 1 1 12rem; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .emp-access dd .hint { margin: 0.35rem 0 0; font-weight: 400; }
+.emp-access dd > a { display: inline-block; margin-block: -0.65rem; padding-block: 0.65rem; }
 .emp-access-acts { display: grid; gap: 0.6rem; }
 .emp-access-acts > * { min-width: 0; margin: 0; }
 .emp-access-acts > .button, .emp-access-acts > details > summary, .emp-access-acts > form > button { display: flex; width: 100%; justify-content: center; text-align: center; }

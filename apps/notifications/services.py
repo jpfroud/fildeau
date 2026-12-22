@@ -29,9 +29,11 @@ from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
 from .models import (
+    DIRECTION_KINDS,
     KINDS,
     MAX_DEVICES,
     MAX_TEXT,
+    OFFICE_KINDS,
     RETENTION_DAYS,
     TO_CHAT,
     TO_HOURS_REVIEW,
@@ -290,6 +292,18 @@ def mark_chat_read(group, user) -> int:
         kind__in=(Kind.CHAT_MESSAGE, Kind.CHAT_ADDED),
         read_at__isnull=True,
     ).update(read_at=timezone.now())
+
+
+def forget_reserved(user) -> int:
+    """Efface de la cloche les lignes que le rôle de ce compte ne reçoit plus (D-549) : il vient de
+    quitter la Direction ou le Bureau (``apps/accounts/roles.py``). Combien l'ont été."""
+    kinds = set()
+    if user.role != Role.DIRECTION:
+        kinds |= DIRECTION_KINDS
+        if user.role != Role.BUREAU:
+            kinds |= OFFICE_KINDS
+    removed, _ = Notification.objects.filter(recipient=user, kind__in=kinds).delete()
+    return removed
 
 
 def unread_count(user) -> int:

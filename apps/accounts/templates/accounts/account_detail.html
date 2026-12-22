@@ -32,6 +32,10 @@
         <div><dt>Identifiant</dt><dd>{{ account.username }}</dd></div>
         {# Plus dans la liste « Employés », qui suit la maquette s1-16 (D-201). #}
         <div><dt>Dernière connexion</dt><dd>{% if account.last_login %}le {{ account.last_login|date:"d.m.Y à H:i" }}{% else %}aucune{% endif %}</dd></div>
+        {# Les groupes qu'il lit (D-549) ; un compte désactivé les a dans « Encore à son nom ». #}
+        {% for group in open_work %}
+          {% if group.reads and account.is_active %}<div><dt>Groupes de discussion</dt><dd><a href="{% url 'accounts:open_work' account.pk %}">{{ group.count }} groupe{{ group.count|pluralize }}</a></dd></div>{% endif %}
+        {% endfor %}
         {# Double authentification (lot T2, D-166) : état, dernière réinitialisation. #}
         <div>
           <dt>Double authentification</dt>

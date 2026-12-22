@@ -1,10 +1,11 @@
-"""Ce qui est encore au nom d'une personne (lot L6, spec 010, FR-040, D-540).
+"""Ce qui est encore au nom d'une personne (lot L6, spec 010, FR-040, D-540 et D-549).
 
 Avant de désactiver un compte, la Direction voit ce que la personne laisse : interventions,
-étapes de chantier, demandes de congé, semaines d'heures à valider. Cette app ne connaît aucune
-de ces choses (frontières : accounts ← interventions ← staff et worksites ← timesheets,
-tests/test_boundaries.py) : chaque app du dessus inscrit au démarrage, à sa place, une fonction
-qui rend son groupe, avec les adresses où chaque chose se règle.
+étapes de chantier, demandes de congé, semaines d'heures à valider, groupes de discussion. Ceux-ci
+comptent aussi pour un compte actif qui change de rôle : il les lit encore. Cette app ne connaît
+aucune de ces choses (frontières : accounts ← interventions ← staff, worksites et chat ←
+timesheets, tests/test_boundaries.py) : chaque app du dessus inscrit au démarrage, à sa place, une
+fonction qui rend son groupe, avec les adresses où chaque chose se règle.
 
 Réservé à la Direction : les pages qui montrent ces groupes ont cette politique.
 """
@@ -14,7 +15,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 # Places dans la liste : ce qui attend sur le terrain d'abord, puis ce qui ne tient qu'à elle.
-INTERVENTIONS, STEPS, LEAVES, WEEKS = range(4)
+INTERVENTIONS, STEPS, LEAVES, WEEKS, DISCUSSIONS = range(5)
+
+
+@dataclass(frozen=True)
+class Removal:
+    """« Retirer » à côté d'une chose, sans ouvrir sa page : l'adresse de l'envoi, qui ramène à la
+    liste ; ``what`` complète le bouton (« du groupe « Équipe » ») ; la question posée avant."""
+
+    url: str
+    what: str
+    question: str
 
 
 @dataclass(frozen=True)
@@ -24,6 +35,7 @@ class Item:
     text: str
     url: str
     detail: str = ""
+    removal: Removal | None = None
 
 
 @dataclass(frozen=True)
@@ -31,7 +43,8 @@ class Group:
     """Une sorte de choses encore à son nom : « 3 interventions à venir ou en cours ».
 
     ``items`` peut n'en montrer que les premières : ``count`` dit toujours le vrai nombre.
-    ``icon`` : la classe de l'icône de sa rubrique (docs/project/look.md)."""
+    ``icon`` : la classe de l'icône de sa rubrique (docs/design/look-noir-premium.md).
+    ``reads`` : ce que le compte lit tant qu'il est actif, et pas seulement ce qu'il laisse."""
 
     anchor: str
     icon: str
@@ -40,10 +53,16 @@ class Group:
     many: str
     items: tuple[Item, ...]
     advice: str = ""
+    reads: bool = False
 
     @property
     def label(self) -> str:
         return self.one if self.count == 1 else self.many
+
+    @property
+    def removable(self) -> bool:
+        """Ses choses se règlent ici même : « Retirer » à côté de chacune."""
+        return any(item.removal for item in self.items)
 
     @property
     def more(self) -> int:

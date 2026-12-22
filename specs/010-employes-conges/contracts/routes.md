@@ -40,7 +40,7 @@ Adresses existantes modifiées :
 | `/comptes/` | `accounts:list` | renvoie (302) vers `/employes/` ; politique direction inchangée |
 | `/comptes/nouveau/` | `accounts:create` | renvoie vers `staff:new` (302 ; 307 pour un envoi, qui garde la saisie) ; politique direction inchangée (D-427) |
 | `/comptes/<pk>/` | `accounts:detail` | titre « Compte et accès », nom et état dans l'en-tête ; deux cartes : « Nom et rôle », « Connexion et sécurité » ; lien de retour vers la fiche ; ce qui est encore à son nom dans la confirmation de désactivation, puis en tête de la page du compte désactivé (FR-040) |
-| `/comptes/<pk>/a-son-nom/` | `accounts:open_work` | nouvelle (lot L6) ; GET, direction : la liste de ce qui est encore au nom de la personne, une carte par sorte, chaque ligne mène où la régler ; sous-traitant : 404 |
+| `/comptes/<pk>/a-son-nom/` | `accounts:open_work` | nouvelle (lot L6) ; GET, direction : la liste de ce qui est encore au nom de la personne, une carte par sorte, chaque ligne mène où la régler ; ses groupes de discussion s'y retirent un par un (`chat:take_out`) et passent d'abord pour un compte actif ; sous-traitant : 404 |
 | `/employes/`, `/conges/` | `soon:employes`, `soon:conges` | retirées des pages « Bientôt » (la rubrique garde son adresse, D-144) |
 
 Employé désactivé : le Bureau reçoit 404 sur `staff:detail`, `staff:employee_leave`, `staff:employee_absences` et `staff:photo` (R10) ; la Direction y accède. Absence du planning liée à un congé accepté : `planning:absence_remove` la refuse avec un message vers « Congés / Vacances » (R9).

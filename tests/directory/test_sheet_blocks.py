@@ -190,6 +190,25 @@ def test_a_place_sheet_has_no_worksite_block(office):
     assert 'id="building-worksites-title"' not in page
 
 
+def test_the_long_history_comes_after_the_other_blocks(office, bureau):
+    """A-G3, point 4 de f4 dans « décidé contre fait » : au téléphone, « Entretiens »,
+    « Documents » et « Chantiers » venaient après les vingt cartes d'interventions ; l'historique
+    passe maintenant après les autres blocs, sur la fiche d'un lieu comme d'un immeuble."""
+    location = factories.location()
+    factories.intervention(bureau, location_=location)
+    factories.maintenance_rule(bureau, location)
+    factories.document(bureau, location=location)
+    factories.document(bureau, name="plan-fictif.pdf", building=location.building)
+    page = office.get(reverse("directory:location", args=[location.pk])).content.decode()
+    history_at = page.index('id="history-title"')
+    assert page.index('id="entretiens-lieu"') < history_at
+    assert page.index('id="doc-box-title"') < history_at
+    page = _building_page(office, location.building)
+    history_at = page.index('id="history-title"')
+    assert page.index('id="building-worksites-title"') < history_at
+    assert page.index('id="doc-box-title"') < history_at
+
+
 def test_the_field_never_opens_the_directory(field, bureau):
     regie = factories.requester(name="Exemple Gérance SA")
     building = factories.building()

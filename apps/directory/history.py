@@ -19,20 +19,28 @@ from django.utils.safestring import SafeString
 Provider = Callable[..., SafeString]
 
 _providers: list[Provider] = []
+# Blocs longs montrés après les autres (A-G3) : l'historique des demandes, jusqu'à vingt cartes,
+# ne repousse plus « Entretiens », « Documents » ni « Chantiers » au bas de la fiche.
+_last: set[Provider] = set()
 _company_providers: list[Provider] = []
 _requester_providers: list[Provider] = []
 
 
-def register(provider: Provider) -> Provider:
-    """Appelée au démarrage par l'app qui fournit l'historique (une seule fois par fonction)."""
+def register(provider: Provider, *, last: bool = False) -> Provider:
+    """Appelée au démarrage par l'app qui fournit un bloc (une seule fois par fonction) ;
+    ``last`` : après les blocs des autres apps, quel que soit l'ordre des apps."""
     if provider not in _providers:
         _providers.append(provider)
+    if last:
+        _last.add(provider)
     return provider
 
 
 def blocks(request, *, building=None, location=None) -> list[SafeString]:
-    """Blocs HTML à afficher sur la fiche, déjà rendus et échappés par leurs gabarits."""
-    return [provider(request, building=building, location=location) for provider in _providers]
+    """Blocs HTML à afficher sur la fiche, déjà rendus et échappés par leurs gabarits : dans
+    l'ordre des apps, les blocs ``last`` à la fin."""
+    ordered = sorted(_providers, key=lambda provider: provider in _last)
+    return [provider(request, building=building, location=location) for provider in ordered]
 
 
 def register_company(provider: Provider) -> Provider:

@@ -8292,15 +8292,19 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-day-request { font-size: 0.9375rem; }
 .ts-surplus { margin: 0.2rem 0 0; color: var(--amber-text); font-weight: 600; overflow-wrap: anywhere; }
 /* Téléphone et doigt (D-357) : les interventions d'un jour côte à côte, l'heure sous le numéro et
-   dans sa cible de 44 px. L'une sous l'autre, leurs lignes de 24 px se partageaient le doigt :
-   toucher le bas d'un numéro ouvrait le suivant. « Demander une correction » déborde sur sa marge
-   sans écarter les lignes, sauf juste sous des numéros. */
+   dans sa cible de 44 px, le travail à droite du numéro (liste t1 n° 23). L'une sous l'autre, leurs
+   lignes de 24 px se partageaient le doigt : toucher le bas d'un numéro ouvrait le suivant.
+   « Demander une correction » déborde sur sa marge sans écarter les lignes, sauf juste sous des
+   numéros. */
 @media (max-width: 47.99rem), (pointer: coarse) {
   .ts-items { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; }
   .ts-items > li:has(> .ts-item-number) { display: grid; }
   .ts-items > li:not(:has(> .ts-item-number)) { flex-basis: 100%; }
   .ts-items > li > .ts-item-number { grid-area: 1 / 1; min-height: 44px; }
-  .ts-item-number + .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
+  .ts-item-number ~ .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
+  .ts-items > li:has(> .ts-item-work) { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; }
+  .ts-items > li > .ts-item-work { grid-area: 1 / 2; }
+  .ts-items > li > .ts-item-work + .dot { display: none; }
   .ts-days .ts-day-request { display: inline-block; margin-block: -0.75rem; padding-block: 0.75rem; }
   @container (max-width: 39.99rem) {
     .ts-day-items:has(> .ts-items:last-child) ~ .ts-day-ask { padding-top: 0.75rem; }

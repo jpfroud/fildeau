@@ -362,6 +362,7 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Pastilles d'état, carré d'icône, bande des cartes, nature du travail en aplats | Corrigé (D-456, D-457) | — |
 | Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) ; le fil change de couleur au bord des cartes, au bureau aussi | — |
 | Onglets d'« Interventions » à faire défiler à 390 px (I-17) | Corrigé (D-455) : marges resserrées, les trois tiennent dès 360 px, nombres compris | À 320 px, ils défilent encore, comme les cinq onglets de « Bons régie / Demandes » |
+| Recherche de « Chantiers » arrêtée 27 px avant le bord des cartes à 440 px (I-10) | Corrigé : elle va jusqu'au bord, comme les autres listes ; un essai le vérifie | Défaut déjà corrigé par le lot L2, ramené par une règle du lot L5 |
 | Boutons « ‹ », cloche et « Appeler » plus grands que sur s1-08 ; ronds des étapes plus grands que sur s1-10 | Gardé | Cibles de 44 px (FR-051) ; mise en page de D-229 |
 
 ## Suites

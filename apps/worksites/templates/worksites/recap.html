@@ -2,8 +2,11 @@
 {% load texts %}
 {% block title %}Récapitulatif {{ card.number }}{% endblock %}
 {% block content %}
-  {# Récapitulatif de fin de chantier (spec 020, FR-008, D-331) : chantier, travaux supplémentaires groupés par état du plus ancien au plus récent, acomptes, total et reste à facturer. Bureau seulement ; jamais la rentabilité, même pour la Direction (TM-081). Imprimé par la feuille commune : « Imprimer » ou l'impression du navigateur. #}
-  <div class="page-head fin-recap-head">
+  {# Récapitulatif de fin de chantier (spec 020, FR-008, D-331, D-676) : ce qu'il faut pour facturer sans rouvrir la fiche. Chantier et devis, étapes, heures, travaux supplémentaires groupés par état du plus ancien au plus récent, acomptes, total et reste à facturer. Bureau seulement ; jamais la rentabilité, même pour la Direction (TM-081). Imprimé par la feuille commune : « Imprimer » ou l'impression du navigateur. #}
+  <div class="fin-recap">
+  {# À l'impression seulement, en haut de chaque feuille : le chantier et le jour (R38-9). #}
+  <div class="fin-recap-running" aria-hidden="true"><p><span>{{ card.number }}{% dot %}{{ card.name }}</span> <span>Établi le {{ today|date:"d.m.Y" }}</span></p></div>
+  <div class="page-head">
     {# « fin-recap-back » : le retour ne s'imprime pas (feuille commune). #}
     <a class="back fin-recap-back" href="{% url 'worksites:detail' card.number %}"><span class="visually-hidden">Retour au chantier {{ card.name }}, {{ card.number }}</span></a>
     <h1 class="page-title i-file">Récapitulatif du chantier</h1>
@@ -20,10 +23,33 @@
       <div><dt>Lieu</dt><dd>{{ card.place }}</dd></div>
       <div><dt>Client</dt><dd>{{ card.client }}</dd></div>
       <div><dt>Période</dt><dd>{{ card.period }}</dd></div>
-      <div><dt>État</dt><dd><span class="status status--{{ card.tone }}">{{ card.state_label }}</span>{% if invoice_reference %} <span class="fin-recap-ref">Facture <span class="doc-ref">{{ invoice_reference }}</span></span>{% endif %}</dd></div>
-      <div><dt>Devis</dt><dd>{% if quote is not None %}{{ quote|chf }}{% else %}Montant du devis non saisi{% endif %}</dd></div>
+      <div><dt>État</dt><dd class="fin-recap-state"><span class="status status--{{ card.tone }}">{{ card.state_label }}</span>{% if invoice_reference %} <span class="fin-recap-ref">Facture <span class="doc-ref">{{ invoice_reference }}</span></span>{% endif %}</dd></div>
+      <div><dt>Devis</dt><dd>{% if quote_reference %}<span class="doc-ref">{{ quote_reference }}</span>{% else %}Numéro du devis non saisi{% endif %}<br>{% if quote is not None %}{{ quote|chf }}{% else %}Montant du devis non saisi{% endif %}</dd></div>
     </dl>
   </section>
+
+  {# Étapes et heures (R38-1, D-676) : ce qui a été fait, avant ce qui est à facturer en plus. #}
+  <div class="fin-recap-pair">
+    <section class="card fin-recap-card" aria-labelledby="fin-recap-steps">
+      <h2 id="fin-recap-steps" class="card-title i-layers">Étapes ({{ steps|length }})</h2>
+      <ol class="fin-recap-steps">
+        {% for step in steps %}<li><span class="fin-recap-step">{{ step.label }}</span> <span class="fin-recap-dates"><span aria-hidden="true">{{ step.span }}</span><span class="visually-hidden">{{ step.dates }}</span>{% if step.moment %}{% dot %}{{ step.moment }}{% endif %}</span> <span class="fin-recap-done">{{ step.done }}</span></li>{% endfor %}
+      </ol>
+    </section>
+    {% if hours %}
+      <section class="card fin-recap-card" aria-labelledby="fin-recap-hours">
+        <h2 id="fin-recap-hours" class="card-title i-clock">Heures</h2>
+        <p class="ws-hours-line">{{ hours_line|unbroken }}</p>
+        {% if budget.over %}<p class="fin-over i-alert">Dépassé de {{ budget.over }}</p>{% endif %}
+        {% if hours.people %}
+          <ul class="ts-site-people">
+            {% for name, text in hours.people %}<li><span class="ts-site-name">{{ name }}</span> <span class="ts-site-value">{{ text }}</span></li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% include "worksites/_left_out.html" with hours=hours can_complete=can_complete only %}
+      </section>
+    {% endif %}
+  </div>
 
   {# Chantier facturé (D-673) : ce que la facture comprend, puis ce qui reste à facturer en plus d'elle. #}
   {% if recap.included %}
@@ -47,7 +73,7 @@
   {% if recap.to_classify %}
     <section class="card fin-recap-card fin-recap-card--warn" aria-labelledby="fin-recap-to-classify">
       <h2 id="fin-recap-to-classify" class="card-title i-alert">Encore à décider ({{ recap.to_classify|length }})</h2>
-      <p class="hint">Ces travaux attendent leur classement sur la fiche du chantier : « À facturer »{% if invoice_reference %}, « Non facturable » ou « Compris dans la facture »{% else %} ou « Non facturable »{% endif %}.</p>
+      <p class="hint">Ces travaux attendent leur classement sur la fiche du chantier : «&nbsp;À facturer&nbsp;»{% if invoice_reference %}, «&nbsp;Non facturable&nbsp;» ou «&nbsp;Compris dans la facture&nbsp;»{% else %} ou «&nbsp;Non facturable&nbsp;»{% endif %}.</p>
       <ul class="fin-works">{% for work in recap.to_classify %}{% include "worksites/_recap_work.html" %}{% endfor %}</ul>
     </section>
   {% endif %}
@@ -75,4 +101,5 @@
   <p class="hint fin-recap-date">Récapitulatif établi le {{ today|date:"d.m.Y" }}.</p>
   {# La suite (C-G14) : la référence de la facture, comme sur la fiche ; jamais imprimée. #}
   {% include "worksites/_invoice_card.html" with extra_class="fin-recap-invoice" %}
+  </div>
 {% endblock %}

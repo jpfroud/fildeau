@@ -35,6 +35,7 @@ FORMAT_DETECTION = '<meta name="format-detection" content="telephone=no">'
         ("1 h 30, par Bea Bureau : 5 m de tube", "1~h~30, par Bea Bureau~: 5 m de tube"),
         ("Au-delà de 16 h : 45 min", "Au-delà de 16~h~: 45~min"),
         ("Fermé « fin d'année » ?", "Fermé «~fin d'année~»~?"),
+        ("88 h 40 sur 120 h (74 %)", "88~h~40 sur 120~h (74~%)"),
         ("3 hommes, 2 minutes, 12 30", "3 hommes, 2 minutes, 12 30"),
         (None, ""),
     ],

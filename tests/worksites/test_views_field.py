@@ -490,7 +490,7 @@ def test_the_team_reads_the_works_newest_first_without_any_state(
     assert block.index("Second travail fictif") < block.index("Premier travail fictif")
     assert "Travail retiré fictif" not in page
     assert "Basile Bureau" in block and "Tom Terrain" in block
-    assert "étape « Colonnes »" in block
+    assert "étape «&nbsp;Colonnes&nbsp;»" in block
     assert block.count("Retirer<span") == 1  # le sien seulement, encore à classer
     response = field.get(_detail(site))
     shown = response.context["sheet"].extras

@@ -11,7 +11,7 @@
   {# Heures du chantier jusqu'à maintenant (lot F6, FR-032, D-264) et budget d'heures (FR-016, D-333) : une seule ligne « 45 h 21 sur 120 h (38 %) », puis les personnes (lot L5, C-G16). Bureau seulement. #}
   <section class="card ws-hours{% if budget.use.over %} fin-budget--over{% endif %}" aria-labelledby="ws-hours-title">
     <h2 id="ws-hours-title" class="card-title i-clock">Heures</h2>
-    {% if office.hours %}<p class="ws-hours-line">{{ office.hours_line }}</p>{% endif %}
+    {% if office.hours %}<p class="ws-hours-line">{{ office.hours_line|unbroken }}</p>{% endif %}
     {% if budget.use %}
       <progress class="fin-budget-bar" max="100" value="{{ budget.use.percent }}" aria-label="Part du budget d'heures consommée">{{ budget.use.percent }}&nbsp;%</progress>
       {% if budget.use.over %}<p class="fin-over i-alert">Dépassé de {{ budget.over }}</p>{% endif %}

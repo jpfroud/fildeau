@@ -329,13 +329,16 @@ def test_a_page_left_open_until_tomorrow_still_adds_its_deposit(office, site, mo
     assert office.post(url, data | {"amount": "10"}).status_code == 302
 
 
-@pytest.mark.parametrize("page_name", ["worksites:detail", "worksites:recap"])
+@pytest.mark.parametrize(
+    ("page_name", "sent_to"),
+    [("worksites:detail", "worksites:invoice"), ("worksites:recap", "worksites:recap")],
+)
 def test_the_second_person_never_overwrites_the_invoice(
-    office, boss, bureau, site, step, page_name
+    office, boss, bureau, site, step, page_name, sent_to
 ):
     make.finish(step, bureau)
     page = reverse(page_name, args=[site.number])
-    invoice = reverse("worksites:invoice", args=[site.number])
+    invoice = reverse(sent_to, args=[site.number])
     seen = _seen(boss, page, invoice)
     first = {"invoice_reference": "FA-1", "seen": _seen(office, page, invoice)}
     office.post(invoice, first)

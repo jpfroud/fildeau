@@ -695,6 +695,9 @@ class UsualStepsForm(SeenMixin, forms.Form):
     )
 
 
+REFERENCE_NEEDED = "Écrivez la référence de la facture."
+
+
 class InvoiceForm(SeenMixin, forms.Form):
     """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
 
@@ -705,6 +708,14 @@ class InvoiceForm(SeenMixin, forms.Form):
     @staticmethod
     def initial_for(worksite) -> dict:
         return {"invoice_reference": worksite.invoice_reference}
+
+    def clean_invoice_reference(self) -> str:
+        """Vide, elle efface la référence d'un chantier facturé ; sinon rien n'est à enregistrer,
+        et c'est dit sous le champ (R38-3, D-677)."""
+        reference = self.cleaned_data["invoice_reference"]
+        if not reference and not self.initial.get("invoice_reference"):
+            raise ValidationError(REFERENCE_NEEDED)
+        return reference
 
 
 class AnnounceForm(SeenMixin, forms.Form):

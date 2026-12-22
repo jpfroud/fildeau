@@ -54,7 +54,7 @@ def test_settings_have_their_two_tabs(login_client, direction):
 
 
 def test_more_than_five_pages_unfold_from_a_line_with_the_open_one(login_client, direction):
-    """I-22, D-406 : au téléphone, une ligne au nom de la page ouverte ; ailleurs, cachée (site.css)."""
+    """I-22, D-406 : au téléphone, une ligne au nom de la page ouverte ; ailleurs, cachée."""
     page = login_client(direction).get(reverse("working_hours")).content.decode()
     menu = page[page.index('<details class="section-menu">') : page.index("</nav>\n  </details>")]
     line = menu[: menu.index("</summary>")]

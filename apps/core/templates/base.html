@@ -1,4 +1,4 @@
-{% load static django_htmx shell %}<!doctype html>
+{% load static django_htmx shell texts %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -104,7 +104,7 @@
             <span class="account-text"><span class="account-name">{{ user.display_name }}</span><span class="account-org">{{ site_settings.company_name|default:user.get_role_display }}</span></span>
           </summary>
           <div class="account-panel">
-            <p class="who">{{ user.display_name }} · {{ user.get_role_display }}</p>
+            <p class="who">{{ user.display_name }}{% dot %}{{ user.get_role_display }}</p>
             <a class="account-link i-user" href="{% url 'accounts:profile' %}">Profil</a>
             <a class="account-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a>
             <form method="post" action="{% url 'accounts:logout' %}">

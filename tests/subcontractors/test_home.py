@@ -19,7 +19,7 @@ from django.urls import resolve, reverse
 from apps.interventions import planning
 from apps.subcontractors.models import WorksiteGroup
 from apps.subcontractors.scope import OPEN_TO_SUBCONTRACTORS
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -193,7 +193,7 @@ def test_his_menu_and_tabs_without_search(client):
 
 
 def test_his_profile_shows_his_company_and_access_end(client, subcontractor, firm):
-    page = client.get(reverse("accounts:profile")).content.decode()
+    page = pages.as_read(client.get(reverse("accounts:profile")).content.decode())
     assert subcontractor.display_name in page
     assert f"Sous-traitant · {firm.name}" in page
     assert f"Accès jusqu'au {subcontractor.access_ends_on:%d.%m.%Y}" in page

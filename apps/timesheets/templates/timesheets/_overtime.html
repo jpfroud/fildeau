@@ -8,7 +8,7 @@
     <ul class="ts-overtime-list">
       {% for row in rows %}
         <li>
-          <span class="ts-overtime-text">{{ row.text|capfirst|unbroken }} <span class="hint">· notées par {{ row.author }}</span></span>
+          <span class="ts-overtime-text">{{ row.text|capfirst|unbroken }}<span class="hint">{% dot %}notées par {{ row.author }}</span></span>
           {% if row.remove_url %}
             <details class="remove">
               <summary>Retirer<span class="visually-hidden"> {{ row.text }}</span></summary>

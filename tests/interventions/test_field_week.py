@@ -14,7 +14,7 @@ from django.urls import reverse
 
 from apps.interventions import closures, planning, schedules
 from apps.interventions.absences import add_absence
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -38,7 +38,7 @@ def wednesday(monkeypatch):
 
 def _week(field):
     page = field.get(reverse("field:week"), {"semaine": MONDAY.isoformat()})
-    return page.content.decode()
+    return pages.as_read(page.content.decode())
 
 
 def _days(page):

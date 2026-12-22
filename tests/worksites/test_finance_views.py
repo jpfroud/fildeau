@@ -54,7 +54,7 @@ def _detail(site) -> str:
 
 def _card(client, site) -> str:
     """La carte « Suivi financier », seule (une carte à elle depuis le lot L5)."""
-    page = client.get(_detail(site)).content.decode()
+    page = pages.as_read(client.get(_detail(site)).content.decode())
     assert page.count('id="suivi-financier"') == 1
     start = page.index('id="suivi-financier"')
     return page[start : page.index("</section>", start)]
@@ -259,7 +259,7 @@ def test_a_finished_site_reads_its_share_of_the_quote(login_client, site, bureau
         card = _card(login_client(direction), site)
     assert '<p class="fin-reserve">Chantier terminé. Sans le matériel.</p>' in card
     assert "<dt>Rentabilité</dt><dd>CHF 5&#x27;727.50" in card
-    assert '<span class="fin-share">· 47,7&nbsp;% du devis</span>' in card
+    assert '<span class="fin-share"> · 47,7&nbsp;% du devis</span>' in card
     assert "à ce jour" not in card
 
 

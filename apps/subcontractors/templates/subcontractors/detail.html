@@ -19,7 +19,7 @@
   <section class="info-card i-building" aria-labelledby="sub-company">
     <div class="info-body">
       <h2 id="sub-company" class="info-label">Entreprise</h2>
-      <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %} · {{ person.company.trade }}{% endif %}</p>
+      <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %}{% dot %}{{ person.company.trade }}{% endif %}</p>
     </div>
   </section>
 
@@ -47,8 +47,8 @@
         <ul class="sub-steps">
           {% for step, late in steps %}
             <li>
-              <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a> · {{ step.label }}
-              <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %} · Terminée{% elif step.announced_end and step.announced_by_id == person.pk %} · Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
+              <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a>{% dot %}{{ step.label }}
+              <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %}{% dot %}Terminée{% elif step.announced_end and step.announced_by_id == person.pk %}{% dot %}Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
               {% if late %}<span class="status status--warn">Finit après la fin de son accès</span>{% endif %}
             </li>
           {% endfor %}

@@ -1,9 +1,9 @@
-{# Historique du chantier (FR-013), bureau seulement (D-221) : sous les étapes, dans la colonne de gauche dès la tablette (lot L5, C-B1). #}
+{% load texts %}{# Historique du chantier (FR-013), bureau seulement (D-221) : sous les étapes, dans la colonne de gauche dès la tablette (lot L5, C-B1). #}
 <section class="card ws-history-card" aria-labelledby="ws-history-title">
   <h2 id="ws-history-title" class="card-title">Historique</h2>
   {% if office.history %}
     <ul class="ws-history">
-      {% for line in office.history %}<li><span class="ws-history-text">{{ line.text }}</span> <span class="hint">{{ line.at|date:"d.m.Y à H:i" }} · {{ line.who }}</span></li>{% endfor %}
+      {% for line in office.history %}<li><span class="ws-history-text">{{ line.text }}</span> <span class="hint">{{ line.at|date:"d.m.Y à H:i" }}{% dot %}{{ line.who }}</span></li>{% endfor %}
     </ul>
   {% else %}
     <p class="hint">Aucun changement pour l'instant.</p>

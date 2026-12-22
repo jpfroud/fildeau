@@ -12,7 +12,7 @@ from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, sect
 
 register = template.Library()
 
-# Onglets d'une rubrique qui se lisent tous à la fois au téléphone, sur deux rangées au plus (D-406).
+# Onglets d'une rubrique qui se lisent tous à la fois au téléphone, deux rangées au plus (D-406).
 MAX_TABS_IN_VIEW = 5
 
 

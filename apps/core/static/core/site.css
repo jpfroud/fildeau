@@ -1171,16 +1171,26 @@ h1 {
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.017em; /* la largeur de la police d'Apple à cette taille : aucun titre ne passe à la ligne en plus */
-  /* Un mot plus long que la place se coupe (D-360), aussi au téléphone, où l'icône et le bouton
-     « ‹ » prennent la ligne du titre (D-365) ; à la syllabe quand le navigateur le sait. */
+  /* Un titre passe à la ligne entre deux mots, jamais dans un mot (D-408) : à la syllabe, Safari
+     coupait « provi-/soire » et « supplémen-/taires », sans tenir compte d'une longueur minimale.
+     Seul un mot plus long que toute la ligne se coupe : la page ne défile pas de côté (D-360). */
   overflow-wrap: anywhere;
-  hyphens: auto;
-  /* Seul un mot d'au moins 15 lettres se coupe à la syllabe, 5 lettres au moins de chaque côté : un
-     nom court passe à la ligne entier (« Petit-Saconnex », pas « Pe-tit »), « l'intervention » aussi. */
-  hyphenate-limit-chars: 15 5 5;
+  hyphens: manual;
 }
-/* Un numéro d'intervention dans un titre passe entier à la ligne, pas « 2026- / 0014 ». */
+/* « · » entre deux informations d'une même ligne (I-20, D-407), balise « dot » des gabarits : dessiné
+   sur une espace, à la taille de celui de la police, il disparaît avec elle quand la ligne se coupe
+   là. Il n'est jamais seul, ni en fin ni en début de ligne. */
+.dot { word-spacing: 0.48em; background: radial-gradient(closest-side, currentColor 85%, transparent) 50% 52% / 0.16em 0.16em no-repeat; }
+/* Sans fonds (papier, couleurs forcées), il redevient un caractère. */
+@media print, (forced-colors: active) {
+  .dot { word-spacing: normal; }
+  .dot::before { content: " ·"; }
+}
+/* Un numéro passe entier à la ligne, pas « 2026- / 0145 » (filtre « whole_numbers », D-408). */
 h1 .nobr { white-space: nowrap; }
+/* Pastilles d'un titre (« Urgent », « Entretien ») : à côté de lui quand elles tiennent, dessous
+   sinon ; elles ne prennent jamais la place d'un de ses mots (D-408). */
+.title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; min-width: 0; }
 h2 { margin: 1.5rem 0 0.75rem; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
 h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
 .page-date { margin: -0.7rem 0 1.25rem; color: #e6eef5; font-size: 0.95rem; font-weight: 600; }
@@ -1221,8 +1231,6 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
   .content > .page-head, .content > .doc-page > .page-head { margin: 0 0 1rem 0.45rem; }
   .signed-in:has(.content > .page-head > .back, .content > .doc-page > .page-head > .back) .top-search { display: none; }
 }
-/* Le badge « Urgent » d'un titre garde son espace (le titre est en flex au bureau). */
-h1 > .badge { margin-left: 0.6rem; }
 /* Titre de page avec l'icône cyan de sa rubrique, partout et d'une seule taille, proportionnelle au
    titre (M7, D-365, décision 15) : 2,6 rem environ à côté du titre de 26 px du bureau, comme
    « Employés » sur la maquette s1-16. */
@@ -1262,6 +1270,10 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 /* Le titre reste à côté du bouton « ‹ » : trop long, il passe à la ligne dans sa place. */
 .page-head:has(> .head-context) > h1 { flex-basis: 60%; }
 .head-context { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-width: 0; margin: 0; color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
+/* Ses parties à la suite ; chacune passe entière à la ligne quand la place manque. */
+.head-context-line { min-width: 0; }
+.head-context-line > span:not(.dot, .status) { display: inline-block; max-width: 100%; }
+.head-context-line > .status { margin: 0.1rem 0 0.1rem 0.25rem; vertical-align: middle; }
 .page-head > .back ~ .head-context { padding-left: calc(44px + 0.75rem); }
 /* Ligne de titre avec bouton retour carré (M1, M2). */
 /* Téléphone et tablette : un titre seul à la même place qu'à côté du bouton « ‹ » (même ligne de
@@ -1269,8 +1281,9 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 @media (max-width: 63.99rem) {
   .content > h1[class*="i-"]:not(:has(+ .page-date)) { min-height: 2.75rem; margin-bottom: 0.6rem; }
 }
-/* Écrans du terrain : le retour et le titre, puis la première carte tout près (s1-08, s1-09). */
-.page-head { display: flex; align-items: center; gap: 0.75rem; margin: 0.35rem 0 0.6rem; }
+/* Écrans du terrain : le retour et le titre, puis la première carte tout près (s1-08, s1-09). Même
+   hauteur sans bouton « ‹ » (« Documents », « Discussions » du bureau, R-71). */
+.page-head { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; margin: 0.35rem 0 0.6rem; }
 .head-number { flex: none; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .page-head h1 { flex: 1 1 auto; margin: 0; }
 .back {
@@ -4884,11 +4897,13 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 }
 /* Chiffres du jour du technicien : petites tuiles, la première allumée (accueil du téléphone). */
 .mini-tiles { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 0.8rem; padding: 0; }
+/* L'icône et le nombre à la même hauteur dans les quatre, même quand un libellé prend deux lignes
+   (R-95, D-409). */
 .mini-tile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.1rem;
   min-height: 4.3rem;
   padding: 0.4rem 0.2rem;
@@ -4936,7 +4951,8 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 /* Actions de l'accueil : « Nouvelle intervention » (bureau), « Ajouter des photos » (en cours). */
 .home-actions { display: grid; gap: 0.5rem; margin: 0 0 1.1rem; }
 /* « Accès rapide » (comme l'accueil du téléphone de la Direction, s1-17) : quatre tuiles par
-   ligne, l'icône cyan au-dessus du nom ; une pastille rouge pour les bons à traiter. */
+   ligne, l'icône cyan au-dessus du nom, à la même hauteur dans toutes ; une pastille rouge pour les
+   bons à traiter. */
 .quick-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
 .quick-grid > li { display: flex; }
 .quick-link {
@@ -4945,10 +4961,10 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.4rem;
   min-height: 5.2rem;
-  padding: 0.55rem 0.25rem;
+  padding: 0.85rem 0.25rem 0.4rem;
   color: var(--text);
   font-size: 0.75rem;
   font-weight: 600;
@@ -4963,6 +4979,17 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
    dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, un peu plus petit. */
 @media (max-width: 22rem) {
   .quick-link { padding-inline: 0.1rem; font-size: 0.7rem; overflow-wrap: anywhere; }
+}
+/* Cinq tuiles (technicien) : une seule rangée au téléphone aussi (R-104, D-409) ; aux plus petits
+   écrans, trois puis deux, comme les onglets (D-406). */
+@media (max-width: 39.99rem) {
+  .quick-grid:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+  .quick-grid:has(> :nth-child(5):last-child) .quick-link { padding-inline: 0.1rem; font-size: clamp(0.6875rem, 2.9vw, 0.75rem); }
+}
+@media (max-width: 22.99rem) {
+  .quick-grid:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .quick-grid:has(> :nth-child(5):last-child) > li { grid-column: span 2; }
+  .quick-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
 }
 @media (hover: hover) { .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: #e3303a; border-radius: 999px; }
@@ -7280,8 +7307,6 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
    manque (1024 px), sans élargir la colonne du numéro ni couper « Planifier ». */
 table.row-table td.number .hint.due-hint { white-space: normal; }
 .due-hint .due-date { white-space: nowrap; }
-/* Titre de la fiche d'une demande : la pastille à distance du numéro. */
-h1 > .job-kind--maintenance { margin-left: 0.6rem; vertical-align: middle; }
 /* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
 .icon-box--maintenance {
   color: #e6d8ff;

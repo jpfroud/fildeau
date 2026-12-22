@@ -99,8 +99,8 @@
           <li>
             <a class="activity {{ activity.icon }}" href="{% url 'interventions:detail' activity.intervention.number %}">
               <span class="activity-text">{{ activity.text }}</span>
-              <span class="activity-job">{{ activity.intervention.number }} · {{ activity.intervention.title|default:activity.intervention.location.building.street_line }}</span>
-              <span class="activity-meta"><time datetime="{{ activity.at|date:'c' }}">{% if activity.at.date == today %}{{ activity.at|time:"H:i" }}{% else %}{{ activity.at|date:"d.m" }} à {{ activity.at|time:"H:i" }}{% endif %}</time> · {{ activity.who }}</span>
+              <span class="activity-job">{{ activity.intervention.number }}{% dot %}{{ activity.intervention.title|default:activity.intervention.location.building.street_line }}</span>
+              <span class="activity-meta"><time datetime="{{ activity.at|date:'c' }}">{% if activity.at.date == today %}{{ activity.at|time:"H:i" }}{% else %}{{ activity.at|date:"d.m" }} à {{ activity.at|time:"H:i" }}{% endif %}</time>{% dot %}{{ activity.who }}</span>
             </a>
           </li>
         {% endfor %}

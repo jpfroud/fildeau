@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -56,7 +57,7 @@
         <ul class="attachments">
           {% for entry, removable in entries %}
             <li>
-              <span class="name">{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
+              <span class="name">{{ entry.worker.display_name }}{% dot %}{{ entry.label }}{% if entry.entered_by_id != entry.worker_id %}<span class="hint">{% dot %}saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
               {% if removable %}{% url 'field:hours_remove' intervention.number entry.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=entry.label %}{% endif %}
             </li>
           {% endfor %}

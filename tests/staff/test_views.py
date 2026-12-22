@@ -18,6 +18,7 @@ from apps.interventions.models import WorkerColor
 from apps.staff import holidays, hours, leave
 from apps.staff.forms import PHONE_HELP
 from apps.staff.models import Closure, Employee, LeaveRequest
+from tests import pages
 from tests.staff.conftest import leave_data
 
 pytestmark = pytest.mark.django_db
@@ -474,7 +475,7 @@ def test_holiday_settings_and_closures(login_client, direction):
     assert "Canton pas encore choisi" in page
     response = client.post(f"{reverse('staff:holidays')}?annee=2026", {"canton": "GE"})
     assert response.url == f"{reverse('staff:holidays')}?annee=2026"
-    page = client.get(response.url).content.decode()
+    page = pages.as_read(client.get(response.url).content.decode())
     assert "Jours fériés 2026 · Genève" in page and "Jeûne genevois" in page
     assert "Canton pas encore choisi" not in page
     response = client.post(
@@ -501,7 +502,7 @@ def test_a_chosen_canton_is_never_emptied(login_client, direction):
     entries = AuditEntry.objects.count()
     response = client.post(url, {"canton": ""})
     assert response.status_code == 200
-    page = response.content.decode()
+    page = pages.as_read(response.content.decode())
     assert "Choisissez un canton." in page and 'aria-invalid="true"' in page
     assert "Les jours fériés ne sont pas enregistrés" in page
     assert "Canton enregistré" not in page and "Canton pas encore choisi" not in page

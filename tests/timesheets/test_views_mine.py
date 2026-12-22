@@ -12,7 +12,7 @@ from django.urls import reverse
 from apps.interventions.models import Assignment
 from apps.staff.models import WorkSchedule
 from apps.timesheets.models import Overtime
-from tests import factories
+from tests import factories, pages
 from tests.timesheets.conftest import OFFICE_ONLY, WEEK, at, entered, fictitious_week
 
 pytestmark = pytest.mark.django_db
@@ -21,7 +21,7 @@ URL = "/profil/heures/"
 
 
 def _page(response) -> str:
-    return html.unescape(response.content.decode()).replace("\xa0", " ")
+    return pages.as_read(html.unescape(response.content.decode()).replace("\xa0", " "))
 
 
 def test_my_week_shows_each_day_its_items_and_the_totals(clock, worker, bureau, login_client):

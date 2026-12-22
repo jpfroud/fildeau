@@ -11,7 +11,7 @@
   {# Confirmation avant un effacement sans retour (FR-031). #}
   <form method="post" class="stack card">
     {% csrf_token %}
-    <p class="emp-doc-named"><strong>{{ document.get_kind_display }}</strong> · {{ document.original_name }} · ajouté le {{ document.uploaded_at|date:"d.m.Y" }}</p>
+    <p class="emp-doc-named"><strong>{{ document.get_kind_display }}</strong>{% dot %}{{ document.original_name }}{% dot %}ajouté le {{ document.uploaded_at|date:"d.m.Y" }}</p>
     <p>Le fichier sera effacé tout de suite, pour la Direction comme pour {{ person.display_name }}. Il ne pourra pas être récupéré.</p>
     <div class="actions">
       <button type="submit" class="danger">Retirer le document</button>

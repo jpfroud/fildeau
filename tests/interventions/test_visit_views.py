@@ -105,7 +105,7 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
         planned, actor=technicien, token=uuid.uuid4(), quantity="2", unit="pce", label="Joint"
     )
     response = field.get(_url("visit", planned))
-    page = response.content.decode()
+    page = pages.as_read(response.content.decode())
     assert response.status_code == 200
     assert '<h1 class="i-report">Rapport d\'intervention</h1>' in page
     assert f"{technicien.display_name} · " in page and "1 h 30" in page
@@ -371,7 +371,7 @@ def test_a_covered_line_cannot_be_removed_from_the_field(field, planned, technic
 
 def test_the_detail_shows_the_outcome_and_who_signed(field, planned, technicien_b):
     field.post(_url("visit", planned), _signed(planned))
-    page = field.get(_url("detail", planned)).content.decode()
+    page = pages.as_read(field.get(_url("detail", planned)).content.decode())
     visit = Visit.objects.get()
     when = timezone.localtime(visit.recorded_at).strftime("%d.%m.%Y à %H:%M")
     assert f"Intervention terminée · Signé par {NAME} le {when}" in page
@@ -380,7 +380,7 @@ def test_the_detail_shows_the_outcome_and_who_signed(field, planned, technicien_
 def test_the_detail_shows_a_mention(field, planned):
     data = _signed(planned, outcome="a_poursuivre", kind="autre", reason="Pièce à commander")
     field.post(_url("visit", planned), data | {"proof": "absent", "remark": "Avis laissé"})
-    page = field.get(_url("detail", planned)).content.decode()
+    page = pages.as_read(field.get(_url("detail", planned)).content.decode())
     assert "À poursuivre · Client absent, le " in page
     assert "Signé par" not in page
 

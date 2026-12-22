@@ -21,7 +21,7 @@ from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
-from apps.core.templatetags.texts import swiss_amount
+from apps.core.templatetags.texts import dotted, swiss_amount
 from apps.directory.models import Building
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
@@ -406,7 +406,7 @@ class StepForm(forms.Form):
             self.fields["label"].help_text = format_html(
                 "Étapes habituelles pas encore créées : {}. Choisissez-en une dans la liste, ou "
                 "tapez un autre libellé.",
-                " · ".join(self.suggestions),
+                dotted(" · ".join(self.suggestions)),
             )
 
     def clean_label(self) -> str:

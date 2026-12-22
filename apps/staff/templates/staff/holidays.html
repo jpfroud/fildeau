@@ -12,7 +12,7 @@
   <section aria-labelledby="jours-feries">
     {# « ‹ 2025 » et « 2027 › » sur une seule rangée, sous le titre quand il prend la largeur (I-11, D-428). #}
     <div class="emp-years-head">
-      <h2 id="jours-feries" class="ts-card-title i-calendar">Jours fériés {{ year }}{% if canton_name %} · {{ canton_name }}{% endif %}</h2>
+      <h2 id="jours-feries" class="ts-card-title i-calendar"><span>Jours fériés {{ year }}{% if canton_name %}{% dot %}{{ canton_name }}{% endif %}</span></h2>
       <nav class="emp-years" aria-label="Années">
         <a class="button secondary i-chevron-left" href="?annee={{ year|add:'-1' }}"><span class="visually-hidden">Année </span>{{ year|add:"-1" }}</a>
         <a class="button secondary emp-year-next i-chevron-right" href="?annee={{ year|add:'1' }}"><span class="visually-hidden">Année </span>{{ year|add:"1" }}</a>

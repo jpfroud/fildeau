@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Annoncer la fin{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -6,7 +7,7 @@
     <h1 class="i-helmet">Annoncer la fin</h1>
   </div>
   {# Sous-traitant de l'équipe (lot F11, FR-025) : la date prévue de la fin de ses travaux, montrée sur l'étape au bureau et à l'équipe ; une nouvelle annonce remplace la précédente. #}
-  <p class="hint">Étape « {{ step.label }} » · {{ dates }}</p>
+  <p class="hint">Étape « {{ step.label }} »{% dot %}{{ dates }}</p>
   {% if step.announced_end %}<p class="hint">Dernière fin annoncée : le {{ step.announced_end|date:"d.m.Y" }}.</p>{% endif %}
   <form method="post" class="stack ws-form" novalidate>
     {% csrf_token %}

@@ -46,7 +46,7 @@
       {% if rows %}
         <ul class="ts-schedule-history">
           {% for row, text in rows %}
-            <li><span class="ts-schedule-day">À partir du {{ row.valid_from|date:"d.m.Y" }}</span> <span class="ts-schedule-text">{{ text|capfirst }}</span> <span class="hint">· {% if row.updated_by %}modifié par {{ row.updated_by.display_name }} le {{ row.updated_at|date:"d.m.Y" }}{% else %}saisi par {{ row.created_by.display_name }} le {{ row.created_at|date:"d.m.Y" }}{% endif %}</span></li>
+            <li><span class="ts-schedule-day">À partir du {{ row.valid_from|date:"d.m.Y" }}</span> <span class="ts-schedule-text">{{ text|capfirst }}</span><span class="hint">{% dot %}{% if row.updated_by %}modifié par {{ row.updated_by.display_name }} le {{ row.updated_at|date:"d.m.Y" }}{% else %}saisi par {{ row.created_by.display_name }} le {{ row.created_at|date:"d.m.Y" }}{% endif %}</span></li>
           {% endfor %}
         </ul>
       {% else %}

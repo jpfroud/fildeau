@@ -305,7 +305,8 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(office.locator("table.totals")).to_contain_text("1 h 30")
     # Chaque saisie dans sa section : le récapitulatif signé du passage les reprend (F1).
     materials = office.locator("section[aria-labelledby=materiel]")
-    expect(materials.get_by_text(f"2 pce · {material}")).to_be_visible()
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(materials.get_by_text(f"2 pce {material}")).to_be_visible()
     reports = office.locator("section[aria-labelledby=compte-rendu]")
     expect(reports.get_by_text(report, exact=True)).to_be_visible()
     expect(office.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
@@ -319,7 +320,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
         f"Motif de « À poursuivre » : {motive}"
     )
     materials = office.locator("section[aria-labelledby=materiel]")
-    expect(materials.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
+    expect(materials.get_by_text(f"1 pce Vanne {token}")).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
     tile = office.locator(".summary .tile").filter(has_text="À facturer")

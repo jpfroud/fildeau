@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <div class="page-head">
     {# Retour à la fiche, ou à la liste des demandes pour une nouvelle intervention ; un gabarit qui étend celui-ci (bon reçu) donne le sien. #}
     {% block back_link %}{% if intervention %}<a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>{% else %}<a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>{% endif %}{% endblock %}
-    <h1 class="{% if intervention %}i-wrench{% else %}i-clipboard{% endif %}">{{ title }}</h1>
+    <h1 class="{% if intervention %}i-wrench{% else %}i-clipboard{% endif %}"><span>{{ title|whole_numbers }}</span></h1>
   </div>
   {# Blocs neutres : un gabarit qui étend celui-ci (bon reçu, spec 009) y ajoute son contenu. #}
   {% block form_intro %}{% endblock %}

@@ -28,7 +28,8 @@ SIGNING_HIDDEN = (".menu-button", ".tabbar", ".field-head .back", ".report-edit"
 
 
 def _line(page: Page, start: str):
-    """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … »."""
+    """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … », le « · » dessiné et
+    non écrit (D-407)."""
     return page.get_by_text(re.compile(rf"^{re.escape(start)}"))
 
 
@@ -206,7 +207,7 @@ def test_the_client_signs_with_a_finger(new_context):
     phone.unroute_all()
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
-    expect(_line(phone, f"Intervention terminée · Signé par {SIGNER} le ")).to_have_count(1)
+    expect(_line(phone, f"Intervention terminée Signé par {SIGNER} le ")).to_have_count(1)
     _accessible(phone)
 
 
@@ -224,14 +225,14 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label(_label("Remarque (facultatif)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, "Intervention terminée · Client absent, le ")).to_be_visible()
+    expect(_line(phone, "Intervention terminée Client absent, le ")).to_be_visible()
 
     phone.goto(_field_url(refusal, "terminer/"))
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Refus de signer", exact=True).check()
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, "Intervention terminée · Refus de signer, le ")).to_be_visible()
+    expect(_line(phone, "Intervention terminée Refus de signer, le ")).to_be_visible()
 
     phone.goto(_field_url(later, "terminer/"))
     phone.get_by_label("À poursuivre", exact=True).check()
@@ -242,7 +243,7 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, f"À poursuivre · Signé par {SIGNER} le ")).to_be_visible()
+    expect(_line(phone, f"À poursuivre Signé par {SIGNER} le ")).to_be_visible()
 
 
 def test_without_javascript_the_two_mentions_remain(new_context):

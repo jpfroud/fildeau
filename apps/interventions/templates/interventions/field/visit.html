@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Rapport · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Rapport d'intervention (F1, D-194) comme la maquette (s1-09, D-148) : récapitulatif pour le client, travaux effectués, photos en vignettes avec la corbeille des siennes, matériel utilisé, puis l'issue, la preuve et un seul bouton. « Modifier », les photos et le matériel ramènent ici (« retour »). Pour dicter, le micro du clavier du téléphone. Réglage fin à la maquette : T026. #}
@@ -84,7 +85,7 @@
           <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin">Saisir<span class="visually-hidden"> des heures</span></a>
         </div>
         {% if summary.hours %}
-          <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
+          <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }}{% dot %}{{ row.label }}</li>{% endfor %}</ul>
           {% if summary.totals|length > 1 %}
             <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
           {% endif %}

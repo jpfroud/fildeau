@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ order.title }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
     <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
   </div>
-  <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span> · reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %} · traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
+  <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
   {% if order.is_open %}
@@ -55,7 +56,7 @@
       {% if order.is_photo %}
         <img class="intake-photo" src="{% url 'intake:file' order.pk %}" alt="Photo du bon {{ order.title }}">
       {% endif %}
-      <p><a class="button secondary" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">{% if order.is_pdf %}Ouvrir le PDF{% else %}Ouvrir la photo{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></a> <span class="hint">{{ order.original_name }} · {{ order.size|filesizeformat }}</span></p>
+      <p><a class="button secondary" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">{% if order.is_pdf %}Ouvrir le PDF{% else %}Ouvrir la photo{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></a> <span class="hint">{{ order.original_name }}{% dot %}{{ order.size|filesizeformat }}</span></p>
     </div>
   {% elif order.attachment %}
     <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de l'intervention {{ order.intervention.number }}.</p>
@@ -63,7 +64,7 @@
 
   <dl class="details intake-facts">
     <dt>Provenance</dt>
-    <dd>{% if order.source == "email" %}E-mail de {{ order.sender_name|default:order.sender|default:"expéditeur inconnu" }}{% if order.sender_name and order.sender %} <span class="hint">· {{ order.sender }}</span>{% endif %}{% else %}Déposé par {{ order.uploaded_by.display_name }}{% endif %}</dd>
+    <dd>{% if order.source == "email" %}E-mail de {{ order.sender_name|default:order.sender|default:"expéditeur inconnu" }}{% if order.sender_name and order.sender %}<span class="hint">{% dot %}{{ order.sender }}</span>{% endif %}{% else %}Déposé par {{ order.uploaded_by.display_name }}{% endif %}</dd>
     {% if order.source == "email" %}
       <dt>Objet</dt>
       <dd>{{ order.subject|default:"(sans objet)" }}</dd>
@@ -72,13 +73,13 @@
     {% endif %}
     {% if order.is_pdf %}
       <dt>Lecture du PDF</dt>
-      <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %} <span class="hint">· rien n'est proposé : lisez le bon</span>{% endif %}</dd>
+      <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %}<span class="hint">{% dot %}rien n'est proposé : lisez le bon</span>{% endif %}</dd>
     {% endif %}
     {% if order.is_open %}
       <dt>Régie proposée</dt>
-      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a> <span class="hint">· {{ order.get_proposed_from_display }}</span>{% else %}Aucune{% endif %}</dd>
+      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a><span class="hint">{% dot %}{{ order.get_proposed_from_display }}</span>{% else %}Aucune{% endif %}</dd>
       <dt>Adresse proposée</dt>
-      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a> <span class="hint">· immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }} <span class="hint">· nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
+      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a><span class="hint">{% dot %}immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }}<span class="hint">{% dot %}nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
       <dt>Référence du bon</dt>
       <dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
     {% endif %}

@@ -1,10 +1,10 @@
-{# Aperçu du rythme pendant la saisie (FR-002, T015) : rechargé à chaque changement des cinq champs du rythme, annoncé poliment (aria-live sur le conteneur de la page). Jour de création déjà arrivé : la demande vient au passage du serveur du lendemain matin (spec, cas limites). #}
+{% load texts %}{# Aperçu du rythme pendant la saisie (FR-002, T015) : rechargé à chaque changement des cinq champs du rythme, annoncé poliment (aria-live sur le conteneur de la page). Jour de création déjà arrivé : la demande vient au passage du serveur du lendemain matin (spec, cas limites). #}
 {% if preview %}
   <p class="preview-rhythm"><strong>{{ preview.rhythm }}</strong></p>
   {% if preview.steps %}
     <p class="hint">Prochaines échéances :</p>
     <ol class="preview-steps">
-      {% for step in preview.steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong> · {% if step.created <= preview.today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
+      {% for step in preview.steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong>{% dot %}{% if step.created <= preview.today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
     </ol>
   {% else %}
     <p class="hint">Aucune échéance : la fin est avant la prochaine échéance.</p>

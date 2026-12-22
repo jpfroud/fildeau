@@ -1,9 +1,12 @@
 """Façons d'écrire, à un seul endroit du code (lot L1) : téléphones (D-378), montants (D-391)."""
 
+import re
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
+from django.conf import settings
 from django.template import Context, Template
 from django.urls import reverse
 
@@ -11,6 +14,7 @@ from apps.core.templatetags.texts import (
     chf,
     chf_text,
     de,
+    dotted,
     long_date,
     mail_link,
     period_text,
@@ -42,6 +46,76 @@ def test_a_duration_is_never_cut_at_the_end_of_a_line(text, shown):
 def test_the_unbroken_text_is_still_escaped():
     page = Template("{% load texts %}{{ note|unbroken }}").render(Context({"note": "<b> 1 h"}))
     assert page == "&lt;b&gt; 1\u00a0h"
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("Modifier l'intervention 2026-0145", "Modifier l&#x27;intervention [2026-0145]"),
+        ("Modifier le chantier CH-2026-001", "Modifier le chantier [CH-2026-001]"),
+        ("rapport-2026-0145.pdf", "rapport-[2026-0145].pdf"),
+        ("Nouvelle intervention", "Nouvelle intervention"),
+        ("<b> 2026-0145 et 2026-0146", "&lt;b&gt; [2026-0145] et [2026-0146]"),
+        ("Le 21.12.2026, rez-de-chaussée 12-14", "Le 21.12.2026, rez-de-chaussée 12-14"),
+        (None, ""),
+    ],
+)
+def test_a_number_in_a_title_is_never_cut(title, shown):
+    """R-3, D-408 : « 2026-0145 » et « CH-2026-001 » passent entiers à la ligne ; le reste est du
+    texte, toujours échappé."""
+    page = Template("{% load texts %}{{ title|whole_numbers }}").render(Context({"title": title}))
+    assert page == shown.replace("[", '<span class="nobr">').replace("]", "</span>")
+
+
+def test_the_separator_is_drawn_on_a_space():
+    """I-20, D-407 : le « · » est dessiné sur l'espace entre deux informations, et il disparaît
+    avec elle quand la ligne se coupe là ; le reste est du texte, toujours échappé."""
+    page = Template("{% load texts %}{{ kind }}{% dot %}{{ line|dotted }}")
+    text = page.render(Context({"kind": "Bon", "line": "<b> · Noël · 8 h"}))
+    assert text == "Bon~&lt;b&gt;~Noël~8 h".replace("~", '<span class="dot"> </span>')
+    assert dotted(None) == dotted("") == ""
+
+
+# Ce qui n'est pas du texte de la page : commentaires, titre de l'onglet, options, attributs.
+NOT_SHOWN = re.compile(
+    r"\{#.*?#\}|\{% comment %\}.*?\{% endcomment %\}|\{% block title %\}.*?\{% endblock %\}"
+    r'|<title>.*?</title>|<option.*?</option>|="[^"]*"',
+    re.DOTALL,
+)
+# « · base 8 h » a sa propre case, toujours à droite de la nature du jour.
+OWN_CELL = {"timesheets/_day.html"}
+# Écrans refaits par des lots pas encore réunis ici : la balise y est posée à leur fusion.
+NEXT_LOTS = {
+    "chat/conversation.html",
+    "chat/members.html",
+    "fleet/_place.html",
+    "fleet/map.html",
+    "fleet/reception.html",
+    "fleet/vehicle.html",
+    "fleet/vehicles.html",
+    "intake/create_request.html",
+    "interventions/planning/_week.html",
+    "interventions/planning/day.html",
+    "interventions/planning/month.html",
+    "maintenance/_row.html",
+    "maintenance/detail.html",
+    "maintenance/form.html",
+    "stock/_movement.html",
+    "stock/_row.html",
+    "stock/article.html",
+    "stock/form.html",
+    "tables/import.html",
+}
+
+
+def test_no_separator_is_written_by_hand():
+    """D-407 : dans une page, « · » s'écrit « {% dot %} » (ou « |dotted »), jamais à la main : il
+    resterait seul au bout d'une ligne."""
+    by_hand = set()
+    for path in Path(settings.BASE_DIR, "apps").glob("*/templates/**/*.html"):
+        if "·" in NOT_SHOWN.sub("", path.read_text(encoding="utf-8")):
+            by_hand.add(path.as_posix().split("/templates/")[1])
+    assert by_hand == OWN_CELL | NEXT_LOTS
 
 
 @pytest.mark.parametrize(

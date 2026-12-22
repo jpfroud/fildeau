@@ -448,7 +448,8 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
 
     _open_vehicles(page)
     row = page.get_by_role("link", name=re.compile(re.escape(name)))
-    expect(row).to_contain_text(f"GE {digits} · Démo Technicien")
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(row).to_contain_text(f"GE {digits} Démo Technicien")
     expect(row).to_contain_text("À jour")
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page)

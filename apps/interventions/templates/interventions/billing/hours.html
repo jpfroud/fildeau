@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -83,7 +84,7 @@
     <section aria-labelledby="retirees">
       <h2 id="retirees">Heures retirées ou corrigées</h2>
       <ul class="plain-list">
-        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
+        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }}{% dot %}{{ entry.label }}<span class="hint">{% dot %}retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
       </ul>
     </section>
   {% endif %}

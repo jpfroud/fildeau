@@ -107,7 +107,7 @@ def _post(client, name, intervention, data=None, *, htmx=False, args=(), **extra
 
 
 def _page(response):
-    return response.content.decode()
+    return pages.as_read(response.content.decode())
 
 
 def _end(client, intervention, data, **extra):

@@ -17,7 +17,8 @@ pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirs
 (B-F2, D-394).
 
 Une durée (« 1 h 30 ») et la ponctuation double d'un texte composé par le serveur ne se coupent
-pas en fin de ligne (D-425).
+pas en fin de ligne (D-425) ; dans un titre, nos numéros non plus (D-408). Le « · » entre deux
+informations ne reste jamais seul au bout d'une ligne (« {% dot %} », D-407).
 """
 
 import re
@@ -25,7 +26,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from urllib.parse import quote
 
 from django import template
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 register = template.Library()
 
@@ -108,6 +109,42 @@ def unbroken(text) -> str:
     """Le même texte, sans coupure au milieu d'une durée ni avant « : » (D-425). À l'écran
     seulement : les exports et le journal gardent leurs espaces ordinaires."""
     return _UNBROKEN.sub("\u00a0", str(text or ""))
+
+
+# Nos numéros : « 2026-0145 » (intervention) et « CH-2026-001 » (chantier).
+_NUMBER = re.compile(r"\b((?:CH-)?\d{4}-\d{3,5})\b")
+
+
+@register.filter
+def whole_numbers(text) -> str:
+    """Un titre dont les numéros passent entiers à la ligne : « Modifier l'intervention » puis
+    « 2026-0145 », jamais « 2026- » puis « 0145 » (D-408). À mettre dans un seul ``<span>`` avec
+    le reste du titre : un titre à icône range ses enfants côte à côte."""
+    pieces = enumerate(_NUMBER.split(str(text or "")))
+    return format_html_join(
+        "",
+        "{}",
+        (
+            (format_html('<span class="nobr">{}</span>', piece) if rank % 2 else piece,)
+            for rank, piece in pieces
+        ),
+    )
+
+
+@register.simple_tag
+def dot() -> str:
+    """« · » entre deux informations d'une même ligne : ``{{ rue }}{% dot %}{{ étage }}``, sans
+    espace autour. Le point est dessiné sur une espace (site.css) : quand la ligne se coupe là,
+    l'espace disparaît et le point avec elle, jamais seul en fin ni en début de ligne (I-20,
+    D-407)."""
+    return format_html('<span class="{}"> </span>', "dot")
+
+
+@register.filter
+def dotted(text) -> str:
+    """Le même séparateur dans un texte composé par le serveur : « Férié · Noël » (D-407)."""
+    parts = ((part,) for part in str(text or "").split(" · "))
+    return format_html_join(dot(), "{}", parts)
 
 
 # Dates (D-393) ------------------------------------------------------------------------------------

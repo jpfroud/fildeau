@@ -38,7 +38,7 @@ MAX_ID_DIGITS = 18
 def home(request):
     """Accueil du sous-traitant (s1-07, R9, FR-016) : ses chiffres, « Aujourd'hui » ou « À
     venir » avec ses étapes comme l'accueil d'un technicien de la même équipe, ses étapes en
-    retard, puis « Accès rapide » (« Chantiers », « Groupes de discussion »). Aucune lecture
+    retard, puis « Accès rapide » (« Chantiers », « Groupes »). Aucune lecture
     des interventions ; la même page à tout écran."""
     user = request.user
     day = planning.today()

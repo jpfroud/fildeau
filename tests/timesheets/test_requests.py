@@ -19,7 +19,7 @@ from django.urls import reverse
 from apps.core.models import AuditEntry
 from apps.timesheets import corrections, weeks
 from apps.timesheets.models import CorrectionRequest, RequestStatus
-from tests import factories
+from tests import factories, pages
 
 from .conftest import WEEK, at, entered, hours_entry
 
@@ -32,7 +32,7 @@ ANSWER = "Corrigé : fin à 17 h 30."
 
 def _page(response) -> str:
     assert response.status_code == 200, response.status_code
-    return html.unescape(response.content.decode()).replace("\xa0", " ")
+    return pages.as_read(html.unescape(response.content.decode()).replace("\xa0", " "))
 
 
 def _after(client, response) -> str:

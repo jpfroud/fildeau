@@ -13,7 +13,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import REAL_LETTERS
-from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, _login
+from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, NUMBER, _login
 
 pytestmark = pytest.mark.e2e
 
@@ -69,6 +69,30 @@ TABS = """(selector) => {
     scrolls: nav.scrollWidth > nav.clientWidth + 1,
     page: doc.scrollWidth - doc.clientWidth,
   };
+}"""
+# Pire titre : une demande urgente née d'un entretien, ses deux pastilles écrites comme le serveur.
+BOTH_PILLS = """() => {
+  const line = document.querySelector('main h1 .title-line');
+  for (const pill of line.querySelectorAll('.badge, .job-kind')) pill.remove();
+  line.insertAdjacentHTML('beforeend', ' <span class="badge urgent">Urgent</span> <span class="'
+    + 'job-kind job-kind--maintenance"><span>Entretien</span></span>');
+}"""
+# Mots du titre de la page écrits sur deux lignes ; un numéro compte pour un mot.
+CUT_WORDS = r"""() => {
+  const cut = [], walker = document.createTreeWalker(
+    document.querySelector('main h1'), NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest('.visually-hidden')) continue;
+    for (const found of node.data.matchAll(/(?:CH-)?\d{4}-\d{3,5}|[^\s\u00a0-]+/g)) {
+      const range = document.createRange();
+      range.setStart(node, found.index);
+      range.setEnd(node, found.index + found[0].length);
+      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+      if (lines.size > 1) cut.push(found[0]);
+    }
+  }
+  return cut;
 }"""
 # Les onglets d'« Interventions » avec des nombres de deux chiffres, écrits comme le serveur.
 COUNTS = """() => {
@@ -187,8 +211,8 @@ def test_the_settings_pages_unfold_from_one_line_on_phone(page: Page, screen: st
 
 @pytest.mark.parametrize(("width", "rows"), [(768, 2), (1024, 2), (1280, 1)])
 def test_the_settings_tabs_stay_open_on_wider_screens(page: Page, width: int, rows: int):
-    """D-406 : sur tablette et au bureau, la même barre d'onglets, toujours ouverte : deux rangées au
-    plus, une seule à 1280 px ; la page ne défile pas de côté."""
+    """D-406 : sur tablette et au bureau, la même barre d'onglets, toujours ouverte : deux rangées
+    au plus, une seule à 1280 px ; la page ne défile pas de côté."""
     page.set_viewport_size({"width": width, "height": 800})
     _login(page, "direction.demo")
     page.goto(f"{BASE_URL}/reglages/cout-horaire/")
@@ -234,3 +258,27 @@ def test_intervention_tabs_fit_with_their_counts(page: Page, width: int):
     tabs = page.evaluate(TABS, "nav.section-tabs")
     assert tabs["scrolls"] is False and tabs["rows"] == 1, tabs
     assert tabs["lowest"] >= 44 and tabs["page"] <= 0, tabs
+
+
+@pytest.mark.parametrize("width", [440, 390, 320])
+def test_a_title_never_cuts_a_word_or_a_number(page: Page, width: int):
+    """R-3, D-408 : la fiche d'une demande urgente née d'un entretien garde « Intervention » et son
+    numéro entiers, ses pastilles dessous ; « Modifier l'intervention … » de même."""
+    page.set_viewport_size({"width": width, "height": 844})
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/interventions/")
+    page.locator("table.row-table .row-name a").first.click()
+    expect(page).to_have_url(NUMBER)
+    page.evaluate(BOTH_PILLS)
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    assert page.evaluate(CUT_WORDS) == []
+    words = page.locator("main h1 .title-line > span").first.bounding_box()
+    pill = page.locator("main h1 .badge.urgent").bounding_box()
+    assert words and pill and pill["y"] >= words["y"] + words["height"] - 1, (words, pill)
+    assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
+    page.goto(f"{page.url}modifier/")
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    expect(page.locator("main h1 .nobr")).to_be_visible()
+    assert page.evaluate(CUT_WORDS) == []

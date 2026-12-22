@@ -320,7 +320,7 @@ def test_the_office_page_offers_to_send_then_shows_the_state(
         f"Urgence {open_request.number} envoyée à Tom Terrain, aujourd'hui à 09:05. Le bureau "
         "est alerté s'il ne répond pas dans les 10 minutes."
     ]
-    page = client.get(detail).content.decode()
+    page = pages.as_read(client.get(detail).content.decode())
     assert "Envoyée à Tom T. · " in page
     assert "Renvoyer" in page
     assert "Nouvel envoi" in page

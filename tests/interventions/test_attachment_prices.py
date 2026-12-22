@@ -9,9 +9,13 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.intake import services as intake
+from apps.intake.models import Problem, Source
 from apps.interventions import attachments
 from apps.interventions.models import Attachment, AttachmentKind
 from tests import factories, files
+from tests.intake import samples
+from tests.intake.conftest import upload
 from tests.interventions.test_create import PHONE_CALL, URL
 
 pytestmark = pytest.mark.django_db
@@ -99,3 +103,31 @@ def test_new_intervention_and_a_received_work_order_keep_documents_at_the_office
         actor=bureau,
     )
     assert [(a.kind, a.visible_to_field) for a in added] == [("document", False), ("photo", True)]
+
+
+def test_a_received_order_keeps_the_choices_for_its_documents(office, bureau):
+    """« Créer l'intervention » d'un bon reçu (D-643) : avec le fichier du bon, « Montré au
+    technicien » montre l'autre document ; sans fichier (D-449), « Contient des prix » le garde
+    au bureau, et le montrer ensuite est refusé."""
+    prepared = intake.prepare(upload(samples.bon_pdf(), "bon.pdf", "application/pdf"))
+    with_file = intake.store([prepared], source=Source.DEPOT, actor=bureau)[0]
+    without_file = factories.received_order(problem=Problem.NO_ATTACHMENT)
+    added = []
+    for order, choice in (
+        (with_file, {"visibility": "equipe"}),
+        (without_file, {"has_prices": "on"}),
+    ):
+        url = reverse("intake:create_request", args=[order.pk])
+        sent = PHONE_CALL | {"documents": [files.pdf("devis.pdf")]} | choice
+        response = office.post(url, sent)
+        assert response.status_code == 302, response.content.decode()[:2000]
+        assert response["Location"].startswith("/interventions/"), response["Location"]
+        added.append(Attachment.objects.filter(kind=AttachmentKind.DOCUMENT).latest("pk"))
+    shown, priced = added
+    assert (shown.visible_to_field, shown.has_prices) == (True, False)
+    assert (priced.visible_to_field, priced.has_prices) == (False, True)
+    url = reverse("attachments:visibility", args=[priced.pk])
+    page = office.post(url, {"visible": "1"}, follow=True).content.decode()
+    assert "Un document qui contient des prix reste au bureau." in page
+    priced.refresh_from_db()
+    assert not priced.visible_to_field

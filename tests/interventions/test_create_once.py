@@ -598,12 +598,13 @@ def test_short_choices_and_helps(office):
 
 def test_formats_once_and_who_sees_each_file(office):
     """Retouche de la PR 77 (D-468) : les formats une fois au-dessus des tuiles ; sous chacune,
-    qui voit le fichier, ce que fait l'application (bon caché, autres documents visibles)."""
+    qui voit le fichier, ce que fait l'application (bon caché, autres documents « Bureau
+    seulement » d'avance, D-643)."""
     page = office.get(URL).content.decode().replace("&#x27;", "'")
     assert page.count("20 Mo au plus par fichier") == 1
     assert "PDF ou images, 20 Mo au plus par fichier." in page
     assert "Caché au technicien ; vous pourrez le lui montrer." in page
-    assert "Visibles par le technicien ; vous pourrez les cacher." in page
+    assert "« Bureau seulement » d'avance ; vous pourrez les montrer au technicien." in page
 
 
 def test_the_lodging_label_follows_the_kind_without_script(office):
@@ -648,7 +649,8 @@ def test_files_are_who_sees_them_after_saving(office):
     assert response.status_code == 302, response.content.decode()[:2000]
     created = Intervention.objects.get(number=response.url.split("/")[-2])
     seen = {item.original_name: item.visible_to_field for item in created.attachments.all()}
-    assert seen == {"bon.pdf": False, "plan.pdf": True}
+    # Le bon et les autres documents restent au bureau d'avance (D-020, D-643).
+    assert seen == {"bon.pdf": False, "plan.pdf": False}
 
 
 # Droits (US5, T027, TM-095) ------------------------------------------------------------------

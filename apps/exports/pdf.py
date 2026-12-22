@@ -339,8 +339,8 @@ def _photos(report: Report) -> list:
     return _section("Photos", *rows)
 
 
-def _visit(visit: Visit) -> KeepTogether:
-    """Un passage, jamais coupé entre deux pages."""
+def _visit(visit: Visit) -> list:
+    """Les lignes d'un passage, que ``_visits`` garde ensemble (jamais coupé entre deux pages)."""
     parts = [_paragraph(f"Passage du {visit.recorded} · {visit.outcome}", LABEL)]
     if visit.signature is not None:
         image = _fitted(visit.signature, visit.width, visit.height, SIGNATURE_BOX)
@@ -351,14 +351,21 @@ def _visit(visit: Visit) -> KeepTogether:
     if visit.correction:
         parts.append(_paragraph(visit.correction, SMALL))
     parts.append(Spacer(1, 8))
-    return KeepTogether(parts)
+    return parts
 
 
 def _visits(report: Report) -> list:
     """Section « Passages et signatures » (FR-026) : seulement s'il y a au moins un passage."""
     if not report.visits:
         return []
-    return _section("Passages et signatures", *(_visit(visit) for visit in report.visits))
+    first, *others = (_visit(visit) for visit in report.visits)
+    # Le titre et le premier passage forment un seul bloc, à plat : un bloc gardé ensemble
+    # placé dans un autre se dit toujours trop haut pour la page, et la section partait sur une
+    # nouvelle page même quand elle tenait sur la page en cours (constat R10-4).
+    return [
+        KeepTogether([_paragraph("Passages et signatures", HEADING), *first]),
+        *(KeepTogether(parts) for parts in others),
+    ]
 
 
 def _story(report: Report) -> list:

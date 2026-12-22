@@ -33,7 +33,10 @@ def _order(subject="", **fields):
         ("Réf. BT-12 : Fuite sous l'évier", "Fuite sous l'évier"),
         ("Ordre de travaux n° 456789 : remplacement du boiler", "Remplacement du boiler"),
         ("Retour : chauffage", "Retour, chauffage"),
-        ("Porte du garage bloquée, Rue des Essais 12, 1000 Exempleville", "Porte du garage bloquée"),
+        (
+            "Porte du garage bloquée, Rue des Essais 12, 1000 Exempleville",
+            "Porte du garage bloquée",
+        ),
         ("Fuite chez Mme Lou Fictif", "Fuite"),
         ("Robinet cassé - budget max. CHF 450.-", "Robinet cassé"),
         ("WC bouché au 3e étage", "WC bouché au 3e étage"),
@@ -76,7 +79,7 @@ def test_the_problem_comes_before_the_subject():
 def test_the_regie_is_never_in_the_title(subject):
     """Même sans régie connue au répertoire : l'expéditeur suffit pour reconnaître son nom."""
     title = proposed_title(_order(subject))
-    assert "ictive" not in title and "égie" not in title and "Fuite au garage" == title
+    assert "ictive" not in title and "égie" not in title and title == "Fuite au garage"
 
 
 def test_a_known_regie_is_removed_whatever_its_writing():

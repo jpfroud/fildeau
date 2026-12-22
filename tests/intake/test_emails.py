@@ -245,9 +245,7 @@ def test_a_technician_reads_neither_the_text_nor_the_photos(login_client, techni
             assert b"Ugo" not in response.content
 
 
-def test_the_photos_follow_their_bon_everywhere(
-    bureau, media, django_capture_on_commit_callbacks
-):
+def test_the_photos_follow_their_bon_everywhere(bureau, media, django_capture_on_commit_callbacks):
     """Classer, remettre, rattacher, détacher : même état, mêmes fichiers, aucun oublié."""
     [order] = receive(jpeg("a.jpg"), jpeg("b.jpg", (420, 300)), body=DAMP)
     other = order.companions.get()

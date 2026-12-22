@@ -27,6 +27,7 @@ from apps.worksites import finance, hours
 from apps.worksites.models import ExtraWorkState
 from tests import factories
 from tests.tables import make
+from tests.worksites import make as worksite_make
 
 pytestmark = pytest.mark.django_db
 
@@ -66,7 +67,7 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
     )
     finished = found[sites.finished.number]
     assert (finished["state"], finished["progress"], finished["due"]) == (
-        Pill("Terminé", "live"),
+        Pill("Terminé", "ok"),  # en vert, comme la fiche (lot L5, décision 19)
         "1 étape sur 1",
         None,
     )
@@ -106,16 +107,27 @@ def test_the_figures_are_those_of_the_financial_card(bureau, sites, name):
     assert row["hours"] == hours.of(worksite, timezone.now()).minutes
 
 
-def test_direction_reads_the_profitability_of_finished_worksites_only(bureau, direction, sites):
-    """Décision 20 du plan bureau (D-430) : le chiffre d'un chantier terminé ou facturé ; rien
-    (« — ») pour un chantier en préparation ou en cours, même quand le calcul est possible."""
+def test_direction_reads_the_profitability(bureau, direction, sites):
+    """Décision 20 du plan du bureau (lot L5, D-411) : un chiffre pour un chantier terminé ou
+    facturé ; rien (« — ») tant qu'il ne l'est pas, son chiffre changerait à chaque journée."""
     make.hourly_rate(bureau)
     found = _rows(direction, sites)
     assert found[sites.finished.number]["profit"] == make.FINISHED_PROFIT
-    assert found[sites.billed.number]["profit"] == Decimal("48064.00")
-    for site in (sites.running, sites.late, sites.no_quote):
-        assert found[site.number]["profit"] is None, site.name
-    assert source.TABLE.columns[-1].note == source.PROFIT_NOTE
+    assert found[sites.billed.number]["profit"] == make.BILLED_PROFIT
+    for name in ("running", "late", "no_quote"):
+        assert found[getattr(sites, name).number]["profit"] is None, name
+    # Une seule réserve, celle de la fiche du chantier, sous le tableau (D-430 et D-411 réunies).
+    assert source.TABLE.columns[-1].note == finance.PROFIT_RESERVE
+
+
+def test_a_finished_site_says_what_is_missing(bureau, direction, sites):
+    site = worksite_make.worksite(bureau, name="Garage Fini", quote_amount=None)
+    make.dated_step(
+        site, bureau, start=sites.today - timedelta(9), end=sites.today - timedelta(8), done=True
+    )
+    assert _rows(direction, sites)[site.number]["profit"] == Note(
+        "Il manque le montant du devis, les heures du chantier, le coût horaire moyen"
+    )
 
 
 def test_without_hourly_rate_the_profitability_says_what_is_missing(direction, sites):

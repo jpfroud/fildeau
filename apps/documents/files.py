@@ -1,7 +1,9 @@
 """Types de fichiers de la rubrique « Documents » (lot F8 ; D-286, R4).
 
 Une seule table pour la contrainte de la base, le formulaire, le contrôle et le nom généré :
-PDF et images comme les pièces jointes de la V1 (20 Mo), vidéos MP4 et MOV (50 Mo, D-104).
+PDF et images comme les pièces jointes de la V1 (20 Mo), vidéos MP4 et MOV (50 Mo, D-104),
+tableurs .xlsx et CSV (20 Mo, lot L5, rang 18, D-489 : au bureau seulement, contrôlés par
+``spreadsheet``).
 ``core.uploads.EXTENSIONS`` ne change pas : il fixe aussi les contraintes des pièces jointes et
 des documents des chantiers (revue technique, R3).
 """
@@ -20,6 +22,8 @@ FOLDER = "documents"
 JPEG = "image/jpeg"
 PNG = "image/png"
 WEBP = "image/webp"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CSV = "text/csv"
 
 
 @dataclass(frozen=True)
@@ -39,9 +43,13 @@ CONTENT_TYPES = {
     WEBP: FileType((".webp",), 20 * MEGABYTE, "image"),
     MP4: FileType(VIDEO_TYPES[MP4], VIDEO_MAX_SIZE, "vidéo"),
     MOV: FileType(VIDEO_TYPES[MOV], VIDEO_MAX_SIZE, "vidéo"),
+    XLSX: FileType((".xlsx",), 20 * MEGABYTE, "tableur"),
+    CSV: FileType((".csv",), 20 * MEGABYTE, "tableur"),
 }
 VIDEOS = frozenset({MP4, MOV})
 IMAGES = frozenset({JPEG, PNG, WEBP})
+# Tableurs (D-489) : au bureau seulement, jamais un plan, toujours téléchargés (jamais affichés).
+SPREADSHEETS = frozenset({XLSX, CSV})
 DOCUMENT_MAX_SIZE = CONTENT_TYPES[PDF].max_size
 # Envoi de plusieurs fichiers : 10 au plus (comme la V1) ; 200 Mo en tout, règle du socle
 # partagée avec les groupes (``core.video.MAX_TOTAL_SIZE``, lot L7, D-518).

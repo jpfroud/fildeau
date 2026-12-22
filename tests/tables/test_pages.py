@@ -7,8 +7,9 @@ import re
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
 
-from apps.tables.sources import worksites
+from apps.worksites import finance
 
 pytestmark = pytest.mark.django_db
 
@@ -91,6 +92,8 @@ def test_office_never_gets_the_direction_column_even_by_its_sort_key(office, bos
 
 
 def test_the_profit_note_follows_the_profit_column(office, boss, sites):
-    """Réserve sous le tableau (décision 20, D-430) : pour la Direction, jamais pour le Bureau."""
-    assert worksites.PROFIT_NOTE in boss.get("/tableaux/chantiers/").content.decode()
-    assert worksites.PROFIT_NOTE not in office.get("/tableaux/chantiers/").content.decode()
+    """Réserve sous le tableau (décision 20, D-430 et D-411) : celle de la fiche du chantier, pour
+    la Direction, jamais pour le Bureau."""
+    note = escape(finance.PROFIT_RESERVE)
+    assert note in boss.get("/tableaux/chantiers/").content.decode()
+    assert note not in office.get("/tableaux/chantiers/").content.decode()

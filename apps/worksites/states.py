@@ -174,7 +174,7 @@ def positions(steps) -> dict[int, tuple[int, int]]:
 # Filtres de la liste (``?etat=``, contracts/routes.md) : libellé et états retenus. Le terrain
 # n'a pas « Annulés » : il ne voit jamais un chantier annulé (FR-010).
 FILTERS = {
-    "actifs": ("En préparation et en cours", frozenset({PREPARATION, RUNNING})),
+    "actifs": ("Actifs", frozenset({PREPARATION, RUNNING})),
     "en-cours": ("En cours", frozenset({RUNNING})),
     "preparation": ("En préparation", frozenset({PREPARATION})),
     "termines": ("Terminés", frozenset({FINISHED, INVOICED})),

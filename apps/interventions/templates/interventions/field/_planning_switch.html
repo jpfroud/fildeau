@@ -1,0 +1,5 @@
+{# « Jour / Semaine » en haut de « Mon planning » et de « Ma semaine » (T-A8, D-401) : le sélecteur de l'accueil (s1-07). #}
+<nav class="switch" aria-label="Mon planning">
+  <a class="switch-link i-calendar" href="{% url 'field:planning' %}"{% if current == "jour" %} aria-current="page"{% endif %}>Jour</a>
+  <a class="switch-link i-calendar" href="{% url 'field:week' %}"{% if current == "semaine" %} aria-current="page"{% endif %}>Semaine</a>
+</nav>

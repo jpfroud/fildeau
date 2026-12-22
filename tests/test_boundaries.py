@@ -425,6 +425,8 @@ CHAT_LINKS = {
 # la rubrique « Paramètres ». La carte « Suivi financier » de la Direction y mène depuis
 # l'app des chantiers elle-même (revue technique, constat 1.6).
 COST_LINKS = {"core/sections.py": ["hourly_cost:settings"]}
+# Lot L5 (rang 10, D-485) : seul l'onglet de Paramètres nomme les étapes habituelles.
+USUAL_STEPS_LINKS = {"core/sections.py": ["usual_steps:settings"]}
 
 # Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
@@ -562,6 +564,12 @@ def test_other_apps_name_only_these_cost_routes():
     """Seul l'onglet de Paramètres nomme la page du coût horaire, en dehors des chantiers."""
     others = sorted(set(FORBIDDEN) - {"worksites"})
     assert _named(others, r"hourly_cost:\w+") == COST_LINKS
+
+
+def test_other_apps_name_only_these_usual_steps_routes():
+    """Seul l'onglet de Paramètres nomme la page des étapes habituelles (lot L5, rang 10)."""
+    others = sorted(set(FORBIDDEN) - {"worksites"})
+    assert _named(others, r"usual_steps:\w+") == USUAL_STEPS_LINKS
 
 
 def test_other_apps_name_only_these_maintenance_routes():

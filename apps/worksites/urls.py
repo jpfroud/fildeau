@@ -46,6 +46,7 @@ urlpatterns = [
         name="deposit_remove",
     ),
     path(f"{ONE}/documents/ajouter/", views_files.document_add, name="document_add"),
+    path(f"{ONE}/documents/envoyer/", views_files.document_send, name="document_send"),
     path(
         f"{ONE}/documents/<int:document_id>/modifier/",
         views_files.document_edit,

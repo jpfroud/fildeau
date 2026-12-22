@@ -758,6 +758,7 @@ Demande de JP (21.12.2026) : « pas mal de problèmes d'affichage sur la version
 - **Corrections, une PR par groupe** : en-tête, zone de l'heure et barres d'onglets (D-351, D-352) ; aides et choix des formulaires, filtres du Suivi (D-353, D-354) ; l'outil (D-350). Champs de date, d'heure, menus déroulants et nom de compte : autre session (PR 66, D-370 à D-374), vérifiée dans Safari d'iOS (plus aucun débordement, champs de 48 px).
 - **Défauts relevés, à traiter ensuite** : champs de recherche à 15 px (Safari agrandit la page au toucher), cibles de moins de 44 px (liens « ← Retour », numéros des tableaux, cases de l'équipe d'un chantier), remplissage automatique sur fond sombre, mots coupés au milieu (planning du mois et de la semaine, actions d'un chantier), encoche en paysage. Liste classée et captures hors du dépôt (notes de la session principale).
 - **Relevé D-078** : au début du lot suivant, pour chaque PR de la passe.
+- **Lot L3, écrans du technicien au téléphone et sur tablette** (22.12.2026 ; D-357, D-359, D-400 à D-404, D-480 ; plan commun du bureau et de la tablette) : branche `telephone-technicien` depuis `affichage-groupe` (PR 72), avec le balayage du lot L2 (`cb53005`) et l'outil Safari de `ios-safari/audit-groupe-2` ; PR 75 en brouillon vers `affichage-groupe`, sans fusion automatique (consigne du 22.12.2026) ; lot L1 fusionné dedans (`c2da2e2`, `fbfd6ad`) : structure de L3, mots, dates, montants et confirmations de L1. Fait : cibles de 44 px au téléphone, ordre de l'accueil (D-359), deux colonnes dès 768 px (accueil, fiche, rapport, saisies, dépôt), « Ma semaine » (D-401), état des saisies dans les tuiles de la fiche et matériel compté sur la fiche, lu sur sa page (D-402), champ actif (D-403), itinéraire Google Maps partout (D-480), rapport comme s1-09 ; constats de l'iPhone : I-8 (déjà fait), I-9 (étiquettes des photos, `6ec9e26`). Contrôles : essais des applications touchées réussis (3 164, puis 1 497), E2E des parcours touchés (52 sur 54, les 2 échecs corrigés puis réussis), ruff, Bandit, Gitleaks ; revue GStack : 2 points, corrigés en `04d7686` ; après la fusion de L1, 3 666 essais des applications touchées (interventions, core, stock, notifications, essais généraux) et 43 E2E des parcours touchés réussis, Bandit et Gitleaks propres ; planches du téléphone, de la tablette et du bureau regardées une à une. Reste : iPad dans l'outil Safari au prochain audit groupé ; constats transmis aux lots L2 et L5 à L8 (liste dans la PR) ; ensuite le lot L4b (planning, tableau de bord, urgences, notifications). Retouches de s1-09 et s1-08 après les planches de l'aspect (D-404) : rapport dans l'ordre de la maquette (« Heures » après le matériel), aucune ligne d'issue avant le choix, « Travaux effectués » pour ce que lit le client, titre de la fiche sans icône ; « Ajouter une photo » invisible mais à sa place pendant la signature (rien ne bouge sous le doigt) ; à 390 × 844, récapitulatif, travaux et photos au premier écran.
 
 ## Tableaux, statistiques et reprise des fichiers Excel (21.12.2026, lot F15, spécification 021, D-340 à D-349) — PR 65 ouverte, fusion automatique armée
 
@@ -814,6 +815,34 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 - **Vérifié** : essais hors E2E (7 742) verts après six attentes de dates mises à jour ; captures avant et après, iPhone simulé (WebKit, 390 et 320 px) et bureau (1280 et 1024 px), données fictives : aucun débordement après deux pastilles raccourcies (double authentification au profil : la date seule ; présence : « En intervention » gardée, lot L4b). Le balayage du lot L2 (`bureau-finitions`, `cb53005`) est fusionné dans la branche sur demande de la session principale : la structure (en-tête, champ et bouton communs) vient du balayage, les mots, les dates et les confirmations de L1. Revue GStack : un constat critique corrigé (essai E2E des positions des véhicules), deux informatifs (copie de la clé refusée : un message ; « de Hélène » : laissé). Gitleaks : aucune fuite. Suite complète et E2E : CI de la PR.
 - **Mise en ligne** : PR en brouillon, sans fusion automatique : `affichage-groupe` n'a pas de contrôle obligatoire et la PR 72 doit rester telle quelle. Les autres lots fusionnent le commit de L1 dans leur branche, puis la session principale assemble le groupe ; la fusion attend l'accord de JP pour l'exception Pillow. Aucune migration, aucune étape sur le serveur.
 
+## Deuxième groupe d'affichage (22.12.2026, session look-c) — PR en brouillon
+
+- Branche `affichage-groupe-2` (copie `fildeau-groupe-2`) depuis `affichage-groupe` (`ab29343`, PR 72, qui attend
+  l'accord de JP sur Pillow) ; PR en brouillon vers `affichage-groupe`, sans fusion automatique. Le lot de l'aspect
+  (`look-lumiere`) en part : jamais d'histoire réécrite sur cette branche, seulement des commits ajoutés.
+- Fusions : L1 (`fbfd6ad`, en `5f9b932`), L3 (`1ba3af7`, D-404 compris, en `02f48ad`, sans conflit), L5 (`15dce88`,
+  en `82fa5fc`), L2 (`34de965`, son commit final, en `cb93404`).
+- Conflits, réglés par la consigne (structure du lot de l'écran ; mots et confirmations de L1 ; en-tête, champs et
+  formulaires de L2 ; contenu des fiches et des chantiers de L5) : `route_url` (immeuble du chantier de L5, Google
+  Maps partout de L3, D-480 ; spécification 011 et essais suivis) ; `site.css` (les deux blocs) ;
+  `directory/index.html` (barre commune de L2, mots « Client ou régie » de L5) ; `directory/requester.html` (fiche en
+  cartes de L5 ; sa page de correction reçoit « Annuler », règle de L2) ; `billing/tracking.html` (formulaire de L2
+  qui agit au choix, champs cachés de L5 pour l'immeuble ou le lieu) ; `worksites/views.py` (nombre de chantiers de
+  L5, nombre de chaque filtre de L2). Deux essais suivent les pages réunies (`f438821`).
+- Contrôles : 1 934 essais des applications en conflit (répertoire, chantiers, socle, facturation, confirmations,
+  frontières), puis 159 après l'alignement ; 52 E2E des pages en conflit (facturation, chantiers, formulaires,
+  recherche, listes du bureau, en-tête, tablette du terrain) dans les polices de la CI ; ruff, Bandit, Gitleaks
+  (aucune fuite) ; revue GStack limitée aux conflits et à D-404 : aucun point (contrat vérifié sur un extrait fidèle
+  de la transcription, trop grosse pour l'outil).
+- Série Safari d'iOS : branche `ios-safari/groupe-2-ipad` (iPhone 17 Pro Max et iPad Air 11 pouces, 820 × 1180,
+  quatre rôles chacun ; option ajoutée au workflow) ; captures relues par la session principale.
+- Lot L4b en parallèle, branche locale `l4b-planning` (copie `fildeau-l4b`, depuis `telephone-technicien`
+  `e3d08b9`) : confirmation de « Retirer la proposition » (`b3eb918`) ; « Fermé » seul au téléphone, étape en retard
+  distincte d'une urgence, noms en 700 (`6ac577a`) ; rang 3 du plan des manques (`4855c84`, `d5b1fb3`, `d3ee67a` :
+  « Nouvelle intervention » sur la semaine, le mois et le jour, et depuis une case vide avec le jour, la personne et
+  le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
+  motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
+  rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 ## Lot L7 : tableaux, import, dépôt et groupes (22.12.2026, D-430 à D-439, D-470 à D-479, D-510 à D-519) — PR en brouillon
 
 Demandé par la session principale d'après le plan des manques de la recette finale et les relectures de JP (hors dépôt). Branche `l7-depot-tableaux`, depuis `affichage-groupe` (`ab29343`), avec les commits de L1 et L2 fusionnés, une seule PR vers `affichage-groupe`.

@@ -33,6 +33,8 @@ _FIELD_OF = {
     services.LABEL_FOR_ONE: "libelle",
     services.LABEL_TOO_LONG: "libelle",
     services.VIDEO_NOT_PLAN: "plan",
+    services.SPREADSHEET_NOT_PLAN: "plan",
+    services.SPREADSHEET_OFFICE_ONLY: "visibilite",
     services.PRICES_STAY_IN_OFFICE: "prix",
     services.TARGET_GONE: "rattachement",
 }
@@ -229,14 +231,15 @@ def detail(request, pk):
 @files_policy
 @require_safe
 def file(request, pk):
-    """Le fichier, servi par plages (R5) ; mêmes droits et même 404 que la fiche."""
+    """Le fichier, servi par plages (R5) ; mêmes droits et même 404 que la fiche. Un tableur
+    est toujours téléchargé, jamais affiché par le navigateur (D-489)."""
     document = _visible(request.user, pk)
     return ranges.response(
         request,
         document.file,
         content_type=document.content_type,
         filename=document.original_name,
-        download=request.GET.get("telecharger") == "1",
+        download=request.GET.get("telecharger") == "1" or document.is_spreadsheet,
     )
 
 

@@ -8,6 +8,8 @@ contrat ne change pas.
 
 Depuis le lot F11, la fiche d'une entreprise a son propre registre (``register_company``) : le
 bloc « Sous-traitants » vient de l'app des sous-traitants, que le répertoire n'importe pas.
+Depuis le lot L5 (D-490), la fiche d'un demandeur a le sien (``register_requester`` : ses
+interventions) et celle d'un immeuble reçoit aussi ses chantiers (``register``).
 """
 
 from collections.abc import Callable
@@ -18,6 +20,7 @@ Provider = Callable[..., SafeString]
 
 _providers: list[Provider] = []
 _company_providers: list[Provider] = []
+_requester_providers: list[Provider] = []
 
 
 def register(provider: Provider) -> Provider:
@@ -41,3 +44,14 @@ def register_company(provider: Provider) -> Provider:
 
 def company_blocks(request, company) -> list[SafeString]:
     return [provider(request, company=company) for provider in _company_providers]
+
+
+def register_requester(provider: Provider) -> Provider:
+    """Bloc de la fiche d'un demandeur (lot L5, D-490), enregistré une seule fois par fonction."""
+    if provider not in _requester_providers:
+        _requester_providers.append(provider)
+    return provider
+
+
+def requester_blocks(request, requester) -> list[SafeString]:
+    return [provider(request, requester=requester) for provider in _requester_providers]

@@ -96,6 +96,10 @@ def tracking_page(request):
         rows = [(intervention, tracking.row(intervention)) for intervention in page.object_list]
     params = request.GET.copy()
     params.pop("page", None)
+    # Lot L5 (I-4) : la même liste sans le filtre d'immeuble ou de lieu venu d'une fiche.
+    elsewhere = params.copy()
+    for name in ("immeuble", "lieu"):
+        elsewhere.pop(name, None)
     context = {
         "tracking": result,
         "listed": page is not None,
@@ -103,6 +107,7 @@ def tracking_page(request):
         "rows": rows,
         "columns": tracking.COLUMNS,
         "query": params.urlencode(),
+        "elsewhere": elsewhere.urlencode(),
     }
     return render(request, "interventions/billing/tracking.html", context)
 

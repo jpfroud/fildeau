@@ -359,9 +359,12 @@ def test_200_megabytes_at_most_per_sending_with_the_message_of_documents(media, 
     assert _stored(media) == []
 
 
-def test_an_unknown_type_gets_the_message_of_documents(media, technicien, group):
+def test_an_unknown_type_gets_the_message_of_the_shared_rule(media, technicien, group):
+    """Une seule règle des vidéos (D-518) : son message ; « Documents » nomme en plus les
+    tableurs, qu'un groupe n'accepte pas (lot L5, D-489)."""
     with pytest.raises(ValidationError) as found:
         _post(group, technicien, uploads=[SimpleUploadedFile("note.txt", b"simple texte")])
+    assert found.value.messages == [video.UNKNOWN.format(name="note.txt")]
     with pytest.raises(ValidationError) as in_documents:
         documents._check(SimpleUploadedFile("note.txt", b"simple texte"))
-    assert found.value.messages == in_documents.value.messages
+    assert in_documents.value.messages == [documents.UNKNOWN.format(name="note.txt")]

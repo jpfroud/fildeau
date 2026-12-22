@@ -101,7 +101,7 @@ def test_a_worksite_history_never_shows_the_rate(login_client, bureau, direction
     finance.set_rate(Decimal("67.85"), actor=direction)
     finance.set_rate(Decimal("68.15"), actor=direction)
     page = login_client(direction).get(reverse("worksites:detail", args=[site.number]))
-    history = page.content.decode().split('<h3 class="ws-sub">Historique</h3>', 1)[1]
+    history = page.content.decode().split('id="ws-history-title"', 1)[1]
     pages.assert_absent(
         history, ("67,85", "68,15", "Coût horaire", "de l&#x27;heure"), "historique"
     )

@@ -3,8 +3,10 @@
 Photos et observations au chantier ou à une de ses étapes (seules ses étapes proposées), le nom
 et l'entreprise de l'auteur montrés (la nouvelle après un changement) ; retrait des siennes,
 403 pour celles d'un autre ; chantier terminé ou facturé : rien ne s'ajoute, avec le message du
-technicien, sans un mot de la facturation ; jamais « Terminer », « Rouvrir », un plan, un
-document ni une modification. Données fictives.
+technicien, sans un mot de la facturation ; jamais « Terminer », « Rouvrir », un plan, le
+formulaire des documents du bureau ni une modification. Depuis le lot L5 (rang 17, D-488), il
+ajoute un document par la page de l'équipe de son étape (tests/worksites/test_team_documents.py).
+Données fictives.
 """
 
 import pytest
@@ -131,8 +133,10 @@ def test_a_finished_or_invoiced_worksite_takes_nothing(
 
 def test_no_office_or_team_gesture_is_offered(subcontractor_client, site, his_step):
     page = text(subcontractor_client.get(url(site, "detail")))
-    for absent in ("Terminer", "Rouvrir", "Modifier", "Ajouter un plan", "Ajouter un document"):
+    for absent in ("Terminer", "Rouvrir", "Modifier", "Ajouter un plan", url(site, "document_add")):
         assert absent not in page, absent
+    # « Ajouter un document » : la page de l'équipe de son étape, jamais celle du bureau.
+    assert url(site, "document_send") in page
     for name, args in (
         ("step_done", [his_step.pk]),
         ("step_reopen", [his_step.pk]),

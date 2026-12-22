@@ -29,7 +29,6 @@ from apps.worksites.models import Worksite
 from . import charts
 from .columns import minutes_text, profit_text
 from .sources import hours as month_hours
-from .sources.worksites import PROFIT_NOTE
 
 DEFAULT = "12-mois"
 YEARS_BACK = 4  # l'année en cours et les quatre précédentes
@@ -397,7 +396,7 @@ def _profit_card(found: Profits | None, span: str) -> Card:
             ),
         ),
         missing,
-        PROFIT_NOTE,
+        finance.PROFIT_RESERVE,
     )
 
 

@@ -245,3 +245,35 @@ def test_a_deposit_during_the_invoice_never_lands_on_an_invoiced_site(bureau):
         invoiced = AuditEntry.objects.get(action="worksite.invoice", object_id=str(site.pk))
         added_entry = AuditEntry.objects.get(field=f"deposit:{added.pk}")
         assert (added_entry.at, added_entry.pk) < (invoiced.at, invoiced.pk)
+
+
+def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bureau):
+    """Lot L5 (C-G17) : au-dessus du montant, sans revenir à la fiche ; au-delà du devis
+    (permis, D-332), l'excédent à la place du reste ; sans devis, « Devis à saisir »."""
+    day = date(2026, 12, 1)
+    finance.add_deposit(site, actor=bureau, amount=Decimal("3000"), day=day, reference="")
+    page = office.get(_add_url(site)).content.decode()
+    # Montants « CHF 12'000.00 » (lot L1, D-391), l'apostrophe échappée dans la page.
+    line = (
+        "Devis CHF\xa012&#x27;000.00 · déjà versé CHF\xa03&#x27;000.00 · reste CHF\xa09&#x27;000.00"
+    )
+    assert f'<p class="fin-deposit-context" id="acompte-contexte">{line}</p>' in page
+    assert page.index("acompte-contexte") < page.index('name="amount"')
+    finance.add_deposit(site, actor=bureau, amount=Decimal("9500"), day=day, reference="")
+    page = office.get(_add_url(site)).content.decode()
+    assert "déjà versé CHF\xa012&#x27;500.00 · CHF\xa0500.00 de plus que le devis" in page
+    bare = make.worksite(bureau, name="Villa Sans Devis", quote_amount=None)
+    page = office.get(_add_url(bare)).content.decode()
+    assert "Devis à saisir · déjà versé CHF\xa00.00" in page
+
+
+def test_the_technician_never_reads_the_balance_of_the_form(field, site, bureau):
+    """Lot L5 (C-G17) : refusé avant toute donnée ; ni devis, ni versé, ni reste."""
+    finance.add_deposit(
+        site, actor=bureau, amount=Decimal("3000"), day=date(2026, 12, 1), reference=""
+    )
+    response = field.get(_add_url(site))
+    assert response.status_code == 403
+    page = response.content.decode()
+    for text in ("CHF", "Devis", "déjà versé", "reste", "12\xa0000"):
+        assert text not in page, text

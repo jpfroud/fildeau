@@ -117,6 +117,22 @@ def test_a_target_outside_his_lists_is_ignored_silently(field, item, technicien_
     assert " checked" not in html and other.number not in html
 
 
+def _context_line(html) -> str:
+    start = html.index('<p class="head-context">')
+    return html[start : html.index("</p>", start)]
+
+
+def test_the_page_says_what_the_take_is_for_under_its_title(field, job, site):
+    """T-A2 : venu d'une fiche, l'objet et la rue de l'intervention sous le titre ; venu d'un
+    chantier, son nom et sa rue ; sans cible, aucune ligne."""
+    line = _context_line(page(field.get(URL, {"intervention": job.number})))
+    assert escape(job.subject or job.kind_label) in line
+    assert escape(job.location.building.street_line) in line
+    line = _context_line(page(field.get(URL, {"chantier": site.number})))
+    assert escape(site.name) in line and escape(site.building.street_line) in line
+    assert 'class="head-context"' not in page(field.get(URL))
+
+
 def test_an_archived_article_in_the_address_is_ignored(field, bureau, item):
     Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
     html = page(field.get(URL, {"article": item.pk}))

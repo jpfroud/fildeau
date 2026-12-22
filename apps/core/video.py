@@ -101,7 +101,7 @@ def box_types(uploaded, size: int) -> set[str]:
     return found
 
 
-def _sha256(uploaded) -> str:
+def content_sha256(uploaded) -> str:
     uploaded.seek(0)
     digest = hashlib.sha256()
     for chunk in uploaded.chunks():
@@ -136,7 +136,7 @@ def check(uploaded) -> CheckedFile:
             f"Le nom du fichier « {name} » ne correspond pas à son contenu (vidéo {expected}) : "
             "vérifiez le fichier choisi."
         )
-    return CheckedFile(kind, size, _sha256(uploaded), name)
+    return CheckedFile(kind, size, content_sha256(uploaded), name)
 
 
 def is_video(uploaded) -> bool:
@@ -146,17 +146,17 @@ def is_video(uploaded) -> bool:
     return sniff(uploaded) is not None or PurePosixPath(name.lower()).suffix in VIDEO_EXTENSIONS
 
 
-def check_upload(uploaded, *, max_size: int) -> CheckedFile:
+def check_upload(uploaded, *, max_size: int, unknown: str = UNKNOWN) -> CheckedFile:
     """Fichier accepté : une vidéo par sa structure, sinon un PDF ou une image par la règle de
-    la V1 (``max_size`` : sa taille maximale) ; un type inconnu reçoit le message qui nomme les
-    vidéos."""
+    la V1 (``max_size`` : sa taille maximale) ; un type inconnu reçoit le message ``unknown``
+    (par défaut celui qui nomme les vidéos ; « Documents » nomme aussi les tableurs)."""
     if is_video(uploaded):
         return check(uploaded)
     try:
         return check_file(uploaded, max_size=max_size)
     except ValidationError as error:
         if error.code == UNKNOWN_TYPE:
-            raise ValidationError(UNKNOWN.format(name=safe_name(uploaded.name))) from None
+            raise ValidationError(unknown.format(name=safe_name(uploaded.name))) from None
         raise
 
 

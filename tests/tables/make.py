@@ -175,6 +175,7 @@ def table_sites(bureau, manager, other_manager) -> SimpleNamespace:
 SITE_MINUTES = {"running": 1530, "late": 600, "finished": 2400, "billed": 480, "cancelled": 120}
 RUNNING_PROFIT = Decimal("46534.50")  # 48 763,20 − 1 530 min × 87,40 ÷ 60 (2 228,70)
 FINISHED_PROFIT = Decimal("16504.00")  # 20 000,00 − 2 400 min × 87,40 ÷ 60 (3 496,00)
+BILLED_PROFIT = Decimal("48064.00")  # 48 763,20 − 480 min × 87,40 ÷ 60 (699,20)
 
 
 # Interventions fictives du tableau « Sans bon reçu » (US2) ------------------------------------

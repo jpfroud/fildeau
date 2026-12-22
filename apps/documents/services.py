@@ -14,13 +14,14 @@ from django.utils import timezone
 
 from apps.core import video
 from apps.core.audit import record
-from apps.core.uploads import save_upload
+from apps.core.uploads import safe_name, save_upload
 from apps.interventions.access import check_office
 
-from . import targets
+from . import spreadsheet, targets
 from .files import (
     DOCUMENT_MAX_SIZE,
     MAX_FILES,
+    SPREADSHEETS,
     VIDEOS,
     generated_name,
 )
@@ -33,11 +34,21 @@ PRICES_STAY_IN_OFFICE = (
 NO_FILE = "Choisissez au moins un fichier."
 TOO_MANY = f"{MAX_FILES} fichiers au plus par envoi : envoyez le reste ensuite."
 TOO_LARGE = video.TOO_LARGE
+# Rubrique « Documents » : un type inconnu nomme aussi les tableurs (lot L5, rang 18, D-489).
+UNKNOWN = (
+    "Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "
+    "vidéo MP4 ou MOV, ni un tableur .xlsx ou CSV."
+)
 LABEL_FOR_ONE = (
     "Un libellé se donne à un seul fichier : videz le libellé, ou envoyez les fichiers un à un."
 )
 LABEL_TOO_LONG = f"Le libellé fait {MAX_LABEL} caractères au plus."
 VIDEO_NOT_PLAN = "Une vidéo n'est jamais un plan : décochez « C'est un plan »."
+# Tableurs (lot L5, rang 18, D-489, TM-103).
+SPREADSHEET_OFFICE_ONLY = (
+    "Un tableur (Excel ou CSV) reste au bureau : choisissez « Bureau seulement »."
+)
+SPREADSHEET_NOT_PLAN = "Un tableur n'est jamais un plan : décochez « C'est un plan »."
 ALREADY_REMOVED = "Ce document était déjà retiré."
 TARGET_GONE = "Ce rattachement n'existe plus : choisissez-en un autre."
 YES, NO = "oui", "non"
@@ -46,9 +57,23 @@ logger = logging.getLogger(__name__)
 
 
 def _check(uploaded):
-    """Fichier accepté (``CheckedFile``) ou ValidationError : la règle du socle (vidéo par sa
-    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-518)."""
-    return video.check_upload(uploaded, max_size=DOCUMENT_MAX_SIZE)
+    """Fichier accepté (``CheckedFile``) ou ValidationError : un tableur par son nom (.xlsx, .csv
+    et les formats refusés, ``spreadsheet``, D-489), sinon la règle du socle (vidéo par sa
+    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-518) ; un type
+    inconnu nomme aussi les tableurs."""
+    if spreadsheet.is_spreadsheet_name(safe_name(uploaded.name)):
+        return spreadsheet.check(uploaded)
+    return video.check_upload(uploaded, max_size=DOCUMENT_MAX_SIZE, unknown=UNKNOWN)
+
+
+def check_spreadsheet(content_type: str, *, team_visible: bool, is_plan: bool) -> None:
+    """Un tableur reste au bureau et n'est jamais un plan (D-489)."""
+    if content_type not in SPREADSHEETS:
+        return
+    if team_visible:
+        raise ValidationError(SPREADSHEET_OFFICE_ONLY)
+    if is_plan:
+        raise ValidationError(SPREADSHEET_NOT_PLAN)
 
 
 def clean_label(label: str) -> str:
@@ -98,6 +123,8 @@ def add(
         raise ValidationError(errors)
     if is_plan and any(item.content_type in VIDEOS for item in checked):
         raise ValidationError(VIDEO_NOT_PLAN)
+    for item in checked:
+        check_spreadsheet(item.content_type, team_visible=team_visible, is_plan=is_plan)
     written: list[str] = []
     try:
         for uploaded, item in zip(files, checked, strict=True):
@@ -170,6 +197,7 @@ def update(
             raise ValidationError(ALREADY_REMOVED)
         if is_plan and current.is_video:
             raise ValidationError(VIDEO_NOT_PLAN)
+        check_spreadsheet(current.content_type, team_visible=team_visible, is_plan=is_plan)
         before = {
             "label": current.title,
             "is_plan": _yes_no(current.is_plan),

@@ -22,7 +22,8 @@ def _pages(bureau, technicien):
     site = make.worksite(bureau, team=[technicien])
     make.step(site, bureau, label="Colonnes", team=[technicien])
     return [
-        reverse("directory:requester", args=[factories.requester().pk]),
+        # La correction d'un client ou d'une régie a sa page depuis le lot L5 (C-G7).
+        reverse("directory:requester_update", args=[factories.requester().pk]),
         reverse("directory:person", args=[factories.person().pk]),
         reverse("directory:building_update", args=[logement.building.pk]),
         reverse("directory:location_update", args=[logement.pk]),

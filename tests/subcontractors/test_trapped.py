@@ -116,6 +116,8 @@ def pages(trapped) -> list[tuple[str, int]]:
         *((f"{reverse('worksites:detail', args=[number])}?onglet={tab}", 200) for tab in TABS),
         (reverse("worksites:photo_add", args=[number]), 200),
         (reverse("worksites:observation_add", args=[number]), 200),
+        # Chantier facturé : rien ne s'y ajoute plus, sans un mot de la facturation (rang 17).
+        (reverse("worksites:document_send", args=[number]), 302),
         (reverse("worksites:step_announce", args=[number, trapped["step"].pk]), 200),
         (reverse("chat:groups"), 200),
         (reverse("chat:conversation", args=[group]), 200),

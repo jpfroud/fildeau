@@ -30,14 +30,6 @@ from apps.worksites.sheets import STATE_TONES, place_of
 from ..columns import Column, Link, Note, Pill, Table, steps_text
 from ..forms import FilterForm, choice
 
-# Décision 20 du plan bureau (D-430) : le chiffre attend la fin du chantier ; la réserve de la
-# fiche, sous le tableau et sous le graphique des statistiques.
-PROFIT_STATES = (states.FINISHED, states.INVOICED)
-PROFIT_NOTE = (
-    "Rentabilité : montrée quand le chantier est terminé ou facturé ; devis moins les heures au "
-    "coût horaire moyen, sans le matériel ni les travaux supplémentaires."
-)
-
 NOUN = ("chantier", "chantiers")
 TABLE = Table(
     slug="chantiers",
@@ -60,7 +52,7 @@ TABLE = Table(
         Column("budget", "Budget d'heures", "minutes"),
         Column("hours", "Heures du chantier", "minutes"),
         Column("works", "Travaux à facturer", "int"),
-        Column("profit", "Rentabilité", "profit", roles="direction", note=PROFIT_NOTE),
+        Column("profit", "Rentabilité", "profit", roles="direction", note=finance.PROFIT_RESERVE),
     ),
     sort="number",
     empty="Aucun chantier ne correspond à ces filtres.",
@@ -68,6 +60,7 @@ TABLE = Table(
 )
 HOURS_MISSING = Note("Heures pas disponibles")
 ZERO = Decimal("0.00")
+FINISHED = frozenset({states.FINISHED, states.INVOICED})
 # Par défaut tous les chantiers sauf les annulés (spec, cas limites) ; puis les filtres de la
 # liste des chantiers (lot F5).
 NOT_CANCELLED = frozenset(states.STATES) - {states.CANCELLED}
@@ -97,9 +90,10 @@ class Filters(FilterForm):
 
 
 def _profit(worksite, state: str, minutes: int | None, rate: Decimal | None):
-    """Rentabilité (D-334) d'un chantier terminé ou facturé, sinon rien (« — ») ; une valeur
-    manque : ce qui manque, à la place du montant."""
-    if state not in PROFIT_STATES:
+    """Rentabilité (D-334) ; une valeur manque : ce qui manque, à la place du montant. Décision
+    20 du plan du bureau (lot L5, D-411) : « — » tant que le chantier n'est ni terminé ni
+    facturé, son chiffre changerait encore à chaque journée."""
+    if state not in FINISHED:
         return None
     found = finance.profitability(worksite.quote_amount, minutes, rate)
     if found.amount is None:

@@ -33,7 +33,7 @@
   {% if page.paginator.count %}
     {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
     {% include "tables/_table.html" %}
-    {% for head in heads %}{% if head.column.note %}<p class="hint">{{ head.column.note }}</p>{% endif %}{% endfor %}
+    {% for note in notes %}<p class="hint tbl-note">{{ note }}</p>{% endfor %}
     {% if table.related %}<p class="tbl-related"><a href="{% url table.related.0 %}">{{ table.related.1 }}</a></p>{% endif %}
     {% include "interventions/billing/_pages.html" %}
   {% endif %}

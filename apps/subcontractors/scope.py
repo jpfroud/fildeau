@@ -38,6 +38,8 @@ OPEN_TO_SUBCONTRACTORS = frozenset(
         "worksites:photo_remove",
         "worksites:observation_remove",
         "worksites:document_file",
+        # Document envoyé par l'équipe de son étape (lot L5, rang 17, D-488).
+        "worksites:document_send",
         "worksites:step_announce",
         # Ses groupes (membre du groupe ; messages depuis son arrivée).
         "chat:groups",

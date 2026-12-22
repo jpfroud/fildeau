@@ -13,6 +13,8 @@ from apps.accounts.forms import (
     NAME_IS_USERNAME,
     USERNAME_ATTRS,
     ProvisionalPasswordForm,
+    fill_username,
+    follow_names,
     is_username,
 )
 from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
@@ -159,7 +161,6 @@ class SubcontractorCreateForm(SubcontractorForm):
         label="Identifiant",
         max_length=150,
         validators=[User.username_validator],
-        help_text="En minuscules, sans espace (par exemple prenom.nom).",
         widget=forms.TextInput(attrs=USERNAME_ATTRS),
     )
     mot_de_passe1 = ProvisionalPasswordForm.base_fields["password1"]
@@ -180,6 +181,11 @@ class SubcontractorCreateForm(SubcontractorForm):
         "mot_de_passe2",
     ]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Proposé comme pour un employé (D-427, recette P50-10).
+        follow_names(self.fields["identifiant"], "prenom", "nom")
+
     def _username(self) -> str | None:
         return self.cleaned_data.get("identifiant")
 
@@ -190,6 +196,7 @@ class SubcontractorCreateForm(SubcontractorForm):
         return username
 
     def clean(self):
+        fill_username(self, "identifiant", "prenom", "nom")
         cleaned = super().clean()
         first, second = cleaned.get("mot_de_passe1"), cleaned.get("mot_de_passe2")
         if first and second and first != second:

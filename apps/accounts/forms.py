@@ -22,6 +22,8 @@ from .models import (
 )
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
+USERNAME_PROPOSED = "Proposé d'après le prénom et le nom\u00a0; vous pouvez le changer."
+USERNAME_MISSING = "Indiquez l'identifiant, par exemple prenom.nom."
 LIMITED_LOGIN = (
     "Trop d'essais de connexion. Pour votre sécurité, la connexion est bloquée 15\u00a0minutes, "
     "jusqu'à\u00a0{}, sauf depuis un appareil où vous vous êtes déjà connecté."
@@ -176,14 +178,34 @@ def _plain(name: str) -> str:
 
 def propose_username(first_name: str, last_name: str) -> str:
     """Identifiant proposé (E-G11, D-427) : « prenom.nom », suivi d'un numéro si un compte le porte
-    déjà ; vide quand les noms n'ont aucune lettre latine. La page « Ajouter un employé » propose
-    le même pendant la saisie (staff/new_employee.js)."""
+    déjà ; vide quand les noms n'ont aucune lettre latine. Les pages « Ajouter un employé » et
+    « Ajouter un sous-traitant » proposent le même pendant la saisie
+    (accounts/propose_username.js)."""
     base = ".".join(filter(None, (_plain(first_name), _plain(last_name))))[:140]
     if not base:
         return ""
     taken = set(User.objects.filter(username__startswith=base).values_list("username", flat=True))
     candidates = chain([base], (f"{base}{number}" for number in count(2)))
     return next(name for name in candidates if name not in taken)
+
+
+def follow_names(field, *names: str) -> None:
+    """Identifiant qui suit ces deux champs pendant la saisie (accounts/propose_username.js).
+    Laissé vide, il ne bloque rien : le serveur le propose (``fill_username``)."""
+    field.required = False
+    field.help_text = USERNAME_PROPOSED
+    field.widget.attrs["data-username-from"] = " ".join(f"id_{name}" for name in names)
+
+
+def fill_username(form, username: str, *names: str) -> None:
+    """Dans ``clean`` : l'identifiant laissé vide, d'après le prénom et le nom ; demandé seulement
+    s'ils n'ont aucune lettre latine."""
+    cleaned = form.cleaned_data
+    given = [cleaned.get(name) for name in names]
+    if all(given) and not cleaned.get(username) and username not in form.errors:
+        cleaned[username] = propose_username(*given)
+        if not cleaned[username]:
+            form.add_error(username, USERNAME_MISSING)
 
 
 def require_names(form) -> None:

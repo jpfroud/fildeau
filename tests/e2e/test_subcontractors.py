@@ -87,9 +87,15 @@ def _add_subcontractor(
     expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Sous-traitants")
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
     expect(page.get_by_role("heading", name="Ajouter un sous-traitant")).to_be_visible()
+    # L'identifiant suit le prénom et le nom, comme pour un employé, puis reste celui du bureau.
+    proposed = page.get_by_label(_label("Identifiant"))
+    page.get_by_label(_label("Prénom")).press_sequentially("Zoé")
+    page.get_by_label(_label("Nom de famille")).press_sequentially("d'Exemple")
+    expect(proposed).to_have_value("zoe.d-exemple")
+    proposed.fill(username)
     page.get_by_label(_label("Prénom")).fill(first)
     page.get_by_label(_label("Nom de famille")).fill(last)
-    page.get_by_label(_label("Identifiant")).fill(username)
+    expect(proposed).to_have_value(username)
     if trade:
         page.get_by_label("Nouvelle entreprise", exact=True).check()
         page.get_by_label(_label("Nom de la nouvelle entreprise")).fill(company)

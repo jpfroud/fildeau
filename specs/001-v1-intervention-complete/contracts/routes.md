@@ -51,7 +51,8 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/suggestions/<type>/` | GET | office | Fragment HTMX : propositions pendant la frappe (demandeurs, immeubles, lieux, personnes) |
 | `/suggestions/<type>/choix/` | GET | office | Fragment HTMX : sélecteur avec l'élément choisi, ou vide |
 | `/reglages/` | GET, POST | direction | Nom et logo de l'entreprise (FR-052) |
-| `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages |
+| `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages, lisible sur le fond noir (D-715) |
+| `/reglages/logo/papier/` | GET | direction | Le même, lisible sur le papier du rapport PDF : aperçu des réglages (D-715) |
 
 Les fichiers ne sont jamais servis par une adresse sous `/media/`. Les fiches de l'immeuble et du lieu sont des vues du répertoire ; leur historique est fourni par l'app `interventions`, qui s'enregistre au démarrage auprès du répertoire : `directory` n'importe ni n'appelle jamais `interventions` (frontière vérifiée par `tests/test_boundaries.py`).
 

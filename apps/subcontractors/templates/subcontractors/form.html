@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if person %}Modifier {{ person.display_name }}{% else %}Ajouter un sous-traitant{% endif %}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -38,4 +39,5 @@
       <a class="button secondary" href="{% if person %}{% url 'subcontractors:detail' person.pk %}{% else %}{% url 'subcontractors:list' %}{% endif %}">Annuler</a>
     </div>
   </form>
+  {% if form.identifiant %}<script src="{% static 'accounts/propose_username.js' %}" defer></script>{% endif %}
 {% endblock %}

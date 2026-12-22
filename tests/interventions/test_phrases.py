@@ -134,8 +134,8 @@ def test_a_phrase_is_one_line_with_its_two_arrows(boss, direction):
         assert page.count(link) == 1
     assert "Désactiver" not in page
     # La première ne monte pas, la dernière ne descend pas.
-    assert "Descendre : Une" in page and "Monter : Deux" in page
-    assert "Monter : Une" not in page and "Descendre : Deux" not in page
+    assert "Descendre&nbsp;: Une" in page and "Monter&nbsp;: Deux" in page
+    assert "Monter&nbsp;: Une" not in page and "Descendre&nbsp;: Deux" not in page
     move = reverse("phrases:move", args=[one.pk])
     assert boss.post(move, {"direction": "down"}).url == f"{LIST}#phrase-{one.pk}"
     assert f'<li id="phrase-{one.pk}">' in boss.get(LIST).content.decode()

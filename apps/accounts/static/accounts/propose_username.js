@@ -1,5 +1,6 @@
-/* « Ajouter un employé » (E-G11, D-427) : l'identifiant suit le prénom et le nom tant qu'on ne l'a
-   pas écrit soi-même. Le serveur propose le même quand le champ arrive vide (propose_username). */
+/* « Ajouter un employé » (E-G11, D-427) et « Ajouter un sous-traitant » (P50-10) : l'identifiant suit
+   le prénom et le nom tant qu'on ne l'a pas écrit soi-même. Le serveur propose le même quand le champ
+   arrive vide (propose_username). */
 (function () {
   "use strict";
 

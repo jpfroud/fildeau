@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import locked_row
 from apps.interventions.access import interventions_assigned_to
 from apps.interventions.models import Intervention, duration_label
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
@@ -282,10 +283,8 @@ def take(request, pk):
 @require_http_methods(["GET", "POST"])
 def alert_settings(request):
     """Délai d'alerte au bureau (FR-021, D-219), de 5 à 60 minutes."""
-    current_settings = NotificationSettings.load()
-    form = AlertDelayForm(
-        request.POST or None, initial={"alert_delay": current_settings.alert_delay}
-    )
+    saved = locked_row(request, NotificationSettings)
+    form = AlertDelayForm(request.POST or None, initial={"alert_delay": saved.alert_delay})
     if request.method == "POST" and form.is_valid():
         urgent.set_alert_delay(form.cleaned_data["alert_delay"], actor=request.user)
         messages.success(request, "Délai d'alerte enregistré.")

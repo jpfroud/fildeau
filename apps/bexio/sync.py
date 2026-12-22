@@ -312,7 +312,9 @@ def _invoice_object(draft: Draft, number: str, result: Result) -> None:
             draft.problem = DraftProblem.REFERENCE_DIFFERS
         return
     try:
-        changed = worksite_services.invoice_by_system(site, number, prepared_by=draft.prepared_by)
+        changed = worksite_services.invoice_by_system(
+            site, number, prepared_by=draft.prepared_by, prepared_at=draft.prepared_at
+        )
     except ValidationError:
         draft.problem = DraftProblem.STATUS_DIFFERS
         return

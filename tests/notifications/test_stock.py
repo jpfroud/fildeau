@@ -2,9 +2,11 @@
 
 La Direction est prévenue de chaque prise si le réglage est actif : une seule ligne non lue par
 personne (« 3 prises au dépôt », heure remise), une alerte de l'appareil par prise, jamais pour
-l'auteur. Elle est prévenue aussi d'un article qui passe à son seuil ou sous zéro, une fois par
-passage, l'auteur du mouvement compris. Jamais un technicien ni le Bureau ; vers l'appareil, le
-libellé seulement. Données fictives, aucun prix.
+l'auteur. Une prise annulée se lit comme annulée dans la ligne qui l'annonçait (D-686). Elle est
+prévenue aussi d'un article qui passe à son seuil ou sous zéro, une fois par passage, l'auteur du
+mouvement compris : une seule ligne non lue par article, qui dit toujours ce qu'il en reste
+maintenant (D-687). Jamais un technicien ni le Bureau ; vers l'appareil, le libellé seulement.
+Données fictives, aucun prix.
 """
 
 import uuid
@@ -13,6 +15,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.notifications import push
 from apps.notifications import services as notifications
@@ -85,8 +88,33 @@ def count(actor, article, counted):
     )
 
 
+def cancel(result) -> Movement:
+    """La personne annule sa prise, le jour même."""
+    return services.cancel_take(result.movement.pk, actor=result.movement.actor)
+
+
+def update(actor, article, **changes):
+    article.refresh_from_db()
+    values = {
+        "family": article.family,
+        "name": article.name,
+        "unit": article.unit,
+        "threshold": article.threshold,
+        "location": article.location,
+    }
+    return services.update_article(
+        article, actor=actor, version=article.version, **(values | changes)
+    )
+
+
 def notes(kind) -> list[Notification]:
     return list(Notification.objects.filter(kind=kind).order_by("recipient_id", "pk"))
+
+
+def read_and_text(kind) -> list[tuple[bool, str]]:
+    """Chaque ligne, de la plus ancienne à la plus récente : lue ou non, et son texte."""
+    found = Notification.objects.filter(kind=kind).order_by("pk")
+    return [(note.is_read, note.text) for note in found]
 
 
 def by_pk(*users) -> list:
@@ -102,7 +130,7 @@ def test_kinds_targets_and_device_texts():
     assert push.push_text(Kind.STOCK_TAKEN, "") == "Prise au dépôt"
     assert push.push_text(Kind.STOCK_LOW, "") == "Stock à racheter"
     assert not KINDS[Kind.STOCK_TAKEN].urgent and not KINDS[Kind.STOCK_LOW].urgent
-    assert {Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN} == GROUPED
+    assert {Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN, Kind.STOCK_LOW} == GROUPED
 
 
 # Prises ---------------------------------------------------------------------------------------
@@ -171,7 +199,9 @@ def test_the_setting_off_stops_the_take_lines_not_the_alerts(
     article = factories.article(bureau, name=NAME, quantity="6", threshold="5")
     committed(take, technicien, article, "1")
     assert notes(Kind.STOCK_TAKEN) == []
-    assert [note.text for note in notes(Kind.STOCK_LOW)] == [f"À racheter : {NAME}, 5 pce"]
+    assert [note.text for note in notes(Kind.STOCK_LOW)] == [
+        f"À racheter : {NAME}, il en reste 5 (seuil 5)"
+    ]
 
 
 def test_the_text_is_cut_at_the_bell_limit(committed, bureau, direction, make_user):
@@ -180,6 +210,95 @@ def test_the_text_is_cut_at_the_bell_limit(committed, bureau, direction, make_us
     committed(take, worker, article)
     text = Notification.objects.get(kind=Kind.STOCK_TAKEN, recipient=direction).text
     assert len(text) == MAX_TEXT and text.startswith(f"Prise au dépôt : 2 pce W{'m' * 119} (")
+
+
+def test_a_cancelled_take_is_told_by_its_own_line(
+    committed, push_service, technicien, direction, item
+):
+    """La ligne qui annonçait la prise la dit annulée et ne compte plus dans la pastille : ni
+    nouvelle alerte, ni nouvelle heure (D-686)."""
+    Phone(direction)
+    result = committed(take, technicien, item)
+    line = Notification.objects.get(kind=Kind.STOCK_TAKEN, recipient=direction)
+    committed(cancel, result)
+    after = Notification.objects.get(kind=Kind.STOCK_TAKEN, recipient=direction)
+    assert after.text == f"Prise au dépôt annulée : 2 pce {NAME} (Tom T.)"
+    assert (after.pk, after.created_at, after.count) == (line.pk, line.created_at, 1)
+    assert after.is_read and notifications.unread_count(direction) == 0
+    assert len(push_service.calls) == 1
+
+
+def test_a_grouped_line_never_counts_a_cancelled_take(committed, technicien, direction, item):
+    results = [committed(take, technicien, item, quantity) for quantity in ("1", "2", "3")]
+    line = Notification.objects.get(kind=Kind.STOCK_TAKEN, recipient=direction)
+    assert line.text == "3 prises au dépôt"
+    for result, text in zip(
+        results,
+        (
+            "2 prises au dépôt, et 1 annulée",
+            "1 prise au dépôt, et 2 annulées",
+            "3 prises au dépôt annulées",
+        ),
+        strict=True,
+    ):
+        assert not line.is_read
+        committed(cancel, result)
+        line.refresh_from_db()
+        assert line.text == text
+    assert line.is_read
+
+
+def test_a_take_after_a_cancelled_one_keeps_both_in_the_line(
+    committed, technicien, direction, item
+):
+    first, second = (committed(take, technicien, item) for _ in range(2))
+    committed(cancel, first)
+    committed(take, technicien, item)
+    assert [note.text for note in notes(Kind.STOCK_TAKEN)] == ["2 prises au dépôt, et 1 annulée"]
+    committed(cancel, second)
+    assert [note.text for note in notes(Kind.STOCK_TAKEN)] == ["1 prise au dépôt, et 2 annulées"]
+
+
+def test_a_line_already_read_says_it_too(committed, technicien, direction, item):
+    """Lue le matin, la ligne reste dans la liste : elle ne ment pas le soir."""
+    first = committed(take, technicien, item)
+    notifications.mark_all_read(direction)
+    committed(take, technicien, item, "3")
+    committed(cancel, first)
+    assert read_and_text(Kind.STOCK_TAKEN) == [
+        (True, f"Prise au dépôt annulée : 2 pce {NAME} (Tom T.)"),
+        (False, f"Prise au dépôt : 3 pce {NAME} (Tom T.)"),
+    ]
+
+
+def test_a_cancelled_take_nobody_was_told_of_changes_no_line(
+    committed, technicien, direction, item
+):
+    """Une prise faite pendant que le réglage était coupé n'est dans aucune ligne : l'annuler ne
+    touche pas celle d'une autre prise. Couper le réglage n'empêche pas une ligne de dire vrai."""
+    services.update_settings(actor=direction, notify_each_take=False)
+    silent = committed(take, technicien, item)
+    services.update_settings(actor=direction, notify_each_take=True)
+    told = committed(take, technicien, item, "3")
+    committed(cancel, silent)
+    assert [note.text for note in notes(Kind.STOCK_TAKEN)] == [
+        f"Prise au dépôt : 3 pce {NAME} (Tom T.)"
+    ]
+    services.update_settings(actor=direction, notify_each_take=False)
+    committed(cancel, told)
+    assert [note.text for note in notes(Kind.STOCK_TAKEN)] == [
+        f"Prise au dépôt annulée : 3 pce {NAME} (Tom T.)"
+    ]
+
+
+def test_the_nightly_purge_counts_the_lines_only(committed, technicien, direction, item):
+    """Une ligne garde les prises qu'elle annonce : elles partent avec elle, sans être comptées
+    comme des notifications."""
+    for _ in range(3):
+        committed(take, technicien, item)
+    Notification.objects.update(created_at=timezone.now() - timedelta(days=91))
+    assert notifications.purge() == "Notifications effacées : 1 ; appareils retirés : 0."
+    assert Movement.objects.filter(article=item, actor=technicien).count() == 3
 
 
 def test_without_an_active_direction_the_take_is_kept(committed, technicien, direction, item):
@@ -209,29 +328,109 @@ def test_an_alert_goes_to_every_direction_account_author_included(
     found = notes(Kind.STOCK_LOW)
     assert [note.recipient for note in found] == by_pk(direction, other_direction)
     assert {(note.text, note.stock_article_id) for note in found} == {
-        (f"À racheter : {NAME}, 4 pce", article.pk)
+        (f"À racheter : {NAME}, il en reste 4 (seuil 5)", article.pk)
     }
     assert not Notification.objects.filter(recipient__in=[bureau, technicien]).exists()
 
 
-def test_six_five_four_seven_five_gives_two_alerts(committed, bureau, technicien, direction):
-    """SC-004 : une alerte par passage au seuil, une autre seulement après une remontée."""
+def test_six_five_four_seven_five_gives_two_alerts(
+    committed, push_service, bureau, technicien, direction
+):
+    """SC-004 : une alerte par passage au seuil, une autre seulement après une remontée. La ligne
+    non lue dit à chaque fois ce qu'il en reste ; livré, l'article n'y est plus à racheter et ne
+    compte plus dans la pastille (D-687)."""
+    services.update_settings(actor=direction, notify_each_take=False)
+    phone = Phone(direction)
     article = factories.article(bureau, name=NAME, quantity="6", threshold="5")
     committed(take, technicien, article, "1")  # 5 : alerte
-    committed(take, technicien, article, "1")  # 4 : déjà en dessous
-    committed(services.entry, article, actor=bureau, quantity=Decimal("3"), unit="pce")  # 7
-    committed(take, technicien, article, "2")  # 5 : nouvelle alerte
-    assert [note.text for note in notes(Kind.STOCK_LOW)] == [
-        f"À racheter : {NAME}, 5 pce",
-        f"À racheter : {NAME}, 5 pce",
+    assert read_and_text(Kind.STOCK_LOW) == [
+        (False, f"À racheter : {NAME}, il en reste 5 (seuil 5)")
     ]
+    committed(take, technicien, article, "1")  # 4 : déjà en dessous, la ligne suit
+    assert read_and_text(Kind.STOCK_LOW) == [
+        (False, f"À racheter : {NAME}, il en reste 4 (seuil 5)")
+    ]
+    committed(services.entry, article, actor=bureau, quantity=Decimal("3"), unit="pce")  # 7
+    delivered = (True, f"Stock suffisant : {NAME}, il en reste 7 (seuil 5)")
+    assert read_and_text(Kind.STOCK_LOW) == [delivered]
+    assert notifications.unread_count(direction) == 0
+    committed(take, technicien, article, "2")  # 5 : nouvelle alerte, nouvelle ligne
+    assert read_and_text(Kind.STOCK_LOW) == [
+        delivered,
+        (False, f"À racheter : {NAME}, il en reste 5 (seuil 5)"),
+    ]
+    assert [phone.read(call)["body"] for call in push_service.calls] == ["Stock à racheter"] * 2
+
+
+def test_the_line_follows_a_cancelled_take_a_count_and_the_article_itself(
+    committed, push_service, bureau, technicien, direction
+):
+    """Tout ce qui change l'article se lit dans la ligne non lue, sans nouvelle alerte ni nouvelle
+    heure : une prise annulée, un inventaire, son nom, son unité, son seuil (D-687)."""
+    services.update_settings(actor=direction, notify_each_take=False)
+    Phone(direction)
+    article = factories.article(bureau, name=NAME, quantity="10", threshold="8")
+    committed(take, technicien, article, "2")
+    line = Notification.objects.get(kind=Kind.STOCK_LOW)
+    second = committed(take, technicien, article, "3")
+
+    def text() -> str:
+        found = Notification.objects.get(kind=Kind.STOCK_LOW)
+        assert (found.pk, found.created_at, found.count) == (line.pk, line.created_at, 1)
+        assert not found.is_read
+        return found.text
+
+    assert text() == f"À racheter : {NAME}, il en reste 5 (seuil 8)"
+    committed(cancel, second)
+    assert text() == f"À racheter : {NAME}, il en reste 8 (seuil 8)"
+    committed(count, bureau, article, "1")
+    assert text() == f"À racheter : {NAME}, il en reste 1 (seuil 8)"
+    committed(count, bureau, article, "0")
+    assert text() == f"À racheter : {NAME}, il n'en reste plus (seuil 8)"
+    committed(update, bureau, article, name="Joint corrigé", threshold=Decimal("4"))
+    assert text() == "À racheter : Joint corrigé, il n'en reste plus (seuil 4)"
+    assert len(push_service.calls) == 1
+
+
+def test_an_archived_article_is_no_longer_to_buy(committed, bureau, technicien, direction):
+    article = factories.article(bureau, name=NAME, quantity="6", threshold="5")
+    committed(take, technicien, article, "1")
+    article.refresh_from_db()
+    committed(services.archive, article, actor=bureau)
+    assert read_and_text(Kind.STOCK_LOW) == [(True, f"Article archivé : {NAME}")]
+
+
+def test_only_the_unread_line_of_this_article_changes(
+    committed, bureau, technicien, direction, other_direction
+):
+    """Une ligne lue garde ce qu'elle disait ce jour-là ; celle d'un autre article n'est pas
+    touchée."""
+    article = factories.article(bureau, name=NAME, quantity="6", threshold="5")
+    elbow = factories.article(bureau, name="Coude d'essai", quantity="6", threshold="5")
+    committed(take, technicien, article, "1")
+    committed(take, technicien, elbow, "1")
+    notifications.mark_all_read(direction)
+    committed(take, technicien, article, "2")
+    before, now = f"{NAME}, il en reste 5 (seuil 5)", f"{NAME}, il en reste 3 (seuil 5)"
+    lines = {
+        (note.recipient_id, note.stock_article_id): note.text for note in notes(Kind.STOCK_LOW)
+    }
+    assert lines == {
+        (direction.pk, article.pk): f"À racheter : {before}",
+        (other_direction.pk, article.pk): f"À racheter : {now}",
+        (direction.pk, elbow.pk): "À racheter : Coude d'essai, il en reste 5 (seuil 5)",
+        (other_direction.pk, elbow.pk): "À racheter : Coude d'essai, il en reste 5 (seuil 5)",
+    }
 
 
 def test_without_threshold_a_negative_stock_is_told_once(committed, bureau, technicien, direction):
     article = factories.article(bureau, name=NAME, quantity="1")
     committed(take, technicien, article, "2")
+    assert read_and_text(Kind.STOCK_LOW) == [(False, f"Stock négatif : {NAME}, \u22121 pce")]
     committed(take, technicien, article, "1")
-    assert [note.text for note in notes(Kind.STOCK_LOW)] == [f"Stock négatif : {NAME}, \u22121 pce"]
+    assert read_and_text(Kind.STOCK_LOW) == [(False, f"Stock négatif : {NAME}, \u22122 pce")]
+    committed(services.entry, article, actor=bureau, quantity=Decimal("5"), unit="pce")
+    assert read_and_text(Kind.STOCK_LOW) == [(True, f"Stock à jour : {NAME}, il en reste 3")]
 
 
 def test_a_zero_threshold_crossed_straight_below_zero_says_to_buy(
@@ -239,7 +438,9 @@ def test_a_zero_threshold_crossed_straight_below_zero_says_to_buy(
 ):
     article = factories.article(bureau, name=NAME, quantity="2", threshold="0")
     committed(take, technicien, article, "3")
-    assert [note.text for note in notes(Kind.STOCK_LOW)] == [f"À racheter : {NAME}, \u22121 pce"]
+    assert [note.text for note in notes(Kind.STOCK_LOW)] == [
+        f"À racheter : {NAME}, stock à \u22121 pce (seuil 0)"
+    ]
 
 
 def test_already_below_the_threshold_then_negative_says_nothing(
@@ -321,15 +522,17 @@ def test_no_link_for_a_worker_nor_without_the_article(technicien, direction, ite
 
 
 @pytest.mark.django_db(transaction=True)
-def test_two_takes_at_the_same_instant_make_one_line_of_two(technicien, direction):
-    first = notify.Taken(actor_id=technicien.pk, text="2 pce Joint d'essai 40 mm (Tom T.)")
-    second = notify.Taken(actor_id=technicien.pk, text="1 pce Coude d'essai (Tom T.)")
-    race(
-        lambda: notifications.notify_stock_taken(first),
-        lambda: notifications.notify_stock_taken(second),
+def test_two_takes_at_the_same_instant_make_one_line_of_two(technicien, direction, item):
+    with notify.use():
+        takes = [take(technicien, item, quantity).movement for quantity in ("2", "1")]
+    first, second = (
+        notify.Taken(take_id=found.pk, actor_id=technicien.pk, text="texte fictif")
+        for found in takes
     )
+    race(lambda: notify.taken(first), lambda: notify.taken(second))
     line = Notification.objects.get(kind=Kind.STOCK_TAKEN, recipient=direction)
     assert (line.count, line.text) == (2, "2 prises au dépôt")
+    assert set(line.stock_takes.all()) == set(takes)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -340,3 +543,23 @@ def test_two_real_takes_of_different_articles_at_once(technicien, bureau, direct
     line = Notification.objects.get(kind=Kind.STOCK_TAKEN, recipient=direction)
     assert (line.count, line.text) == (2, "2 prises au dépôt")
     assert StockSettings.load().notify_each_take is True
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_take_and_a_delivery_at_once_end_on_the_real_stock(technicien, bureau, direction):
+    """La ligne se relit sous le verrou : quel que soit l'ordre, elle finit sur le stock tel qu'il
+    est (D-687)."""
+    article = factories.article(bureau, name=NAME, quantity="9", threshold="8")
+    take(technicien, article, "3")
+    together(
+        [
+            lambda: take(technicien, article, "2"),
+            lambda: services.entry(article, actor=bureau, quantity=Decimal("1"), unit="pce"),
+            lambda: take(technicien, article, "3"),
+        ]
+    )
+    article.refresh_from_db()
+    assert article.quantity == Decimal("2")
+    assert read_and_text(Kind.STOCK_LOW) == [
+        (False, f"À racheter : {NAME}, il en reste 2 (seuil 8)")
+    ]

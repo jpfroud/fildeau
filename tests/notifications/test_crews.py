@@ -155,16 +155,37 @@ def test_subcontractors_get_these_kinds_only_while_they_can_sign_in(
 
 
 def test_the_sheet_opens_only_while_it_is_visible(commit, site, bureau, technicien):
-    """FR-019 : le lien vers la fiche, tant que la personne la voit ; jamais le nom ni la rue
-    sur la ligne (D-495)."""
+    """FR-019 : le lien vers la fiche, tant que la personne la voit. Constats R32-2 et R32-3
+    (D-625, qui remplace D-495 dans la cloche) : le nom du chantier en titre et sa rue, gardés à
+    l'envoi, restent quand la fiche ne s'ouvre plus."""
     with commit():
         step = _step(site, bureau, [technicien], days=1)
+    street = site.building.street_line
     (row,) = services.rows(technicien, _notes(technicien))
     assert row.url == reverse("worksites:detail", args=[site.number])
-    assert (row.title, row.place) == ("", "")
+    assert (row.title, row.place) == (NAME, street)
     with commit():
         worksite_services.remove_step(step, actor=bureau)
-    assert [row.url for row in services.rows(technicien, _notes(technicien))] == ["", ""]
+    rows = services.rows(technicien, _notes(technicien))
+    assert [(row.url, row.title, row.place) for row in rows] == [("", NAME, street)] * 2
+
+
+def test_a_cancelled_worksite_is_named_where_the_alert_opens(
+    commit, login_client, site, bureau, technicien
+):
+    """Constat R32-2 : l'alerte touchée dit quel chantier ne se fait plus, son nom et sa rue,
+    avec ses étapes et ses jours ; l'appareil ne dit toujours que la sorte et le numéro."""
+    with commit():
+        _step(site, bureau, [technicien], label="Dépose", days=1)
+    with commit():
+        worksite_services.cancel(site, actor=bureau)
+    cancelled = Notification.objects.get(recipient=technicien, kind=Kind.SITE_CANCELLED)
+    page = login_client(technicien).get(reverse("notifications:open", args=[cancelled.pk]))
+    shown = page.content.decode()
+    assert page.status_code == 200
+    assert NAME in shown and site.building.street_line in shown
+    assert f"Chantier annulé n° {site.number}" in shown
+    assert NAME not in push_text(cancelled.kind, site.number)
 
 
 def test_a_member_taken_off_the_field_is_told_nothing_more(commit, site, bureau, technicien):

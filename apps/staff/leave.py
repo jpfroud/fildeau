@@ -270,15 +270,17 @@ def cancel(leave_id: int, *, actor) -> LeaveRequest:
 
 
 @transaction.atomic
-def withdraw(leave_id: int, *, actor) -> LeaveRequest:
-    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore.
+def withdraw(leave_id: int, *, actor, note: str = "") -> LeaveRequest:
+    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore. Un
+    motif facultatif, lu par la personne comme celui d'un refus, jamais au journal (constat
+    R46-6, D-641).
 
     L'état change d'abord : la garde du planning laisse alors retirer l'absence."""
     check_direction(actor)
     leave = _locked(leave_id)
     if leave.status != LeaveStatus.ACCEPTED:
         raise ValidationError(NOT_ACCEPTED)
-    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor)
+    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor, note=note.strip()[:200])
     if leave.absence_id:
         absences.remove_absence(leave.absence_id, actor=actor)
     record(

@@ -15,7 +15,7 @@ class InterventionsConfig(AppConfig):
         from apps.directory import history
 
         from .history import new_link, place_history, requester_history
-        from .open_work import assigned
+        from .open_work import assigned, meetings
         from .search import InterventionSearch
 
         # Après les entretiens, les documents et les chantiers (A-G3) : jusqu'à vingt cartes.
@@ -26,5 +26,6 @@ class InterventionsConfig(AppConfig):
         history.register_new_link(new_link)
         # Ce qui est encore au nom d'une personne qui part (lot L6, D-540).
         open_work.register(open_work.INTERVENTIONS, assigned)
+        open_work.register(open_work.MEETINGS, meetings)  # recette R48-3
         # Groupe « Interventions » de la recherche globale (lot F8, R6).
         search.register("interventions", InterventionSearch())

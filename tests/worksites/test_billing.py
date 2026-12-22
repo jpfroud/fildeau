@@ -173,17 +173,20 @@ def test_an_invoiced_site_is_listed_apart_until_its_late_work_is_classified(
     services.set_invoice(finished, "FA-13", actor=bureau)
     work = _work(finished, bureau, "Fuite fictive après la facture")
     page = _to_invoice(office)
-    # Mots de la relecture du bureau (G9, D-443).
-    assert "Chantiers terminés (0)" in page and "Travaux ajoutés après la facture (1)" in page
-    late = '1 travail supplémentaire</span></span><span class="status status--warn">À décider<'
-    assert late in page
+    # Mots de la relecture du bureau (G9, D-443), puis de la recette (R38-5, D-673).
+    assert "Chantiers terminés (0)" in page
+    assert "Travaux pas compris dans la facture (1)" in page
+    late = "1 travail supplémentaire à décider</span></span>"
+    assert f'{late}<span class="status status--warn">À décider<' in page
     assert f'href="{reverse("worksites:detail", args=[finished.number])}"' in page
     home = office.get(reverse("home")).content.decode()
     assert '<span class="count">0</span> <span class="label">À facturer</span>' in home
-    services.set_invoice(finished, "", actor=bureau)
+    # À facturer en plus : encore dans la liste ; décidé autrement, il n'y est plus.
+    extras.classify(work, "billable", actor=bureau)
+    late = "1 travail supplémentaire à facturer</span></span>"
+    assert f'{late}<span class="status status--due">À facturer<' in _to_invoice(office)
     extras.classify(work, "not_billable", actor=bureau)
-    services.set_invoice(finished, "FA-14", actor=bureau)
-    assert "après la facture" not in _to_invoice(office)
+    assert "pas compris dans la facture" not in _to_invoice(office)
 
 
 def test_the_billing_page_reads_a_fixed_number_of_queries(office, bureau):

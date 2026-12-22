@@ -419,31 +419,39 @@ def test_the_office_reads_states_and_classifies(office, bureau, technicien):
     block = _extras_block(office.get(_detail(site)).content.decode())
     assert '<span class="status status--warn">À décider</span>' in block
     excerpt = escape(extras.excerpt(EXTRA_TEXT))
-    for label in ("À facturer", "Non facturable"):
-        name = (
-            f'<span class="visually-hidden">Classer « </span>{label}'
-            f'<span class="visually-hidden"> » : {excerpt}</span>'
-        )
+    # Un verbe : le bouton ne se lit pas comme un état (R35-3).
+    for label in ("Classer à facturer", "Classer non facturable"):
+        name = f'{label}<span class="visually-hidden"> : {excerpt}</span>'
         assert name in block, label
+    assert "Compris dans la facture" not in block  # pas de facture
     extras.classify(work, "billable", actor=bureau)
     block = _extras_block(office.get(_detail(site)).content.decode())
     # « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, décision 19 précisée).
     assert '<span class="status status--due">À facturer</span>' in block
-    assert "Classer « </span>À facturer" not in block  # déjà son état
-    assert "Classer « </span>Non facturable" in block
+    assert "Classer à facturer<span" not in block  # déjà son état
+    assert "Classer non facturable<span" in block
     assert "Retirer<span" in block  # le bureau retire tant que ce n'est pas facturé
 
 
-def test_an_invoiced_site_writes_the_refusal_instead_of_the_buttons(office, bureau, technicien):
+def test_an_invoiced_site_writes_the_refusal_only_for_a_settled_work(office, bureau, technicien):
+    """Un travail noté après la facture se classe ou se retire encore ; la phrase ne paraît que
+    si un travail est figé avec elle (R38-5, D-673)."""
     site = make.worksite(bureau, team=[technicien])
     step = make.step(site, bureau, team=[technicien])
+    before = extras.add(site, actor=technicien, text="Vanne fictive")
     make.finish(step, bureau)
     services.set_invoice(site, "FA-ESSAI-3", actor=bureau)
-    extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    after = extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    block = _extras_block(office.get(_detail(site)).content.decode())
+    assert escape(extras.INVOICED) not in block
+    assert "Noté après la facture" in block and block.count("Retirer<span") == 2
+    services.set_invoice(site, "", actor=bureau)
+    extras.classify(before, "billable", actor=bureau)
+    extras.classify(after, "not_billable", actor=bureau)
+    services.set_invoice(site, "FA-ESSAI-4", actor=bureau)
     block = _extras_block(office.get(_detail(site)).content.decode())
     assert escape(extras.INVOICED) in block
-    assert "Noté après la facture" in block
-    assert "Classer « " not in block and "Retirer<span" not in block
+    assert "fin-classify" not in block and "Retirer<span" not in block
 
 
 def test_the_field_view_of_a_work_has_none_of_the_office_fields(
@@ -455,7 +463,7 @@ def test_the_field_view_of_a_work_has_none_of_the_office_fields(
     assert type(mine) is sheets.OfficeExtraWorkView and mine.state == "to_classify"
     [theirs] = login_client(technicien).get(_detail(site)).context["sheet"].extras
     assert type(theirs) is sheets.ExtraWorkView
-    for name in ("state", "state_label", "after_invoice", "choices", "classify_url"):
+    for name in ("state", "state_label", "reference", "note", "choices", "classify_url"):
         assert not hasattr(theirs, name), name
 
 

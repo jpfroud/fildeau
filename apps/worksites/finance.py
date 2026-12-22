@@ -13,6 +13,7 @@ Les montants s'écrivent « CHF 12'000.00 » (``chf``, D-391), à l'écran comme
 (revue technique, R3).
 """
 
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -30,6 +31,7 @@ from apps.core.models import AuditEntry
 from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
+from . import extras
 from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Photo, Worksite
 
 TO_CLASSIFY = ExtraWorkState.TO_CLASSIFY
@@ -186,6 +188,18 @@ def works_label(count: int) -> str:
     return "travail supplémentaire" if count == 1 else "travaux supplémentaires"
 
 
+def works_left(billable: int, to_classify: int) -> str:
+    """« 1 travail supplémentaire à facturer · 2 à décider » ; vide sans travail. « À décider »
+    dit l'état « À classer » dans « À facturer » (mots de la relecture du bureau, G9, D-443)."""
+    parts = []
+    if billable:
+        parts.append(f"{billable} {works_label(billable)} à facturer")
+    if to_classify:
+        named = "" if parts else f" {works_label(to_classify)}"
+        parts.append(f"{to_classify}{named} à décider")
+    return " · ".join(parts)
+
+
 @dataclass(frozen=True)
 class RecapPhoto:
     name: str
@@ -199,7 +213,7 @@ class RecapWork:
     author: str
     at: datetime
     step_label: str
-    after_invoice: bool
+    note: str  # « Noté après la facture »
     photos: tuple
 
 
@@ -333,18 +347,16 @@ def deposit_lines(worksite, *, removable: bool = False) -> list[DepositLine]:
 @dataclass(frozen=True)
 class Recap:
     """Contenu du récapitulatif (FR-008) : travaux groupés par état, du plus ancien au plus
-    récent, avec leurs photos ; acomptes, total et reste à facturer. Jamais la rentabilité."""
+    récent, avec leurs photos ; acomptes, total et reste à facturer. Jamais la rentabilité.
+    ``included`` : ceux que la facture d'un chantier facturé comprend (D-673)."""
 
+    included: tuple
     billable: tuple
     not_billable: tuple
     to_classify: tuple
     deposits: tuple
     balance: Balance
     invoice: Invoice | None = None
-
-    @property
-    def after_invoice(self) -> int:
-        return sum(1 for work in self.to_classify if work.after_invoice)
 
 
 def recap(worksite) -> Recap:
@@ -367,20 +379,21 @@ def recap(worksite) -> Recap:
                 thumb_url=reverse("worksites:photo_thumb", args=[number, photo.pk]),
             )
         )
-    grouped: dict[str, list] = {state: [] for state in ExtraWorkState.values}
+    grouped: dict[str, list] = {state: [] for state in (*ExtraWorkState.values, extras.INCLUDED)}
     for work in works:
-        grouped[work.state].append(
+        grouped[extras.reading(worksite, work)].append(
             RecapWork(
                 text=work.text,
                 author=work.author.display_name,
                 at=timezone.localtime(work.created_at),
                 step_label=work.step.label if work.step else "",
-                after_invoice=work.after_invoice,
+                note=extras.note(worksite, work),
                 photos=tuple(photos.get(work.pk, ())),
             )
         )
     deposits = deposit_lines(worksite)
     return Recap(
+        included=tuple(grouped[extras.INCLUDED]),
         billable=tuple(grouped[ExtraWorkState.BILLABLE]),
         not_billable=tuple(grouped[ExtraWorkState.NOT_BILLABLE]),
         to_classify=tuple(grouped[ExtraWorkState.TO_CLASSIFY]),
@@ -404,24 +417,18 @@ class InvoiceLine:
 
     @property
     def extras_text(self) -> str:
-        """« 1 travail supplémentaire à facturer · 2 à décider » ; vide sans travail. « À décider »
-        dit l'état « À classer » dans « À facturer » (mots de la relecture du bureau, G9, D-443)."""
-        parts = []
-        if self.billable:
-            parts.append(f"{self.billable} {works_label(self.billable)} à facturer")
-        if self.to_classify:
-            named = "" if parts else f" {works_label(self.to_classify)}"
-            parts.append(f"{self.to_classify}{named} à décider")
-        return " · ".join(parts)
+        return works_left(self.billable, self.to_classify)
 
 
 @dataclass(frozen=True)
 class AfterInvoice:
-    """Un chantier facturé qui a des travaux notés après la facture encore « À classer »."""
+    """Un chantier facturé qui a des travaux que sa facture ne comprend pas (D-673) : « À
+    décider », ou « À facturer » en plus d'elle."""
 
     number: str
     name: str
-    count: int
+    billable: int = 0
+    to_classify: int = 0
 
     @property
     def url(self) -> str:
@@ -429,15 +436,14 @@ class AfterInvoice:
 
     @property
     def text(self) -> str:
-        """Sous « Travaux ajoutés après la facture », à côté de « À décider » : le nombre seul."""
-        return f"{self.count} {works_label(self.count)}"
+        return works_left(self.billable, self.to_classify)
 
 
 class InvoiceLines:
     """Lignes de « À facturer », lues au rendu de la boîte seulement (constat 4.1) : le
     tableau de bord reçoit la boîte sans l'afficher et ne fait donc aucune requête pour elle.
-    Une seule requête groupée : les nombres de travaux des chantiers terminés et les chantiers
-    facturés qui ont un travail noté après la facture encore « À classer »."""
+    Une seule requête groupée : les nombres de travaux des chantiers terminés, et ceux des
+    chantiers facturés que la facture ne comprend pas (D-673)."""
 
     def __init__(self, finished):
         self._finished = list(finished)  # (pk, carte) des chantiers terminés
@@ -446,9 +452,8 @@ class InvoiceLines:
     def _counts(self) -> list[dict]:
         ids = [pk for pk, _card in self._finished]
         pending = Q(worksite_id__in=ids, state__in=[ExtraWorkState.BILLABLE, TO_CLASSIFY])
-        late = Q(worksite__cancelled_at__isnull=True, after_invoice=True, state=TO_CLASSIFY) & ~Q(
-            worksite__invoice_reference=""
-        )
+        late = Q(worksite__cancelled_at__isnull=True) & ~Q(worksite__invoice_reference="")
+        late &= Q(state=TO_CLASSIFY) | Q(state=ExtraWorkState.BILLABLE, after_invoice=True)
         return list(
             ExtraWork.objects.filter(removed_at__isnull=True)
             .filter(pending | late)
@@ -481,11 +486,12 @@ class InvoiceLines:
 
     @cached_property
     def after_invoice(self) -> list[AfterInvoice]:
-        return [
-            AfterInvoice(item["worksite__number"], item["worksite__name"], item["count"])
-            for item in self._counts
-            if item["worksite__invoice_reference"]
-        ]
+        found: dict[tuple[str, str], dict[str, int]] = {}
+        for item in self._counts:
+            if item["worksite__invoice_reference"]:
+                site = (item["worksite__number"], item["worksite__name"])
+                found.setdefault(site, {})[item["state"]] = item["count"]
+        return [AfterInvoice(number, name, **count) for (number, name), count in found.items()]
 
 
 # Carte « Suivi financier » (US4 à US6 ; D-332 à D-334, D-337, D-338) --------------------------
@@ -568,6 +574,23 @@ class BudgetLine:
         return duration_label(self.use.over_minutes) if self.use and self.use.over else ""
 
 
+def budget_line(worksite, hours) -> BudgetLine | None:
+    """Le budget d'un chantier face à ses heures (``WorksiteHours`` ou ``None``) ; rien sans
+    budget."""
+    planned = worksite.hours_budget
+    if planned is None:
+        return None
+    return BudgetLine(planned, budget_use(getattr(hours, "minutes", None), planned))
+
+
+def hours_line(hours, budget: BudgetLine | None) -> str:
+    """« 45 h 21 sur 120 h (38 %) », ou « 45 h 21 » sans budget (lot L5, C-G16) : la même ligne sur
+    la fiche et au récapitulatif ; vide sans l'app des heures."""
+    if budget is not None and budget.use is not None:
+        return f"{budget.done} sur {budget.planned} ({budget.use.percent} %)"
+    return hours.total if hours else ""
+
+
 @dataclass(frozen=True)
 class FinanceCard:
     """Contenu de la carte, construit côté serveur. ``profit`` et ``rate`` n'existent que pour
@@ -578,8 +601,7 @@ class FinanceCard:
     balance: Balance
     to_classify: int
     billable: int
-    not_billable: int
-    after_invoice: int
+    included: int  # la facture les comprend (D-673)
     add_url: str
     frozen: str
     recap_url: str
@@ -608,8 +630,14 @@ class FinanceCard:
 
     @property
     def billable_text(self) -> str:
-        """« 2 travaux supplémentaires à facturer » en plus du devis, sans prix (FR-014)."""
-        return f"{self.billable} {works_label(self.billable)} à facturer"
+        """« 2 travaux supplémentaires à facturer » en plus du devis, ou de la facture d'un
+        chantier facturé, sans prix (FR-014)."""
+        return works_left(self.billable, 0)
+
+    @property
+    def included_text(self) -> str:
+        """« 2 travaux supplémentaires compris dans la facture RE-2027-0031 » (D-673)."""
+        return f"{self.included} {works_label(self.included)} compris dans la facture"
 
     @property
     def missing_text(self) -> str:
@@ -629,9 +657,7 @@ def card(
     requête de plus) ; ``hours`` : le relevé du lot F6 (``WorksiteHours`` ou ``None``).
     Requêtes : les acomptes, et le coût horaire pour la Direction seulement (TM-081)."""
     current = [work for work in works if work.removed_at is None]
-    count = dict.fromkeys(ExtraWorkState.values, 0)
-    for work in current:
-        count[work.state] += 1
+    count = Counter(extras.reading(worksite, work) for work in current)
     frozen = ""
     if worksite.is_cancelled:
         frozen = CARD_FROZEN["cancelled"]
@@ -639,9 +665,7 @@ def card(
         frozen = CARD_FROZEN["invoiced"]
     deposits = deposit_lines(worksite, removable=not frozen)
     minutes = getattr(hours, "minutes", None)
-    budget = None
-    if worksite.hours_budget is not None:
-        budget = BudgetLine(worksite.hours_budget, budget_use(minutes, worksite.hours_budget))
+    budget = budget_line(worksite, hours)
     extra = {}
     if direction:
         rate = current_rate()
@@ -658,8 +682,7 @@ def card(
         balance=balance(worksite.quote_amount, (line.amount for line in deposits)),
         to_classify=count[TO_CLASSIFY],
         billable=count[ExtraWorkState.BILLABLE],
-        not_billable=count[ExtraWorkState.NOT_BILLABLE],
-        after_invoice=sum(1 for work in current if work.after_invoice),
+        included=count[extras.INCLUDED],
         add_url="" if frozen else reverse("worksites:deposit_add", args=[number]),
         frozen=frozen,
         recap_url=reverse("worksites:recap", args=[number]) if finished else "",

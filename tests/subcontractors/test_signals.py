@@ -30,6 +30,7 @@ SILENT = {
     "update_worksite",
     "set_cover",
     "set_invoice",
+    "same_invoice",
     "step_has_photo",
     "finish_step",
     "reopen_step",

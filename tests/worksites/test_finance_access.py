@@ -39,7 +39,8 @@ LOT_WORDS = (
     "À classer",
     "À décider",
     "Noté après la facture",
-    "ajoutés après la facture",
+    "ompris dans la facture",
+    "Classer",
     "Acompte",
     "Budget",
     "Rentabilité",
@@ -49,7 +50,7 @@ LOT_WORDS = (
     "CHF",
 )
 # Valeurs machine des états et préfixe des classes du bureau (TM-080).
-MACHINE_VALUES = ("to_classify", "billable", "not_billable", "after_invoice", "fin-")
+MACHINE_VALUES = ("to_classify", "billable", "not_billable", "included", "after_invoice", "fin-")
 SEPARATORS = ("", " ", "'", "&#x27;", "’", "\u00a0", "\u202f")  # &#x27; : HTML (D-391)
 
 

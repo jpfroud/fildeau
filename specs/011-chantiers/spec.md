@@ -236,7 +236,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - Intervenant désactivé ou qui n'intervient plus sur le terrain : son nom reste dans l'historique et les équipes passées, il ne se propose plus pour une équipe et perd l'accès.
 - Technicien retiré de toutes les équipes : il perd l'accès au chantier aussitôt (404) ; ses photos et observations restent.
 - Deux personnes terminent la même étape en même temps : une seule fin est enregistrée ; l'autre voit l'étape déjà terminée, sans erreur.
-- Chantier facturé : ses étapes ne changent plus (ajout, dates, équipes, fin, réouverture, retrait), pour personne ; le bureau efface d'abord la référence de facture (au journal), le chantier redevient « Terminé » et « À facturer », puis il corrige. Photos, observations, plans et documents restent possibles.
+- Chantier facturé : ses étapes ne changent plus (ajout, dates, équipes, fin, réouverture, retrait), pour personne ; le bureau efface d'abord la référence de facture (au journal), le chantier redevient « Terminé » et « À facturer », puis il corrige. Photos, observations, plans et documents restent possibles. Le numéro et le montant du devis et le budget d'heures ne changent plus non plus (D-674) ; le reste de la fiche (nom, contact, équipe, photo) se corrige encore.
 - Annulation : refusée pour un chantier facturé ; un chantier annulé puis réactivé revient tel qu'il était (étapes, équipes, fins).
 - Technicien dans l'équipe d'une autre étape que celle qu'il veut terminer : il voit l'étape, sans le bouton « Terminer » ; un envoi direct est refusé (403).
 - Étape retirée : seulement par le bureau, et seulement sans photo ni observation (non retirées) et non terminée ; sinon elle reste.
@@ -257,7 +257,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Fiche, étapes et liste (US1)**
 
-- **FR-001**: La rubrique « Chantiers » DOIT donner au bureau (Direction et Bureau) la liste des chantiers, avec une recherche (nom, numéro, client, rue, localité) et un filtre par état (En préparation, En cours, Terminés, Annulés ; par défaut, ceux qui ne sont ni terminés ni annulés), au style de la liste de référence (s1-16) : photo, nom, numéro, client, lieu, dates, avancement, état.
+- **FR-001**: La rubrique « Chantiers » DOIT donner au bureau (Direction et Bureau) la liste des chantiers, avec une recherche (nom, numéro, client, adresse entière : rue, numéro, NPA, localité, dans n'importe quel ordre ; numéro du devis et référence de facture, D-678) et un filtre par état (En préparation, En cours, Terminés, Annulés ; par défaut, ceux qui ne sont ni terminés ni annulés), au style de la liste de référence (s1-16) : photo, nom, numéro, client, lieu, dates, avancement, état.
 - **FR-002**: Le bureau DOIT pouvoir créer et modifier un chantier : nom (obligatoire), client (un demandeur du répertoire, trouvé ou créé comme pour une demande), lieu (un immeuble du répertoire : rue, numéro, NPA, localité), référence et montant du devis bexio (facultatifs), responsable (facultatif, un compte actif), équipe par défaut (des intervenants actifs du terrain), photo (facultative). Un numéro unique « CH-AAAA-NNN » (une série par année, distincte de celle des interventions) est attribué à la création et n'est jamais réutilisé.
 - **FR-003**: Les dates d'un chantier DOIVENT être le début de sa première étape et la fin de sa dernière ; sans étape : « Dates à fixer ».
 - **FR-004**: L'état d'un chantier DOIT être : « Annulé » s'il est annulé par le bureau ; sinon « Terminé » si toutes ses étapes (au moins une) sont terminées ; sinon « En cours » si une étape est terminée ou a commencé ; sinon « En préparation ».
@@ -268,7 +268,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Terrain (US2)**
 
-- **FR-010**: Un technicien DOIT voir les chantiers non annulés dont il est responsable, ou membre de l'équipe par défaut ou de l'équipe d'une étape, dans l'onglet « Chantiers » du téléphone et dans le menu ; tout autre chantier, et ses fichiers, lui répondent 404.
+- **FR-010**: Un technicien DOIT voir les chantiers non annulés dont il est responsable, ou membre de l'équipe par défaut ou de l'équipe d'une étape, dans l'onglet « Chantiers » du téléphone et dans le menu ; tout autre chantier, et ses fichiers, lui répondent 404. Sa recherche ne lit ni le client, ni le devis, ni la facture : un de ces numéros ne trouve rien, comme un numéro qui n'existe pas (D-221, D-678).
 - **FR-011**: La fiche d'un chantier DOIT être la même au bureau et au téléphone ([F110]) : en-tête (retour, « Chantier », état), carte (photo, nom, lieu, dates, avancement), onglets Étapes, Photos (n), Plans (n), Documents (n), étapes en frise (numéro, libellé, dates, état : Terminée, En cours, À venir, En retard ; deux vignettes et « +n »), actions « Ajouter des photos » et « Observation / Remarque » ; le bureau a en plus les informations et actions qui lui sont réservées.
 - **FR-012**: Seuls un membre de l'équipe de l'étape, le responsable du chantier et le bureau DOIVENT pouvoir marquer l'étape terminée (refus côté serveur pour les autres, même s'ils voient le chantier) ; sans photo de cette étape, un rappel DOIT proposer d'en ajouter ou de terminer quand même, sans jamais bloquer.
 - **FR-013**: Les mêmes personnes DOIVENT pouvoir rouvrir une étape terminée ; l'historique de l'étape DOIT garder chaque fin et chaque réouverture (qui, quand) et le bureau le lit sur la fiche. Les étapes d'un chantier facturé ne se terminent ni ne se rouvrent plus (voir FR-061).
@@ -308,7 +308,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 **Fin et facturation (US7)**
 
 - **FR-060**: Un chantier terminé sans référence de facture DOIT figurer dans « À facturer » (avec les interventions) jusqu'à la saisie de sa référence ; le compteur « À facturer » additionne les interventions terminées et ces chantiers.
-- **FR-061**: Le bureau DOIT pouvoir saisir, corriger ou effacer la référence de facture d'un chantier terminé, sur la fiche : saisie, il devient « Facturé » ; effacée, il redevient « À facturer » ; chaque changement au journal ; le technicien ne voit que « Terminé ». Les étapes d'un chantier facturé NE DOIVENT plus changer (ajout, dates, équipes, fin, réouverture, retrait), pour personne ; photos, observations, plans et documents restent possibles.
+- **FR-061**: Le bureau DOIT pouvoir saisir, corriger ou effacer la référence de facture d'un chantier terminé, sur la fiche : saisie, il devient « Facturé » ; effacée, il redevient « À facturer » ; chaque changement au journal ; le technicien ne voit que « Terminé ». Les étapes d'un chantier facturé NE DOIVENT plus changer (ajout, dates, équipes, fin, réouverture, retrait), pour personne, ni son devis et son budget d'heures (D-674) ; photos, observations, plans, documents et le reste de la fiche restent possibles.
 - **FR-062**: Le bureau DOIT pouvoir annuler un chantier non facturé et réactiver un chantier annulé, tel qu'il était, au journal ; un chantier annulé garde toutes ses données (B-77).
 
 **Étapes habituelles (US8, lot L5, D-485)**

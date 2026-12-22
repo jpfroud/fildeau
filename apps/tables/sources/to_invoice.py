@@ -10,8 +10,9 @@ from datetime import date
 
 from django.urls import reverse
 
-from apps.core.search import fold
 from apps.interventions import billing, sites, tracking
+from apps.worksites.forms import search_filter
+from apps.worksites.models import Worksite
 
 from ..columns import Column, Link, Table
 from ..forms import FilterForm, choice
@@ -73,11 +74,15 @@ def _worksites(today: date, text: str) -> list[dict]:
     box = sites.provider().office(today).invoice_box
     if box is None:  # aucune app des chantiers inscrite
         return []
-    wanted = fold(text)
+    # La même recherche que la liste des chantiers (D-678) : adresse entière, client, devis.
+    wanted = None
+    if text:
+        found = Worksite.objects.filter(search_filter(text, office=True))
+        wanted = set(found.values_list("number", flat=True))
     lines = []
     for line in box.context["lines"].rows:
         card = line.card
-        if wanted and wanted not in fold(f"{card.number} {card.name} {card.client} {card.place}"):
+        if wanted is not None and card.number not in wanted:
             continue
         lines.append(
             {

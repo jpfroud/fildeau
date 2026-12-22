@@ -248,7 +248,7 @@
 - [x] T041 Données fictives `apps/timesheets/management/commands/seed_demo_hours.py` (research.md R11) : semaine du critère, temps partiel, semaine validée, demande en attente, durée comptée avec dépassement ; tests `tests/timesheets/test_seed.py` (refus sur une base protégée, relance sans doublon)
 - [x] T042 E2E `tests/e2e/test_timesheets.py` (nommé pour passer après `test_planning_month.py`, qui saisit les horaires de l'entreprise : les parcours d'avant gardent un serveur sans horaires ; seul, il les saisit lui-même avec les mêmes valeurs), en polices de la CI :
   - semaine de tous et fiche des heures au navigateur, au bureau et au téléphone ; la semaine passée compte sa journée de base ; les totaux exacts de la semaine fictive (chantier, urgence de jour, urgence de nuit, congé, férié) restent vérifiés par `tests/timesheets/test_rules.py`, le serveur E2E n'ayant ni canton ni date d'entrée ancienne ;
-  - validation par la Direction, puis saisie refusée (message du verrou), puis réouverture au journal de la semaine ; le canton et la date d'entrée de l'intervenant ne valent que le temps du test, puis reviennent comme avant ;
+  - validation par la Direction, puis saisie refusée (message du verrou), puis réouverture au journal de la semaine ; la date d'entrée de l'intervenant ne vaut que le temps du test ; le canton choisi reste (il ne s'efface plus, I-11, D-428), avec tous ses jours fériés décochés ;
   - export téléchargé (tableur et CSV), avec de vraies dates ; colonne « Semaine validée » du relevé ;
   - chronomètre commun à deux : « Démarrée par … à … », puis « Terminer » pour les deux ;
   - technicien sans aucun mot réservé ;

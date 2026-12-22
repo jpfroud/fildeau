@@ -166,8 +166,9 @@ def test_the_sign_in_page_is_a_single_card(page: Page, screen: str):
     page.goto(f"{BASE_URL}/connexion/")
     seen = page.evaluate(
         """() => {
-        const border = (s) => parseFloat(getComputedStyle(document.querySelector(s)).borderTopWidth);
-        const left = (s) => Math.round(document.querySelector(s).getBoundingClientRect().left);
+        const find = (s) => document.querySelector(s);
+        const border = (s) => parseFloat(getComputedStyle(find(s)).borderTopWidth);
+        const left = (s) => Math.round(find(s).getBoundingClientRect().left);
         return {page: border('main'), form: border('main form'), title: left('main h1'),
                 field: left('main #id_username')}; }"""
     )

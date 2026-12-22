@@ -29,8 +29,7 @@ PHONES = [
 ]
 DESK = pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 
-# Boîtes d'un formulaire de congé : libellés, aides et champs des deux dates, paragraphe
-# d'introduction et premier libellé qui le suit.
+# Boîtes d'un formulaire de congé : libellés, aides et champs des deux dates.
 LEAVE = """() => {
   const box = (el) => {
     const r = el.getBoundingClientRect();
@@ -42,10 +41,14 @@ LEAVE = """() => {
     const label = document.querySelector('label[for="id_' + name + '"]');
     return {input: box(input), help: help ? box(help) : null, label: box(label)};
   };
+  return {start: field('start_date'), end: field('end_date')};
+}"""
+
+# Espace entre le paragraphe d'introduction d'une page et ce qui le suit.
+INTRO_GAP = """() => {
   const intro = document.querySelector('main > p.hint');
-  const first = document.querySelector('main form .field label, main form legend');
-  return {start: field('start_date'), end: field('end_date'),
-          intro: box(intro), first: box(first)};
+  const next = intro.nextElementSibling;
+  return next.getBoundingClientRect().top - intro.getBoundingClientRect().bottom;
 }"""
 
 # Rangées d'un groupe : sommets distincts des enfants, et taille de la dernière rangée.
@@ -72,8 +75,7 @@ def _server_configured():
 
 @pytest.mark.parametrize("screen", PHONES)
 def test_hint_below_its_field_and_dates_aligned(page: Page, screen: str):
-    """D-353 : l'aide sous son champ ; « Premier jour » et « Dernier jour » alignés côte à côte ;
-    le premier libellé s'écarte du paragraphe d'introduction."""
+    """D-353 : l'aide sous son champ ; « Premier jour » et « Dernier jour » alignés côte à côte."""
     _login(page, "technicien.demo")
     page.goto(f"{BASE_URL}/profil/conges/nouvelle/")
     leave = page.evaluate(LEAVE)
@@ -84,7 +86,15 @@ def test_hint_below_its_field_and_dates_aligned(page: Page, screen: str):
     if start["input"]["right"] <= end["input"]["left"]:  # côte à côte
         assert abs(start["label"]["top"] - end["label"]["top"]) <= 1, leave
         assert abs(start["input"]["top"] - end["input"]["top"]) <= 1, leave
-    assert leave["first"]["top"] - leave["intro"]["bottom"] >= 8, leave
+
+
+@pytest.mark.parametrize("screen", PHONES)
+def test_introduction_stands_clear_of_the_form(page: Page, screen: str):
+    """D-353 : le formulaire s'écarte du paragraphe d'introduction de la page. Mesuré sur
+    « Phrases types » : celui d'une demande de congé est passé au-dessus de son bouton (D-426)."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/reglages/phrases-types/")
+    assert page.evaluate(INTRO_GAP) >= 8
 
 
 @pytest.mark.parametrize("screen", PHONES)

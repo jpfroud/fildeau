@@ -15,11 +15,12 @@
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Ce fichier passe après
 tests/e2e/test_planning_month.py, qui saisit les horaires de l'entreprise : les parcours d'avant
-gardent un serveur sans horaires ; seul, il les saisit lui-même, avec les mêmes valeurs. Le
-canton et la date d'entrée de l'intervenant, que la validation demande (les comptes fictifs sont
-créés le jour du passage), ne valent que le temps de ce test, puis reviennent comme avant : les
-autres parcours gardent leurs règles (comme tests/e2e/test_leave.py). Chaque passage invente ses
-propres demandes ; les heures sont saisies en durée, pour ne jamais chevaucher celles d'un
+gardent un serveur sans horaires ; seul, il les saisit lui-même, avec les mêmes valeurs. La
+validation demande aussi un canton et la date d'entrée de l'intervenant (les comptes fictifs sont
+créés le jour du passage). Le canton choisi ne s'efface plus (I-11, D-428) : il reste, avec tous
+ses jours fériés décochés, donc aucun jour fermé ; la date d'entrée revient comme avant. Les
+autres parcours gardent ainsi leurs règles (comme tests/e2e/test_leave.py). Chaque passage invente
+ses propres demandes ; les heures sont saisies en durée, pour ne jamais chevaucher celles d'un
 passage précédent (D-036). Les totaux exacts d'une semaine fictive (chantier, urgence de jour,
 urgence de nuit, congé, férié) sont vérifiés par tests/timesheets/test_rules.py.
 """
@@ -366,18 +367,25 @@ def _ensure_company_hours(page: Page) -> None:
     expect(page.get_by_text(re.compile("^Horaires enregistrés\\.$"))).to_be_visible()
 
 
-def _set_canton(page: Page, value: str) -> str:
-    """Choisit le canton (« » : pas encore choisi) ; rend celui d'avant."""
+def _ensure_canton(page: Page) -> None:
+    """Un canton, s'il manque : il ne s'effacera plus (I-11). Ses jours fériés, tous décochés,
+    restent donc des jours de travail au planning des autres parcours."""
     section_tab(page, "Paramètres", "Jours fériés", "Paramètres")
     field = page.get_by_label(_label("Canton"))
-    before = field.input_value()
-    if before != value:
-        field.select_option(value)
-        page.get_by_role("button", name="Enregistrer", exact=True).click()
-        expect(
-            page.get_by_text("Canton enregistré : vérifiez la liste de ses jours fériés.")
-        ).to_be_visible()
-    return before
+    if field.input_value():
+        return
+    field.select_option("GE")
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(
+        page.get_by_text("Canton enregistré : vérifiez la liste de ses jours fériés.")
+    ).to_be_visible()
+    closed = page.get_by_role("group", name="Jours fériés où l'entreprise est fermée")
+    days = closed.get_by_role("checkbox").all()
+    assert days
+    for day in days:
+        day.uncheck()
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page.get_by_text("Jours fériés enregistrés.")).to_be_visible()
 
 
 def _set_start(page: Page, pk: int, value: str) -> str:
@@ -394,10 +402,10 @@ def _set_start(page: Page, pk: int, value: str) -> str:
 
 @contextmanager
 def _ready_to_validate(page: Page, pk: int, monday: date):
-    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; le canton
-    et la date d'entrée reviennent ensuite comme avant, même après un échec."""
+    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; la date
+    d'entrée revient ensuite comme avant, même après un échec."""
     _ensure_company_hours(page)
-    canton = _set_canton(page, "GE")
+    _ensure_canton(page)
     start = ""
     try:
         start = _set_start(page, pk, OLD_START.isoformat())
@@ -405,7 +413,6 @@ def _ready_to_validate(page: Page, pk: int, monday: date):
         yield
     finally:
         _set_start(page, pk, start)
-        _set_canton(page, canton)
 
 
 def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):

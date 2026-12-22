@@ -1,6 +1,6 @@
 {% load texts %}
 {% with p=picker.prefix %}
-<div id="picker-{{ p }}"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
+<div id="picker-{{ p }}"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}" data-kept-choose="{{ picker.choose_url }}">
   {% if picker.selected %}
     <input type="hidden" name="{{ p }}_id" value="{{ picker.selected.pk }}">
     <p class="chosen-item"><strong>{{ picker.selected.name }}</strong><span class="hint">{% dot %}{{ picker.selected.get_kind_display }}{% if picker.selected.phone %}{% dot %}{{ picker.selected.phone|phone_link }}{% endif %}</span></p>

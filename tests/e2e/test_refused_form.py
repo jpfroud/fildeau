@@ -9,6 +9,8 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.test_planning import BASE_URL, _login
 
+pytestmark = pytest.mark.e2e
+
 INVALID = '[aria-invalid="true"]'
 
 
@@ -30,6 +32,12 @@ def test_a_refused_form_at_the_bottom_stops_on_its_first_field(page: Page):
     links.last.click()
     expect(refused.last).to_be_focused()
     expect(refused.last).to_be_in_viewport()
+    # R13-2 : corrigé, le champ perd son message, son cadre et son lien.
+    corrected = refused.last.get_attribute("id")
+    page.keyboard.type("1")
+    expect(form.locator(f"#{corrected}")).not_to_have_attribute("aria-invalid", "true")
+    expect(form.locator(f"#{corrected}_error")).to_have_count(0)
+    expect(links).to_have_count(count - 1)
 
 
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})

@@ -26,13 +26,47 @@
     return form ? form.querySelector("[data-" + name + "]") : null;
   }
 
+  /* Un seul message à la fois (liste C2, R10-10) : « Pas de réseau » ou un refus fait partir la
+     confirmation d'avant, une réponse enregistrée l'erreur d'avant. */
+  function dropConfirmations() {
+    document.querySelectorAll("ul.messages li.message.success, ul.messages li.message.info").forEach(function (item) {
+      var list = item.parentNode;
+      list.removeChild(item);
+      if (!list.querySelector("li")) {
+        var holder = list.parentNode && list.parentNode.getAttribute("role") === "status" ? list.parentNode : list;
+        holder.parentNode.removeChild(holder);
+      }
+    });
+  }
+
   function show(event, text) {
     var target = slot(formOf(event), "send-error");
     if (target) {
+      dropConfirmations();
       target.textContent = text;
       target.hidden = false;
     }
   }
+
+  document.addEventListener("htmx:afterSwap", function (event) {
+    var detail = event.detail || {};
+    var verb = detail.requestConfig ? String(detail.requestConfig.verb || "").toLowerCase() : "";
+    if (!verb || verb === "get") {
+      return;
+    }
+    var target = detail.target || event.target;
+    if (target && target.querySelector && target.querySelector('[aria-invalid="true"], .errorlist li')) {
+      dropConfirmations();
+      return;
+    }
+    document.querySelectorAll("[data-send-error]").forEach(function (box) {
+      box.hidden = true;
+      box.textContent = "";
+    });
+    document.querySelectorAll(".send-check").forEach(function (note) {
+      note.parentNode.removeChild(note);
+    });
+  });
 
   document.addEventListener("htmx:beforeRequest", function (event) {
     var form = formOf(event);

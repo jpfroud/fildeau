@@ -8,6 +8,8 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.test_planning import BASE_URL, _login
 
+pytestmark = pytest.mark.e2e
+
 TEXT = "Fuite essai réseau coupé"
 PHONE = pytest.mark.browser_context_args(viewport={"width": 375, "height": 812})
 

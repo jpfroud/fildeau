@@ -335,7 +335,8 @@ def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien
         {"mode": Mode.TEAM, "duration": 60, "version": open_request.version + 1},
     )
     assert response.status_code == 200
-    assert escape(views_urgent.STALE_DISPATCH) in response.content.decode()
+    # La phrase finit par le lien « Ouvrir la dernière version » (liste C2, R26-7).
+    assert views_urgent.STALE_DISPATCH in response.content.decode()
     assert not UrgentDispatch.objects.exists()
 
 

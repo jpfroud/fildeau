@@ -261,6 +261,8 @@ def test_a_missing_or_reused_token_asks_to_reload(login_client, technicien, bure
     )
     assert response.status_code == 400
     assert json.loads(response.content)["errors"] == [services.STALE_FORM]
+    # Le script ajoute « Ouvrir la dernière version » (liste C2, R26-7).
+    assert json.loads(response.content)["latest"] is True
 
 
 def test_sending_to_an_archived_group_is_409(login_client, direction, technicien, group):

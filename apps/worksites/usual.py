@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.seen import reopen
 
 from .models import MAX_LABEL, UsualSteps
 
@@ -17,7 +18,7 @@ DEFAULTS = ("Dépose", "Colonnes et dérivations", "Appareillage")
 MAX_STEPS = 10
 TOO_MANY = f"{MAX_STEPS} étapes au plus : retirez-en avant d'en ajouter."
 SEPARATOR = " · "
-RACED = "La liste vient d'être enregistrée par quelqu'un d'autre : rechargez la page."
+RACED = reopen("La liste vient d'être enregistrée par quelqu'un d'autre.")
 
 
 def split(text: str) -> list[str]:

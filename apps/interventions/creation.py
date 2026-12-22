@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 
+from apps.core.seen import reopen
+
 from . import billing, corrections, extensions, planning, services
 from .access import check_office
 from .appointments import Appointment
@@ -23,7 +25,7 @@ PLANNED = "planned"
 TO_PLAN = "to_plan"
 DONE = "done"
 
-FORM_USED = "Ce formulaire a déjà servi : rechargez la page, puis recommencez."
+FORM_USED = reopen("Ce formulaire a déjà servi : recommencez depuis sa dernière version.")
 DONE_NEEDS = "Pour un travail déjà fait, indiquez le jour et qui l'a fait."
 DONE_IN_FUTURE = "Un travail déjà fait ne peut pas être daté après aujourd'hui."
 # Clé du jeton : une erreur d'intégrité sur elle est un envoi jumeau ; toute autre est relancée

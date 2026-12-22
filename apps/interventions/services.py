@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.seen import reopen
 from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
@@ -29,9 +30,10 @@ from .models import (
 )
 from .text import clean_reference, squeeze
 
-STALE = (
-    "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
-    "Rechargez la page pour voir la dernière version, puis refaites votre correction."
+# Après un refus, un lien rouvre la page dans sa dernière version (liste C2, D-665).
+STALE = reopen(
+    "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez : "
+    "refaites votre correction sur sa dernière version."
 )
 
 # Éléments d'une demande modifiables en L1, journalisés avec avant et après (FR-044).
@@ -48,9 +50,9 @@ EDITABLE = (
 )
 
 
-STALE_PLANNING = (
+STALE_PLANNING = reopen(
     "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
-    "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
+    "Refaites votre planification sur sa dernière version."
 )
 # Rendez-vous modifiable : à planifier, planifiée, en cours (D-032, D-043), ou à poursuivre,
 # pour la reprogrammer (D-044).

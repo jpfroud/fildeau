@@ -164,8 +164,8 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     # Visible dans la vue de suivi, filtrée par état et par référence.
     _interventions(office)
     office.get_by_label(_label("État")).select_option("facturee")
-    office.get_by_label(_label("Rechercher")).fill(reference)
-    office.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
+    office.get_by_role("searchbox", name="Rechercher une intervention").fill(reference)
+    office.get_by_role("searchbox", name="Rechercher une intervention").press("Enter")  # D-399
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
     expect(office.locator("tbody tr")).to_have_count(1)
     expect(_row(office, first)).to_contain_text("Facturée")

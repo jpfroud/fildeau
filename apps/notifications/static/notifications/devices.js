@@ -73,7 +73,7 @@
       redirect: "manual"
     }).then(function (response) {
       if (response.type === "opaqueredirect") {
-        throw failure("Votre session a expiré : rechargez la page et reconnectez-vous.");
+        throw failure("Votre session est finie\u00a0: reconnectez-vous, puis réessayez.");
       }
       return response.json().then(function (answer) {
         if (!response.ok || !answer.ok) {

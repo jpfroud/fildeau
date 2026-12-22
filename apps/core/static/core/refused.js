@@ -3,12 +3,14 @@
    d'éléments sont à corriger, chacun en lien vers son champ. Sans script, chaque erreur reste
    écrite sous son champ et le message en haut du formulaire. Pages revenues d'un envoi sans HTMX
    ou « boosté » ; un message qui a déjà ses liens (rapport du technicien, R-97) les garde.
-   Sans HTML injecté. */
+   Un champ corrigé perd aussitôt son message, son cadre rouge et son lien en haut (R13-2), la
+   signature au doigt comprise. Sans HTML injecté. */
 (function () {
   "use strict";
 
   var INVALID = '[aria-invalid="true"]';
   var BANNER = 'div.errors[role="alert"]';
+  var linked = typeof WeakMap === "function" ? new WeakMap() : null;
 
   function clean(text) {
     return (text || "").replace(/\(facultatif\)/g, "").replace(/\s+/g, " ").trim();
@@ -153,10 +155,114 @@
       var item = document.createElement("li");
       item.appendChild(link);
       items.appendChild(item);
+      if (linked) {
+        linked.set(field, item);
+      }
     });
     holder.appendChild(lead);
     holder.appendChild(items);
   }
+
+  function count(items) {
+    var left = items.querySelectorAll("li").length;
+    var lead = items.previousElementSibling;
+    if (!left) {
+      if (lead && lead.tagName === "P") {
+        lead.parentNode.removeChild(lead);
+      }
+      items.parentNode.removeChild(items);
+    } else if (lead && lead.tagName === "P") {
+      lead.textContent = left === 1 ? "1\u00a0élément à corriger\u00a0:" : left + "\u00a0éléments à corriger\u00a0:";
+    }
+  }
+
+  function unmark(element, gone) {
+    var described = (element.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    described.forEach(function (id) {
+      if (/_error$/.test(id)) {
+        gone.push(id);
+      }
+    });
+    var rest = described.filter(function (id) {
+      return !/_error$/.test(id);
+    });
+    if (rest.length) {
+      element.setAttribute("aria-describedby", rest.join(" "));
+    } else {
+      element.removeAttribute("aria-describedby");
+    }
+    element.removeAttribute("aria-invalid");
+    var item = linked ? linked.get(element) : null;
+    if (item && item.parentNode) {
+      var items = item.parentNode;
+      items.removeChild(item);
+      count(items);
+    }
+  }
+
+  // R13-2 : un champ corrigé (ou la signature tracée) perd son message, son cadre et son lien.
+  function corrected(target) {
+    if (!target || !target.closest) {
+      return;
+    }
+    var form = target.form || target.closest("form");
+    var gone = [];
+    var holders = [];
+    if (target.matches(INVALID)) {
+      holders.push(target);
+    }
+    var group = target.closest("fieldset" + INVALID);
+    if (group) {
+      holders.push(group);
+    }
+    holders.forEach(function (holder) {
+      unmark(holder, gone);
+    });
+    if (target.id) {
+      gone.push(target.id + "_error");
+    }
+    var box = target.closest(".field");
+    var framed = box && box.classList.contains("has-error");
+    if (!holders.length && !framed && !(target.name === "strokes" && form)) {
+      return;
+    }
+    gone.forEach(function (id) {
+      var list = document.getElementById(id);
+      if (list && list.classList.contains("errorlist")) {
+        list.parentNode.removeChild(list);
+      }
+    });
+    if (framed) {
+      box.classList.remove("has-error");
+      box.querySelectorAll(".errorlist").forEach(function (list) {
+        list.parentNode.removeChild(list);
+      });
+    }
+    if (target.name === "strokes" && form) {
+      form.querySelectorAll(".signature-pad.is-invalid").forEach(function (pad) {
+        pad.classList.remove("is-invalid");
+      });
+    }
+  }
+
+  ["input", "change"].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      corrected(event.target);
+    }, true);
+  });
+  // La signature tracée au doigt : son champ caché est rempli à la fin du trait.
+  document.addEventListener("pointerup", function (event) {
+    var pad = event.target && event.target.closest ? event.target.closest("[data-signature]") : null;
+    var form = pad ? pad.closest("form") : null;
+    var strokes = form ? form.querySelector("input[name='strokes']") : null;
+    if (strokes) {
+      setTimeout(function () {
+        if (strokes.value) {
+          corrected(strokes);
+        }
+      }, 0);
+    }
+  }, true);
 
   function run() {
     var fields = refused(document);

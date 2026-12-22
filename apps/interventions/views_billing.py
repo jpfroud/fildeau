@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core import back
 from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
+from apps.core.seen import sentences
 
 from . import billing, corrections, extensions, fieldwork, services, sites, tracking
 from .access import interventions_visible_to
@@ -366,7 +367,7 @@ def hours_correct(request, number, entry_id):
                 **form.times(),
             )
         except corrections.LineGoneError as gone:
-            messages.error(request, " ".join(gone.messages))
+            messages.error(request, sentences(gone.messages))
             return redirect("interventions:hours", number=number)
         except StaleVersionError as stale:
             intervention = visible_intervention(request, number)
@@ -394,7 +395,7 @@ def _removal(request, number, remove, done) -> None:
         remove(intervention, actor=request.user, version=form.cleaned_data["version"])
     except ValidationError as error:
         # Ligne retirée ou corrigée entre-temps, ou intervention changée : rien n'est fait.
-        messages.error(request, " ".join(error.messages))
+        messages.error(request, sentences(error.messages))
     else:
         _corrected(request, intervention, done)
 
@@ -482,7 +483,7 @@ def material_correct(request, number, line_id):
                 label=data["label"],
             )
         except corrections.LineGoneError as gone:
-            messages.error(request, " ".join(gone.messages))
+            messages.error(request, sentences(gone.messages))
             return redirect("interventions:material", number=number)
         except StaleVersionError as stale:
             intervention = visible_intervention(request, number)

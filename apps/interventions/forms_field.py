@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from apps.core.durations import DurationField
+from apps.core.seen import reopen
 from apps.core.submissions import OnceForm
 
 from . import attachments, photos
@@ -40,7 +41,7 @@ from .models import (
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
-INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
+INCOMPLETE = reopen("Ce formulaire est incomplet : recommencez depuis sa dernière version.")
 DURATION_RANGE = "Durée : entre 1 minute et 24 heures."
 CENTS = Decimal("0.01")
 
@@ -416,7 +417,10 @@ class VisitForm(FieldForm):
         help_text="Par exemple : avis laissé dans la boîte aux lettres.",
     )
     # Traits du doigt, normalisés par core/signature.js ; lus strictement par le serveur (R4).
-    strokes = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+    # « data-kept » : la signature reste gardée sur l'appareil tant que l'onglet vit (R10-3, D-662).
+    strokes = forms.CharField(
+        required=False, strip=False, widget=forms.HiddenInput(attrs={"data-kept": ""})
+    )
     shown = forms.CharField(
         widget=forms.HiddenInput,
         max_length=64,

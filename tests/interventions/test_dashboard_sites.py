@@ -89,8 +89,14 @@ def test_deadlines_show_three_steps_late_first(office, bureau):
     page = office.get(reverse("home")).content.decode()
     block = page[page.index('id="echeances"') :]
     block = block[: block.index("</section>")]
-    labels = re.findall(r"Chantier Villa Échéances – ([^<]+)<", block)
+    # N-G6 (look-c n° 7) : le nom du chantier cède avant l'étape ; « Chantier » seulement lu.
+    labels = re.findall(
+        r'<span class="visually-hidden">Chantier </span><span class="ws-deadline-site">'
+        r'Villa Échéances –</span><span class="ws-deadline-step">([^<]+)</span>',
+        block,
+    )
     assert labels == ["Retard", "Étape 0", "Étape 1"]
+    assert 'title="Chantier Villa Échéances – Retard"' in block
     assert block.count("ws-deadline--late") == 1 and "En retard" in block
     assert "Finie" not in block and "Annulée" not in block
     # « Voir tout » vers la liste des chantiers (FR-051).

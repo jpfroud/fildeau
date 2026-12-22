@@ -5110,6 +5110,15 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-deadline-end .status::before { display: none; }
 .dash-row.ws-deadline--late { border-left: 3px solid #ff3b47; box-shadow: -3px 0 10px rgba(255, 40, 50, 0.25); }
 .ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.05; }
+/* N-G6 (look-c n° 7) : l'étape toujours lisible, le nom du chantier coupé d'abord (il cède mille
+   fois plus vite), avec son tiret ; l'étape coupée seulement quand le nom n'a plus de place. */
+.ws-deadline-what { display: flex; }
+/* Le casque au milieu de la rangée, plus posé sur la ligne du texte (4 px trop haut, notes de
+   L4b) ; « En retard » ne touche plus le bas de sa rangée. */
+.ws-deadline-icon { display: flex; flex: none; }
+.dash-row.ws-deadline--late { padding-block: 0.15rem; }
+.ws-deadline-site { flex: 0 1000 auto; min-width: 0; margin-right: 0.3em; overflow: hidden; text-overflow: ellipsis; }
+.ws-deadline-step { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Planning : barre verte d'une étape (semaine, tableau de bord), rouge si elle est en retard ;
    pastille verte au mois ; « Sur chantier » au jour. */

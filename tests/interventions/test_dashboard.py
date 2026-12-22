@@ -260,6 +260,16 @@ def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidde
     assert card.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS
 
 
+def test_urgent_rows_put_the_street_first(office, bureau):
+    """N-G6 (décision 30, look-c n° 7) : la rue d'abord, puis le début du travail."""
+    found = factories.intervention(bureau, priority=Priority.URGENT)
+    street = found.location.building.street_line
+    card = office.get("/").content.decode()
+    card = card[card.index('<section class="card dash-urgent"') :]
+    assert f'<span class="dash-row-title">{street} – Fuite d&#x27;essai' in card
+    assert f'title="{street} – Fuite d&#x27;essai' in card
+
+
 def test_today_card_lists_what_is_left_first_in_time_order_with_a_state(bureau, technicien):
     """N-G5 (décision 30) : en cours et à venir d'abord, puis la visite du jour finie
     (terminée, à poursuivre), chacun dans l'ordre des heures."""
@@ -328,7 +338,7 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     positions = [page.index(marker) for marker in markers]
     assert positions == sorted(positions)
     assert "Interventions urgentes</span>&nbsp;(1)</h2>" in page
-    assert "Fuite d&#x27;eau – " in page
+    assert " – Fuite d&#x27;eau" in page  # la rue d'abord (N-G6, look-c n° 7)
     assert today.number in page
     assert "planning planning--compact" in page
     # Les tuiles du tableau de bord ; l'accueil du téléphone, qui le suit, a les siennes (D-119).

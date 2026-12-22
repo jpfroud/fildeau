@@ -869,8 +869,15 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   puis les plus anciennes, avec le nombre et « Filtrer » sur une seule ligne au téléphone (D-050) ;
   « Demandes » limitée à ce qui n'est pas encore planifié (D-144) ; un seul mot, « État », bouton « État
   et facturation » compris (décision 27 du plan du bureau) ; R-136, « Interventions terminées (n) » au-dessus
-  des interventions de « À facturer » (D-049). Fusion avec `l4a-interventions` : sa fiche range déjà les
-  boutons ; le bouton « Statut et facturation » s'y renomme aussi.
+  des interventions de « À facturer » (D-049). `l4a-interventions` (lot L4a) est réunie dans `l4a-ios` :
+  conflits réglés en gardant les deux côtés ; « Date passée » (D-440) aussi dans la carte ; carte de
+  « À facturer » dite comme la colonne du bureau (D-443) ; « À facturer » vert-jaune aussi dans les travaux
+  supplémentaires d'un chantier (rang 21, qui précise la décision 19). R-133 et décision 29, fiche d'une
+  intervention : le travail en titre, le numéro en petit ; les faits d'abord, puis les boutons (« Changer
+  le rendez-vous » quand il y en a un ; « Annuler l'intervention » avant la fin, « Facturer » une fois
+  terminée), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
+  carte vide en une ligne avec « Ajouter » (D-047) ; « Retour sans enregistrer » pour quitter « Modifier »
+  et « Classer sans suite » (D-046).
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

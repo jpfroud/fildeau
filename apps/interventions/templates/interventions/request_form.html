@@ -99,9 +99,9 @@
     <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
     {# Bouton toujours visible, collé en bas de la fenêtre, au-dessus des onglets au téléphone (s1-09, D-468). #}
     <div class="actions request-actions">
-      {# « Enregistrer » pour une modification, « Annuler » à sa droite (règle commune du lot L2). #}
+      {# « Enregistrer » pour une modification, « Retour sans enregistrer » à sa droite (règle commune du lot L2 ; « Annuler » avait deux sens, dont un grave : décision 29, G15). #}
       <button type="submit" class="cta i-check">{% if intervention %}Enregistrer{% else %}Enregistrer l'intervention{% endif %}</button>
-      {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% endif %}
+      {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Retour sans enregistrer</a>{% endif %}
     </div>
   </form>
 {% endblock %}

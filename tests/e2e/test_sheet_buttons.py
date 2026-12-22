@@ -1,9 +1,11 @@
 """Boutons de la fiche du bureau et « Facturer » de « À facturer » (relecture de la PR 77).
 
-Au téléphone, la fiche ne garde en haut que « État et facturation » et « Modifier », côte à
-côte et de même largeur (l'un sous l'autre s'ils ne tiennent pas) ; le journal, le rapport et son
-envoi sont dans la carte « Rapport », après le compte rendu. Sur ordinateur, la rangée du haut
-reste entière. Dans « À facturer », « Facturer » ne couvre plus « Aucune heure » : il passe à la
+Au téléphone, la fiche montre d'abord le rendez-vous, le lieu et le contact, puis ses boutons :
+« Facturer » (ou « Annuler l'intervention ») et « Modifier », côte à côte et de même largeur (l'un
+sous l'autre s'ils ne tiennent pas), « Planifier » au-dessus quand il y est ; « Urgence » vient
+après (R-133). Le journal, le rapport et son envoi sont dans la carte « Rapport », après le compte
+rendu. Sur ordinateur, la rangée reste entière ; dès 1280 px, au-dessus de deux colonnes
+(décision 29). Dans « À facturer », « Facturer » ne couvre plus « Aucune heure » : il passe à la
 ligne quand la durée ne lui laisse pas la place. Chaque passage crée sa propre intervention,
 terminée sans heure (« Travail déjà fait »).
 """
@@ -77,7 +79,7 @@ def _sheet(page: Page, screen: str) -> None:
     assert not any(box["cut"] for box in top), top
     if screen == "1280":
         names = [
-            "État et facturation",
+            "Facturer",
             "Modifier",
             "Journal",
             "Rapport PDF",
@@ -86,7 +88,7 @@ def _sheet(page: Page, screen: str) -> None:
         assert [box["text"] for box in top] == names
         expect(page.locator(".phone-report")).to_be_hidden()
         return
-    assert [box["text"] for box in top] == ["État et facturation", "Modifier"]
+    assert [box["text"] for box in top] == ["Facturer", "Modifier"]
     first, second = top
     if abs(first["top"] - second["top"]) < 1:  # une rangée, à largeur égale
         assert abs(first["width"] - second["width"]) <= 1, top
@@ -149,9 +151,60 @@ def test_on_the_phone_planifier_takes_its_own_row(new_context):
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     top = _boxes(page, ".sheet-actions > .button")
-    assert [box["text"] for box in top] == ["Planifier", "État et facturation", "Modifier"]
+    assert [box["text"] for box in top] == ["Planifier", "Annuler l'intervention", "Modifier"]
     plan, status, edit = top
     row = page.locator(".sheet-actions").bounding_box()
     assert abs(plan["width"] - row["width"]) <= 1
     assert status["top"] >= plan["bottom"]
     assert abs(status["top"] - edit["top"]) < 1 and abs(status["width"] - edit["width"]) <= 1
+
+
+def _top(page: Page, selector: str) -> float:
+    return page.locator(selector).first.bounding_box()["y"]
+
+
+def test_on_the_phone_the_facts_come_first_then_the_buttons_then_the_urgency(new_context):
+    """Relecture de l'iPhone (R-133) : le rendez-vous, le lieu et le contact d'abord, puis les
+    boutons, puis « Urgence », au bouton rouge seulement pour une urgence ; une carte vide tient
+    en une ligne avec « Ajouter » (décision 29)."""
+    page = new_context(viewport={"width": 390, "height": 844}).new_page()
+    _login(page, "bureau.demo")
+    new_request(page)
+    token = _token()
+    _request(page, token, f"Siphon d'essai {token} bouché.")
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(NUMBER)
+    expect(page.get_by_role("heading", level=1)).to_contain_text(f"Siphon d'essai {token} bouché")
+    facts = [_top(page, f"dt:text-is('{name}')") for name in ("Rendez-vous", "Lieu")]
+    buttons = _top(page, ".sheet-actions")
+    urgency = _top(page, ".urg-box")
+    assert facts == sorted(facts) and facts[-1] < buttons < urgency
+    expect(page.locator(".urg-box .urg-send")).to_have_count(0)
+    for card in page.locator(".sheet-empty").all():
+        text = card.locator("p").bounding_box()
+        add = card.get_by_role("link").bounding_box()
+        # Sur une ligne : le texte et « Ajouter » à la même hauteur.
+        assert abs((text["y"] + text["height"] / 2) - (add["y"] + add["height"] / 2)) < 4
+    _no_side_scroll(page)
+
+
+@pytest.mark.parametrize("width", [1024, 1280, 1440])
+def test_two_columns_from_1280(new_context, width: int):
+    """Décision 29 (G7) : dès 1280 px, les faits et l'urgence à gauche, le travail fait et les
+    pièces jointes à droite, sous la rangée des boutons ; une seule colonne avant."""
+    page = new_context(viewport={"width": width, "height": 900}).new_page()
+    _login(page, "bureau.demo")
+    new_request(page)
+    token = _token()
+    _request(page, token, f"Vanne d'essai {token} grippée.")
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(NUMBER)
+    facts = page.locator(".sheet-facts").bounding_box()
+    work = page.locator(".sheet-work").bounding_box()
+    buttons = page.locator(".sheet-buttons").bounding_box()
+    if width < 1280:
+        assert work["y"] >= facts["y"] + facts["height"]
+    else:
+        assert abs(work["y"] - facts["y"]) < 1 and work["x"] >= facts["x"] + facts["width"]
+        assert buttons["y"] + buttons["height"] <= facts["y"]
+    _no_side_scroll(page)

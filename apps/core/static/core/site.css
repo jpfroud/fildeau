@@ -1076,6 +1076,40 @@ div.section {
   .content .sheet-trio > section { flex: 1 1 14rem; min-width: 0; margin: 0; }
   .content .sheet-trio > section:has(.table-wrap) { flex-basis: 100%; }
 }
+/* Fiche d'une intervention au bureau (décision 29, G7 ; relecture de l'iPhone, R-133) : au
+   téléphone et à la tablette, l'une sous l'autre, les faits d'abord (rendez-vous, intervenants,
+   lieu, contact, description), puis les boutons, l'urgence et le travail fait ; dès 1280 px, deux
+   colonnes sous la rangée des boutons : à gauche les faits et l'urgence, à droite les heures, le
+   matériel, le compte rendu et les pièces jointes. */
+@media (min-width: 80rem) {
+  .sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "buttons buttons" "facts work" "urgency work";
+    grid-template-rows: auto auto 1fr;
+    column-gap: 1.25rem;
+    align-items: start;
+  }
+  .sheet-buttons { grid-area: buttons; }
+  .sheet-facts { grid-area: facts; }
+  .sheet-urgency { grid-area: urgency; }
+  .sheet-work { grid-area: work; }
+  .sheet-urgency .urg-box { max-width: none; }
+}
+/* Le travail en titre, le numéro en petit (décision 29) : à droite du titre dès 768 px ; au
+   téléphone, dessous, aligné sur le titre, pour lui laisser la largeur. */
+.page-head:has(> .sheet-title) { flex-wrap: wrap; row-gap: 0.1rem; }
+@media (max-width: 47.99rem) {
+  .page-head > .sheet-title ~ .head-number { flex-basis: 100%; padding-left: calc(44px + 0.75rem); }
+}
+/* Une carte vide tient en une ligne (décision 29, G7) : ce qui manque, puis « Ajouter » ; son
+   titre reste pour les lecteurs d'écran. */
+.content section.sheet-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding-block: 0.5rem; }
+.sheet-empty > p { flex: 1 1 auto; margin: 0; }
+.sheet-empty > .button { margin-left: auto; }
+@media (min-width: 48rem) {
+  .content .sheet-trio > .sheet-empty { flex-basis: 100%; }
+}
 /* Résumé et listes du terrain : leurs éléments sont déjà des cartes. */
 .content section:has(> .summary),
 .content section:has(.field-list),
@@ -4552,6 +4586,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Encadré « Urgence » des fiches (bureau et terrain) : trait rouge, comme les cartes urgentes. */
 .urg-box { margin: 1rem 0; border-left: 4px solid #ff4b55; }
+/* Intervention qui n'est pas urgente, sans envoi en cours (R-133, G7) : une carte comme les
+   autres ; le trait et le bouton rouges seulement pour une urgence. */
+.urg-box.urg-box--calm { border-left: 1px solid var(--edge); }
 @media (min-width: 64rem) { .urg-box { max-width: 48rem; } }
 .urg-box .card-head { flex-wrap: wrap; gap: 0.5rem; }
 .urg-box p { margin: 0.4rem 0; }

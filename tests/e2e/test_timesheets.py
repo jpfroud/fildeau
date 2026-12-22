@@ -551,7 +551,8 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     number = _new_request(boss, _token())
     _plan(boss, number, slot="Matin", check=[TECHNICIAN], day=today.isoformat())
     boss.goto(f"{BASE_URL}/interventions/{number}/")
-    boss.get_by_role("link", name="Corriger les heures et la durée comptée", exact=True).click()
+    # Aucune heure encore : la carte vide dit « Ajouter » (décision 29).
+    boss.get_by_role("link", name="Ajouter des heures", exact=True).click()
     expect(boss.get_by_role("heading", name="Corriger les heures", exact=True)).to_be_visible()
     boss.get_by_role("textbox", name=_label("Durée comptée")).fill("0:30")
     boss.get_by_role("button", name="Enregistrer la durée comptée").click()

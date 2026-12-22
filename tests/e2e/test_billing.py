@@ -147,9 +147,10 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(office.locator("section[aria-labelledby=saisies] table")).to_contain_text("2 h")
     expect(office.locator("section[aria-labelledby=retirees]")).to_contain_text("1 h 30")
 
-    # Il saisit la référence bexio : « Facturée ».
+    # Il saisit la référence bexio : « Facturée ». Le bouton de la fiche dit ce qu'il ouvre
+    # (décision 29, G15) : « Facturer » une fois terminée.
     _detail(office, first)
-    office.get_by_role("link", name="État et facturation", exact=True).click()
+    office.get_by_role("link", name="Facturer", exact=True).click()
     _checked(office, "État et facturation")
     office.get_by_label(_label("Référence de la facture bexio")).fill(reference)
     office.get_by_role("button", name="Marquer « Facturée »").click()
@@ -225,9 +226,10 @@ def test_every_new_office_screen(page: Page, screen: str):
     expect(page.get_by_role("alert")).to_contain_text("corrigez le filtre signalé")
     _accessible(page)
 
-    # Heures ajoutées par le bureau, puis corrigées, puis retirées en deux gestes.
+    # Heures ajoutées par le bureau, puis corrigées, puis retirées en deux gestes. Une carte vide
+    # dit « Ajouter » (décision 29, G7).
     _detail(page, number)
-    page.get_by_role("link", name=HOURS_LINK, exact=True).click()
+    page.get_by_role("link", name="Ajouter des heures", exact=True).click()
     _checked(page, "Corriger les heures")
     page.get_by_label(TECHNICIAN, exact=True).check()
     page.get_by_label(_label("Jour")).fill(_today())
@@ -246,7 +248,7 @@ def test_every_new_office_screen(page: Page, screen: str):
 
     # Matériel ajouté, puis corrigé.
     _detail(page, number)
-    page.get_by_role("link", name="Corriger le matériel", exact=True).click()
+    page.get_by_role("link", name="Ajouter du matériel", exact=True).click()
     _checked(page, "Corriger le matériel")
     page.get_by_label(_label("Quantité")).fill("1")
     page.get_by_label(_label("Article")).fill(f"Joint {token}")
@@ -264,12 +266,12 @@ def test_every_new_office_screen(page: Page, screen: str):
 
     # Compte rendu, statut et journal.
     _detail(page, number)
-    page.get_by_role("link", name="Corriger le compte rendu", exact=True).click()
+    page.get_by_role("link", name="Ajouter un compte rendu", exact=True).click()
     _checked(page, "Corriger le compte rendu")
     page.get_by_label(_label("Compte rendu")).fill(f"Joint {token} changé.")
     page.get_by_role("button", name="Enregistrer le compte rendu").click()
     _message(page, "Compte rendu enregistré.")
-    page.get_by_role("link", name="État et facturation", exact=True).click()
+    page.get_by_role("link", name="Annuler l'intervention", exact=True).click()
     _checked(page, "État et facturation")
     page.get_by_role("button", name="Annuler l'intervention").click()
     expect(page.get_by_text("Indiquez le motif.")).to_be_visible()

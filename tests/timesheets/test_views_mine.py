@@ -110,6 +110,15 @@ def test_the_month_card_counts_the_current_month(clock, worker, bureau, login_cl
     assert '<dd class="ts-plus">+ 3 h</dd>' in page
 
 
+def test_my_month_follows_the_week_i_read(clock, worker, login_client):
+    """Recette R44-6 (D-653) : le 08.01.2027, ma semaine du 14 au 20 décembre montre décembre ; la
+    semaine en cours, janvier."""
+    clock(at(date(2027, 1, 8), 10))
+    client = login_client(worker)
+    assert "Heures – décembre 2026" in _page(client.get(URL, {"semaine": "2026-12-14"}))
+    assert "Heures – janvier 2027" in _page(client.get(URL))
+
+
 def test_i_can_read_my_other_months(clock, worker, bureau, login_client):
     """R-86 (D-546) : les mêmes flèches que la fiche du bureau, sur mes seules heures, et sans
     l'export, qui reste au bureau (FR-033)."""

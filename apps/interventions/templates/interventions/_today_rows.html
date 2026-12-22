@@ -2,7 +2,7 @@
 <ul class="dash-rows dash-rows--today">
   {% for line in today_lines %}
     {% with intervention=line.intervention %}
-      <li>
+      <li{% if line.extra %} class="dash-more"{% endif %}>
         <a class="dash-row i-pin" href="{% url 'interventions:detail' intervention.number %}">
           <span class="dash-row-title">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span>
           <span class="dash-row-when">{{ line.when|capfirst }}</span>

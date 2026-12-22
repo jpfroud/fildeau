@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.safestring import SafeString
 
 from apps.directory.models import Location
-from apps.interventions.extensions import Box, Tile
+from apps.interventions.extensions import MORE_ROWS, Box, Tile
 from apps.interventions.library import OfficeLibrary
 
 from . import catalog, targets
@@ -132,12 +132,15 @@ class Library:
 
     def office(self, user, today: date) -> OfficeLibrary:
         week = catalog.Filters(view=catalog.VIEW_DOCUMENTS, period="7j")
-        rows = catalog.latest(user, catalog.Filters(view=catalog.VIEW_DOCUMENTS), RECENT_SHOWN)
+        # Deux rangées de plus pour un écran assez haut (décision 30), marquées par le gabarit.
+        documents = catalog.Filters(view=catalog.VIEW_DOCUMENTS)
+        rows = catalog.latest(user, documents, RECENT_SHOWN + MORE_ROWS)
         box = Box(
             "documents/_recent_box.html",
             {
                 "lines": [{"row": row} for row in rows],
                 "list_url": reverse("documents:list"),
+                "shown": RECENT_SHOWN,
             },
         )
         return OfficeLibrary(

@@ -225,11 +225,13 @@ def test_open_offers_join_the_deadlines_late_first_three_at_most(bureau):
     offer(bureau, date(2027, 1, 5), title="Encore plus tard")
     offer(bureau, date(2027, 1, 8), title="Quatrième")
 
+    # Trois lignes, et deux de plus pour un écran assez haut (décision 30, look-c n° 11).
     lines = provider.deadlines(TUESDAY)
     assert [(line.title, line.late) for line in lines] == [
         ("En retard", True),
         ("Plus tard", False),
         ("Encore plus tard", False),
+        ("Quatrième", False),
     ]
     assert all(line.offer and line.url.startswith("/planning/rendez-vous/") for line in lines)
 

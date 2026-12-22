@@ -156,7 +156,8 @@ sort.
 
 1. **Étant donné** une offre à rendre vendredi et deux étapes de chantier, **quand** la Direction
    ouvre le tableau de bord, **alors** les trois lignes sont rangées par date, en retard d'abord, trois
-   au plus (D-207), l'offre écrite « Offre à rendre – titre » avec sa date.
+   au plus (D-207 ; cinq sur un écran assez haut, décision 30), l'offre écrite « Offre à rendre –
+   titre » avec sa date.
 2. **Étant donné** une offre dont le jour est passé, **quand** elle n'est pas marquée rendue,
    **alors** sa ligne est rouge avec « En retard » écrit, comme une étape en retard.
 3. **Étant donné** la fiche d'une offre, **quand** le bureau la marque « Rendue », **alors** elle
@@ -260,7 +261,8 @@ journal.
 
 - **FR-012** : Une « Offre à rendre » ni rendue ni retirée DOIT paraître dans « Échéances
   chantiers » du tableau de bord (spécification 011, FR-051) à sa date, mêlée aux
-  fins d'étapes : en retard d'abord, puis par date, trois lignes au plus (D-207), écrite « Offre à
+  fins d'étapes : en retard d'abord, puis par date, trois lignes au plus (D-207 ; cinq sur un écran
+  assez haut, décision 30), écrite « Offre à
   rendre – titre », avec son icône et un lien vers sa fiche ; passée, la ligne est rouge et « En
   retard » est écrit.
 - **FR-013** : Le bureau et la Direction DOIVENT pouvoir marquer une offre « Rendue » et annuler ce

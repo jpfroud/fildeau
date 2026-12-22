@@ -32,7 +32,7 @@
     <section class="card home-urgent" aria-labelledby="urgentes-tablette">
       <div class="card-head">
         <h2 id="urgentes-tablette" class="card-title i-alert">Interventions urgentes&nbsp;({{ summary.urgentes }})</h2>
-        {% if summary.urgentes > urgent|length %}<a class="see-all" href="{% url 'billing:tracking' %}?priorite=urgent">Voir tout<span class="visually-hidden"> : les interventions urgentes</span></a>{% endif %}
+        {% with last=urgent|last %}{% if summary.urgentes > urgent|length or last.extra %}<a class="see-all" href="{% url 'billing:tracking' %}?priorite=urgent">Voir tout<span class="visually-hidden"> : les interventions urgentes</span></a>{% endif %}{% endwith %}
       </div>
       {% if urgent %}{% include "interventions/_urgent_rows.html" %}{% else %}<p class="hint">Aucune intervention urgente à traiter.</p>{% endif %}
     </section>

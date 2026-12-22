@@ -116,6 +116,12 @@ def urgent_states(interventions: Iterable) -> dict[int, UrgentState]:
     return found
 
 
+# Deux lignes de plus par bloc du tableau de bord quand l'écran a la hauteur (décision 30 de la
+# recette finale, look-c n° 11) : chaque bloc les lit avec les autres et les marque ; la feuille
+# de style ne les montre qu'au bureau, sur un écran assez haut (classe ``dash-more``).
+MORE_ROWS = 2
+
+
 @dataclass(frozen=True)
 class Box:
     """Encadré d'une fiche : gabarit de l'app inscrite et son contexte."""

@@ -2399,6 +2399,21 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   }
   .dash-planning table.planning thead th { position: sticky; top: 0; z-index: 1; background-color: #081d2d; }
 }
+/* Décision 30 de la recette finale (look-c n° 11) : chaque bloc du tableau de bord lit deux
+   lignes de plus (classe dash-more), montrées au bureau quand l'écran a la hauteur : d'abord à
+   droite, où la colonne suit la hauteur du planning (55rem : quatre urgentes et cinq échéances y
+   tiennent), puis en bas, où le planning leur cède la place (61rem ; 6.25rem de moins pour lui :
+   deux chantiers en cours de plus, la plus haute des trois cartes du bas). Au téléphone, à la
+   tablette et sur un écran bas, elles restent cachées ; « Voir tout » mène à toutes. */
+.dash-more { display: none; }
+@media (min-width: 64rem) and (min-height: 55rem) {
+  .dash-side .dash-more { display: block; }
+  .dash-side .see-all.dash-short-only { display: none; }
+}
+@media (min-width: 64rem) and (min-height: 61rem) {
+  .dash-bottom .dash-more { display: block; }
+  .dashboard .dash-planning { height: calc(max(13rem, 100vh - 36.25rem) + 3.375rem); }
+}
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }
 @container dash-planning (max-width: 45rem) {

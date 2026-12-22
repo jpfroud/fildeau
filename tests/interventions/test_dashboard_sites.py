@@ -70,7 +70,8 @@ def test_counters_follow_d220(office, bureau, technicien):
 
 
 def test_deadlines_show_three_steps_late_first(office, bureau):
-    # Trois, comme s1-13 : sous les urgentes, à côté du planning sur 1280 × 720 (D-207).
+    # Trois, comme s1-13 : sous les urgentes, à côté du planning sur 1280 × 720 (D-207) ; deux de
+    # plus marquées pour un écran assez haut (décision 30, look-c n° 11).
     site = make.worksite(bureau, name="Villa Échéances")
     for n in range(6):
         make.step(site, bureau, label=f"Étape {n}", start=MONDAY, end=MONDAY + timedelta(days=n))
@@ -95,7 +96,9 @@ def test_deadlines_show_three_steps_late_first(office, bureau):
         r'Villa Échéances –</span><span class="ws-deadline-step">([^<]+)</span>',
         block,
     )
-    assert labels == ["Retard", "Étape 0", "Étape 1"]
+    assert labels == ["Retard", "Étape 0", "Étape 1", "Étape 2", "Étape 3"]
+    marks = re.findall(r'<li( class="dash-more")?>\s*<a class="dash-row ws-deadline', block)
+    assert marks == ["", "", "", ' class="dash-more"', ' class="dash-more"']
     assert 'title="Chantier Villa Échéances – Retard"' in block
     assert block.count("ws-deadline--late") == 1 and "En retard" in block
     assert "Finie" not in block and "Annulée" not in block
@@ -112,10 +115,18 @@ def test_running_block_shows_three_closest_ends(office, bureau):
     block = block[: block.index("</section>")]
     assert "Chantiers en cours</span>&nbsp;(4)</h2>" in block
     names = re.findall(r'<span class="ws-running-title">([^<]+)', block)
-    assert [name.strip() for name in names] == ["Fin proche", "Fin moyenne", "Fin lointaine"]
+    # Le quatrième, pour un écran assez haut seulement (décision 30, look-c n° 11).
+    assert [name.strip() for name in names] == [
+        "Fin proche",
+        "Fin moyenne",
+        "Fin lointaine",
+        "Fin tardive",
+    ]
+    assert block.count('<li class="dash-more">') == 1
+    assert block.index('<li class="dash-more">') < block.index("Fin tardive")
     # Illustration sans photo, barre et pourcentage écrit, « Voir tout » vers « En cours ».
-    assert block.count('class="ws-photo ws-photo--drawn"') == 3
-    assert block.count("<progress") == 3 and block.count("ws-percent") == 3
+    assert block.count('class="ws-photo ws-photo--drawn"') == 4
+    assert block.count("<progress") == 4 and block.count("ws-percent") == 4
     running = f"{reverse('worksites:list')}?etat=en-cours"
     assert f'<a class="see-all" href="{running}">Voir tout' in block
     assert "Documents récents" in page  # le cadre « Bientôt » du lot F8 reste

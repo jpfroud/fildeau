@@ -20,7 +20,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from apps.interventions import meetings
-from apps.interventions.extensions import Box
+from apps.interventions.extensions import MORE_ROWS, Box
 from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
 
 from . import finance, sheets, states
@@ -141,11 +141,15 @@ class Provider:
             running=found.running,
             running_url=found.running_url,
             to_invoice=found.to_invoice,
-            deadlines_box=Box(DEADLINES_BOX, {"lines": deadlines(today), "list_url": list_url}),
+            deadlines_box=Box(
+                DEADLINES_BOX,
+                {"lines": deadlines(today), "list_url": list_url, "shown": DEADLINE_ROWS},
+            ),
             running_box=Box(
                 RUNNING_BOX,
                 {
                     "cards": _running_cards(running, today),
+                    "shown": RUNNING_ROWS,
                     "count": len(running),
                     "list_url": found.running_url,
                 },
@@ -184,10 +188,11 @@ def _invoice_box(finished, today: date) -> Box:
 
 
 def _running_cards(running, today: date) -> list[sheets.Card]:
-    """Trois chantiers en cours au plus, ceux dont la fin prévue est la plus proche (FR-052)."""
+    """Trois chantiers en cours, ceux dont la fin prévue est la plus proche (FR-052), et deux de
+    plus pour un écran assez haut (décision 30) : le gabarit marque ceux après ``RUNNING_ROWS``."""
     cards = [sheets.card(row, today, office=True) for row in running]
     cards.sort(key=lambda card: (card.last_day or today, card.number))
-    return cards[:RUNNING_ROWS]
+    return cards[: RUNNING_ROWS + MORE_ROWS]
 
 
 class Deadline:
@@ -222,7 +227,8 @@ class Deadline:
 def deadlines(today: date) -> list[Deadline]:
     """Étapes à finir des chantiers ni annulés ni facturés et offres à rendre ni rendues ni
     retirées (spécification 025, FR-012) : en retard d'abord (leur date est passée), puis par
-    date ; une étape avant une offre du même jour ; trois au plus (FR-051, D-207)."""
+    date ; une étape avant une offre du même jour ; trois (FR-051, D-207), et deux de plus pour
+    un écran assez haut (décision 30) : le gabarit marque celles après ``DEADLINE_ROWS``."""
     steps = (
         Step.objects.filter(
             removed_at__isnull=True,
@@ -231,9 +237,10 @@ def deadlines(today: date) -> list[Deadline]:
             worksite__invoice_reference="",
         )
         .select_related("worksite")
-        .order_by("end_date", "start_date", "pk")[:DEADLINE_ROWS]
+        .order_by("end_date", "start_date", "pk")[: DEADLINE_ROWS + MORE_ROWS]
     )
     lines = [Deadline(step, today) for step in steps]
-    lines += [Deadline.of_offer(offer, today) for offer in meetings.open_offers()[:DEADLINE_ROWS]]
+    offers = meetings.open_offers()[: DEADLINE_ROWS + MORE_ROWS]
+    lines += [Deadline.of_offer(offer, today) for offer in offers]
     lines.sort(key=lambda line: (line.end, line.offer))
-    return lines[:DEADLINE_ROWS]
+    return lines[: DEADLINE_ROWS + MORE_ROWS]

@@ -67,6 +67,8 @@ def test_report_photos_are_not_filed_documents(office, bureau, technicien):
 
 
 def test_the_block_shows_the_three_last_with_their_place(office, bureau):
+    """Trois rangées, et deux de plus pour un écran de bureau assez haut (décision 30, look-c
+    n° 11) : la quatrième est lue, marquée ``dash-more``."""
     today = timezone.localdate()
     morning = timezone.make_aware(datetime.combine(today, datetime.min.time())) + timedelta(
         hours=10, minutes=14
@@ -77,9 +79,10 @@ def test_the_block_shows_the_three_last_with_their_place(office, bureau):
     _at(factories.document(bureau, label="Le plus ancien"), morning - timedelta(days=6))
     box = _box(office.get("/").content.decode())
     assert box.count("<li>") == 3
-    assert "Le plus ancien" not in box
+    assert box.count('<li class="dash-more">') == 1
+    assert box.index('<li class="dash-more">') < box.index("Le plus ancien")
     assert "Plan des colonnes" in box
-    assert box.count('<span class="doc-recent-place">Entreprise</span>') == 3
+    assert box.count('<span class="doc-recent-place">Entreprise</span>') == 4
     assert "Ajouté" not in box
     assert f'href="{reverse("documents:list")}"' in box
     assert box.index("Plan des colonnes") < box.index("Devis") < box.index("Schéma")

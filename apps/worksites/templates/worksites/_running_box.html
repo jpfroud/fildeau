@@ -7,7 +7,7 @@
   {% if box.context.cards %}
     <ul class="ws-running-rows">
       {% for card in box.context.cards %}
-        <li>
+        <li{% if forloop.counter > box.context.shown %} class="dash-more"{% endif %}>
           <a class="ws-running-row" href="{{ card.url }}">
             {% include "worksites/_photo.html" with card=card %}
             <span class="ws-running-name"><span class="ws-running-title">{{ card.name }}</span>{% if card.late %} <span class="status status--late">En retard</span>{% endif %}</span>

@@ -8,7 +8,7 @@
   {% if box.context.lines %}
     <ul class="dash-rows ws-deadline-rows">
       {% for line in box.context.lines %}
-        <li>
+        <li{% if forloop.counter > box.context.shown %} class="dash-more"{% endif %}>
           <a class="dash-row ws-deadline{% if line.late %} ws-deadline--late{% endif %}" href="{{ line.url }}" title="{% if line.offer %}Offre à rendre – {{ line.title }}{% else %}Chantier {{ line.worksite }} – {{ line.step }}{% endif %}">
             {% if line.offer %}
               {# Offre à rendre (spécification 025, R8) : l'icône d'un document, son titre, sa date ; « En retard » quand elle est passée sans être rendue. #}

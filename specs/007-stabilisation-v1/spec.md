@@ -190,6 +190,12 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
 - **FR-046** (recette finale, look-c n° 7 ; N-G6, décision 30) : dans « Échéances chantiers », une étape DOIT s'écrire « nom du chantier – étape » sans le mot « Chantier » (il reste lu par le lecteur d'écran et dans l'infobulle, avec le texte entier) ; quand la place manque, le nom du chantier, avec son tiret, est coupé d'abord, l'étape seulement ensuite. Le casque est au milieu de sa rangée et « En retard » ne touche pas le bas de la sienne. Une ligne des « Interventions urgentes » DOIT écrire la rue d'abord, puis le début du travail.
 - **FR-047** (recette finale, look-c n° 17 ; T-A17) : dans « Ma semaine » du technicien et du sous-traitant, 12 px DOIVENT séparer le nom du jour de sa carte (4 px avant).
 - **FR-048** (recette finale, look-c n° 15 ; A-F15) : chaque ligne des « Dernières activités » de l'accueil du bureau au téléphone DOIT porter la flèche des rangées qui s'ouvrent, à droite.
+- **FR-049** (recette finale, look-c n° 11 ; décision 30) : au bureau, chaque bloc du tableau de bord
+  DOIT montrer deux lignes de plus quand l'écran a la hauteur : quatre urgentes et cinq échéances dès
+  55rem de haut (la colonne de droite suit la hauteur du planning) ; sept interventions du jour, cinq
+  chantiers en cours et cinq documents récents dès 61rem (le planning leur cède leur hauteur). La page
+  tient toujours sur l'écran (D-138) ; « Voir tout » des urgentes paraît s'il y en a plus que de lignes
+  montrées ; au téléphone, à la tablette et sur un écran plus bas, les blocs gardent leur nombre (D-207).
 
 ### Key Entities *(include if feature involves data)*
 

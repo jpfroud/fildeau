@@ -1309,6 +1309,7 @@ class DashLine:
     tone: str = ""  # icône d'état des interventions du jour (M4) : coche, horloge, alerte
     label: str = ""  # début de la description, devant la rue (urgentes)
     urgent_state: object = None  # état de l'urgence ouverte (spec 004, FR-023), sinon rien
+    extra: bool = False  # une des deux lignes de plus d'un écran assez haut (décision 30)
 
 
 DONE = (Status.TERMINEE, Status.FACTUREE, Status.NON_FACTURABLE)
@@ -1328,7 +1329,8 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
     puis en attente, puis urgentes sans envoi, puis prises (états lus par
     ``extensions.urgent_states``) ; à rang égal, sans rendez-vous d'abord, puis dans l'ordre
     des rendez-vous. Les urgentes ouvertes sont peu nombreuses : lues en entier (au plus
-    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_ROWS``."""
+    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_ROWS``, et deux de plus marquées
+    pour un écran assez haut (``extensions.MORE_ROWS``, décision 30)."""
     day = today or _current_day()
     found = list(
         interventions.filter(priority=Priority.URGENT, status__in=OPEN)
@@ -1349,8 +1351,9 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
             moment(i, day),
             label=headline(i.title, HEADLINE_CHARS),
             urgent_state=states.get(i.pk),
+            extra=index >= URGENT_ROWS,
         )
-        for i in found[:URGENT_ROWS]
+        for index, i in enumerate(found[: URGENT_ROWS + extensions.MORE_ROWS])
     ]
 
 
@@ -1402,9 +1405,14 @@ def today_interventions(interventions, *, today: date | None = None) -> list[Das
         )
         .select_related("location__building")
         .annotate(start_minute=START_MINUTE, done_today=LEFT_FIRST)
-        .order_by("done_today", "start_minute", "number")[:TODAY_ROWS]
+        .order_by("done_today", "start_minute", "number")[: TODAY_ROWS + extensions.MORE_ROWS]
     )
-    return [DashLine(i, moment(i, day), Appointment.of(i).when(), day_tone(i)) for i in found]
+    return [
+        DashLine(
+            i, moment(i, day), Appointment.of(i).when(), day_tone(i), extra=index >= TODAY_ROWS
+        )
+        for index, i in enumerate(found)
+    ]
 
 
 # Planning d'un jour (lot F12, spec 019, research.md R6, D-313) ------------------------------

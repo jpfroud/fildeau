@@ -1,6 +1,8 @@
 """Plans et documents (FR-040 à FR-042, TM-026) : le bureau les ajoute et choisit ; le terrain
 n'ouvre que ceux visibles par l'équipe et sans prix, ni dans l'onglet ni par l'adresse."""
 
+from pathlib import Path
+
 import pytest
 from django.urls import reverse
 
@@ -207,3 +209,29 @@ def test_several_files_are_added_at_once_or_not_at_all(office, site):
     )
     assert response.status_code == 200 and Document.objects.count() == 2
     assert "Un titre se donne à un seul fichier" in response.content.decode()
+
+
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
+
+
+def test_a_plan_has_the_plan_icon_and_each_file_its_arrow(office, bureau):
+    """T-A33 (f4 2, n° 2 de « trois petits restes ») : sur l'onglet « Plans », l'icône de plan
+    au lieu de celle d'un fichier ou d'une image ; chaque fichier ouvert d'un lien a sa
+    flèche. L'onglet « Documents » garde ses icônes."""
+    site = make.worksite(bureau)
+    _add(site, bureau, "plan-rez.pdf", kind=DocumentKind.PLAN)
+    _add(site, bureau, "devis-fictif.pdf")
+    detail = reverse("worksites:detail", args=[site.number])
+    plans = office.get(detail, {"onglet": "plans"}).content.decode()
+    assert '<a class="ws-doc-link i-plan"' in plans and "ws-doc-link i-file" not in plans
+    documents = office.get(detail, {"onglet": "documents"}).content.decode()
+    assert '<a class="ws-doc-link i-file"' in documents
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert ".ws-doc-link::after {" in css
+    assert "var(--chevron)" in css.split(".ws-doc-link::after {", 1)[1].split("}", 1)[0]
+
+
+def test_the_documents_filter_says_where_a_file_is_filed(office):
+    """T-A16 (f4 2, n° 1) : le premier choix des filtres s'appelle « Classé dans »."""
+    page = office.get(reverse("documents:list")).content.decode()
+    assert '<label for="id_rattachement">Classé dans</label>' in page

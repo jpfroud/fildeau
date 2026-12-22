@@ -35,7 +35,7 @@
       </select>
     </div>
     <div class="doc-filter">
-      <label for="id_rattachement">Rattachement</label>
+      <label for="id_rattachement">Classé dans</label>{# T-A16 #}
       <select id="id_rattachement" name="rattachement">
         <option value="">Tous</option>
         {% for value, label in targets %}<option value="{{ value }}"{% if value == filters.target %} selected{% endif %}>{{ label }}</option>{% endfor %}

@@ -4899,10 +4899,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-gallery-item .hint { margin: 0.3rem 0 0; font-size: 0.8rem; }
 .ws-docs { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
 .ws-doc { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-/* L'icône, puis le titre et dessous sa date et son nom de fichier ; côte à côte sur un grand écran. */
+/* L'icône, puis le titre et dessous sa date et son nom de fichier ; côte à côte sur un grand écran.
+   La flèche au bout, comme une rangée de la rubrique (T-A33). */
 .ws-doc-link {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.65rem;
   min-height: 44px;
@@ -4911,11 +4912,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 .ws-doc-link::before { grid-row: 1 / span 2; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
 .ws-doc-link .hint { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+.ws-doc-link::after { content: ""; grid-column: 3; grid-row: 1 / span 2; width: 1.4rem; height: 1.4rem; background: var(--chevron) center / contain no-repeat; }
 .ws-doc-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (min-width: 48rem) {
-  .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .ws-doc-link::before { grid-row: auto; }
   .ws-doc-link .hint { grid-column: 3; text-align: right; }
+  .ws-doc-link::after { grid-column: 4; grid-row: auto; }
 }
 .ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
 .ws-doc-flags .status { min-height: 1.5rem; padding: 0 0.6rem; font-size: 0.78rem; }

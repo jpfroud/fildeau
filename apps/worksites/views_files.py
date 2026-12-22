@@ -197,7 +197,12 @@ def photo_remove(request, number, photo_id):
 def photo(request, number, photo_id):
     worksite = visible_worksite(request, number)
     item = _photo(worksite, photo_id)
-    return private_file(item.file, content_type="image/jpeg", filename=item.original_name)
+    return private_file(
+        item.file,
+        content_type="image/jpeg",
+        filename=item.original_name,
+        download=request.GET.get("telecharger") == "1",
+    )
 
 
 @files_policy
@@ -445,7 +450,8 @@ def document_remove(request, number, document_id):
 def document_file(request, number, document_id):
     """Bureau : tous les documents non retirés ; terrain : visibles par l'équipe et sans prix,
     sinon 404, même par l'adresse directe (FR-041). Servi par plages, sans quoi l'iPhone ne lit
-    pas une vidéo ; un tableur est toujours téléchargé (D-489, D-694)."""
+    pas une vidéo ; un tableur est toujours téléchargé (D-489, D-694), un autre fichier par
+    ``?telecharger=1`` (la fiche de « Documents », D-696)."""
     worksite = visible_worksite(request, number)
     document = _document(worksite, document_id, request.user)
     return ranges.response(
@@ -453,5 +459,5 @@ def document_file(request, number, document_id):
         document.file,
         content_type=document.content_type,
         filename=document.original_name,
-        download=document.is_spreadsheet,
+        download=request.GET.get("telecharger") == "1" or document.is_spreadsheet,
     )

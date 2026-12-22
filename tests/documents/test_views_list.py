@@ -116,13 +116,13 @@ def test_our_company_is_named_as_ours(office, bureau):
     assert "Notre entreprise</label>" in form
 
 
-def test_each_row_leads_to_its_place(office, bureau, mine):
+def test_each_row_opens_its_file(office, bureau, mine):
     attachment = add_attachment(
         mine, test_files.pdf("schema.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
     )
     page = office.get(URL).content.decode()
     assert attachment.original_name in page
-    assert reverse("interventions:detail", args=[mine.number]) + "#pieces-jointes" in page
+    assert f'href="{reverse("documents:attachment", args=[attachment.pk])}"' in page
 
 
 def test_a_trapped_title_stays_text(office, bureau):

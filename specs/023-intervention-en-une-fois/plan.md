@@ -131,7 +131,7 @@ Rend `Created(intervention, outcome, conflicts, absences, replayed)` ; `outcome`
 
 ### Gabarits et styles (FR-018)
 
-Partie « Rendez-vous » : un `details` repliable dans `request_form.html` (bloc rempli seulement à la création), fermé par défaut ; `_appointment.html` commun avec `plan.html`. Mise en page en flux (grilles qui passent à la ligne), cibles de 44 px au téléphone, en-tête, champs et bouton principal du balayage L2. Aucune largeur au pixel.
+Partie « Rendez-vous » : un `details` repliable dans `request_form.html` (bloc rempli seulement à la création), fermé par défaut ; `_appointment.html` commun avec `plan.html`. Mise en page en flux (grilles qui passent à la ligne), cibles de 44 px au téléphone, en-tête, champs et bouton principal du balayage L2. Aucune largeur au pixel. Les deux champs d'heure (et les deux jours) sont alignés par le bas : une étiquette qui passe sur deux lignes (« Heure de début » dans Safari d'iPhone, défaut I-2 de la course bfcc337) ne décale plus les champs.
 
 ### Droits et menaces
 
@@ -318,3 +318,35 @@ Actual answer: A) — décision automatique
 Accepted scope: le fragment reconstruit la requête de `PlanForm` ; essai d'un intervenant désactivé gardé
 
 Approval readiness: PASS (R0 à R4, décisions automatiques autorisées par la consigne d'autonomie de JP du 18.12.2026)
+
+## Completion summary
+
+- Step 0: Scope Challenge — scope accepted as-is
+- Reality rows: 7/7 applicable rows emitted (`PLAN_REALITY: phase=eng rows=7/7 missing=none unverified=0 verdict=complete`), 0 unverified premises
+- Architecture Review: 2 issues found (R2, R3)
+- Code Quality Review: 2 issues found (R1, R4)
+- Test Review: diagram produced, 19 gaps identified (toute la fonction est à écrire ; plan d'essais enregistré pour /qa)
+- Performance Review: 0 issues found
+- NOT in scope: written
+- What already exists: written
+- TODOS.md updates: 0 items proposed to user (pas de TODOS.md au dépôt)
+- Failure modes: 0 critical gaps flagged
+- Unresolved decisions: 0 in this review
+- Outside voice: codex, unavailable (Codex absent ; le repli natif, un agent Plan, n'a pas rendu de rapport complet en cinq minutes, aucun crédit)
+- Parallelization: 1 lane, 0 parallel / 1 sequential
+- Lake Score: N/A (aucune réponse notée en complétude)
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
+| Outside Review | codex, `/plan-eng-review` outside voice | Independent 2nd opinion | 1 | unavailable | — |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | ISSUES OPEN | 23 issues, 0 critical gaps |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
+
+- **OUTSIDE COVERAGE:** codex, plan-review, unavailable (Codex absent ; repli natif sans rapport complet en cinq minutes), aucune constatation retenue.
+- **VERDICT:** aucune revue CLEAR ; les 23 constatations de la revue technique sont reprises en tâches (T1 à T4) et dans le plan d'essais — eng review required.
+
+NO UNRESOLVED DECISIONS

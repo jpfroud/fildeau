@@ -61,11 +61,12 @@
     </section>
     <section class="card chat-manage" aria-labelledby="renommer">
       <h2 id="renommer">Renommer le groupe</h2>
-      <form method="post" novalidate>
+      {# « #renommer » : un refus (nom déjà pris, nom changé entre-temps) se lit ici, pas en haut de la page. #}
+      <form method="post" action="#renommer" novalidate>
         {% csrf_token %}
         <input type="hidden" name="action" value="rename">
         {% include "core/form.html" with form=rename_form %}
-        <div class="actions"><button type="submit" class="button secondary i-edit">Renommer</button></div>
+        <div class="actions"><button type="submit" class="button secondary i-edit">Enregistrer</button></div>
       </form>
     </section>
   {% endif %}

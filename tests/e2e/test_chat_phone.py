@@ -602,3 +602,31 @@ def test_every_control_of_the_groups_reaches_44_px(browser: Browser):
                 found = phone.evaluate(MEASURE)
                 assert found["count"] and not found["small"], (width, path, found["small"])
                 assert not found["overlaps"], (width, path, found["overlaps"])
+
+
+def test_a_refused_new_name_is_read_on_its_card(browser: Browser):
+    """D-710 : la Direction renomme pendant que le Bureau écrit un autre nom au téléphone. Le refus
+    se lit sur la carte du nom, sous toute la liste des personnes, et non en haut de la page ; la
+    saisie est là. Enregistré, « Groupe renommé. » se lit en haut."""
+    token = _token()
+    with (
+        _touch(browser, "bureau.demo") as phone,
+        _browser(browser, "direction.demo") as boss,
+    ):
+        url = f"{_group(phone, f'Noms {token}')}membres/"
+        for page in (phone, boss):
+            page.goto(url)
+        for page, name in ((boss, f"Direction {token}"), (phone, f"Bureau {token}")):
+            page.get_by_label(_label("Nom du groupe")).fill(name)
+            page.get_by_role("button", name="Enregistrer", exact=True).click()
+        expect(boss.get_by_text("Groupe renommé.")).to_be_in_viewport()
+        refusal = phone.get_by_role("alert").filter(has_text="Cette page a changé")
+        expect(refusal).to_be_in_viewport()
+        expect(phone.get_by_label(_label("Nom du groupe"))).to_have_value(f"Bureau {token}")
+        assert _no_horizontal_scroll(phone)
+        refusal.get_by_role("link", name="Ouvrir la dernière version").click()
+        expect(phone.get_by_label(_label("Nom du groupe"))).to_have_value(f"Direction {token}")
+        phone.get_by_label(_label("Nom du groupe")).fill(f"Bureau {token}")
+        phone.get_by_role("button", name="Enregistrer", exact=True).tap()
+        expect(phone.get_by_text("Groupe renommé.")).to_be_in_viewport()
+        _no_csp_violation(phone)

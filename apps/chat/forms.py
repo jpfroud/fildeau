@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
 
+from apps.core.seen import SeenMixin
 from apps.core.uploads import MEGABYTE, TOO_LARGE_FILE
 from apps.core.video import EXTENSIONS as VIDEO_TYPES
 from apps.core.video import MAX_TOTAL_SIZE, TOO_LARGE, TOO_LARGE_VIDEO, VIDEO_MAX_SIZE
@@ -71,7 +72,10 @@ class GroupForm(forms.Form):
         label="Nom du groupe",
         max_length=MAX_NAME,
         error_messages={"required": NAME_REQUIRED},
-        help_text="60 caractères au plus, par exemple « Chantier Rive » ou « Secrétariat ».",
+        help_text=(  # espaces insécables : un guillemet ne reste pas seul en fin de ligne
+            "60 caractères au plus, par exemple «\u00a0Chantier Rive\u00a0» ou "
+            "«\u00a0Secrétariat\u00a0»."
+        ),
     )
     members = MembersField(
         label="Membres",
@@ -88,9 +92,11 @@ class GroupForm(forms.Form):
         return clean_name(self.cleaned_data["name"])
 
 
-class RenameForm(forms.Form):
+class RenameForm(SeenMixin, forms.Form):
+    """Nom d'un groupe, montré avec sa valeur : le deuxième qui le corrige est averti (D-710)."""
+
     name = forms.CharField(
-        label="Nouveau nom", max_length=MAX_NAME, error_messages={"required": NAME_REQUIRED}
+        label="Nom du groupe", max_length=MAX_NAME, error_messages={"required": NAME_REQUIRED}
     )
 
     def clean_name(self):

@@ -18,6 +18,14 @@ PREVIEW_LENGTH = 70
 # la liste entière au survol et pour les lecteurs d'écran.
 SHOWN_NAMES = 2
 NO_THUMBS = {"count": 0, "mine": False, "names": "", "shown": ""}
+# Notifications du groupe (FR-016, R53-2) : le bouton et la phrase sous l'en-tête, les mêmes pour
+# une page rechargée et pour le script.
+MUTE_BUTTONS = {True: "Rétablir les notifications", False: "Couper les notifications"}
+MUTE_LINES = {
+    True: "Notifications coupées pour ce groupe : les nouveaux messages comptent quand même dans "
+    "les non-lus.",
+    False: "Notifications de ce groupe rétablies.",
+}
 
 
 def day_label(day, today) -> str:

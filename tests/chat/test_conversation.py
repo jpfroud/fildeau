@@ -164,6 +164,31 @@ def test_muting_is_personal_and_said_on_the_page(login_client, technicien, techn
     assert not group.memberships.get(user=technicien).muted
 
 
+def test_the_script_mutes_without_leaving_the_page(login_client, technicien, group):
+    """R53-2 : le script demande du JSON et change le bouton sur place (la page rechargée
+    redescendait au dernier message) ; mêmes mots que la page, aucun message en retard ensuite."""
+    client = login_client(technicien)
+    url = reverse("chat:mute", args=[group.pk])
+    as_json = {"HTTP_ACCEPT": "application/json"}
+    answer = client.post(url, {"muted": "1"}, **as_json)
+    assert answer.status_code == 200 and answer["Cache-Control"] == "no-store"
+    body = answer.json()
+    assert body["muted"] is True and group.memberships.get(user=technicien).muted
+    page = _page(client, group)
+    assert f'{body["button"]}<span class="visually-hidden"> de ce groupe</span>' in page
+    assert f'<p class="hint chat-muted-hint" data-mute-line>{body["line"]}</p>' in page
+    assert "Notifications de ce groupe coupées." not in page
+    body = client.post(url, {"muted": "0"}, **as_json).json()
+    assert body == {
+        "muted": False,
+        "button": "Couper les notifications",
+        "line": "Notifications de ce groupe rétablies.",
+    }
+    assert not group.memberships.get(user=technicien).muted
+    page = _page(client, group)
+    assert '<p class="hint chat-muted-hint" data-mute-line hidden></p>' in page
+
+
 def test_an_archived_group_reads_without_writing(login_client, direction, technicien, group):
     factories.chat_message(group, technicien, text="Avant l'archivage")
     services.archive(group, actor=direction)

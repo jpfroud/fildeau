@@ -18,7 +18,9 @@
    - Les tailles sont contrôlées avant l'envoi, avec les limites et les messages que le serveur
      a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-516).
    - Pouce (lot L7, D-517) : un échec ne ferme jamais la conversation ; le rafraîchissement met
-     les pouces à jour, sauf pour un message touché par un appui plus récent que lui. */
+     les pouces à jour, sauf pour un message touché par un appui plus récent que lui.
+   - Notifications du groupe (R53-2, D-702) : coupées ou rétablies sans recharger la page, qui
+     redescendait au dernier message ; le bouton change et une phrase le dit, là où l'on est. */
 (function () {
   "use strict";
 
@@ -31,6 +33,7 @@
   var EMPTY = "Écrivez un message ou joignez un fichier.";
   var KEPT = "Votre message n'est pas parti : le voici, pour le copier.";
   var THUMB_FAILED = "Le pouce n'a pas abouti : réessayez.";
+  var MUTE_FAILED = "Le changement n'a pas abouti : réessayez.";
 
   var root = document.querySelector("[data-chat]");
   if (!root || !window.fetch || !("content" in document.createElement("template"))) {
@@ -83,6 +86,19 @@
     }
     var limit = compose ? compose.getBoundingClientRect().top : window.innerHeight;
     return newest.getBoundingClientRect().bottom > limit + 1;
+  }
+
+  /* Un changement au-dessus des messages : au bureau, l'en-tête reste en haut et l'on lit plus
+     bas ; ce qu'on lit ne bouge pas à l'écran. */
+  function inPlace(change) {
+    var head = root.querySelector(".chat-head");
+    var before = list.getBoundingClientRect().top;
+    var below = head && before < head.getBoundingClientRect().bottom;
+    change();
+    var moved = list.getBoundingClientRect().top - before;
+    if (below && moved) {
+      window.scrollTo(0, window.scrollY + moved);
+    }
   }
 
   function request(url, options) {
@@ -430,7 +446,48 @@
     });
   }
 
-  /* Retrait de son message (menu « Actions du message »). */
+  /* « Couper » et « Rétablir les notifications » (R53-2) : la réponse porte le mot du bouton et la
+     phrase. Une page arrêtée (session terminée) garde le formulaire ordinaire. */
+  var muteLine = root.querySelector("[data-mute-line]");
+
+  function muteSaid(text) {
+    if (muteLine) {
+      inPlace(function () {
+        muteLine.textContent = text;
+        muteLine.hidden = false;
+      });
+    }
+    say(text);
+  }
+
+  root.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (event.defaultPrevented || stopped || !form.matches || !form.matches("form[data-mute]")) {
+      return;
+    }
+    event.preventDefault();
+    if (form.getAttribute("aria-busy") === "true") {
+      return;
+    }
+    form.setAttribute("aria-busy", "true");
+    request(form.action, {method: "POST", body: new FormData(form)}).then(function (result) {
+      if (!result) {
+        return;
+      }
+      if (!result.ok || typeof result.body.muted !== "boolean") {
+        muteSaid(MUTE_FAILED);
+        return;
+      }
+      form.querySelector("input[name=muted]").value = result.body.muted ? "0" : "1";
+      form.querySelector("button").firstChild.nodeValue = result.body.button;
+      muteSaid(result.body.line);
+    }).catch(function () {
+      muteSaid(MUTE_FAILED);
+    }).finally(function () {
+      form.removeAttribute("aria-busy");
+    });
+  });
+
   /* Pouce (lot L7, FR-028) : hors de l'arrêt de request() ; un échec ne ferme jamais la
      conversation (un sous-traitant reçoit 403 pour un message introuvable, revue R4) : le
      rafraîchissement suivant dit l'état réel. Retiré entre-temps : le message est retiré de
@@ -494,6 +551,7 @@
     });
   });
 
+  /* Retrait de son message (menu « Actions du message »). */
   root.addEventListener("submit", function (event) {
     var form = event.target;
     if (event.defaultPrevented || !form.matches || !form.matches("form[data-retract]")) {

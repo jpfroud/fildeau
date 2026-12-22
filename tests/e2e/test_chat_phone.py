@@ -21,6 +21,7 @@ from tests.e2e.test_chat import (
     _login,
     _no_csp_violation,
     _no_horizontal_scroll,
+    _send,
     _token,
 )
 
@@ -62,7 +63,9 @@ HEAD_TARGETS = """() => {
 
 @contextmanager
 def _touch(browser: Browser, username: str, *, width=440, height=956) -> Iterator[Page]:
-    """Un téléphone : écran tactile (« pointer: coarse »), avec sa propre session."""
+    """Un téléphone : écran tactile (« pointer: coarse »), avec sa propre session ; une erreur du
+    script de la page fait échouer l'essai."""
+    errors = []
     context = browser.new_context(
         viewport={"width": width, "height": height},
         has_touch=True,
@@ -73,8 +76,10 @@ def _touch(browser: Browser, username: str, *, width=440, height=956) -> Iterato
     context.add_init_script(WATCH_CSP)
     try:
         page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
         _login(page, username)
         yield page
+        assert not errors, errors
     finally:
         context.close()
 
@@ -89,6 +94,36 @@ def _group(page: Page, name: str, *members: str) -> str:
     shown = name.split(" · ")[-1]
     expect(page.get_by_role("heading", name=shown, exact=True)).to_be_visible()
     return page.url
+
+
+# Aperçus des photos choisies, dans l'ordre : dessinés (« data: », la CSP n'admet pas « blob: ») et
+# de quelle couleur, au milieu ; [] tant que l'un d'eux n'est pas là.
+# Messages envoyés l'un après l'autre par l'adresse du formulaire de la page, sans passer par le
+# champ : une longue conversation en quelques secondes.
+POST = """async (texts) => {
+  const form = document.querySelector('[data-compose]');
+  for (const text of texts) {
+    const data = new FormData();
+    data.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+    data.append('token', crypto.randomUUID());
+    data.append('apres', '0');
+    data.append('text', text);
+    const headers = {Accept: 'application/json'};
+    const answer = await fetch(form.action, {method: 'POST', body: data, headers});
+    if (!answer.ok) throw new Error(answer.status);
+  }
+}"""
+
+
+def _post(page: Page, url: str, first: int, last: int) -> None:
+    page.goto(url)
+    page.evaluate(
+        POST, [f"Message {index} sur la salle de bains." for index in range(first, last + 1)]
+    )
+
+
+def _message(page: Page, index: int):
+    return page.locator(".chat-msg", has_text=f"Message {index} sur la salle de bains.")
 
 
 def _members_shown(page: Page, text: str) -> None:
@@ -139,3 +174,65 @@ def test_each_control_of_the_head_answers_alone(browser: Browser):
         phone.goto(urls[1])
         expect(phone.get_by_role("button", name=re.compile("^Couper les"))).to_be_visible()
         _no_csp_violation(phone)
+
+
+def test_muting_stays_where_one_is_and_shows_it(browser: Browser):
+    """R53-2 : au téléphone, « Couper les notifications » rechargeait la page, qui redescendait au
+    dernier message ; la phrase et le bouton changé restaient hors de l'écran. On reste où l'on
+    est : le bouton change et la phrase se lit, sans recharger ; un échec se dit au même endroit.
+    Au bureau, le message qu'on lit au milieu de la conversation ne bouge pas."""
+    with _browser(browser, "bureau.demo") as office:
+        url = _group(office, f"Coupure {_token()}", TECHNICIAN)
+        for index in range(1, 13):
+            _send(office, f"Message {index} pour une longue conversation.")
+    with _touch(browser, "technicien.demo") as phone:
+        phone.goto(url)
+        phone.evaluate("window.scrollTo(0, 0)")
+        phone.evaluate("window.sameDocument = true")
+        button = phone.locator(".chat-mute button")
+        steps = (
+            ("Rétablir", "Notifications coupées pour ce groupe"),
+            ("Couper", "Notifications de ce groupe rétablies."),
+        )
+        for word, said in steps:
+            button.tap()
+            expect(button).to_have_text(f"{word} les notifications de ce groupe")
+            expect(phone.locator("main").get_by_text(said).first).to_be_in_viewport()
+            expect(button).to_be_in_viewport()
+            assert phone.evaluate("window.scrollY") == 0
+            assert phone.evaluate("window.sameDocument === true")
+        phone.route(
+            "**/discussions/*/notifications/", lambda route: route.fulfill(status=500, body="panne")
+        )
+        button.tap()
+        failed = phone.locator("main").get_by_text("Le changement n'a pas abouti : réessayez.")
+        expect(failed.first).to_be_in_viewport()
+        expect(button).to_have_text("Couper les notifications de ce groupe")
+        phone.unroute("**/discussions/*/notifications/")
+        button.tap()
+        expect(button).to_have_text("Rétablir les notifications de ce groupe")
+        phone.reload()  # bien enregistré ; et aucun message en retard sur la page suivante
+        expect(button).to_have_text("Rétablir les notifications de ce groupe")
+        expect(phone.locator(".messages")).to_have_count(0)
+        _no_csp_violation(phone)
+
+    with _browser(browser, "bureau.demo", viewport={"width": 1280, "height": 600}) as office:
+        office.goto(url)
+        office.evaluate("window.scrollBy(0, -200)")
+        read = office.locator(".chat-msg", has_text="Message 9 pour")
+        button = office.locator(".chat-mute button")
+        before, place = read.bounding_box(), button.bounding_box()
+        assert place
+        # À la souris, sans « click() » : Playwright ferait défiler la page jusqu'au bouton collé.
+        office.mouse.click(place["x"] + place["width"] / 2, place["y"] + place["height"] / 2)
+        expect(button).to_have_text("Rétablir les notifications de ce groupe")
+        after = read.bounding_box()
+        assert before and after and abs(before["y"] - after["y"]) <= 1, (before, after)
+        _no_csp_violation(office)
+
+
+# Place du champ d'écriture, du dernier message et des onglets (R53-5).
+# Le clavier de Safari : posé sur la page, qui garde sa hauteur ; seul « visualViewport » le dit.
+# Compte les défilements demandés par la page (``window.moves``).
+# Bulles atteintes par un point de l'écran, du haut jusqu'au bas de l'en-tête et sur toute la
+# largeur de la conversation (R53-4).

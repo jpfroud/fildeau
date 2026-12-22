@@ -75,6 +75,8 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
         "group": group,
         "membership": membership,
         "messages_shown": display.decorate(reading.messages, viewer=request.user, people=people),
+        "mute_button": display.MUTE_BUTTONS[membership.muted],
+        "mute_line": display.MUTE_LINES[True] if membership.muted else "",
         "people": len(people),
         "older": reading.older,
         "oldest": reading.messages[0].id if reading.messages else 0,
@@ -219,10 +221,19 @@ def away(request, pk):
 @authenticated
 @require_POST
 def mute(request, pk):
-    """Notifications du groupe coupées ou rétablies, pour soi seul (FR-016)."""
+    """Notifications du groupe coupées ou rétablies, pour soi seul (FR-016). JSON pour le script,
+    qui change le bouton et le dit sans recharger la page (R53-2) ; sinon retour à la page."""
     membership = membership_or_403(request.user, pk)
     muted = request.POST.get("muted") == "1"
     services.set_muted(membership, muted)
+    if _wants_json(request):
+        return _json(
+            {
+                "muted": muted,
+                "button": display.MUTE_BUTTONS[muted],
+                "line": display.MUTE_LINES[muted],
+            }
+        )
     messages.success(
         request,
         "Notifications de ce groupe coupées." if muted else "Notifications de ce groupe rétablies.",

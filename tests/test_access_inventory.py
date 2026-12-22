@@ -19,6 +19,8 @@ EXPECTED_PUBLIC = {
     "accounts:login",
     "accounts:login_code",
     "accounts:login_recovery",
+    # Dit « ouvert » ou « session finie » avant un envoi, sans rien écrire (liste C2).
+    "accounts:session_state",
     "fleet:tracker",
     "healthz",
     "notifications:service_worker",

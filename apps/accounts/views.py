@@ -2,9 +2,10 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import NON_FIELD_ERRORS
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core.audit import record
 from apps.core.policies import access_policy, public_view, reads_anonymous_body
@@ -12,6 +13,7 @@ from apps.core.policies import access_policy, public_view, reads_anonymous_body
 from . import limits, two_factor
 from .forms import LoginForm, NewPasswordForm
 from .models import REFUSED_CODE
+from .sessions import passive_view
 
 REFUSED_WITHOUT_TWO_FACTOR = (
     "Connexion refusée : la double authentification n'a pas été activée dans les 7 jours. "
@@ -101,3 +103,21 @@ def password_change(request):
         {"form": form, "forced": forced},
         status=200 if form.retry_at is None else 429,
     )
+
+
+# Avant d'envoyer un formulaire sans HTMX, la page demande ici si le serveur répond et si la
+# session est ouverte (liste C2 : R25-12, R43-6, R42-6, R33-12 ; core/send_check.js).
+SESSION_OPEN = "ouvert"
+SESSION_ENDED = "session finie"
+
+
+@public_view
+@passive_view
+@require_GET
+def session_state(request):
+    """« ouvert » ou « session finie », en texte, jamais gardé en cache. Requête passive (R17) :
+    elle ne prolonge pas la session et n'écrit rien."""
+    state = SESSION_OPEN if request.user.is_authenticated else SESSION_ENDED
+    response = HttpResponse(state, content_type="text/plain; charset=utf-8")
+    response["Cache-Control"] = "no-store"
+    return response

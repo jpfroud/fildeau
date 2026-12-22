@@ -10,6 +10,8 @@ urlpatterns = [
     path("connexion/code/", views_two_factor.login_code, name="login_code"),
     path("connexion/code-de-secours/", views_two_factor.login_recovery, name="login_recovery"),
     path("deconnexion/", views.logout_view, name="logout"),
+    # Réseau et session vérifiés avant l'envoi d'un formulaire (liste C2, R25-12, R43-6).
+    path("session/etat/", views.session_state, name="session_state"),
     path("mot-de-passe/", views.password_change, name="password_change"),
     path("profil/", views.profile, name="profile"),
     path("profil/double-authentification/", views_two_factor.two_factor_page, name="two_factor"),

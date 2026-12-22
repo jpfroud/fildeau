@@ -145,6 +145,20 @@ def test_article_is_searched_then_read_again_before_being_kept(
     assert AuditEntry.objects.filter(action="bexio.article", new_value="MO-01").exists()
 
 
+@pytest.mark.parametrize("posted", ["²", "١", "1" * 5000, "-3", "0", ""])
+def test_an_odd_article_choice_is_refused_without_error(
+    bexio_on, bexio_fake, login_client, direction, posted
+):
+    """Revue GStack du lot F13 : un chiffre exotique ne mène jamais à une erreur 500."""
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    page = client.post("/reglages/bexio/article/", {"article": posted}, follow=True)
+    assert "Choisissez un article dans la liste." in page.content.decode()
+    assert Connection.objects.get().labour_article_id is None
+    reads = [seen for seen in bexio_fake.requests if seen.path.startswith("/2.0/article/")]
+    assert not [seen for seen in reads if seen.method == "GET"]
+
+
 def test_tokens_never_appear_in_the_tab(bexio_on, bexio_fake, login_client, direction):
     client = login_client(direction)
     finish(client, bexio_fake, start(client))

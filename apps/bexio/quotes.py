@@ -67,6 +67,7 @@ def accepted(connection) -> list[Quote]:
     rows = Api(connection).post(
         "/2.0/kb_offer/search?limit=50",
         [{"field": "kb_item_status_id", "value": ACCEPTED, "criteria": "="}],
+        expect=list,
     )
     rows = [
         row

@@ -182,13 +182,20 @@ class StubApi:
         self.connection = Connection(company_id=4242)
         self.search, self.payments = search, payments
 
-    def post(self, path, body):
-        return self.search
+    def post(self, path, body, *, expect=None):
+        return self._shaped(self.search, expect)
 
-    def get(self, path):
+    def get(self, path, *, expect=None):
         if isinstance(self.payments, Exception):
             raise self.payments
-        return list(self.payments)
+        return self._shaped(list(self.payments), expect)
+
+    @staticmethod
+    def _shaped(answer, expect):
+        """Comme ``Api.call`` : une réponse d'une autre forme que celle attendue est illisible."""
+        if expect is not None and not isinstance(answer, expect):
+            raise BexioError(Problem.UNREADABLE)
+        return answer
 
 
 def test_an_unreadable_answer_stops_the_pass_without_noting_anything(site, bureau):

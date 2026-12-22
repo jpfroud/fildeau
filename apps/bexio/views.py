@@ -61,6 +61,12 @@ def bexio_view(policy: str):
     return decorator
 
 
+def _chosen(request, name: str) -> int | None:
+    """Identifiant bexio choisi dans une liste : entier positif lisible, sinon ``None`` (un
+    chiffre exotique ou une suite de 5000 chiffres ne mène jamais à une erreur 500)."""
+    return client.read_id({"id": request.POST.get(name, "")})
+
+
 def _settings_page(request, *, articles=None, query=""):
     connection = bexio_connection.current(request)
     context = {
@@ -175,8 +181,11 @@ def articles(request):
                 rows = api.post(
                     f"/2.0/article/search?limit={ARTICLES_MAX}",
                     [{"field": field, "value": query, "criteria": "like"}],
+                    expect=list,
                 )
-                for row in rows if isinstance(rows, list) else []:
+                for row in rows:
+                    if not isinstance(row, dict) or not row.get("id"):
+                        continue
                     if row.get("id") not in {item["id"] for item in found}:
                         found.append(
                             {
@@ -195,12 +204,13 @@ def articles(request):
 def article(request):
     """Article de main-d'œuvre : relu dans bexio avant d'être gardé (FR-008)."""
     connection = bexio_connection.current(request)
-    chosen = request.POST.get("article", "")
-    if not chosen.isdigit() or not bexio_connection.usable(connection):
+    chosen = _chosen(request, "article")
+    if chosen is None or not bexio_connection.usable(connection):
         messages.error(request, "Choisissez un article dans la liste.")
         return redirect("bexio:settings")
     try:
-        found = bexio_connection.Api(connection).get(f"/2.0/article/{int(chosen)}")
+        found = bexio_connection.Api(connection).get(f"/2.0/article/{chosen}", expect=dict)
+        client.bexio_id(found)
     except BexioError as error:
         messages.error(request, error.message)
         return redirect("bexio:settings")
@@ -252,12 +262,12 @@ def _contact_link(request, pk):
     connection, back = _usable_or_back(request, requester)
     if back:
         return back
-    chosen = request.POST.get("contact", "")
-    if not chosen.isdigit():
+    chosen = _chosen(request, "contact")
+    if chosen is None:
         messages.error(request, "Choisissez un contact dans la liste.")
         return redirect("bexio:contact_search", pk=requester.pk)
     try:
-        contact = contacts.read(connection, int(chosen))
+        contact = contacts.read(connection, chosen)
     except BexioError as error:
         if error.kind == Problem.NOT_FOUND:
             messages.error(request, "Ce contact n'existe plus dans bexio : rien n'a été relié.")

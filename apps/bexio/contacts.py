@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.core.audit import record
 
+from .client import bexio_id
 from .connection import Api
 from .models import ContactLink
 
@@ -42,7 +43,7 @@ def _contact(row: dict, homonym: bool = False) -> Contact:
     street = " ".join(part for part in (row.get("street_name"), row.get("house_number")) if part)
     town = " ".join(part for part in (row.get("postcode"), row.get("city")) if part)
     return Contact(
-        id=int(row["id"]),
+        id=bexio_id(row),
         nr=str(row.get("nr") or ""),
         name=name.strip(),
         address=", ".join(part for part in (street, town) if part),
@@ -57,6 +58,7 @@ def search(connection, text: str) -> list[Contact]:
     rows = Api(connection).post(
         f"/2.0/contact/search?limit={SEARCH_MAX}",
         [{"field": "name_1", "value": text, "criteria": "like"}],
+        expect=list,
     )
     rows = [row for row in rows if isinstance(row, dict) and row.get("id")][:SEARCH_MAX]
     keys = [_key(str(row.get("name_1", ""))) for row in rows]
@@ -64,7 +66,7 @@ def search(connection, text: str) -> list[Contact]:
 
 
 def read(connection, contact_id: int) -> Contact:
-    return _contact(Api(connection).get(f"/2.0/contact/{int(contact_id)}"))
+    return _contact(Api(connection).get(f"/2.0/contact/{int(contact_id)}", expect=dict))
 
 
 def current_link(requester, connection) -> tuple[ContactLink | None, bool]:
@@ -135,9 +137,9 @@ def create(requester, data: dict, *, connection, actor) -> ContactLink:
         "mail": data.get("mail", ""),
         "phone_fixed": data.get("phone", ""),
     }
-    answer = Api(connection).post("/2.0/contact", body)
+    answer = Api(connection).post("/2.0/contact", body, expect=dict)
     contact = Contact(
-        id=int(answer["id"]),
+        id=bexio_id(answer),
         nr=str(answer.get("nr") or ""),
         name=data["name"],
         address="",

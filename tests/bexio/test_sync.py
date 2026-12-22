@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.bexio import client, drafts, sync
 from apps.bexio.connection import set_article
-from apps.bexio.models import Connection, ContactLink, Draft, DraftProblem, DraftState
+from apps.bexio.models import Connection, ContactLink, Draft, DraftProblem, DraftState, Problem
 from apps.core.models import AuditEntry
 from apps.interventions.models import Intervention, Status
 from tests import factories
@@ -204,6 +204,35 @@ def test_a_failure_during_the_pass_changes_nothing(linked, bexio_fake, bureau):
     assert draft.state == DraftState.DRAFT and draft.read_at == read_before
     assert result.line() == "RESULT bexio read=0 invoiced=0 problems=0"
     assert Connection.objects.get().last_sync_at is None
+
+
+def test_a_reading_of_the_wrong_shape_stops_the_pass_and_changes_nothing(
+    linked, bexio_fake, bureau
+):
+    """Une liste au lieu d'une facture est illisible, jamais lue comme « rien » (revue GStack)."""
+    item, draft = ready(bureau, bexio_fake, linked)
+    bexio_fake.set_status(draft.bexio_id, 9)
+    bexio_fake.mode = "wrong_shape"
+    read_before = draft.read_at
+    result = sync.run(sync.NIGHT)
+    item.refresh_from_db()
+    draft.refresh_from_db()
+    assert (result.state, result.stopped_by) == ("stopped", Problem.UNREADABLE)
+    assert item.status == Status.TERMINEE and draft.state == DraftState.DRAFT
+    assert draft.read_at == read_before
+    assert Connection.objects.get().last_problem == Problem.UNREADABLE
+
+
+def test_an_unexpected_state_stays_unknown_and_never_blocks_the_night(linked, bexio_fake, bureau):
+    """Un état qui n'est pas un petit entier : rien n'échoue, la ligne reste un brouillon."""
+    item, draft = ready(bureau, bexio_fake, linked)
+    bexio_fake.set_status(draft.bexio_id, "neuf")
+    result = sync.run(sync.NIGHT)
+    item.refresh_from_db()
+    draft.refresh_from_db()
+    assert result.state == "ok" and (result.read, result.invoiced) == (1, 0)
+    assert draft.state == DraftState.DRAFT and draft.bexio_status is None
+    assert item.status == Status.TERMINEE
 
 
 def test_too_many_requests_pauses_and_stops(linked, bexio_fake, bureau):

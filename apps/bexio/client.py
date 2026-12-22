@@ -154,7 +154,7 @@ def pause_seconds(headers: dict[str, str]) -> int:
     """Attente demandée par bexio (``RateLimit-Reset``, ``Retry-After``), bornée à une heure."""
     for name in ("ratelimit-reset", "retry-after"):
         value = headers.get(name, "").strip()
-        if value.isdigit():
+        if value.isascii() and value.isdecimal() and len(value) <= 9:
             return max(1, min(int(value), PAUSE_MAX))
     return PAUSE_DEFAULT
 
@@ -221,6 +221,31 @@ def request(
     except ValueError:
         raise BexioError(Problem.UNREADABLE, status=reply.status) from None
     return Response(reply.status, reply.headers, data)
+
+
+def read_id(row) -> int | None:
+    """Identifiant d'un objet lu dans bexio : entier positif qui tient dans la colonne (18 chiffres
+    au plus), sinon ``None``."""
+    text = str(row.get("id")) if isinstance(row, dict) else ""
+    if text.isascii() and text.isdecimal() and len(text) <= 18 and int(text) > 0:
+        return int(text)
+    return None
+
+
+def bexio_id(row) -> int:
+    """Identifiant exigé là où Fildeau écrit : sans lui, la réponse est illisible (revue GStack du
+    lot F13)."""
+    value = read_id(row)
+    if value is None:
+        raise BexioError(Problem.UNREADABLE)
+    return value
+
+
+def bexio_status(value) -> int | None:
+    """État d'un document lu dans bexio (``kb_item_status_id``) : un entier de trois chiffres au
+    plus, sinon inconnu ; une valeur inattendue ne bloque jamais l'enregistrement d'une ligne."""
+    text = str(value)
+    return int(text) if text.isascii() and text.isdecimal() and len(text) <= 3 else None
 
 
 def _oauth_error(reply: Reply) -> str:

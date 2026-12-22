@@ -18,6 +18,7 @@ from apps.core.models import AuditEntry
 from apps.interventions.models import Intervention, MaterialLine, Status, TimeEntry
 from tests import factories
 from tests.bexio.helpers import connect
+from tests.bexio_fake import _json
 
 pytestmark = pytest.mark.django_db
 MONDAY = date(2026, 12, 14)
@@ -187,6 +188,32 @@ def test_two_clicks_and_a_lost_answer_never_make_two_drafts(
     assert draft.state == DraftState.DRAFT and draft.bexio_id in bexio_fake.invoices
 
 
+def test_a_search_answer_of_the_wrong_shape_never_makes_a_second_draft(
+    linked, bexio_fake, login_client, bureau, done, monkeypatch
+):
+    """Revue GStack du lot F13 : après une réponse perdue, une recherche qui rend un objet au lieu
+    d'une liste est illisible ; elle n'est jamais lue comme « rien trouvé »."""
+    relate(done.bill_to, bexio_fake, linked, bureau)
+    client = login_client(bureau)
+    bexio_fake.lose_next_create = True
+    client.post(url(done))
+    assert len(bexio_fake.invoices) == 1  # créée dans bexio, réponse perdue
+    answer = bexio_fake._api
+
+    def search_as_object(method, path, payload):
+        if path == "/2.0/kb_invoice/search":
+            return _json(200, {"error": "inattendu"})
+        return answer(method, path, payload)
+
+    monkeypatch.setattr(bexio_fake, "_api", search_as_object)
+    page = client.post(url(done), follow=True)
+    assert "La réponse de bexio est illisible." in unescape(page.content.decode())
+    assert len(bexio_fake.invoices) == 1
+    assert len(bexio_fake.seen("/2.0/kb_invoice", "POST")) == 1
+    pending = Draft.objects.get()
+    assert pending.state == DraftState.PENDING and pending.claimed_until is None
+
+
 def test_a_claim_in_progress_turns_the_second_person_away(
     linked, bexio_fake, bureau, done, direction
 ):
@@ -196,6 +223,39 @@ def test_a_claim_in_progress_turns_the_second_person_away(
     with pytest.raises(drafts.DraftRefused, match="déjà en cours"):
         drafts.prepare(drafts.intervention_plan(done), connection=linked, actor=direction)
     assert not bexio_fake.seen("/2.0/kb_invoice", "POST")
+
+
+def test_a_draft_prepared_in_another_bexio_company_is_never_reused(
+    linked, bexio_fake, login_client, bureau, done
+):
+    """Le modèle le promet : une autre entreprise ne reprend jamais un brouillon de la première
+    (revue GStack du lot F13)."""
+    relate(done.bill_to, bexio_fake, linked, bureau)
+    client = login_client(bureau)
+    bexio_fake.lose_next_create = True
+    client.post(url(done))
+    # La Direction relie ensuite une autre entreprise, et le bureau y relie le destinataire.
+    other = linked.company_id + 1
+    Connection.objects.update(company_id=other)
+    ContactLink.objects.update(company_id=other)
+    page = client.post(url(done), follow=True)
+    assert drafts.OTHER_COMPANY in unescape(page.content.decode())
+    assert len(bexio_fake.seen("/2.0/kb_invoice", "POST")) == 1
+    pending = Draft.objects.get()
+    assert pending.state == DraftState.PENDING and pending.company_id == linked.company_id
+
+
+def test_an_article_read_without_identifier_creates_nothing_and_frees_the_line(
+    linked, bexio_fake, login_client, bureau, done
+):
+    """Revue GStack du lot F13 : l'article relu sans identifiant est illisible, jamais une 500."""
+    relate(done.bill_to, bexio_fake, linked, bureau)
+    del bexio_fake.articles[501]["id"]
+    page = login_client(bureau).post(url(done), follow=True)
+    assert "La réponse de bexio est illisible." in unescape(page.content.decode())
+    assert not bexio_fake.invoices
+    pending = Draft.objects.get()
+    assert pending.state == DraftState.PENDING and pending.claimed_until is None
 
 
 @pytest.mark.django_db(transaction=True)

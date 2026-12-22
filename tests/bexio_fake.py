@@ -56,9 +56,8 @@ def _json(status, data, **headers):
 class FakeBexio:
     def __init__(self):
         self.requests: list[Seen] = []
-        self.mode = (
-            ""  # down, slow, maintenance, rate_limited, unauthorized, forbidden, garbage, huge
-        )
+        # down, slow, maintenance, rate_limited, unauthorized, forbidden, garbage, huge, wrong_shape
+        self.mode = ""
         self.retry_after = "120"
         self.lose_next_create = False
         self.give_refresh = True
@@ -216,6 +215,10 @@ class FakeBexio:
             return Reply(200, {"content-type": "text/html"}, b"<html>pas du JSON</html>")
         if self.mode == "huge":
             return Reply(200, {"content-type": "application/json"}, b"[" * 10, truncated=True)
+        if self.mode == "wrong_shape" and parts.path.startswith(("/2.0/", "/3.0/")):
+            # JSON valable de la mauvaise forme : une liste pour une lecture, un objet pour une
+            # recherche ou une création (revue GStack du lot F13).
+            return _json(200, [] if method == "GET" else {})
         if parts.path == TOKEN:
             return self._token(form)
         if parts.path == REVOKE:

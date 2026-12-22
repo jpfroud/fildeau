@@ -12,6 +12,7 @@ import base64
 import hashlib
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db import transaction
@@ -74,8 +75,6 @@ def pkce_pair() -> tuple[str, str]:
 
 
 def authorize_url(*, state: str, challenge: str, redirect_uri: str) -> str:
-    from urllib.parse import urlencode
-
     query = urlencode(
         {
             "client_id": settings.BEXIO_CLIENT_ID,
@@ -124,16 +123,15 @@ def connect(actor, *, code: str, verifier: str, redirect_uri: str) -> Connection
         "GET", client.api_origin() + "/2.0/company_profile", deadline=deadline, token=access
     ).data
     company = profiles[0] if isinstance(profiles, list) and profiles else {}
-    if not isinstance(user, dict) or not user.get("id") or not company.get("id"):
-        raise BexioError(Problem.UNREADABLE)
+    user_id, company_id = client.bexio_id(user), client.bexio_id(company)
     now = timezone.now()
     with transaction.atomic():
         Connection.objects.all().delete()
         connection = Connection.objects.create(
             state=ConnectionState.CONNECTED,
-            company_id=int(company["id"]),
+            company_id=company_id,
             company_name=str(company.get("name", ""))[:200],
-            bexio_user_id=int(user["id"]),
+            bexio_user_id=user_id,
             connected_by=actor,
             connected_at=now,
             access_token=sealing.seal(TOKEN_LABEL, access),
@@ -187,7 +185,7 @@ def disconnect(actor) -> None:
 def set_article(actor, connection: Connection, article: dict) -> None:
     """Article de main-d'œuvre choisi parmi ceux de bexio (FR-008) ; son prix n'est pas gardé."""
     Connection.objects.filter(pk=connection.pk).update(
-        labour_article_id=int(article["id"]),
+        labour_article_id=client.bexio_id(article),
         labour_article_code=str(article.get("intern_code", ""))[:100],
         labour_article_name=str(article.get("intern_name", ""))[:200],
     )
@@ -215,13 +213,13 @@ class Api:
         self.connection = connection
         self.deadline = deadline or Deadline()
 
-    def get(self, path: str):
-        return self.call("GET", path)
+    def get(self, path: str, *, expect: type | None = None):
+        return self.call("GET", path, expect=expect)
 
-    def post(self, path: str, body):
-        return self.call("POST", path, json_body=body)
+    def post(self, path: str, body, *, expect: type | None = None):
+        return self.call("POST", path, json_body=body, expect=expect)
 
-    def call(self, method: str, path: str, *, json_body=None):
+    def call(self, method: str, path: str, *, json_body=None, expect: type | None = None):
         if not usable(self.connection):
             raise BexioError(Problem.RENEW)
         self._check_pause()
@@ -238,6 +236,12 @@ class Api:
                 if again.kind == Problem.RENEW:
                     _mark_renew(self.connection.pk)
                 raise
+        if expect is not None and not isinstance(answer.data, expect):
+            # Une liste attendue (recherche) ou un objet (lecture, création) : toute autre forme
+            # est illisible, jamais lue comme « rien trouvé » (revue GStack du lot F13).
+            error = BexioError(Problem.UNREADABLE, status=answer.status)
+            self._note(error)
+            raise error
         return answer.data
 
     def _send(self, method, path, token, json_body):

@@ -62,6 +62,13 @@ def test_every_route_declares_office_or_direction():
         assert view.access_policy == expected, name
 
 
+def test_every_route_runs_outside_the_request_transaction():
+    """Un jeton renouvelé est gardé même si la suite du geste échoue : bexio a pu retirer
+    l'ancien jeton de rafraîchissement (research.md R5 ; revue GStack du lot F13)."""
+    for name, _path, view in ROUTES:
+        assert "default" in getattr(view, "_non_atomic_requests", set()), name
+
+
 @pytest.mark.parametrize("enabled", [True, False])
 @pytest.mark.parametrize(("name", "path"), [(name, path) for name, path, _v in ROUTES])
 def test_field_and_subcontractor_get_403_everywhere(

@@ -24,6 +24,7 @@ EXPECTED = {
     "maintenance": "bexio est en maintenance.",
     "garbage": "La réponse de bexio est illisible.",
     "huge": "La réponse de bexio est illisible.",
+    "wrong_shape": "La réponse de bexio est illisible.",
 }
 CANARY = "CANARI-TEXTE-BRUT-DE-BEXIO"
 

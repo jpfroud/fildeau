@@ -24,7 +24,7 @@ from apps.worksites import services as worksite_services
 from apps.worksites.models import Deposit, Worksite
 
 from . import connection as bexio_connection
-from .client import BexioError, Deadline
+from .client import BexioError, Deadline, bexio_id, bexio_status, read_id
 from .drafts import CLAIM
 from .models import (
     ConnectionState,
@@ -149,7 +149,7 @@ def _read(api, pk, result: Result) -> None:
         _adopt(api, draft, result)
         return
     try:
-        invoice = api.get(f"/2.0/kb_invoice/{int(draft.bexio_id)}")
+        invoice = api.get(f"/2.0/kb_invoice/{int(draft.bexio_id)}", expect=dict)
     except BexioError as error:
         if error.kind != Problem.NOT_FOUND:
             raise
@@ -176,7 +176,7 @@ def _amount(value) -> Decimal | None:
 
 def _last_day(payments) -> date | None:
     days = []
-    for payment in payments if isinstance(payments, list) else []:
+    for payment in payments:
         try:
             days.append(date.fromisoformat(str(payment.get("date", ""))[:10]))
         except AttributeError, ValueError:
@@ -187,7 +187,7 @@ def _last_day(payments) -> date | None:
 def _payments_day(api, fields, result: Result) -> date | None:
     """Date du dernier paiement ; une facture supprimée entre les deux lectures est introuvable."""
     try:
-        payments = api.get(f"/2.0/kb_invoice/{fields['bexio_id']}/payment")
+        payments = api.get(f"/2.0/kb_invoice/{fields['bexio_id']}/payment", expect=list)
     except BexioError as error:
         if error.kind != Problem.NOT_FOUND:
             raise
@@ -205,21 +205,21 @@ def _check_deposit(api, pk, result: Result) -> None:
     found = api.post(
         "/2.0/kb_invoice/search",
         [{"field": "document_nr", "value": deposit.reference, "criteria": "="}],
+        expect=list,  # toute autre forme arrête la passe comme une panne : rien n'est noté
     )
     result.read += 1
-    if not isinstance(found, list):
-        raise BexioError(Problem.UNREADABLE)  # arrête la passe comme une panne : rien n'est noté
-    found = [row for row in found if isinstance(row, dict) and str(row.get("id", "")).isdigit()]
+    found = [
+        row for row in found if read_id(row)
+    ]  # lecture seule : une ligne illisible est écartée
     fields = {"company_id": api.connection.company_id, "outcome": DepositOutcome.NOT_FOUND}
     fields.update(bexio_id=None, amount_read=None, paid_on=None)
     if len(found) > 1:
         fields["outcome"] = DepositOutcome.SEVERAL
     elif found:
         invoice = found[0]
-        status = str(invoice.get("kb_item_status_id", ""))
-        outcome = DEPOSIT_OUTCOMES.get(int(status) if status.isdigit() else None)
+        outcome = DEPOSIT_OUTCOMES.get(bexio_status(invoice.get("kb_item_status_id")))
         fields["outcome"] = outcome or DepositOutcome.OPEN
-        fields["bexio_id"] = int(invoice["id"])
+        fields["bexio_id"] = read_id(invoice)
         fields["amount_read"] = _amount(invoice.get("total"))
         if outcome in (DepositOutcome.PAID, DepositOutcome.PARTIAL):
             fields["paid_on"] = _payments_day(api, fields, result)
@@ -241,6 +241,7 @@ def _adopt(api, draft: Draft, result: Result) -> None:
         found = api.post(
             "/2.0/kb_invoice/search",
             [{"field": "api_reference", "value": draft.api_reference, "criteria": "="}],
+            expect=list,
         )
     except BexioError:
         Draft.objects.filter(pk=draft.pk).update(claimed_until=None)
@@ -249,12 +250,12 @@ def _adopt(api, draft: Draft, result: Result) -> None:
     found = [row for row in found if isinstance(row, dict) and row.get("id")]
     fields = {"claimed_until": None, "read_at": timezone.now()}
     if found:
-        invoice = min(found, key=lambda row: int(row["id"]))
+        invoice = min(found, key=bexio_id)
         fields.update(
             state=DraftState.DRAFT,
-            bexio_id=int(invoice["id"]),
+            bexio_id=bexio_id(invoice),
             document_nr=str(invoice.get("document_nr") or "")[:50],
-            bexio_status=invoice.get("kb_item_status_id"),
+            bexio_status=bexio_status(invoice.get("kb_item_status_id")),
         )
         if len(found) > 1:
             fields["problem"] = DraftProblem.DUPLICATE
@@ -268,7 +269,7 @@ def _settle(pk, invoice: dict | None, result: Result) -> None:
     draft = Draft.objects.select_for_update().select_related("prepared_by").get(pk=pk)
     if draft.state not in (DraftState.DRAFT, DraftState.INVOICED):
         return
-    status = invoice.get("kb_item_status_id") if invoice else None
+    status = bexio_status(invoice.get("kb_item_status_id")) if invoice else None
     draft.read_at, draft.bexio_status = timezone.now(), status
     before = draft.problem
     if invoice is None or status == CANCELLED_STATUS:

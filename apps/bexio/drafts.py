@@ -26,7 +26,7 @@ from apps.interventions.models import Status
 from apps.worksites import states
 from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Worksite
 
-from .client import BexioError
+from .client import BexioError, bexio_id, bexio_status
 from .connection import Api
 from .models import OPEN_DRAFT_STATES, ContactLink, Draft, DraftProblem, DraftState, Problem
 
@@ -217,7 +217,7 @@ def positions(plan: Plan, article: dict | None) -> list[dict]:
         lines.append(
             {
                 "type": "KbPositionArticle",
-                "article_id": int(article["id"]),
+                "article_id": bexio_id(article),
                 "amount": f"{Decimal(plan.minutes) / 60:.2f}",
                 "unit_id": article.get("unit_id"),
                 "unit_price": article.get("sale_price"),
@@ -282,6 +282,10 @@ def _claim(plan: Plan, connection, actor) -> Draft:
     now = timezone.now()
     lookup = {"intervention": plan.obj} if plan.kind == "i" else {"worksite": plan.obj}
     existing = Draft.objects.filter(state__in=OPEN_DRAFT_STATES, **lookup).first()
+    if existing is not None and existing.company_id != connection.company_id:
+        # Préparé dans une autre entreprise bexio : jamais repris ici, sinon la ligne garderait
+        # la première entreprise et la relecture ne la lirait plus (revue GStack du lot F13).
+        raise DraftRefused(OTHER_COMPANY)
     if existing is None:
         attempt = (Draft.objects.filter(**lookup).aggregate(top=Max("attempt"))["top"] or 0) + 1
         try:
@@ -313,6 +317,10 @@ def _claim(plan: Plan, connection, actor) -> Draft:
 
 
 BUSY = "La préparation de cette facture est déjà en cours. Attendez une minute, puis rechargez."
+OTHER_COMPANY = (
+    "Cette facture a été préparée dans une autre entreprise bexio que celle reliée aujourd'hui : "
+    "rien n'a été créé. Saisissez la référence de la facture à la main."
+)
 
 
 def prepare(plan: Plan, *, connection, actor) -> Draft:
@@ -335,16 +343,19 @@ def prepare(plan: Plan, *, connection, actor) -> Draft:
         found = api.post(
             "/2.0/kb_invoice/search",
             [{"field": "api_reference", "value": draft.api_reference, "criteria": "="}],
+            expect=list,
         )
         found = [row for row in found if isinstance(row, dict) and row.get("id")]
         if found:
-            invoice = min(found, key=lambda row: int(row["id"]))
+            invoice = min(found, key=bexio_id)
             problem = DraftProblem.DUPLICATE if len(found) > 1 else ""
         else:
             article = None
             if plan.minutes:
                 try:
-                    article = api.get(f"/2.0/article/{int(connection.labour_article_id)}")
+                    article = api.get(
+                        f"/2.0/article/{int(connection.labour_article_id)}", expect=dict
+                    )
                 except BexioError as error:
                     if error.kind == Problem.NOT_FOUND:
                         raise DraftRefused(
@@ -361,18 +372,20 @@ def prepare(plan: Plan, *, connection, actor) -> Draft:
                     "api_reference": draft.api_reference,
                     "positions": positions(plan, article),
                 },
+                expect=dict,
             )
             problem = ""
+        invoice_id = bexio_id(invoice)
     except BexioError, DraftRefused:
         Draft.objects.filter(pk=draft.pk).update(claimed_until=None)
         raise
     Draft.objects.filter(pk=draft.pk).update(
         state=DraftState.DRAFT,
         claimed_until=None,
-        bexio_id=int(invoice["id"]),
+        bexio_id=invoice_id,
         document_nr=str(invoice.get("document_nr") or "")[:50],
         contact_id=link.contact_id,
-        bexio_status=invoice.get("kb_item_status_id"),
+        bexio_status=bexio_status(invoice.get("kb_item_status_id")),
         read_at=timezone.now(),
         problem=problem,
     )

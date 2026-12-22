@@ -129,3 +129,28 @@ def test_requests_carry_the_token_and_a_generic_agent(bexio_fake):
     seen = bexio_fake.requests[-1]
     assert seen.headers["Authorization"] == "Bearer jeton-factice"
     assert seen.headers["User-Agent"] == "Fildeau"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [None, [], {}, {"id": None}, {"id": ""}, {"id": "abc"}, {"id": -4}, {"id": 0}, {"id": 1.5}]
+    + [{"id": "²"}, {"id": "١٢"}, {"id": 10**18}, {"id": True}],
+)
+def test_an_unexpected_identifier_is_unreadable(row):
+    """Revue GStack du lot F13 : un identifiant inattendu n'est jamais lu comme un autre."""
+    with pytest.raises(client.BexioError) as caught:
+        client.bexio_id(row)
+    assert caught.value.kind == Problem.UNREADABLE
+
+
+def test_identifiers_and_states_read_from_bexio():
+    assert client.bexio_id({"id": 42}) == 42 and client.bexio_id({"id": "42"}) == 42
+    assert client.bexio_id({"id": 10**18 - 1}) == 10**18 - 1
+    states = [client.bexio_status(value) for value in (9, "16", None, "neuf", -1, 1.0, 1000)]
+    assert states == [9, 16, None, None, None, None, None]
+
+
+@pytest.mark.parametrize(("value", "seconds"), [("30", 30), ("²", 60), ("1" * 5000, 60), ("", 60)])
+def test_an_odd_pause_header_falls_back_to_the_default_pause(value, seconds):
+    """Revue GStack du lot F13 : un en-tête exotique ne fait jamais échouer le geste."""
+    assert client.pause_seconds({"retry-after": value}) == seconds

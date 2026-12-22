@@ -61,6 +61,19 @@ def test_link_only_after_an_explicit_choice_read_again(
     assert chosen["nr"] in page and "Défaire le lien" in page
 
 
+@pytest.mark.parametrize("posted", ["²", "1" * 5000, "abc"])
+def test_an_odd_contact_choice_is_refused_without_error(
+    linked, bexio_fake, login_client, bureau, requester, posted
+):
+    """Revue GStack du lot F13 : un chiffre exotique ne mène jamais à une erreur 500."""
+    client = login_client(bureau)
+    page = client.post(
+        f"/bexio/demandeurs/{requester.pk}/contact/", {"contact": posted}, follow=True
+    )
+    assert "Choisissez un contact dans la liste." in page.content.decode()
+    assert not ContactLink.objects.exists()
+
+
 def test_changing_then_undoing_the_link_is_journaled(
     linked, bexio_fake, login_client, bureau, requester
 ):

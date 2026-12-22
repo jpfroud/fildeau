@@ -477,6 +477,13 @@ class RefusedSubscription(ValueError):
     """Adresse ou valeurs d'abonnement refusées (400, sans détail technique)."""
 
 
+def forget_devices(user) -> int:
+    """Retire tous les appareils d'un compte : ses sessions viennent d'être fermées (téléphone
+    perdu, D-541) ou il vient d'être désactivé (FR-007). Combien l'ont été."""
+    removed, _ = Device.objects.filter(user=user).delete()
+    return removed
+
+
 @transaction.atomic
 def subscribe(user, *, endpoint: str, p256dh: str, auth: str, user_agent: str) -> Device:
     """Crée ou reprend l'appareil de cet abonnement (un abonnement = un compte, D-218) ; au plus

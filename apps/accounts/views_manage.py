@@ -7,13 +7,12 @@ authentification, désactivation). Un compte se crée avec sa fiche (``staff:new
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.audit import record
 from apps.core.policies import access_policy
 
-from . import two_factor
+from . import open_work, two_factor
 from .forms import AccountUpdateForm, ProvisionalPasswordForm
 from .models import User
 
@@ -72,7 +71,22 @@ def account_detail(request, pk):
             "form": form,
             "two_factor_state": two_factor.state(account),
             "two_factor_reset": two_factor.last_reset(account),
+            # Départ (D-540) : ce qui est encore à son nom, dans la confirmation, puis sur la page
+            # d'un compte désactivé. Son propre compte ne se désactive pas : rien à lire.
+            "open_work": open_work.of(account) if account.pk != request.user.pk else (),
         },
+    )
+
+
+@direction_only
+@require_http_methods(["GET"])
+def account_open_work(request, pk):
+    """« Encore à son nom » (D-540) : chaque chose et la page où elle se règle, en lecture."""
+    account = _account(pk)
+    return render(
+        request,
+        "accounts/account_open_work.html",
+        {"account": account, "open_work": open_work.of(account)},
     )
 
 
@@ -92,8 +106,8 @@ def account_two_factor_reset(request, pk):
         two_factor.reset(account, actor=request.user)
         messages.success(
             request,
-            "Double authentification réinitialisée et sessions du compte fermées. À sa "
-            "prochaine connexion, le compte pourra l'activer à nouveau.",
+            "Double authentification réinitialisée, sessions fermées et appareils retirés des "
+            "notifications. À sa prochaine connexion, le compte pourra l'activer à nouveau.",
         )
         return redirect("accounts:detail", pk=account.pk)
     return render(
@@ -111,12 +125,14 @@ def account_deactivate(request, pk):
         messages.error(request, "Vous ne pouvez pas désactiver votre propre compte.")
     elif account.is_active:
         account.is_active = False
-        account.sessions_revoked_at = timezone.now()
-        account.save(update_fields=["is_active", "sessions_revoked_at"])
+        account.close_sessions("is_active")
         record(
             "account.deactivate", actor=request.user, object_type="account", object_id=account.pk
         )
-        messages.success(request, "Compte désactivé : il ne peut plus se connecter.")
+        messages.success(
+            request,
+            "Compte désactivé : il ne peut plus se connecter et ne reçoit plus de notification.",
+        )
     return redirect("accounts:detail", pk=account.pk)
 
 
@@ -149,8 +165,8 @@ def account_password_reset(request, pk):
         )
         messages.success(
             request,
-            "Mot de passe provisoire enregistré et sessions fermées. Il devra être changé à la "
-            "prochaine connexion.",
+            "Mot de passe provisoire enregistré, sessions fermées et appareils retirés des "
+            "notifications. Il devra être changé à la prochaine connexion.",
         )
         return redirect("accounts:detail", pk=account.pk)
     return render(
@@ -162,10 +178,12 @@ def account_password_reset(request, pk):
 @require_POST
 def account_close_sessions(request, pk):
     account = _account(pk)
-    account.sessions_revoked_at = timezone.now()
-    account.save(update_fields=["sessions_revoked_at"])
+    account.close_sessions()
     record(
         "account.sessions_closed", actor=request.user, object_type="account", object_id=account.pk
     )
-    messages.success(request, "Le compte est déconnecté de tous ses appareils.")
+    messages.success(
+        request,
+        "Le compte est déconnecté de tous ses appareils, qui ne reçoivent plus de notification.",
+    )
     return redirect("accounts:detail", pk=account.pk)

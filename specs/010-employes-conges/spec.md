@@ -6,7 +6,7 @@
 
 **Status**: Spécifiée et planifiée ; construite sur la branche du lot (état réel : « Suites », en fin de document).
 
-**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429). Les heures : spécification 015.
+**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429) ; enfin le départ d'un employé et le téléphone perdu (US10, FR-040 et FR-041, D-540 et D-541). Les heures : spécification 015.
 
 **Input**: Lot F4 du programme (`docs/plans/backlog.md`, section « F4 — Employés, congés et jours fériés ») : fiche de chaque employé, couleur de planning choisie par la Direction, droits annuels, demandes de congé et leur décision, jours fériés du canton choisi et fermetures, solde annuel avec demi-journées et fériés, effacement des absences anciennes selon la durée réglée par la Direction (rien n'est effacé tant qu'elle ne l'a pas fixée, D-075). Besoins B-43 (congés et absences) et B-52 (fiche employé). Écrans : « Employés » (maquette s1-16, la référence), « Fiche détaillée d'un employé » (s1-14, en plus simple), « Profil » (mes congés).
 
@@ -41,6 +41,8 @@ Contrôle des demandes du client (rang 16 du plan) : la maquette s1-14 montre un
 - Q: Comment ajouter un employé ? → A: D'une page : la personne et ce que l'on sait de sa fiche, puis sa connexion ; l'identifiant est proposé d'après le prénom et le nom (« prenom.nom », un nombre s'il est pris) et reste modifiable ; la photo vient ensuite, avec l'accord (D-427).
 - Q: Que faut-il voir avant d'accepter un congé ? → A: Ce qu'il restera après, année par année : « Restant 2027 : 25 jours, 15 après ce congé », en ambre s'il manque des jours. La Direction reste libre d'accepter (D-426).
 - Q: Quand un document est-il effacé ? → A: Tout de suite quand la Direction le retire. Après un départ, avec la durée de conservation que la Direction a choisie (2, 3, 5 ou 10 ans, D-186), comptée depuis la désactivation du compte ; tant qu'aucune durée n'est choisie, rien ne s'efface seul (D-423).
+- Q: Que montrer avant de désactiver un compte ? → A: Ce qui est encore à son nom, avec le nombre et un lien : interventions à venir ou en cours, étapes de chantier, demandes de congé en attente, semaines d'heures pas encore validées. La Direction reste libre de désactiver ; la même liste reste sur la page du compte tant qu'elle n'est pas vide (D-540).
+- Q: Et si la personne a perdu son téléphone ? → A: Fermer ses sessions, lui donner un mot de passe provisoire ou réinitialiser sa double authentification retire aussi ses appareils des notifications, comme la désactivation ; le message le dit. Elle les active de nouveau dans « Profil » (D-541).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -203,6 +205,25 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 
 ---
 
+### User Story 10 - Un employé part, ou perd son téléphone (Priority: P1)
+
+Un employé quitte l'entreprise : la Direction désactive son compte en sachant ce qu'il laisse, le confie à quelqu'un d'autre et valide ses dernières heures. Un employé perd son téléphone : la Direction ferme ses sessions, et ce téléphone n'affiche plus rien.
+
+**Why this priority**: un rendez-vous resté au nom d'une personne partie n'est fait par personne, et ses heures ne se valident plus une fois le compte désactivé ; un téléphone perdu affichait encore les urgences.
+
+**Independent Test**: une personne a deux rendez-vous, une étape, une demande de congé et trois semaines à valider : la confirmation de désactivation donne ces quatre nombres, chacun mène à sa liste. Une fois le compte désactivé, sa page montre la même liste, qui se vide à mesure. Un appareil inscrit aux notifications ne reçoit plus rien dès que la Direction déconnecte le compte.
+
+**Acceptance Scenarios**:
+
+1. **Given** un technicien avec des rendez-vous, une étape de chantier, une demande en attente et des semaines terminées, **When** la Direction ouvre « Désactiver le compte », **Then** la confirmation dit pour chacun combien, avec un lien vers la liste, et « Désactiver le compte » reste possible.
+2. **Given** ce compte désactivé, **When** la Direction ouvre sa page, **Then** « Encore à son nom » est en tête ; **When** le dernier point est réglé, **Then** la carte n'est plus là.
+3. **Given** une personne dont rien n'est au nom, **When** la Direction ouvre « Désactiver le compte », **Then** la confirmation est la phrase habituelle, sans liste vide.
+4. **Given** des semaines pas encore validées, **When** la Direction lit la confirmation, **Then** elle apprend qu'il faut les valider avant ; **Given** le compte désactivé, **Then** la page dit de le réactiver pour les valider (015, FR-013).
+5. **Given** un technicien dont le téléphone est inscrit aux notifications, **When** la Direction le déconnecte, lui donne un mot de passe provisoire, réinitialise sa double authentification ou désactive son compte, **Then** aucun de ses appareils ne reçoit plus rien, le message le dit, et ceux des autres ne changent pas.
+6. **Given** le Bureau ou un technicien, **When** il ouvre une de ces adresses, **Then** il reçoit 403.
+
+---
+
 ### Edge Cases
 
 - Demande dont tous les jours sont un week-end, un férié ou une fermeture : acceptée, elle compte 0 jour (le nombre de jours comptés est affiché avant l'envoi de la décision).
@@ -221,6 +242,10 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 - Deux retraits du même document en même temps : le second apprend qu'il était déjà retiré.
 - Fichier disparu du serveur : 404 à l'ouverture ; la Direction peut toujours retirer le document.
 - Nom sans lettre latine : aucun identifiant n'est proposé, la Direction l'écrit.
+- Personne partie depuis longtemps sans que ses semaines aient été validées : les douze plus anciennes sont listées, puis « Et n autres, plus récentes. » ; rien n'est compté après le jour où la purge a vu le compte désactivé, ni avant l'entrée ou la création du compte.
+- Étape terminée ou retirée, chantier annulé, intervention à contrôler ou terminée : plus à son nom, puisqu'il n'y a plus rien à y faire.
+- Son propre compte : aucune liste, il ne se désactive pas.
+- Compte du bureau qui n'intervient pas sur le terrain : aucune semaine d'heures ; ses demandes de congé se voient.
 - Jour férié qui ne tombe pas l'année montrée (report neuchâtelois) : son choix « travaillé » ou non est gardé quand on enregistre cette année-là.
 
 ## Requirements *(mandatory)*
@@ -286,6 +311,11 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 - **FR-038**: Une fois un canton choisi, le système DOIT refuser de le remettre à vide ; le choix d'un jour férié que l'année montrée n'a pas DOIT être gardé. Chaque jour férié DOIT être montré avec son jour de la semaine.
 - **FR-039**: La durée de conservation (FR-019) DOIT se choisir dans Paramètres, onglet « Conservation », Direction seule.
 
+**Départ et téléphone perdu (US10, lot L6)**
+
+- **FR-040**: Avant de désactiver un compte, la confirmation DOIT montrer ce qui est encore au nom de la personne, avec le nombre et un lien vers la liste : interventions à venir ou en cours (« À planifier », « Planifiée », « En cours », « À poursuivre »), étapes de chantier gardées et pas terminées d'un chantier non annulé, demandes de congé en attente, semaines d'heures commencées et pas encore validées. La désactivation DOIT rester possible. La même liste DOIT rester sur la page du compte désactivé tant qu'elle n'est pas vide. Direction seule ; le nombre de lectures NE DOIT pas dépendre de ce que la personne laisse.
+- **FR-041**: Fermer les sessions d'un compte, lui donner un mot de passe provisoire, réinitialiser sa double authentification ou le désactiver DOIT retirer dans le même enregistrement tous ses appareils des notifications, et l'écran DOIT le dire, avant et après. La même règle DOIT valoir pour un sous-traitant (018).
+
 **Commun**
 
 - **FR-021**: Toutes les nouvelles adresses DOIVENT déclarer leur politique d'accès (Direction, bureau, ou connecté pour « Mes congés » et la photo avec contrôle de l'objet) ; un technicien NE DOIT jamais voir la page d'un autre employé, une demande d'un autre, ni aucun prix.
@@ -318,6 +348,7 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 - **SC-009**: Pour chaque adresse des documents d'un employé, un essai négatif par rôle : Bureau, autre technicien, intervenant du bureau, sous-traitant, personne non connectée ; aucun n'apprend le nom, le nombre ni le contenu (tests).
 - **SC-010**: Le nom d'un document d'employé n'est trouvé par aucune recherche ni aucune liste de documents de l'application, et n'est écrit dans aucune ligne du journal (tests).
 - **SC-011**: Aucune saisie n'est perdue par une erreur sur « Ajouter un employé », « Modifier la fiche », « Droits annuels » ni « Jours fériés » : tout reste écrit, sauf un mot de passe et un fichier (tests).
+- **SC-013**: Aucune des quatre sortes de choses laissées par une personne partie n'est oubliée à l'écran, et chaque lien de la liste s'ouvre encore une fois le compte désactivé (tests) ; un téléphone perdu ne reçoit plus aucune notification après l'un des quatre gestes (tests, SC-004 de la spécification 004 gardé).
 - **SC-012**: Chaque écran du lot tient sans défilement de côté à 320 px avec un mot de 30 lettres larges, et se lit sans défaut d'accessibilité grave au téléphone et au bureau (E2E).
 
 ## Assumptions

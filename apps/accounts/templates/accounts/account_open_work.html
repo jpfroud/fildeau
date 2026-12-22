@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Encore au nom {{ account.display_name|de }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Départ d'un employé (D-540) : tout ce que la personne laisse, chaque ligne mène à la page où elle se règle. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:detail' account.pk %}"><span class="visually-hidden">Retour au compte {{ account.display_name|de }}</span></a>
+    <h1 class="i-users">Encore à son nom</h1>
+    {% if account.is_active %}{% include "core/_head_context.html" with work=account.display_name state="Actif" state_class="status status--ok" %}{% else %}{% include "core/_head_context.html" with work=account.display_name state="Désactivé" state_class="status status--off" %}{% endif %}
+  </div>
+  {% for group in open_work %}
+    <section class="emp-open-group" aria-labelledby="{{ group.anchor }}">
+      <h2 id="{{ group.anchor }}" class="card-title {{ group.icon }}">{{ group.count }} {{ group.label }}</h2>
+      {% if group.advice %}<p class="hint">{{ group.advice }}</p>{% endif %}
+      <ul class="rows rows--links emp-open">
+        {% for item in group.items %}
+          <li><a class="row-link" href="{{ item.url }}"><span class="row-label">{{ item.text }}{% if item.detail %}<span class="hint">{{ item.detail }}</span>{% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% if group.more %}<p class="hint">Et {{ group.more }} autre{{ group.more|pluralize }}, plus récente{{ group.more|pluralize }}.</p>{% endif %}
+    </section>
+  {% empty %}
+    <p class="notice">Plus rien n'est à son nom.</p>
+  {% endfor %}
+{% endblock %}

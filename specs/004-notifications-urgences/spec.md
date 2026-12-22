@@ -177,7 +177,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **FR-004**: Chaque personne DOIT pouvoir activer les notifications de l'appareil qu'elle utilise depuis Profil (autorisation du navigateur, puis notification d'essai), voir la liste de ses appareils (nom lisible, date d'activation) et en retirer un.
 - **FR-005**: Profil DOIT expliquer quand l'activation n'est pas possible : autorisation refusée (comment la redonner), iPhone sans ajout à l'écran d'accueil (comment l'ajouter), navigateur incapable.
 - **FR-006**: Une notification active sur un appareil DOIT aussi être affichée par cet appareil ; le texte transmis au service de notification du téléphone ou du navigateur NE DOIT contenir que le type et le numéro (ni nom, ni adresse, ni objet, ni description, ni prix).
-- **FR-007**: Un appareil que le service de notification déclare inconnu ou expiré DOIT être retiré automatiquement ; tous les appareils d'un compte désactivé DOIVENT être retirés.
+- **FR-007**: Un appareil que le service de notification déclare inconnu ou expiré DOIT être retiré automatiquement ; tous les appareils d'un compte désactivé DOIVENT être retirés, et depuis le lot L6 (D-541) tous ceux d'un compte dont la Direction ferme les sessions, change le mot de passe ou réinitialise la double authentification : le téléphone a pu être perdu.
 - **FR-008**: Les notifications DOIVENT être effacées automatiquement 90 jours après leur création.
 - **FR-009**: Une personne NE DOIT jamais recevoir de notification pour son propre geste.
 

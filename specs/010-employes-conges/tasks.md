@@ -103,3 +103,8 @@ Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.
 - [x] T052 [US9] E2E `tests/e2e/test_staff_forms.py` : ajouter, corriger une erreur, compléter la fiche et la photo, jours de travail, désactiver ; axe, 320 px avec le pire cas
 - [x] T053 [US9] « Compte et accès » : prénom et nom gardés, gestes d'un compte actif seulement ; « Annuler » sur les pages du mot de passe et de la double authentification, sauf imposées ; tests écrits d'abord (D-427, FR-033)
 - [x] T054 [US9] Retouches de la relecture : absence retirée de la fiche quel que soit son âge, semaine validée inchangée (tests écrits d'abord) ; deux dates sur une ligne, choix courts à la suite et boutons d'un encadré sur une rangée au téléphone ; E2E `tests/e2e/test_phone_forms.py` et `test_leave.py` (D-429, FR-037)
+
+## Phase 12: Lot L6 - le départ d'un employé et ce qui l'accompagne (22.12.2026 ; US10)
+
+- [x] T055 [US10] Départ : registre `apps/accounts/open_work.py`, une réponse par application (interventions, étapes, congés, heures), liste dans la confirmation, sur la page du compte désactivé et sur sa propre page ; tests écrits d'abord, dont les droits, les liens qui s'ouvrent encore et le nombre fixe de lectures (D-540, FR-040)
+- [x] T056 [US10] Téléphone perdu : registre `apps/accounts/devices.py`, un seul endroit qui ferme les sessions (`User.close_sessions`), messages avant et après, sous-traitants compris ; tests écrits d'abord avec un vrai envoi (D-541, FR-041, TM-111)

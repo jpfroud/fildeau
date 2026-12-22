@@ -114,10 +114,16 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     # « Compte et accès » : une confirmation avant de désactiver.
     page.get_by_role("link", name="Compte et accès").click()
     _checked(page)
+    # Elle montre ce qui est encore à son nom (D-540) : ici, sa première semaine d'heures.
     page.locator("summary", has_text="Désactiver le compte").click()
+    expect(page.locator(".emp-open .row-label")).to_contain_text("1 semaine d'heures")
+    _checked(page)
     page.get_by_role("button", name="Désactiver le compte").click()
-    expect(page.get_by_text("Compte désactivé : il ne peut plus se connecter.")).to_be_visible()
+    expect(page.get_by_text("ne peut plus se connecter et ne reçoit plus")).to_be_visible()
     expect(page.locator(".head-context .status")).to_have_text("Désactivé")
+    page.locator(".emp-open-card .row-link").click()
+    expect(page.get_by_role("heading", name="Encore à son nom")).to_be_visible()
+    _checked(page)
     logout(page)
 
 

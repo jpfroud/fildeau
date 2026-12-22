@@ -2009,6 +2009,16 @@ span.emp-missing { color: var(--muted); }
 .emp-access-acts { display: grid; gap: 0.6rem; }
 .emp-access-acts > * { min-width: 0; margin: 0; }
 .emp-access-acts > .button, .emp-access-acts > details > summary, .emp-access-acts > form > button { display: flex; width: 100%; justify-content: center; text-align: center; }
+/* Départ d'un employé (D-540) : ce qui est encore à son nom, une ligne par sorte de choses, dans la
+   confirmation, sur la page d'un compte désactivé et dans la liste. Le conseil sous son nombre. */
+.rows.emp-open { grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 0.45rem 0.75rem; margin: 0 0 0.75rem; }
+.emp-open > li { min-width: 0; }
+.emp-open .row-link { min-height: 3rem; padding-block: 0.55rem; }
+.emp-open .row-label { min-width: 0; overflow-wrap: anywhere; }
+.emp-open .row-label > .hint { display: block; margin: 0.15rem 0 0; text-align: left; }
+.emp-open-card > .emp-open { margin-bottom: 0; }
+.emp-open-group > :last-child { margin-bottom: 0; }
+.emp-open-group > .hint { margin: 0 0 0.6rem; }
 /* Modifier la fiche (E-G10, B-F15) : chaque couleur avec le repère de la personne au planning. */
 div.choice-row.emp-colors { grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr)); }
 div.choice-row.emp-colors label { justify-content: flex-start; }

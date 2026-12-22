@@ -3787,6 +3787,9 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
    ligne, l'icône cyan au-dessus du nom ; une pastille rouge pour les bons à traiter. */
 .quick-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
 .quick-grid > li { display: flex; }
+/* Relecture iOS du groupe 2 (R-19, D-539) : moins de quatre tuiles (sous-traitant) se partagent
+   toute la largeur, plutôt que de laisser la moitié droite vide. */
+.mini-tiles--fit, .quick-grid--fit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .quick-link {
   position: relative;
   display: flex;
@@ -5955,7 +5958,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-row {
   position: relative;
   display: grid;
-  grid-template-columns: 3.05rem minmax(0, 1fr) 14rem;
+  grid-template-columns: 3.05rem minmax(0, 1fr);
   align-items: center;
   column-gap: 1.3rem;
   min-height: 3.3rem;
@@ -5978,6 +5981,17 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   background: var(--chevron) center / contain no-repeat;
 }
 .doc-row:hover { border-color: rgba(34, 211, 245, 0.5); }
+/* Relecture iOS du groupe 2 (R-8, D-538) : la colonne de la pastille n'existe que pour le
+   bureau, seul à la voir ; dans une liste plus étroite que 52 rem (tablette), elle passe sous le
+   titre comme au téléphone, plutôt que de couper la date à côté d'une place vide. */
+.doc-list { container-type: inline-size; }
+.doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr) 14rem; }
+@container (max-width: 52rem) {
+  .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; }
+  .doc-row--flags .doc-row-flags { grid-column: 2; }
+}
+/* Vignette d'une photo (R-7) : le rond de la nature, rempli par l'image. */
+.doc-thumb { object-fit: cover; padding: 0; background: #0a2437; }
 .doc-tile {
   display: inline-flex;
   align-items: center;
@@ -6002,7 +6016,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Marque « prix » d'un document « Bureau seulement » (lot L5, C-G2) : petite, ambre, mot écrit. */
 .doc-price-mark { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.55rem; color: var(--amber-text); font-size: 0.8125rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
 @media (max-width: 48rem) {
-  .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
+  .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row-flags { grid-column: 2; }
   .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
   /* Un nom de fichier long s'arrête à deux lignes (passage final du lot L2). */

@@ -93,7 +93,12 @@ def test_greeting_figures_and_today(client, subcontractor, steps):
     page = home(client)
     assert "Bonjour Sam" in page
     assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
-    assert re.search(r'<span class="count">1</span> <span class="label">Pas terminées</span>', page)
+    # Relecture iOS du groupe 2, R-19 (D-539) : ce que le chiffre compte, et deux tuiles sur
+    # toute la largeur, en haut comme dans « Accès rapide ».
+    assert re.search(r'<span class="count">1</span> <span class="label">Étape en retard</span>', page)
+    assert "Pas terminées" not in page
+    assert '<ul class="mini-tiles mini-tiles--fit"' in page
+    assert '<ul class="quick-grid quick-grid--fit">' in page
     for absent in ('<span class="label">Interventions</span>', "Heures du jour", "Démarrer"):
         assert absent not in page
     today = page.split('id="pas-terminees"')[0]

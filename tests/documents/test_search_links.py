@@ -100,10 +100,10 @@ AROUND_THE_BUILDING = {
     "schema-colonne.pdf",
     "Plan d'exécution",
     "Devis signé",
-    "dalle.jpg",
+    "Photo du chantier",
 }
-# La photo est réduite et enregistrée en JPEG : son nom suit.
-ON_THE_SITE = {"Plan d'exécution", "Devis signé", "dalle.jpg"}
+# La photo du chantier a un titre clair, jamais le nom de son fichier (R-7, D-538).
+ON_THE_SITE = {"Plan d'exécution", "Devis signé", "Photo du chantier"}
 ON_THE_INTERVENTION = {"Bon de garantie", "schema-colonne.pdf"}
 
 

@@ -146,3 +146,23 @@ def test_the_search_and_the_views_keep_the_chosen_lists(office, bureau):
     bare = office.get(URL).content.decode()
     assert '<span id="doc-search-keep"></span>' in bare
     assert '<span id="doc-search-clear"></span>' in bare
+
+
+def test_worksite_photos_have_a_thumbnail_and_a_clear_title(field, office, bureau, technicien):
+    """Relecture iOS du groupe 2, R-7 (D-538) : dans « Tous les fichiers », une photo de chantier
+    a sa vignette et un titre clair, l'étape ou le chantier (le chantier est écrit dessous),
+    jamais le nom de son fichier ; R-8 : la colonne de la pastille n'existe que pour le bureau."""
+    site = make.worksite(bureau, name="Villa des Vignettes", team=[technicien])
+    step = make.step(site, bureau, label="Pose", team=[technicien])
+    with_step = make.photo(site, technicien, step_=step, name="etape-2-1.png")
+    alone = make.photo(site, bureau, name="sans-etape.png")
+    page = field.get(URL, {"vue": "tous"}).content.decode()
+    for photo in (with_step, alone):
+        thumb = reverse("worksites:photo_thumb", args=[site.number, photo.pk])
+        assert f'src="{thumb}"' in page
+        assert field.get(thumb).status_code == 200
+    assert "Photo de l&#x27;étape « Pose »" in page and "Photo du chantier" in page
+    assert f"Chantier {site.number} · Villa des Vignettes" in page
+    assert "etape-2-1" not in page and "sans-etape" not in page
+    assert "doc-row--flags" not in page
+    assert 'class="doc-row doc-row--flags"' in office.get(URL, {"vue": "tous"}).content.decode()

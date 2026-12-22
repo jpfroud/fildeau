@@ -209,6 +209,24 @@ def test_the_field_adds_right_under_the_steps_in_one_column(field, bureau, techn
         assert page.count('class="ws-actions"') == 1 and '<div class="ws-side">' not in page
 
 
+def test_the_two_add_buttons_of_the_documents_tab_name_their_place(office, bureau):
+    """Relecture iOS du groupe 2, R-4 (D-538) : sur l'onglet « Documents » d'un chantier, le bloc
+    de l'immeuble propose « Ajouter à l'immeuble », la rangée des ajouts « Ajouter un document »
+    (au chantier) ; le formulaire de l'immeuble dit où ajouter un fichier du chantier, et celui
+    de la rubrique « Documents » aussi."""
+    site = make.worksite(bureau, name="Villa Deux Boutons")
+    page = unescape(office.get(_detail(site) + "?onglet=documents").content.decode())
+    building_add = f"{reverse('documents:add')}?chantier={site.number}"
+    assert f'href="{building_add}">Ajouter à l\'immeuble</a>' in page
+    assert page.count(">Ajouter un document</a>") == 1
+    site_add = reverse("worksites:document_add", args=[site.number])
+    assert f'href="{site_add}">Ajouter un document</a>' in page
+    form = unescape(office.get(building_add).content.decode())
+    assert "Ici, le fichier va sur l'immeuble." in form and f'href="{site_add}"' in form
+    general = unescape(office.get(reverse("documents:add")).content.decode())
+    assert "Un plan ou un document de chantier s'ajoute depuis la fiche du chantier." in general
+
+
 def _history(page: str) -> str:
     return page.split('id="ws-history-title"', 1)[1]
 

@@ -1,7 +1,7 @@
-{# Rangée de la rubrique comme s1-16 : l'icône de la nature à la place de la photo (R11), le titre, puis le rattachement, la date et l'auteur ; la pastille de visibilité pour le bureau seulement ; toute la rangée mène à la place du fichier (D-281). #}
+{# Rangée de la rubrique comme s1-16 : l'icône de la nature, ou la vignette d'une photo (relecture iOS du groupe 2, R-7, D-538), le titre, puis le rattachement, la date et l'auteur ; la pastille de visibilité pour le bureau seulement, seul à avoir sa colonne (R-8) ; toute la rangée mène à la place du fichier (D-281). #}
 <li>
-  <a class="doc-row" href="{{ row.url }}">
-    <span class="doc-tile doc-tile--{{ row.nature }} {{ row.icon }}" aria-hidden="true"></span>
+  <a class="doc-row{% if office %} doc-row--flags{% endif %}" href="{{ row.url }}">
+    {% if row.thumb_url %}<img class="doc-tile doc-thumb" src="{{ row.thumb_url }}" alt="" loading="lazy" decoding="async">{% else %}<span class="doc-tile doc-tile--{{ row.nature }} {{ row.icon }}" aria-hidden="true"></span>{% endif %}
     <span class="doc-row-main">
       <span class="doc-row-title"><span class="visually-hidden">{{ row.nature_label }} : </span>{{ row.title }}</span>
       <span class="doc-row-sub">{{ row.target_label }} · {{ row.at|date:"d.m.Y" }}{% if row.author %} · {{ row.author }}{% endif %}</span>

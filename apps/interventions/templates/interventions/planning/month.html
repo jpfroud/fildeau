@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
+{% load intervention_ui texts %}
 {% block title %}Planning de {{ month.label }}{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
@@ -35,6 +35,8 @@
                   </span>
                 {% endif %}
               </a>
+              {# Rang 3 : « + » au survol d'un jour du mois, « Nouvelle intervention » sur ce jour (au clavier et au téléphone : le jour, puis ses boutons). #}
+              {% if cell.in_month %}<a class="day-add i-plus" href="{% url 'interventions:create' %}?jour={{ cell.day|date:'Y-m-d' }}" tabindex="-1" aria-hidden="true" title="Nouvelle intervention : {{ cell.day|long_day }}"></a>{% endif %}
             </td>
           {% endfor %}
         </tr>

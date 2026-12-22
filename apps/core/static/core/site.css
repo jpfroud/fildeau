@@ -2723,11 +2723,12 @@ table.planning td.lane {
     repeating-linear-gradient(90deg, rgba(126, 170, 196, 0.14) 0 1px, transparent 1px calc(100% / var(--days))),
     linear-gradient(90deg, transparent calc(100% / var(--days) * (var(--today) - 1)), rgba(0, 120, 255, 0.09) calc(100% / var(--days) * (var(--today) - 1)) calc(100% / var(--days) * var(--today)), transparent calc(100% / var(--days) * var(--today)));
 }
-/* Rang 3 : une case vide de la semaine ouvre « Nouvelle intervention » sur ce jour, pour cette personne
+/* Rang 3 : une demi-journée vide de la semaine ouvre « Nouvelle intervention » sur ce jour, ce moment
+   (matin ou après-midi) et pour cette personne
    (souris ou doigt ; au clavier, le bouton de la barre). Les barres restent au-dessus ; rien au téléphone,
    où les barres passent en liste. */
 table.planning td.lane { position: relative; }
-.slots { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.slots { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--halves), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .slots a { display: block; height: 100%; }
 .lane .bars { position: relative; pointer-events: none; }
 .lane .bars > .bar { pointer-events: auto; }
@@ -2736,6 +2737,16 @@ table.planning td.lane { position: relative; }
 }
 @media (max-width: 47.99rem) {
   .slots { display: none; }
+}
+/* Rang 3 : au planning du jour, « + » d'une personne libre (« Disponible », « Rien de planifié ») ;
+   44 px au téléphone. */
+.availability a.free-add { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; margin-left: 0.35rem; vertical-align: middle; border-radius: 999px; background: radial-gradient(circle, #0f212e 0 0.85rem, rgba(150, 190, 215, 0.55) calc(0.85rem + 0.5px) calc(0.85rem + 1.5px), transparent calc(0.85rem + 2px)); }
+.availability a.free-add::before { width: 0.85rem; height: 0.85rem; background-color: var(--cyan); }
+@media (hover: hover) {
+  .availability a.free-add:hover { background: radial-gradient(circle, #13324a 0 0.85rem, var(--cyan) calc(0.85rem + 0.5px) calc(0.85rem + 1.5px), transparent calc(0.85rem + 2px)); }
+}
+@media (max-width: 47.99rem) {
+  .availability a.free-add { width: 2.75rem; height: 2.75rem; margin-block: -0.5rem; }
 }
 /* Les barres d'un intervenant qui se croisent passent l'une sous l'autre (placement « dense »). */
 .bars {
@@ -2988,6 +2999,24 @@ table.month .day-link {
   text-decoration: none;
 }
 table.month .day-link:hover { background: rgba(120, 180, 230, 0.06); }
+/* Rang 3 : « + » d'un jour du mois, en haut à droite, seulement au survol d'une vraie souris dès 48rem. */
+table.month td { position: relative; }
+table.month .day-add { display: none; }
+@media (hover: hover) and (min-width: 48rem) {
+  table.month td:hover .day-add {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    background: radial-gradient(circle, #13324a 0 0.7rem, var(--cyan) calc(0.7rem + 0.5px) calc(0.7rem + 1.5px), transparent calc(0.7rem + 2px));
+  }
+  table.month .day-add::before { width: 0.75rem; height: 0.75rem; background-color: var(--cyan); }
+}
 table.month .day-number { font-size: 0.9rem; font-weight: 700; }
 table.month .chips { display: flex; flex-wrap: wrap; gap: 2px; }
 table.month .chip { padding: 0 0.15rem; font-size: 0.7rem; }

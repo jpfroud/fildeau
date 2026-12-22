@@ -141,6 +141,22 @@ class Line:
     text: str
     number: str = ""  # demande ou chantier concerné
     url: str = ""  # fiche du chantier (ligne « Sur chantier »)
+    # Plages libres de la ligne « Disponible », en minutes : la première règle « Nouvelle
+    # intervention » ouverte depuis le planning du jour (rang 3 du plan des manques, D-481).
+    free: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def plannable(self) -> bool:
+        """La personne a du temps ce jour : « Disponible … » ou « Rien de planifié »."""
+        return self.kind in (AVAILABLE, NOTHING)
+
+    @property
+    def free_start(self) -> str:
+        return clock(self.free[0][0]) if self.free else ""
+
+    @property
+    def free_end(self) -> str:
+        return clock(self.free[0][1]) if self.free else ""
 
 
 def _absence_line(absence: DayAbsence) -> Line:
@@ -194,7 +210,8 @@ def lines_for(
         return lines or [Line(NOTHING, NOTHING_PLANNED)]
     free = free_ranges(hours, absences, works)
     if free:
-        return [*lines, Line(AVAILABLE, "Disponible " + ", ".join(span_label(*f) for f in free))]
+        text = "Disponible " + ", ".join(span_label(*span) for span in free)
+        return [*lines, Line(AVAILABLE, text, free=tuple(free))]
     if works:
         return [*lines, Line(FULL, NO_FREE_RANGE)]
     return lines

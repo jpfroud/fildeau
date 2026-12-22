@@ -5,6 +5,17 @@ mois et le jour (rang 3 du plan des manques ; N-F9, décision 30). Le jour règl
 import pytest
 from django.urls import reverse
 
+from apps.interventions.availability import (
+    ABSENT,
+    AVAILABLE,
+    CLOSED,
+    NOTHING,
+    DayHours,
+    DayWork,
+    Line,
+    lines_for,
+)
+
 pytestmark = pytest.mark.django_db
 
 VIEWS = ("planning:week", "planning:month", "planning:day")
@@ -30,13 +41,50 @@ def test_a_technician_has_no_office_planning(login_client, technicien, view):
     assert login_client(technicien).get(reverse(view)).status_code == 403
 
 
-def test_an_empty_day_of_the_week_opens_a_new_intervention_for_that_person(
+def test_an_empty_half_day_of_the_week_opens_a_new_intervention_for_that_person(
     login_client, bureau, technicien
 ):
     office = login_client(bureau)
     page = office.get(reverse("planning:week"), {"semaine": "2026-12-21"}).content.decode()
     create = reverse("interventions:create")
+    start = f'<a href="{create}?jour=2026-12-21&amp;personne={technicien.pk}&amp;moment='
     assert '<ol class="slots" aria-hidden="true">' in page
-    assert f'<a href="{create}?jour=2026-12-21&amp;personne={technicien.pk}" tabindex="-1"' in page
+    assert f'{start}matin" tabindex="-1"' in page
+    assert f'{start}apres_midi" tabindex="-1"' in page
+    assert "lundi 21.12.2026, après-midi" in page
     # Le planning des équipes du tableau de bord n'ouvre rien d'une case vide.
     assert 'class="slots"' not in office.get("/").content.decode()
+
+
+def test_a_free_person_of_the_day_has_a_new_intervention_button(login_client, bureau, technicien):
+    page = login_client(bureau).get(reverse("planning:day"), {"jour": "2026-12-23"})
+    create = reverse("interventions:create")
+    assert (
+        f'<a class="free-add i-plus" href="{create}?jour=2026-12-23&amp;personne={technicien.pk}"'
+        in page.content.decode()
+    )
+
+
+def test_the_new_intervention_of_a_free_line_takes_its_first_free_range():
+    lines = lines_for(
+        absences=[],
+        works=[DayWork("2026-0001", "heure", 8 * 60, 10 * 60)],
+        hours=DayHours((7 * 60 + 30, 12 * 60), (13 * 60, 17 * 60)),
+        tracked=True,
+    )
+    work, free = lines
+    assert free.kind == AVAILABLE and free.plannable
+    # La première plage du texte « Disponible 07:30–08:00, 10:00–12:00, 13:00–17:00 ».
+    assert free.text.startswith("Disponible 07:30–08:00, 10:00–12:00")
+    assert (free.free_start, free.free_end) == ("07:30", "08:00")
+    assert not work.plannable
+    assert Line(NOTHING, "Rien de planifié").plannable
+    assert not Line(ABSENT, "Absent").plannable and not Line(CLOSED, "Fermé · Noël").plannable
+
+
+def test_a_day_of_the_month_offers_a_new_intervention_on_that_day(login_client, bureau):
+    page = login_client(bureau).get(reverse("planning:month"), {"mois": "2026-12"}).content.decode()
+    create = reverse("interventions:create")
+    assert f'<a class="day-add i-plus" href="{create}?jour=2026-12-10" tabindex="-1"' in page
+    # Un jour d'un autre mois (le lundi 30 novembre en tête de grille) n'en a pas.
+    assert f"{create}?jour=2026-11-30" not in page

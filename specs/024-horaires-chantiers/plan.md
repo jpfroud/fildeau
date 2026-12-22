@@ -114,10 +114,12 @@ apps/notifications/
 ├── crews.py             # NOUVEAU : auditeur de worksites.notify
 └── apps.py              # inscription de l'auditeur
 tests/
-├── interventions/       # test_step_moment_planning.py, test_availability.py, test_planning_sites.py
-├── worksites/           # test_step_moment.py, test_crew_notify.py, test_views_steps.py
-├── timesheets/          # test_sites_moment.py
-├── notifications/       # test_crews.py, test_push.py (textes)
+├── interventions/       # test_step_moment_planning.py (nouveau), test_availability.py, test_agenda.py, test_planning_sites.py, test_planning_views.py, test_home_phone.py, test_field_screens.py, test_field_rights.py
+├── worksites/           # test_crew_notify.py (nouveau), test_steps.py, test_office_gestures.py, test_views_field.py
+├── subcontractors/      # test_home.py, test_signals.py (lu par l'essai dérivé de RV3)
+├── timesheets/          # test_sites_moment.py (nouveau)
+├── notifications/       # test_crews.py (nouveau : textes, place, destinataires, liens)
+├── test_migration_safety.py  # migrations d'ajouts
 ├── test_boundaries.py   # porte WORKSITE_DOORS
 └── e2e/                 # test_step_moment.py ; libellés de test_worksites.py
 ```

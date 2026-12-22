@@ -61,7 +61,7 @@ Cloche : le texte de l'appareil, « : », puis les faits composés par `worksite
 
 ## CrewChange (`apps/worksites/notify.py`, en mémoire)
 
-Ce qu'un enregistrement change pour une personne d'un chantier, calculé à la sortie de l'enregistrement et passé aux auditeurs après la validation :
+Ce qu'un enregistrement change pour une personne d'un chantier, calculé à la validation, après l'arrivée des relevés de l'enregistrement (revue technique, RV2), puis passé aux auditeurs :
 
 | Élément | Sens |
 |---|---|

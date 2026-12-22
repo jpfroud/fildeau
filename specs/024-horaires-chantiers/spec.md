@@ -181,7 +181,7 @@ Un technicien ou un sous-traitant est prévenu, par la cloche et par la notifica
 - **SC-002**: Avec une étape « Matin », la vue du jour montre la personne « Disponible » l'après-midi dans 100 % des cas d'essai où elle le serait sans l'étape ; avec une étape « Toute la journée », elle n'est « Disponible » dans aucun.
 - **SC-003**: Pour les étapes sans moment, le planning, la disponibilité et les heures restent identiques à aujourd'hui sur 100 % des essais existants.
 - **SC-004**: Chaque personne concernée reçoit exactement un message par enregistrement qui la concerne, dans la cloche dès l'enregistrement fait ; aucune personne non concernée n'en reçoit.
-- **SC-005**: Aucun texte de notification d'un chantier ne contient une adresse, un nom de client, de régie ou de personne, ni un montant (contrôle automatique sur tous les types).
+- **SC-005**: Aucun texte de notification d'un chantier ne contient une adresse, un nom de client, de régie ou de personne, ni un montant (contrôle automatique sur tous les types, sur tout ce que l'application compose ; le libellé d'une étape, écrit par le bureau, est repris tel quel dans la cloche seulement, et l'aide du champ « Libellé » rappelle qu'il est lu par l'équipe et dans ses messages).
 - **SC-006**: Les écrans touchés se lisent sans débordement à 320, 390, 820, 1180, 1280 et 1440 px de large.
 
 ## Assumptions

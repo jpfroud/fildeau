@@ -9,6 +9,8 @@ Aucune adresse (route) nouvelle. Pages et fragments touchés, avec ce qu'ils doi
 | Ajouter une étape, modifier une étape (fiche du chantier) | « Moment » : boutons radio « Matin », « Après-midi », « Toute la journée » (coché par défaut), « Heures précises » ; « Heure de début », « Heure de fin » | aide sous « Moment » : « Il vaut pour chaque jour de l'étape. » ; aide sous les heures : « Seulement avec « Heures précises ». » ; étape commencée (début ≤ aujourd'hui) : aide « Ce changement vaut aussi pour les jours déjà passés. Pour ne changer que la suite, terminez l'étape hier, puis ajoutez la suite avec le nouveau moment. » ; erreurs de `slot_errors` sous le champ concerné, saisie gardée |
 | « Nouveau chantier », étapes proposées (lot L5) | par ligne : « Moment » (liste déroulante, « Toute la journée » par défaut), « Heure de début », « Heure de fin » | mêmes règles et erreurs, sous le champ de la ligne ; une ligne refusée et rien n'est créé (règle de L5) ; un envoi sans ces champs (page ouverte avant la mise en ligne) crée des étapes « Toute la journée » |
 
+Aide sous « Libellé » (formulaire d'étape et lignes proposées) : « Lu par l'équipe et dans ses messages : ni nom ni adresse. » Le libellé est repris tel quel dans la cloche, jamais dans la notification de l'appareil (SC-005, TM-104).
+
 ## Pages qui montrent le moment
 
 | Page | Ce qui change | « Toute la journée » |

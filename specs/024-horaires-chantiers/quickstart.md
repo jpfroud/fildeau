@@ -11,10 +11,11 @@ Guide de validation ; données fictives seulement (« Exemple Gérance SA », «
 ## Essais automatiques (sur le poste : seulement ce que le lot touche ; la suite complète est celle de la CI)
 
 ```bash
-pytest -p no:logging tests/worksites/test_step_moment.py tests/worksites/test_crew_notify.py
-pytest -p no:logging tests/interventions/test_step_moment_planning.py tests/interventions/test_availability.py tests/interventions/test_planning_sites.py
-pytest -p no:logging tests/timesheets/test_sites_moment.py tests/timesheets
-pytest -p no:logging tests/notifications tests/test_boundaries.py
+pytest -p no:logging tests/worksites/test_steps.py tests/worksites/test_office_gestures.py tests/worksites/test_views_field.py tests/worksites/test_crew_notify.py tests/worksites/test_provider.py
+pytest -p no:logging tests/interventions/test_step_moment_planning.py tests/interventions/test_availability.py tests/interventions/test_agenda.py tests/interventions/test_planning_sites.py tests/interventions/test_planning_views.py tests/interventions/test_week.py
+pytest -p no:logging tests/interventions/test_home_phone.py tests/interventions/test_field_screens.py tests/interventions/test_field_rights.py tests/subcontractors/test_home.py tests/subcontractors/test_signals.py
+pytest -p no:logging tests/timesheets
+pytest -p no:logging tests/notifications tests/test_boundaries.py tests/test_migration_safety.py
 ```
 
 Attendu : tout passe ; les essais existants des heures, du planning et de la disponibilité passent sans changement de valeur (SC-003) ; les nombres de requêtes des pages du planning, de l'accueil du terrain, de la fiche et de la liste des notifications sont inchangés.

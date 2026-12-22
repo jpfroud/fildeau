@@ -907,11 +907,13 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
 @media (min-width: 64rem) {
   h1 {
     min-height: 0;
+    min-width: min(12rem, 100%);
     margin: 0 0 1rem 0.45rem;
     display: flex;
     align-items: center;
     font-size: 1.6rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
   h2 { font-size: 1.25rem; }
   .page-date { margin: -0.25rem 0 0.95rem 0.45rem; font-size: 1.03rem; }
@@ -920,17 +922,24 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
   .content > h1:not(:has(+ .page-date)) { margin-bottom: 2.75rem; }
   /* Un lien de retour au-dessus du titre passe à sa gauche, en petit bouton, comme le bouton
      retour devant le titre des maquettes du téléphone : le titre reste dans la barre du haut,
-     au-dessus de la traînée lumineuse (D-143). */
-  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; margin: 0 0.75rem 0 0.45rem; }
+     au-dessus de la traînée lumineuse (D-143). Un nom long (adresse, chantier, article) ne pousse
+     plus le titre sous la cloche ni en colonne de lettres : le bouton garde au plus 18 rem (35 % de
+     la page au plus) et se coupe par des points de suspension, le nom entier restant dans le lien ;
+     le titre garde au moins 12 rem à côté (sinon il passe dessous), et un mot plus long que sa
+     place s'y coupe (D-360). */
+  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; max-width: min(18rem, 35%); margin: 0 0.75rem 0 0.45rem; }
   .content > p:first-child:has(> a:only-child):has(+ h1) > a {
-    display: inline-flex;
-    align-items: center;
+    display: block;
+    overflow: hidden;
     min-height: 2rem;
     padding: 0 0.75rem;
     color: var(--text);
     font-size: 0.875rem;
     font-weight: 600;
+    line-height: calc(2rem - 2px);
     text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: #0d1f2c;
     border: 1px solid rgba(150, 190, 215, 0.45);
     border-radius: 8px;
@@ -1397,6 +1406,41 @@ table.row-table td.row-action { width: 1%; text-align: right; }
 }
 @media (min-width: 48.01rem) and (max-width: 71.99rem) {
   table.row-table .col-opt { display: none; }
+}
+/* Rue longue (passe bureau et tablette, D-361) : dès 769 px, elle passe à la ligne au lieu
+   d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
+   « Planifier », état, chevron) hors de l'écran. La colonne garde 11,5 rem, la place d'une rue
+   courante sur une ligne (9 rem sous 1152 px) ; aucun minimum dans le cadre du choix de
+   « Rattacher à une demande » (46 rem), ni sous 1152 px dans une liste de six colonnes ou plus
+   (« À facturer »). */
+@media (min-width: 48.01rem) {
+  .row-street { white-space: normal; }
+  /* Jamais un numéro seul sur sa ligne (« Chemin des / Tests 3 », pas « Chemin des Tests / 3 »)
+     là où le navigateur sait éviter un dernier mot isolé. */
+  table.row-table td.row-place { min-width: 11.5rem; text-wrap-style: pretty; }
+  .intake-pick table.row-table td.row-place { min-width: auto; }
+}
+/* Dès 1280 px, la place ne manque plus : une rue ordinaire reste sur une ligne, comme avant, et
+   seule une rue de plus de 14 rem se plie, sans élargir la colonne ; les autres colonnes n'ont plus
+   à céder leur place aux rues ordinaires (D-361). Dans le cadre du choix de « Rattacher à une
+   demande », la rue reste libre. */
+@media (min-width: 80rem) {
+  .row-street { display: block; width: max-content; max-width: 14rem; }
+  table.row-table td.row-place { min-width: auto; }
+  .intake-pick .row-street { display: inline; width: auto; max-width: none; }
+}
+/* De 769 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
+   marges de ses cellules et cache l'icône ronde, décorative : elle tient sans défiler (D-361). */
+@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+  table.row-table:has(> thead th:nth-child(7)) :is(th, td) { padding-right: 0.55rem; padding-left: 0.55rem; }
+  table.row-table:has(> thead th:nth-child(7)) .row-icon { display: none; }
+}
+/* De 769 à 1151 px (D-361) : dans une liste avec un lieu, la pastille « Urgent » passe au-dessus
+   de la date de réception, qui reste d'un bloc. */
+@media (min-width: 48.01rem) and (max-width: 71.99rem) {
+  table.row-table:has(td.row-place) td.number .hint > .badge { display: flex; width: fit-content; margin: 0.1rem 0; }
+  table.row-table td.row-place { min-width: 9rem; }
+  table.row-table:has(> thead th:nth-child(6)) td.row-place, .intake-pick table.row-table td.row-place { min-width: auto; }
 }
 /* Icône ronde en tête de ligne (la photo de la maquette) : document, alerte si urgente. */
 .row-icon {
@@ -2530,11 +2574,23 @@ a.bar-link {
 a.bar-link::before { width: 1.05rem; height: 1.05rem; }
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
+.bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : la rue seule. */
 .bar { container-type: inline-size; }
 @container (max-width: 13rem) {
   /* Caché à l'écran seulement : la nature reste lue par les lecteurs d'écran (lot F14). */
   .bar-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* La rue sans son type de voie ni son article (« Lausanne 42 ») : « Rue de » ne prend plus la
+     place du nom ; la rue entière reste lue par les lecteurs d'écran et dans l'infobulle (G7,
+     D-362). */
+  .bar-street:has(+ .bar-short) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar-short { display: inline; }
+}
+/* Barre très étroite (moins de 90 px) : plus d'icône, la couleur dit le type ; l'alerte d'une
+   urgence ou d'un chantier en retard reste, jamais dite par la couleur seule (D-362). */
+@container (max-width: 5.6rem) {
+  .bar:not(.bar--urgent, .ws-bar--late) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
@@ -2791,6 +2847,11 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 }
 .people { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
 .people li, .availability .who { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* Une pastille d'initiales ne rétrécit jamais : le nom à côté passe à la ligne (« F… » pour
+   « Félix Fontaine » dans le planning du jour à 1024 px, F3, D-362). */
+@media (min-width: 48.01rem) {
+  .people li > .chip, .availability .who > .chip { flex: none; }
+}
 .availability .who { font-weight: 700; }
 .availability ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
 .availability .available { color: var(--green-text); font-weight: 700; }
@@ -2864,6 +2925,20 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
   .list-bar:has(> .section-tabs > :nth-child(4)) { flex-wrap: wrap; }
   .list-bar:has(> .section-tabs > :nth-child(4)) > .list-search--bar { order: 1; flex: 1 1 100%; max-width: 40rem; }
 }
+/* Rubrique à cinq onglets (« Bons régie / Demandes », avec « Entretiens ») : avec des polices
+   plus larges que celles du poste (tablette, CI), sa barre ne tenait plus sur une ligne de 1152 à
+   1279 px et toute la page défilait de côté (93 px à 1180 px). La recherche y passe dessous, comme
+   sous 1152 px (D-361). */
+@media (min-width: 72rem) and (max-width: 79.99rem) {
+  .list-bar:has(> .section-tabs > :nth-child(5)) { flex-wrap: wrap; }
+  .list-bar:has(> .section-tabs > :nth-child(5)) > .list-search--bar { order: 1; flex: 1 1 100%; max-width: 40rem; }
+}
+/* Rubrique aux sept onglets seuls (« Tableaux ») : avec des polices plus larges que celles du
+   poste, ils dépassaient la page à 1024 px et toute la page défilait de côté (112 px). La barre
+   d'onglets ne dépasse plus sa ligne : les derniers passent dessous (D-361). */
+@media (min-width: 64rem) {
+  .list-bar > .tabs { max-width: 100%; }
+}
 /* Objet d'un e-mail ou nom de fichier : long, il passe à la ligne au lieu d'élargir la liste. */
 table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
@@ -2890,6 +2965,11 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
 .intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
 .intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
+/* Le cadre du choix ne s'élargit plus au tableau des demandes (D-361) : il garde la largeur de
+   la page, et le tableau défile au besoin dans son cadre, jamais la page. */
+@media (min-width: 48.01rem) {
+  fieldset.intake-pick { min-width: 0; }
+}
 @media (max-width: 48rem) {
   table.intake-table td.number { min-width: 0; }
   /* Carte au téléphone : un objet d'e-mail long passe à la ligne avant le chevron. */

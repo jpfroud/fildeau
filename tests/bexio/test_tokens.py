@@ -233,3 +233,55 @@ def test_disconnect_during_a_renewal_revokes_the_token_that_survives(
     assert errors == []
     assert not Connection.objects.exists()
     assert bexio_fake.refresh == set()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("before", ["aucune", "a-renouveler"])
+def test_two_links_at_once_keep_the_first_and_revoke_the_second(
+    bexio_on, bexio_fake, direction, monkeypatch, before
+):
+    """Deux retours de bexio au même moment : le premier relie le compte ; le second, arrivé
+    pendant que le premier écrivait, est « déjà relié », ses jetons révoqués, et ne remplace
+    jamais le premier, qu'il y ait eu avant une connexion à renouveler ou aucune (revue GStack
+    des corrections de sécurité, C7)."""
+    if before == "a-renouveler":
+        bexio_connection._mark_renew(connect(bexio_fake, direction).pk)
+    writing, release = threading.Event(), threading.Event()
+    real_record, held = bexio_connection.record, []
+
+    def record(action, **kwargs):
+        if action == "bexio.connect" and not held:
+            held.append(action)
+            writing.set()  # le premier a écrit sa connexion, pas encore validée
+            release.wait(10)
+        return real_record(action, **kwargs)
+
+    monkeypatch.setattr(bexio_connection, "record", record)
+    kept, errors = [], []
+
+    def run():
+        try:
+            kept.append(connect(bexio_fake, direction))
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+        finally:
+            db_connection.close()
+
+    first = threading.Thread(target=run)
+    first.start()
+    assert writing.wait(10)
+    second = threading.Thread(target=run)
+    second.start()
+    deadline = time.monotonic() + 10
+    while _lock_waiters() == 0 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    release.set()
+    first.join(10)
+    second.join(10)
+    assert [type(error) for error in errors] == [bexio_connection.AlreadyConnected]
+    connection = Connection.objects.get()
+    assert connection.pk == kept[0].pk
+    refresh, _stale = sealing.unseal(bexio_connection.TOKEN_LABEL, connection.refresh_token)
+    assert refresh in bexio_fake.refresh
+    assert len(bexio_fake.revoked) == 1
+    assert bexio_fake.revoked[0] != refresh

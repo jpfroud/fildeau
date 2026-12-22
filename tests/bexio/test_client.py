@@ -1,6 +1,7 @@
 """Client de bexio (research.md R6, D-389) : délais, tailles, sortes d'erreurs, adresses fixes."""
 
 import contextlib
+import json
 import socket
 import ssl
 import threading
@@ -249,14 +250,20 @@ def test_an_invalid_request_never_carries_its_header_out(monkeypatch, raised):
 
 
 class _Answer(BaseHTTPRequestHandler):
-    """Serveur local qui répond tout de suite, d'un bloc ou en morceaux (127.0.0.1 seulement)."""
+    """Serveur local qui répond tout de suite, d'un bloc, en morceaux ou en fermant la connexion
+    après la réponse (127.0.0.1 seulement). Le corps dépasse la mémoire tampon de la lecture
+    (8 Kio) : il se lit toujours en plusieurs fois."""
 
     protocol_version = "HTTP/1.1"
-    body = b'{"id": 3, "name": "Exemple Sanitaire SA"}'
+    body = json.dumps({"id": 3, "name": "Exemple Sanitaire SA", "remarques": "x" * 50_000}).encode()
 
     def do_GET(self):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
+        if self.path == "/fermee":
+            # Comme le faux bexio du kit (HTTP/1.0) : la connexion se ferme après la réponse, et
+            # http.client lâche la socket dès les en-têtes lus (revue GStack des corrections, C2).
+            self.send_header("Connection", "close")
         if self.path == "/morceaux":
             self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
@@ -272,10 +279,10 @@ class _Answer(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.mark.parametrize("path", ["/longueur", "/morceaux"])
+@pytest.mark.parametrize("path", ["/longueur", "/morceaux", "/fermee"])
 def test_the_real_transport_reads_a_whole_answer(settings, monkeypatch, path):
-    """Le vrai transport, échéance comprise (C2), lit une réponse entière, d'un bloc ou en
-    morceaux."""
+    """Le vrai transport, échéance comprise (C2), lit une réponse entière, d'un bloc, en
+    morceaux, ou quand bexio ferme la connexion après la réponse."""
     monkeypatch.setattr(client, "HTTPConnection", HTTPConnection)  # vrai transport, 127.0.0.1
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Answer)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -288,4 +295,4 @@ def test_the_real_transport_reads_a_whole_answer(settings, monkeypatch, path):
         server.shutdown()
         server.server_close()
     assert answer.status == 200
-    assert answer.data == {"id": 3, "name": "Exemple Sanitaire SA"}
+    assert answer.data == json.loads(_Answer.body)

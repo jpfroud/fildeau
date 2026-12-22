@@ -768,6 +768,13 @@ Agent `enterprise-security-reviewer`, en lecture seule, sur la branche `f13-bexi
 | C8 (faible) : expression quadratique sur l'adresse | adresse découpée seulement sous 300 caractères |
 | H1 (hypothèse) : HTML dans les textes envoyés | hypothèse H-13 (`research.md`), contrôlée à l'activation (runbook, étapes 3 et 8) |
 
+Revue GStack de ces corrections (`a6fa2e2` contre `227398b`) : deux constats, corrigés essais d'abord ; chaque essai échoue sur `a6fa2e2`.
+
+| Constat | Correction |
+|---|---|
+| R1 (critique, vu au parcours E2E du kit) : quand bexio annonce la fin de la connexion (HTTP/1.0, « Connection: close »), `http.client` fermait la vraie socket dès les en-têtes lus (C2 remplaçait `socket.makefile`, qui la garde ouverte) ; chaque appel finissait en « bexio ne répond pas » | la socket n'est fermée que par `transport`, une fois la réponse lue ; l'envoi de la demande finit lui aussi à l'échéance ; essai : réponse entière avec la connexion fermée après elle |
+| R2 (critique) : deux retours de bexio au même moment ; sans connexion avant, le second finissait en erreur 500 (ligne unique), et avec une connexion à renouveler il effaçait la connexion du premier, ses jetons jamais révoqués | seule une connexion à renouveler est effacée ; la ligne unique refuse le second, « déjà relié », ses jetons révoqués ; essai à deux fils, avec et sans connexion à renouveler |
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

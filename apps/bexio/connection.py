@@ -17,7 +17,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
@@ -144,32 +144,41 @@ def _keep(actor, answer, deadline: Deadline) -> Connection:
     company = profiles[0] if isinstance(profiles, list) and profiles else {}
     user_id, company_id = client.bexio_id(user), client.bexio_id(company)
     now = timezone.now()
-    with transaction.atomic():
-        # Sous verrou : deux retours en même temps ne remplacent pas une connexion valable.
-        # Une connexion à renouveler n'a plus de jeton (_mark_renew) : rien à révoquer.
-        if any(usable(row) for row in Connection.objects.select_for_update()):
-            raise AlreadyConnected
-        Connection.objects.all().delete()
-        connection = Connection.objects.create(
-            state=ConnectionState.CONNECTED,
-            company_id=company_id,
-            company_name=str(company.get("name", ""))[:200],
-            bexio_user_id=user_id,
-            connected_by=actor,
-            connected_at=now,
-            access_token=sealing.seal(TOKEN_LABEL, access),
-            refresh_token=sealing.seal(TOKEN_LABEL, refresh),
-            access_expires_at=now + timedelta(seconds=_expires_in(answer)),
-            scopes=" ".join(sorted(granted))[:500],
-            last_success_at=now,
-        )
-        record(
-            "bexio.connect",
-            actor=actor,
-            object_type="bexio",
-            object_id=connection.company_id,
-            new_value=connection.company_name,
-        )
+    try:
+        with transaction.atomic():
+            # Sous verrou : deux retours en même temps ne remplacent pas une connexion valable.
+            # Seule une connexion à renouveler est effacée, sans jeton (_mark_renew) : rien à
+            # révoquer. Une connexion valable validée entre-temps par l'autre retour (après la
+            # lecture verrouillée) reste, et la ligne unique refuse alors celle-ci.
+            if any(usable(row) for row in Connection.objects.select_for_update()):
+                raise AlreadyConnected
+            Connection.objects.exclude(state=ConnectionState.CONNECTED).delete()
+            connection = Connection.objects.create(
+                state=ConnectionState.CONNECTED,
+                company_id=company_id,
+                company_name=str(company.get("name", ""))[:200],
+                bexio_user_id=user_id,
+                connected_by=actor,
+                connected_at=now,
+                access_token=sealing.seal(TOKEN_LABEL, access),
+                refresh_token=sealing.seal(TOKEN_LABEL, refresh),
+                access_expires_at=now + timedelta(seconds=_expires_in(answer)),
+                scopes=" ".join(sorted(granted))[:500],
+                last_success_at=now,
+            )
+            record(
+                "bexio.connect",
+                actor=actor,
+                object_type="bexio",
+                object_id=connection.company_id,
+                new_value=connection.company_name,
+            )
+    except IntegrityError:
+        # Deux retours en même temps : la ligne unique (`singleton`) garde le premier ; le second
+        # est « déjà relié », ses jetons révoqués par connect(). Toute autre contrainte remonte.
+        if usable(load()):
+            raise AlreadyConnected from None
+        raise
     return connection
 
 

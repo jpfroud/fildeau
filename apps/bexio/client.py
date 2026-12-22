@@ -155,7 +155,12 @@ class _Bounded(io.RawIOBase):
 
 
 class _BoundedSocket:
-    """La connexion ouverte : sa réponse se lit sous l'échéance (``_Bounded``), le reste passe."""
+    """La connexion ouverte : sa réponse se lit sous l'échéance (``_Bounded``), le reste passe.
+
+    Quand bexio annonce la fin de la connexion (HTTP/1.0, « Connection: close »), http.client
+    lâche la socket dès les en-têtes lus et compte sur ``socket.makefile`` pour la garder ouverte
+    jusqu'à la fin du corps. Ici, c'est ``transport`` qui la ferme, une fois la réponse lue
+    (revue GStack des corrections de sécurité, C2)."""
 
     def __init__(self, sock, end: float):
         self._sock = sock
@@ -163,6 +168,9 @@ class _BoundedSocket:
 
     def makefile(self, *args, **kwargs):
         return io.BufferedReader(_Bounded(self._sock, self._end))
+
+    def close(self) -> None:
+        """Rien ici : ``transport`` ferme la socket après la lecture du corps."""
 
     def __getattr__(self, name):
         return getattr(self._sock, name)
@@ -172,8 +180,9 @@ class _BoundedSocket:
 def transport(method: str, url: str, *, headers: dict, body: bytes | None, timeout: float):
     """Le seul accès au réseau (HTTPS ; HTTP seulement vers le faux bexio du kit).
 
-    Joindre bexio et établir le chiffrement ont chacun ``timeout`` au plus ; la demande et la
-    lecture de la réponse finissent au plus tard ``timeout`` après le début de l'appel (C2)."""
+    Joindre chaque adresse de bexio et établir le chiffrement ont chacun ``timeout`` au plus ;
+    l'envoi de la demande et la lecture de la réponse finissent au plus tard ``timeout`` après le
+    début de l'appel (C2)."""
     end = time.monotonic() + timeout
     parts = urlsplit(url)
     if parts.scheme == "https":
@@ -181,11 +190,15 @@ def transport(method: str, url: str, *, headers: dict, body: bytes | None, timeo
     else:
         connection = HTTPConnection(parts.hostname, parts.port or 80, timeout=timeout)
     target = parts.path + (f"?{parts.query}" if parts.query else "")
+    sock = None
     try:
         connection.connect()
-        if time.monotonic() >= end:
+        sock = connection.sock
+        remaining = end - time.monotonic()
+        if remaining <= 0:
             raise TimeoutError
-        connection.sock = _BoundedSocket(connection.sock, end)
+        sock.settimeout(remaining)  # l'envoi aussi finit à l'échéance
+        connection.sock = _BoundedSocket(sock, end)
         connection.request(method, target, body=body, headers=headers)
         answer = connection.getresponse()
         content = answer.read(MAX_BODY + 1)
@@ -197,6 +210,8 @@ def transport(method: str, url: str, *, headers: dict, body: bytes | None, timeo
         )
     finally:
         connection.close()
+        if sock is not None:
+            sock.close()
 
 
 def pause_seconds(headers: dict[str, str]) -> int:

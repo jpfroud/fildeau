@@ -3,7 +3,6 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.shortcuts import redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.core.audit import record
@@ -27,7 +26,8 @@ class LimitedLoginView(LoginView):
     appareil reconnu), refus après la date limite d'un compte du bureau sans application,
     sinon session ouverte, avec le rappel du délai (``two_factor``, D-162) ; un sous-traitant
     sans application n'est jamais refusé : sa session est limitée à l'activation (lot F11,
-    D-307). Mot de passe juste d'un compte qui n'entre plus : 403, avec la raison (accès d'un
+    D-307), comme celle de la Direction quand personne d'autre ne peut réinitialiser la sienne
+    (D-720). Mot de passe juste d'un compte qui n'entre plus : 403, avec la raison (accès d'un
     sous-traitant terminé, D-303 ; mot de passe provisoire trop ancien, D-556).
     """
 
@@ -46,14 +46,9 @@ class LimitedLoginView(LoginView):
             return self.render_to_response(self.get_context_data(form=form), status=403)
         response = super().form_valid(form)
         limits.remember_device(self.request, response, user)
-        # Mot de passe provisoire : son changement passe d'abord, le rappel suit (spec 008) ; sur
-        # la page imposée, son lien ne mènerait nulle part.
-        remind = not user.must_change_password
-        two_factor.mark_deadline(self.request.session, step.deadline, reminded=remind)
-        # Le rappel du délai, pas pour une date limite déjà passée (sous-traitant, D-307) : sa
-        # première page est l'activation, qui dit pourquoi.
-        if remind and step.deadline is not None and timezone.now() < step.deadline:
-            messages.warning(self.request, two_factor.reminder_text(step.deadline))
+        # Le rappel du délai se lit sur la première page ouverte ensuite, une seule fois
+        # (``TwoFactorPolicyMiddleware``) ; date déjà passée : l'activation, qui dit pourquoi.
+        two_factor.mark_deadline(self.request.session, step.deadline)
         return response
 
     def form_invalid(self, form):

@@ -96,7 +96,7 @@ def test_the_detail_page_confirms_the_number(office):
     follow = office.get(response.url)
     intervention = _created(response)
     assert intervention.number in follow.content.decode()
-    assert f"Demande {intervention.number} enregistrée." in follow.content.decode()
+    assert f"Intervention {intervention.number} enregistrée." in follow.content.decode()
 
 
 def test_journal_of_a_new_request(office, bureau):

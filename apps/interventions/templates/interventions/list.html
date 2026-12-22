@@ -4,12 +4,12 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-clipboard">Demandes</h1>
-  {# Rubrique « Bons régie / Demandes » : onglets, recherche et « Nouvelle demande » en tête de #}
+  {# Rubrique « Bons régie / Demandes » : onglets, recherche et « Nouvelle intervention » en tête de #}
   {# la liste, comme « Ajouter un employé » sur la maquette « Employés » (M5, D-144, D-140). #}
   <div class="list-bar">
     {% section_tabs %}
-    {% include "core/_list_search.html" with label="Rechercher une demande" placeholder="Rechercher une demande…" %}
-    <a class="button i-plus" href="{% url 'interventions:create' %}">Nouvelle demande</a>
+    {% include "core/_list_search.html" with label="Rechercher une intervention" placeholder="Rechercher une intervention…" %}
+    <a class="button i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
   </div>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} demandes urgentes d'abord, puis les plus anciennes.</p>

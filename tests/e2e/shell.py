@@ -37,10 +37,10 @@ def requests_list(page: Page) -> None:
 
 
 def new_request(page: Page) -> None:
-    """« Nouvelle demande » : en tête de la page des demandes (D-144)."""
+    """« Nouvelle intervention » : en tête de la page des demandes (D-144, D-390)."""
     requests_list(page)
-    page.locator("main").get_by_role("link", name="Nouvelle demande").click()
-    expect(page.get_by_role("heading", name="Nouvelle demande")).to_be_visible()
+    page.locator("main").get_by_role("link", name="Nouvelle intervention").click()
+    expect(page.get_by_role("heading", name="Nouvelle intervention")).to_be_visible()
 
 
 def section_tab(page: Page, section: str, tab: str, heading: str | None = None) -> None:

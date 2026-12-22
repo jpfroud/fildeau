@@ -162,7 +162,7 @@ def _work_alerts(absence: Absence) -> list[str]:
         days = overlapping_days(span, appointment)
         if days:
             alerts.append(
-                f"Attention : {absence.worker.display_name} a la demande "
+                f"Attention : {absence.worker.display_name} a l'intervention "
                 f"{assignment.intervention.number} {_days(days)} ({appointment.when()})."
             )
     return alerts

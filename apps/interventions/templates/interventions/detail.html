@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load intervention_ui texts %}
-{% block title %}Demande {{ intervention.number }}{% endblock %}
+{% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <p><a href="{% url 'interventions:list' %}">← Demandes</a></p>
-  <h1>Demande {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
+  <h1>Intervention {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
   {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
   <p class="detail-title">{{ intervention.title }}</p>
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>

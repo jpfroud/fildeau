@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Corriger des heures · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Corriger des heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'interventions:hours' intervention.number %}">← Heures de la demande {{ intervention.number }}</a></p>
+  <p><a href="{% url 'interventions:hours' intervention.number %}">← Heures de l'intervention {{ intervention.number }}</a></p>
   <h1>Corriger des heures</h1>
   <p>{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span></p>
   <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur.</p>

@@ -55,7 +55,7 @@ class OtherDocumentsForm(AttachmentForm):
 class AttachForm(forms.Form):
     """« Rattacher à une demande » (FR-017) : la demande choisie et la référence du bon."""
 
-    demande = forms.CharField(max_length=20, error_messages={"required": "Choisissez la demande."})
+    demande = forms.CharField(max_length=20, error_messages={"required": "Choisissez l'intervention."})
     work_order_ref = forms.CharField(
         label="Référence du bon",
         required=False,

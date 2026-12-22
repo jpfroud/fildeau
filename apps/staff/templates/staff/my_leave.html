@@ -16,7 +16,7 @@
   <section aria-label="Solde {{ year }}">
     {% include "staff/_balance.html" %}
   </section>
-  <div class="actions"><a class="button i-plus" href="{% url 'staff:my_leave_new' %}">Nouvelle demande</a></div>
+  <div class="actions"><a class="button i-plus" href="{% url 'staff:my_leave_new' %}">Nouvelle demande de congé</a></div>
   <section aria-labelledby="mes-demandes">
     <h2 id="mes-demandes">Mes demandes</h2>
     {% if rows %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Heures · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {% include "interventions/billing/_back.html" %}
   <h1>Corriger les heures</h1>
@@ -9,7 +9,7 @@
     {% if entries %}
       <div class="table-wrap">
         <table>
-          <caption class="visually-hidden">Heures de la demande {{ intervention.number }}</caption>
+          <caption class="visually-hidden">Heures de l'intervention {{ intervention.number }}</caption>
           <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
           <tbody>
             {% for entry in entries %}
@@ -72,7 +72,7 @@
         <div class="actions"><button type="submit">Ajouter les heures</button></div>
       </form>
     {% else %}
-      <p>Aucun intervenant n'est affecté : planifiez d'abord la demande.</p>
+      <p>Aucun intervenant n'est affecté : planifiez d'abord l'intervention.</p>
     {% endif %}
   </section>
 

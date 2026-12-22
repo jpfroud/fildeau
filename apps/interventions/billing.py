@@ -124,7 +124,7 @@ TRANSITIONS = {
         ),
         Transition(
             CANCEL,
-            "Annuler la demande",
+            "Annuler l'intervention",
             (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE),
             Status.ANNULEE,
             REASON_NEEDED,

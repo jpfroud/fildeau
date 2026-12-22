@@ -57,10 +57,10 @@ def test_the_detail_lists_created_requests_and_the_journal(login_client, bureau,
         login_client(bureau).get(reverse("maintenance:detail", args=[served.pk])).content.decode()
     )
     created = f"{timezone.localtime(job.created_at):%d.%m.%Y}"
-    first = f"Demande {job.number}</a> · échéance du 15.07.2027 · créée le {created} · "
+    first = f"Intervention {job.number}</a> · échéance du 15.07.2027 · créée le {created} · "
     assert first in page
     # La plus récente d'abord, avec son statut actuel.
-    assert page.index(f"Demande {later.number}</a> · échéance du 15.01.2028") < page.index(first)
+    assert page.index(f"Intervention {later.number}</a> · échéance du 15.01.2028") < page.index(first)
     assert "À planifier</span>" in page
     assert "Modifié : Objet : Détartrage du chauffe-eau → Contrôle annuel · Basile Bureau" in page
     assert "Demande non créée : Échéance du 15.01.2028 · Système" in page

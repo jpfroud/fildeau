@@ -101,11 +101,11 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     page.get_by_label("Urgente").check()
     assert page.url == create_url  # aucun autre écran pendant la saisie
     assert _no_horizontal_scroll(page)
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
 
     expect(page).to_have_url(NUMBER)
     first = NUMBER.search(page.url).group(1)
-    expect(page.get_by_text(f"Demande {first} enregistrée.")).to_be_visible()
+    expect(page.get_by_text(f"Intervention {first} enregistrée.")).to_be_visible()
     expect(page.locator(".badge.urgent")).to_be_visible()
     _accessible(page)
 
@@ -123,7 +123,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     page.get_by_label(_label("Description de la demande")).fill("Robinet d'essai qui goutte.")
     assert _no_horizontal_scroll(page)
     _accessible(page)
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     second = NUMBER.search(page.url).group(1)
     assert second != first
@@ -149,7 +149,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_technician_sees_neither_requests_nor_directory(page: Page, screen: str):
     _login(page, "technicien.demo")
-    expect(page.get_by_role("link", name="Nouvelle demande")).to_have_count(0)
+    expect(page.get_by_role("link", name="Nouvelle intervention")).to_have_count(0)
     for path in ("/interventions/", "/interventions/nouvelle/", "/repertoire/"):
         response = page.goto(f"{BASE_URL}{path}")
         assert response is not None and response.status == 403, path
@@ -182,12 +182,12 @@ def test_attachments_of_a_request(page: Page, screen: str, tmp_path):
     page.get_by_label(_label("Bon de travail")).set_input_files(work_order)
     page.get_by_label(_label("Autres documents")).set_input_files(plan)
     assert _no_horizontal_scroll(page)
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
 
     expect(page).to_have_url(NUMBER)
     number = NUMBER.search(page.url).group(1)
     expect(
-        page.get_by_text(f"Demande {number} enregistrée, avec 2 pièces jointes.")
+        page.get_by_text(f"Intervention {number} enregistrée, avec 2 pièces jointes.")
     ).to_be_visible()
     rows = page.locator("ul.attachments > li")
     bon_row, plan_row = rows.filter(has_text=work_order.name), rows.filter(has_text=plan.name)

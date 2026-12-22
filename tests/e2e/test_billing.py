@@ -145,7 +145,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _checked(office, "Statut et facturation")
     office.get_by_label(_label("Référence de la facture bexio")).fill(reference)
     office.get_by_role("button", name="Marquer « Facturée »").click()
-    _message(office, f"Demande {first} : « Facturée ».")
+    _message(office, f"Intervention {first} : « Facturée ».")
     expect(office.locator("main")).to_contain_text("Facturée")
     expect(office.get_by_text(reference, exact=True)).to_be_visible()
     _accessible(office)
@@ -164,7 +164,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     # Le journal garde qui, quand, l'élément, l'avant et l'après (CA-6).
     _detail(office, first)
     office.get_by_role("link", name="Journal", exact=True).click()
-    _checked(office, f"Journal de la demande {first}")
+    _checked(office, f"Journal de l'intervention {first}")
     journal = office.locator("table.journal")
     for text in ("Heures corrigées", "Référence de facture", reference, "Facturée", "Démo Bureau"):
         expect(journal).to_contain_text(text)
@@ -182,8 +182,8 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     # « À poursuivre » ⇒ « À reprogrammer » ⇒ nouveau rendez-vous ⇒ « Planifiée ».
     _to_reschedule(office)
     expect(_row(office, second)).to_contain_text(f"Pièce manquante : Vanne {token}")
-    office.get_by_role("link", name=f"Reprogrammer la demande {second}").click()
-    _checked(office, f"Reprogrammer la demande {second}")
+    office.get_by_role("link", name=f"Reprogrammer l'intervention {second}").click()
+    _checked(office, f"Reprogrammer l'intervention {second}")
     expect(office.get_by_label(TECHNICIAN, exact=True)).to_be_checked()
     # Rendez-vous d'un jour, déplacé plus tard : seul le premier jour change, le dernier est
     # resté vide (QA de L6, ISSUE-001).
@@ -192,7 +192,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     office.get_by_label(_label("Premier jour")).fill(_tomorrow())
     office.get_by_label("Matin", exact=True).check()
     office.get_by_role("button", name="Enregistrer le planning").click()
-    _message(office, f"Demande {second} planifiée.")
+    _message(office, f"Intervention {second} planifiée.")
     expect(office.locator("main")).to_contain_text("Planifiée")
     tomorrow = date.fromisoformat(_tomorrow())
     expect(office.locator("main")).to_contain_text(f"{tomorrow:%d.%m.%Y}, le matin")
@@ -263,10 +263,10 @@ def test_every_new_office_screen(page: Page, screen: str):
     _message(page, "Compte rendu enregistré.")
     page.get_by_role("link", name="Statut et facturation", exact=True).click()
     _checked(page, "Statut et facturation")
-    page.get_by_role("button", name="Annuler la demande").click()
+    page.get_by_role("button", name="Annuler l'intervention").click()
     expect(page.get_by_text("Indiquez le motif.")).to_be_visible()
     _accessible(page)
     _detail(page, number)
     page.get_by_role("link", name="Journal", exact=True).click()
-    _checked(page, f"Journal de la demande {number}")
+    _checked(page, f"Journal de l'intervention {number}")
     _logout(page)

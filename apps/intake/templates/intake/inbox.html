@@ -45,7 +45,7 @@
               <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.subject %} · {{ order.subject|truncatechars:50 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Dépôt</span>{% endif %}</td>
               <td class="row-place">
                 {% if order.status == "demande" or order.status == "rattache" %}
-                  <a href="{% url 'interventions:detail' order.intervention.number %}">Demande {{ order.intervention.number }}</a>
+                  <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a>
                 {% elif order.status == "sans_suite" %}
                   <span class="clamp-2">{{ order.dismiss_reason }}</span>
                 {% elif order.problem %}

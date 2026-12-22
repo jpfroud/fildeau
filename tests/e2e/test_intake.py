@@ -100,8 +100,8 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
-    page.get_by_role("link", name="Créer la demande").click()
-    expect(page.get_by_role("heading", name="Créer la demande")).to_be_visible()
+    page.get_by_role("link", name="Créer l'intervention").click()
+    expect(page.get_by_role("heading", name="Créer l'intervention")).to_be_visible()
     expect(page.locator("#id_street")).to_have_value(street)
     expect(page.locator("#id_number")).to_have_value("7")
     expect(page.locator("#id_postal_code")).to_have_value("1000")
@@ -115,12 +115,12 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     page.locator("#id_contact_name").fill(f"Camille {token}")
     page.locator("#id_contact_phone").fill("000 111 11 11")
     page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier (bon reçu).")
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
 
     expect(page).to_have_url(NUMBER)
     number = NUMBER.search(page.url).group(1)
     expect(
-        page.get_by_text(f"Demande {number} enregistrée, avec le bon en pièce jointe.")
+        page.get_by_text(f"Intervention {number} enregistrée, avec le bon en pièce jointe.")
     ).to_be_visible()
     assert time.monotonic() - started < 60  # SC-001 : moins d'une minute
     expect(page.get_by_text(f"bon-{token}.pdf").first).to_be_visible()
@@ -130,7 +130,7 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     expect(page.locator("main table").get_by_text(f"bon-{token}.pdf")).to_have_count(0)
     page.get_by_role("link", name=re.compile(r"^Traités")).click()
     row = page.get_by_role("row").filter(has_text=f"bon-{token}.pdf")
-    expect(row.get_by_role("link", name=f"Demande {number}")).to_be_visible()
+    expect(row.get_by_role("link", name=f"Intervention {number}")).to_be_visible()
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})

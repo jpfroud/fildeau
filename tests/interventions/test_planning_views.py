@@ -87,7 +87,7 @@ def test_planning_on_two_workers_from_the_form(office, bureau, technicien, techn
     # Un seul jour quand le dernier jour est laissé vide.
     assert request_.appointment_end_date == MONDAY
     page = office.get(detail).content.decode()
-    assert f"Demande {request_.number} planifiée" in page
+    assert f"Intervention {request_.number} planifiée" in page
     assert "lundi 14.12.2026, le matin" in page
     assert "Tom Terrain" in page
     assert "Lou Lavabo" in page
@@ -188,7 +188,7 @@ def test_partial_planning_says_what_is_missing(office, bureau):
     request_ = factories.intervention(bureau)
     response = _post(office, request_)
     page = office.get(response.url).content.decode()
-    assert f"Demande {request_.number} enregistrée : elle reste à planifier" in page
+    assert f"Intervention {request_.number} enregistrée : elle reste à planifier" in page
     assert "il manque un intervenant" in page
 
 
@@ -262,7 +262,7 @@ def test_overlap_is_a_warning_after_saving(office, bureau, technicien):
     response = _post(office, request_, slot="journee", workers=[technicien.pk])
     assert response.status_code == 302
     page = office.get(response.url).content.decode()
-    assert f"Attention : Tom Terrain a déjà la demande {first.number}" in page
+    assert f"Attention : Tom Terrain a déjà l'intervention {first.number}" in page
     assert 'class="message warning"' in page
     request_.refresh_from_db()
     assert request_.status == Status.PLANIFIEE

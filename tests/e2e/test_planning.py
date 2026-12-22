@@ -95,7 +95,7 @@ def _new_request(page: Page, token: str, *attachments) -> str:
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     for label, path in attachments:
         page.get_by_label(_label(label)).set_input_files(path)
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     return NUMBER.search(page.url).group(1)
 
@@ -103,7 +103,7 @@ def _new_request(page: Page, token: str, *attachments) -> str:
 def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None) -> None:
     page.goto(f"{BASE_URL}/interventions/{number}/")
     page.get_by_role("link", name="Planifier", exact=True).click()
-    expect(page.get_by_role("heading", name=f"Planifier la demande {number}")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     if day:
         page.get_by_label(_label("Premier jour")).fill(day)
     page.get_by_label(slot, exact=True).check()
@@ -114,7 +114,7 @@ def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None)
     assert _no_horizontal_scroll(page)
     page.get_by_role("button", name="Enregistrer le planning").click()
     expect(page).to_have_url(re.compile(rf"/interventions/{number}/$"))
-    expect(page.get_by_text(f"Demande {number} planifiée.")).to_be_visible()
+    expect(page.get_by_text(f"Intervention {number} planifiée.")).to_be_visible()
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
@@ -150,7 +150,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     second = _new_request(page, f"{token}b")
     _plan(page, second, slot="Toute la journée", check=["Démo Technicien"], day=_today())
     expect(
-        page.get_by_text(f"Attention : Démo Technicien a déjà la demande {first}")
+        page.get_by_text(f"Attention : Démo Technicien a déjà l'intervention {first}")
     ).to_be_visible()
     expect(page.locator(".details")).to_contain_text("Démo Technicien")
 

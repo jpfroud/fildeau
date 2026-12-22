@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} la demande {{ intervention.number }}{% endblock %}
+{% block title %}{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} l'intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>
-  <h1>{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} la demande {{ intervention.number }}</h1>
+  <p><a href="{% url 'interventions:detail' intervention.number %}">← Intervention {{ intervention.number }}</a></p>
+  <h1>{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} l'intervention {{ intervention.number }}</h1>
   {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</p>{% endif %}
   <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
   {% if intervention.subject %}<p class="detail-title">{{ intervention.subject }}</p>{% endif %}
@@ -38,7 +38,7 @@
     {% if intervention.status == "a_poursuivre" %}
       <p class="hint">Un jour et au moins un intervenant : elle repasse « Planifiée ». Sinon, rien n'est enregistré et elle reste « À poursuivre ».</p>
     {% else %}
-      <p class="hint">Une date et au moins un intervenant : la demande devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
+      <p class="hint">Une date et au moins un intervenant : l'intervention devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
     <div class="actions"><button type="submit">Enregistrer le planning</button></div>
   </form>

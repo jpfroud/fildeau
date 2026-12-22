@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Journal · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Journal · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {% include "interventions/billing/_back.html" %}
-  <h1>Journal de la demande {{ intervention.number }}</h1>
-  <p class="hint">Toutes les modifications de la demande et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
+  <h1>Journal de l'intervention {{ intervention.number }}</h1>
+  <p class="hint">Toutes les modifications de l'intervention et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
   {% if rows %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Journal, défilement horizontal">
       <table class="journal">

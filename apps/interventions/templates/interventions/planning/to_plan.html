@@ -7,7 +7,7 @@
   {# Onglet de la rubrique « Bons régie / Demandes » (D-144), recherche en tête (D-140). #}
   <div class="list-bar">
     {% section_tabs %}
-    {% include "core/_list_search.html" with label="Rechercher une demande à planifier" placeholder="Rechercher une demande…" %}
+    {% include "core/_list_search.html" with label="Rechercher une intervention à planifier" placeholder="Rechercher une intervention…" %}
   </div>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} demandes urgentes d'abord, puis les plus anciennes.</p>
@@ -32,7 +32,7 @@
                 {{ intervention.appointment.label|default:"Sans date" }}
                 <span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Sans intervenant{% endfor %}</span>
               </td>
-              <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Planifier<span class="visually-hidden"> la demande {{ intervention.number }}</span></a></td>
+              <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Planifier<span class="visually-hidden"> l'intervention {{ intervention.number }}</span></a></td>
             </tr>
           {% endfor %}
         </tbody>

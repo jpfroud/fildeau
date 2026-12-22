@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Corriger du matériel · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Corriger du matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'interventions:material' intervention.number %}">← Matériel de la demande {{ intervention.number }}</a></p>
+  <p><a href="{% url 'interventions:material' intervention.number %}">← Matériel de l'intervention {{ intervention.number }}</a></p>
   <h1>Corriger du matériel</h1>
   <p>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></p>
   <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur.</p>

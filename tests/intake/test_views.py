@@ -113,7 +113,7 @@ def test_create_request_with_errors_keeps_the_bon(office, deposit):
     url = reverse("intake:create_request", args=[order.pk])
     response = office.post(url, PHONE_CALL | {"description": ""})
     assert response.status_code == 200
-    assert "La demande n'est pas enregistrée" in response.content.decode()
+    assert "L'intervention n'est pas enregistrée" in response.content.decode()
     order.refresh_from_db()
     assert order.status == OrderStatus.A_TRAITER and order.has_file
 

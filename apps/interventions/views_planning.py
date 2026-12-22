@@ -229,10 +229,10 @@ def _report(request, intervention, result) -> None:
         return
     intervention.refresh_from_db()
     if intervention.status == Status.PLANIFIEE:
-        messages.success(request, f"Demande {intervention.number} planifiée.")
+        messages.success(request, f"Intervention {intervention.number} planifiée.")
     elif intervention.status == Status.EN_COURS:
         messages.success(
-            request, f"Demande {intervention.number} enregistrée : elle reste « En cours »."
+            request, f"Intervention {intervention.number} enregistrée : elle reste « En cours »."
         )
     else:
         missing = []
@@ -242,7 +242,7 @@ def _report(request, intervention, result) -> None:
             missing.append("un intervenant")
         messages.info(
             request,
-            f"Demande {intervention.number} enregistrée : elle reste à planifier, "
+            f"Intervention {intervention.number} enregistrée : elle reste à planifier, "
             f"il manque {' et '.join(missing)}.",
         )
     for conflict in result.conflicts:

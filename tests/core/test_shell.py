@@ -155,7 +155,7 @@ def test_office_menu_follows_the_final_menu_order(login_client, bureau):
     for name in DIRECTION_LINKS + TABBED_LINKS:
         assert f'href="{reverse(name)}"' not in nav, name
     assert reverse("field:planning") not in nav
-    # Plus de « Nouvelle demande » dans la barre du haut : le bouton est dans la page des demandes.
+    # Plus de « Nouvelle intervention » dans la barre du haut : le bouton est dans la page des demandes.
     assert "new-request" not in _block(page, '<nav class="topbar"', "</details>")
     assert _hrefs(_tabbar(page)) == {
         reverse("home"),

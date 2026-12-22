@@ -150,6 +150,16 @@ def test_the_types_also_come_as_a_list_that_keeps_the_search(office, technicien,
     assert '<button type="submit" class="button secondary">Afficher</button>' in form
 
 
+def test_the_list_of_types_keeps_the_worksite(office, technicien, item, site):
+    """Revue GStack : venue de la fiche d'un chantier, la liste des types garde le chantier."""
+    _take(technicien, item, "3", worksite=site)
+    html = page(office, type="prises", chantier=site.number)
+    form = html[html.index('class="stock-move-type"') :]
+    form = form[: form.index("</form>")]
+    assert f'<input type="hidden" name="chantier" value="{site.number}">' in form
+    assert '<option value="prises" selected>Prises (1)</option>' in form
+
+
 def test_a_card_without_a_target_has_no_empty_line(office, technicien, item, job):
     """Relecture du 22.12.2026 : sans chantier ni intervention, la cellule est marquée pour que la
     carte n'ait pas de ligne « — » (site.css) ; le tableau du bureau garde son « — »."""

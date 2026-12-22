@@ -200,8 +200,18 @@ def test_at_most_four_markers_then_more(bureau, make_user):
     workers = [field_worker(make_user, n) for n in range(6)]
     factories.planned(bureau, workers, DAY, "journee")
     cell = cell_of(agenda.month(FIRST), DAY)
-    assert len(cell.chips) == 4 and cell.more == 2
+    assert [chip.extra for chip in cell.chips] == [False] * 4 + [True] * 2
+    assert cell.more == 2 and cell.more_wide == 0
     assert "Prénom5 Nom05" in cell.sentence
+
+
+def test_two_rows_of_four_on_the_tablet_then_more(bureau, make_user):
+    """TAB-F12 (look-c n° 10) : huit repères lus, les quatre derniers pour la tablette."""
+    workers = [field_worker(make_user, n) for n in range(10)]
+    factories.planned(bureau, workers, DAY, "journee")
+    cell = cell_of(agenda.month(FIRST), DAY)
+    assert len(cell.chips) == 8 and sum(chip.extra for chip in cell.chips) == 4
+    assert cell.more == 6 and cell.more_wide == 2
 
 
 def test_closed_days_only_when_hours_are_set():

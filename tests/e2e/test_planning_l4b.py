@@ -368,6 +368,32 @@ def test_the_month_writes_whole_names_and_whole_initials(page: Page):
     expect(page.locator("table.month .day-count").first).to_be_hidden()
 
 
+MONTH_CELLS_PROBE = """() => [...document.querySelectorAll('table.month .chips')].map(cell => {
+  const chips = [...cell.querySelectorAll('.chip')];
+  const shown = chips.filter(chip => getComputedStyle(chip).display !== 'none').length;
+  const eight = cell.querySelector('.more--eight');
+  const total = chips.length + (eight ? parseInt(eight.textContent.trim().slice(1), 10) : 0);
+  const more = [...cell.querySelectorAll('.more')]
+    .filter(item => getComputedStyle(item).display !== 'none')
+    .map(item => item.textContent.trim());
+  return [shown, total, more];
+})"""
+
+
+@pytest.mark.parametrize(("width", "room"), [(820, 8), (1280, 4)])
+def test_the_month_shows_more_markers_where_the_cell_has_room(page: Page, width: int, room: int):
+    """TAB-F12 (look-c n° 10) : jusqu'à huit repères à la tablette (initiales), quatre au bureau
+    (un nom par ligne), puis « +N » pour les autres."""
+    page.set_viewport_size({"width": width, "height": 1000})
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/mois/")
+    cells = page.evaluate(MONTH_CELLS_PROBE)
+    assert cells, "aucun repère dans le mois fictif"
+    for shown, total, more in cells:
+        assert shown == min(total, room), (shown, total, more)
+        assert more == ([f"+{total - room}"] if total > room else []), (shown, total, more)
+
+
 @pytest.mark.parametrize("width", SCREENS)
 def test_the_employee_tile_opens_their_own_planning(page: Page, width: int):
     _login(page, "bureau.demo")

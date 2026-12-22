@@ -45,8 +45,12 @@ from .availability import (
 from .colors import Marker, markers
 from .models import IN_PLANNING, Assignment, Intervention, Meeting
 
-# Repères montrés dans une case du mois ; au-delà, « +N » (FR-003).
+# Repères montrés dans une case du mois ; au-delà, « +N » (FR-003). Quatre au bureau (un nom par
+# ligne) et au planning d'une personne ; deux rangées de quatre à la tablette, où la case a la
+# place (TAB-F12, look-c n° 10) : les quatre de plus sont marqués ``extra``, et le gabarit écrit
+# les deux « +N », que la feuille de style choisit selon la largeur.
 MAX_CHIPS = 4
+WIDE_CHIPS = 8
 
 
 def month_from(value, *, today: date | None = None) -> date:
@@ -164,6 +168,7 @@ class Chip:
     marker: Marker
     absent: bool = False
     site: bool = False
+    extra: bool = False  # au-delà des quatre premiers : montré à la tablette seulement
 
     @property
     def color(self) -> str:
@@ -201,14 +206,23 @@ class MonthDay:
         found += [Chip(marker) for marker in self.meeting]
         found += [Chip(marker, site=True) for marker in self.on_site]
         found += [Chip(marker, absent=True) for marker in self.absent]
-        return found[:MAX_CHIPS]
+        return [
+            replace(chip, extra=index >= MAX_CHIPS) for index, chip in enumerate(found[:WIDE_CHIPS])
+        ]
+
+    @property
+    def _people(self) -> int:
+        return len(self.busy) + len(self.meeting) + len(self.on_site) + len(self.absent)
 
     @property
     def more(self) -> int:
-        return max(
-            0,
-            len(self.busy) + len(self.meeting) + len(self.on_site) + len(self.absent) - MAX_CHIPS,
-        )
+        """« +N » après quatre repères."""
+        return max(0, self._people - MAX_CHIPS)
+
+    @property
+    def more_wide(self) -> int:
+        """« +N » après deux rangées de quatre (tablette)."""
+        return max(0, self._people - WIDE_CHIPS)
 
     @property
     def taken(self) -> int:

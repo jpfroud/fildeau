@@ -35,8 +35,10 @@
                 {% if cell.chips %}
                   {# Au téléphone (R-13, D-521) : le nombre de personnes prises (plein) et d'absents (pointillé) à la place des repères, sauf au planning d'une personne. #}
                   <span class="chips{% if not person %} chips--counted{% endif %}" aria-hidden="true">
-                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip i-helmet{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.marker.name }}</span></span>{% endfor %}
-                    {% if cell.more %}<span class="more">+{{ cell.more }}</span>{% endif %}
+                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip i-helmet{% endif %}{% if chip.extra %} chip--extra{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.marker.name }}</span></span>{% endfor %}
+                    {# « +N » après quatre repères, ou après deux rangées de quatre à la tablette (TAB-F12) : la feuille de style choisit. #}
+                    {% if cell.more %}<span class="more more--four">+{{ cell.more }}</span>{% endif %}
+                    {% if cell.more_wide %}<span class="more more--eight">+{{ cell.more_wide }}</span>{% endif %}
                   </span>
                   {% if not person %}<span class="day-count" aria-hidden="true">{% if cell.taken %}<span class="count-taken">{{ cell.taken }}</span>{% endif %}{% if cell.away %}<span class="count-away">{{ cell.away }}</span>{% endif %}</span>{% endif %}
                 {% endif %}

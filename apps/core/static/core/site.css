@@ -3194,6 +3194,15 @@ table.month .day-number { font-size: 0.9rem; font-weight: 700; }
 table.month .chips { display: flex; flex-wrap: wrap; gap: 2px; }
 table.month .chip { padding: 0 0.15rem; font-size: 0.7rem; }
 table.month .more, table.month .closed-label { color: var(--muted); font-size: 0.72rem; font-weight: 700; }
+/* TAB-F12 (look-c n° 10) : jusqu'à huit repères à la tablette, de 768 à 1023 px, où les initiales
+   laissent la place (deux ou trois rangées) ; quatre au bureau, où chaque repère prend une ligne
+   avec le nom (sélecteur plus fort que l'affichage du bureau, écrit plus bas). */
+table.month .chips .chip--extra, table.month .more--eight { display: none; }
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  table.month .chips .chip--extra { display: inline-block; }
+  table.month .more--eight { display: inline; }
+  table.month .more--four { display: none; }
+}
 /* I-3 : au téléphone, « Fermé » seul dans la case ; le nom de la fermeture reste sur la page du jour. */
 table.month .closed-short { display: none; }
 /* I-21 : le nom d'un jour fermé en entier, à la tablette comme au bureau, plutôt que « Fermeture de… ». */

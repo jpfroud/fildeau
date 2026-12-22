@@ -58,6 +58,14 @@ def test_a_search_finds_by_name_family_or_place_ignoring_accents(field, bureau):
 def test_one_letter_searches_nothing(field, item):
     html = page(field.get(URL, {"q": "j"}))
     assert escape(item.name) not in html
+    assert "Tapez le nom d'un article." in html
+
+
+def test_search_sent_empty_says_what_to_type(field, item):
+    """R-91 : « Chercher » sans rien taper ne revient plus sans un mot ; la page ouverte, rien."""
+    assert "Tapez le nom d'un article." in page(field.get(URL, {"q": ""}))
+    assert "Tapez le nom d'un article." not in page(field.get(URL))
+    assert "Tapez le nom d'un article." not in page(field.get(URL, {"q": "joint"}))
 
 
 def test_archived_articles_are_never_offered(field, bureau, item):

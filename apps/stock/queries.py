@@ -145,7 +145,7 @@ LIST_SIZE = 50
 FILTERS = (
     ("tous", "Tous"),
     ("a-racheter", "À racheter"),
-    ("negatif", "Stock négatif"),
+    ("negatif", "Négatif"),  # R-90 : « Archivés » ne passe plus seul à la ligne au téléphone
     ("archives", "Archivés"),
 )
 DEFAULT_FILTER = "tous"

@@ -69,6 +69,8 @@ def _form(
         "article": article,
         "show_stock": show_stock,
         "stock_mode": stock_mode,
+        # R-18 : un article exige une famille ; sans aucune famille, le formulaire le dit.
+        "no_family": "family" in form.fields and not Family.objects.exists(),
     }
     return render(request, "stock/form.html", context)
 

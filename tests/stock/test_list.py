@@ -51,7 +51,7 @@ def test_the_list_groups_articles_by_family_then_name(office, shelf):
     assert order == sorted(order) and html.index("Raccords d") > order[-1]
     assert "Vieux joint" not in html
     assert "Tous (4)" in html and "À racheter (3)" in html  # G3 : tout stock négatif compris
-    assert "Stock négatif (2)" in html and "Archivés (1)" in html
+    assert "Négatif (2)" in html and "Archivés (1)" in html
 
 
 def test_each_row_shows_stock_place_and_state(office, shelf):
@@ -165,3 +165,15 @@ def test_a_family_link_shows_that_family_exactly(office, shelf, bureau):
     assert "Réduction 3/4" in page(office, famille="999999")  # famille inconnue : toute la liste
     families = office.get(reverse("stock:families")).content.decode()
     assert f'href="/depot/?famille={raccords.pk}"' in families
+
+
+def test_a_new_depot_says_to_create_a_family_first(office):
+    """R-18 : sans aucune famille, « Nouvel article » dit d'en créer une, avec le lien."""
+    html = office.get(reverse("stock:article_new")).content.decode()
+    assert "il n'y en a encore aucune" in html
+    assert f'<a href="{reverse("stock:families")}">Créer une famille</a>' in html
+
+
+def test_the_family_hint_goes_once_a_family_exists(office, item):
+    html = office.get(reverse("stock:article_new")).content.decode()
+    assert "il n'y en a encore aucune" not in html

@@ -89,6 +89,8 @@ def _results(request, keep: dict) -> dict:
     found = queries.field_articles(q, family)
     return {
         "q": q,
+        # R-91 : « Chercher » envoyé sans critère ; la page dit quoi faire.
+        "tried": "q" in request.GET and not found.asked,
         "family": family,
         "results": [
             (article, _url(article=article.pk, q=q, famille=family, **keep))

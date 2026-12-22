@@ -97,6 +97,26 @@ def test_delays_are_medians_in_tenths_of_a_day_with_their_count(bureau, directio
     assert october.start_delay == stats.Delay(None, 0)
 
 
+@pytest.mark.parametrize("count", [3, 30])
+def test_imported_interventions_are_neither_requested_nor_timed(
+    bureau, direction, count, django_assert_num_queries
+):
+    """D-477 : une intervention importée (journal « Importée ») n'est ni demandée ni dans les
+    délais ; les autres comptent comme avant ; une requête de plus, quel que soit leur nombre."""
+    created = _at(2026, 11, 2)
+    followed = _request(bureau, created)
+    _journal(followed, stats.STARTED, created + timedelta(hours=24))
+    _journal(followed, stats.STATUS, created + timedelta(hours=48), "Terminée")
+    for _ in range(count):
+        _journal(_request(bureau, created), stats.IMPORTED, _at(2026, 12, 1))
+    with django_assert_num_queries(4):
+        months = stats.interventions(direction, stats.period("", TODAY))
+    november = next(month for month in months if month.first == date(2026, 11, 1))
+    assert (november.requested, november.finished) == (1, 1)
+    assert november.start_delay == stats.Delay(Decimal("1.0"), 1)
+    assert november.end_delay == stats.Delay(Decimal("2.0"), 1)
+
+
 def test_hours_by_person_equal_the_monthly_table(bureau, technicien, technicien_b, team_hours):
     chosen = stats.period("", TODAY)
     found = dict(stats.hours_by_person(chosen, make.HOURS_NOW))

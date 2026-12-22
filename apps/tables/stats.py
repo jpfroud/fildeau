@@ -35,6 +35,8 @@ YEARS_BACK = 4  # l'année en cours et les quatre précédentes
 NO_RATE = "Coût horaire pas encore réglé"
 STARTED = "assignment.start"
 STATUS = "intervention.status"
+# Lot L7 (D-477) : une intervention importée n'a été ni demandée ni suivie dans Fildeau.
+IMPORTED = "intervention.import"
 TENTH = Decimal("0.1")
 DAY_SECONDS = 86_400
 
@@ -126,13 +128,17 @@ class Month:
 
 
 def interventions(user, chosen: Period) -> list[Month]:
-    """Demandées et terminées par mois ; délais par mois de création (D-342)."""
+    """Demandées et terminées par mois ; délais par mois de création (D-342). Les interventions
+    importées (journal « Importée ») ne sont ni demandées ni dans les délais (D-477)."""
     start, end = _bounds(chosen)
-    created = dict(
-        interventions_visible_to(user)
+    imported = _firsts(IMPORTED)  # une requête de plus, quel que soit leur nombre (R14)
+    created = {
+        pk: moment
+        for pk, moment in interventions_visible_to(user)
         .filter(created_at__gte=start, created_at__lt=end)
         .values_list("pk", "created_at")
-    )
+        if pk not in imported
+    }
     done = _firsts(STATUS, new_value=Status.TERMINEE.label)
     started = _firsts(STARTED)
     requested = Counter(_month_of(moment) for moment in created.values())

@@ -719,3 +719,14 @@ def test_only_the_subcontractors_call_the_linked_group_services():
     ), callers
     # Le test ne passe pas à vide : la réconciliation des groupes les appelle bien.
     assert "subcontractors/groups.py" in callers
+
+
+def test_only_the_import_creates_a_closed_intervention():
+    """``create_closed_intervention`` crée une intervention déjà close, sans les étapes du
+    terrain ni du bureau (lot L7, D-476) : seuls son module et l'import des tableaux la nomment."""
+    callers = sorted(
+        path.relative_to(APPS).as_posix()
+        for path in APPS.rglob("*.py")
+        if "create_closed_intervention" in path.read_text(encoding="utf-8")
+    )
+    assert callers == ["interventions/services.py", "tables/imports/interventions.py"]

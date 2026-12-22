@@ -549,6 +549,7 @@ def report(request, number):
 
 ACTIONS = {
     "intervention.create": "Demande créée",
+    "intervention.import": "Importée",  # lot L7 (D-476) : intervention sans bon importée
     "intervention.update": "Modification",
     "intervention.status": "Changement de statut",
     "intervention.appointment": "Rendez-vous",

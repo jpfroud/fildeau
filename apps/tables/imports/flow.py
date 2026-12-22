@@ -24,10 +24,12 @@ from django.db import connection, transaction
 
 from apps.core.audit import record
 
-from . import articles, directory, reading, worksites
+from . import articles, directory, interventions, reading, worksites
 from .base import PRESENT, Kind, Line, Problem
 
-KINDS = {kind.slug: kind for kind in (directory.KIND, worksites.KIND, articles.KIND)}
+KINDS = {
+    kind.slug: kind for kind in (directory.KIND, worksites.KIND, articles.KIND, interventions.KIND)
+}
 SHOWN = 200
 SALT = "apps.tables.imports"
 MAX_AGE = 2 * 60 * 60

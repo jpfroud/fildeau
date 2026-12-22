@@ -263,6 +263,33 @@ def test_the_direction_turns_take_notifications_off_and_on(page: Page):
     assert not csp, csp
 
 
+def test_the_shopping_list_is_a_sheet_of_paper(page: Page):
+    """« Imprimer la liste » (R51-1, D-691) : sur le papier, le titre « À racheter », la date et une
+    ligne par article, le nom entier ; ni recherche, ni bouton, ni la liste de l'écran. À l'écran,
+    la feuille ne se voit pas."""
+    token = _token()
+    family = f"Famille {token}"
+    _login(page, "bureau.demo")
+    _family(page, family)
+    name = f"Siphon évier {token} 40 mm"
+    _article(page, family, name, start="2", threshold="6")
+    page.goto(f"{BASE_URL}/depot/?filtre=a-racheter&q={token}")
+    sheet = page.locator(".stock-sheet")
+    expect(page.get_by_role("button", name="Imprimer la liste")).to_be_visible()
+    expect(sheet).to_be_hidden()
+    page.set_viewport_size({"width": 718, "height": 1000})  # la largeur utile d'une feuille A4
+    page.emulate_media(media="print")
+    expect(sheet.get_by_role("heading", name="À racheter")).to_be_visible()
+    row = sheet.locator("tr.stock-sheet-item")
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text(f"{name}2 pce6 pceau moins 5 pce")
+    box = row.bounding_box()
+    assert box and box["height"] < 2.5 * 16, box  # le nom sur une ligne, pas dans un filet
+    for screen_only in (".list-bar", ".stock-list", ".stock-filters", ".stock-print", "h1"):
+        expect(page.locator(f"main {screen_only}").first).to_be_hidden()
+    assert _no_horizontal_scroll(page), _sideways(page)
+
+
 @pytest.mark.browser_context_args(viewport=PHONE)
 def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     """Téléphone : la prise en quatre gestes depuis la fiche d'une intervention (SC-002), un

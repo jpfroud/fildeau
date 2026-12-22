@@ -7,7 +7,7 @@ ne se supprime : un article s'archive (FR-007), un mouvement reste (FR-019). Auc
 fournisseur, aucune commande (D-106).
 """
 
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from django.conf import settings
 from django.db import models
@@ -134,6 +134,14 @@ class Article(models.Model):
             and self.threshold is not None
             and (self.quantity <= self.threshold)
         )
+
+    @property
+    def to_buy(self) -> Decimal:
+        """Le moins à acheter, en nombre entier, pour quitter la liste « À racheter » (D-691) :
+        repasser au-dessus du seuil ; sans seuil, un stock négatif revient à zéro."""
+        if self.threshold is None:
+            return max(-self.quantity, Decimal(0)).to_integral_value(ROUND_CEILING)
+        return (self.threshold - self.quantity).to_integral_value(ROUND_FLOOR) + 1
 
 
 class Kind(models.TextChoices):

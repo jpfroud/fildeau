@@ -238,15 +238,26 @@ def _slice(number: int) -> slice:
     return slice((number - 1) * LIST_SIZE, number * LIST_SIZE)
 
 
+def _office_articles(text: str, family: Family | None):
+    """Articles cherchés par le bureau, par famille puis par nom."""
+    articles = searched(Article.objects.all(), text)
+    if family is not None:
+        # Le lien d'une famille montre cette famille exactement, pas une recherche de son nom (F7).
+        articles = articles.filter(family=family)
+    return articles.select_related("family").order_by("family__name", "family_id", "name", "pk")
+
+
+def shopping_list(text: str = "", family: Family | None = None) -> list[Article]:
+    """La liste « À racheter » entière, sans pages : la feuille imprimée (D-691)."""
+    return list(_office_articles(text, family).filter(list_filter("a-racheter")))
+
+
 def office_list(
     text: str = "", key: str = DEFAULT_FILTER, number: int = 1, family: Family | None = None
 ) -> Page:
     """Liste du bureau, par famille puis par nom : les nombres des quatre filtres en une
     lecture (la recherche comprise), puis la page demandée (SC-007)."""
-    articles = searched(Article.objects.all(), text)
-    if family is not None:
-        # Le lien d'une famille montre cette famille exactement, pas une recherche de son nom (F7).
-        articles = articles.filter(family=family)
+    articles = _office_articles(text, family)
     counted = articles.aggregate(
         **{_COUNTED[name]: Count("pk", filter=list_filter(name)) for name, _ in FILTERS}
     )
@@ -255,11 +266,7 @@ def office_list(
     number, pages = _bounds(total, number)
     rows = []
     if total:
-        rows = list(
-            articles.filter(list_filter(key))
-            .select_related("family")
-            .order_by("family__name", "family_id", "name", "pk")[_slice(number)]
-        )
+        rows = list(articles.filter(list_filter(key))[_slice(number)])
     return Page(rows, total, number, pages, counts)
 
 

@@ -9078,8 +9078,25 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Stock après l'ajout ou la correction, écrit pendant la saisie (F8). */
 .stock-form-after { margin: 0.5rem 0 0; color: var(--text); font-weight: 600; }
 .stock-form-after:empty { display: none; }
+/* « Imprimer la liste » (D-691) : une feuille faite pour le papier, seule ; une ligne par article,
+   son nom sur toute la place qui reste, l'en-tête répété d'une page à l'autre. Les autres listes du
+   dépôt s'impriment sans champ ni bouton, le nom à la place de l'icône. */
+@media screen { .stock-sheet { display: none; } }
 @media print {
-  .stock-print, .stock-filters, .stock-row .stock-icon { display: none; }
+  .content:has(> .stock-sheet) > :not(.stock-sheet), .stock-print, .stock-filters, .stock-row .stock-icon, .stock-row::after { display: none; }
+  .content:has(.stock-list, .stock-move-table) > .list-bar { display: none; }
+  .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
+  .stock-row .status { grid-column: 3; }
+  .content > section.stock-sheet { margin: 0; padding: 0; border: 0; }
+  .stock-sheet > h2 { margin: 0; font-size: 1.6rem; }
+  .stock-sheet > p { margin: 0.2rem 0 1rem; }
+  /* Deux pixels de moins que la feuille : son bord droit s'imprime en entier. */
+  .stock-sheet table { width: calc(100% - 2px); border-collapse: collapse; }
+  .stock-sheet tr > :is(th, td), .stock-sheet tbody tr:last-child > * { padding: 0.4rem 0.6rem; border: 1px solid; text-align: left; vertical-align: top; white-space: nowrap; }
+  .stock-sheet tr > :is(th[scope="row"], th[scope="rowgroup"]) { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .stock-sheet th[scope="rowgroup"] { font-size: 0.9rem; font-weight: 400; }
+  .stock-sheet tr { break-inside: avoid; }
+  .stock-sheet tr:has(> th[scope="rowgroup"]) { break-after: avoid; }
 }
 /* Familles : la rangée n'est pas un lien (pas de chevron) ; « Renommer » et « Retirer » au bout. */
 /* Ajout d'une famille sur la ligne des onglets, avant la liste (F7) : champ et bouton alignés en bas. */

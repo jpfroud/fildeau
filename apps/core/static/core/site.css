@@ -5703,14 +5703,26 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .stock-qty { justify-self: end; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stock-qty.is-negative, .take-stock.is-negative, .stock-card-qty.is-negative { color: var(--danger-text); }
 .stock-row .status { grid-column: 4; }
+/* Seuil d'alerte sous la quantité (G3) : « seuil 15 m ». */
+.stock-threshold { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-align: right; }
+.stock-print { margin: -0.4rem 0 1rem; }
+@media print {
+  .stock-print, .stock-filters, .stock-row .stock-icon { display: none; }
+}
 /* Familles : la rangée n'est pas un lien (pas de chevron) ; « Renommer » et « Retirer » au bout. */
-.stock-family-add { max-width: 32rem; margin: 0 0 1.2rem; }
+/* Ajout d'une famille sur la ligne des onglets, avant la liste (F7) : champ et bouton alignés en bas. */
+.list-bar:has(> .stock-family-add) { align-items: flex-end; }
+.list-bar > .stock-family-add { display: flex; flex: 1 1 22rem; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; max-width: 36rem; margin: 0; }
+.stock-family-add > .field { flex: 1 1 14rem; min-width: 0; margin: 0; }
+.stock-family-add > .errors { flex-basis: 100%; margin: 0; }
+/* Liste d'une seule famille (lien de la page « Familles ») et retour à toutes. */
+.stock-family-chosen { margin: -0.3rem 0 0.9rem; color: var(--muted); }
 .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr) auto; padding-right: 1rem; }
 .stock-family-row::after { content: none; }
 .stock-family-row:hover { border-color: rgba(150, 190, 215, 0.32); }
-.stock-family-row .person-title a { color: var(--text); text-decoration: none; }
-/* Le nom mène aux articles de la famille : souligné au survol et au focus, comme un lien. */
-.stock-family-row .person-title a:hover, .stock-family-row .person-title a:focus-visible { text-decoration: underline; }
+.stock-family-row .person-title a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(150, 190, 215, 0.55); text-underline-offset: 0.18em; }
+/* Le nom mène aux articles de la famille : un lien souligné (F7), plus net au survol et au focus. */
+.stock-family-row .person-title a:hover, .stock-family-row .person-title a:focus-visible { text-decoration-color: currentColor; }
 .stock-family-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .stock-family-actions form { margin: 0; }
 .stock-family-actions .button, .stock-family-actions button { min-height: 44px; }
@@ -5855,6 +5867,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 @media (max-width: 48rem) {
   .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
   .stock-row .stock-qty, .stock-row .status { grid-column: 2; justify-self: start; }
+  .stock-row .stock-threshold { text-align: left; }
   .stock-row .person-title, .stock-row .person-role { white-space: normal; overflow-wrap: anywhere; }
   .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 0.8rem; }
   .stock-family-row .person-title { white-space: normal; overflow-wrap: anywhere; }

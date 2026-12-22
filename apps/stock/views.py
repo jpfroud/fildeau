@@ -73,14 +73,25 @@ def index(request):
     key = request.GET.get("filtre", queries.DEFAULT_FILTER)
     if key not in dict(queries.FILTERS):
         key = queries.DEFAULT_FILTER
-    page = queries.office_list(search, key, _number(request.GET.get("page")))
+    # Le lien d'une famille (page « Familles ») montre cette famille seule (F7) ; aucune
+    # lecture de plus sans ce choix.
+    shown = None
+    if request.GET.get("famille"):
+        shown = Family.objects.filter(pk=_number(request.GET.get("famille"))).first()
+    kept = shown.pk if shown else None
+    page = queries.office_list(search, key, _number(request.GET.get("page")), family=shown)
     chosen = None if key == queries.DEFAULT_FILTER else key
     filters = [
         (
             label,
             page.counts[name],
             name == key,
-            _url("stock:index", q=search, filtre=None if name == queries.DEFAULT_FILTER else name),
+            _url(
+                "stock:index",
+                q=search,
+                famille=kept,
+                filtre=None if name == queries.DEFAULT_FILTER else name,
+            ),
         )
         for name, label in queries.FILTERS
     ]
@@ -91,8 +102,10 @@ def index(request):
         "filters": filters,
         "filter": key,
         "search": search,
+        "family": shown,
+        "all_families_url": _url("stock:index", q=search, filtre=chosen),
         "field": request.user.allows("field"),
-        **_page_urls("stock:index", page, q=search, filtre=chosen),
+        **_page_urls("stock:index", page, q=search, famille=kept, filtre=chosen),
     }
     return render(request, "stock/index.html", context)
 

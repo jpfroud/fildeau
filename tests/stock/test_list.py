@@ -50,7 +50,7 @@ def test_the_list_groups_articles_by_family_then_name(office, shelf):
     order = [html.index(text) for text in ("Joints d", "Bouchon", "Joint 40 mm", "Manchon")]
     assert order == sorted(order) and html.index("Raccords d") > order[-1]
     assert "Vieux joint" not in html
-    assert "Tous (4)" in html and "À racheter (2)" in html
+    assert "Tous (4)" in html and "À racheter (3)" in html  # G3 : tout stock négatif compris
     assert "Stock négatif (2)" in html and "Archivés (1)" in html
 
 
@@ -58,12 +58,21 @@ def test_each_row_shows_stock_place_and_state(office, shelf):
     html = page(office)
     assert "3 pce" in html and "Étagère B" in html and "\u22122 pce" in html
     assert 'status--warn">À racheter<' in html and 'status--late">Stock négatif<' in html
+    assert '<span class="stock-threshold">seuil 5 pce</span>' in html  # G3 : sous la quantité
+    assert html.count('class="stock-threshold"') == 2  # Coude et Manchon ; pas sans seuil
+
+
+def test_the_shopping_list_prints(office, shelf):
+    """G3 : « À racheter » est la liste des achats, avec son bouton « Imprimer la liste »."""
+    assert "Imprimer la liste" in page(office, filtre="a-racheter")
+    assert "Imprimer la liste" not in page(office)
+    assert "Imprimer la liste" not in page(office, filtre="a-racheter", q="robinet")
 
 
 @pytest.mark.parametrize(
     ("key", "shown", "hidden"),
     [
-        ("a-racheter", ["Coude 90°", "Manchon"], ["Bouchon", "Joint 40 mm", "Vieux joint"]),
+        ("a-racheter", ["Coude 90°", "Manchon", "Bouchon"], ["Joint 40 mm", "Vieux joint"]),
         ("negatif", ["Bouchon", "Manchon"], ["Coude 90°", "Joint 40 mm", "Vieux joint"]),
         ("archives", ["Vieux joint"], ["Coude 90°", "Bouchon", "Manchon"]),
     ],
@@ -134,3 +143,25 @@ def test_the_take_button_is_for_an_office_person_who_goes_to_the_field(
     take = f'href="{reverse("stock:take")}"'
     assert take not in page(office)
     assert take in page(login_client(office_field))
+
+
+def test_the_family_is_written_once_and_the_place_under_the_name(office, shelf):
+    """F7 : la famille est le titre du groupe, plus répétée sous chaque article."""
+    html = page(office)
+    assert html.count(escape("Joints d'essai")) == 1
+    assert '<span class="person-role">Étagère B</span>' in html
+
+
+def test_a_family_link_shows_that_family_exactly(office, shelf, bureau):
+    """F7 : le lien d'une famille montre cette famille seule, pas une recherche de son nom."""
+    raccords = shelf["coude"].family
+    longer = factories.family(bureau, name="Raccords d'essai, manchons et réductions")
+    factories.article(bureau, longer, name="Réduction 3/4", quantity="4")
+    html = page(office, famille=raccords.pk)
+    assert "Coude 90°" in html and "Réduction 3/4" not in html and "Joint 40 mm" not in html
+    assert escape("Famille « Raccords d'essai »") in html and "Toutes les familles" in html
+    assert "Tous (1)" in html and "À racheter (1)" in html
+    assert f'href="/depot/?famille={raccords.pk}&amp;filtre=a-racheter"' in html
+    assert "Réduction 3/4" in page(office, famille="999999")  # famille inconnue : toute la liste
+    families = office.get(reverse("stock:families")).content.decode()
+    assert f'href="/depot/?famille={raccords.pk}"' in families

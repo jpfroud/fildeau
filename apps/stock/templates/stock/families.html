@@ -3,22 +3,24 @@
 {% block title %}Familles du dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Familles du dépôt (FR-001) : nombre d'articles, renommer, retirer une famille vide ; ajout sur la même page. #}
+  {# Familles du dépôt (FR-001) : nombre d'articles, renommer, retirer une famille vide ; ajout sur la ligne des onglets, avant la liste (F7). #}
   <h1 class="page-title i-box">Dépôt</h1>
-  <div class="list-bar">{% section_tabs %}</div>
-  <form method="post" class="stock-family-add" novalidate>
-    {% csrf_token %}
-    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-    <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
-    <div class="actions"><button type="submit" class="cta i-plus">Ajouter la famille</button></div>
-  </form>
+  <div class="list-bar">
+    {% section_tabs %}
+    <form method="post" class="stock-family-add" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+      <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+      <button type="submit" class="i-plus">Ajouter la famille</button>
+    </form>
+  </div>
   {% if families %}
     <ul class="staff-list stock-family-list">
       {% for family in families %}
         <li class="person stock-family-row">
           <span class="person-avatar stock-icon i-box" aria-hidden="true"></span>
           <span class="person-name">
-            <span class="person-title"><a href="{% url 'stock:index' %}?q={{ family.name|urlencode }}">{{ family.name }}</a></span>
+            <span class="person-title"><a href="{% url 'stock:index' %}?famille={{ family.pk }}">{{ family.name }}</a></span>
             <span class="person-role">{{ family.active_total }} article{{ family.active_total|pluralize }}{% if family.articles_total != family.active_total %}, et {{ family.articles_total }} au total avec les archivés{% endif %}</span>
           </span>
           <span class="stock-family-actions">

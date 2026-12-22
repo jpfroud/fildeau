@@ -154,11 +154,14 @@ _COUNTED = {"tous": "all", "a-racheter": "low", "negatif": "negative", "archives
 
 
 def list_filter(key: str) -> Q:
-    """« À racheter » : actif, avec un seuil, au seuil ou en dessous, négatifs compris ; un
-    article archivé n'apparaît et ne compte que dans « Archivés » (data-model.md)."""
+    """« À racheter » : actif, avec un seuil, au seuil ou en dessous, et tout stock négatif,
+    même sans seuil : c'est la liste des achats (G3) ; un article archivé n'apparaît et ne compte
+    que dans « Archivés » (data-model.md)."""
     active = Q(archived_at__isnull=True)
     if key == "a-racheter":
-        return active & Q(threshold__isnull=False, quantity__lte=F("threshold"))
+        return active & (
+            Q(threshold__isnull=False, quantity__lte=F("threshold")) | Q(quantity__lt=0)
+        )
     if key == "negatif":
         return active & Q(quantity__lt=0)
     if key == "archives":
@@ -194,10 +197,15 @@ def _slice(number: int) -> slice:
     return slice((number - 1) * LIST_SIZE, number * LIST_SIZE)
 
 
-def office_list(text: str = "", key: str = DEFAULT_FILTER, number: int = 1) -> Page:
+def office_list(
+    text: str = "", key: str = DEFAULT_FILTER, number: int = 1, family: Family | None = None
+) -> Page:
     """Liste du bureau, par famille puis par nom : les nombres des quatre filtres en une
     lecture (la recherche comprise), puis la page demandée (SC-007)."""
     articles = searched(Article.objects.all(), text)
+    if family is not None:
+        # Le lien d'une famille montre cette famille exactement, pas une recherche de son nom (F7).
+        articles = articles.filter(family=family)
     counted = articles.aggregate(
         **{_COUNTED[name]: Count("pk", filter=list_filter(name)) for name, _ in FILTERS}
     )

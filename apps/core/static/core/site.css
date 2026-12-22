@@ -4645,6 +4645,9 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
     border: 1.6px solid transparent;
     border-radius: inherit;
     box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
+    /* Son bord droit s'efface en fondu : un trait net y couperait les lettres du texte. */
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - min(1.6rem, 35%)), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - min(1.6rem, 35%)), transparent);
   }
   .lane .bars > .bar.bar--extended > a.bar-link::after { pointer-events: auto; }
   .lane .bars > .bar--before.bar--extended::before { border-left-width: 0; }

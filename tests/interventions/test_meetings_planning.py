@@ -87,6 +87,8 @@ def test_a_person_without_a_planning_row_gets_one_the_weeks_of_a_meeting(bureau,
     note(bureau, [direction])
     week = planning.office_week(MONDAY)
     assert row_of(week, direction).bars[0].meeting.title == "Séance de chantier"
+    # Son rôle, jamais « n'intervient plus sur le terrain », qu'elle n'a peut-être jamais fait.
+    assert row_of(week, direction).note == "Direction"
     later = planning.office_week(date(2026, 12, 28))
     assert all(row.worker.pk != direction.pk for row in later.rows)
 

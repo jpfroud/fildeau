@@ -6397,6 +6397,11 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 .bar.meeting-bar:hover { border-color: #b6fff4; box-shadow: 0 0 14px rgba(40, 220, 200, 0.8), inset 0 0 6px rgba(160, 255, 240, 0.3); }
 .meeting-tag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.6rem; color: #dcfff9; font-size: 0.8125rem; font-weight: 600; background: rgba(10, 90, 80, 0.6); border: 1px solid rgba(111, 240, 222, 0.65); border-radius: 999px; }
 .meeting-tag::before { width: 0.95rem; height: 0.95rem; }
+/* « Nouveau rendez-vous » : quand la barre du planning passe à la ligne (tablette, 1 180 et
+   1 280 px), il reste à droite avec les autres gestes ; les onglets gardent la gauche. */
+@media (min-width: 48rem) {
+  .planning-bar { justify-content: flex-end; }
+}
 /* Vue du jour : le lieu sous le titre, à la ligne entre deux mots (un lieu n'est pas un numéro :
    il passe à la ligne, jamais en largeur). */
 .appointments .meeting-bar a.bar-link { flex-wrap: wrap; }
@@ -6404,6 +6409,9 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 @media (max-width: 47.99rem) {
   .appointments .meeting-bar .meeting-where { grid-row: 3; grid-column: 1 / -1; }
 }
+/* Personnes d'un rendez-vous dans la vue du jour : la note d'une personne du bureau ou de la
+   Direction (« (Direction) ») passe sous son nom quand la colonne est étroite (1 180 px). */
+.appointments .people li { flex-wrap: wrap; row-gap: 0; }
 /* « Qui est disponible » de la vue du jour : la ligne « En rendez-vous », du même turquoise. */
 .availability .meeting-busy { color: #9ff5e8; }
 /* Mois : « Offre » dans la case du jour où une offre est à rendre. */

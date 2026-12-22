@@ -841,8 +841,8 @@ Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche
   - une erreur d'un message n'est journalisée que par son type, sans compteur ni file d'attente ;
   - les migrations n'ont pas de `lock_timeout` au déploiement (point antérieur au lot) ;
   - un champ nouveau se perd pendant le remplacement des versions (noté au runbook).
+- **QA `/gstack-qa` (22.12.2026, kit du look, 900 s d'exploration)** : parcours C1 à C7 tenus (semaine, jour, mois et disponibilité du bureau, formulaire d'étape et heures inversées refusées, « Nouveau chantier » à 320 px, semaine et cloche du technicien sans nom, rue ni prix, refus 403 au technicien hors équipe). Un défaut moyen corrigé : ISSUE-001, heures précises coupées (« 10:00–15:3… ») dans une barre d'un jour de la semaine du bureau à 1024 px ; `2402eb9` : le nom du chantier seul prend les points de suspension, l'icône cède la place sous 8 rem ; essai E2E vu en échec d'abord (polices de la CI). Limite : à 1024 px avec une semaine de six jours, en DejaVu Sans, les heures finissent par « … » (Segoe UI et SF tiennent). Score 93 → 94 (provisoire). Rapport hors dépôt : `.local/qa/run-20261222T100200Z/`.
 - **Reste** :
-  - QA `/gstack-qa` au kit, pas encore lancée (la QA de la revue a rejoué les E2E du lot, la sonde FR-008 et les captures) ;
   - iPhone simulé (workflow « iOS Safari ») ;
   - CI et CodeQL de la PR ;
   - livraison : PR en brouillon sur `l5-chantiers`, sans fusion automatique.

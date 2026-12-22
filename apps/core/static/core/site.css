@@ -2865,7 +2865,8 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
 /* Onglets du planning (FR-005) : Mois, Semaine, Jour, Absences, en bouton segmenté comme
    « Semaine | Mois » de la maquette M4 ; l'onglet ouvert en bleu. « À planifier » à droite. */
 .planning-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; }
-.planning-bar .tabs { margin: 0; }
+/* Les vues à gauche ; « À planifier » et « Nouvelle intervention » ensemble à droite (rang 3). */
+.planning-bar .tabs { margin: 0 auto 0 0; }
 .tabs {
   display: inline-flex;
   flex-wrap: wrap;

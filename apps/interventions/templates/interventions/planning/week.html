@@ -2,12 +2,8 @@
 {% block title %}Planning{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
-  {# Les vues du planning et « À planifier » sur une ligne ; la semaine dans une carte, comme le planning des équipes du tableau de bord (M4, D-130). #}
-  <div class="planning-bar">
-    {% include "interventions/planning/_tabs.html" %}
-    {# Nombre des demandes à planifier (D-282, FR-024), comme l'onglet « À planifier (n) ». #}
-    <a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
-  </div>
+  {# Les vues, « À planifier » et « Nouvelle intervention » sur une ligne ; la semaine dans une carte (M4, D-130). #}
+  {% include "interventions/planning/_bar.html" %}
   {% if not week.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <div class="card planning-card">
     {% include "interventions/planning/_week.html" %}

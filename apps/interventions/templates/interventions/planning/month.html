@@ -3,7 +3,7 @@
 {% block title %}Planning de {{ month.label }}{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
-  {% include "interventions/planning/_tabs.html" %}
+  {% include "interventions/planning/_bar.html" %}
   <div class="week-head">
     <nav class="week-nav" aria-label="Mois">
       {% if month.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}"><span class="visually-hidden">Mois précédent</span></a>{% endif %}

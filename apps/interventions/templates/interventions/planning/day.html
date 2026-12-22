@@ -3,7 +3,7 @@
 {% block title %}Planning du {{ view.label }}{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
-  {% include "interventions/planning/_tabs.html" %}
+  {% include "interventions/planning/_bar.html" with new_day=view.day %}
   <div class="week-head">
     <nav class="week-nav" aria-label="Jours">
       {% if view.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:day' %}?jour={{ view.previous|date:'Y-m-d' }}"><span class="visually-hidden">Jour précédent</span></a>{% endif %}

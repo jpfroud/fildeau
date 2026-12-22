@@ -1,0 +1,10 @@
+{% comment %}
+Barre des vues du planning, sur la semaine, le mois et le jour (rang 3 du plan des manques ; N-F9, décision 30) :
+   les vues, « À planifier » avec son nombre (D-282, FR-024) et « Nouvelle intervention », qui ouvre l'écran unique
+   (spéc. 023) ; au jour, déjà réglée sur ce jour.
+{% endcomment %}
+<div class="planning-bar">
+  {% include "interventions/planning/_tabs.html" %}
+  <a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
+  <a class="button i-plus" href="{% url 'interventions:create' %}{% if new_day %}?jour={{ new_day|date:'Y-m-d' }}{% endif %}">Nouvelle intervention</a>
+</div>

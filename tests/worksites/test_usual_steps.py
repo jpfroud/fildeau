@@ -9,7 +9,7 @@ sous celle qui manque, et rien n'est créé. Données fictives, horloge figée.
 """
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 import pytest
 from django.urls import reverse
@@ -289,3 +289,71 @@ def test_the_edit_page_offers_no_usual_step(office, bureau):
     worksite = make.worksite(bureau)
     page = office.get(reverse("worksites:edit", args=[worksite.number])).content.decode()
     assert "etapes-0-label" not in page
+
+
+# Moment de chaque étape (spec 024, T017) ------------------------------------------------------
+
+
+def _with_moments(data, *moments):
+    """Moment de chaque ligne (créneau, début, fin), comme l'envoie la page de la spec 024."""
+    for index, (slot, start, end) in enumerate(moments):
+        data[f"etapes-{index}-slot"] = slot
+        data[f"etapes-{index}-start_time"] = start
+        data[f"etapes-{index}-end_time"] = end
+    return data
+
+
+def test_new_worksite_offers_a_moment_per_row_a_whole_day_first(office):
+    page = office.get(reverse("worksites:create")).content.decode()
+    for index in range(len(DEFAULTS)):
+        select = re.search(rf'<select name="etapes-{index}-slot".*?</select>', page, re.S)
+        assert select and '<option value="journee" selected>' in select.group(0)
+        assert f'aria-label="Moment de l&#x27;étape {index + 1}"' in select.group(0)
+        assert f'name="etapes-{index}-start_time"' in page
+        assert f'name="etapes-{index}-end_time"' in page
+    assert "Les heures servent seulement avec « Heures précises »." in page
+
+
+def test_each_dated_row_is_created_with_its_moment(office):
+    requester, building = factories.requester(), factories.building()
+    data = _create_data(
+        requester,
+        building,
+        ("Dépose", "2027-01-11", "2027-01-12"),
+        ("Colonnes et dérivations", "2027-01-13", "2027-01-14"),
+        ("Appareillage", "", ""),  # sans date : ni créée, ni son moment contrôlé
+    )
+    _with_moments(data, ("matin", "", ""), ("heure", "10:00", "15:30"), ("heure", "", ""))
+    assert office.post(reverse("worksites:create"), data).status_code == 302
+    steps = {step.label: step for step in Step.objects.all()}
+    assert set(steps) == {"Dépose", "Colonnes et dérivations"}
+    assert (steps["Dépose"].slot, steps["Dépose"].start_time) == ("matin", None)
+    columns = steps["Colonnes et dérivations"]
+    assert (columns.slot, columns.start_time, columns.end_time) == ("heure", time(10), time(15, 30))
+
+
+def test_a_row_sent_without_its_moment_is_a_whole_day(office):
+    """Page ouverte avant la mise en ligne de la spec 024 (D-071) : toute la journée."""
+    requester, building = factories.requester(), factories.building()
+    data = _create_data(requester, building, ("Dépose", "2027-01-11", "2027-01-12"))
+    assert office.post(reverse("worksites:create"), data).status_code == 302
+    step = Step.objects.get()
+    assert (step.slot, step.start_time, step.end_time) == ("journee", None, None)
+
+
+@pytest.mark.parametrize(
+    ("moment", "field", "message"),
+    [
+        (("heure", "", ""), "start_time", "Indiquez l&#x27;heure de début et l&#x27;heure de fin."),
+        (("heure", "15:30", "10:00"), "end_time", "L&#x27;heure de fin doit suivre l&#x27;heure"),
+        (("matin", "10:00", "11:00"), "start_time", "ne servent qu&#x27;avec « Heures précises »"),
+        (("nuit", "", ""), "slot", "Choisissez un moment."),
+    ],
+)
+def test_a_dated_row_follows_the_rules_of_an_appointment(office, moment, field, message):
+    requester, building = factories.requester(), factories.building()
+    data = _create_data(requester, building, ("Dépose", "2027-01-11", "2027-01-12"))
+    page = office.post(reverse("worksites:create"), _with_moments(data, moment)).content.decode()
+    assert message in page
+    assert page.index(message) > page.index(f'name="etapes-0-{field}"')  # sous son champ
+    assert not Worksite.objects.exists() and not Step.objects.exists()

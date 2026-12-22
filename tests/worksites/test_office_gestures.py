@@ -372,7 +372,7 @@ def test_the_office_and_the_direction_add_a_step_with_its_moment(
         "15:30",
     )
     # La frise de la fiche écrit le moment à côté des dates (FR-013).
-    assert "14.12 – 18.12.2026 · 10:00–15:30" in response.content.decode()
+    assert "Du 14.12.2026 au 18.12.2026 · 10:00–15:30" in response.content.decode()
 
 
 @pytest.mark.parametrize(

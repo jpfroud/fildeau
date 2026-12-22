@@ -373,6 +373,9 @@ class WorksiteForm(DirectoryChoices, forms.Form):
 
 # Liste des noms proposés au libellé d'une étape (lot L5, D-413).
 SUGGESTIONS_ID = "ws-usual-steps"
+# Aide du libellé d'une étape (spéc. 024, D-095) : gardée quand la liste des étapes habituelles
+# s'y ajoute (lot L5, D-413).
+TEAM_READS = "Lu par l'équipe et dans ses messages : ni nom ni adresse."
 
 
 class StepForm(forms.Form):
@@ -383,10 +386,7 @@ class StepForm(forms.Form):
         label="Libellé de l'étape",
         max_length=MAX_LABEL,
         error_messages={"required": "Indiquez le libellé de l'étape."},
-        help_text=(
-            "Par exemple « Dépose des appareils sanitaires ». Lu par l'équipe et dans ses "
-            "messages : ni nom ni adresse."
-        ),
+        help_text=f"Par exemple « Dépose des appareils sanitaires ». {TEAM_READS}",
     )
     start_date = forms.DateField(
         label="Début",
@@ -445,7 +445,7 @@ class StepForm(forms.Form):
             self.fields["label"].widget.attrs["list"] = SUGGESTIONS_ID
             self.fields["label"].help_text = format_html(
                 "Étapes habituelles pas encore créées : {}. Choisissez-en une dans la liste, ou "
-                "tapez un autre libellé.",
+                "tapez un autre libellé. " + TEAM_READS,
                 " · ".join(self.suggestions),
             )
 
@@ -476,7 +476,9 @@ class PlannedStepForm(forms.Form):
     """Une étape habituelle de « Nouveau chantier » (lot L5, rang 10, D-485, D-413) : une rangée,
     son nom et ses dates. Avec ses deux dates, elle est créée avec le chantier ; sans date, elle
     ne l'est pas, sans erreur, et reste proposée sur la fiche (le bureau crée souvent un chantier
-    avant d'en connaître les dates) ; une seule date : erreur sous celle qui manque."""
+    avant d'en connaître les dates) ; une seule date : erreur sous celle qui manque. Son moment
+    (spec 024, T017) : une liste, « Toute la journée » d'abord choisi, et les deux heures, avec
+    les règles du créneau d'un rendez-vous, contrôlés seulement quand l'étape a ses dates."""
 
     label = forms.CharField(label="Nom de l'étape", required=False, max_length=MAX_LABEL)
     start_date = forms.DateField(
@@ -491,12 +493,38 @@ class PlannedStepForm(forms.Form):
         widget=DATE_INPUT,
         error_messages={"invalid": "Date de fin invalide."},
     )
+    slot = forms.ChoiceField(
+        label="Moment",
+        required=False,
+        choices=AppointmentSlot.choices,
+        initial=AppointmentSlot.JOURNEE.value,
+        error_messages={"invalid_choice": "Choisissez un moment."},
+    )
+    start_time = forms.TimeField(
+        label="Heure de début",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de début invalide."},
+    )
+    end_time = forms.TimeField(
+        label="Heure de fin",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de fin invalide."},
+    )
 
     def __init__(self, *args, number=1, **kwargs):
         super().__init__(*args, **kwargs)
         self.number = number
         # Nom lu par les lecteurs d'écran : la ligne, en plus du mot affiché (WCAG 2.5.3).
-        for name, text in (("label", "Nom"), ("start_date", "Début"), ("end_date", "Fin")):
+        for name, text in (
+            ("label", "Nom"),
+            ("start_date", "Début"),
+            ("end_date", "Fin"),
+            ("slot", "Moment"),
+            ("start_time", "Heure de début"),
+            ("end_time", "Heure de fin"),
+        ):
             self.fields[name].widget.attrs["aria-label"] = f"{text} de l'étape {number}"
 
     def _typed(self, name: str) -> bool:
@@ -523,6 +551,13 @@ class PlannedStepForm(forms.Form):
             self.add_error("end_date", "Indiquez la date de fin, ou effacez la date de début.")
         if start and end and end < start:
             self.add_error("end_date", ORDER_FIRST)
+        if self.add_prefix("slot") not in self.data:
+            # Page ouverte avant la mise en ligne du moment (D-071) : toute la journée.
+            cleaned.update(slot=AppointmentSlot.JOURNEE.value, start_time=None, end_time=None)
+        elif not any(name in self.errors for name in MOMENT_FIELDS):
+            moment = (cleaned.get("slot", ""), cleaned.get("start_time"), cleaned.get("end_time"))
+            for name, message in slot_errors(*moment, noun="moment").items():
+                self.add_error(name, message)
         return cleaned
 
 

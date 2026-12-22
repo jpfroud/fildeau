@@ -6040,3 +6040,14 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 /* Moment d'une étape de chantier (spec 024, FR-009) : heures ou demi-journée écrites dans la barre
    de la semaine, d'un seul bloc. Classes stp- seulement. */
 .stp-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Spec 024 (T017) : moment de chaque étape proposée par « Nouveau chantier », sur sa propre
+   ligne de la carte : la liste et les deux heures côte à côte quand elles tiennent, l'une sous
+   l'autre sinon (téléphone, deux colonnes du formulaire), jamais à une largeur fixée au pixel. */
+.stp-plan-moment {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0 0.75rem;
+  min-width: 0;
+}

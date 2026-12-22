@@ -15,7 +15,7 @@ Aide sous « Libellé » (formulaire d'étape et lignes proposées) : « Lu par 
 
 | Page | Ce qui change | « Toute la journée » |
 |---|---|---|
-| Fiche du chantier, frise des étapes (tous ceux qui voient la fiche) | « 14.12 – 18.12.2026 · Matin », « · 10:00–15:30 » | rien de plus qu'aujourd'hui |
+| Fiche du chantier, frise des étapes (tous ceux qui voient la fiche) | « Du 14.12.2026 au 18.12.2026 · Matin » (dates de D-393), « · 10:00–15:30 » | rien de plus qu'aujourd'hui |
 | Historique de la fiche (bureau) | « Moment de l'étape « Gros œuvre » modifié : toute la journée → le matin » | — |
 | Planning de la semaine (bureau) | étape partielle : une barre par jour occupé, sur la ou les moitiés couvertes, libellé avec le moment, texte entier dans l'infobulle | barre continue comme aujourd'hui |
 | Planning du jour (bureau) | ligne « Sur chantier le matin : Chantier … – Étape » ou « Sur chantier 10:00–15:30 : … », rangée avec les dépannages dans l'ordre de la journée ; « Disponible … » avec les plages qui restent | « Sur chantier : … », jamais « Disponible », comme aujourd'hui |

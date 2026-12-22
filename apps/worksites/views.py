@@ -270,6 +270,9 @@ def create(request):
             label=row["label"],
             start_date=row["start_date"],
             end_date=row["end_date"],
+            slot=row["slot"],
+            start_time=row["start_time"],
+            end_time=row["end_time"],
             team=data["team"],
         )
     _save_cover(request, worksite, data.get("cover_upload"))

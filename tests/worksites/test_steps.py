@@ -207,7 +207,7 @@ def test_a_step_created_without_a_moment_is_a_whole_day(frozen, site, bureau):
     step.refresh_from_db()
     assert (step.slot, step.start_time, step.end_time) == ("journee", None, None)
     assert step.moment.all_day
-    assert _journal("worksite.step_add", step).get().new_value == "Gros œuvre (14.12.2026)"
+    assert _journal("worksite.step_add", step).get().new_value == "Gros œuvre (Le 14.12.2026)"
 
 
 def test_a_row_inserted_by_the_previous_version_is_a_whole_day(frozen, site, bureau):
@@ -234,10 +234,10 @@ def test_the_moment_is_kept_and_journaled_with_the_dates(frozen, site, bureau):
     morning.refresh_from_db()
     assert morning.moment.when == "Matin"
     assert _journal("worksite.step_add", morning).get().new_value == (
-        "Gros œuvre (14.12 – 18.12.2026, le matin)"
+        "Gros œuvre (Du 14.12.2026 au 18.12.2026, le matin)"
     )
     assert _journal("worksite.step_add", precise).get().new_value == (
-        "Gros œuvre (14.12.2026, de 10:00 à 15:30)"
+        "Gros œuvre (Le 14.12.2026, de 10:00 à 15:30)"
     )
 
 

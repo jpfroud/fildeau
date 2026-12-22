@@ -19,7 +19,7 @@ Validation de saisie : `appointments.slot_errors` (R2), erreurs par champ (`slot
 
 Migration `worksites/00NN_step_moment` (numéro suivant le dernier de `main` au développement, après ceux du lot L5) : `AddField` × 3 (avec `db_default` pour `slot`), `AddConstraint` × 2. Les étapes existantes valent « journee » sans heures : les contraintes sont vraies pour elles. La version en service, qui ignore ces colonnes, crée des étapes « journee » (D-071).
 
-Journal : `worksite.step_add` écrit le moment avec les dates quand ce n'est pas « Toute la journée » (« Gros œuvre (14.12 – 18.12.2026, le matin) ») ; `worksite.step_update` reçoit le champ `moment` (ancien et nouveau en toutes lettres : « toute la journée », « le matin », « l'après-midi », « de 10:00 à 15:30 »). Historique de la fiche : « Moment de l'étape « … » modifié : toute la journée → le matin ».
+Journal : `worksite.step_add` écrit le moment avec les dates quand ce n'est pas « Toute la journée » (« Gros œuvre (Du 14.12.2026 au 18.12.2026, le matin) », dates au format de D-393) ; `worksite.step_update` reçoit le champ `moment` (ancien et nouveau en toutes lettres : « toute la journée », « le matin », « l'après-midi », « de 10:00 à 15:30 »). Historique de la fiche : « Moment de l'étape « … » modifié : toute la journée → le matin ».
 
 ## StepMoment (`apps/interventions/appointments.py`, valeur, sans table)
 

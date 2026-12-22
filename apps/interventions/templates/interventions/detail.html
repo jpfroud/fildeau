@@ -26,7 +26,9 @@
       <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
         <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
       <dt>Contact sur place</dt>
-      <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+      <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}
+        {# Ni contact ni concierge (constat R05-6, D-735) : dit ici, sans rien bloquer. #}
+        {% if nobody_to_call %}<div class="nobody-to-call"><p class="i-alert">Le technicien ne verra ni nom ni téléphone.</p><a class="button secondary" href="{% url 'interventions:update' intervention.number %}#contact-sur-place">Ajouter un contact</a></div>{% endif %}</dd>
       {# Concierge de l'immeuble (spéc. 023, FR-026) : jamais deux fois la même personne. #}
       {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
         <dt>Concierge</dt>

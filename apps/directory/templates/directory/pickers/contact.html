@@ -8,7 +8,7 @@
   {% else %}
     <input type="hidden" name="contact_id" value="">
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
-    {# Nom et téléphone sur une ligne dès que le téléphone garde 11,5 rem (« +41 79 123 45 67 ») ; l'aide dessous, sur toute la largeur (D-468). #}
+    {# Nom et téléphone sur une ligne dès que le téléphone garde 11,5 rem (« +41 79 123 45 67 ») (D-468). #}
     <div class="field-row pair">
       <div class="field grow{% if picker.errors.name %} has-error{% endif %}">
         <label for="id_contact_name">Nom</label>
@@ -22,7 +22,7 @@
         {% include "directory/pickers/errors.html" with errors=picker.errors.phone error_for="contact_phone" %}
       </div>
     </div>
-    <p id="hint-contact" class="hint">Les occupants du lieu choisi sont proposés en premier.</p>
+    {# Lue avec le champ, comme celle du concierge : la page reste courte (SC-008, D-735). #}<p id="hint-contact" class="visually-hidden">Les occupants du lieu choisi sont proposés en premier.</p>
     <div id="suggest-contact" class="suggestions" aria-live="polite"></div>
   {% endif %}
 </div>

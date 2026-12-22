@@ -179,6 +179,51 @@ def find_or_create_person(*, name, location, actor, phone="", email="", also_kno
     return create_person(name=name, actor=actor, phone=phone, email=email), True
 
 
+def is_requester(person: Person | None, requester: Requester) -> bool:
+    """Cette personne est le demandeur : le même nom, et le numéro de sa fiche s'il en a un."""
+    if person is None or person.name_key != normalize.name_key(requester.name):
+        return False
+    return not requester.phone or normalize.same_number(person.phone, requester.phone)
+
+
+def requester_on_site(requester, *, location, actor, phone="", chosen=None, also_known=()):
+    """Le demandeur, contact sur place (« C'est le demandeur », R05-5, R05-6, D-735), avec le numéro
+    que montre la case : ``phone``, écrit aujourd'hui, sinon celui de sa fiche.
+
+    La personne déjà choisie (``chosen``) ou l'occupant du lieu, au même nom : c'est elle, et ce
+    numéro devient le sien ; l'ancien passe dans ses notes. Une autre personne connue pour ce lieu
+    (``also_known``) n'est reprise que si elle a ce numéro, ou aucun : un même nom avec un autre
+    numéro est peut-être un homonyme. Sinon, une nouvelle personne.
+    """
+    number = phone.strip() or requester.phone
+    key = normalize.name_key(requester.name)
+    occupancy = current_occupancy(location)
+    for person in (chosen, occupancy.person if occupancy else None):
+        if person is not None and person.name_key == key:
+            _renumber(person, number, actor=actor)
+            return person
+    known = Q(occupancies__location=location) | Q(pk__in=also_known)
+    for person in Person.objects.filter(known, name_key=key).distinct().order_by("pk"):
+        if not (number and person.phone) or normalize.same_number(person.phone, number):
+            _complete(person, actor=actor, object_type="person", phone=number)
+            return person
+    return create_person(name=requester.name, actor=actor, phone=number)
+
+
+def _renumber(person: Person, number: str, *, actor) -> None:
+    """Nouveau numéro d'une personne ; l'ancien reste lisible dans ses notes, le journal n'en garde
+    jamais la valeur (D-027)."""
+    if not number or normalize.same_number(person.phone, number):
+        return
+    before = snapshot(person, ("phone", "notes"))
+    if person.phone:
+        former = f"Ancien numéro : {person.phone}"
+        person.notes = f"{person.notes.rstrip()}\n{former}".strip()
+    person.phone = number
+    person.save(update_fields=["phone", "notes"])
+    journal_changes(person, before, actor=actor, object_type="person")
+
+
 def set_concierge(building: Building, *, actor, person=None, name="", phone="") -> bool:
     """Concierge de l'immeuble (demande A10, D-616, D-617) : la personne choisie, ou celle
     écrite, reprise si c'est déjà le concierge ou un occupant de l'immeuble au même nom (D-023),

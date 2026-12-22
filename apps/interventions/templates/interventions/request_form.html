@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load texts %}
+{% load static texts %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -43,8 +43,9 @@
         {% include pickers.location.template with picker=pickers.location %}
       </fieldset>
 
-      <fieldset class="section">
+      <fieldset id="contact-sur-place" class="section">
         <legend>Contact sur place <span class="optional">(facultatif)</span></legend>
+        {% include pickers.same.template with picker=pickers.same %}
         {% include pickers.contact.template with picker=pickers.contact %}
         <div class="field">{{ form.contact_role.as_field_group }}</div>
       </fieldset>
@@ -115,4 +116,5 @@
       {% block cancel_link %}{% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% else %}{% url 'interventions:list' as to_plan_url %}<a class="button secondary" href="{{ back_url|default:to_plan_url }}">Annuler</a>{% endif %}{% endblock %}
     </div>
   </form>{% endblock %}
+  <script src="{% static 'directory/pickers.js' %}" defer></script>
 {% endblock %}

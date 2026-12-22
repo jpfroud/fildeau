@@ -5935,7 +5935,12 @@ form.htmx-request .sending { display: block; }
 .job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1rem; font-weight: 700; line-height: 1.2; }
 .job-addr { display: flex; align-items: flex-start; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; line-height: 1.3; }
 .job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.08rem; }
-.job-start, .job-photo { position: relative; z-index: 1; margin: 0.4rem 0 0; }
+.job-start, .job-photo, .job-running { position: relative; z-index: 1; margin: 0.4rem 0 0; }
+/* Travail en cours, le temps tourne (recette R14-2) : depuis quand, et « Terminer » à côté. */
+.job-running { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
+.job-running-since { display: flex; flex: 1 1 9rem; align-items: center; gap: 0.35rem; min-width: 0; margin: 0; color: var(--green-text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.job-running-since::before { flex: none; width: 1rem; height: 1rem; background-color: var(--green-text); }
+.job-running .button { flex: 1 1 8rem; min-height: var(--touch); }
 /* « Ajouter des photos » dans la carte d'une intervention en cours (T-E1, D-359). */
 .job-photo .button { width: 100%; }
 .job-photo .button::before { background-color: var(--cyan); }

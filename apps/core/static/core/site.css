@@ -3037,6 +3037,8 @@ table.month .chip { padding: 0 0.15rem; font-size: 0.7rem; }
 table.month .more, table.month .closed-label { color: var(--muted); font-size: 0.72rem; font-weight: 700; }
 /* I-3 : au téléphone, « Fermé » seul dans la case ; le nom de la fermeture reste sur la page du jour. */
 table.month .closed-short { display: none; }
+/* I-21 : le nom d'un jour fermé en entier, à la tablette comme au bureau, plutôt que « Fermeture de… ». */
+table.month .closed-label.emp-holiday { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
 @media (max-width: 47.99rem) {
   table.month .closed-long { display: none; }
   table.month .closed-short { display: inline; }
@@ -3058,8 +3060,8 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    height: 1.45rem;
-    padding: 0 0.4rem 0 0.2rem;
+    min-height: 1.45rem;
+    padding: 0.1rem 0.4rem 0.1rem 0.2rem;
     background: linear-gradient(180deg, #0a6ff0 0%, #0a4cc2 22%, #062e84 50%, #0a43b0 78%, #0b62e0 100%);
     border: 1.5px solid #2a9bff;
     border-radius: 6px;
@@ -3068,19 +3070,23 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
     font-size: 0.78rem;
     font-weight: 600;
   }
+  /* I-21 : les initiales tiennent dans leur pastille, qui s'allonge pour trois lettres (« SEs »). */
   table.month .chip-initials {
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 1.05rem;
-    height: 1.05rem;
-    border-radius: 50%;
+    min-width: 1.05rem;
+    min-height: 1.05rem;
+    padding: 0 0.18rem;
+    border-radius: 999px;
     background: var(--chip);
     color: var(--bg-deep);
     font-size: 0.55rem;
     font-weight: 700;
   }
-  table.month .chip-name { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* I-21 : le nom entier (« Hugo Modèle », plus « Hugo M. »), qui passe à la ligne entre deux
+     mots plutôt que d'être coupé. */
+  table.month .chip-name { display: inline; min-width: 0; line-height: 1.15; white-space: normal; overflow-wrap: break-word; }
   table.month .chip--absent { background: transparent; border: 1.5px dashed var(--chip); box-shadow: none; color: var(--chip); }
   table.month .chip--absent .chip-initials { background: transparent; border: 1.5px dashed var(--chip); color: var(--chip); }
 }
@@ -3113,25 +3119,43 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 .appointments .when { font-weight: 700; }
 .appointments .visit-bar { height: auto; margin: 0; }
 .appointments .visit-bar a.bar-link { min-height: 44px; }
-.visit-num { flex: none; margin-left: auto; color: #d7e9ff; font-weight: 400; }
+.visit-num { flex: none; margin-left: auto; color: #d7e9ff; font-weight: 400; white-space: nowrap; }
+/* I-21 : sous 64rem, la barre d'un rendez-vous du jour écrit l'adresse en entier, à la taille
+   du texte, et passe à la ligne entre deux mots ; au téléphone, la nature et le numéro sur la
+   première ligne, la rue en dessous, sur toute la largeur. */
+@media (max-width: 63.99rem) {
+  .appointments .visit-bar a.bar-link { padding: 0.45rem 0.7rem; font-size: 1rem; line-height: 1.3; }
+  .appointments .visit-bar .bar-place { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 47.99rem) {
+  .appointments .visit-bar a.bar-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.15rem 0.45rem; }
+  .appointments .visit-bar .bar-place { display: contents; }
+  .appointments .visit-bar .bar-kind { grid-row: 1; grid-column: 2; font-weight: 700; }
+  .appointments .visit-bar .bar-dash { display: none; }
+  .appointments .visit-bar .bar-street { grid-row: 2; grid-column: 1 / -1; }
+  .appointments .visit-bar .visit-num { grid-row: 1; grid-column: 3; }
+}
 .appointments .people { margin: 0; }
 @media (min-width: 64rem) {
   /* Les intervenants gardent au moins 8rem : la barre se resserre avant eux (état d'une
      urgence en plus, spec 004). */
   .appointments > li { grid-template-columns: 7.5rem minmax(0, 27rem) auto minmax(8rem, 1fr); padding: 0.55rem 1rem; }
   .appointments .people li { max-width: 100%; }
-  .appointments .visit-bar { height: 1.5625rem; }
-  .appointments .visit-bar a.bar-link { min-height: 0; }
+  /* I-21 : une adresse plus longue que la barre passe à la ligne au lieu de finir par « … ». */
+  .appointments .visit-bar { height: auto; min-height: 1.5625rem; }
+  .appointments .visit-bar a.bar-link { min-height: 0; padding-block: 0.15rem; }
+  .appointments .visit-bar .bar-place { white-space: normal; overflow-wrap: anywhere; }
 }
 .people { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
 .people li, .availability .who { display: inline-flex; align-items: center; gap: 0.4rem; }
 /* N-F5 : le nom garde la graisse de sa ligne (700), jamais 900. */
 .availability .who strong { font-weight: inherit; }
-/* Une pastille d'initiales ne rétrécit jamais : le nom à côté passe à la ligne (« F… » pour
-   « Félix Fontaine » dans le planning du jour à 1024 px, F3, D-362). */
-@media (min-width: 48.01rem) {
-  .people li > .chip, .availability .who > .chip { flex: none; }
-}
+/* Une pastille d'initiales ne rétrécit jamais, à toutes les tailles : le nom à côté passe à la
+   ligne (« F… » pour « Félix Fontaine » dans le planning du jour à 1024 px, F3, D-362 ; au
+   téléphone aussi, I-21). Un numéro ne se coupe jamais (« 2026- » puis « 0007 »). */
+.people li > .chip, .availability .who > .chip { flex: none; }
+.people li { max-width: 100%; }
+.availability li a { white-space: nowrap; }
 .availability .who { font-weight: 700; }
 .availability ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
 .availability .available { color: var(--green-text); font-weight: 700; }

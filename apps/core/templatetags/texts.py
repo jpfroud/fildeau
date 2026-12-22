@@ -83,6 +83,17 @@ def de(name) -> str:
     return f"d'{text}" if text[:1].lower() in VOWELS else f"de {text}"
 
 
+@register.filter
+def keep_number(street) -> str:
+    """« Rue de l'Exemple 12 » : le numéro reste avec le mot d'avant (espace insécable), jamais
+    seul au début d'une ligne (I-21, D-485). Le texte reste échappé par le gabarit."""
+    text = str(street)
+    head, space, last = text.rpartition(" ")
+    if not space or not head.strip() or not last[:1].isdigit():
+        return text
+    return f"{head}\u00a0{last}"
+
+
 # Dates (D-393) ------------------------------------------------------------------------------------
 
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")

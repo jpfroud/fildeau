@@ -31,7 +31,7 @@
                 {% if cell.holiday %}<span class="closed-label emp-holiday" aria-hidden="true"><span class="closed-long">Fermé · {{ cell.holiday }}</span><span class="closed-short">Fermé</span></span>{% elif cell.closed and not cell.chips %}<span class="closed-label" aria-hidden="true">fermé</span>{% endif %}
                 {% if cell.chips %}
                   <span class="chips" aria-hidden="true">
-                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.short_name }}</span></span>{% endfor %}
+                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.marker.name }}</span></span>{% endfor %}
                     {% if cell.more %}<span class="more">+{{ cell.more }}</span>{% endif %}
                   </span>
                 {% endif %}

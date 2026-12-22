@@ -1,0 +1,268 @@
+"""Planning du lot L4b dans le navigateur, polices de la CI (T040 et T041 de la spécification 002).
+
+- I-21 (FR-029, D-485) : au téléphone (440 et 320 px), la barre d'un rendez-vous du jour écrit
+  l'adresse en entier, à la taille du texte, même au pire cas (un mot de 30 lettres larges), et
+  aucun numéro n'est coupé ; au bureau, le mois écrit les noms entiers et ses initiales tiennent
+  dans leur pastille.
+- Rang 15 (D-483) : la tuile « Planning » de la fiche d'un employé ouvre son mois ; la semaine
+  garde la personne, une seule ligne ; « Toute l'équipe » revient au planning de l'équipe.
+- Rang 13 (D-482) : une absence saisie paraît à la semaine en barre « Congé », sans lien.
+- Rang 3 (D-481) : une demi-journée vide de la semaine ouvre « Nouvelle intervention ».
+- N-G1 (D-484) : « Envoyer en urgence » dit la journée de chacun sous son nom.
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py (``seed_demo_planning``
+remplit le mois en cours). Le rendez-vous au pire cas est écrit dans la base du serveur de test
+par sa commande de gestion, comme tests/e2e/test_fleet.py ; l'absence saisie ici est retirée à la
+fin.
+"""
+
+import os
+import re
+import secrets
+import string
+import subprocess  # nosec B404 : commande de gestion du dépôt, arguments fixes
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, REQUIRED, _label, _login
+
+pytestmark = pytest.mark.e2e
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKER = "Alix Arve"  # intervenant fictif de seed_demo_planning
+WIDE = "W" + "m" * 29  # pire cas fixe des mots longs, dans les polices de la CI
+
+
+def _size(width: int, height: int):
+    viewport = {"width": width, "height": height}
+    return pytest.param(width, marks=pytest.mark.browser_context_args(viewport=viewport))
+
+
+PHONES = [_size(440, 956), _size(320, 568)]
+SCREENS = [_size(390, 844), _size(1280, 800)]
+DESK = pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
+
+# Un rendez-vous d'aujourd'hui (heure suisse) au pire cas, par les services du dépôt, jamais du SQL.
+SETUP = """
+import os
+
+from django.utils import timezone
+
+from apps.accounts.models import User
+from apps.directory.models import Building, Location, Requester
+from apps.interventions import services
+from apps.interventions.appointments import Appointment
+
+office = User.objects.get(username="bureau.demo")
+worker = User.objects.get(username="technicien.demo")
+requester, _ = Requester.objects.get_or_create(name="Régie Planning Fictive", kind="regie")
+building, _ = Building.objects.get_or_create(
+    street=os.environ["E2E_STREET"], number="12", postal_code="1204", city="Exempleville"
+)
+location, _ = Location.objects.get_or_create(
+    building=building, kind="logement", floor="1", designation="A"
+)
+item = services.create_intervention(
+    actor=office, requester=requester, location=location, subject="Rendez-vous au pire cas",
+    description="Rendez-vous fictif du planning du jour.",
+)
+day = timezone.localdate()
+services.plan_intervention(
+    item, appointment=Appointment(day, day, "matin", None, None), workers=[worker],
+    version=item.version, actor=office,
+)
+print("JOUR " + item.number)
+"""
+
+LINES = """(node) => {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+}"""
+
+DAY_PROBE = rf"""() => {{
+  const lines = {LINES};
+  return {{
+    bars: [...document.querySelectorAll('ol.appointments .visit-bar')].map((bar) => {{
+      const street = bar.querySelector('.bar-street');
+      return {{
+        text: street.textContent,
+        size: parseFloat(getComputedStyle(street).fontSize),
+        cut: street.scrollWidth > street.clientWidth + 1 || bar.scrollWidth > bar.clientWidth + 1,
+        numberLines: lines(bar.querySelector('.visit-num')),
+      }};
+    }}),
+    // Les numéros seulement : le « + » d'une personne libre a son propre texte, caché.
+    numbers: [...document.querySelectorAll('.availability li a')]
+      .filter((link) => /\d{{4}}-\d{{3,}}/.test(link.textContent))
+      .map((link) => ({{
+      text: link.textContent,
+      lines: lines(link),
+    }})),
+  }};
+}}"""
+
+MONTH_PROBE = """() => [...document.querySelectorAll('table.month .chip')].map((chip) => {
+  const initials = chip.querySelector('.chip-initials');
+  return {
+    text: chip.textContent,
+    cut: chip.scrollWidth > chip.clientWidth + 1,
+    initialsCut: initials.scrollWidth > initials.clientWidth + 1,
+  };
+})"""
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+@pytest.fixture(scope="module")
+def worst_case() -> dict:
+    """Rue et numéro d'un rendez-vous d'aujourd'hui au pire cas, une seule fois pour le fichier."""
+    if not (BASE_URL and DEMO_PASSWORD):
+        pytest.skip("E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E.")
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    street = f"Rue {WIDE} {token}"
+    done = subprocess.run(  # noqa: S603  # nosec B603 : interpréteur et arguments fixes
+        [sys.executable, str(ROOT / "manage.py"), "shell", "-c", SETUP],
+        cwd=ROOT,
+        env={**os.environ, "E2E_STREET": street},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout[-1000:] + done.stderr[-3000:]
+    found = [line for line in done.stdout.splitlines() if line.startswith("JOUR ")]
+    assert found, done.stdout[-1000:]
+    return {"street": street, "number": found[0].removeprefix("JOUR ")}
+
+
+def _today():
+    return datetime.now(ZoneInfo("Europe/Zurich")).date()
+
+
+@pytest.mark.parametrize("width", PHONES)
+def test_the_day_bars_write_the_whole_address_at_text_size(
+    page: Page, width: int, worst_case: dict
+):
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/jour/")
+    found = page.evaluate(DAY_PROBE)
+    streets = [bar["text"] for bar in found["bars"]]
+    assert any(worst_case["street"] in text for text in streets), streets[:5]
+    for bar in found["bars"]:
+        assert bar["size"] >= 16, f"adresse trop petite à {width} px : {bar}"
+        assert not bar["cut"], f"adresse coupée à {width} px : {bar}"
+        assert bar["numberLines"] == 1, f"numéro sur deux lignes à {width} px : {bar}"
+    split = [link for link in found["numbers"] if link["lines"] != 1]
+    assert not split, f"numéro coupé dans « Qui est disponible » à {width} px : {split[:3]}"
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@DESK
+def test_the_month_writes_whole_names_and_whole_initials(page: Page):
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/mois/")
+    chips = page.evaluate(MONTH_PROBE)
+    assert chips, "aucun repère dans le mois fictif"
+    cut = [chip["text"] for chip in chips if chip["cut"] or chip["initialsCut"]]
+    assert not cut, f"repère coupé dans le mois : {cut[:5]}"
+    short = [chip["text"] for chip in chips if re.search(r"\s\w\.$", chip["text"].strip())]
+    assert not short, f"nom réduit à une initiale (« M. ») : {short[:5]}"
+    expect(page.locator("table.month .chip-name", has_text=WORKER).first).to_be_visible()
+
+
+@pytest.mark.parametrize("width", SCREENS)
+def test_the_employee_tile_opens_their_own_planning(page: Page, width: int):
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/employes/")
+    page.locator("main a.person", has_text=WORKER).first.click()
+    page.get_by_role("navigation", name=re.compile("^Pages")).get_by_role(
+        "link", name="Planning"
+    ).click()
+    person = page.locator("p.planning-person")
+    expect(person).to_contain_text(f"Planning de {WORKER}")
+    assert "personne=" in page.url
+    page.get_by_role("navigation", name="Vues du planning").get_by_role(
+        "link", name="Semaine"
+    ).click()
+    expect(person).to_contain_text(WORKER)
+    rows = page.locator("table.planning tbody th[scope='row']")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text(WORKER)
+    team = person.get_by_role("link", name="Toute l'équipe")
+    box = team.bounding_box()
+    assert box and box["height"] >= 43.95, f"« Toute l'équipe » sous 44 px : {box}"
+    team.click()
+    expect(person).to_have_count(0)
+    assert "personne=" not in page.url
+    assert page.locator("table.planning tbody th[scope='row']").count() > 1
+
+
+@DESK
+def test_an_absence_shows_in_the_week_as_a_leave_without_link(page: Page):
+    _login(page, "bureau.demo")
+    # Un mercredi dans trois semaines : rien d'autre que cette absence ne change.
+    day = _today() + timedelta(weeks=3)
+    day += timedelta(days=(2 - day.weekday()) % 7)
+    page.goto(f"{BASE_URL}/planning/absences/?jour={day.isoformat()}")
+    page.get_by_label(_label("Intervenant")).select_option(label=WORKER)
+    page.get_by_label("Congé (pas déduit des vacances)", exact=True).check()
+    page.get_by_role("button", name="Enregistrer l'absence").click()
+    expect(page.get_by_text("Absence enregistrée.")).to_be_visible()
+    try:
+        page.goto(f"{BASE_URL}/planning/?semaine={day.isoformat()}")
+        row = page.locator("table.planning tbody tr", has=page.locator("th", has_text=WORKER))
+        away = row.locator("li.away-bar")
+        expect(away).to_have_count(1)
+        expect(away).to_contain_text("Congé")
+        expect(away.locator("a")).to_have_count(0)
+        # Rang 3 : une demi-journée vide de la même ligne ouvre « Nouvelle intervention ».
+        href = row.locator("ol.slots a").first.get_attribute("href")
+        assert href and "jour=" in href and "personne=" in href, href
+        page.goto(BASE_URL + href)
+        expect(page.get_by_role("heading", name="Nouvelle intervention")).to_be_visible()
+    finally:
+        page.goto(f"{BASE_URL}/planning/absences/")
+        page.locator("summary", has_text=f"l'absence d'{WORKER}").first.click()
+        page.get_by_role("button", name=re.compile(rf"^Retirer l'absence d'{WORKER}")).first.click()
+        expect(page.get_by_text("Absence retirée.")).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport={"width": 440, "height": 956})
+def test_sending_an_urgency_tells_each_persons_day(page: Page, worst_case: dict):
+    _login(page, "bureau.demo")
+    # Une intervention planifiée peut encore être envoyée à quelqu'un d'autre (DESIGNATED_STATUSES).
+    page.goto(f"{BASE_URL}/urgences/{worst_case['number']}/envoyer/")
+    rows = page.locator(".urg-person")
+    assert rows.count() >= 2
+    for index in range(rows.count()):
+        text = rows.nth(index).inner_text()
+        assert rows.nth(index).locator(".urg-day-line").count() >= 1, text
+        assert "Disponible" not in text, text
+    # Toucher la journée choisit encore la personne : le bouton radio invisible couvre la rangée.
+    day = rows.nth(1).locator(".urg-day").bounding_box()
+    assert day
+    page.mouse.click(day["x"] + day["width"] / 2, day["y"] + day["height"] / 2)
+    expect(rows.nth(1).locator("input[type=radio]")).to_be_checked()
+    calls = page.locator(".urg-tel a")
+    for index in range(calls.count()):
+        box = calls.nth(index).bounding_box()
+        assert box and box["height"] >= 43.95, box
+        on_top = page.evaluate(
+            "([x, y]) => document.elementFromPoint(x, y).closest('a') !== null",
+            [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
+        )
+        assert on_top, "le lien d'appel est sous le bouton radio de la rangée"

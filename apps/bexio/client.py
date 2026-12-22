@@ -10,16 +10,19 @@ Le renouvellement du jeton, la pause après un 429 et le nouvel essai après un 
 de ``connection.py``, seul à écrire la connexion (revue RV0).
 """
 
+import io
 import json
 import ssl
 import time
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.views.decorators.debug import sensitive_variables
 
 from .models import Problem
 
@@ -35,6 +38,8 @@ MAX_BODY = 1024 * 1024
 PAUSE_DEFAULT = 60
 PAUSE_MAX = 3600
 USER_AGENT = "Fildeau"
+CENT = Decimal("0.01")
+AMOUNT_LIMIT = Decimal("1e10")  # colonnes des montants : 12 chiffres dont 2 décimales
 
 MESSAGES = {
     Problem.UNREACHABLE: "bexio ne répond pas pour l'instant. Rien n'a été changé ; réessayez "
@@ -128,15 +133,72 @@ def _allowed(url: str) -> bool:
     return origin in (AUTH_ORIGIN, API_ORIGIN)
 
 
+class _Bounded(io.RawIOBase):
+    """Lecture d'une réponse sous une échéance absolue (revue de sécurité du lot F13, C2) : chaque
+    attente ne dure que le temps qui reste, si bien qu'un bexio qui répond goutte à goutte est
+    coupé à l'échéance, en-têtes compris, au lieu de garder le fil indéfiniment."""
+
+    def __init__(self, sock, end: float):
+        super().__init__()
+        self._sock = sock
+        self._end = end
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        remaining = self._end - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        self._sock.settimeout(remaining)
+        return self._sock.recv_into(buffer)
+
+
+class _BoundedSocket:
+    """La connexion ouverte : sa réponse se lit sous l'échéance (``_Bounded``), le reste passe.
+
+    Quand bexio annonce la fin de la connexion (HTTP/1.0, « Connection: close »), http.client
+    lâche la socket dès les en-têtes lus et compte sur ``socket.makefile`` pour la garder ouverte
+    jusqu'à la fin du corps. Ici, c'est ``transport`` qui la ferme, une fois la réponse lue
+    (revue GStack des corrections de sécurité, C2)."""
+
+    def __init__(self, sock, end: float):
+        self._sock = sock
+        self._end = end
+
+    def makefile(self, *args, **kwargs):
+        return io.BufferedReader(_Bounded(self._sock, self._end))
+
+    def close(self) -> None:
+        """Rien ici : ``transport`` ferme la socket après la lecture du corps."""
+
+    def __getattr__(self, name):
+        return getattr(self._sock, name)
+
+
+@sensitive_variables()
 def transport(method: str, url: str, *, headers: dict, body: bytes | None, timeout: float):
-    """Le seul accès au réseau (HTTPS ; HTTP seulement vers le faux bexio du kit)."""
+    """Le seul accès au réseau (HTTPS ; HTTP seulement vers le faux bexio du kit).
+
+    Joindre chaque adresse de bexio et établir le chiffrement ont chacun ``timeout`` au plus ;
+    l'envoi de la demande et la lecture de la réponse finissent au plus tard ``timeout`` après le
+    début de l'appel (C2)."""
+    end = time.monotonic() + timeout
     parts = urlsplit(url)
     if parts.scheme == "https":
         connection = HTTPSConnection(parts.hostname, parts.port or 443, timeout=timeout)
     else:
         connection = HTTPConnection(parts.hostname, parts.port or 80, timeout=timeout)
     target = parts.path + (f"?{parts.query}" if parts.query else "")
+    sock = None
     try:
+        connection.connect()
+        sock = connection.sock
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        sock.settimeout(remaining)  # l'envoi aussi finit à l'échéance
+        connection.sock = _BoundedSocket(sock, end)
         connection.request(method, target, body=body, headers=headers)
         answer = connection.getresponse()
         content = answer.read(MAX_BODY + 1)
@@ -148,6 +210,8 @@ def transport(method: str, url: str, *, headers: dict, body: bytes | None, timeo
         )
     finally:
         connection.close()
+        if sock is not None:
+            sock.close()
 
 
 def pause_seconds(headers: dict[str, str]) -> int:
@@ -171,6 +235,7 @@ def _kind(status: int) -> str:
     }.get(status, Problem.ERROR)
 
 
+@sensitive_variables()
 def request(
     method: str,
     url: str,
@@ -199,6 +264,10 @@ def request(
         raise BexioError(Problem.SLOW) from None
     except ssl.SSLError, OSError, HTTPException:
         raise BexioError(Problem.UNREACHABLE) from None
+    except ValueError:
+        # En-tête refusé par http.client (jeton malformé) : son texte, qui porterait le jeton,
+        # n'est ni gardé ni attaché à l'erreur (revue de sécurité du lot F13, C5).
+        raise BexioError(Problem.UNREADABLE) from None
     if reply.status >= 300:
         if (
             reply.status == 400
@@ -218,7 +287,7 @@ def request(
         return Response(reply.status, reply.headers, None)
     try:
         data = json.loads(reply.body)
-    except ValueError:
+    except ValueError, RecursionError:
         raise BexioError(Problem.UNREADABLE, status=reply.status) from None
     return Response(reply.status, reply.headers, data)
 
@@ -241,6 +310,16 @@ def bexio_id(row) -> int:
     return value
 
 
+def read_amount(value) -> Decimal | None:
+    """Montant lu dans bexio, au centime, s'il est fini et tient dans une colonne de montant ;
+    sinon ``None`` (acomptes, devis : revue de sécurité du lot F13, C6)."""
+    try:
+        amount = Decimal(str(value)).quantize(CENT)
+    except InvalidOperation, ValueError:
+        return None
+    return amount if amount.is_finite() and abs(amount) < AMOUNT_LIMIT else None
+
+
 def bexio_status(value) -> int | None:
     """État d'un document lu dans bexio (``kb_item_status_id``) : un entier de trois chiffres au
     plus, sinon inconnu ; une valeur inattendue ne bloque jamais l'enregistrement d'une ligne."""
@@ -251,6 +330,6 @@ def bexio_status(value) -> int | None:
 def _oauth_error(reply: Reply) -> str:
     try:
         data = json.loads(reply.body)
-    except ValueError:
+    except ValueError, RecursionError:
         return ""
     return data.get("error", "") if isinstance(data, dict) else ""

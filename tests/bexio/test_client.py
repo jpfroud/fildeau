@@ -1,6 +1,13 @@
 """Client de bexio (research.md R6, D-389) : délais, tailles, sortes d'erreurs, adresses fixes."""
 
+import contextlib
+import json
+import socket
 import ssl
+import threading
+import time
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -154,3 +161,138 @@ def test_identifiers_and_states_read_from_bexio():
 def test_an_odd_pause_header_falls_back_to_the_default_pause(value, seconds):
     """Revue GStack du lot F13 : un en-tête exotique ne fait jamais échouer le geste."""
     assert client.pause_seconds({"retry-after": value}) == seconds
+
+
+# Revue de sécurité dédiée du lot F13 ---------------------------------------------------------
+
+
+class Drip:
+    """Serveur local qui répond un octet à la fois (revue de sécurité du lot F13, C2) : les
+    en-têtes, ou le corps après des en-têtes complets. Il s'arrête de lui-même après ``during``
+    secondes ; seul 127.0.0.1 est joint."""
+
+    def __init__(self, *, slow_head: bool, every: float = 0.1, during: float = 6.0):
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.origin = f"http://127.0.0.1:{self.server.getsockname()[1]}"
+        self.slow_head, self.every, self.during = slow_head, every, during
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        with contextlib.suppress(OSError):
+            answer, _ = self.server.accept()
+            with answer:
+                answer.settimeout(self.during)
+                asked = b""
+                while b"\r\n\r\n" not in asked:
+                    chunk = answer.recv(1024)
+                    if not chunk:
+                        return
+                    asked += chunk
+                head = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                head += b"Content-Length: 100000\r\n\r\n"
+                if not self.slow_head:
+                    answer.sendall(head)
+                end = time.monotonic() + self.during
+                for byte in (head if self.slow_head else b"") + b" " * 100000:
+                    if time.monotonic() > end:
+                        return
+                    answer.sendall(bytes([byte]))
+                    time.sleep(self.every)
+
+    def close(self):
+        self.server.close()
+
+
+@pytest.mark.parametrize("slow_head", [True, False], ids=["en-tetes", "corps"])
+def test_a_dripping_bexio_is_cut_at_the_deadline(settings, monkeypatch, slow_head):
+    """Un bexio qui répond goutte à goutte n'occupe pas un fil au-delà du délai : échéance
+    absolue pour tout l'appel, pas seulement pour chaque lecture (revue de sécurité, C2)."""
+    monkeypatch.setattr(client, "HTTPConnection", HTTPConnection)  # vrai transport, 127.0.0.1
+    drip = Drip(slow_head=slow_head)
+    settings.BEXIO_KIT_ORIGIN = drip.origin
+    start = time.monotonic()
+    try:
+        with pytest.raises(client.BexioError) as caught:
+            client.request(
+                "GET", drip.origin + "/3.0/users/me", deadline=client.Deadline(1.5), token="x"
+            )
+    finally:
+        drip.close()
+    assert caught.value.kind == Problem.SLOW
+    assert time.monotonic() - start < 2.5
+
+
+def test_a_deeply_nested_answer_is_unreadable(monkeypatch):
+    """JSON imbriqué à l'excès (moins de 1 Mio) : illisible, jamais une erreur 500 (C6)."""
+    nested = b"[" * 100_000 + b"]" * 100_000
+    monkeypatch.setattr(client, "transport", lambda *a, **k: Reply(200, {}, nested))
+    fails(Problem.UNREADABLE)
+
+
+@pytest.mark.parametrize(
+    "raised",
+    [
+        ValueError("Invalid header value b'Bearer canari'"),
+        UnicodeEncodeError("ascii", "canari", 0, 1, "canari"),
+    ],
+)
+def test_an_invalid_request_never_carries_its_header_out(monkeypatch, raised):
+    """Un en-tête refusé par http.client (jeton malformé) : erreur sans le texte, ni cause
+    attachée qui le porterait dans un rapport (revue de sécurité, C5)."""
+
+    def broken(*args, **kwargs):
+        raise raised
+
+    monkeypatch.setattr(client, "transport", broken)
+    error = fails(Problem.UNREADABLE)
+    assert "canari" not in str(error) and "canari" not in error.message
+    assert error.__cause__ is None and error.__suppress_context__
+
+
+class _Answer(BaseHTTPRequestHandler):
+    """Serveur local qui répond tout de suite, d'un bloc, en morceaux ou en fermant la connexion
+    après la réponse (127.0.0.1 seulement). Le corps dépasse la mémoire tampon de la lecture
+    (8 Kio) : il se lit toujours en plusieurs fois."""
+
+    protocol_version = "HTTP/1.1"
+    body = json.dumps({"id": 3, "name": "Exemple Sanitaire SA", "remarques": "x" * 50_000}).encode()
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        if self.path == "/fermee":
+            # Comme le faux bexio du kit (HTTP/1.0) : la connexion se ferme après la réponse, et
+            # http.client lâche la socket dès les en-têtes lus (revue GStack des corrections, C2).
+            self.send_header("Connection", "close")
+        if self.path == "/morceaux":
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            for part in (self.body[:7], self.body[7:]):
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part))
+            self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.send_header("Content-Length", str(len(self.body)))
+            self.end_headers()
+            self.wfile.write(self.body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.mark.parametrize("path", ["/longueur", "/morceaux", "/fermee"])
+def test_the_real_transport_reads_a_whole_answer(settings, monkeypatch, path):
+    """Le vrai transport, échéance comprise (C2), lit une réponse entière, d'un bloc, en
+    morceaux, ou quand bexio ferme la connexion après la réponse."""
+    monkeypatch.setattr(client, "HTTPConnection", HTTPConnection)  # vrai transport, 127.0.0.1
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Answer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    settings.BEXIO_KIT_ORIGIN = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        answer = client.request(
+            "GET", settings.BEXIO_KIT_ORIGIN + path, deadline=client.Deadline(), token="x"
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert answer.status == 200
+    assert answer.data == json.loads(_Answer.body)

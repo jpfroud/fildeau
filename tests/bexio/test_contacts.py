@@ -1,7 +1,10 @@
 """US3 : relier le répertoire aux contacts bexio (FR-010 à FR-014), sans choix automatique."""
 
+import time
+
 import pytest
 
+from apps.bexio import contacts
 from apps.bexio.models import Connection, ContactLink
 from apps.core.models import AuditEntry
 from tests import factories
@@ -143,3 +146,26 @@ def test_without_usable_connection_the_link_stays_visible_without_actions(
     page = block(client, requester)
     assert first["nr"] in page
     assert "Défaire le lien" not in page and "Changer" not in page
+
+
+def test_odd_contact_fields_from_bexio_stay_bounded_text(
+    linked, bexio_fake, login_client, bureau, requester
+):
+    """Champs d'un contact d'une autre forme (nombre, liste, texte très long) : du texte borné,
+    jamais une erreur (revue de sécurité du lot F13, C6)."""
+    row = bexio_fake.add_contact("Exemple Bizarre SA")
+    row.update({"name_2": 12, "street_name": ["Rue"], "nr": "9" * 500, "mail": {"x": 1}})
+    page = search_page(login_client(bureau), requester, "Bizarre")
+    assert "Exemple Bizarre SA 12" in page
+    assert "9" * 51 not in page
+
+
+@pytest.mark.parametrize("spaces", [280, 100_000])
+def test_a_long_address_is_cut_quickly(requester, spaces):
+    """Adresse faite d'espaces : la préparation du contact reste immédiate (revue de sécurité du
+    lot F13, C8)."""
+    requester.address = "Rue" + " " * spaces + "x, 1200 Genève"
+    start = time.monotonic()
+    values = contacts.prefill(requester)
+    assert time.monotonic() - start < 0.1
+    assert values["street"].startswith("Rue")

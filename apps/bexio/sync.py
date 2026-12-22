@@ -10,7 +10,6 @@ commune et arrête la passe. Seul module qui appelle les passages « système »
 import time
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -24,7 +23,7 @@ from apps.worksites import services as worksite_services
 from apps.worksites.models import Deposit, Worksite
 
 from . import connection as bexio_connection
-from .client import BexioError, Deadline, bexio_id, bexio_status, read_id
+from .client import BexioError, Deadline, bexio_id, bexio_status, read_amount, read_id
 from .drafts import CLAIM
 from .models import (
     ConnectionState,
@@ -41,8 +40,6 @@ DRAFT_STATUS = 7
 CANCELLED_STATUS = 19
 RECENT = timedelta(days=60)
 STALE_SYNC = timedelta(days=1)
-CENT = Decimal("0.01")
-AMOUNT_LIMIT = Decimal("1e10")  # DepositCheck.amount_read : 12 chiffres dont 2 décimales
 
 
 @dataclass(frozen=True)
@@ -165,15 +162,6 @@ DEPOSIT_OUTCOMES = {
 }  # tout autre état (7, 8, 31) : en attente de paiement
 
 
-def _amount(value) -> Decimal | None:
-    """Total lu dans bexio, gardé s'il tient dans la colonne (12 chiffres, 2 décimales)."""
-    try:
-        amount = Decimal(str(value)).quantize(CENT)
-    except InvalidOperation, ValueError:
-        return None
-    return amount if amount.is_finite() and abs(amount) < AMOUNT_LIMIT else None
-
-
 def _last_day(payments) -> date | None:
     days = []
     for payment in payments:
@@ -220,7 +208,7 @@ def _check_deposit(api, pk, result: Result) -> None:
         outcome = DEPOSIT_OUTCOMES.get(bexio_status(invoice.get("kb_item_status_id")))
         fields["outcome"] = outcome or DepositOutcome.OPEN
         fields["bexio_id"] = read_id(invoice)
-        fields["amount_read"] = _amount(invoice.get("total"))
+        fields["amount_read"] = read_amount(invoice.get("total"))
         if outcome in (DepositOutcome.PAID, DepositOutcome.PARTIAL):
             fields["paid_on"] = _payments_day(api, fields, result)
     fields["read_at"] = timezone.now()

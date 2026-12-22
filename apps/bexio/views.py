@@ -44,6 +44,7 @@ SCOPE_TEXTS = {
     "article_show": "Lire les articles",
 }
 ARTICLES_MAX = 20
+ALREADY_CONNECTED = "Le compte bexio est déjà relié : déconnectez-le d'abord. Rien n'a été changé."
 
 
 def bexio_view(policy: str):
@@ -98,7 +99,7 @@ def settings_tab(request):
 def connect(request):
     """« Relier bexio » : state et PKCE gardés dans la session, puis la page de bexio (R3)."""
     if bexio_connection.usable(bexio_connection.current(request)):
-        messages.info(request, "Le compte bexio est déjà relié : déconnectez-le d'abord.")
+        messages.info(request, ALREADY_CONNECTED)
         return redirect("bexio:settings")
     state = secrets.token_urlsafe(32)
     verifier, challenge = bexio_connection.pkce_pair()
@@ -125,7 +126,9 @@ def callback(request):
         not isinstance(pending, dict)
         or pending.get("user") != request.user.pk
         or int(pending.get("until", 0)) < time.time()
-        or not secrets.compare_digest(str(pending.get("state", "")), state)
+        # Comparaison en octets : un « state » non ASCII est refusé sans erreur (revue de
+        # sécurité du lot F13, C4).
+        or not secrets.compare_digest(str(pending.get("state", "")).encode(), state.encode())
     ):
         messages.error(
             request,
@@ -136,6 +139,11 @@ def callback(request):
     if request.GET.get("error") or not request.GET.get("code"):
         messages.error(request, "L'autorisation a été refusée dans bexio. Rien n'a été relié.")
         return redirect("bexio:settings")
+    if bexio_connection.usable(bexio_connection.load()):
+        # Relié entre-temps par un autre retour : ce code n'est pas échangé, aucun jeton n'est
+        # demandé à bexio pour rien (revue de sécurité du lot F13, C7).
+        messages.error(request, ALREADY_CONNECTED)
+        return redirect("bexio:settings")
     try:
         connection = bexio_connection.connect(
             request.user,
@@ -143,6 +151,8 @@ def callback(request):
             verifier=pending["verifier"],
             redirect_uri=pending["redirect_uri"],
         )
+    except bexio_connection.AlreadyConnected:
+        messages.error(request, ALREADY_CONNECTED)
     except bexio_connection.MissingScopes:
         messages.error(
             request,
@@ -184,12 +194,11 @@ def articles(request):
                     expect=list,
                 )
                 for row in rows:
-                    if not isinstance(row, dict) or not row.get("id"):
-                        continue
-                    if row.get("id") not in {item["id"] for item in found}:
+                    identifier = client.read_id(row)
+                    if identifier is not None and identifier not in {item["id"] for item in found}:
                         found.append(
                             {
-                                "id": row.get("id"),
+                                "id": identifier,
                                 "code": str(row.get("intern_code", "")),
                                 "name": str(row.get("intern_name", "")),
                             }

@@ -1,6 +1,7 @@
 """Jetons de bexio (research.md R4 à R6, revue RV4 et RV6) : scellés, renouvelés une fois."""
 
 import threading
+import time
 from datetime import timedelta
 
 import pytest
@@ -156,3 +157,131 @@ def test_two_processes_renew_only_once(bexio_on, bexio_fake, direction):
         thread.join()
     assert errors == []
     assert len(bexio_fake.seen(TOKEN_PATH)) == before + 1
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["canari\r\nX: 1", "canari jeton", "canari" + "x" * 9000, "canari\u00e9", 12345],
+    ids=["retour-ligne", "espace", "trop-long", "non-ascii", "nombre"],
+)
+def test_a_malformed_token_is_refused_and_never_written(
+    bexio_on, bexio_fake, direction, caplog, token
+):
+    """Un jeton qui ne tient pas dans un en-tête (retour à la ligne, espace, non ASCII, plus de
+    8 Kio, autre chose qu'un texte) : réponse illisible, rien de relié, jamais écrit (C5)."""
+    bexio_fake.bad_access = token
+    with pytest.raises(BexioError) as caught:
+        connect(bexio_fake, direction)
+    assert caught.value.kind == Problem.UNREADABLE
+    assert not Connection.objects.exists()
+    assert "canari" not in caplog.text
+    assert len(bexio_fake.revoked) == 1  # le jeton de rafraîchissement reçu est révoqué
+
+
+def _lock_waiters() -> int:
+    with db_connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM pg_stat_activity "
+            "WHERE wait_event_type = 'Lock' AND datname = current_database()"
+        )
+        return cursor.fetchone()[0]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_disconnect_during_a_renewal_revokes_the_token_that_survives(
+    bexio_on, bexio_fake, direction, monkeypatch
+):
+    """« Déconnecter » pendant un renouvellement : la déconnexion attend la fin du renouvellement
+    et révoque le jeton qui en sort ; aucun jeton valable ne reste chez bexio (C7)."""
+    conn = expire(connect(bexio_fake, direction))
+    exchanged, release = threading.Event(), threading.Event()
+
+    def held(method, url, **kwargs):
+        reply = bexio_fake(method, url, **kwargs)
+        if url.endswith(TOKEN_PATH) and b"refresh_token" in (kwargs.get("body") or b""):
+            exchanged.set()  # bexio a déjà remplacé le jeton ; Fildeau ne l'a pas encore gardé
+            release.wait(10)
+        return reply
+
+    monkeypatch.setattr("apps.bexio.client.transport", held)
+    errors = []
+
+    def run(target):
+        try:
+            target()
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+        finally:
+            db_connection.close()
+
+    renewal = threading.Thread(
+        target=run,
+        args=(
+            lambda: bexio_connection.Api(Connection.objects.get(pk=conn.pk)).get("/3.0/users/me"),
+        ),
+    )
+    renewal.start()
+    assert exchanged.wait(10)
+    leaving = threading.Thread(target=run, args=(lambda: bexio_connection.disconnect(direction),))
+    leaving.start()
+    deadline = time.monotonic() + 10
+    while _lock_waiters() == 0 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    release.set()
+    renewal.join(10)
+    leaving.join(10)
+    assert errors == []
+    assert not Connection.objects.exists()
+    assert bexio_fake.refresh == set()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("before", ["aucune", "a-renouveler"])
+def test_two_links_at_once_keep_the_first_and_revoke_the_second(
+    bexio_on, bexio_fake, direction, monkeypatch, before
+):
+    """Deux retours de bexio au même moment : le premier relie le compte ; le second, arrivé
+    pendant que le premier écrivait, est « déjà relié », ses jetons révoqués, et ne remplace
+    jamais le premier, qu'il y ait eu avant une connexion à renouveler ou aucune (revue GStack
+    des corrections de sécurité, C7)."""
+    if before == "a-renouveler":
+        bexio_connection._mark_renew(connect(bexio_fake, direction).pk)
+    writing, release = threading.Event(), threading.Event()
+    real_record, held = bexio_connection.record, []
+
+    def record(action, **kwargs):
+        if action == "bexio.connect" and not held:
+            held.append(action)
+            writing.set()  # le premier a écrit sa connexion, pas encore validée
+            release.wait(10)
+        return real_record(action, **kwargs)
+
+    monkeypatch.setattr(bexio_connection, "record", record)
+    kept, errors = [], []
+
+    def run():
+        try:
+            kept.append(connect(bexio_fake, direction))
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+        finally:
+            db_connection.close()
+
+    first = threading.Thread(target=run)
+    first.start()
+    assert writing.wait(10)
+    second = threading.Thread(target=run)
+    second.start()
+    deadline = time.monotonic() + 10
+    while _lock_waiters() == 0 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    release.set()
+    first.join(10)
+    second.join(10)
+    assert [type(error) for error in errors] == [bexio_connection.AlreadyConnected]
+    connection = Connection.objects.get()
+    assert connection.pk == kept[0].pk
+    refresh, _stale = sealing.unseal(bexio_connection.TOKEN_LABEL, connection.refresh_token)
+    assert refresh in bexio_fake.refresh
+    assert len(bexio_fake.revoked) == 1
+    assert bexio_fake.revoked[0] != refresh

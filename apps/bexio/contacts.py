@@ -38,16 +38,24 @@ def _key(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
 
 
+def _text(row: dict, key: str, limit: int = 200) -> str:
+    """Un champ d'un contact lu dans bexio : toujours du texte, borné (revue de sécurité, C6)."""
+    value = row.get(key)
+    return str(value)[:limit] if value else ""
+
+
 def _contact(row: dict, homonym: bool = False) -> Contact:
-    name = " ".join(part for part in (row.get("name_1"), row.get("name_2")) if part)
-    street = " ".join(part for part in (row.get("street_name"), row.get("house_number")) if part)
-    town = " ".join(part for part in (row.get("postcode"), row.get("city")) if part)
+    name = " ".join(part for part in (_text(row, "name_1"), _text(row, "name_2")) if part)
+    street = " ".join(
+        part for part in (_text(row, "street_name"), _text(row, "house_number")) if part
+    )
+    town = " ".join(part for part in (_text(row, "postcode"), _text(row, "city")) if part)
     return Contact(
         id=bexio_id(row),
-        nr=str(row.get("nr") or ""),
+        nr=_text(row, "nr", 50),
         name=name.strip(),
         address=", ".join(part for part in (street, town) if part),
-        mail=str(row.get("mail") or ""),
+        mail=_text(row, "mail", 254),
         person=row.get("contact_type_id") == PERSON,
         homonym=homonym,
     )
@@ -156,6 +164,7 @@ def create(requester, data: dict, *, connection, actor) -> ContactLink:
     return link(requester, contact, connection=connection, actor=actor)
 
 
+ADDRESS_MAX = 300
 ADDRESS = re.compile(
     r"^\s*(?P<street>[^,\n]*?)\s+(?P<number>\d+[a-zA-Z]?)\s*[,\n]\s*(?P<postcode>\d{4})\s+(?P<city>.+?)\s*$"
 )
@@ -169,7 +178,10 @@ def prefill(requester) -> dict:
         "mail": requester.email,
         "phone": requester.phone,
     }
-    found = ADDRESS.match(requester.address or "")
+    address = (requester.address or "").strip()
+    # Au-delà de 300 caractères, rien n'est découpé : le temps de l'expression reste borné
+    # (revue de sécurité du lot F13, C8).
+    found = ADDRESS.match(address) if len(address) <= ADDRESS_MAX else None
     if found:
         values.update(found.groupdict())
     else:

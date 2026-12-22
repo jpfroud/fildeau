@@ -519,6 +519,16 @@ class System:
                 syslog.syslog(message)
 
 
+# Secrets facultatifs que Compose lit avec les droits de deploy (compose.yaml, env_file) : posé
+# illisible (root:root), un seul ferait échouer chaque commande sur une erreur de Compose peu
+# claire (revue de sécurité du lot F13, C3).
+SECRET_FILES = ("push.env", "trackers.env", "bexio.env")
+
+
+def readable(path: Path) -> bool:
+    return os.access(path, os.R_OK)
+
+
 def is_temporary_volume(mount: dict, project: str = PROJECT) -> bool:
     """Le volume /tmp de l'application de l'instance (D-067), seul volume Docker admis."""
     expected = {**TEMPORARY_VOLUME, "Name": f"{project}_tmp"}
@@ -1109,6 +1119,13 @@ class Ops:
     def push_file(self) -> Path:
         return self.config_dir / "push.env"
 
+    @property
+    def bexio_file(self) -> Path:
+        """Secret du client bexio (lot F13) : jamais dans une sauvegarde. Avec la base et la clé
+        Django, il suffirait à renouveler les jetons ; sans lui, une copie volée ne sert pas
+        (revue de sécurité du lot F13, C1). Reposé par JP après une restauration (runbook)."""
+        return self.config_dir / "bexio.env"
+
     # --- Outils ---------------------------------------------------------------------------
 
     def log(self, message: str) -> None:
@@ -1318,6 +1335,17 @@ class Ops:
     def check_environment(self) -> None:
         self.check_instance()
         self.check_no_docker_volume()
+        self.check_secret_files()
+
+    def check_secret_files(self) -> None:
+        for name in SECRET_FILES:
+            path = self.config_dir / name
+            if path.exists() and not readable(path):
+                raise OpsError(
+                    REFUSED,
+                    f"config/{name} est illisible pour deploy : le poser avec « sudo chown "
+                    f"deploy:deploy » et « sudo chmod 600 » (runbook), puis relancer",
+                )
 
     def check_no_docker_volume(self) -> None:
         label = f"label=com.docker.compose.project={self.project}"
@@ -1733,7 +1761,7 @@ class Ops:
     # --- Sauvegarde ----------------------------------------------------------------------
 
     def snapshot(self, tag: str | None, files: Sequence[Path]) -> str:
-        args = ["backup", "--json", "--tag", PROJECT]
+        args = ["backup", "--json", "--tag", PROJECT, f"--exclude={self.bexio_file}"]
         if tag:
             args += ["--tag", tag]
         paths = [*map(str, files), str(self.media_dir), str(self.config_dir)]

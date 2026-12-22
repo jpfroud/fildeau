@@ -284,6 +284,8 @@ def detail_page(request, intervention, *, add_form=None):
         # Intervenant absent pendant le rendez-vous (recette R46-3, D-626) : dit sous son nom.
         "away_workers": planning.away_from(intervention),
         "hours_prompt": _hours_prompt(request, intervention),
+        # Commande arrivée par un e-mail sans pièce jointe (R06-7, D-778) : aucun bon à attendre.
+        "email_order": extensions.email_order(intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».

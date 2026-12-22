@@ -45,7 +45,8 @@
       <dt>Priorité</dt>
       <dd>{{ intervention.get_priority_display }}</dd>
       <dt>Référence du bon</dt>
-      <dd>{{ intervention.work_order_ref|default:"Pas encore reçue" }}</dd>
+      {# Aucun bon à réclamer (D-778) : un entretien n'en a jamais ; l'e-mail d'une commande sans pièce jointe en tient lieu. #}
+      <dd>{% if intervention.work_order_ref %}{{ intervention.work_order_ref }}{% if email_order %}<span class="hint">{% dot %}<a href="{{ email_order.url }}">commandée par e-mail le {{ email_order.at|date:"d.m.Y" }}</a></span>{% endif %}{% elif intervention.is_maintenance %}Entretien : pas de bon{% elif email_order %}<a href="{{ email_order.url }}">Commandée par e-mail le {{ email_order.at|date:"d.m.Y" }}</a>{% else %}Pas encore reçue{% endif %}</dd>
       {% if intervention.invoice_ref %}
         <dt>Référence de facture</dt>
         <dd>{{ intervention.invoice_ref }}</dd>

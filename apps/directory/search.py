@@ -58,15 +58,30 @@ def requesters(typed: str):
     return Requester.objects.filter(starting_with("name_key", words)).order_by("name_key", "pk")
 
 
-def buildings(typed: str):
+# La clé d'un immeuble finit par son numéro, son NPA et sa localité. Un nombre de trois chiffres au
+# plus est un numéro, ou un mot de la rue ; jamais le début d'un NPA, qui commence par 12 dans tout
+# un canton (constat R04-9, D-740).
+_SHORT_NUMBER = re.compile(r"[0-9]{1,3}[a-z]?")
+_POSTAL = "[0-9]{4,5}( |$)"
+
+
+def buildings(typed: str, *, number: str = "", postal_code: str = ""):
+    """Immeubles dont l'adresse a chaque mot tapé. Tapés dans leurs champs, le numéro se compare au
+    numéro de l'immeuble et le NPA à son NPA."""
     words = normalize.address_tokens(typed)
-    if not enough(words):
+    number = normalize.house_number(number)
+    if not enough([*words, number]):
         return Building.objects.none()
-    return (
-        Building.objects.filter(starting_with("normalized_key", words))
-        .select_related("managing_agency")
-        .order_by("normalized_key")
+    found = Building.objects.filter(
+        starting_with("normalized_key", [w for w in words if not _SHORT_NUMBER.fullmatch(w)])
     )
+    for word in filter(_SHORT_NUMBER.fullmatch, words):
+        found = found.filter(normalized_key__regex=rf"(^| ){word}[0-9a-z]* ([0-9a-z]+ )*{_POSTAL}")
+    if number:
+        found = found.filter(normalized_key__regex=rf"(^| ){number}[0-9a-z]* {_POSTAL}")
+    if digits := re.sub(r"\D", "", postal_code):
+        found = found.filter(postal_code__startswith=digits)
+    return found.select_related("managing_agency").order_by("normalized_key")
 
 
 def persons(typed: str, *, location=None):

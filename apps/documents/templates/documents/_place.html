@@ -1,0 +1,19 @@
+{% load texts %}{# « Rattaché à » en tapant (R52-2, D-692) : la ligne choisie, ou le champ et ses propositions. Mêmes gestes que les sélecteurs de « Nouvelle intervention ». #}
+<div id="picker-place" class="picker{% if picker.chosen %} chosen{% endif %}">
+  {% if picker.chosen %}
+    <input type="hidden" name="choix" value="{{ picker.chosen.key }}">
+    <p class="chosen-item"><strong>{{ picker.chosen.title|dotted }}</strong> <span class="hint">{{ picker.chosen.detail|dotted }}</span></p>
+    {% if picker.errors %}<ul class="errorlist" id="id_recherche_error">{% for error in picker.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    <button type="button" class="secondary" hx-get="{% url 'documents:choose' %}{% if not picker.worksites %}?sans=chantier{% endif %}" hx-target="#picker-place" hx-swap="outerHTML"{% if picker.swapped %} autofocus{% endif %}>Changer<span class="visually-hidden"> de rattachement</span></button>
+  {% else %}
+    <div class="field{% if picker.errors %} has-error{% endif %}">
+      <label for="id_recherche">Numéro, rue ou nom</label>
+      <input type="text" id="id_recherche" name="recherche" value="{{ picker.typed }}" maxlength="100" autocomplete="off" aria-describedby="hint-place{% if picker.errors %} id_recherche_error{% endif %}"{% if picker.errors %} aria-invalid="true"{% endif %}{% if picker.swapped %} autofocus{% endif %}
+        data-check="{% url 'documents:choose' %}{% if not picker.worksites %}?sans=chantier{% endif %}"
+        hx-get="{% url 'documents:suggest' %}{% if not picker.worksites %}?sans=chantier{% endif %}" hx-trigger="input changed delay:300ms" hx-target="#suggest-place" hx-sync="this:replace">
+      <p id="hint-place" class="hint">Tapez-en une partie : {% if picker.worksites %}les interventions, les chantiers et les immeubles{% else %}les interventions et les immeubles{% endif %} sont proposés.</p>
+      {% if picker.errors %}<ul class="errorlist" id="id_recherche_error">{% for error in picker.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <div id="suggest-place" class="suggestions" aria-live="polite">{% include "documents/_place_lines.html" %}</div>
+  {% endif %}
+</div>

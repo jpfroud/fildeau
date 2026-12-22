@@ -34,7 +34,7 @@ Types (`kind`) et texte envoyé à l'appareil (seulement le type et le numéro, 
 | `urgent_unanswered` | tout le bureau | « Urgence sans réponse n° 2026-0142 » |
 | `leave_request` | Direction | « Nouvelle demande de congé » |
 | `leave_cancelled` | Direction | « Congé annulé » |
-| `leave_decision` | employé | selon le geste (D-641) : « Réponse à votre demande de congé » (acceptée, refusée), « Un congé vous a été ajouté », « Votre congé a été retiré » |
+| `leave_decision` | employé | selon le geste (D-641) : « Réponse à votre demande de congé » (acceptée, refusée), « Un congé vous a été ajouté », « Votre congé a été retiré » ; absence notée au planning (D-642) : « Absence ajoutée », « Absence retirée » |
 | `order_received` | bureau et Direction, sauf qui a déposé (spécification 009, FR-031, D-239) | « Bon reçu » |
 
 Plusieurs changements dans un même enregistrement : une seule notification par intervenant (FR-011), du type le plus fort (`removed` > `cancelled` > `assigned` > `reopened` > `moved`), dont le texte résume le reste (« Intervention n° 2026-0142 déplacée et rouverte : jeudi 24, 14:00 »).

@@ -8,12 +8,13 @@ stable, croissant ou décroissant, valeurs vides toujours en dernier. Une valeur
 « — » à l'écran et laisse la cellule vide dans le fichier, jamais 0.
 """
 
+import math
 import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from django.core.paginator import Page, Paginator
 from django.http import QueryDict
@@ -26,7 +27,6 @@ ROLES = frozenset({"office", "direction"})
 ORDERS = ("asc", "desc")
 PAGE_SIZE = 50
 ABSENT = "—"
-HUNDREDTH = Decimal("0.01")
 # Paramètres de l'adresse (contracts/routes.md) : tri, ordre et page.
 SORT, ORDER, PAGE = "tri", "ordre", "page"
 
@@ -97,6 +97,12 @@ class Table:
     nothing: str = ""
     # Page de travail du même nom (G9) : nom d'adresse et texte du lien sous le tableau.
     related: tuple[str, str] | None = None
+    # Recette R55-4 : sans tri demandé, l'ordre de la source (les chantiers suivis d'abord) ;
+    # ``sort`` reste la colonne d'un premier clic.
+    source_order: bool = False
+    # Recette R37-6 et R55-7 (D-786) : colonnes gardées en vue à gauche quand le tableau glisse,
+    # à l'ordinateur ; deux pour « Chantiers » (le nom et le numéro).
+    frozen: int = 1
     # Une liste : une carte par ligne jusqu'à 1023 px (R-16, décision 13, R-113). Un tableau de
     # chiffres (« Heures par mois ») reste un tableau, sa première colonne fixe.
     cards: bool = True
@@ -123,7 +129,7 @@ def ordering(table: Table, columns: Sequence[Column], params: QueryDict) -> Orde
     """Tri demandé dans l'adresse, seulement sur une colonne triable que le rôle voit."""
     key = params.get(SORT, "")
     if key not in {column.key for column in columns if column.sortable}:
-        return Ordering(table.sort, table.order)
+        return Ordering("", "asc") if table.source_order else Ordering(table.sort, table.order)
     order = params.get(ORDER, "")
     return Ordering(key, order if order in ORDERS else "asc")
 
@@ -158,7 +164,10 @@ def _sort_value(value):
 
 
 def sort_rows(rows: Sequence[dict], columns: Sequence[Column], wanted: Ordering) -> list[dict]:
-    """Lignes triées sur la colonne demandée ; les égales gardent l'ordre de la source."""
+    """Lignes triées sur la colonne demandée ; les égales gardent l'ordre de la source, gardé
+    tout entier sans colonne demandée (``Table.source_order``)."""
+    if not wanted.key:
+        return list(rows)
     present = [row for row in rows if not _empty(row.get(wanted.key))]
     absent = [row for row in rows if _empty(row.get(wanted.key))]
     present.sort(key=lambda row: _sort_value(row[wanted.key]), reverse=wanted.order == "desc")
@@ -273,9 +282,13 @@ def file_value(column: Column, value) -> str | date | Decimal:
     if isinstance(value, Link | Pill):
         return value.text
     if column.kind == "minutes":
-        return (Decimal(value) / 60).quantize(HUNDREDTH, rounding=ROUND_HALF_UP)
+        # Recette R55-2 (D-659) : la valeur exacte, affichée à deux décimales, comme l'export du
+        # mois (D-269) ; la somme faite dans le tableur retombe sur la ligne « Total ».
+        return Decimal(value) / Decimal(60)
     if column.kind in {"int", "days"}:
-        return Decimal(value)
+        # Recette R55-3 (D-659) : un nombre de jours ou de travaux s'écrit sans décimales.
+        number = Decimal(value)
+        return int(number) if number == number.to_integral_value() else number
     if column.kind in {"money", "profit", "date"}:
         return value
     return str(value)
@@ -293,6 +306,7 @@ class Head:
     column: Column
     url: str
     sort: str  # « ascending », « descending » ou vide (aria-sort)
+    width: int = 0  # largeur la plus petite, en rem (tbl-w…), 0 sinon (recette R55-9)
 
 
 def heads(columns: Sequence[Column], wanted: Ordering, params: QueryDict) -> list[Head]:
@@ -311,7 +325,44 @@ def heads(columns: Sequence[Column], wanted: Ordering, params: QueryDict) -> lis
         sort = ""
         if current:
             sort = "ascending" if wanted.order == "asc" else "descending"
-        found.append(Head(column, f"?{query.urlencode()}", sort))
+        # Recette R55-1 (D-786) : après un tri, la page s'ouvre sur le titre trié.
+        found.append(Head(column, f"?{query.urlencode()}#col-{column.key}", sort))
+    return found
+
+
+# Recette R55-9 (D-786) : à l'ordinateur, une colonne de texte est assez large pour que chaque
+# texte de la page y tienne en deux lignes, coupées au meilleur espace : par paliers de 2 rem, de
+# 8 à 20 rem (tbl-w…). Un texte de plus de 12 caractères en a besoin dès qu'un tableau plus large
+# que son cadre serre chaque colonne à son plus long mot.
+CHAR_REM = 0.5  # largeur d'un caractère de la police des tableaux, en rem, avec de la marge
+PADDING_REM = 1.2
+
+
+def _two_lines(text: str) -> int:
+    """Caractères de la plus longue de deux lignes, coupées au meilleur espace."""
+    words = text.split()
+    best = len(text)
+    for cut in range(1, len(words)):
+        best = min(best, max(len(" ".join(words[:cut])), len(" ".join(words[cut:]))))
+    return best
+
+
+def with_widths(heads: list[Head], rows: Sequence[Sequence[Cell]], frozen: int) -> list[Head]:
+    """Titres avec la largeur de leur colonne de texte ; jamais pour la première d'un tableau à
+    deux colonnes gardées, de largeur fixe (la seconde se place à côté)."""
+    found = []
+    for index, head in enumerate(heads):
+        width = 0
+        texts = [row[index].text for row in rows]
+        if (
+            head.column.kind in {"text", "link"}
+            and not head.column.nowrap
+            and not (frozen > 1 and index == 0)
+            and max(map(len, texts), default=0) > 12
+        ):
+            wanted = max(map(_two_lines, texts)) * CHAR_REM + PADDING_REM
+            width = min(20, max(8, 2 * math.ceil(wanted / 2)))
+        found.append(replace(head, width=width))
     return found
 
 

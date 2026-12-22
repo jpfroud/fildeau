@@ -67,8 +67,11 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
-                for alert in [*sent.conflicts, *sent.absences]:
-                    messages.warning(request, str(alert))
+                # Une phrase pour chaque alerte, comme le planning (constat R16-1).
+                for conflict in sent.conflicts:
+                    messages.warning(request, conflict.message())
+                for alert in sent.absences:
+                    messages.warning(request, alert)
             else:
                 proposal = urgent.propose_to_team(
                     intervention,

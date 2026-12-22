@@ -211,7 +211,8 @@ def test_retire_then_restore_after_a_confirmation(login_client, bureau):
     vehicle.refresh_from_db()
     assert vehicle.retired_at is not None
     page = response.content.decode()
-    assert "Véhicule retiré du parc." in page and "<summary>Remettre au parc</summary>" in page
+    assert "Véhicule retiré du parc." in page
+    assert '<summary class="button secondary">Remettre au parc</summary>' in page
     response = client.post(reverse("fleet:vehicle_restore", args=[vehicle.pk]), follow=True)
     vehicle.refresh_from_db()
     assert vehicle.retired_at is None
@@ -227,6 +228,29 @@ def test_restore_refused_when_the_plate_was_taken(login_client, bureau):
     gone.refresh_from_db()
     assert gone.retired_at is not None
     assert "Un véhicule du parc porte déjà la plaque GE 1" in response.content.decode()
+
+
+def test_a_taken_plate_leads_to_the_plate_to_change(login_client, bureau, direction):
+    """Recette R54-3 (D-660) : le refus de la remise au parc porte « Modifier la plaque », qui
+    mène à la case de la plaque ; la fiche d'un véhicule retiré garde « Modifier », et « Remettre
+    au parc » n'y est plus rouge. Pour la Direction, un traceur repris mène à sa case."""
+    gone = _vehicle(retired_at=timezone.now())
+    _vehicle("Fourgon 2", "GE 1")
+    client = login_client(bureau)
+    edit = reverse("fleet:vehicle_edit", args=[gone.pk])
+    url = reverse("fleet:vehicle_restore", args=[gone.pk])
+    page = client.post(url, follow=True).content.decode()
+    assert f'<a href="{edit}#id_plate">Modifier la plaque</a>' in page
+    assert f'<a class="button secondary" href="{edit}">Modifier</a>' in page
+    assert '<details class="remove">' not in page
+    assert 'id="id_plate"' in client.get(edit).content.decode()
+    taken = _vehicle("Fourgon 3", "GE 3", tracker_id="traceur-2", retired_at=timezone.now())
+    _vehicle("Fourgon 4", "GE 4", tracker_id="traceur-2")
+    boss = login_client(direction)
+    page = boss.post(reverse("fleet:vehicle_restore", args=[taken.pk]), follow=True)
+    edit = reverse("fleet:vehicle_edit", args=[taken.pk])
+    assert f'<a href="{edit}#id_tracker_id">Modifier le traceur</a>' in page.content.decode()
+    assert 'id="id_tracker_id"' in boss.get(edit).content.decode()
 
 
 def test_the_bureau_is_not_told_about_a_tracker_taken_again(login_client, bureau, direction):

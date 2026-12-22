@@ -51,6 +51,7 @@ TRACKER_REUSED = (
 # Même refus pour le Bureau, qui ne voit pas le traceur (FR-013, revue de sécurité du lot F12) :
 # ni le mot ni une consigne qu'il ne peut pas suivre.
 TRACKER_CODE = "tracker_reused"
+PLATE_CODE = "plate_reused"  # recette R54-3 : le refus mène à la plaque
 TRACKER_REUSED_OFFICE = (
     "Ce véhicule ne peut pas être remis au parc pour l'instant : demandez à la Direction."
 )
@@ -156,7 +157,7 @@ def restore(pk, *, actor) -> Vehicle:
         return vehicle
     fleet = Vehicle.objects.in_fleet().exclude(pk=vehicle.pk)
     if fleet.filter(plate=vehicle.plate).exists():
-        raise ValidationError(PLATE_REUSED.format(plate=vehicle.plate))
+        raise ValidationError(PLATE_REUSED.format(plate=vehicle.plate), code=PLATE_CODE)
     if vehicle.tracker_id and fleet.filter(tracker_id=vehicle.tracker_id).exists():
         raise ValidationError(TRACKER_REUSED, code=TRACKER_CODE)
     vehicle.retired_at = None
@@ -165,7 +166,7 @@ def restore(pk, *, actor) -> Vehicle:
     except ValidationError as error:
         if "tracker_id" in error.message_dict:
             raise ValidationError(TRACKER_REUSED, code=TRACKER_CODE) from error
-        raise ValidationError(PLATE_REUSED.format(plate=vehicle.plate)) from error
+        raise ValidationError(PLATE_REUSED.format(plate=vehicle.plate), code=PLATE_CODE) from error
     record(
         "fleet.vehicle.restore",
         actor=actor,

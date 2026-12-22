@@ -22,6 +22,7 @@ from apps.core.working_hours import (
     compact,
     company_hours,
     initial_values,
+    total_text,
 )
 
 pytestmark = pytest.mark.django_db
@@ -120,7 +121,7 @@ def test_settings_page_links_to_the_hours(boss):
 def test_saving_creates_the_seven_days_and_journals(boss):
     response = boss.post(URL, STANDARD | {"absences_tracked": "on"})
     assert response.status_code == 302 and response.url == URL
-    assert "Horaires enregistrés." in boss.get(URL).content.decode()
+    assert "Horaires enregistrés" in boss.get(URL).content.decode()
     days = company_hours()
     assert [day.weekday for day in days] == list(range(7))
     assert (days[0].morning_start, days[0].afternoon_end) == (time(7, 30), time(17))
@@ -144,6 +145,39 @@ def test_saving_creates_the_seven_days_and_journals(boss):
     assert page.count("<details open>") == 1
     assert 'name="0-morning_start" value=' not in page
     assert "Horaires non renseignés" not in page
+
+
+def test_the_page_and_the_message_say_how_many_hours_it_makes(boss):
+    """Recette R57-2 (D-714) : une faute de frappe se voit au total, avant qu'elle change les
+    heures de tout le monde."""
+    assert "par semaine" not in boss.get(URL).content.decode()  # rien d'enregistré : rien à dire
+    boss.post(URL, STANDARD)
+    page = boss.get(URL).content.decode().replace("\u00a0", " ")
+    assert "Horaires enregistrés : 8 h 30 par jour, 46 h 30 par semaine." in page
+    page = boss.get(URL).content.decode().replace("\u00a0", " ")
+    assert "Horaires enregistrés" not in page
+    assert '<p class="hours-total">8 h 30 par jour, 46 h 30 par semaine</p>' in page
+    # Une page refusée ne montre pas le total enregistré à côté d'une autre saisie.
+    refused = boss.post(URL, week((0,), ("07:30", "", "", ""))).content.decode()
+    assert "hours-total" not in refused
+
+
+@pytest.mark.parametrize(
+    ("data", "text"),
+    [
+        (week(range(5), ("07:30", "12:00", "13:00", "16:30")), "8 h par jour, 40 h par semaine"),
+        (
+            week(range(6), ("08:00", "12:00", "13:00", "17:00"), d5=("08:00", "09:00", "", "")),
+            "8 h par jour, 41 h par semaine",
+        ),
+        # Seulement des jours aux horaires propres : le plus fréquent, sinon le premier.
+        (week((5, 6), d5=SATURDAY, d6=("09:00", "11:00", "", "")), "4 h par jour, 6 h par semaine"),
+        (week((0,), ("08:00", "08:45", "", "")), "45 min par jour, 45 min par semaine"),
+    ],
+)
+def test_the_total_of_a_week(boss, data, text):
+    boss.post(URL, data)
+    assert total_text(company_hours()).replace("\u00a0", " ") == text
 
 
 def test_the_page_says_what_a_change_does_to_past_weeks(boss):
@@ -276,6 +310,73 @@ def test_wrong_hours_save_nothing(boss, data, error):
     assert "Les horaires ne sont pas enregistrés" in page
     assert not WorkingDay.objects.exists()
     assert journal() == []
+
+
+@pytest.mark.parametrize(
+    ("data", "error", "field"),
+    [
+        (
+            week(range(5), ("00:00", "12:00", "13:00", "23:59")),
+            "22 h 59 par jour, 12 h au plus : vérifiez les heures.",
+            "afternoon_end",
+        ),
+        (
+            week(range(5), WEEKDAY, d0=("00:00", "12:00", "12:00", "23:00")),
+            "23 h le lundi, 12 h au plus : vérifiez les heures.",
+            "0-afternoon_end",
+        ),
+        (
+            week(range(5), ("06:00", "18:01", "", "")),
+            "12 h 01 par jour, 12 h au plus : vérifiez les heures.",
+            "morning_end",
+        ),
+        (
+            week(range(6), WEEKDAY, d5=("", "", "10:00", "23:30")),
+            "13 h 30 le samedi, 12 h au plus : vérifiez les heures.",
+            "5-afternoon_end",
+        ),
+    ],
+)
+def test_a_day_of_more_than_twelve_hours_is_refused(boss, data, error, field):
+    """Recette R57-2 (D-714) : « 23:59 » au lieu de « 16:30 » passait sans un mot, et toutes les
+    semaines pas encore validées changeaient aussitôt."""
+    response = boss.post(URL, data)
+    assert response.status_code == 200
+    (found,) = response.context["form"].errors.values()
+    assert [text.replace("\u00a0", " ") for text in found] == [error]
+    assert list(response.context["form"].errors) == [field]
+    assert not WorkingDay.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        week(range(5), ("06:00", "12:00", "13:00", "19:00")),  # 12 h tout juste
+        week(range(5), WEEKDAY, d0=("06:00", "18:00", "", "")),
+        # Des horaires habituels que personne ne suit : chaque jour ouvert a les siens.
+        week((5,), ("00:00", "12:00", "13:00", "23:59"), d5=SATURDAY),
+    ],
+)
+def test_twelve_hours_are_admitted(boss, data):
+    assert boss.post(URL, data).status_code == 302
+
+
+def test_hours_saved_before_the_limit_still_open_and_can_be_corrected(boss):
+    """Une journée de 23 h déjà enregistrée n'empêche rien : la page s'ouvre, dit son total, et une
+    correction passe."""
+    for weekday in range(7):
+        opened = weekday < 5
+        WorkingDay.objects.create(
+            weekday=weekday,
+            morning_start=time(0) if opened else None,
+            morning_end=time(12) if opened else None,
+            afternoon_start=time(12) if opened else None,
+            afternoon_end=time(23) if opened else None,
+        )
+    page = boss.get(URL).content.decode().replace("\u00a0", " ")
+    assert "23 h par jour, 115 h par semaine" in page
+    assert boss.post(URL, STANDARD).status_code == 302
+    assert compact(company_hours()) == STANDARD_COMPACT
 
 
 def test_the_state_of_a_day_follows_what_was_sent(boss):

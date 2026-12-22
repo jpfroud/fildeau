@@ -124,7 +124,7 @@ Photos du terrain (L3, D-038) : des `Attachment` de nature `photo`, visibles par
 
 ### interventions.Attachment (pièce jointe, L1/L3)
 
-`intervention`, `file` (chemin sous `media/`, nom généré), `original_name`, `content_type` (PDF ou image JPEG, PNG ou WebP, vérifié sur le contenu, D-026 ; image enregistrée sans la position ni les informations du téléphone, D-554), `size` (≤ 20 Mo) et `sha256` du fichier enregistré, `kind` (`bon`, `photo`, `document` ; `photo` à partir de L3), `visible_to_field` (défaut : faux pour `bon`, vrai sinon), `uploaded_by`, `uploaded_at`, `removed_at`, `removed_by`. Retrait : fichier effacé du disque, ligne conservée avec métadonnées et entrée de journal. Servie uniquement par une vue qui vérifie les droits (L1 : Bureau et Direction ; à partir de L2 : intervenant affecté, si visible).
+`intervention`, `file` (chemin sous `media/`, nom généré), `original_name`, `content_type` (PDF ou image JPEG, PNG ou WebP, vérifié sur le contenu, D-026 ; image enregistrée sans la position ni les informations du téléphone, D-554), `size` (≤ 20 Mo) et `sha256` du fichier enregistré, `kind` (`bon`, `photo`, `document` ; `photo` à partir de L3), `visible_to_field` (défaut : faux pour `bon` et `document`, vrai pour `photo` ; D-643), `has_prices` (« Contient des prix », faux par défaut ; un tel document n'est jamais montré au technicien, D-643), `uploaded_by`, `uploaded_at`, `removed_at`, `removed_by`. Retrait : fichier effacé du disque, ligne conservée avec métadonnées et entrée de journal. Servie uniquement par une vue qui vérifie les droits (L1 : Bureau et Direction ; à partir de L2 : intervenant affecté, si visible).
 
 ### core.SiteSettings (réglages, L1)
 

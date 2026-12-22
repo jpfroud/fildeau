@@ -19,10 +19,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
+from apps.core import office_files
 from apps.core.search import containing, full_text, matching, words
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
+from apps.directory.forms import PhoneField
 from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
@@ -251,7 +253,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(label="Client", required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
     building_id = forms.IntegerField(label="Lieu", required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
@@ -267,7 +269,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
         "sous-traitants compris : ni prix ni nom de régie.",
     )
     # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
-    contact_phone = forms.CharField(
+    contact_phone = PhoneField(
         label="Téléphone",
         required=False,
         max_length=MAX_PHONE,
@@ -952,10 +954,11 @@ class DepositForm(SeenMixin, forms.Form):
 OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
-DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
-# Sous la tuile d'un fichier, du bureau comme de l'équipe : les formats en une ligne ; le nombre
-# de fichiers et les autres limites sont dits par le message de refus (D-409).
-DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
+# Envoi de l'équipe d'une étape (D-488) ; le bureau ajoute les fichiers de la rubrique
+# « Documents » (``office_files``, D-694). Sous la tuile : les formats en une ligne ; le nombre de
+# fichiers et les autres limites sont dits par le message de refus (D-409).
+TEAM_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+TEAM_HINT = "PDF ou image, 20 Mo au plus."
 
 
 class DocumentForm(SeenMixin, forms.Form):
@@ -986,6 +989,16 @@ class DocumentForm(SeenMixin, forms.Form):
         help_text="Montré à l'équipe : l'équipe du chantier le voit au téléphone.",
     )
 
+    def __init__(self, *args, document=None, **kwargs):
+        """``document`` : celui qu'on corrige ; la page n'offre que ce que son fichier permet,
+        comme la rubrique (D-489, D-694)."""
+        super().__init__(*args, **kwargs)
+        if document is not None and (document.is_video or document.is_spreadsheet):
+            del self.fields["is_plan"]
+        if document is not None and document.is_spreadsheet:
+            self.fields["visibility"].choices = VISIBILITY[:1]
+            self.fields["visibility"].help_text = "Un tableur n'est jamais montré à l'équipe."
+
     @staticmethod
     def initial_for(document) -> dict:
         return {
@@ -1008,7 +1021,7 @@ class DocumentForm(SeenMixin, forms.Form):
         """Les champs du document, dans les mots du modèle (service ``files``)."""
         data = self.cleaned_data
         return {
-            "kind": DocumentKind.PLAN if data["is_plan"] else DocumentKind.DOCUMENT,
+            "kind": DocumentKind.PLAN if data.get("is_plan") else DocumentKind.DOCUMENT,
             "label": data["label"],
             "has_prices": data["has_prices"],
             "team_visible": data["visibility"] == TEAM,
@@ -1020,9 +1033,9 @@ class DocumentAddForm(DocumentForm):
     # D-409).
     uploads = MultipleFileField(
         label="Choisir des fichiers",
-        help_text=DOCUMENT_HINT,
+        help_text=office_files.HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
-        widget=MultipleFileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=MultipleFileInput(attrs={"accept": office_files.ACCEPT}),
     )
 
     field_order = ["uploads", "is_plan", "label", "has_prices", "visibility"]
@@ -1065,9 +1078,9 @@ class TeamDocumentForm(OnceForm):
     )
     file = forms.FileField(
         label="Choisir un fichier",
-        help_text=DOCUMENT_HINT,
+        help_text=TEAM_HINT,
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=forms.FileInput(attrs={"accept": TEAM_TYPES}),
     )
     label = forms.CharField(
         label="Titre",  # une seule règle, « Titre » (R-65)
@@ -1081,8 +1094,8 @@ class TeamDocumentForm(OnceForm):
         self.fields["step"].queryset = team_steps(worksite, user)
 
     def clean_file(self):
-        """La chaîne des documents du bureau (20 Mo, type reconnu sur le contenu), refaite
-        par le service : un refus s'écrit sous le champ."""
+        """PDF ou image, 20 Mo au plus, type reconnu sur le contenu ; refait par le service : un
+        refus s'écrit sous le champ."""
         uploaded = self.cleaned_data["file"]
         attachment_chain.check(uploaded)
         return uploaded

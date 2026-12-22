@@ -10,9 +10,14 @@
     <div class="field-row">
       {% for field in form %}<div class="field{% if field.name == 'q' %} grow{% endif %}{% if field.widget_type == 'checkbox' %} tbl-check{% endif %}">{{ field.as_field_group }}</div>{% endfor %}
       {# Décision 16 et G7 : effet au choix, sans bouton à l'écran ; il reste pour Entrée et sans script. #}
+      {% if table.cards %}
+        {# Recette R55-8 (D-787) : au téléphone et sur la tablette, où les lignes sont des cartes, le tri se choisit ici, avec les mêmes tris que les titres, et reste dans l'adresse. Dès 1024 px, caché (les titres trient) mais envoyé avec les filtres : il garde le tri choisi. #}
+        <div class="field tbl-sort-field"><label for="tbl-tri">Trier par</label><select id="tbl-tri" name="tri">{% if table.source_order %}<option value="">Ordre habituel</option>{% endif %}{% for head in heads %}{% if head.url %}<option value="{{ head.column.key }}"{% if head.column.key == ordering.key %} selected{% endif %}>{{ head.column.label }}</option>{% endif %}{% endfor %}</select></div>
+        <div class="field tbl-sort-field"><label for="tbl-ordre">Ordre</label><select id="tbl-ordre" name="ordre"><option value="asc"{% if ordering.order == "asc" %} selected{% endif %}>Croissant</option><option value="desc"{% if ordering.order == "desc" %} selected{% endif %}>Décroissant</option></select></div>
+      {% endif %}
       <button type="submit" class="filter-submit">Filtrer</button>
     </div>
-    {% if ordering.key != table.sort or ordering.order != table.order %}<input type="hidden" name="tri" value="{{ ordering.key }}"><input type="hidden" name="ordre" value="{{ ordering.order }}">{% endif %}
+    {% if not table.cards %}{% if ordering.key != table.sort or ordering.order != table.order %}<input type="hidden" name="tri" value="{{ ordering.key }}"><input type="hidden" name="ordre" value="{{ ordering.order }}">{% endif %}{% endif %}
   </form>
   </details>
   {# Décision 16 (D-399) : un choix met à jour cette région seule, le formulaire reste tel quel. #}
@@ -20,7 +25,8 @@
   <div class="list-head">
     {# « Effacer les filtres » seulement s'il y en a un (G7), dans la région mise à jour au choix. #}
     {# F12 : une seule phrase quand rien ne correspond, au lieu de « 0 entretien » et d'une phrase. #}
-    {% if page.paginator.count %}<p role="status"><strong>{{ count }}</strong>{% if filtered %}{% dot %}<a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>{% endif %}
+    {# Recette R55-4 : la vue de l'actif dit le nombre de tout (« 33 chantiers actifs sur 479 ») et y mène en un toucher. #}
+    {% if page.paginator.count %}<p role="status"><strong>{{ count }}</strong>{% if everything %} sur {{ everything.count }}{% dot %}<a href="{{ everything.url }}">Voir tous</a>{% endif %}{% if filtered %}{% dot %}<a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>{% endif %}
   </div>
   {% if page.paginator.count %}
     {% include "interventions/billing/_pages.html" with at_top=True %}
@@ -41,7 +47,7 @@
     </div>
   {% else %}
     {# Liste vide (D-606) : la carte commune, une seule phrase toujours annoncée (F12), « Effacer les filtres » dans la carte s'il y en a un. #}
-    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span><p>{{ empty }}</p>{% if filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% endif %}</div>
+    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span><p>{{ empty }}</p>{% if filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% elif everything.count %}<a class="button secondary" href="{{ everything.url }}">Voir tous</a>{% endif %}</div>
   {% endif %}
   </div>
 {% endblock %}

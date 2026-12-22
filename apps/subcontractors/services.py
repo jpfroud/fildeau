@@ -7,13 +7,13 @@ choisie dans le répertoire ou reprise par la clé de son nom (``Company.objects
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
-from apps.accounts import two_factor
+from apps.accounts import lockout, two_factor
 from apps.accounts.models import Company, Role, User
 from apps.core.audit import record
 from apps.notifications.models import Device
@@ -157,6 +157,17 @@ def reset_password(person, password: str, *, actor) -> None:
     notifications (D-541 ; journal sans valeur)."""
     _locked(person).set_provisional_password(password)
     record("subcontractor.password_reset", actor=actor, object_type="account", object_id=person.pk)
+
+
+def blocked_until(person, today: date) -> datetime | None:
+    """Fin du blocage après trop de mots de passe faux (D-713) ; ``None`` aussi quand son accès a
+    pris fin : bloqué ou non, il n'entre pas."""
+    return lockout.of_account(person.username) if person.access_open(today) else None
+
+
+def unlock(person, *, actor) -> bool:
+    """« Débloquer » (D-713), au journal ; faux si sa connexion n'était plus bloquée."""
+    return lockout.release(person, actor=actor, action="subcontractor.unlock")
 
 
 def reset_two_factor(person, *, actor) -> None:

@@ -131,15 +131,18 @@ def mark_departures(today: date) -> None:
     )
 
 
-def purge_departed(limit: date) -> int:
-    """Efface les documents d'un compte désactivé avant ``limit`` et ajoutés avant elle
-    (FR-032, D-423) ; rend leur nombre. L'appelant tient la transaction et le journal."""
-    documents = list(
-        EmployeeDocument.objects.select_for_update(of=("self",)).filter(
-            employee__is_active=False,
-            employee__employee__inactive_since__lt=limit,
-            uploaded_at__date__lt=limit,
-        )
+def departed_before(limit: date):
+    """Documents d'un compte désactivé avant ``limit`` et ajoutés avant elle (FR-032, D-423) : ce
+    que la conservation efface, et ce que sa page annonce avant (D-711)."""
+    return EmployeeDocument.objects.filter(
+        employee__is_active=False,
+        employee__employee__inactive_since__lt=limit,
+        uploaded_at__date__lt=limit,
     )
+
+
+def purge_departed(limit: date) -> int:
+    """Efface ces documents ; rend leur nombre. L'appelant tient la transaction et le journal."""
+    documents = list(departed_before(limit).select_for_update(of=("self",)))
     _delete(documents)
     return len(documents)

@@ -5,6 +5,8 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from .logo import RENDERING
+
 
 class AuditEntry(models.Model):
     """Journal : qui, quand, quoi, avant et après. Jamais modifié ni supprimé par l'application.
@@ -104,8 +106,11 @@ class SiteSettings(models.Model):
 
     @property
     def logo_version(self) -> str:
-        """Change avec chaque logo (nom généré) : l'adresse du logo peut être gardée en cache."""
-        return self.logo.name.rsplit("/", 1)[-1].split(".", 1)[0][:12] if self.logo else ""
+        """Change avec chaque logo (nom généré) et avec le calcul qui le rend lisible : l'adresse
+        du logo peut être gardée en cache."""
+        if not self.logo:
+            return ""
+        return f"{self.logo.name.rsplit('/', 1)[-1].split('.', 1)[0][:12]}-{RENDERING}"
 
     @cached_property
     def logo_on_disk(self) -> bool:

@@ -338,7 +338,9 @@ def test_alerts_name_what_already_takes_the_person(bureau, technicien):
     visit(bureau, [technicien], title="Première visite")
 
     alerts = visit(bureau, [technicien], title="Deuxième visite").alerts
-    assert any("absence" in alert and "formation" in alert for alert in alerts)
+    # Sans le motif (constat R05-3, D-771).
+    absent = [alert for alert in alerts if "absence" in alert]
+    assert absent and not any("formation" in alert for alert in absent)
     assert any(job.number in alert for alert in alerts)
     assert any("« Première visite »" in alert for alert in alerts)
 
@@ -363,7 +365,9 @@ def test_alerts_name_a_closed_day_and_an_office_leave(bureau, direction):
         saved = visit(bureau, [direction])
     assert saved.meeting.pk
     assert "est fermé (Fermeture d'hiver)." in saved.alerts[0]
-    assert any("absence" in alert and "(congé)" in alert for alert in saved.alerts[1:])
+    # Sans motif (constat R05-3, D-771).
+    absent = [alert for alert in saved.alerts[1:] if "absence" in alert]
+    assert absent and not any("congé" in alert for alert in absent)
 
 
 # Pages et droits ---------------------------------------------------------------------------------

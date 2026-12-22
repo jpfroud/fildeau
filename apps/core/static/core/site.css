@@ -1416,14 +1416,15 @@ div.section {
 /* Fiche d'une intervention au bureau (décision 29, G7 ; relecture de l'iPhone, R-133) : au
    téléphone et à la tablette, l'une sous l'autre, les faits d'abord (rendez-vous, intervenants,
    lieu, contact, description), puis les boutons, l'urgence et le travail fait ; dès 1280 px, deux
-   colonnes sous la rangée des boutons : à gauche les faits et l'urgence, à droite les heures, le
-   matériel, le compte rendu et les pièces jointes. */
+   colonnes sous la rangée des boutons : à gauche les faits, l'urgence et les passages, à droite
+   les heures, le matériel, le compte rendu et le rapport ; les pièces jointes dessous, sur toute la
+   largeur, leurs commandes sur une rangée (liste t1, V3 et V4). */
 @media (min-width: 80rem) {
   .sheet-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "buttons buttons" "facts work" "urgency work";
-    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "buttons buttons" "facts work" "urgency work" "passages work" "files files";
+    grid-template-rows: auto auto auto 1fr auto;
     column-gap: 1.25rem;
     align-items: start;
   }
@@ -1432,6 +1433,9 @@ div.section {
   .sheet-urgency { grid-area: urgency; }
   .sheet-work { grid-area: work; }
   .sheet-urgency .urg-box { max-width: none; }
+  .sheet-flow, .sheet-files { display: contents; }
+  .sheet-passages { grid-area: passages; }
+  .sheet-attachments { grid-area: files; }
 }
 /* Le travail en titre, le numéro en petit (décision 29) : à droite du titre dès 768 px ; au
    téléphone, dessous, aligné sur le titre, pour lui laisser la largeur. */
@@ -1440,6 +1444,8 @@ div.section {
    (relecture du 22.12.2026) : sa largeur de départ est nulle, pas celle du texte entier, qui le
    faisait passer seul sous « ‹ ». */
 .page-head > .sheet-title { flex: 1 1 0; min-width: min(12rem, 100%); }
+/* Réception d'une intervention : sa ligne sous les pastilles, en gris (liste t1, V5). */
+.detail-received { margin: -0.35rem 0 1rem; color: var(--muted); font-size: 0.875rem; }
 @media (max-width: 47.99rem) {
   /* Le numéro sous le début du titre : « ‹ » et son écart, puis l'icône du titre (1,6 em d'un
      titre de 1,375 rem) et son écart. */
@@ -1990,6 +1996,20 @@ tbody tr:last-child > * { border-bottom: 0; }
 td a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
 table.totals { max-width: 24rem; margin-top: 0.75rem; }
 table.totals caption { text-align: left; font-weight: 700; padding: 0.25rem 0; }
+/* Heures saisies d'une intervention au téléphone (liste t1, V1) : une carte par saisie (personne et
+   jour, heures, « Saisi par »), rien à faire glisser ; dès 768 px, le tableau. */
+@media (max-width: 47.99rem) {
+  .table-wrap:has(> table.hours-cards) { overflow: visible; padding: 0; background: none; border: 0; box-shadow: none; }
+  table.hours-cards, table.hours-cards tbody { display: block; }
+  table.hours-cards thead { display: none; }
+  table.hours-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; margin: 0 0 0.5rem; padding: 0.6rem 0.8rem; border: 1px solid var(--edge); border-radius: 12px; }
+  table.hours-cards td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  table.hours-cards td.hc-who { font-weight: 700; }
+  table.hours-cards td.hc-day { color: var(--muted); }
+  table.hours-cards td.hc-hours, table.hours-cards td.hc-by { flex-basis: 100%; }
+  table.hours-cards td.hc-by { color: var(--muted); font-size: 0.875rem; }
+  table.hours-cards td.hc-by::before { content: attr(data-label) " "; }
+}
 
 /* Journal : un changement par ligne, « avant → après » (défaut I-1, vu dans Safari d'iPhone ;
    N-F8, liste t1 n° 20), sans colonne étroite qui coupe les mots. Les rôles ARIA du gabarit
@@ -2013,6 +2033,14 @@ table.journal td:nth-child(5):not(:empty) + td:not(:empty)::before { content: "�
 /* Valeur effacée : « avant → (vide) », jamais l'ancienne valeur seule, qu'on lirait comme celle
    du moment. */
 table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vide)"; content: "→ (vide)" / ""; color: var(--muted); }
+/* Empreintes d'un passage repliées sous « Empreintes » (liste t1, V10) ; un mot coupé s'il dépasse. */
+.journal-prints { margin-top: 0.15rem; color: var(--muted); font-size: 0.85rem; }
+.journal-prints > summary { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; cursor: pointer; list-style: none; }
+.journal-prints > summary::-webkit-details-marker { display: none; }
+.journal-prints > summary::after { content: ""; flex: none; width: 1rem; height: 1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
+.journal-prints[open] > summary::after { transform: rotate(180deg); }
+.journal-prints ul { margin: 0; padding: 0; list-style: none; }
+.journal-prints li { overflow-wrap: anywhere; }
 @media (max-width: 63.99rem) {
   table.journal tr::before, table.journal tr::after { content: ""; flex-basis: 100%; height: 0; }
   table.journal tr::before { order: 2; }
@@ -2706,6 +2734,9 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 .emp-after { color: #d4e0e9; }
 .emp-after strong { display: inline-block; color: var(--cyan); }
 .emp-after--short, .emp-after--short strong { color: var(--amber-text); font-weight: 600; }
+/* Recette R46-4 (D-649) : le travail déjà prévu pendant un congé, un lien par travail. */
+.emp-busy { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+.emp-busy li { overflow-wrap: anywhere; }
 .emp-wide { width: 100%; margin-top: 0.75rem; justify-content: center; }
 .emp-balance + .emp-wide { margin-top: 0.25rem; }
 /* « Saisir le droit annuel » (R-78, D-548) : à 16 px de ce qui l'entoure. */
@@ -3403,6 +3434,12 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .filters-fold { margin: 0 0 1rem; }
 .filters-fold > summary { list-style: none; }
 .filters-fold > summary::-webkit-details-marker { display: none; }
+/* « Filtrer » montre sa flèche, tournée quand les filtres sont ouverts ; sans filtre choisi, rien
+   ne réserve de place après le mot (liste t1, V6). */
+.filters-fold > summary { display: inline-flex; align-items: center; gap: 0.4rem; }
+.filters-fold > summary > #filters-active:empty { display: none; }
+.filters-fold > summary::after { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
+.filters-fold[open] > summary::after { transform: rotate(180deg); }
 .filters-fold[open] > summary { margin-bottom: 0.6rem; }
 /* Aucun choix fait : le nombre, vide, ne garde pas sa place ; « Filtrer » reste au milieu (D-615). */
 .filters-fold > summary > :empty { display: none; }
@@ -3419,43 +3456,59 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
    prend quatre rangées en sous-grille (libellé, champ, aide, erreurs) : les champs d'une colonne
    restent les uns sous les autres, et un libellé sur deux lignes ne décale pas son champ. Une
    cinquième rangée fait l'écart avant la ligne suivante (la marge d'une sous-grille se perd quand
-   sa rangée d'erreurs est vide, D-468). Au téléphone, sous « Filtrer » : la recherche, puis
-   « État » avec « Priorité », « Du » avec « Au », le demandeur et l'adresse. La tablette met
-   l'état, la priorité et la période sur une rangée. Au bureau, une ligne (recherche, état,
-   période) et « Plus de filtres », qui ouvre la priorité, le demandeur et l'adresse sous les
+   sa rangée d'erreurs est vide, D-468). La recherche est dans la barre de la liste (liste t1, V8). Au téléphone, sous
+   « Filtrer » : « État » avec « Priorité », « Du » avec « Au », le demandeur et l'adresse. La tablette met
+   l'état, la priorité et la période sur une rangée. Au bureau, une ligne (état, période,
+   « Plus de filtres » et, dès 80 rem, « Effacer les filtres ») ; « Plus de filtres » ouvre la priorité, le demandeur et l'adresse sous les
    champs de la première ligne ; sans script, tout reste ouvert. */
-form.filters .filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto auto auto auto 0.6rem) repeat(4, auto); column-gap: 0.75rem; }
+form.filters .filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, auto auto auto auto 0.6rem) repeat(4, auto); column-gap: 0.75rem; }
 form.filters .filter-grid .field { display: grid; grid-template-rows: subgrid; row-gap: 0; align-content: start; min-width: 0; max-width: none; margin: 0; }
 form.filters .filter-grid .field > label { align-self: end; }
 .filter-grid > .more-filters { display: contents; }
 .filter-grid > .more-toggle { display: none; }
-.filter-grid .f-q { grid-area: 1 / 1 / span 4 / -1; }
-.filter-grid .f-etat { grid-area: 6 / 1 / span 4 / 2; }
-.filter-grid .f-priorite { grid-area: 6 / 2 / span 4 / 3; }
-.filter-grid .f-du { grid-area: 11 / 1 / span 4 / 2; }
-.filter-grid .f-au { grid-area: 11 / 2 / span 4 / 3; }
-.filter-grid .f-demandeur { grid-area: 16 / 1 / span 4 / -1; }
-.filter-grid .f-adresse { grid-area: 21 / 1 / span 4 / -1; }
+.filter-grid .f-etat { grid-area: 1 / 1 / span 4 / 2; }
+.filter-grid .f-priorite { grid-area: 1 / 2 / span 4 / 3; }
+.filter-grid .f-du { grid-area: 6 / 1 / span 4 / 2; }
+.filter-grid .f-au { grid-area: 6 / 2 / span 4 / 3; }
+.filter-grid .f-demandeur { grid-area: 11 / 1 / span 4 / -1; }
+.filter-grid .f-adresse { grid-area: 16 / 1 / span 4 / -1; }
 @media (min-width: 48rem) {
-  form.filters .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, auto auto auto auto 0.6rem) repeat(4, auto); column-gap: 1rem; }
-  .filter-grid .f-du { grid-area: 6 / 3 / span 4 / 4; }
-  .filter-grid .f-au { grid-area: 6 / 4 / span 4 / 5; }
-  .filter-grid .f-demandeur { grid-area: 11 / 1 / span 4 / 3; }
-  .filter-grid .f-adresse { grid-area: 11 / 3 / span 4 / 5; }
-}
-@media (min-width: 64rem) {
-  form.filters .filter-grid { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto; grid-template-rows: auto auto auto auto 0.6rem repeat(4, auto); }
-  .filter-grid .f-q { grid-area: 1 / 1 / span 4 / 2; }
-  .filter-grid .f-etat { grid-area: 1 / 2 / span 4 / 3; }
+  form.filters .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto auto auto 0.6rem repeat(4, auto); column-gap: 1rem; }
   .filter-grid .f-du { grid-area: 1 / 3 / span 4 / 4; }
   .filter-grid .f-au { grid-area: 1 / 4 / span 4 / 5; }
-  .filter-grid .f-demandeur { grid-area: 6 / 1 / span 4 / 2; }
-  .filter-grid .f-priorite { grid-area: 6 / 2 / span 4 / 3; }
+  .filter-grid .f-demandeur { grid-area: 6 / 1 / span 4 / 3; }
   .filter-grid .f-adresse { grid-area: 6 / 3 / span 4 / 5; }
+}
+@media (min-width: 64rem) {
+  /* L'état assez large pour se lire en entier (liste t1, V7), les dates entières. */
+  form.filters .filter-grid { grid-template-columns: minmax(13rem, 1fr) repeat(2, minmax(0, 1fr)) auto; grid-template-rows: auto auto auto auto 0.6rem repeat(4, auto); }
+  .filter-grid .f-etat { grid-area: 1 / 1 / span 4 / 2; }
+  .filter-grid .f-du { grid-area: 1 / 2 / span 4 / 3; }
+  .filter-grid .f-au { grid-area: 1 / 3 / span 4 / 4; }
+  .filter-grid .f-priorite { grid-area: 6 / 1 / span 4 / 2; }
+  .filter-grid .f-demandeur { grid-area: 6 / 2 / span 4 / 3; }
+  .filter-grid .f-adresse { grid-area: 6 / 3 / span 4 / -1; }
   @media (scripting: enabled) {
-    .filter-grid > .more-toggle { display: inline-flex; grid-area: 2 / 5; align-self: center; white-space: nowrap; }
+    .filter-grid > .more-toggle { display: inline-flex; grid-area: 2 / 4; align-self: center; white-space: nowrap; }
     .filter-grid > .more-filters:not(.is-open) > .field { display: none; }
+    /* Même marge sous les champs qu'au-dessus (liste t1, V7) : le bouton « Filtrer » caché ne
+       garde pas sa rangée, ni « Plus de filtres » fermé sa rangée d'écart. */
+    form.filters { padding-bottom: 0.85rem; }
+    form.filters > .actions { margin: 0; }
+    form.filters .filter-grid:has(> .more-filters:not(.is-open)) { grid-template-rows: repeat(4, auto); }
   }
+}
+/* « Effacer les filtres » (liste t1, V7) : sous les champs ; dès 1280 px, au bout de leur rangée,
+   où l'état choisi se lit en entier. */
+.filter-grid > #filters-clear { grid-column: 1 / -1; grid-row: -1; justify-self: end; margin-top: 0.4rem; }
+.filter-grid > #filters-clear:empty { display: none; }
+/* Les dates prennent toute leur colonne : le même écart entre tous les champs (liste t1, V7). */
+.filter-grid .field input[type="date"] { max-width: none; }
+/* Sans recherche, son « Effacer » vide ne garde pas d'écart : le champ va jusqu'au bord (V8). */
+.list-search > #search-clear:empty { display: none; }
+@media (min-width: 80rem) {
+  form.filters .filter-grid { grid-template-columns: minmax(13rem, 1fr) repeat(2, minmax(0, 1fr)) auto auto; }
+  .filter-grid > #filters-clear { grid-area: 2 / 5; align-self: center; margin-top: 0; }
 }
 /* « Exporter » du « Suivi » (N-G11, décision 23) : un seul bouton, replié, sous la liste ; ses
    choix et leur phrase s'ouvrent dessous. */
@@ -3612,6 +3665,7 @@ dl.details dd { margin: 0; }
      année. */
   .emp-after > a { display: inline-flex; align-items: center; min-height: 44px; }
   .emp-leave .emp-after:has(> a) { margin-block: -8px; }
+  .emp-busy a { display: inline-flex; align-items: center; min-height: 44px; }
   .emp-aid .emp-after:has(> a) { margin-block: calc(0.2rem - 10px); }
   .emp-leave .emp-after:has(> a) + .emp-after:has(> a) { margin-top: 8px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
@@ -3710,6 +3764,16 @@ dl.details dd { margin: 0; }
 /* Photos du terrain (T026) : la vignette devant le nom, comme sur le rapport (s1-09). */
 .attachments .photo-name { display: flex; align-items: center; gap: 0.75rem; }
 .photo-row-img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--edge-strong); border-radius: 10px; }
+/* Photo au bureau (liste t1, V4) : la vignette à gauche, le nom et les détails à droite, les
+   commandes dessous, sur une rangée quand la place suffit. */
+.attachments > li.att-photo { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.2rem 0.75rem; }
+.att-photo > .att-thumb { grid-row: 1 / span 2; display: block; line-height: 0; }
+.att-photo > .name, .att-photo > .hint { grid-column: 2; }
+.att-photo > .name { align-self: end; }
+.att-photo > .hint { align-self: start; }
+.att-photo > .att-commands { grid-column: 1 / -1; margin-top: 0.3rem; }
+.att-commands { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.att-commands > .photo-label { margin: 0; }
 /* Aperçu du logo dans les « Réglages » : sur le fond sombre, comme dans l'en-tête (D-084). */
 .logo-preview {
   max-height: 4.5rem;
@@ -7584,12 +7648,12 @@ p > .fin-recap-link { padding-inline: 0; }
 }
 /* Cartes d'« À facturer » au téléphone : la carte unique (R-131) prend toute la largeur, comme
    dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse est courte) ;
-   « Facturer » dessous, à droite. Les autres cellules sont cachées sous 1024 px. */
+   « Facturer » dessous, à droite, comme « Reprogrammer » (liste t1, V11). Les autres cellules sont cachées sous 1024 px. */
 @media (max-width: 48rem) {
-  table.row-table.invoice-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
-  table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
-  table.row-table.invoice-table td.iv-cell { flex: 1 1 100%; }
-  table.row-table.invoice-table td.row-action { flex: none; margin-left: auto; }
+  table.row-table:is(.invoice-table, .reschedule-table) tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
+  table.row-table:is(.invoice-table, .reschedule-table) tbody td { width: auto; min-width: 0; }
+  table.row-table:is(.invoice-table, .reschedule-table) td.iv-cell { flex: 1 1 100%; }
+  table.row-table:is(.invoice-table, .reschedule-table) td.row-action { flex: none; margin-left: auto; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

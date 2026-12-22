@@ -33,7 +33,7 @@ from .forms import (
 )
 from .models import DocumentKind, Observation, Photo
 from .services import FROZEN_FOR_FIELD
-from .views import refused, to_detail, visible_worksite
+from .views import corrected_worksite, refused, to_detail, visible_worksite
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
@@ -332,12 +332,13 @@ def _document(worksite, document_id, user):
 @require_http_methods(["GET", "POST"])
 def document_edit(request, number, document_id):
     """Titre, plan ou document, « Contient des prix » et visibilité (FR-042, C-G11)."""
-    worksite = visible_worksite(request, number)
+    worksite = corrected_worksite(request, number)
     document = _document(worksite, document_id, request.user)
+    initial = DocumentForm.initial_for(document)
     if request.method != "POST":
-        form = DocumentForm(initial=DocumentForm.initial_for(document))
+        form = DocumentForm(initial=initial)
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
-    form = DocumentForm(_from_older_page(request)[0])
+    form = DocumentForm(_from_older_page(request)[0], initial=initial)
     if not form.is_valid():
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
     try:

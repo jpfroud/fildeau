@@ -61,17 +61,18 @@ def _steps(person):
 
 def site_choices(person, today: date) -> list[Worksite]:
     """Chantiers proposés : une étape gardée de la personne, sur un chantier non annulé, dans
-    les 31 derniers jours. Le jour choisi est revérifié à l'envoi (``allowed_site``)."""
-    since = today - timedelta(days=SITE_WINDOW)
-    ids = _steps(person).filter(start_date__lte=today, end_date__gte=since)
+    les 31 derniers jours (jusqu'au jour où elle a été terminée, D-672). Le jour choisi est
+    revérifié à l'envoi (``allowed_site``)."""
+    ids = _steps(person).occupying(today - timedelta(days=SITE_WINDOW), today)
     return list(Worksite.objects.filter(pk__in=ids.values("worksite_id")).order_by("number"))
 
 
 def allowed_site(person, worksite: Worksite, day: date) -> bool:
-    """Une étape gardée de ce chantier non annulé occupe ce jour (D-271) avec la personne."""
+    """Une étape gardée de ce chantier non annulé occupe ce jour (D-271) avec la personne ; plus
+    après le jour où elle a été terminée (D-672)."""
     if day not in open_days(day, day):
         return False
-    return _steps(person).filter(worksite=worksite, start_date__lte=day, end_date__gte=day).exists()
+    return _steps(person).occupying(day, day).filter(worksite=worksite).exists()
 
 
 def week_entries(person, monday: date) -> list[Overtime]:

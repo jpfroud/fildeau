@@ -265,8 +265,9 @@ def test_attachments_of_a_request(page: Page, screen: str, tmp_path):
     ).to_be_visible()
     rows = page.locator("ul.attachments > li")
     bon_row, plan_row = rows.filter(has_text=work_order.name), rows.filter(has_text=plan.name)
+    # Le bon et les autres documents restent au bureau d'avance (D-020, D-643).
     expect(bon_row).to_contain_text("Non visible par le technicien")
-    expect(plan_row).to_contain_text("Visible par le technicien")
+    expect(plan_row).to_contain_text("Non visible par le technicien")
     assert _no_horizontal_scroll(page)
     _accessible(page)
 

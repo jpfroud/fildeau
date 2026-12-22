@@ -92,6 +92,8 @@
           <div class="file-pair">
             {% block work_order_field %}<div class="field{% if attachment_form.work_order_file.errors %} has-error{% endif %}">{{ attachment_form.work_order_file.as_field_group }}</div>{% endblock %}
             <div class="field{% if attachment_form.documents.errors %} has-error{% endif %}">{{ attachment_form.documents.as_field_group }}</div>
+            <div class="field">{{ attachment_form.has_prices.as_field_group }}</div>
+            <div class="field{% if attachment_form.visibility.errors %} has-error{% endif %}">{{ attachment_form.visibility.as_field_group }}</div>
           </div>
         </details>
       {% endif %}

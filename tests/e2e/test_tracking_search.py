@@ -28,6 +28,10 @@ def test_phone_search_is_in_the_bar_and_filters_the_list(page: Page):
     expect(search).to_be_visible()
     expect(page.locator("form.filters")).to_be_hidden()
     assert page.locator('[name="q"]').count() == 1
+    # Sans recherche, le champ va jusqu'au bord, comme le bouton du dessous (V8).
+    edge = page.locator(".list-bar > a.button").bounding_box()
+    box = search.bounding_box()
+    assert abs(box["x"] + box["width"] - edge["x"] - edge["width"]) <= 1, (box, edge)
     search.fill("Planning")
     search.press("Enter")
     expect(page).to_have_url(re.compile(r"[?&]q=Planning(&|$)"))
@@ -78,3 +82,25 @@ def test_desk_filter_row_has_no_overlap_and_whole_dates(page: Page, width: int):
     page.locator("#filters-clear > a").click()
     expect(page).to_have_url(f"{BASE_URL}/suivi/")
     expect(page.get_by_role("searchbox", name="Rechercher une intervention")).to_have_value("")
+
+
+@pytest.mark.parametrize(
+    "width",
+    [
+        pytest.param(w, marks=pytest.mark.browser_context_args(viewport={"width": w, "height": 800}))
+        for w in (1280, 1440)
+    ],
+)
+def test_desk_filter_row_spacing_is_even(page: Page, width: int):
+    """Liste t1, V7 : sans « Effacer les filtres », le même écart entre tous les champs, et la
+    même marge sous les champs qu'au-dessus."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/suivi/")
+    expect(page.locator("#filters-clear > a")).to_have_count(0)
+    frame = page.locator("form.filters").bounding_box()
+    boxes = [page.locator(s).bounding_box() for s in ("#id_etat", "#id_du", "#id_au")]
+    gaps = [b["x"] - (a["x"] + a["width"]) for a, b in zip(boxes, boxes[1:], strict=False)]
+    assert max(gaps) - min(gaps) <= 1, gaps
+    top = page.locator('label[for="id_etat"]').bounding_box()["y"] - frame["y"]
+    bottom = frame["y"] + frame["height"] - max(b["y"] + b["height"] for b in boxes)
+    assert abs(top - bottom) <= 2, (top, bottom)

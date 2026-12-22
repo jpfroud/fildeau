@@ -229,15 +229,15 @@ class RequestForm(DirectoryChoices, forms.Form):
             self._clean_new_location()
 
     def _clean_new_location(self) -> None:
+        """Étage et logement sont facultatifs : une maison n'en a pas, un bon ne les dit pas
+        toujours ; vides, le lieu est l'adresse seule (constat R05-2, D-737)."""
         data = self.cleaned_data
         kind = data.get("location_kind") or LocationKind.LOGEMENT
         data["location_kind"] = kind
-        floor_key = normalize.floor_key(data.get("floor"))
-        designation_key = normalize.designation_key(data.get("designation"))
-        if kind == LocationKind.PARTIE_COMMUNE and not designation_key:
+        if kind == LocationKind.PARTIE_COMMUNE and not normalize.designation_key(
+            data.get("designation")
+        ):
             self.add_error("designation", "Indiquez l'emplacement de la partie commune.")
-        elif kind == LocationKind.LOGEMENT and not floor_key and not designation_key:
-            self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
 
     def _clean_contact(self) -> None:
         data = self.cleaned_data

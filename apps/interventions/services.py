@@ -363,7 +363,8 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
 
 
 def _place_text(location) -> str:
-    return f"{location.building.street_line} ({location.place})"
+    street, place = location.building.street_line, location.place
+    return f"{street} ({place})" if place else street
 
 
 def _tell_new_place(current, old_location, actor) -> None:

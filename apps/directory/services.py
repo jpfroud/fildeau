@@ -14,7 +14,15 @@ from django.utils import timezone
 from apps.core.audit import record
 
 from . import normalize
-from .models import Building, Location, LocationKind, Occupancy, Person, Requester
+from .models import (
+    UNSPECIFIED,
+    Building,
+    Location,
+    LocationKind,
+    Occupancy,
+    Person,
+    Requester,
+)
 
 # Coordonnées : le journal note l'élément modifié, jamais ses valeurs (D-027).
 CONTACT_DETAILS = frozenset({"phone", "email", "address", "notes"})
@@ -128,7 +136,11 @@ def find_or_create_building(*, street, number, postal_code, city, actor, managin
 
 
 def find_or_create_location(*, building, kind, floor, designation, actor):
-    """Lieu repris s'il a la même nature, le même étage et la même désignation normalisés."""
+    """Lieu repris s'il a la même nature, le même étage et la même désignation normalisés. Un
+    logement sans étage ni désignation : l'adresse seule (``UNSPECIFIED``, D-737)."""
+    named = normalize.floor_key(floor) or normalize.designation_key(designation)
+    if kind == LocationKind.LOGEMENT and not named:
+        kind, floor, designation = LocationKind.PARTIE_COMMUNE, "", UNSPECIFIED
     location, created = Location.objects.get_or_create(
         building=building,
         kind=kind,

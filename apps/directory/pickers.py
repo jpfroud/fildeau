@@ -142,9 +142,12 @@ def building_picker(*, selected=None, values=None, errors=None, oob=False) -> Pi
 
 
 def location_picker(*, building=None, selected=None, values=None, errors=None, oob=False):
-    """Lieu : choisi, ou à saisir avec les lieux connus de l'immeuble choisi."""
+    """Lieu : choisi, ou à saisir avec les lieux connus de l'immeuble choisi. Une adresse seule se
+    montre comme elle s'écrit : l'immeuble choisi, étage et logement vides (D-737)."""
     if selected is not None:
         building = selected.building
+        if selected.is_unspecified:
+            selected, values = None, {}
     options = []
     if building is not None and selected is None:
         options = [

@@ -185,6 +185,8 @@ Le client énumère, pour une nouvelle intervention, « type, priorité, régie,
 - **FR-027**: Technicien et sous-traitant NE DOIVENT lire le concierge que sur leurs interventions, comme le contact ; le répertoire et ses fragments leur restent refusés par le serveur (essais négatifs).
 - **FR-028**: « Contact sur place » DOIT proposer la case « C'est le demandeur (nom, téléphone) », qui suit le demandeur choisi ou écrit : cochée d'avance pour un particulier sans contact déjà écrit, décochée pour les autres types, jamais cochée d'office dans la modification ; cochée, elle cache les champs du contact et les remplace. Vaut pour « Nouvelle intervention », « Travail déjà fait » et un bon reçu (R05-5, R05-6, D-735).
 - **FR-029**: Sans contact sur place ni concierge, la fiche du bureau DOIT dire en jaune « Le technicien ne verra ni nom ni téléphone. », avec « Ajouter un contact », tant que le travail reste à faire, et une fois à l'enregistrement d'un travail déjà fait ; jamais pour un entretien ; rien n'est bloqué. Le terrain NE DOIT lire que ce contact : ni une régie, ni la personne à facturer (essais négatifs, D-735).
+- **FR-030**: « Étage » et « N° ou nom du logement » DOIVENT être facultatifs, avec « Une maison : laissez vide. » dessous ; vides, le lieu est l'adresse seule (« Nouvelle intervention », sa modification, un bon reçu, un entretien). « Emplacement » reste demandé pour une partie commune (R05-2, D-737).
+- **FR-031**: Dans un champ à propositions, les flèches DOIVENT aller dans la liste, Entrée prendre la ligne choisie sans jamais envoyer la page, Échap fermer ; la liste se ferme quand un autre champ est atteint et revient avec le sien (P43-3, R05-7, R05-8, D-740).
 
 ### Key Entities
 

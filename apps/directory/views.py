@@ -226,6 +226,8 @@ def building_update(request, pk):
 @back.remembered("Retour au lieu")
 def location(request, pk):
     location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
+    if location.is_unspecified:  # l'adresse seule : sa fiche est celle de l'immeuble (D-737)
+        return redirect("directory:building", pk=location.building_id)
     today = timezone.localdate()
     entered = location.occupancies.entered(today).select_related("person")
     announced = location.occupancies.upcoming(today).select_related("person")
@@ -245,6 +247,8 @@ def location(request, pk):
 @require_http_methods(["GET", "POST"])
 def location_update(request, pk):
     location = locked(request, Location.objects.select_related("building"), pk=pk)
+    if location.is_unspecified and request.method == "GET":
+        return redirect("directory:building", pk=location.building_id)
     form, saved = _edit(request, location, LocationForm, object_type="location")
     if saved:
         return redirect("directory:location", pk=location.pk)

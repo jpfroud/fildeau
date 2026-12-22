@@ -3,7 +3,7 @@
   <span class="person-avatar rule-icon i-calendar" aria-hidden="true"></span>
   <span class="person-name">
     <span class="person-title">{{ row.rule.subject }}</span>
-    <span class="person-role">{% if not hide_place %}{{ row.rule.location.building.street_line }}{% dot %}{{ row.rule.location.place }}{% dot %}{% endif %}{{ row.rule.requester.name }}</span>
+    <span class="person-role">{% if not hide_place %}{{ row.rule.location.building.street_line }}{% if row.rule.location.place %}{% dot %}{{ row.rule.location.place }}{% endif %}{% dot %}{% endif %}{{ row.rule.requester.name }}</span>
     <span class="person-role">{{ row.rhythm }}{% if row.next %}{% dot %}à faire pour le {{ row.next.due|date:"d.m.Y" }}{% dot %}{{ row.request_day }}{% endif %}</span>
   </span>
   <span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span>

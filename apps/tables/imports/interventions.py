@@ -2,11 +2,11 @@
 bon » ; D-472 à D-479).
 
 Une intervention déjà faite, tenue dans un tableur. Client déjà dans le répertoire (sinon :
-l'importer d'abord) ; immeuble repris ou créé ; lieu : la partie commune « Lieu non précisé » de
-l'immeuble (D-475). Déjà présente : même client, même immeuble, même date d'intervention (date
-de « Suivi » : premier jour du rendez-vous, sinon jour de réception) et même travail comparé sans
-majuscules, accents ni espaces en trop (D-473). Créée close par ``create_closed_intervention`` :
-« Terminée » sans numéro de facture, « Facturée » avec (D-476, D-478).
+l'importer d'abord) ; immeuble repris ou créé ; lieu : l'adresse seule (D-475, D-737). Déjà
+présente : même client, même immeuble, même date d'intervention (date de « Suivi » : premier jour
+du rendez-vous, sinon jour de réception) et même travail comparé sans majuscules, accents ni
+espaces en trop (D-473). Créée close par ``create_closed_intervention`` : « Terminée » sans numéro
+de facture, « Facturée » avec (D-476, D-478).
 """
 
 from collections import defaultdict
@@ -35,7 +35,6 @@ FIRST_YEAR = 2000
 DAY_TITLE = "Date d'intervention"
 FUTURE = "La date d'intervention ne peut pas être à venir."
 TOO_OLD = f"La date d'intervention doit être en {FIRST_YEAR} ou après."
-UNSPECIFIED = "Lieu non précisé"
 # Aperçu (D-479) : annoncé sans refuser ; rien n'est gardé sur la sorte d'une étape à l'autre.
 ALIKE_ONE = (
     "La ligne {lines} ressemble à une intervention déjà dans Fildeau (même client, même adresse "
@@ -259,9 +258,9 @@ class Interventions(Kind):
         # Le tableur ne dit que l'adresse : un lieu par immeuble, corrigé à la main au besoin.
         location, _ = directory_services.find_or_create_location(
             building=building,
-            kind=LocationKind.PARTIE_COMMUNE,
+            kind=LocationKind.LOGEMENT,
             floor="",
-            designation=UNSPECIFIED,
+            designation="",
             actor=actor,
         )
         create_closed_intervention(

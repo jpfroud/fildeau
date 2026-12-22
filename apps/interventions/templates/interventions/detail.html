@@ -23,8 +23,8 @@
         {# Absent pendant le rendez-vous (recette R46-3, D-626) : comme deux rendez-vous à la même heure. #}
         {% for sentence in away_workers %}<p class="absent-line i-alert">{{ sentence }} : donnez l'intervention à quelqu'un d'autre ou changez sa date.</p>{% endfor %}</dd>
       <dt>Lieu</dt>
-      <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
-        <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
+      <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a>{% if intervention.location.place %}<br>
+        <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a>{% endif %}</dd>
       <dt>Contact sur place</dt>
       <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}
         {# Ni contact ni concierge (constat R05-6, D-735) : dit ici, sans rien bloquer. #}

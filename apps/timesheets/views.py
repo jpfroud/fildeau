@@ -138,7 +138,7 @@ def person(request, pk):
     person = _person(pk)
     now = _now()
     monday = _shown_week(request, now)
-    month = agenda.month_from(request.GET.get("mois"), today=now.date())
+    month = agenda.month_from(request.GET.get("mois"), today=pages.month_shown(monday, now.date()))
     found = pages.person_week(person, monday, viewer=request.user, now=now, month=month)
     refusal = None
     if found.validation is None and found.state.due:

@@ -3,7 +3,7 @@
 <dl class="fin-balance">
   <div><dt>Acomptes</dt><dd>{{ balance.deposits|chf }}</dd></div>
   {% if invoice %}
-    <div class="fin-balance-rest"><dt>Facturé</dt><dd>{{ invoice.reference }}{% dot %}{{ invoice.day|date:"d.m.Y" }}</dd></div>
+    <div class="fin-balance-rest"><dt>Facturé</dt><dd><span class="doc-ref">{{ invoice.reference }}</span>{% dot %}{{ invoice.day|date:"d.m.Y" }}</dd></div>
   {% elif balance.remaining is None %}
     <div><dt>Reste à facturer</dt><dd class="hint">Saisissez le montant du devis pour le calculer.</dd></div>
   {% else %}

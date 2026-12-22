@@ -1,4 +1,4 @@
-{% load staff_ui texts %}{# Demandes de congé (F17, E-G2, D-426) : la pastille en haut à droite, la nature sur sa ligne, les jours, ce qu'il restera après, puis les gestes. show_name : nom de l'employé ; show_note : remarque et motif du refus (Direction ou l'employé, FR-009, D-183) ; decide : gestes de la Direction ; own : « Annuler » de l'employé ; back : page de retour. #}
+{% load staff_ui texts %}{# Demandes de congé (F17, E-G2, D-426) : la pastille en haut à droite, la nature sur sa ligne, les jours, ce qu'il restera après, puis les gestes. show_name : nom de l'employé ; show_note : remarque et motif du refus ou du retrait (Direction ou l'employé, FR-009, D-183) ; decide : gestes de la Direction ; own : « Annuler » de l'employé ; back : page de retour. #}
 <ul class="emp-leaves">
   {% for row in rows %}
     <li class="emp-leave">
@@ -38,7 +38,8 @@
           <summary class="button secondary">Retirer<span class="visually-hidden"> le congé {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></summary>
           <form method="post" action="{% url 'staff:leave_withdraw' row.leave.pk %}">
             {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
-            <p>Retirer le congé {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}&nbsp;? Il quitte le planning et la personne est prévenue.</p>
+            <p>Retirer le congé {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}&nbsp;? Il quitte le planning ; la personne est prévenue et lit le motif.</p>
+            <div class="field"><label for="retrait-{{ row.leave.pk }}">Motif du retrait <span class="optional">(facultatif)</span></label><input type="text" id="retrait-{{ row.leave.pk }}" name="note" maxlength="200" autocomplete="off"></div>
             <div class="actions"><button type="submit" class="danger">Retirer le congé<span class="visually-hidden"> {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>

@@ -138,10 +138,12 @@ def test_a_technician_opens_his_page_while_he_is_on_it(bureau, technicien, techn
         bureau, [technicien_b], timezone.localdate() + timedelta(days=3), intervention_=job
     )
     removed = Notification.objects.get(recipient=technicien, kind=Kind.REMOVED)
+    street = job.location.building.street_line
     for note in (assigned, removed):
         row = _row(technicien, note)
-        assert (row.url, row.title, row.place) == ("", "", "")
-        assert row.notification.text  # le texte reste, sans lien ni adresse
+        # D-625 (constat R27-3) : plus de lien, mais ce qu'il savait à l'envoi, objet et rue.
+        assert (row.url, row.title, row.place) == ("", job.title, street)
+        assert row.notification.text
 
 
 def test_an_offer_opens_its_card_for_those_who_received_it(bureau, technicien, open_request):

@@ -32,6 +32,9 @@ class Listing:
     # (compte, jour) -> y a-t-il quoi que ce soit, sans les filtres ? Lu seulement quand la page
     # est vide, pour dire « rien encore » plutôt que « rien pour ces filtres ».
     anything: Callable[..., bool] | None = None
+    # (filtres) -> (dans le nom du fichier, onglet de la feuille) : un tableau d'une période la
+    # nomme à la place du jour de l'export (« Heures par mois », recette R44-11, D-654).
+    period: Callable[[dict], tuple[str, str]] | None = None
 
     def empty_text(self, user, today: date) -> str:
         """Phrase d'un tableau vide : rien encore, ou rien pour ces filtres."""
@@ -69,6 +72,7 @@ LISTINGS: dict[str, Listing] = {
         hours.NOUN,
         total=hours.total,
         anything=hours.anything,
+        period=hours.period,
     ),
     to_invoice.TABLE.slug: Listing(
         to_invoice.TABLE,

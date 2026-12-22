@@ -19,7 +19,7 @@ from apps.interventions.planning import monday_of
 
 from . import days
 from .guard import week_span
-from .models import Overtime, WeekValidation
+from .models import CorrectionRequest, Overtime, RequestStatus, WeekValidation
 
 # Au-delà, le nombre suffit : la plus ancienne se règle d'abord.
 SHOWN = 12
@@ -89,4 +89,28 @@ def weeks(account) -> Group | None:
             for monday in mondays[:SHOWN]
         ),
         _advice(account, mondays, employment, today),
+    )
+
+
+def corrections(account) -> Group:
+    """Ses demandes de correction en attente, la plus ancienne d'abord (une requête). Recette
+    R48-3 (D-652) : la Direction y répond avant son départ, sinon personne ne le ferait."""
+    rows = CorrectionRequest.objects.filter(worker=account, status=RequestStatus.PENDING).order_by(
+        "day", "pk"
+    )
+    items = tuple(
+        Item(
+            f"Demande de correction du {row.day:%d.%m.%Y}",
+            reverse("timesheets:request_answer", args=[row.pk]),
+            row.message,
+        )
+        for row in rows
+    )
+    return Group(
+        "corrections",
+        "i-edit",
+        len(items),
+        "demande de correction en attente",
+        "demandes de correction en attente",
+        items,
     )

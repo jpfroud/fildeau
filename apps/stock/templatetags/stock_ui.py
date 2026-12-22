@@ -18,6 +18,14 @@ def qty(value) -> str:
 
 
 @register.filter
+def amount(value, unit) -> str:
+    """« 3 boîtes », « 1,5 m », « −2 pce » : un nombre et son unité accordée (D-690)."""
+    if value is None or value == "":
+        return ""
+    return display.amount_text(value, unit)
+
+
+@register.filter
 def signed(value) -> str:
     """« +20 », « −2 », « 0 » : quantité d'un mouvement avec son signe."""
     if value is None or value == "":
@@ -38,8 +46,17 @@ TONES = {"take": "live", "cancel": "off", "entry": "ok", "count": "warn", "start
 @register.filter
 def move_tone(move) -> str:
     """Couleur de la pastille d'un mouvement (G14) : prise en bleu, entrée en vert, inventaire
-    en orange, stock de départ et prise annulée en gris."""
-    return TONES.get(move.kind, "off")
+    en orange, stock de départ, prise annulée et annulation en gris."""
+    return "off" if move.cancellation else TONES.get(move.kind, "off")
+
+
+@register.filter
+def move_label(move) -> str:
+    """Type d'un mouvement tel que la liste le dit (D-686) : « Prise annulée » est la prise, et
+    « Annulation » le mouvement qui l'a rendue au stock (comme le filtre « Annulations »)."""
+    if move.cancellation:
+        return "Prise annulée"
+    return "Annulation" if move.kind == "cancel" else move.get_kind_display()
 
 
 @register.filter

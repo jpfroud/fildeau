@@ -607,10 +607,10 @@ Vie d'un travail supplémentaire (`apps/worksites/extras.py`, à reprendre dans 
                                 │  └──── classer ──────┘  │
                                 └──classer──▶ Non facturable ──classer──┘
  classement : bureau seulement, reclassable tant que le chantier n'est pas facturé
- retirer (doux) : l'auteur tant que « À classer », le bureau tant que le chantier n'est ni
-                  annulé ni facturé ; ses photos restent photos du chantier (R1)
- chantier facturé : plus de classement ni de retrait ; un travail noté alors porte
-                    « Noté après la facture » (after_invoice)
+ retirer (doux) : l'auteur tant que « À classer », le bureau tant que rien n'est figé (chantier
+                  ni annulé ni facturé) ; ses photos restent photos du chantier (R1)
+ chantier facturé (D-673) : ce qui a été classé avant la facture est figé avec elle ; le reste
+                  (after_invoice) se classe ou se retire encore, en un geste
 ```
 
 Calculs de la carte (`apps/worksites/finance.py`, à reprendre dans sa docstring) :

@@ -5,7 +5,7 @@ racheter » ; un inventaire saisi pendant qu'une prise arrive est refusé sans r
 recommencé ; la prise est dans les mouvements. La Direction coupe puis rétablit les
 notifications de prise. Téléphone, à 390 px : depuis la fiche d'une intervention, la prise en
 quatre gestes (ouvrir, choisir l'article, écrire la quantité, enregistrer) ; un double appui ne
-fait qu'une prise ; une prise au clavier seul ; « Annuler » dans « Mes prises du jour ». À 320 px,
+fait qu'une prise ; une prise au clavier seul ; « Annuler la prise », le même jour. À 320 px,
 avec le pire cas des mots longs (polices de la CI) : aucun écran du dépôt ne défile de côté, de
 la liste du bureau à l'encadré de la fiche d'un chantier. Aucun prix au terrain, axe sans
 violation grave, aucune erreur CSP.
@@ -263,10 +263,38 @@ def test_the_direction_turns_take_notifications_off_and_on(page: Page):
     assert not csp, csp
 
 
+def test_the_shopping_list_is_a_sheet_of_paper(page: Page):
+    """« Imprimer la liste » (R51-1, D-691) : sur le papier, le titre « À racheter », la date et une
+    ligne par article, le nom entier ; ni recherche, ni bouton, ni la liste de l'écran. À l'écran,
+    la feuille ne se voit pas."""
+    token = _token()
+    family = f"Famille {token}"
+    _login(page, "bureau.demo")
+    _family(page, family)
+    name = f"Siphon évier {token} 40 mm"
+    _article(page, family, name, start="2", threshold="6")
+    page.goto(f"{BASE_URL}/depot/?filtre=a-racheter&q={token}")
+    sheet = page.locator(".stock-sheet")
+    expect(page.get_by_role("button", name="Imprimer la liste")).to_be_visible()
+    expect(sheet).to_be_hidden()
+    page.set_viewport_size({"width": 718, "height": 1000})  # la largeur utile d'une feuille A4
+    page.emulate_media(media="print")
+    expect(sheet.get_by_role("heading", name="À racheter")).to_be_visible()
+    row = sheet.locator("tr.stock-sheet-item")
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text(f"{name}2 pce6 pceau moins 5 pce")
+    box = row.bounding_box()
+    assert box and box["height"] < 2.5 * 16, box  # le nom sur une ligne, pas dans un filet
+    for screen_only in (".list-bar", ".stock-list", ".stock-filters", ".stock-print", "h1"):
+        expect(page.locator(f"main {screen_only}").first).to_be_hidden()
+    assert _no_horizontal_scroll(page), _sideways(page)
+
+
 @pytest.mark.browser_context_args(viewport=PHONE)
 def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     """Téléphone : la prise en quatre gestes depuis la fiche d'une intervention (SC-002), un
-    double appui qui ne fait qu'une prise, une prise au clavier seul, « Annuler » (US1, US5)."""
+    double appui qui ne fait qu'une prise, une prise au clavier seul, « Annuler la prise » (US1,
+    US5)."""
     csp = _csp_errors(page)
     token = _token()
     family, name = f"Joints {token}", f"Joint {token}"
@@ -287,9 +315,41 @@ def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     _choose(page, token, name)
     expect(page.locator(f"input[name='pour'][value='intervention-{number}']")).to_be_checked()
     expect(page.locator("main")).not_to_contain_text(PRICE)
+    # « Pour » tient sur une ligne : « Enregistrer la prise » se voit sans défiler (D-688).
+    save = page.get_by_role("button", name="Enregistrer la prise")
+    choices = page.locator(".take-choice")
+    expect(choices.first).to_be_hidden()
+    expect(save).to_be_in_viewport(ratio=1)
+    _accessible(page)
+    # « Changer » ouvre la liste ; un travail touché la referme et s'écrit sur la ligne.
+    target = page.locator("details.take-for")
+    target.locator("summary").click()
+    expect(choices.last).to_be_visible()
+    _accessible(page)
+    page.get_by_label("Rien de précis").click()
+    expect(choices.last).to_be_hidden()
+    expect(target.locator("summary")).to_contain_text("Rien de précis")
+    expect(save).to_be_in_viewport(ratio=1)
+    # Au clavier, elle reste ouverte tant que l'on passe d'un choix à l'autre.
+    target.locator("summary").press("Enter")
+    page.get_by_label("Rien de précis").press("ArrowUp")
+    expect(choices.last).to_be_visible()
+    # Le travail déjà choisi, touché, la referme aussi.
+    chosen = page.locator(".take-choice", has_text=number)
+    chosen.click()
+    target.locator("summary").click()
+    chosen.click()
+    expect(chosen).to_be_hidden()
+    expect(page.locator(f"input[name='pour'][value='intervention-{number}']")).to_be_checked()
+    # Refusée, la prise se dit en rouge, comme partout ; « Pour » reste sur sa ligne.
+    page.get_by_label("Quantité (pce)").fill("deux")
+    save.click()
+    expect(page.get_by_role("alert")).to_contain_text("Rien n'est enregistré")
+    expect(page.locator(".field.has-error .errorlist")).to_be_visible()
+    expect(choices.first).to_be_hidden()
     _accessible(page)
     page.get_by_label("Quantité (pce)").fill("2")
-    page.get_by_role("button", name="Enregistrer la prise").click()
+    save.click()
     expect(
         page.get_by_text(f"C'est noté : 2 pce {name}, pour l'intervention {number}.")
     ).to_be_visible()
@@ -319,10 +379,21 @@ def test_a_take_from_the_intervention_sheet(page: Page, new_context):
         page.get_by_text(f"C'est noté : 3 pce {name}, pour l'intervention {number}.")
     ).to_be_visible()
 
-    # « Annuler » : la prise revient au dépôt et sa ligne quitte l'intervention.
-    page.get_by_role("button", name=f"Annuler la prise de 3 pce {name}").click()
-    expect(page.get_by_text(f"Prise annulée : 3 pce {name} revient au dépôt.")).to_be_visible()
-    expect(today.locator(".take-done", has_text=f"3 pce {name}")).to_have_count(0)
+    # « Annuler la prise » demande d'abord, dit ce qui se passe, et laisse la page sur le même
+    # travail : la prise revient au dépôt et sa ligne quitte l'intervention (D-688).
+    row = today.locator(".take-done", has_text=f"3 pce {name}")
+    confirm = row.get_by_role("button", name=f"Annuler la prise de 3 pce {name}")
+    row.locator("summary").click()
+    expect(row).to_contain_text(f"Le matériel revient au dépôt et quitte l'intervention {number}.")
+    _accessible(page)
+    _fits_narrow(page, PHONE)
+    row.get_by_role("link", name="Garder la prise").click()
+    expect(confirm).to_be_hidden()
+    row.locator("summary").click()
+    confirm.click()
+    expect(page.get_by_text(f"Prise annulée : 3 pce {name}, de retour au dépôt.")).to_be_visible()
+    expect(page).to_have_url(re.compile(rf"/depot/pris/\?intervention={number}$"))
+    expect(row).to_have_count(0)
     # La fiche compte les lignes dans sa tuile ; la page « Matériel » les montre (D-402).
     page.goto(f"{BASE_URL}/mes-interventions/{number}/")
     expect(page.get_by_role("link", name="Matériel", exact=True)).to_contain_text("2 lignes")

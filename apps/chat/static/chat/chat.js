@@ -15,6 +15,8 @@
      préparation des photos ; le FormData est construit au moment de l'envoi.
    - Un envoi abouti ne vide que ce qui est parti : le texte écrit ou les fichiers choisis
      pendant l'envoi restent (revue GStack).
+   - Chaque fichier choisi se voit avant l'envoi, avec sa croix (R53-3, D-703) ; l'aperçu d'une
+     photo est une petite image « data: », la CSP n'admet pas « blob: ».
    - Les tailles sont contrôlées avant l'envoi, avec les limites et les messages que le serveur
      a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-516).
    - Pouce (lot L7, D-517) : un échec ne ferme jamais la conversation ; le rafraîchissement met
@@ -34,6 +36,8 @@
   var KEPT = "Votre message n'est pas parti : le voici, pour le copier.";
   var THUMB_FAILED = "Le pouce n'a pas abouti : réessayez.";
   var MUTE_FAILED = "Le changement n'a pas abouti : réessayez.";
+  var PREVIEW = 228;  // côté de l'aperçu d'une photo choisie : 76 px à l'écran, trois fois plus fin
+  var NAME_END = 8;  // fin d'un nom de fichier toujours lisible (comme file_name, templatetags/chat.py)
 
   var root = document.querySelector("[data-chat]");
   if (!root || !window.fetch || !("content" in document.createElement("template"))) {
@@ -141,6 +145,17 @@
       kept.push(item);
     });
     return kept;
+  }
+
+  function element(tag, name, text) {
+    var node = document.createElement(tag);
+    if (name) {
+      node.className = name;
+    }
+    if (text) {
+      node.textContent = text;
+    }
+    return node;
   }
 
   function dateOf(item) {
@@ -637,37 +652,162 @@
       return tooLarge(true);
     };
 
-    var showChosen = function () {
+    /* Fichiers choisis (R53-3, D-703) : une case par fichier, dans l'ordre du champ ; une photo
+       en vignette, un PDF ou une vidéo par son nom. Sa croix n'enlève que lui ; le texte reste. */
+    var tiles = [];
+    var before = [];  // déjà choisis quand on rouvre le choix : ils restent, les nouveaux s'ajoutent
+    var removing = false;
+    var drawing = Promise.resolve();
+
+    var inField = function () {
+      return Array.prototype.slice.call(files.files);
+    };
+
+    /* Le champ ne contient plus que ``wanted`` ; faux si ce navigateur ne sait pas le faire. */
+    var setField = function (wanted) {
+      try {
+        var transfer = new DataTransfer();
+        wanted.forEach(function (file) { transfer.items.add(file); });
+        files.files = transfer.files;
+        return true;
+      } catch (error) {
+        return false;
+      }
+    };
+
+    /* Petite image carrée d'une photo ; refusée si le navigateur ne sait pas la lire. */
+    var preview = function (file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = function () {
+          var image = new Image();
+          image.onerror = reject;
+          image.onload = function () {
+            var side = Math.min(image.naturalWidth, image.naturalHeight);
+            var canvas = document.createElement("canvas");
+            canvas.width = canvas.height = PREVIEW;
+            var context = canvas.getContext("2d");
+            context.fillStyle = "#ffffff";  // transparence sur fond blanc, comme la photo envoyée
+            context.fillRect(0, 0, PREVIEW, PREVIEW);
+            context.drawImage(
+              image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side,
+              0, 0, PREVIEW, PREVIEW
+            );
+            resolve(canvas.toDataURL("image/jpeg", 0.8));
+            canvas.width = canvas.height = 0;  // mémoire rendue tout de suite (Safari)
+          };
+          image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    /* « Retirer photo-2.jpg » ; deux fichiers du même nom (« image.jpg » sur un iPhone) disent leur
+       rang. */
+    var nameTiles = function () {
+      tiles.forEach(function (tile, index) {
+        var twin = tiles.some(function (other) { return other !== tile && other.name === tile.name; });
+        var name = "Retirer " + tile.name + (twin ? " (" + (index + 1) + ")" : "");
+        tile.clear.title = name;
+        tile.clear.firstChild.textContent = name;
+      });
+      var line = chosen.querySelector(".chat-chosen-count");
+      line.textContent = tiles.length > 1 ? tiles.length + " fichiers joints" : "";
+      line.hidden = tiles.length < 2;
+      chosen.hidden = tiles.length === 0;
+    };
+
+    var remove = function (tile) {
+      var index = tiles.indexOf(tile);
+      if (index < 0) {
+        return;
+      }
+      var left = inField().filter(function (file, position) { return position !== index; });
+      if (left.length && setField(left)) {
+        tiles.splice(index, 1);
+        tile.item.remove();
+      } else {  // le dernier, ou un navigateur qui ne sait qu'en vider le champ
+        files.value = "";
+        showChosen();
+      }
+      removing = true;
+      files.dispatchEvent(new Event("change", {bubbles: true}));  // core/field.js prépare le reste
+      removing = false;
+      nameTiles();
+      if (document.activeElement !== text) {  // en écrivant, le clavier du téléphone reste
+        var next = tiles[index] || tiles[index - 1];
+        (next ? next.clear : files).focus();
+      }
+      say("Fichier retiré : " + tile.name + ".");
+    };
+
+    var addTile = function (file) {
+      var photo = Boolean(file.type) && file.type.indexOf("image/") === 0;
+      var video = Boolean(file.type) && file.type.indexOf("video/") === 0;
+      var item = element("li", "chat-chosen-file " + (photo ? "chat-chosen-file--photo i-image" : video ? "i-video" : "i-file"));
+      if (photo) {
+        drawing = drawing.then(function () {  // l'une après l'autre : la mémoire du téléphone
+          return tiles.indexOf(tile) < 0 ? null : preview(file).then(function (source) {
+            var image = new Image();
+            image.alt = file.name;
+            image.src = source;
+            item.insertBefore(image, item.firstChild);
+          });
+        }).catch(function () { return null; });  // illisible ici : la case garde l'icône
+      } else {
+        var name = element("span", "chat-doc-name");
+        var letters = Array.from(file.name.normalize("NFC"));  // jamais au milieu d'une lettre
+        var cut = Math.max(0, letters.length - NAME_END);
+        name.title = file.name;
+        name.appendChild(element("span", "chat-doc-start", letters.slice(0, cut).join("")));
+        name.appendChild(element("span", "chat-doc-end", letters.slice(cut).join("")));
+        item.appendChild(name);
+        item.appendChild(element("span", "chat-doc-size", video ? "Vidéo" : /\.pdf$/i.test(file.name) ? "PDF" : "Fichier"));
+      }
+      var clear = element("button", "chat-chosen-clear");
+      clear.type = "button";
+      clear.appendChild(element("span", "visually-hidden"));
+      item.appendChild(clear);
+      var tile = {name: file.name, item: item, clear: clear};
+      clear.addEventListener("click", function () { remove(tile); });
+      tiles.push(tile);
+      chosen.querySelector("ul").appendChild(item);
+    };
+
+    /* Cases du choix actuel ; les ``same`` premières sont déjà là et restent. */
+    var showChosen = function (same) {
       if (!chosen || !files) {
         return;
       }
-      chosen.textContent = "";
-      var count = files.files.length;
-      chosen.hidden = count === 0;
-      if (!count) {
-        return;
+      if (!chosen.firstChild) {
+        chosen.appendChild(element("p", "chat-chosen-count"));
+        chosen.appendChild(element("ul", "chat-chosen-list"));
       }
-      var names = Array.prototype.map.call(files.files, function (file) { return file.name; });
-      var label = document.createElement("span");
-      label.textContent = (count === 1 ? "1 fichier joint : " : count + " fichiers joints : ") + names.join(", ");
-      var clear = document.createElement("button");
-      clear.type = "button";
-      clear.className = "chat-chosen-clear";
-      clear.textContent = "Retirer";
-      clear.addEventListener("click", function () {
-        files.value = "";
-        files.dispatchEvent(new Event("change", {bubbles: true}));
-        text.focus();
-      });
-      chosen.appendChild(label);
-      chosen.appendChild(clear);
+      tiles.splice(same || 0).forEach(function (tile) { tile.item.remove(); });
+      inField().slice(tiles.length).forEach(addTile);
+      nameTiles();
     };
 
     if (files) {
+      files.addEventListener("click", function () {
+        before = sending ? [] : inField();  // ceux d'un envoi en cours partent sans attendre
+      });
+      files.addEventListener("cancel", function () { before = []; });
       files.addEventListener("change", function () {
+        if (!removing) {
+          var added = before.length > 0 && setField(before.concat(inField()));
+          showChosen(added && before.length === tiles.length ? before.length : 0);
+          before = [];
+          if (tiles.length) {
+            say(tiles.length === 1 ? "1 fichier joint." : tiles.length + " fichiers joints.");
+          }
+        }
         showErrors(heavy());  // dit dès le choix ; les refus d'avant parlaient d'un autre choix
       });
-      files.addEventListener("change", showChosen);
+      if (files.files.length) {
+        showChosen();  // gardés par le navigateur au retour en arrière : jamais joints sans être vus
+      }
     }
 
     /* Entrée envoie au pointeur fin (souris) ; Maj+Entrée va à la ligne ; au téléphone,
@@ -704,6 +844,7 @@
         return;
       }
       sending = true;
+      compose.setAttribute("data-busy", "");  // les croix des fichiers qui partent disparaissent
       if (send) {
         send.disabled = true;
       }
@@ -745,6 +886,7 @@
         showErrors([FAILED]);
       }).finally(function () {
         sending = false;
+        compose.removeAttribute("data-busy");
         if (sendingLine) {
           sendingLine.hidden = true;
         }

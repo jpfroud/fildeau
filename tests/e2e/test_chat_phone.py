@@ -5,24 +5,30 @@ chaque lien et chaque bouton de l'en-tête répond seul sur toute sa surface. M�
 comptes fictifs que tests/e2e/test_chat.py ; les personnes et les fichiers sont inventés.
 """
 
+import io
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 import pytest
+from PIL import Image
 from playwright.sync_api import Browser, Page, expect
 
 from tests.e2e.test_chat import (
+    ATTACH,
     BASE_URL,
     TECHNICIAN,
     WATCH_CSP,
+    _accessible,
     _browser,
+    _compose,
     _label,
     _login,
     _no_csp_violation,
     _no_horizontal_scroll,
     _send,
     _token,
+    _until,
 )
 
 pytestmark = pytest.mark.e2e
@@ -96,8 +102,30 @@ def _group(page: Page, name: str, *members: str) -> str:
     return page.url
 
 
+def _photo(name: str, colour: str) -> dict:
+    """Photo unie, fabriquée ici : sa couleur dit laquelle est à l'écran."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (1200, 900), colour).save(buffer, format="JPEG")
+    return {"name": name, "mimeType": "image/jpeg", "buffer": buffer.getvalue()}
+
+
 # Aperçus des photos choisies, dans l'ordre : dessinés (« data: », la CSP n'admet pas « blob: ») et
 # de quelle couleur, au milieu ; [] tant que l'un d'eux n'est pas là.
+PREVIEWS = """() => {
+  const images = [...document.querySelectorAll('.chat-chosen-file img')];
+  if (images.some((image) => !image.complete || !image.naturalWidth)) return [];
+  return images.map((image) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const middle = image.naturalWidth / 2;
+    canvas.getContext('2d').drawImage(image, middle, middle, 1, 1, 0, 0, 1, 1);
+    const [red, green, blue] = canvas.getContext('2d').getImageData(0, 0, 1, 1).data;
+    return red > 150 ? 'rouge' : green > 100 ? 'vert' : blue > 150 ? 'bleu' : 'noir';
+  });
+}"""
+CHOSEN = "[...document.querySelector('.chat-compose input[type=file]').files].map((f) => f.name)"
+
+
 # Messages envoyés l'un après l'autre par l'adresse du formulaire de la page, sans passer par le
 # champ : une longue conversation en quelques secondes.
 POST = """async (texts) => {
@@ -228,6 +256,92 @@ def test_muting_stays_where_one_is_and_shows_it(browser: Browser):
         expect(button).to_have_text("Rétablir les notifications de ce groupe")
         after = read.bounding_box()
         assert before and after and abs(before["y"] - after["y"]) <= 1, (before, after)
+        _no_csp_violation(office)
+
+
+def test_each_chosen_photo_is_seen_and_removed_alone(browser: Browser):
+    """R53-3 : une photo choisie ne se lisait que par son nom (« image.jpg » sur un iPhone) et
+    « Retirer » enlevait tout. Chacune se voit avant l'envoi, avec sa croix de 44 px qui dit son
+    nom ; le texte et les autres photos restent. Choisir encore ajoute (une photo après l'autre, à
+    l'appareil du téléphone). Le clavier y arrive ; le groupe ne reçoit que ce qui reste."""
+    with _browser(browser, "bureau.demo") as office:
+        url = _group(office, f"Aperçu {_token()}", TECHNICIAN)
+    with _touch(browser, "technicien.demo", width=360, height=780) as phone:
+        phone.goto(url)
+        _compose(phone).fill("Voici les vannes.")
+        field = phone.get_by_label(_label(ATTACH))
+        field.set_input_files(
+            [
+                _photo("photo-1.jpg", "red"),
+                _photo("photo-2.jpg", "green"),
+                _photo("photo-3.jpg", "blue"),
+            ]
+        )
+        chosen = phone.locator("[data-chosen]")
+        expect(chosen.get_by_text("3 fichiers joints", exact=True)).to_be_visible()
+        _until(phone, lambda: phone.evaluate(PREVIEWS) == ["rouge", "vert", "bleu"])
+        for index in (1, 2, 3):
+            box = chosen.get_by_role("button", name=f"Retirer photo-{index}.jpg").bounding_box()
+            assert box and box["width"] >= 44 and box["height"] >= 44, box
+        _accessible(phone)
+
+        chosen.get_by_role("button", name="Retirer photo-2.jpg").tap()
+        assert phone.evaluate(PREVIEWS) == ["rouge", "bleu"]
+        assert phone.evaluate(CHOSEN) == ["photo-1.jpg", "photo-3.jpg"]
+        expect(_compose(phone)).to_have_value("Voici les vannes.")
+        expect(chosen.get_by_role("button", name="Retirer photo-3.jpg")).to_be_focused()
+
+        # Une photo de plus, par le trombone : elle s'ajoute aux autres. Deux du même nom, comme
+        # sur un iPhone, disent leur rang.
+        with phone.expect_file_chooser() as opened:
+            phone.locator(".chat-attach").tap()
+        opened.value.set_files(_photo("photo-1.jpg", "green"))
+        _until(phone, lambda: phone.evaluate(PREVIEWS) == ["rouge", "bleu", "vert"])
+        expect(chosen.get_by_role("button", name="Retirer photo-1.jpg (1)")).to_be_visible()
+        last = chosen.get_by_role("button", name="Retirer photo-1.jpg (3)")
+        last.focus()
+        phone.keyboard.press("Enter")
+        assert phone.evaluate(PREVIEWS) == ["rouge", "bleu"]
+        assert _no_horizontal_scroll(phone)
+
+        send = phone.get_by_role("button", name="Envoyer", exact=True)
+        expect(send).to_be_enabled(timeout=15_000)
+        send.tap()
+        mine = phone.locator(".chat-msg--mine", has_text="Voici les vannes.")
+        expect(mine.locator(".chat-photo img")).to_have_count(2)
+        expect(chosen).to_be_hidden()
+        assert phone.evaluate(CHOSEN) == []
+        _no_csp_violation(phone)
+
+
+def test_ten_chosen_files_fit_the_smallest_phone(browser: Browser):
+    """R53-3 : dix fichiers, le plus grand nombre, défilent sur une seule rangée à 320 px sans
+    faire déborder la page ; un PDF au nom long et une vidéo se lisent par leur nom."""
+    with _browser(browser, "bureau.demo") as office:
+        url = _group(office, f"Dix {_token()}")
+        photos = [_photo(f"photo-{index}.jpg", "blue") for index in range(1, 9)]
+        long_name = f"Plan des colonnes montantes W{'m' * 29} indice C.pdf"
+        others = [
+            {"name": long_name, "mimeType": "application/pdf", "buffer": b"%PDF-1.4"},
+            {"name": "IMG_4512.mp4", "mimeType": "video/mp4", "buffer": b"video"},
+        ]
+        office.set_viewport_size({"width": 320, "height": 640})
+        office.goto(url)
+        office.get_by_label(_label(ATTACH)).set_input_files([*photos, *others])
+        chosen = office.locator("[data-chosen]")
+        expect(chosen.get_by_text("10 fichiers joints", exact=True)).to_be_visible()
+        expect(chosen.locator("li")).to_have_count(10)
+        assert _no_horizontal_scroll(office)
+        height = chosen.bounding_box()
+        assert height and height["height"] < 130, height
+        document = chosen.locator("li", has_text="indice C.pdf")
+        document.scroll_into_view_if_needed()
+        expect(document).to_be_in_viewport()
+        expect(document).to_contain_text("PDF")
+        expect(chosen.locator("li", has_text="IMG_4512.mp4")).to_contain_text("Vidéo")
+        remove = document.get_by_role("button", name=f"Retirer {long_name}")
+        box, tile = remove.bounding_box(), document.bounding_box()
+        assert box and tile and box["x"] + box["width"] <= tile["x"] + tile["width"] + 1
         _no_csp_violation(office)
 
 

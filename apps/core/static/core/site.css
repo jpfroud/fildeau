@@ -8305,10 +8305,41 @@ button.chat-head-action { box-shadow: none; }
 .chat-attach::before { width: 1.4rem; height: 1.4rem; }
 .chat-send::before, button.chat-send::before { width: 1.35rem; height: 1.35rem; margin-left: -0.1rem; }
 /* Fichiers choisis, préparation des photos et erreurs : au-dessus du champ. */
-.chat-chosen, .chat-preparing, .chat-errors { flex: 1 1 100%; order: -1; margin: 0; }
-.chat-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; color: #dbe6ee; font-size: 0.875rem; }
+.chat-chosen, .chat-preparing, .chat-errors { flex: 1 1 100%; order: -1; min-width: 0; margin: 0; }
 .chat-chosen[hidden], .chat-preparing[hidden], .chat-errors[hidden] { display: none; }
-button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: var(--text); font-size: 0.85rem; background: linear-gradient(180deg, #0f2333, #0a1a26); border: 1px solid var(--edge-strong); box-shadow: inset 0 1px 0 var(--sheen); }
+/* R53-3 (D-703) : une case de 76 px par fichier choisi, sur une seule rangée qui défile du doigt ;
+   une photo en vignette, un PDF ou une vidéo par son nom. La croix répond sur 44 px, son rond n'en
+   fait que 26. */
+.chat-chosen-count { margin: 0 0 0.35rem; color: #dbe6ee; font-size: 0.875rem; }
+.chat-chosen-list { display: flex; gap: 0.5rem; margin: 0 -0.9rem; padding: 0 0.9rem; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.chat-chosen-file {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 0.45rem;
+  width: min(15rem, 80%);
+  height: 4.75rem;
+  padding: 0 44px 0 0.7rem;
+  overflow: hidden;
+  background: #061420;
+  border: 1px solid var(--edge-strong);
+  border-radius: 10px;
+}
+.chat-chosen-file::before { grid-row: 1 / span 2; width: 1.3rem; height: 1.3rem; background-color: var(--cyan); }
+.chat-chosen-file--photo { display: flex; justify-content: center; width: 4.75rem; padding: 0; }
+.chat-chosen-file--photo:has(img)::before { content: none; }
+.chat-chosen-file img { width: 100%; height: 100%; object-fit: cover; }
+button.chat-chosen-clear { position: absolute; top: 0; right: 0; min-width: 44px; width: 44px; min-height: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: 10px; box-shadow: none; }
+button.chat-chosen-clear::before, button.chat-chosen-clear::after { content: ""; position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; }
+button.chat-chosen-clear::before { background: rgba(2, 10, 16, 0.86); border: 1px solid rgba(214, 232, 242, 0.75); border-radius: 999px; }
+button.chat-chosen-clear::after { background: #ffffff; -webkit-mask: var(--i-x) center / 15px no-repeat; mask: var(--i-x) center / 15px no-repeat; }
+button.chat-chosen-clear:focus-visible { outline-offset: -3px; }
+.chat-compose[data-busy] .chat-chosen-clear { visibility: hidden; }
+@media (min-width: 64rem) { .chat-chosen-list { margin: 0 -0.6rem; padding: 0 0.6rem; } }
+@media (hover: hover) { button.chat-chosen-clear:hover { box-shadow: none; } button.chat-chosen-clear:hover::before { border-color: var(--cyan); } }
 /* Groupe archivé pendant l'écriture : le texte refusé reste à l'écran, à copier. */
 .chat-kept { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
 .chat-kept label { color: var(--muted); font-size: 0.9rem; }

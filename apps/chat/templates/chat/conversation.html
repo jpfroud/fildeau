@@ -44,7 +44,7 @@
         <label class="visually-hidden" for="{{ form.text.id_for_label }}">Message</label>
         {{ form.text }}
         <button type="submit" class="chat-send i-send" title="Envoyer"><span class="visually-hidden">Envoyer</span></button>
-        <p class="chat-chosen" data-chosen hidden></p>
+        <div class="chat-chosen" data-chosen hidden></div>
         <p class="preparing chat-preparing" data-preparing role="status" hidden>Préparation des photos…</p>
         <p class="preparing chat-preparing" data-sending role="status" hidden>Envoi en cours…</p>
         <p class="send-error chat-errors" data-errors role="alert"{% if not errors %} hidden{% endif %}>{{ errors|join:" " }}</p>

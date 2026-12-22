@@ -334,6 +334,8 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Police de l'appareil, plus large que celle des maquettes et différente d'un appareil à l'autre | Corrigé (D-450, D-451) : « Fildeau Sans », tirée d'Inter, servie par l'application ; largeur normale au téléphone et pour les grands titres, 82 % pour les textes du bureau | — |
 | Fonds trop clairs et trop bleus, bords unis | Corrigé (D-453, D-455, D-459) : presque noirs, éclairés par des bords qui s'allument et s'éteignent | — |
 | Un bouton bleu ordinaire pour ajouter, supprimer et accepter | Corrigé (D-459) : une lumière par sorte, d'après s1-14 et s1-16 | — |
+| Cadres des pages refaites par les lots L2 et L5 (faits d'un chantier, aide d'un formulaire, acompte, rentabilité, dates d'une étape, documents d'une fiche) encore unis | Corrigé (D-453) : le même cadre éclairé que les autres | — |
+| Sur papier (page imprimée et rapport PDF), logo blanc sur blanc | Corrigé (D-459) : ses clairs et ses sombres s'inversent, ses couleurs restent | — |
 
 **Bureau** (s1-13, s1-16, s1-14)
 
@@ -344,6 +346,8 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Disques pastel des intervenants, sans point vert | Corrigé (D-453) au tableau de bord et à la semaine : disque noir à anneau de leur couleur ; au tableau de bord, point vert quand c'est vrai | Aucune maquette du mois ni du jour : repères pastel gardés |
 | Sixième ligne du planning coupée à 1280 × 720 | Corrigé (D-454) : six employés en entier ; au-delà, la carte grandit | — |
 | Traînée derrière la ligne de contexte (« Planifier ») | Corrigé (D-458) : elle part après le texte, ou s'éteint | — |
+| Barres du planning qui abrègent la rue dès 13 rem, et place comptée pour une police plus large | Corrigé (D-452) : place mesurée avec « Fildeau Sans » ; la rue entière reste jusqu'à 9,75 rem (14 rem si elle a plus de 20 caractères) | À 1024 px, un nom de rue composé reste coupé dans une barre de moins de 165 px |
+| Étape de chantier en retard en rouge plein, comme une urgence (B-G2) | Corrigé (D-453) : barre verte bordée de rouge, triangle d'alerte | Aucune maquette ne montre un chantier en retard au planning |
 | Titre « Employés » plus grand sur s1-16 (32 px contre 28 px) | Gardé | Une seule taille pour toutes les pages ; s1-13 prime (D-136) |
 | Menu plus gros que sur s1-16, qui poussait la traînée hors d'un écran de 576 px de haut (essai de bout en bout) | Corrigé (D-452) : 17 px sur un écran de 704 px de haut au plus, « Groupes de discussion » sur une ligne | — |
 | « Groupes de discussion » sur deux lignes dans le menu d'un écran plus haut, ou suivi de sa pastille | Gardé | Rubrique absente de s1-13 ; à la taille de ses textes, elle ne tient pas sur une ligne |
@@ -355,7 +359,8 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Traînée fine, bouton principal terne, bords des cartes éteints, rubrique ouverte trop marquée | Corrigé (D-455) | — |
 | Goutte d'un logo large contre la loupe | Corrigé (D-455) : 12 px à 320, 390 et 440 px, le logo toujours au milieu | Relevé dans le vrai Safari d'iOS (I-12) |
 | Pastilles d'état, carré d'icône, bande des cartes, nature du travail en aplats | Corrigé (D-456, D-457) | — |
-| Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) | — |
+| Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) ; le fil change de couleur au bord des cartes, au bureau aussi | — |
+| Onglets d'« Interventions » à faire défiler à 390 px (I-17) | Corrigé (D-455) : marges resserrées, les trois tiennent dès 360 px, nombres compris | À 320 px, ils défilent encore, comme les cinq onglets de « Bons régie / Demandes » |
 | Boutons « ‹ », cloche et « Appeler » plus grands que sur s1-08 ; ronds des étapes plus grands que sur s1-10 | Gardé | Cibles de 44 px (FR-051) ; mise en page de D-229 |
 
 ## Suites

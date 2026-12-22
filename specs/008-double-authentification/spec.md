@@ -152,7 +152,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 - **FR-001**: La double authentification DOIT être obligatoire pour les comptes Direction et Bureau, et facultative pour les comptes Technicien.
 - **FR-002**: À la première connexion par mot de passe réussie d'un compte du bureau sans application (depuis la mise en ligne ou depuis une réinitialisation), ou à la première requête d'une session ouverte avant la mise en ligne (converge), le système DOIT fixer une date limite à 7 jours, la noter au journal et ouvrir la session.
-- **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; jamais dans une réponse partielle.
+- **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion (après le changement d'un mot de passe provisoire, qui passe d'abord) puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; jamais dans une réponse partielle.
 - **FR-004**: Passé la date limite, une connexion par mot de passe d'un compte du bureau sans application DOIT être refusée (aucune session ouverte), avec un message qui renvoie vers la Direction, et le refus DOIT être journalisé.
 - **FR-005**: Une session ouverte pendant le délai et toujours active à la date limite DOIT ne plus donner accès qu'à l'activation, au changement de mot de passe et à la déconnexion, jusqu'à l'activation.
 

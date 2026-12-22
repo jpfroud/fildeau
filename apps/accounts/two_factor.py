@@ -437,13 +437,13 @@ def reminder_text(deadline: datetime):
     )
 
 
-def mark_deadline(session, deadline: datetime | None) -> None:
-    """Repère posé à la connexion : la date limite (rappel du jour déjà fait par la connexion),
-    ou ``None`` quand rien n'est à demander. Sans repère, la session est réglée à sa première
-    requête (``_settle``)."""
+def mark_deadline(session, deadline: datetime | None, *, reminded: bool = True) -> None:
+    """Repère posé à la connexion : la date limite (rappel du jour fait par la connexion, sinon
+    ``reminded=False`` : une page suivante le fera), ou ``None`` quand rien n'est à demander.
+    Sans repère, la session est réglée à sa première requête (``_settle``)."""
     session[_SESSION_DEADLINE] = {
         "deadline": deadline.timestamp() if deadline is not None else None,
-        "reminded": timezone.localdate().isoformat() if deadline is not None else "",
+        "reminded": timezone.localdate().isoformat() if deadline and reminded else "",
     }
 
 

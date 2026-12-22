@@ -61,6 +61,32 @@ def test_first_office_login_sets_the_deadline_and_reminds(bureau):
     assert 'href="/profil/double-authentification/"' in content
 
 
+def test_with_a_provisional_password_the_reminder_follows_the_change(make_user):
+    """Spécification 008, cas limites : « le changement passe d'abord ; le message de rappel
+    suit ». Posé à la connexion, le rappel paraissait sur la page imposée, où son lien ramenait
+    à cette même page : aucune autre ne s'ouvre avant le changement."""
+    make_user("nouveau.bureau", role="bureau", must_change_password=True)
+    client = Client()
+    assert post_login(client, "nouveau.bureau", PASSWORD).status_code == 302
+    for _ in range(2):  # la page imposée, puis rechargée
+        page = client.get("/", follow=True)
+        assert page.redirect_chain == [("/mot-de-passe/", 302)]
+        assert "Activez la double authentification" not in page.content.decode()
+    chosen = "Nouveau-Siphon-2027!"
+    page = client.post(
+        "/mot-de-passe/",
+        {"old_password": PASSWORD, "new_password1": chosen, "new_password2": chosen},
+        follow=True,
+    )
+    assert page.redirect_chain == [("/", 302)]
+    content = page.content.decode()
+    assert "Votre mot de passe a été modifié." in content
+    assert "Activez la double authentification avant le" in content
+    assert 'href="/profil/double-authentification/"' in content
+    # Une fois par jour, comme après une connexion.
+    assert "Activez la double authentification" not in client.get("/").content.decode()
+
+
 def test_later_logins_keep_the_first_deadline(bureau):
     post_login(Client(), "bureau.test", PASSWORD)
     first = TwoFactor.objects.get(user=bureau).deadline

@@ -107,13 +107,16 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     password = f"Definitif-{secrets.token_hex(6)}!"
     _create_office_account(page, username, provisional)
 
-    # Première connexion : le délai de 7 jours est rappelé, avec le lien vers l'activation.
+    # Première connexion : le mot de passe provisoire se change d'abord ; le délai de 7 jours est
+    # rappelé ensuite, avec le lien vers l'activation (spécification 008, cas limites).
     _login(page, username, provisional)
+    expect(page.get_by_text("Votre mot de passe est provisoire")).to_be_visible()
     reminder = page.get_by_role("status").filter(
         has_text="Activez la double authentification avant le"
     )
-    expect(reminder).to_be_visible()
+    expect(reminder).to_have_count(0)
     _change_provisional(page, provisional, password)
+    expect(reminder).to_be_visible()
 
     # Activation : clé affichée (comme une application qui ne scanne pas), code, codes de secours.
     page.goto(f"{BASE_URL}/profil/")

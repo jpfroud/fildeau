@@ -130,8 +130,9 @@ class TwoFactorPolicyMiddleware:
             return None
         htmx = bool(getattr(request, "htmx", False))
         # Ni dans une réponse partielle, ni pour une vue passive (pastille, R17) : le rappel
-        # écrirait dans la session, qui serait prolongée ; la page suivante le fait.
-        quiet = htmx or sessions.is_passive_view(view_func)
+        # écrirait dans la session, qui serait prolongée ; la page suivante le fait. Ni avant le
+        # changement d'un mot de passe provisoire, qui passe d'abord.
+        quiet = htmx or sessions.is_passive_view(view_func) or user.must_change_password
         decision, deadline = two_factor.session_policy(
             request, can_remind=request.method == "GET" and not quiet
         )

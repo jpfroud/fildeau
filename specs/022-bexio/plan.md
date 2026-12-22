@@ -748,7 +748,7 @@ Aucune : chaque choix de cette revue a une réponse (auto-décisions autorisées
 - Parallelization: 2 lanes, 0 parallel / 2 sequential (une seule session)
 - Lake Score: N/A (Y=0 : aucune option notée en complétude)
 
-Plan d'essai GStack : `~/.gstack/projects/jpfroud-fildeau/jpfro-f13-bexio-eng-review-test-plan-20261221-235421.md`.
+Plan d'essai GStack : `~/.gstack/projects/jpfroud-fildeau/<utilisateur>-f13-bexio-eng-review-test-plan-20261221-235421.md`, hors du dépôt.
 
 Suppressed findings: none.
 

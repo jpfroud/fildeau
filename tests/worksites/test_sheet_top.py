@@ -220,8 +220,9 @@ def test_the_two_add_buttons_of_the_documents_tab_name_their_place(office, burea
     """Relecture iOS du groupe 2, R-4 (D-538) : sur l'onglet « Documents » d'un chantier, le bloc
     de l'immeuble propose « Ajouter à l'immeuble », la rangée des ajouts « Ajouter au chantier »
     (D-610 ; lu « Ajouter un document au chantier ») ; le formulaire de l'immeuble dit où ajouter
-    un fichier du chantier, celui de la rubrique « Documents » trouve le chantier lui-même (D-692).
-    Sur l'onglet « Plans », pareil ; ailleurs, sans l'immeuble à côté, « Ajouter un document »."""
+    un fichier du chantier, et celui de la rubrique « Documents » le range aussi dans un chantier
+    (D-692). Sur l'onglet « Plans », pareil ; ailleurs, sans l'immeuble à côté, « Ajouter un
+    document »."""
     site = make.worksite(bureau, name="Villa Deux Boutons")
     page = unescape(office.get(_detail(site) + "?onglet=documents").content.decode())
     building_add = f"{reverse('documents:add')}?chantier={site.number}"
@@ -237,7 +238,7 @@ def test_the_two_add_buttons_of_the_documents_tab_name_their_place(office, burea
     form = unescape(office.get(building_add).content.decode())
     assert "Ici, le fichier va sur l'immeuble." in form and f'href="{site_add}"' in form
     general = unescape(office.get(reverse("documents:add")).content.decode())
-    assert "les interventions, les chantiers et les immeubles sont proposés." in general
+    assert "Intervention, chantier ou immeuble" in general
 
 
 def _history(page: str) -> str:

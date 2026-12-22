@@ -3238,7 +3238,9 @@ fieldset.section > legend {
   font-weight: 700;
   font-size: 1.1rem;
 }
-fieldset.section > legend + * { clear: both; }
+/* Tout ce qui suit le titre, pas seulement le premier élément : une partie encore vide (« Son
+   adresse ») n'est pas affichée, et la rangée d'après perdait sa largeur à côté du titre. */
+fieldset.section > legend ~ * { clear: both; }
 /* Partie repliable d'un formulaire (« Facturer à quelqu'un d'autre », et « Pièces jointes » au
    téléphone, dans « Nouvelle intervention », spéc. 023, D-468) : une carte comme les autres
    parties, son titre est le bouton qui l'ouvre (cible de 44 px). */
@@ -3632,6 +3634,11 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
+   l'aide de la rue ; le NPA et la suite du formulaire ne descendent pas. */
+#hint-building:has(+ .suggestions > .hint) { display: none; }
+#hint-building + .suggestions:has(> .hint) { margin-top: -0.7rem; }
+#hint-building + .suggestions > .hint { margin: 0; }
 
 /* Détails : étiquettes en bleu clair au-dessus des valeurs (M1). */
 dl.details { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: 0.75rem 1.25rem; }
@@ -6594,6 +6601,11 @@ button.signature-clear {
 .ntf-device-text .hint { margin: 0.15rem 0 0; }
 .ntf-device-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ntf-device-actions form { margin: 0; }
+/* « Retirer » à la taille de « Essayer », côte à côte (constat R58-4) : ici, la règle des
+   boutons l'emporte sur celle des « Retirer » (44 px, sans marge en haut ni en bas). */
+.ntf-device-actions details.remove summary { min-height: max(44px, 2.875rem); padding: 0.55rem 1.15rem; }
+/* « Cet appareil » : celui qu'on tient, dans la liste (constat R58-4). */
+.ntf-this { color: var(--cyan); }
 
 /* État d'une urgence ouverte (FR-023) : le texte dit l'état ; la teinte le double (rouge : sans
    réponse ou refusée ; ambre : en attente ; vert : prise). */
@@ -7912,6 +7924,10 @@ p > .fin-recap-link { padding-inline: 0; }
   /* Rien à toucher sur une feuille : ni retour, ni onglets, ni vues, ni flèches de période, ni « Voir
      tout ». Sans fond, le carré d'une icône serait vide. */
   .back, .icon-box, .tabs, .section-menu, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
+  /* Ni bouton, ni lien en bouton, ni champ de recherche ; un numéro ou une adresse e-mail en bouton
+     se lit encore. Des filtres d'une liste, celui qui est choisi : il dit ce que montre la feuille. */
+  .content :is(button, .button, .link-button, .sheet-cancel, form[role="search"]):not(a[href^="tel:"], a[href^="mailto:"]) { display: none; }
+  .filter-links a:not([aria-current]), .ws-actions, .ws-more, .ws-history-more, .content form:has(.file-tile), #ajouter-un-fichier, #ajouter-un-fichier + .hint { display: none; }
 }
 /* Le logo de l'entreprise est fait pour un fond noir, lettres claires sur fond transparent : sur le
    papier, ou sur un thème clair à fort contraste, il sortait blanc sur blanc. Ses clairs et ses sombres
@@ -9284,8 +9300,11 @@ button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; li
 @media print {
   .content:has(> .stock-sheet) > :not(.stock-sheet), .stock-print, .stock-filters, .stock-row .stock-icon, .stock-row::after { display: none; }
   .content:has(.stock-list, .stock-move-table) > .list-bar { display: none; }
-  .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
-  .stock-row .status { grid-column: 3; }
+  /* « .content » : une feuille A4 est plus étroite qu'une tablette, les règles du téléphone, plus
+     bas, s'y appliquent aussi. */
+  .content .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
+  .content .stock-row .stock-qty { grid-column: 2; }
+  .content .stock-row .status { grid-column: 3; }
   .content > section.stock-sheet { margin: 0; padding: 0; border: 0; }
   .stock-sheet > h2 { margin: 0; font-size: 1.6rem; }
   .stock-sheet > p { margin: 0.2rem 0 1rem; }
@@ -9890,7 +9909,16 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 }
 .i-meeting { --icon: var(--i-meeting); }
 /* Barre de la semaine, du tableau de bord et de la vue du jour : ses demi-journées exactes. */
-.bar.meeting-bar, a.day-item--meeting { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+.bar.meeting-bar, a.day-item--meeting, a.day-item--offer { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+/* Heures du travail encore en marche sur le rapport (recette R10-5) : début et fin côte à côte. */
+.report-hours { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.report-hours .hint { margin: 0; }
+.report-hours-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.report-hours-pair .field { margin: 0; }
+/* Offres à rendre dans la semaine (recette R26-4) : la teinte des rendez-vous et l'icône du
+   document, dans une rangée à elles en tête de la grille et en tête de chaque jour au téléphone. */
+.offers-row .offers-head { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.offers-row .offers-head::before { flex: none; width: 1.1rem; height: 1.1rem; background-color: var(--meeting-edge); }
 @media (hover: hover) { .bar.meeting-bar:hover { border-color: #b6fff4; box-shadow: 0 0 14px rgba(40, 220, 200, 0.8), inset 0 0 6px rgba(160, 255, 240, 0.3); } }
 .meeting-tag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.6rem; color: #dcfff9; font-size: 0.8125rem; font-weight: 600; background: rgba(10, 90, 80, 0.6); border: 1px solid rgba(111, 240, 222, 0.65); border-radius: 999px; }
 .meeting-tag::before { width: 0.95rem; height: 0.95rem; }
@@ -9954,7 +9982,7 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-not-offer { display: none; }
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
 @media (forced-colors: active) {
-  .bar.meeting-bar, a.day-item--meeting, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
+  .bar.meeting-bar, a.day-item--meeting, a.day-item--offer, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
 }
 
 /* Moment d'une étape de chantier (spec 024, FR-009) : heures ou demi-journée écrites dans la barre

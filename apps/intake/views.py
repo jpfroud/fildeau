@@ -333,7 +333,12 @@ def create_request(request, pk):
         had_file = order.has_file
         try:
             intervention, added = services.create_request(
-                order, form.cleaned_data, files.cleaned_data["files"], actor=request.user
+                order,
+                form.cleaned_data,
+                files.cleaned_data["files"],
+                actor=request.user,
+                shown=files.cleaned_data["shown"],
+                has_prices=files.cleaned_data["has_prices"],
             )
         except ValidationError as error:
             if error.code in (services.PROCESSED, services.NO_FILE):

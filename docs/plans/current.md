@@ -1100,7 +1100,7 @@ spécifications 023 et 026) et `l6-employes` (`38d2fb9`, complet). Ce lot est se
 ## Grands écrans, bouton du compte, icônes, menu (22.12.2026, D-726 à D-729) — branche locale `grand-ecran`, sans PR
 
 Demandé par la session principale (recette finale, partie E de `corrections-tour-1.md`, hors dépôt), fait par l'agent du
-lot L8. Branche depuis `affichage-groupe-3` (`7a5b9d49`), qu'elle a reprise ensuite (`4a7acc7a`, puis `824dd71f`) ; à
+lot L8. Branche depuis `affichage-groupe-3` (`7a5b9d49`), qu'elle a reprise ensuite (`4a7acc7a`, puis `0c2c0dc6`) ; à
 réunir par la session principale.
 
 - **Fait** : l'application grandit de 100 à 120 % avec un grand écran, et le contenu garde au-delà de 1920 px la largeur

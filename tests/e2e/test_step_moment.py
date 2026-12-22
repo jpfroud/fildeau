@@ -2,8 +2,8 @@
 
 Le bureau crée un chantier et une étape « Matin » pour les deux techniciens de démonstration ;
 la semaine du bureau montre la barre de l'étape, le jour dit le technicien « Disponible »
-l'après-midi ; le technicien lit le moment dans sa semaine et le message dans sa cloche, sans
-le nom ni la rue du chantier (D-495). Données fictives, jours cherchés dès le lundi suivant
+l'après-midi ; le technicien lit le moment dans sa semaine et le message dans sa cloche, avec
+le nom et la rue du chantier (D-625). Données fictives, jours cherchés dès le lundi suivant
 (une fermeture de l'entreprise n'est jamais occupée, D-271).
 """
 
@@ -216,8 +216,10 @@ def _office_then_technician(page: Page, token: str, name: str, first) -> None:
     page.goto(f"{BASE_URL}/notifications/")
     row = page.locator(".ntf-item", has_text=f"Ajout à une étape, chantier n° {number}").first
     expect(row).to_contain_text(STEP)
-    expect(row).not_to_contain_text(name)
-    expect(row).not_to_contain_text(f"Chemin {token}")
+    # La cloche dit de quel chantier il s'agit (D-625) ; l'écran verrouillé, jamais
+    # (tests/notifications/test_crews.py).
+    expect(row).to_contain_text(name)
+    expect(row).to_contain_text(f"Chemin {token}")
     _accessible(page)
 
 

@@ -438,8 +438,11 @@ class Attachment(models.Model):
     kind = models.CharField("nature", max_length=10, choices=AttachmentKind.choices)
     visible_to_field = models.BooleanField(
         "visible par le technicien",
-        help_text="Décochée par défaut pour le bon, cochée pour les autres documents (D-020).",
+        help_text="Décochée par défaut pour le bon et les autres documents, cochée pour les "
+        "photos (D-020, D-643).",
     )
+    # « Contient des prix » (D-643) : comme un document de chantier, jamais montré au technicien.
+    has_prices = models.BooleanField("contient des prix", default=False, db_default=False)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="ajoutée par",

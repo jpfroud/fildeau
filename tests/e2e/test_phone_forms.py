@@ -31,6 +31,10 @@ COMMON_PHONE = pytest.param(
     "390",
     marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
 )
+SMALL_ANDROID = pytest.param(
+    "360",
+    marks=pytest.mark.browser_context_args(viewport={"width": 360, "height": 780}),
+)
 DESK = pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 
 # Les quatre formulaires à deux dates des congés, absences et fermetures (D-429).
@@ -117,14 +121,15 @@ def _paired(page: Page, *names: str, beside: bool) -> list[dict]:
     return found
 
 
-@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE, SMALL_ANDROID])
 @pytest.mark.parametrize("username, address", TWO_DATES)
 def test_the_two_dates_share_a_line(page: Page, username: str, address: str, screen: str):
     """D-353, D-429 : « Premier jour » et « Dernier jour » sur une ligne au téléphone, vides,
-    remplis et en erreur ; l'un sous l'autre à 320 px, où une date serait coupée."""
+    remplis et en erreur ; l'un sous l'autre à 320 et à 360 px, où l'icône d'Android couvrait la fin
+    de l'année (R46-12)."""
     _login(page, username)
     page.goto(f"{BASE_URL}{address}")
-    beside = screen != "320"
+    beside = screen not in ("320", "360")
     _, last = _paired(page, "start_date", "end_date", beside=beside)
     assert last["help"], last
     page.locator("#id_start_date").fill("2027-09-24")

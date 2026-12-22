@@ -15,7 +15,7 @@
 
   {% if results.found %}
     {% if results.requesters %}
-      <h2>Clients et régies ({{ results.requesters_total }})</h2>
+      <h2>Clients et régies{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.requesters_total }})</h2>
       {% if results.browse == "clients" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="clients" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for requester in results.requesters %}
@@ -26,7 +26,7 @@
     {% endif %}
 
     {% if results.buildings %}
-      <h2>Immeubles ({{ results.buildings_total }})</h2>
+      <h2>Immeubles{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.buildings_total }})</h2>
       {% if results.browse == "immeubles" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="immeubles" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for building in results.buildings %}
@@ -37,7 +37,7 @@
     {% endif %}
 
     {% if results.persons %}
-      <h2>Personnes ({{ results.persons_total }})</h2>
+      <h2>Personnes{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.persons_total }})</h2>
       {% if results.browse == "personnes" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="personnes" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for person in results.persons %}
@@ -49,7 +49,7 @@
 
     {# Entreprises des sous-traitants (lot F11, FR-006) : début d'un mot du nom ou du métier. « Sous-traitantes » : jamais la nôtre (C-G12). #}
     {% if results.companies %}
-      <h2>Entreprises sous-traitantes ({{ results.companies_total }})</h2>
+      <h2>Entreprises sous-traitantes{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.companies_total }})</h2>
       {% if results.browse == "entreprises" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="entreprises" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for company in results.companies %}

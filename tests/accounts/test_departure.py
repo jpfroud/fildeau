@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts import open_work
+from apps.accounts.initials import short_name
 from apps.fleet import services as fleet
 from apps.fleet.models import Vehicle
 from apps.interventions import closures
@@ -375,6 +376,7 @@ def test_reading_costs_the_same_whatever_the_number(
 ):
     _everything(leaving, direction, technicien_b)
     factories.chat_group(direction, leaving, technicien_b)
+    short_name(leaving)  # l'équipe, lue une fois par page (D-768)
     # Rendez-vous et demandes de correction (R48-3, D-652) : une lecture chacun.
     with django_assert_num_queries(13):
         open_work.of(leaving)

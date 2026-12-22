@@ -11,7 +11,6 @@ from django.utils.crypto import salted_hmac
 from django.utils.html import format_html, format_html_join
 
 from apps.core import follow_up
-from apps.core.initials import own_initials
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import (
     COUNTED_AS,
@@ -83,13 +82,6 @@ def account_mark(user) -> str:
     if not getattr(user, "is_authenticated", False):
         return ""
     return salted_hmac("apps.core.kept", str(user.pk), algorithm="sha256").hexdigest()[:16]
-
-
-@register.filter
-def initials(user) -> str:
-    """Sa propre pastille, en haut de l'écran et dans « Profil », à côté de son nom entier ;
-    celle d'un collègue : ``{% person_initials %}`` (comptes), distincte dans l'équipe (D-547)."""
-    return own_initials(user)
 
 
 @register.filter

@@ -733,6 +733,19 @@ def test_report_is_saved(field, technicien, planned):
     assert planned.report == "Fuite réparée."
 
 
+def test_a_report_already_kept_by_a_phrase_says_it_is_saved(field, planned):
+    """Une phrase type enregistre déjà le texte : l'envoi suivant, sans changement, dit
+    « Compte rendu enregistré. », jamais « Aucune modification. » (constat R10-3)."""
+    page = _page(field.get(_url("report", planned)))
+    base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    base = fieldwork.fingerprint("Fuite réparée.")
+    response = _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    shown = _messages(field, response)
+    assert "Compte rendu enregistré." in shown
+    assert "Aucune modification." not in shown
+
+
 def test_simultaneous_report_keeps_my_text(field, technicien_b, planned):
     page = _page(field.get(_url("report", planned)))
     base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)

@@ -149,12 +149,14 @@ def _already(intervention, tile="") -> str:
     return ALREADY
 
 
-def _done(request, intervention, outcome, message):
+def _done(request, intervention, outcome, message, *, saved_anyway=False):
+    """``saved_anyway`` : un envoi sans changement dit tout de même ``message`` (le compte rendu,
+    déjà gardé par une phrase type : constat R10-3)."""
     if outcome.replayed:
         on_sheet = not _return_to(request)
         tile = DETAIL_IN_TILE.get(request.resolver_match.url_name, "") if on_sheet else ""
         messages.info(request, _already(intervention, tile))
-    elif outcome.changed:
+    elif outcome.changed or saved_anyway:
         messages.success(request, message)
     else:
         messages.info(request, NO_CHANGE)
@@ -629,7 +631,9 @@ def report(request, number):
             else:
                 if phrase is not None:
                     return _phrase_added(request, intervention, outcome)
-                return _done(request, intervention, outcome, "Compte rendu enregistré.")
+                return _done(
+                    request, intervention, outcome, "Compte rendu enregistré.", saved_anyway=True
+                )
         elif not intervention.is_field_open:
             return _closed(request, intervention)
     context = {

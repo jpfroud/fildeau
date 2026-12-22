@@ -36,6 +36,7 @@ from .models import (
     VisitOutcome,
     VisitProof,
 )
+from .planning import short_date
 
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
@@ -369,7 +370,7 @@ class VisitForm(FieldForm):
 
     outcome = forms.ChoiceField(
         label="Résultat",
-        choices=VisitOutcome.choices,
+        choices=[choice for choice in VisitOutcome.choices if choice[0] != VisitOutcome.CONTINUE],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
     )
@@ -449,6 +450,17 @@ class VisitForm(FieldForm):
         required=False,
         widget=forms.CheckboxInput(attrs={"form": "rapport"}),
     )
+
+    def __init__(self, *args, next_day=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : premier
+        # choix, coché d'avance, « Continue mardi 05.01, comme prévu », sans motif demandé.
+        if next_day is not None:
+            self.fields["outcome"].choices = [
+                (VisitOutcome.CONTINUE, f"Continue {short_date(next_day)}, comme prévu"),
+                *self.fields["outcome"].choices,
+            ]
+            self.initial.setdefault("outcome", VisitOutcome.CONTINUE)
 
     def clean(self):
         cleaned = super().clean()

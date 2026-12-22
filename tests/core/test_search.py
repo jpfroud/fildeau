@@ -110,11 +110,29 @@ def test_matching_needs_every_typed_word(people):
     assert not found.exists()
 
 
-def test_the_quick_sort_keeps_everything_the_exact_rule_finds(make_user):
-    """Le tri rapide de ``matching`` (mesure T042) ne perd rien : pour chaque début de mot de
-    chaque exemple (lettres accentuées, ligatures, majuscules, accents posés à part, toutes les
-    lettres de la table), la base trouve exactement ce que ``fold`` trouve en Python."""
-    texts = [*SAMPLES, *(f"a{char}b {char}x" for char in search.FOLDED_CHARACTERS)]
+# Bords d'un mot que la règle sans TRANSLATE (R22-1) lit sur le texte non ramené : accents
+# posés à part après une lettre, après un signe ou en tête, lettre multiple collée au mot,
+# exposant, majuscule, retour à la ligne.
+EDGES = [
+    "x\u0301abc",
+    "-\u0301abc",
+    "\u0301abc",
+    "\u0301\u0308abc d\u0327e",
+    "½abc",
+    "Œuvre ßtraße",
+    "²abc ª1",
+    "Xabc",
+    "ligne\nabc",
+    "e\u0301e\u0300 é",
+]
+
+
+def test_the_rule_finds_exactly_what_fold_finds(make_user):
+    """``matching`` lit le texte sans TRANSLATE (T042, R22-1) et ne trouve ni plus ni moins :
+    pour chaque début de mot de chaque exemple (lettres accentuées, ligatures, majuscules,
+    accents posés à part, bords de mot, toutes les lettres de la table), la base trouve
+    exactement ce que ``fold`` trouve en Python."""
+    texts = [*SAMPLES, *EDGES, *(f"a{char}b {char}x" for char in search.FOLDED_CHARACTERS)]
     users = {
         make_user(f"pli{index}.test", first_name=text).username: text
         for index, text in enumerate(texts)

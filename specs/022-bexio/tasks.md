@@ -381,7 +381,7 @@
 
 ## Phase 11: Polish & Cross-Cutting Concerns
 
-- [ ] T047 Droits finaux :
+- [X] T047 Droits finaux :
   - `tests/bexio/test_access.py` couvre chaque adresse `bexio:*` ;
   - pages du terrain relues : aucune trace de bexio (mot « bexio », numéros de brouillon, états de facture, états d'acompte) ;
   - `tests/test_access_inventory.py` à jour.

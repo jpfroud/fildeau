@@ -6,9 +6,21 @@ activation, le bureau et la Direction reçoivent 404 (après le contrôle du rô
 """
 
 import re
+from datetime import date, time
+from decimal import Decimal
 
 import pytest
-from django.urls import URLPattern, URLResolver, get_resolver
+from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from django.utils import timezone
+
+from apps.bexio import sync
+from apps.bexio.connection import set_article
+from apps.bexio.models import Connection, ContactLink, Draft
+from apps.interventions.models import Status, TimeEntry
+from apps.worksites.models import Deposit
+from tests import factories
+from tests.bexio.helpers import connect
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 DIRECTION_ONLY = {
@@ -75,3 +87,74 @@ def test_office_staff_never_open_the_direction_tab(bexio_on, login_client, burea
     client = login_client(bureau)
     assert client.get(path).status_code == 403
     assert client.post(path).status_code == 403
+
+
+FIELD_TRACES = (
+    "bexio",
+    "brouillon n°",
+    "préparer dans bexio",
+    "payée",
+    "en attente de paiement",
+    "aucune facture de ce numéro",
+    "montant différent",
+)
+
+
+def test_field_pages_keep_no_trace_of_bexio(
+    bexio_on, bexio_fake, login_client, direction, bureau, technicien
+):
+    """T047 : brouillon préparé, facture relue, acompte rapproché ; rien n'en paraît au terrain."""
+    monday = date(2026, 12, 14)  # dates fixes : l'essai ne dépend pas du jour où il tourne
+    connection = connect(bexio_fake, direction)
+    set_article(direction, connection, bexio_fake.articles[501])
+    item = factories.planned(bureau, [technicien], monday)
+    TimeEntry.objects.create(
+        intervention=item,
+        worker=technicien,
+        entered_by=technicien,
+        day=monday,
+        start_time=time(8),
+        end_time=time(10),
+    )
+    factories.force_status(item, Status.TERMINEE)
+    contact = next(iter(bexio_fake.contacts.values()))
+    ContactLink.objects.create(
+        requester=item.bill_to,
+        company_id=connection.company_id,
+        contact_id=contact["id"],
+        contact_nr=contact["nr"],
+        contact_name=contact["name_1"],
+        linked_by=bureau,
+        linked_at=timezone.now(),
+    )
+    login_client(bureau).post(reverse("bexio:intervention_draft", args=[item.number]))
+    number = Draft.objects.get().document_nr
+    site = make.worksite(bureau, team=[technicien])
+    make.finish(make.step(site, bureau, start=monday, team=[technicien]), bureau)
+    paid = bexio_fake.add_invoice(status=9, total="900.00")
+    bexio_fake.add_payment(paid["id"], "2026-12-15")
+    Deposit.objects.create(
+        worksite=site,
+        amount=Decimal("1000.00"),
+        date=monday,
+        reference=paid["document_nr"],
+        created_by=bureau,
+        created_at=timezone.now(),
+    )
+    sync.run(sync.NIGHT)
+    assert Connection.objects.get().last_sync_at is not None
+    field = login_client(technicien)
+    pages = [
+        reverse("home"),
+        reverse("field:planning"),
+        reverse("field:week") + "?semaine=2026-12-14",
+        reverse("field:detail", args=[item.number]),
+        reverse("worksites:list"),
+        reverse("worksites:detail", args=[site.number]),
+    ]
+    for url in pages:
+        response = field.get(url, follow=True)
+        assert response.status_code == 200, url
+        page = response.content.decode().lower()
+        for trace in (*FIELD_TRACES, number.lower()):
+            assert trace not in page, (url, trace)

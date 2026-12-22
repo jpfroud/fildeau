@@ -11,8 +11,9 @@ service) : une erreur annule le geste.
 - Au premier, le groupe est créé (nom « numéro · nom du chantier » coupé pour tenir dans les
   60 caractères avec son suffixe « (2) »… si le nom est pris, chaque essai dans un point de
   sauvegarde), avec le responsable, l'équipe par défaut et les équipes des étapes (comptes
-  actifs du personnel) ; ensuite seuls les sous-traitants changent : les employés se gèrent à
-  la main (FR-027).
+  actifs du personnel) ; ensuite les sous-traitants suivent les étapes, et un employé qui
+  arrive au chantier est ajouté (cahier de recette V6) ; aucun employé n'est retiré tout seul,
+  ni rajouté après un retrait : ils se gèrent à la main (FR-027).
 - Le lien n'est jamais retiré : un chantier annulé perd ses sous-traitants et retrouve le même
   groupe s'il est rétabli. Un groupe archivé suit toujours les étapes (cloisonnement, TM-074).
 
@@ -44,7 +45,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Company, Role
 from apps.chat import services as chat
-from apps.chat.models import MAX_NAME, Membership
+from apps.chat.models import MAX_NAME, Event, Kind, Membership
 from apps.worksites.models import Step, Worksite
 
 from .models import CompanyGroup, WorksiteGroup
@@ -128,6 +129,20 @@ def _sync_subcontractors(group, wanted: list, *, actor) -> None:
         chat.linked_remove(group, actor=actor, user=person)
 
 
+def _add_employees(group, worksite: Worksite, *, actor) -> None:
+    """Employés arrivés au chantier depuis la création du groupe (cahier de recette V6), avec la
+    ligne d'information et la notification ; pas un employé retiré du groupe ou qui l'a quitté."""
+    present = set(Membership.objects.filter(group=group).values_list("user_id", flat=True))
+    removed = set(
+        group.messages.filter(kind=Kind.EVENT, event=Event.REMOVED).values_list(
+            "subject_id", flat=True
+        )
+    )
+    missing = [person for person in _employees(worksite) if person.pk not in present | removed]
+    if missing:
+        chat.linked_add(group, actor=actor, users=missing)
+
+
 def reconcile(worksite: Worksite, *, actor) -> None:
     """Le groupe du chantier et ses sous-traitants, d'après l'état écrit des étapes."""
     worksite = Worksite.objects.select_for_update().get(pk=worksite.pk)
@@ -143,6 +158,8 @@ def reconcile(worksite: Worksite, *, actor) -> None:
             WorksiteGroup.objects.create(worksite=worksite, group=group)
         return
     _sync_subcontractors(link.group, wanted, actor=actor)
+    if worksite.cancelled_at is None:
+        _add_employees(link.group, worksite, actor=actor)
 
 
 def on_team_changed(sender, *, worksite, actor, **kwargs) -> None:

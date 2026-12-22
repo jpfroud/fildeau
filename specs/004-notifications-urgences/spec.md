@@ -250,9 +250,9 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 
 À poser sans bloquer ; la réponse recommandée est appliquée en attendant.
 
-1. **Urgence : vous choisissez l'ouvrier, ou le premier qui clique la prend ?** Appliqué : les deux, au choix à chaque envoi.
+1. **Urgence : choisir l'ouvrier, ou laisser le premier qui clique la prendre ?** Répondu par le client (recette finale, relevé des demandes, B26 ; 22.12.2026) : les deux. C'est ce que fait l'application, au choix à chaque envoi ; ce n'est plus une question.
 2. **Combien de temps attendre une réponse avant de vous alerter ?** Appliqué : 10 minutes, réglable.
 3. **La nuit, une urgence proposée à l'équipe doit-elle sonner chez tout le monde ?** Appliqué : oui, chez tous ceux qui ne sont pas absents ; un tour de garde (piquet) pourra suivre si vous en avez un.
 4. **Quels changements du planning doivent prévenir l'ouvrier ?** Appliqué : affectation, retrait, nouveau jour ou nouvelle heure, annulation, réouverture.
-5. **Sur l'écran verrouillé, le numéro suffit-il, ou voulez-vous aussi l'adresse ?** Appliqué : le numéro seulement, pour la confidentialité.
+5. **L'adresse dans l'alerte d'urgence ?** Répondu par le client (recette finale, relevé des demandes, B26 ; 22.12.2026) : oui, l'alerte doit dire où aller. Ce n'est plus une question, mais sa réponse contredit une décision de sécurité écrite (D-095 : n'importe qui peut lire un écran verrouillé ; le numéro seulement sur l'écran, l'adresse s'ouvre en touchant l'alerte). L'application garde D-095 jusqu'à l'accord de JP, à qui ce choix est à montrer avec le client.
 6. **Les patrons veulent-ils être notifiés de chaque « J'ai pris connaissance » ?** Appliqué : seulement la personne qui a envoyé l'urgence ; le planning le montre à tous.

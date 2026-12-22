@@ -253,7 +253,7 @@ class TotpCodeForm(forms.Form):
         label="Code à 6 chiffres",
         max_length=20,
         widget=_code_input(inputmode="numeric", autocomplete="one-time-code"),
-        help_text="L'application en affiche un nouveau toutes les 30 secondes.",
+        help_text="L'application en affiche un nouveau toutes les 30\u00a0secondes.",
     )
 
     def clean_code(self):
@@ -280,7 +280,7 @@ class RecoveryCodeForm(forms.Form):
 
 class _RememberMixin(forms.Form):
     remember = forms.BooleanField(
-        label="Se souvenir de cet appareil pendant 30 jours",
+        label="Se souvenir de cet appareil pendant 30\u00a0jours",
         required=False,
         help_text="Seulement sur un appareil personnel, jamais sur un ordinateur partagé.",
     )

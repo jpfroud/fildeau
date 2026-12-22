@@ -884,6 +884,8 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   box-shadow: var(--card-shadow);
 }
 .signed-out form.stack button[type="submit"] { width: 100%; }
+.page.signed-out .content > h1 { margin-left: 0; }
+.signed-out .content > :last-child { margin-bottom: 0; }
 @media (max-width: 34rem) {
   .signed-out .content { margin: 1rem 0.9rem; padding: 1.25rem; }
 }
@@ -1146,8 +1148,9 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
    fond devient la carte ; celui qui a déjà ses cadres (rubriques, cartes) ou qui est lui-même dans
-   un cadre reste sans bord. La règle vaut pour les pages à venir. */
-.content form:is(.request-form, .stack, .ws-form):not(.card, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) {
+   un cadre reste sans bord ; de même à la connexion, dont la page est déjà la carte. La règle vaut
+   pour les pages à venir. */
+.content form:is(.request-form, .stack, .ws-form):not(.card, .signed-out *, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) {
   margin: 0 0 1rem;
   padding: 1rem 1.05rem;
   background: var(--card);
@@ -1156,7 +1159,7 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
   box-shadow: var(--card-shadow);
 }
 @media (min-width: 64rem) {
-  .content form:is(.request-form, .stack, .ws-form):not(.card, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) { padding: 1.1rem 1.25rem; }
+  .content form:is(.request-form, .stack, .ws-form):not(.card, .signed-out *, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) { padding: 1.1rem 1.25rem; }
 }
 
 .field { margin-bottom: 1.1rem; }

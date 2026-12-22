@@ -11,6 +11,6 @@
     <ol class="recovery-codes">
       {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
     </ol>
-    <a class="button" href="{% url 'home' %}">J'ai noté mes codes</a>
+    <div class="actions"><a class="button cta i-check" href="{% url 'home' %}">J'ai noté mes codes</a></div>
   </section>
 {% endblock %}

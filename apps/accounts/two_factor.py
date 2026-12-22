@@ -430,7 +430,7 @@ def local_datetime(value: datetime) -> str:
 def reminder_text(deadline: datetime):
     """Rappel du délai, avec le lien vers l'activation (connexion et rappel quotidien)."""
     return format_html(
-        "Activez la double authentification avant le {} : après cette date, la connexion "
+        "Activez la double authentification avant le {}&nbsp;: après cette date, la connexion "
         'sera refusée sans elle. <a href="{}">L\'activer maintenant</a>',
         local_datetime(deadline),
         reverse("accounts:two_factor"),

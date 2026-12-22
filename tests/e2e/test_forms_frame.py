@@ -160,6 +160,22 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_sign_in_page_is_a_single_card(page: Page, screen: str):
+    """Un seul cadre à la fois (D-368), aussi hors connexion : la page est déjà la carte, son
+    formulaire n'en dessine pas une seconde ; le titre s'aligne sur les champs."""
+    page.goto(f"{BASE_URL}/connexion/")
+    seen = page.evaluate(
+        """() => {
+        const border = (s) => parseFloat(getComputedStyle(document.querySelector(s)).borderTopWidth);
+        const left = (s) => Math.round(document.querySelector(s).getBoundingClientRect().left);
+        return {page: border('main'), form: border('main form'), title: left('main h1'),
+                field: left('main #id_username')}; }"""
+    )
+    assert seen["page"] >= 1 and seen["form"] == 0, seen
+    assert seen["title"] == seen["field"], seen
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
 @pytest.mark.parametrize(
     ("address", "title"),
     [

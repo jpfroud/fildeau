@@ -10,9 +10,9 @@
   </div>
   <form method="post" class="stack card">
     {% csrf_token %}
-    <p class="emp-intro">Double authentification : <span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></p>
+    <p class="emp-intro">Double authentification&nbsp;: <span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></p>
     <p>Son application et ses codes de secours ne fonctionneront plus, et tous ses appareils seront déconnectés. À sa prochaine connexion, {{ account.display_name }} pourra l'activer à nouveau{% if account.role != "technicien" %}, avec 7 jours pour le faire{% endif %}.</p>
-    <p>À faire seulement si la personne a perdu son téléphone et ses codes de secours, ou n'a pas activé à temps : vérifiez d'abord que la demande vient bien d'elle.</p>
+    <p>À faire seulement si la personne a perdu son téléphone et ses codes de secours, ou n'a pas activé à temps&nbsp;: vérifiez d'abord que la demande vient bien d'elle.</p>
     <div class="actions">
       <button type="submit" class="danger">Réinitialiser</button>
       <a class="button secondary" href="{% url 'accounts:detail' account.pk %}">Annuler</a>

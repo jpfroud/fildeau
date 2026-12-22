@@ -178,6 +178,13 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     journal = office.locator("table.journal")
     for text in ("Heures corrigées", "Référence de facture", reference, "Facturée", "Démo Bureau"):
         expect(journal).to_contain_text(text)
+    # Au bureau, un changement par ligne, « avant → après » (N-F8, liste t1 n° 20).
+    if office.viewport_size["width"] >= 1024:
+        row = journal.locator("tbody tr", has_text="Référence de facture").first
+        cells = row.locator("td")
+        when, after = cells.nth(0).bounding_box(), cells.nth(5).bounding_box()
+        assert abs(when["y"] - after["y"]) < 4, (when, after)
+        assert office.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     # Le technicien la voit seulement « Terminée » ; aucun écran de facturation (FR-005).
     phone.goto(_field_url(first))

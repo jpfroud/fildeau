@@ -199,7 +199,7 @@ En plus du groupe de chacun de ses chantiers, chaque entreprise sous-traitante a
 
 ### Edge Cases
 
-- Sous-traitant sans aucune étape : sa liste « Chantiers » et son accueil disent « Aucun chantier pour l'instant : le bureau vous ajoutera à une étape. » ; il n'a aucun groupe.
+- Sous-traitant sans aucune étape : sa liste « Chantiers » et son accueil disent « Aucun chantier pour l'instant : le bureau vous ajoutera à une étape. » ; il n'a que le groupe de son entreprise (US9, FR-031), aucun groupe de chantier.
 - Étape retirée ou chantier annulé : le chantier disparaît de sa liste et lui répond 403 ; il quitte le groupe du chantier s'il n'y a plus d'étape.
 - Étape terminée : le chantier reste le sien (l'étape n'est pas retirée), lisible jusqu'à la fin de son accès.
 - Chantier terminé ou facturé : lisible, rien ne s'y ajoute ; le mot « facturé » n'apparaît jamais chez lui (même état que pour le technicien).

@@ -270,11 +270,12 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
-    # Au jour : « Sur chantier », jamais « Disponible » (FR-021) ; au mois : le repère vert.
+    # Au jour : « Sur chantier », jamais « Disponible » (FR-021) ; au mois : le repère au casque.
     day = _on_site_day(page, first, f"Sur chantier : {name} – {step}")
     _screen_ok(page, f"/planning/jour/?jour={day.isoformat()}", screen)
     _screen_ok(page, f"/planning/mois/?mois={day:%Y-%m}", screen)
-    expect(page.get_by_text("Repère vert : sur chantier.")).to_be_attached()
+    # D-521 : le repère du chantier se désigne par sa forme (un casque), plus par sa couleur.
+    expect(page.get_by_text("Repère avec un casque : sur chantier.")).to_be_attached()
     assert page.locator("a.day-link .ws-chip").count() >= 1
     logout(page)
 

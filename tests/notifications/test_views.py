@@ -346,6 +346,16 @@ def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_req
     assert not UrgentDispatch.objects.exists()
 
 
+def test_the_start_help_gives_an_example(login_client, bureau, technicien, open_request):
+    # R-34 (relecture sur iPhone) : « inférieures » ne se comprenait pas ; le champ se cache
+    # déjà quand l'urgence est proposée à l'équipe. Les noms des deux modes restent (D-204).
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    page = login_client(bureau).get(url).content.decode()
+    assert "Arrondie aux 5 minutes\u00a0: 10:07 devient 10:05." in page
+    assert "inférieures" not in page
+    assert "Un intervenant choisi" in page and "Proposer à l&#x27;équipe" in page
+
+
 def test_without_field_accounts_the_form_explains_it(login_client, bureau, open_request):
     client = login_client(bureau)
     url = reverse("notifications:dispatch", args=[open_request.number])

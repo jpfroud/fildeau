@@ -218,9 +218,14 @@ class Entry:
 
 def span_days(span: Appointment) -> str:
     """« lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 » : un rendez-vous ou une absence."""
-    if span.start_date == span.end_date:
-        return short_date(span.start_date)
-    return f"du {short_date(span.start_date)} au {short_date(span.end_date)}"
+    return days_text(span.start_date, span.end_date)
+
+
+def days_text(first: date, last: date) -> str:
+    """« lundi 14.12 », ou « du lundi 14.12 au mercredi 16.12 » de ``first`` à ``last``."""
+    if first == last:
+        return short_date(first)
+    return f"du {short_date(first)} au {short_date(last)}"
 
 
 # Absence à la semaine et au tableau de bord (rang 13 du plan des manques, D-481) : « Congé »
@@ -338,6 +343,9 @@ class Bar:
     site: sites.SiteSpan | None = None
     # Absence (rang 13, D-481) : barre grise en pointillé, sans lien ni motif.
     away: Away | None = None
+    # Jours d'une étape de chantier dans la semaine montrée (R-12 de la relecture sur iPhone) :
+    # « du lundi 14.12 au mercredi 16.12 », écrits au téléphone comme les jours d'un rendez-vous.
+    days: str = ""
 
     @property
     def kind(self) -> str:
@@ -442,6 +450,7 @@ def _bars(
                 before,
                 after,
                 f"{entry.intervention.kind_label} – {place}",
+                "",
             )
         )
     for span in spans:
@@ -451,7 +460,9 @@ def _bars(
         # Flèches : l'étape a commencé avant la semaine montrée, ou continue après.
         before, after = span.start < shown[0], span.end > shown[-1]
         start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
-        placed.append((None, span, None, start, end, before, after, span.title))
+        placed.append(
+            (None, span, None, start, end, before, after, span.title, days_text(days[0], days[-1]))
+        )
     for absence in absences:
         away = Away.of(absence)
         days = [day for day in shown if away.span.covers(day)]
@@ -461,10 +472,10 @@ def _bars(
         begin, finish = away.span.minutes()
         start = 2 * columns[days[0]] + (1 if begin >= NOON and not before else 0)
         end = 2 * columns[days[-1]] + (0 if finish <= NOON and not after else 1)
-        placed.append((None, None, away, start, end, before, after, away.label))
+        placed.append((None, None, away, start, end, before, after, away.label, ""))
     starts = [item[3] for item in placed]
     bars = []
-    for entry, span, away, start, end, before, after, label in placed:
+    for entry, span, away, start, end, before, after, label, shown_days in placed:
         if away:
             bars.append(Bar(None, start + 1, end - start + 1, before, after, away=away))
             continue
@@ -472,7 +483,7 @@ def _bars(
         wanted = label_halves(label, len(shown), lane_px)
         width = max(end - start + 1, min(wanted, room))
         place = entry.intervention.location.building.street_line if entry else span.place
-        bars.append(Bar(entry, start + 1, width, before, after, place, site=span))
+        bars.append(Bar(entry, start + 1, width, before, after, place, site=span, days=shown_days))
     return sorted(bars, key=lambda bar: (bar.start, bar.order))
 
 

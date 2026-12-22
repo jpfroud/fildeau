@@ -84,7 +84,9 @@ class DispatchForm(forms.Form):
         label="Heure de début, aujourd'hui",
         required=False,
         widget=forms.TimeInput(attrs={"type": "time", "step": 300}, format="%H:%M"),
-        help_text="Arrondie aux 5 minutes inférieures\u00a0; pour un envoi à un intervenant.",
+        # R-34 (relecture sur iPhone) : un exemple plutôt que « inférieures » ; le champ se cache
+        # quand l'urgence est proposée à l'équipe, « pour un envoi à un intervenant » est de trop.
+        help_text="Arrondie aux 5 minutes\u00a0: 10:07 devient 10:05.",
     )
     duration = forms.TypedChoiceField(
         label="Durée estimée",

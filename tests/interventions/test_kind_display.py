@@ -7,6 +7,7 @@ répétition, mot toujours écrit) au planning, au tableau de bord, à l'accueil
 """
 
 import datetime
+import re
 
 import pytest
 from django.urls import reverse
@@ -69,8 +70,11 @@ def test_the_day_view_writes_entretien(login_client, bureau, maintenance, repair
     page = login_client(bureau).get(reverse("planning:day"), {"jour": day.isoformat()})
     content = page.content.decode()
     assert '<span class="bar visit-bar bar--maintenance"><a class="bar-link i-refresh"' in content
-    assert "Entretien – </span>Rue Courte 7" in content
-    assert "Dépannage – </span>Rue Longue 3" in content
+    # I-21 (D-520) : la nature, puis la rue entière, chacune dans son morceau de la barre.
+    kind = r'<span class="bar-kind">{}<span class="bar-dash"> – </span></span>'
+    street = r'<span class="bar-street">{}\s{}</span>'
+    assert re.search(kind.format("Entretien") + street.format("Rue Courte", 7), content)
+    assert re.search(kind.format("Dépannage") + street.format("Rue Longue", 3), content)
 
 
 def test_the_phone_home_shows_the_pill_and_no_price(login_client, technicien, maintenance, repair):

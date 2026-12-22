@@ -20,7 +20,7 @@ from apps.core.working_hours import SHORT_DAYS, absences_tracked, company_hours
 
 from . import closures, planning, schedules, sites
 from .absences import in_force
-from .appointments import MONTHS, WEEKDAYS, Appointment, long_date
+from .appointments import MONTHS, NOON, WEEKDAYS, Appointment, AppointmentSlot, long_date
 from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_for
 from .colors import Marker, markers
 from .models import IN_PLANNING, Assignment, Intervention
@@ -120,8 +120,8 @@ def _occupied(start: date, end: date, hours: dict, closed: closures.ClosedDays) 
 
 @dataclass(frozen=True)
 class Chip:
-    """Repère d'une case du mois : plein (en intervention), vert (sur chantier, lot F5) ou en
-    pointillé (absent)."""
+    """Repère d'une case du mois : plein (en intervention), avec un casque (sur chantier, lot F5 ;
+    le vert seul se confondait avec la couleur d'une personne, D-521) ou en pointillé (absent)."""
 
     marker: Marker
     absent: bool = False
@@ -163,6 +163,18 @@ class MonthDay:
     @property
     def more(self) -> int:
         return max(0, len(self.busy) + len(self.on_site) + len(self.absent) - MAX_CHIPS)
+
+    @property
+    def taken(self) -> int:
+        """Personnes prises ce jour, en intervention ou sur chantier : le chiffre plein du
+        téléphone, à la place des repères et de « +N » (R-13 de la relecture sur iPhone, D-521).
+        Une personne n'a qu'un repère (``month``) : rien n'est compté deux fois."""
+        return len(self.busy) + len(self.on_site)
+
+    @property
+    def away(self) -> int:
+        """Personnes absentes ce jour, sans autre repère : le chiffre en pointillé (D-521)."""
+        return len(self.absent)
 
     @property
     def sentence(self) -> str:
@@ -336,6 +348,14 @@ def _work(intervention) -> DayWork:
     return DayWork(intervention.number, appointment.slot, start, end)
 
 
+def _day_order(work: DayWork) -> tuple:
+    """Ordre des rendez-vous du jour (FR-007, R-32 de la relecture sur iPhone) : le matin, ses
+    heures précises comprises (« 08:00–10:00 » ne vient plus après chaque « journée »), puis
+    « journée », puis l'après-midi et ses heures ; dans chaque partie par début, fin et numéro."""
+    part = 1 if work.slot == AppointmentSlot.JOURNEE else 0 if work.start < NOON else 2
+    return (part, work.start, work.end, work.number)
+
+
 def day(day: date, *, today: date | None = None) -> DayView:
     """Les rendez-vous d'un jour dans l'ordre, puis l'état de chaque intervenant (FR-017)."""
     today = today or planning.today()
@@ -382,7 +402,7 @@ def day(day: date, *, today: date | None = None) -> DayView:
                 intervention,
                 work.when,
                 _by_name(people_of_visit),
-                (work.start, work.end, intervention.number),
+                _day_order(work),
             )
         )
     visits.sort(key=lambda visit: visit.order)

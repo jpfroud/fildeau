@@ -203,9 +203,13 @@ def absence_list(request):
         if request.GET.get("jour"):
             initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
         form = AbsenceForm(initial=initial)
+    listed = absences.with_reasons(absences.recent(today))
     context = {
         "form": form,
-        "absences": absences.with_reasons(absences.recent(today)),
+        "absences": listed,
+        # R-33 : la saisie se replie derrière « Ajouter une absence », sauf après une erreur,
+        # depuis un jour du planning (?jour=) ou sans absence listée.
+        "add_open": bool(form.errors) or "start_date" in form.initial or not listed,
         "can_enter_leave": request.user.allows("direction"),
         "tab": "absences",
         "tab_day": today,

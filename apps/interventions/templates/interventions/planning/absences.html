@@ -4,8 +4,10 @@
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
   {% include "interventions/planning/_tabs.html" %}
-  <section aria-labelledby="ajouter">
-    <h2 id="ajouter">Ajouter une absence</h2>
+  {% comment %}R-33 (relecture sur iPhone) : la liste d'abord ; la saisie derrière « Ajouter une absence »,
+     ouverte après une erreur, depuis un jour du planning (?jour=) ou quand rien n'est listé.{% endcomment %}
+  <details class="add-fold"{% if add_open %} open{% endif %}>
+    <summary class="button i-plus" id="ajouter">Ajouter une absence</summary>
     <form method="post" class="request-form" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}
@@ -28,7 +30,7 @@
       <p class="hint">Des vacances ? {% if can_enter_leave %}Saisissez-les dans <a href="{% url 'staff:leave' %}">« Congés / Vacances »</a>{% else %}Demandez à la Direction de les saisir dans « Congés / Vacances »{% endif %} : elles sont déduites du solde.</p>
       <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'absence</button></div>
     </form>
-  </section>
+  </details>
   <section aria-labelledby="liste">
     <h2 id="liste">Absences récentes et à venir</h2>
     {% if absences %}

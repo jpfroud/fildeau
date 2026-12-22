@@ -2398,6 +2398,14 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 @container dash-planning (max-width: 45rem) {
   .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+/* R-37 (relecture sur iPhone) : au téléphone, « Semaine du » s'efface aussi (les lecteurs d'écran
+   le lisent) : « 14 au 20 décembre 2026 » tient sur une ligne ; un titre qui passe à la ligne
+   équilibre ses lignes, jamais l'année seule. Planning, tableau de bord, heures, semaine du
+   technicien : la même classe. */
+.week-title { text-wrap: balance; }
+@media (max-width: 47.99rem) {
+  .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .week-head .segmented { margin-left: auto; }
 /* Au bureau, commandes de la semaine à la taille de la maquette : flèches en carrés arrondis de
    24 px, « Semaine du … » en petit, vues et « Aujourd'hui » de 24 px de haut (la cible minimale
@@ -3092,6 +3100,30 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 }
 .legend ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 0.4rem; }
+/* D-521 (R-13 de la relecture sur iPhone) : le repère « sur chantier » porte un casque, sa
+   forme ; sa couleur seule se confondait avec celle d'une personne. Au téléphone, un jour écrit
+   le nombre de personnes prises (chiffre plein : en intervention ou sur chantier) et d'absents
+   (chiffre en pointillé) au lieu de quatre repères et « +N » ; les noms restent dans la phrase
+   lue du jour et sur la page du jour. Le planning d'une personne garde son repère. */
+table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15em; vertical-align: -0.1em; }
+.day-count, .legend-counts { display: none; }
+@media (max-width: 47.99rem) {
+  table.month .chips--counted, .legend--counts ul, .legend--counts .legend-markers { display: none; }
+  table.month .day-count { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 0.3rem; }
+  table.month .day-count > span {
+    min-width: 1.5rem;
+    padding: 0 0.3rem;
+    border: 1.5px solid #dbe8f3;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+  }
+  table.month .count-taken { background: #dbe8f3; color: var(--bg-deep); }
+  table.month .count-away { border-style: dashed; color: #dbe8f3; }
+  .legend--counts .legend-counts { display: block; }
+}
 
 /* Jour (FR-007, FR-017) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant. Une
    seule colonne bornée : un mot long (chantier, étape) se coupe au lieu d'élargir la liste. */
@@ -3136,10 +3168,25 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
   .appointments .visit-bar .visit-num { grid-row: 1; grid-column: 3; }
 }
 .appointments .people { margin: 0; }
+/* R-32 (relecture sur iPhone) : sous 64rem, l'état et les intervenants d'un rendez-vous sur la
+   même rangée, sous l'heure et la barre : trois rangées au lieu de quatre. Les intervenants
+   gardent au moins 8rem (l'état passe à la ligne avant eux), rien ne déborde. */
+@media (max-width: 63.99rem) {
+  ol.appointments > li { grid-template-columns: minmax(0, max-content) minmax(min(100%, 8rem), 1fr); }
+  ol.appointments > li > :is(.when, .visit-bar) { grid-column: 1 / -1; }
+}
+/* R-33 (relecture sur iPhone) : les absences listées d'abord ; la saisie se replie derrière
+   « Ajouter une absence », à toutes les tailles. */
+.add-fold { margin: 0 0 1rem; }
+.add-fold > summary { list-style: none; }
+.add-fold > summary::-webkit-details-marker { display: none; }
+.add-fold[open] > summary { margin-bottom: 0.8rem; }
 @media (min-width: 64rem) {
   /* Les intervenants gardent au moins 8rem : la barre se resserre avant eux (état d'une
      urgence en plus, spec 004). */
-  .appointments > li { grid-template-columns: 7.5rem minmax(0, 27rem) auto minmax(8rem, 1fr); padding: 0.55rem 1rem; }
+  /* Le jour seulement (`ol`) : les absences, les congés d'un employé et les fermetures, des
+     `ul.appointments`, gardent une colonne (R-33 : leur texte tenait dans 7,5rem). */
+  ol.appointments > li { grid-template-columns: 7.5rem minmax(0, 27rem) auto minmax(8rem, 1fr); padding: 0.55rem 1rem; }
   .appointments .people li { max-width: 100%; }
   /* I-21 : une adresse plus longue que la barre passe à la ligne au lieu de finir par « … ». */
   .appointments .visit-bar { height: auto; min-height: 1.5625rem; }

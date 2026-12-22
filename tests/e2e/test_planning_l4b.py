@@ -97,6 +97,15 @@ DAY_PROBE = rf"""() => {{
         numberLines: lines(bar.querySelector('.visit-num')),
       }};
     }}),
+    // R-32 : l'état et les intervenants d'un rendez-vous sur la même rangée.
+    rows: [...document.querySelectorAll('ol.appointments > li')].map((row) => {{
+      const state = row.querySelector('.visit-state').getBoundingClientRect();
+      const people = row.querySelector('.people').getBoundingClientRect();
+      return {{
+        state: [Math.round(state.top), Math.round(state.bottom)],
+        people: [Math.round(people.top), Math.round(people.bottom)],
+      }};
+    }}),
     // Les numéros seulement : le « + » d'une personne libre a son propre texte, caché.
     numbers: [...document.querySelectorAll('.availability li a')]
       .filter((link) => /\d{{4}}-\d{{3,}}/.test(link.textContent))
@@ -111,6 +120,28 @@ DAY_PROBE = rf"""() => {{
       }}),
   }};
 }}"""
+
+# R-37 : le dernier mot d'un titre de semaine (l'année) jamais seul sur sa ligne.
+YEAR_PROBE = r"""() => [...document.querySelectorAll('.week-title')].map((title) => {
+  const nodes = [];
+  const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+  }
+  const node = nodes[nodes.length - 1];
+  const words = [...node.textContent.matchAll(/\S+/g)];
+  const top = (match) => {
+    const range = document.createRange();
+    range.setStart(node, match.index);
+    range.setEnd(node, match.index + match[0].length);
+    return Math.round(range.getBoundingClientRect().top);
+  };
+  return {
+    text: title.innerText,
+    words: words.length,
+    alone: words.length > 1 && top(words[words.length - 1]) !== top(words[words.length - 2]),
+  };
+})"""
 
 MONTH_PROBE = """() => [...document.querySelectorAll('table.month .chip')].map((chip) => {
   const initials = chip.querySelector('.chip-initials');
@@ -192,7 +223,44 @@ def test_the_day_bars_write_the_whole_address_at_text_size(
         and other[1] < one[3] - 0.5
     ]
     assert not overlaps, f"numéros qui se chevauchent à {width} px : {overlaps[:2]}"
+    assert found["rows"], "aucun rendez-vous dans le jour fictif"
+    # Sur la même rangée : leurs hauteurs se recouvrent (la rangée les centre).
+    apart = [
+        row
+        for row in found["rows"]
+        if not (row["state"][0] < row["people"][1] and row["people"][0] < row["state"][1])
+    ]
+    assert not apart, f"état et intervenants sur deux rangées à {width} px : {apart[:3]}"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.parametrize("width", PHONES)
+def test_the_month_counts_people_on_the_phone(page: Page, width: int):
+    # R-13 (D-521) : un chiffre plein (personnes prises) et un en pointillé (absents) au lieu de
+    # quatre repères et « +N » ; les noms sont sur la page du jour.
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/mois/")
+    expect(page.locator("table.month .count-taken").first).to_be_visible()
+    expect(page.locator("table.month .chips--counted").first).to_be_hidden()
+    expect(page.locator(".legend-counts")).to_be_visible()
+    expect(page.locator(".legend ul")).to_be_hidden()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.parametrize("width", PHONES)
+def test_the_year_of_a_week_title_is_never_alone(page: Page, width: int):
+    _login(page, "bureau.demo")
+    monday = _today() - timedelta(days=_today().weekday())
+    for path in (f"/planning/?semaine={monday.isoformat()}", "/heures/"):
+        page.goto(f"{BASE_URL}{path}")
+        titles = page.evaluate(YEAR_PROBE)
+        assert titles, f"aucun titre de semaine sur {path}"
+        for title in titles:
+            assert title["words"] > 1, f"titre inattendu sur {path} : {title}"
+            assert not title["alone"], f"année seule sur sa ligne à {width} px, {path} : {title}"
+        # « Semaine du » reste lu par les lecteurs d'écran ; au téléphone, il s'efface (1 px).
+        box = page.locator(".week-title-lead").first.bounding_box()
+        assert box and box["width"] <= 1, f"« Semaine du » encore écrit sur {path} : {box}"
 
 
 @DESK
@@ -206,6 +274,8 @@ def test_the_month_writes_whole_names_and_whole_initials(page: Page):
     short = [chip["text"] for chip in chips if re.search(r"\s\w\.$", chip["text"].strip())]
     assert not short, f"nom réduit à une initiale (« M. ») : {short[:5]}"
     expect(page.locator("table.month .chip-name", has_text=WORKER).first).to_be_visible()
+    # Au bureau, les repères restent ; les chiffres du téléphone ne se montrent pas (D-521).
+    expect(page.locator("table.month .day-count").first).to_be_hidden()
 
 
 @pytest.mark.parametrize("width", SCREENS)
@@ -247,6 +317,12 @@ def test_an_absence_shows_in_the_week_as_a_leave_without_link(page: Page):
     page.get_by_role("button", name="Enregistrer l'absence").click()
     expect(page.get_by_text("Absence enregistrée.")).to_be_visible()
     try:
+        # R-33 : au bureau, la liste des absences garde une colonne ; seul le jour a les quatre.
+        page.goto(f"{BASE_URL}/planning/absences/")
+        tracks = page.locator("ul.appointments > li").first.evaluate(
+            "(li) => getComputedStyle(li).gridTemplateColumns.split(' ').length"
+        )
+        assert tracks == 1, f"liste des absences en {tracks} colonnes"
         page.goto(f"{BASE_URL}/planning/?semaine={day.isoformat()}")
         row = page.locator("table.planning tbody tr", has=page.locator("th", has_text=WORKER))
         away = row.locator("li.away-bar")

@@ -176,7 +176,9 @@ def test_month_marks_who_is_on_a_worksite(office, site, bureau, technicien):
     assert "sur chantier : Tom Terrain" in cells[TUESDAY].sentence
     assert cells[WEDNESDAY].on_site == []
     page = office.get(reverse("planning:month"), {"mois": "2026-12"}).content.decode()
-    assert "ws-chip" in page and "Repère vert : sur chantier." in page
+    # D-521 : le repère « sur chantier » porte un casque ; sa couleur seule était celle d'une
+    # personne (R-13 de la relecture sur iPhone).
+    assert "ws-chip i-helmet" in page and "Repère avec un casque : sur chantier." in page
 
 
 def test_busy_wins_over_on_site_in_the_month(site, bureau, technicien):

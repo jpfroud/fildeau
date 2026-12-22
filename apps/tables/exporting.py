@@ -30,7 +30,16 @@ TOO_MANY = (
     "Aucun fichier n'a été produit."
 )
 # Largeur des colonnes du tableur selon leur sorte, en caractères.
-WIDTHS = {"text": 28, "link": 16, "money": 14, "minutes": 12, "date": 12, "days": 10, "int": 10}
+WIDTHS = {
+    "text": 28,
+    "link": 16,
+    "money": 14,
+    "profit": 14,
+    "minutes": 12,
+    "date": 12,
+    "days": 10,
+    "int": 10,
+}
 
 
 def widths(shown: tuple[Column, ...]) -> list[int]:
@@ -40,7 +49,7 @@ def widths(shown: tuple[Column, ...]) -> list[int]:
 def content(listing, reading, extension: str) -> bytes:
     """Octets du fichier : titres des colonnes du rôle, puis les lignes (et le total)."""
     build, _ = FORMATS[extension]
-    labels = [column.label for column in reading.columns]
+    labels = [column.export_label or column.label for column in reading.columns]
     rows = columns.file_rows(reading.rows, reading.columns)
     if listing.total is not None and reading.rows:
         rows.extend(columns.file_rows([listing.total(reading.rows)], reading.columns))

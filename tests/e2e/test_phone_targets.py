@@ -56,6 +56,13 @@ PAGES = {
         "/a-facturer/",
         "/a-reprogrammer/",
         "/depot/",
+        # Dépôt et Géolocalisation (lot L7) : listes, familles, saisie d'un article, d'un véhicule.
+        "/depot/mouvements/",
+        "/depot/familles/",
+        "/depot/articles/nouveau/",
+        "/geolocalisation/",
+        "/geolocalisation/vehicules/",
+        "/geolocalisation/vehicules/nouveau/",
         "/entretiens/",
         "/bons/deposer/",
         "/heures/",
@@ -72,7 +79,13 @@ PAGES = {
         "/documents/ajouter/",
         "/",
     ],
+    # La Direction seule règle la réception des positions et reprend les fichiers Excel (lot L7).
+    "direction.demo": [
+        "/geolocalisation/positions/",
+        "/tableaux/import/",
+    ],
     "technicien.demo": [
+        "/depot/pris/",
         "/profil/heures/",
         "/notifications/",
         "/mes-interventions/",

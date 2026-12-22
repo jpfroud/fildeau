@@ -13,10 +13,11 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.interventions.counted import billable
 from apps.interventions.models import Status
 from apps.maintenance.models import MaintenanceRule
 from apps.maintenance.models import State as MaintenanceState
-from apps.tables.columns import Link, Note
+from apps.tables.columns import Column, Link, Note, Pill, file_rows
 from apps.tables.sources import hours as month_hours
 from apps.tables.sources import maintenance as upcoming
 from apps.tables.sources import no_order, to_invoice
@@ -46,8 +47,8 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
         "client": sites.running.requester.name,
         "place": f"{sites.running.building.street_line}, {sites.running.building.city}",
         "manager": technicien.display_name,
-        "state": "En cours",
-        "progress": "1 / 2",
+        "state": Pill("En cours", "ok"),
+        "progress": "1 étape sur 2",
         "due": sites.today + timedelta(days=7),
         "late": None,
         "quote": Decimal("48763.20"),
@@ -59,19 +60,26 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
     }
     late = found[sites.late.number]
     assert (late["state"], late["progress"], late["due"], late["late"]) == (
-        "En cours",
-        "0 / 1",
+        Pill("En cours", "late"),
+        "0 étape sur 1",
         sites.today - timedelta(days=3),
         3,
     )
     finished = found[sites.finished.number]
-    assert (finished["state"], finished["progress"], finished["due"]) == ("Terminé", "1 / 1", None)
+    assert (finished["state"], finished["progress"], finished["due"]) == (
+        Pill("Terminé", "ok"),  # en vert, comme la fiche (lot L5, décision 19)
+        "1 étape sur 1",
+        None,
+    )
     assert finished["deposits"] == Decimal("5000.00")
     assert finished["remaining"] == Decimal("15000.00")
     billed = found[sites.billed.number]
-    assert (billed["state"], billed["remaining"]) == ("Facturé", None)
+    assert (billed["state"], billed["remaining"]) == (Pill("Facturé", "off"), None)
     no_quote = found[sites.no_quote.number]
-    assert (no_quote["state"], no_quote["progress"]) == ("En préparation", "0 / 0")
+    assert (no_quote["state"], no_quote["progress"]) == (
+        Pill("En préparation", "warn"),
+        "Aucune étape",
+    )
     assert (no_quote["quote"], no_quote["remaining"]) == (None, None)
     assert no_quote["hours"] == Note("Heures pas disponibles")
     assert sites.cancelled.number not in found
@@ -108,6 +116,8 @@ def test_direction_reads_the_profitability(bureau, direction, sites):
     assert found[sites.billed.number]["profit"] == make.BILLED_PROFIT
     for name in ("running", "late", "no_quote"):
         assert found[getattr(sites, name).number]["profit"] is None, name
+    # Une seule réserve, celle de la fiche du chantier, sous le tableau (D-430 et D-411 réunies).
+    assert source.TABLE.columns[-1].note == finance.PROFIT_RESERVE
 
 
 def test_a_finished_site_says_what_is_missing(bureau, direction, sites):
@@ -160,7 +170,8 @@ def test_unknown_filter_values_are_ignored(bureau, sites):
 @pytest.fixture
 def orders(bureau, technicien, technicien_b):
     """Interventions fictives : sans bon depuis 12 jours, bon joint, bon retiré, référence
-    écrite sans fichier, annulée, et une reçue ce jour à 0 h (heure suisse)."""
+    écrite sans fichier, annulée, une reçue ce jour à 0 h (heure suisse) ; puis, cachées par
+    défaut (D-471), celle d'un particulier, une facturée et une non facturable."""
     found = SimpleNamespace()
     found.waiting = make.created_days_ago(
         factories.planned(bureau, [technicien_b, technicien], make.worksite_make.today()), 12
@@ -173,6 +184,14 @@ def orders(bureau, technicien, technicien_b):
     found.cancelled = make.created_days_ago(factories.intervention(bureau), 40)
     factories.force_status(found.cancelled, Status.ANNULEE)
     found.midnight = make.created_days_ago(factories.intervention(bureau), 0, hour=0)
+    private = factories.requester("Client Privé Fictif", kind="particulier")
+    found.private = make.created_days_ago(
+        factories.intervention(bureau, private, subject="Chauffe-eau à détartrer"), 9
+    )
+    found.invoiced = make.created_days_ago(factories.intervention(bureau), 25)
+    factories.force_status(found.invoiced, Status.FACTUREE)
+    found.unbilled = make.created_days_ago(factories.intervention(bureau), 18)
+    factories.force_status(found.unbilled, Status.NON_FACTURABLE)
     return found
 
 
@@ -195,7 +214,7 @@ def test_interventions_without_a_kept_work_order(bureau, technicien, technicien_
     assert waiting["since"] == 12
     assert waiting["number"].url == reverse("interventions:detail", args=[orders.waiting.number])
     assert waiting["client"] == orders.waiting.requester.name
-    assert waiting["state"] == orders.waiting.get_status_display()
+    assert waiting["state"].text == orders.waiting.get_status_display()
     names = sorted([technicien, technicien_b], key=lambda user: (user.last_name, user.first_name))
     assert waiting["workers"] == ", ".join(user.display_name for user in names)
     assert found[orders.midnight.number]["since"] == 0  # 0 h à Zurich : 23 h la veille en UTC
@@ -214,6 +233,49 @@ def test_no_order_filters(bureau, orders):
     state = orders.waiting.status
     assert orders.waiting.number in _orders(bureau, etat=state)
     assert set(_orders(bureau, etat=Status.ANNULEE)) == set(_orders(bureau))  # jamais les annulées
+
+
+def test_no_order_shows_the_date_the_work_and_the_invoice_number(bureau, orders):
+    """Rang 8 (D-470, D-586) : les colonnes de son tableau Excel ; « Intervention » est le jour
+    du rendez-vous, rien sans rendez-vous ; « — » tant qu'aucune facture n'est notée."""
+    found = _orders(bureau, etat="toutes", clients="tous")
+    waiting = found[orders.waiting.number]
+    assert waiting["date"] == make.worksite_make.today()
+    assert waiting["work"] == orders.waiting.title
+    assert waiting["invoice"] == ""
+    assert found[orders.written.number]["date"] is None
+    # L'export garde la date de « Suivi » (D-470) : sans rendez-vous, le jour de la réception.
+    written = timezone.localdate(orders.written.created_at)
+    assert found[orders.written.number]["tracked"] == written
+    assert found[orders.private.number]["work"] == "Chauffe-eau à détartrer"
+    assert found[orders.invoiced.number]["invoice"] == factories.INVOICE_REF
+    columns = [column.key for column in no_order.TABLE.columns]
+    assert columns == [
+        "number",
+        "date",
+        "since",
+        "client",
+        "place",
+        "work",
+        "state",
+        "workers",
+        "invoice",
+    ]
+
+
+def test_no_order_leaves_out_private_clients_and_closed_work(bureau, orders):
+    """Rang 8 (D-471) : un particulier n'envoie jamais de bon, une intervention close (facturée
+    ou non facturable) n'en attend plus ; deux filtres les font revoir."""
+    default = set(_orders(bureau))
+    hidden = {orders.private.number, orders.invoiced.number, orders.unbilled.number}
+    assert not default & hidden
+    assert set(_orders(bureau, clients="particuliers")) == {orders.private.number}
+    assert set(_orders(bureau, clients="tous")) == default | {orders.private.number}
+    assert set(_orders(bureau, etat=Status.FACTUREE)) == {orders.invoiced.number}
+    assert set(_orders(bureau, etat=Status.NON_FACTURABLE)) == {orders.unbilled.number}
+    closed = {orders.invoiced.number, orders.unbilled.number}
+    assert set(_orders(bureau, etat="toutes")) == default | closed
+    assert set(_orders(bureau, etat="toutes", clients="tous")) == default | hidden
 
 
 # Tableau « Heures par mois » (US3, FR-006, data-model.md « Tableau Heures par mois ») ---------
@@ -315,6 +377,11 @@ def test_to_invoice_shows_the_items_of_the_to_invoice_page(office, bureau, sites
         1,
     )
     assert site["end"] == sites.today - timedelta(days=15)
+    # G9 : de quoi il s'agit et ce qui se facture, comme la page « À facturer ».
+    assert (done["subject"], site["subject"]) == (ready.done.title, sites.finished.name)
+    assert site["billable"] is None
+    counted = billable(ready.done.time_entries.all(), ready.done.counted_minutes).billable
+    assert done["billable"] == (counted or None)
 
 
 def test_to_invoice_filters(bureau, technicien, sites, ready):
@@ -355,5 +422,17 @@ def test_upcoming_maintenance_in_the_chosen_period(bureau, upkeep):
     assert _dues(bureau, upkeep, periode=90, q="40 JOURS") == [40]
     row = upcoming.rows(bureau, upcoming.Filters({}).filters(), upkeep)[0]
     assert row["subject"].text == "Contrôle à 10 jours"
+    assert row["state"] == Pill("Actif", "ok")  # G13 : pastille de la liste des entretiens
     assert row["rhythm"] == "Tous les 6 mois"
     assert row["created"] <= row["due"]
+
+
+def test_the_file_takes_the_value_kept_for_the_export():
+    """D-586 : la page montre « Intervention » (le rendez-vous, rien sans rendez-vous) ; le
+    fichier garde « Date » et sa valeur, la date de « Suivi » (D-470), lue sous ``export_key``."""
+    day = date(2026, 12, 8)
+    page = Column("date", "Intervention", "date", export_label="Date", export_key="tracked")
+    plain = Column("date", "Date", "date")
+    work = Column("work", "Travail")
+    kept = file_rows([{"date": None, "tracked": day, "work": "Fuite"}], [page, work])
+    assert kept == file_rows([{"date": day, "work": "Fuite"}], [plain, work])

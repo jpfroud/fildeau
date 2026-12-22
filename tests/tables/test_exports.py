@@ -53,6 +53,15 @@ def test_the_csv_is_the_shared_excel_csv(office, trial):
     assert rows[1] == ["E-00001", "'+Sacha Exemple", "1.50"]
 
 
+def test_the_no_order_file_keeps_the_titles_decided_with_its_columns(office):
+    """D-470 et D-586 : la page dit « Intervention » et « Reçue depuis » ; le fichier garde
+    « Date », décidée avec ses colonnes, et dit « Reçue depuis » comme la page."""
+    response = office.get(reverse("tables:export", args=["sans-bon", "csv"]))
+    titles = make.csv_rows(response.content)[0]
+    assert titles[1:3] == ["Date", "Reçue depuis"]
+    assert "Intervention" not in titles
+
+
 def test_the_file_holds_every_page(office, trial):
     trial(120)
     rows = make.sheet_rows(_export(office).content)
@@ -126,14 +135,20 @@ def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
 
     params = {"tri": "remaining", "ordre": "desc"}
     page = office.get(reverse("tables:worksites"), params).content.decode()
-    shown = re.findall(r'<td class="tbl-link"><a href="/chantiers/[^"]+">([^<]+)</a></td><td', page)
+    shown = re.findall(
+        r'<td class="tbl-link tbl-nowrap" data-label="[^"]*">'
+        r'<a href="/chantiers/[^"]+">([^<]+)</a></td><td',
+        page,
+    )
     rows = make.sheet_rows(_export(office, **params).content)
-    assert [row[0] for row in rows[1:]] == shown
+    # Le nom d'abord (G8), puis le numéro : le fichier suit l'ordre des colonnes de la page.
+    assert list(rows[0][:2]) == ["Nom", "Numéro"]
+    assert [row[1] for row in rows[1:]] == shown
     assert shown[:3] == [sites.late.number, sites.running.number, sites.finished.number]
     remaining = rows[0].index("Reste à facturer")
     assert [row[remaining] for row in rows[1:4]] == [48763.2, 38763.2, 15000]
     assert rows[0].index("Heures du chantier") == rows[0].index("Budget d'heures") + 1
-    running = next(row for row in rows if row[0] == sites.running.number)
+    running = next(row for row in rows if row[1] == sites.running.number)
     assert running[rows[0].index("Heures du chantier")] == 25.5  # 1 530 min en heures décimales
     assert running[rows[0].index("Budget d'heures")] == 40
     assert running[rows[0].index("Travaux à facturer")] == 2
@@ -145,11 +160,12 @@ def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
 
 def test_the_hours_page_and_file_end_with_the_total(office, technicien, technicien_b, team_hours):
     page = office.get(reverse("tables:hours"), {"mois": "2026-11"}).content.decode()
-    assert '<tr class="tbl-total"><td class="tbl-link">Total</td>' in page
+    assert '<tr class="tbl-total"><td class="tbl-link" data-label="Personne">Total</td>' in page
     assert '<option value="2026-11" selected>Novembre 2026</option>' in page
     data = office.get(reverse("tables:export", args=["heures", "xlsx"]), {"mois": "2026-11"})
     rows = make.sheet_rows(data.content)
-    assert list(rows[0]) == ["Personne", "Heures effectuées", "Heures en plus", "Semaines validées"]
+    titles = ["Personne", "Heures effectuées", "Heures supplémentaires", "Semaines validées"]
+    assert list(rows[0]) == titles
     assert [row[0] for row in rows[1:-1]] == sorted(
         [technicien.display_name, technicien_b.display_name]
     )

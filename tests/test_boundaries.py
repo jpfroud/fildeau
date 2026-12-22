@@ -464,7 +464,8 @@ DOCUMENT_LINKS = {
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
 # « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).
 CHAT_LINKS = {
-    "core/sections.py": ["chat:groups"],
+    # F11 de la relecture du bureau (D-439) : onglets « Mes groupes » et « Tous les groupes ».
+    "core/sections.py": ["chat:all", "chat:groups"],
     "core/templates/base.html": ["chat:groups"],
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
@@ -780,18 +781,30 @@ def test_other_apps_name_only_these_table_routes():
 
 
 def test_only_the_subcontractors_call_the_linked_group_services():
-    """Les groupes liés à un chantier (lot F11, R6) s'écrivent sans les contrôles « gère le
-    groupe » ni « groupe actif » : seuls les sous-traitants (réconciliation) les appellent."""
+    """Les groupes liés à un chantier ou à une entreprise (lot F11, R6 ; lot L7, D-512)
+    s'écrivent sans les contrôles « gère le groupe » ni « groupe actif » : seuls les
+    sous-traitants (réconciliation) appellent un service lié, présent ou futur (revue A7)."""
     callers = sorted(
         path.relative_to(APPS).as_posix()
         for path in APPS.rglob("*.py")
-        if re.search(r"\blinked_(create|add|remove)\(", path.read_text(encoding="utf-8"))
+        if re.search(r"\blinked_\w+\(", path.read_text(encoding="utf-8"))
     )
     assert all(
         name == "chat/services.py" or name.startswith("subcontractors/") for name in callers
     ), callers
     # Le test ne passe pas à vide : la réconciliation des groupes les appelle bien.
     assert "subcontractors/groups.py" in callers
+
+
+def test_only_the_import_creates_a_closed_intervention():
+    """``create_closed_intervention`` crée une intervention déjà close, sans les étapes du
+    terrain ni du bureau (lot L7, D-476) : seuls son module et l'import des tableaux la nomment."""
+    callers = sorted(
+        path.relative_to(APPS).as_posix()
+        for path in APPS.rglob("*.py")
+        if "create_closed_intervention" in path.read_text(encoding="utf-8")
+    )
+    assert callers == ["interventions/services.py", "tables/imports/interventions.py"]
 
 
 def test_notifications_read_the_worksites_only_through_their_doors():

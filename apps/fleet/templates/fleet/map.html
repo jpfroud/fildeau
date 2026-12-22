@@ -1,9 +1,12 @@
 {% extends "base.html" %}
-{% load static shell %}
+{% load shell static texts %}
 {% block title %}Carte du jour{% endblock %}
-{% block content %}
+{# R-110 : dans l'en-tête, la carte est mesurée une fois ses styles appliqués (iPad : 52 px dessinés sur 432 quand ils étaient dans le corps). #}
+{% block head_styles %}
   <link rel="stylesheet" href="{% static 'fleet/leaflet/leaflet.css' %}">
   <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
+{% endblock %}
+{% block content %}
   <h1 class="page-title i-pin">Géolocalisation</h1>
   {# Rubrique « Géolocalisation » (lot F12, s1-16) : onglets « Carte du jour » et « Véhicules ». #}
   <div class="list-bar fleet-bar">
@@ -17,21 +20,24 @@
       {# Carte sans nom de région : la zone de la carte porte seule le nom « Carte des lieux du jour ». #}
       <section class="card day-map-card">
         <div class="card-head">
-          <h2 id="carte-titre" class="i-pin">Carte des lieux du jour</h2>
+          <h2 id="carte-titre" class="card-title i-pin">Carte des lieux du jour</h2>
           <span class="day-map-date">{{ day }}</span>
         </div>
         <div class="day-map-area" id="carte" role="region" aria-label="Carte des lieux du jour" data-source="{% url 'fleet:map_data' %}" data-tiles="{{ tiles.url }}" data-attribution="{{ tiles.attribution }}" data-min-zoom="{{ tiles.min_zoom }}" data-max-zoom="{{ tiles.max_zoom }}" data-max-native-zoom="{{ tiles.max_native_zoom }}"></div>
         <p class="day-map-failed" role="status" hidden>La carte ne s'affiche pas ; la liste reste complète.</p>
-        <p class="hint">Chaque lieu est dans la liste{% if places|length > 1 %} des {{ places|length }} lieux{% endif %}, avec son adresse, sa plage horaire et les intervenants prévus.</p>
+        {# Aucun lieu placé, la recherche finie (A-G20) : une phrase à la place de la carte. #}
+        <p class="day-map-none" data-map-none hidden>Aucun lieu n'a de position sur la carte aujourd'hui : chaque lieu est dans la liste, avec son adresse.</p>
+        {# Légende (G5) : deux couleurs de repère, et combien de lieux sont sur la carte (map.js). #}
+        <p class="day-map-legend"><span class="day-map-key day-map-key--job">Intervention</span><span class="day-map-key day-map-key--step">Étape de chantier</span><span class="day-map-count" data-map-count role="status"></span></p>
       </section>
       <div class="day-map-lists">
         <section class="card day-places" aria-labelledby="lieux-titre">
           <div class="card-head">
-            <h2 id="lieux-titre" class="i-list">Lieux du jour ({{ places|length }})</h2>
+            <h2 id="lieux-titre" class="card-title i-list">Lieux du jour ({{ places|length }})</h2>
           </div>
           {% if places %}
             <ul class="day-place-list">
-              {% for place in places %}{% include "fleet/_place.html" %}{% endfor %}
+              {% for place, outcome in place_rows %}{% include "fleet/_place.html" %}{% endfor %}
             </ul>
           {% else %}
             <p class="day-map-empty">Aucun lieu prévu aujourd'hui au planning de l'équipe.</p>
@@ -42,7 +48,7 @@
           {# Positions du jour (US4, FR-026) : Direction seule, réception activée et secret posé ; la dernière position du jour de chaque véhicule, avec son heure. Les repères (map.js) reprennent le texte de cette liste. #}
           <section class="card day-vehicles" aria-labelledby="vehicules-titre">
             <div class="card-head">
-              <h2 id="vehicules-titre" class="i-van">Véhicules (positions du jour)</h2>
+              <h2 id="vehicules-titre" class="card-title i-van">Véhicules (positions du jour)</h2>
             </div>
             {% if positions %}
               <ul class="day-vehicle-list">
@@ -51,7 +57,7 @@
                     <span class="day-place-icon i-van" aria-hidden="true"></span>
                     <span class="day-place-text">
                       <a class="day-place-title day-vehicle-name" href="{% url 'fleet:vehicle' position.vehicle_id %}">{{ position.vehicle.name }}</a>
-                      <span class="day-place-line day-vehicle-line"><span class="vehicle-plate">{{ position.vehicle.plate }}</span> · position de {{ position.measured_at|time:"H:i" }}</span>
+                      <span class="day-place-line day-vehicle-line"><span class="vehicle-plate">{{ position.vehicle.plate }}</span>{% dot %}position de {{ position.measured_at|time:"H:i" }}</span>
                     </span>
                   </li>
                 {% endfor %}
@@ -66,6 +72,7 @@
     <script src="{% static 'fleet/leaflet/leaflet.js' %}" defer></script>
     <script src="{% static 'fleet/map.js' %}" defer></script>
   {% else %}
-    <p class="day-map-empty">Aucun lieu prévu aujourd'hui au planning de l'équipe. <a href="{% url 'planning:day' %}">Voir le planning du jour</a></p>
+    {# Journée sans lieu : la carte commune d'une liste vide, avec l'action suivante (D-606). #}
+    <div class="card empty-state"><span class="row-icon i-pin" aria-hidden="true"></span><p>Aucun lieu prévu aujourd'hui au planning de l'équipe.</p><a class="button secondary" href="{% url 'planning:day' %}">Voir le planning du jour</a></div>
   {% endif %}
 {% endblock %}

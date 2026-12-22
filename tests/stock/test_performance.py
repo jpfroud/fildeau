@@ -78,6 +78,12 @@ def _pages(item, site) -> dict:
         "liste cherchée": ("office", reverse("stock:index"), {"q": "essai"}, {}),
         "à racheter": ("office", reverse("stock:index"), {"filtre": "a-racheter"}, {}),
         "fiche": ("office", reverse("stock:article", args=[item.pk]), {}, {}),
+        "fiche, tous les mouvements": (
+            "office",
+            reverse("stock:article", args=[item.pk]),
+            {"mouvements": "tout"},
+            {},
+        ),
         "mouvements": ("office", reverse("stock:movements"), {}, {}),
         "prises du chantier": (
             "office",

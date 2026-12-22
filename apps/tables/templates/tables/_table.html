@@ -1,17 +1,17 @@
-{# Tableau d'un onglet (lot F15, FR-028) : titres de colonne (th scope="col") qui trient, aria-sort sur la colonne triée ; au téléphone, le tableau défile dans son cadre, jamais la page. #}
+{# Tableau d'un onglet (lot F15, FR-028) : titres de colonne (th scope="col") qui trient, aria-sort sur la colonne triée. Jusqu'à 1023 px (R-16, décision 13, R-113), une liste a une carte par ligne (un tableau de chiffres reste un tableau) : le titre de chaque colonne écrit devant sa valeur (data-label), une valeur absente omise. #}
 <div class="table-wrap tbl-frame" role="region" aria-labelledby="tbl-titre" tabindex="0">
-  <table class="tbl">
+  <table class="tbl{% if table.cards %} tbl-cards{% endif %}">
     <caption id="tbl-titre" class="visually-hidden">{{ table.title }}, {{ count }}, page {{ page.number }} sur {{ page.paginator.num_pages }}</caption>
     <thead>
-      <tr>{% for head in heads %}<th scope="col" class="tbl-{{ head.column.kind }}"{% if head.sort %} aria-sort="{{ head.sort }}"{% endif %}>{% if head.url %}<a class="tbl-sort" href="{{ head.url }}">{{ head.column.label }}</a>{% else %}{{ head.column.label }}{% endif %}</th>{% endfor %}</tr>
+      <tr>{% for head in heads %}<th scope="col" class="tbl-{{ head.column.kind }}{% if head.column.wide %} tbl-wide{% endif %}{% if head.column.nowrap %} tbl-nowrap{% endif %}"{% if head.sort %} aria-sort="{{ head.sort }}"{% endif %}>{% if head.url %}<a class="tbl-sort" href="{{ head.url }}">{% include "tables/_head_label.html" %}</a>{% else %}{% include "tables/_head_label.html" %}{% endif %}</th>{% endfor %}</tr>
     </thead>
     <tbody>
-      {% for row in rows %}<tr>{% for cell in row %}<td class="tbl-{{ cell.kind }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
+      {% for row in rows %}<tr>{% for cell in row %}<td class="tbl-{{ cell.kind }}{% if cell.wide %} tbl-wide{% endif %}{% if cell.nowrap %} tbl-nowrap{% endif %}{% if cell.absent %} tbl-absent{% endif %}" data-label="{{ cell.label }}">{% if cell.pill %}<span class="status{% if cell.tone %} status--{{ cell.tone }}{% endif %}">{{ cell.text }}</span>{% elif cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
       {% endfor %}
     </tbody>
     {% if total %}
       <tfoot>
-        <tr class="tbl-total">{% for cell in total %}<td class="tbl-{{ cell.kind }}">{{ cell.text }}</td>{% endfor %}</tr>
+        <tr class="tbl-total">{% for cell in total %}<td class="tbl-{{ cell.kind }}{% if cell.wide %} tbl-wide{% endif %}{% if cell.absent %} tbl-absent{% endif %}" data-label="{{ cell.label }}">{{ cell.text }}</td>{% endfor %}</tr>
       </tfoot>
     {% endif %}
   </table>

@@ -10,6 +10,17 @@
 
 ## Clarifications
 
+### Session 2026-12-22 (lot L7, rang 7 du plan des manques)
+
+- Q: Que devient une ligne du tableau des interventions sans bon ? → A: Une intervention close du client déjà dans le répertoire, à l'immeuble repris ou créé : « Terminée » sans numéro de facture, « Facturée » avec ; la date d'intervention est son rendez-vous d'un jour, sans intervenant ; aucun bon joint (D-472).
+- Q: À quoi reconnaît-on une intervention déjà présente ? → A: Même client, même immeuble, même date d'intervention et même travail, comparé sans majuscules ni accents (D-473).
+- Q: Quelles dates refuser ? → A: Une date à venir (une intervention sans bon est déjà faite) et une date d'avant 2000 (D-474).
+- Q: À quel lieu de l'immeuble se range une intervention importée ? → A: À la partie commune « Lieu non précisé » de l'immeuble, reprise ou créée une seule fois : le fichier du client n'a pas de colonne de lieu (D-475, revue technique du rang 7).
+- Q: Quel numéro, quelle date de demande et quel journal pour une intervention importée ? → A: Le numéro de l'année de sa date d'intervention ; la date de la demande est le jour d'intervention ; une seule entrée de journal « Importée », avec son auteur et l'instant réel de l'import ; aucune notification (D-476).
+- Q: Les interventions importées comptent-elles dans les statistiques ? → A: Non : ni dans les interventions demandées ni dans les délais, qui décrivent le travail suivi dans Fildeau (D-477).
+- Q: Où va le travail, et quel numéro de facture est admis ? → A: Le travail va dans la description (5 000 caractères au plus) ; le numéro de facture suit la règle de la saisie au bureau : 40 caractères au plus, jamais « = », « + », « - » ou « @ » en tête (D-478, D-045).
+- Q: Que dit l'aperçu en plus ? → A: Les lignes qui ressemblent à une intervention déjà dans Fildeau (même client, immeuble et jour, ou même numéro de facture), sans les refuser ; combien d'interventions entreront dans « À facturer » ; l'attente des créations à la main quand le fichier a des lignes de l'année en cours (D-479).
+
 ### Session 2026-12-20
 
 - Q: Qui peut importer les fichiers actuels : la Direction seule, ou le Bureau aussi ? → A: La Direction seule ; le Bureau et le terrain sont refusés côté serveur (D-340).
@@ -39,7 +50,7 @@ Au lieu de tenir le fichier Excel des chantiers, une personne du bureau ouvre «
 
 ### User Story 2 - Le bureau suit les interventions sans bon reçu (Priority: P1)
 
-Une intervention peut être faite avant que le bon de travail de la régie arrive (B-78). « Tableaux › Sans bon reçu » liste les interventions qui n'ont encore aucun bon de travail joint : depuis quand, client, lieu, état, intervenants, avec un lien vers la fiche pour y joindre le bon. Le bureau relance les régies à partir de ce tableau, qu'il peut filtrer, trier et exporter.
+Une intervention peut être faite avant que le bon de travail de la régie arrive (B-78). « Tableaux › Sans bon reçu » liste les interventions qui n'ont encore aucun bon de travail joint : date d'intervention, depuis quand, client, lieu, travail, état, intervenants, numéro de facture, avec un lien vers la fiche pour y joindre le bon. Par défaut, ni les particuliers, qui n'envoient jamais de bon, ni les interventions closes : deux filtres les font revoir (lot L7, D-470, D-471). Le bureau relance les régies à partir de ce tableau, qu'il peut filtrer, trier et exporter.
 
 **Why this priority**: c'est le second fichier Excel tenu aujourd'hui ; un bon manquant retarde la facturation.
 
@@ -101,7 +112,7 @@ La Direction ouvre « Tableaux › Statistiques » : interventions par mois (dem
 
 ### User Story 6 - Reprise des fichiers Excel actuels (Priority: P2)
 
-Le client reprend lui-même ses fichiers actuels : répertoire des clients et des lieux, chantiers en cours, articles du dépôt. Pour chaque sorte, il télécharge un modèle de fichier, le remplit (ou adapte le sien aux colonnes du modèle), l'envoie, voit un aperçu avec les erreurs ligne par ligne, corrige son fichier et recommence, puis importe. Rien n'est importé tant qu'une erreur reste.
+Le client reprend lui-même ses fichiers actuels : répertoire des clients et des lieux, chantiers en cours, articles du dépôt, interventions faites sans bon reçu (lot L7, D-472). Pour chaque sorte, il télécharge un modèle de fichier, le remplit (ou adapte le sien aux colonnes du modèle), l'envoie, voit un aperçu avec les erreurs ligne par ligne, corrige son fichier et recommence, puis importe. Rien n'est importé tant qu'une erreur reste.
 
 **Why this priority**: indispensable au démarrage, mais une seule fois ; les tableaux servent tous les jours.
 
@@ -113,10 +124,13 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 2. **Given** le fichier corrigé, **When** il est importé, **Then** les 20 articles existent avec leur stock de départ, et le résumé le dit.
 3. **Given** le même fichier envoyé une seconde fois, **Then** l'aperçu dit « 20 déjà présents » et l'import n'ajoute rien.
 4. **Given** un technicien ou une personne du Bureau ouvre l'adresse de l'import, **Then** l'accès est refusé (D-340).
+5. **Given** un fichier fictif de 12 interventions sans bon de régies (client, adresse, travail, date d'intervention, numéro de facture pour 4 d'entre elles), dont une date à venir et un client absent du répertoire, **When** il est envoyé, **Then** l'aperçu nomme les deux lignes ; corrigé, l'aperçu annonce que 8 interventions entreront dans « À facturer » ; importé, les 12 interventions existent, closes (8 terminées, 4 facturées avec leur numéro), au lieu « Lieu non précisé » de leur immeuble, et « Sans bon reçu » montre les 8 terminées par défaut et les 4 facturées avec l'état « Toutes » ; renvoyé, l'aperçu dit « 12 déjà présentes » (D-472 à D-479).
 
 ### Edge Cases
 
-- Tableau vide (aucun chantier, aucune intervention sans bon) : une phrase simple remplace le tableau ; l'export donne un fichier avec les seuls titres de colonnes.
+- Tableau lu au téléphone (vrai Safari d'iPhone, R-16, R-17, 22.12.2026) : une carte par ligne, le nom ou le numéro en titre, puis chaque valeur précédée du titre de sa colonne, une valeur absente omise ; les filtres repliés derrière « Filtrer (n) », n filtres appliqués, comme « Suivi » et « Documents ». Le tri par les titres de colonne reste au bureau.
+- Petits textes (R-87 à R-89) : le lien d'une rangée au niveau du reste de la rangée ; une case à cocher des filtres suit le champ d'au-dessus au téléphone ; « Sans bon depuis : N'importe quand » ; plus de 999 heures groupées par milliers (« 1'964 h 19 ») ; zéro jour se dit « Aujourd'hui » (déjà depuis F12).
+- Tableau vide (aucun chantier, aucune intervention sans bon) : une phrase simple remplace le tableau ; l'export donne un fichier avec les seuls titres de colonnes. La phrase distingue « rien encore » (rien du tout, quels que soient les filtres : « Aucun chantier pour l'instant. ») de « rien pour ces filtres » (des lignes existent, les filtres les cachent) ; elle n'affirme jamais ce qu'elle ne sait pas (« Sans bon reçu » ne dit plus que tout a son bon quand il n'y a rien) (cahier de recette, 22.12.2026).
 - Beaucoup de lignes : le tableau se lit par pages ; l'export prend toutes les lignes filtrées, jusqu'à une limite annoncée.
 - Chantier annulé : absent par défaut, visible avec le filtre « Annulés » ; facturé : « Facturé » et plus de reste à facturer.
 - Chantier sans montant de devis : devis, reste à facturer et rentabilité affichent « — » plutôt qu'un zéro trompeur.
@@ -125,6 +139,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - Valeurs d'un fichier d'export commençant par « = », « + », « - » ou « @ » : neutralisées pour qu'un tableur ne les exécute pas comme une formule.
 - Import : fichier vide, mauvais format, colonnes manquantes ou en trop, fichier trop grand, texte mal encodé, dates et nombres à la manière suisse (« 1'250.50 », « 1 250,50 », « 05.12.2026 ») ; deux lignes identiques dans le même fichier ; ligne qui existe déjà dans Fildeau.
 - Import interrompu (fermeture de la page, deux envois en même temps) : jamais d'import partiel ; un second import du même fichier trouve tout « déjà présent ».
+- Interventions sans bon : une ligne qui reprend une intervention déjà saisie à la main (autre texte de travail) est annoncée comme ressemblante, pas refusée ; une intervention créée à la main pendant l'import d'un fichier de l'année en cours attend la fin de l'import, et l'aperçu le dit (D-479).
 - Un technicien ou une personne sans droit qui devine une adresse : refus côté serveur, sans montrer de donnée.
 
 ## Requirements *(mandatory)*
@@ -137,11 +152,11 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-002**: Un technicien NE DOIT avoir accès à aucun tableau, aucune statistique ni à l'import : rubrique absente de son menu, et chaque adresse refusée côté serveur, sans donnée.
 - **FR-003**: Le tableau « Chantiers » DOIT montrer par chantier : numéro, nom, client, lieu, responsable, état, avancement (étapes terminées sur le total), prochaine échéance ou retard, devis, acomptes, reste à facturer, budget d'heures, heures du chantier, travaux supplémentaires à facturer ; mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7).
 - **FR-004**: La colonne « Rentabilité » DOIT n'exister que pour la Direction, à l'écran comme dans l'export ; le Bureau ne voit jamais la rentabilité ni le coût horaire (lot F7).
-- **FR-005**: Le tableau « Sans bon reçu » DOIT lister les interventions non annulées sans aucun bon de travail joint : numéro, depuis combien de jours, client, lieu, état, intervenants, lien vers la fiche ; une intervention sort du tableau dès qu'un bon y est joint.
+- **FR-005**: Le tableau « Sans bon reçu » DOIT lister les interventions non annulées sans aucun bon de travail joint : numéro, date d'intervention, depuis combien de jours, client, lieu, travail, état, intervenants, numéro de facture, lien vers la fiche ; une intervention sort du tableau dès qu'un bon y est joint. Par défaut, il NE DOIT montrer ni les demandeurs de type « Particulier » ni les interventions closes (facturées, non facturables) ; les filtres « Clients » et « État » DOIVENT permettre de les revoir (lot L7, D-470, D-471).
 - **FR-006**: Le tableau « Heures par mois » DOIT montrer, pour le mois choisi, par personne suivie : heures effectuées, heures en plus de la journée de base, semaines validées sur le nombre de semaines du mois, et un total ; mêmes chiffres que la carte du mois de la personne (lot F6).
-- **FR-007**: Le tableau « À facturer » DOIT reprendre les éléments de la page « À facturer » (interventions et chantiers), avec type, numéro, client, lieu, date de fin et lien.
+- **FR-007**: Le tableau « À facturer » DOIT reprendre les éléments de la page « À facturer » (interventions et chantiers), avec type, numéro, objet ou nom du chantier, demandeur ou client, lieu, date de fin, heures facturables, travaux supplémentaires et lien, puis un lien vers la page « À facturer » (lot L7, D-437).
 - **FR-008**: Le tableau « Entretiens à venir » DOIT lister les prochaines échéances des entretiens actifs (lot F14) : échéance, client, lieu, rythme, jour de création de la demande ; filtre par période (30, 60, 90 jours).
-- **FR-009**: Chaque tableau DOIT offrir des filtres adaptés, un tri par colonne (croissant et décroissant) et une recherche simple ; filtres et tri restent dans l'adresse de la page, qu'on peut garder ou partager au bureau.
+- **FR-009**: Chaque tableau DOIT offrir des filtres adaptés, un tri par colonne (croissant et décroissant) et une recherche simple ; filtres et tri restent dans l'adresse de la page, qu'on peut garder ou partager au bureau. Complété le 22.12.2026 (relecture de l'iPad, D-572) : jusqu'à 1023 px, la règle commune des listes (une carte par ligne, filtres derrière « Filtrer ») ; les exports sous la liste ; « Heures par mois », un tableau de chiffres, reste un tableau à toute taille, sa première colonne fixe.
 - **FR-010**: Chaque tableau DOIT se lire par pages et indiquer le nombre total de lignes filtrées.
 - **FR-011**: Chaque tableau DOIT s'exporter vers un tableur avec les lignes filtrées, dans l'ordre affiché, avec les mêmes colonnes et les mêmes droits qu'à l'écran ; montants, heures et dates en vraies valeurs de tableur ; fichier Excel (.xlsx) ou CSV, jusqu'à 10 000 lignes, au-delà un message demande de filtrer (D-341).
 - **FR-012**: Chaque export DOIT être noté au journal (qui, quel tableau, quels filtres, combien de lignes), jamais le contenu des lignes.
@@ -150,13 +165,13 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 **Statistiques (Direction)**
 
 - **FR-014**: L'onglet « Statistiques » DOIT être réservé à la Direction : refusé au Bureau et au terrain, côté serveur.
-- **FR-015**: Il DOIT montrer, sur les douze derniers mois par défaut : interventions par mois (demandées, terminées), délais par mois (médiane en jours de la création de la demande au premier « Démarrer », et de la création au premier passage à « Terminée », avec le nombre compté, D-342), heures par personne, rentabilité des chantiers terminés (règle du lot F7).
-- **FR-016**: Chaque graphique DOIT se lire sans couleur (valeurs écrites, motifs ou libellés) et DOIT être suivi du tableau de ses chiffres, lisible au lecteur d'écran.
+- **FR-015**: Il DOIT montrer, sur les douze derniers mois par défaut : interventions par mois (demandées, terminées), délais par mois (médiane en jours de la création de la demande au premier « Démarrer », et de la création au premier passage à « Terminée », avec le nombre compté, D-342), heures par personne, rentabilité des chantiers terminés (règle du lot F7). Les interventions importées (FR-030) n'entrent ni dans les demandées ni dans les délais (D-477).
+- **FR-016**: Chaque graphique DOIT se lire sans couleur (valeurs écrites, motifs ou libellés) et DOIT être suivi du tableau de ses chiffres, lisible au lecteur d'écran. Complété le 22.12.2026 (relecture du vrai Safari d'iPhone, R-15) : au téléphone, chaque graphique est redessiné une rangée par libellé, ses textes à 12 px au moins, et le tableau de ses chiffres se replie sous « Voir les chiffres » ; au bureau, les chiffres restent affichés ; les délais se disent « Délai avant le début » et « Délai jusqu'à la fin » (relecture du 22.12.2026, D-571 : le dernier mois écrit une fois au-dessus des tuiles, une valeur avec son unité, « le jour même », « 1 jour », « 2,5 jours » ; aucun chiffre au-dessus d'une barre vide).
 - **FR-017**: La période DOIT pouvoir changer (douze derniers mois, année civile) ; un mois sans donnée vaut zéro.
 
 **Import (reprise des fichiers actuels)**
 
-- **FR-018**: L'import DOIT accepter trois sortes de fichiers : répertoire (clients et lieux), chantiers, articles du dépôt ; aucune autre.
+- **FR-018**: L'import DOIT accepter quatre sortes de fichiers : répertoire (clients et lieux), chantiers, articles du dépôt, interventions sans bon (lot L7, D-472) ; aucune autre.
 - **FR-019**: Pour chaque sorte, un modèle de fichier DOIT être téléchargeable (colonnes, une ligne d'exemple fictive, consignes) ; la ligne d'exemple laissée telle quelle est refusée à la vérification, pour qu'aucune donnée fictive n'entre dans les données réelles.
 - **FR-020**: Un fichier envoyé DOIT d'abord donner un aperçu : nombre de lignes à créer, lignes déjà présentes, et chaque erreur avec son numéro de ligne, sa colonne et sa raison en français simple.
 - **FR-021**: L'import NE DOIT être possible que sans aucune erreur, et DOIT être tout ou rien : soit toutes les lignes valides sont créées, soit aucune.
@@ -164,6 +179,8 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-023**: Un article importé DOIT entrer avec son stock de départ comme un mouvement du dépôt, pour que le stock reste égal à la somme des mouvements (lot F9).
 - **FR-024**: Le fichier envoyé et son contenu NE DOIVENT jamais être enregistrés : lus le temps de la vérification, puis de nouveau le temps de l'import (D-346) ; jamais renvoyés ni montrés à une autre personne.
 - **FR-025**: Chaque import DOIT être noté au journal (qui, quelle sorte, combien de lignes créées et déjà présentes), jamais le contenu du fichier.
+- **FR-030**: Une intervention importée DOIT être créée close, pour un client déjà dans le répertoire et un immeuble repris ou créé, au lieu « Lieu non précisé » de cet immeuble (D-475) : « Terminée » sans numéro de facture, « Facturée » avec un numéro conforme à la règle de la saisie (D-478) ; sa date d'intervention, jamais à venir, est son rendez-vous d'un jour, sans intervenant, la date de sa demande et l'année de son numéro ; une seule entrée de journal « Importée » (auteur, instant réel), aucune notification (D-476) ; le travail est sa description (D-478) ; elle n'a aucun bon de travail joint, donc elle entre dans « Sans bon reçu » (D-472). Une intervention déjà présente (même client, même immeuble, même date, même travail) est comptée « déjà présente » (D-473). L'aperçu DOIT annoncer les lignes qui ressemblent à une intervention de Fildeau, le nombre qui entrera dans « À facturer » et l'attente des créations à la main de l'année en cours (D-479).
+- **FR-031**: Après un import de chantiers, la page de l'import DOIT dire combien de chantiers non annulés n'ont encore aucune étape (un chantier importé n'en a pas : il n'est dans aucun planning tant que le bureau ne lui en ajoute pas), avec un lien vers les chantiers en préparation (cahier de recette V13, 22.12.2026).
 - **FR-026**: Un fichier importé DOIT être un fichier Excel (.xlsx) ou CSV (UTF-8 ou Windows, séparateur « ; » ou « , »), d'au plus 5 Mo et 5 000 lignes ; ces limites sont annoncées sur la page (D-341).
 
 **Transversal**
@@ -195,12 +212,12 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 ## Assumptions
 
 - Les colonnes exactes des fichiers Excel du client sont dans les documents métier privés, jamais dans le dépôt ; les tableaux s'appuient sur les données de Fildeau, et la correspondance se valide au premier usage (D-112, « à valider au premier usage »).
-- « Sans bon reçu » : aucune pièce jointe de type « Bon de travail » encore présente sur l'intervention ; les interventions annulées n'y figurent pas.
+- « Sans bon reçu » : aucune pièce jointe de type « Bon de travail » encore présente sur l'intervention ; les interventions annulées n'y figurent pas ; les particuliers et les interventions closes seulement si un filtre le demande (D-471).
 - Les heures viennent des règles du lot F6 (heures effectuées, heures en plus, semaines validées) et la rentabilité de celles du lot F7 (devis moins heures du chantier fois le coût horaire moyen, Direction seulement).
 - Les exports reprennent le mécanisme d'export existant (lot L5).
 - Les statistiques et tableaux sont calculés à la demande ; aucune donnée nouvelle n'est stockée, sauf l'import en cours et les lignes du journal.
 - Aucune notification nouvelle.
 - Aucun agent ne voit les fichiers réels du client : le client importe lui-même ; les essais utilisent des fichiers fictifs.
 - Fuseau horaire Europe/Zurich ; les mois sont des mois civils.
-- Hors périmètre : tableur libre (les fichiers Excel se rangent dans Documents), rapports sur mesure, envoi programmé de rapports, appel à bexio (lot F13), import d'autres fichiers que les trois sortes listées, mise à jour de fiches existantes par un import.
-- Contraintes : droits contrôlés côté serveur et couverts par des essais de refus ; données fictives seulement ; changements de la base compatibles avec la version en service ; décisions D-340 à D-349 ; menaces TM-085 à TM-089.
+- Hors périmètre : tableur libre (les fichiers Excel se rangent dans Documents), rapports sur mesure, envoi programmé de rapports, appel à bexio (lot F13), import d'autres fichiers que les quatre sortes listées, mise à jour de fiches existantes par un import, annulation d'un import entier d'un coup (une intervention importée se retire une à une, par les actions existantes).
+- Contraintes : droits contrôlés côté serveur et couverts par des essais de refus ; données fictives seulement ; changements de la base compatibles avec la version en service ; décisions D-340 à D-349 et D-470 à D-479 ; menaces TM-085 à TM-089 et TM-098.

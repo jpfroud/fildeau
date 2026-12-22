@@ -100,4 +100,5 @@ def test_the_dashboard_boxes_say_what_will_fill_them(login_client, direction):
 
 def test_all_groups_says_how_to_create_one(login_client, direction):
     page = _page(login_client(direction), "chat:all")
-    assert f'<a href="{reverse("chat:create")}">Nouveau groupe</a>' in page
+    # La carte des listes vides (B-F13, lot L7) : « Nouveau groupe » en bouton dans la carte.
+    assert f'<a class="button secondary" href="{reverse("chat:create")}">Nouveau groupe</a>' in page

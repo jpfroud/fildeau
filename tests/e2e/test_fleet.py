@@ -326,7 +326,25 @@ def test_the_day_map_shows_each_place_and_its_marker(page: Page, screen: str):
         expect(page.locator(f"#{place['id']} .day-place-unplaced")).to_be_hidden()
     expect(_marker(page, lost["address"])).to_have_count(0)
     expect(page.locator(f"#{lost['id']}").get_by_text(UNPLACED)).to_be_visible()
+    # G5 : repère bleu d'une intervention, et la légende compte les lieux placés ou non.
+    expect(_marker(page, placed[0]["address"]).locator(".day-map-pin--job")).to_have_count(1)
+    counted = page.locator("[data-map-count]")
+    expect(counted).to_contain_text("sur la carte")
+    expect(counted).to_contain_text("sans position")
     expect(page.get_by_text(FAILED)).to_be_hidden()
+    # A-F15 : la flèche des autres listes sur chaque lieu, à droite, sans rien recouvrir.
+    for place in day:
+        arrow = page.locator(f"#{place['id']}").evaluate(
+            """(row) => {
+              const after = getComputedStyle(row, '::after');
+              const side = row.querySelector('.day-place-side').getBoundingClientRect();
+              const box = row.getBoundingClientRect();
+              const width = parseFloat(after.width);
+              const right = box.right - parseFloat(after.right);
+              return {image: after.backgroundImage, clear: side.right <= right - width + 1};
+            }"""
+        )
+        assert arrow["image"].startswith("url(") and arrow["clear"], (place["id"], arrow)
 
     page.locator(f"#{placed[1]['id']}").get_by_role("button", name="Sur la carte").click()
     popup = page.locator(".leaflet-popup-content")
@@ -343,6 +361,42 @@ def test_the_day_map_shows_each_place_and_its_marker(page: Page, screen: str):
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page)
     page.set_viewport_size(back)
+
+
+IPAD = {"width": 820, "height": 1180}
+
+
+def _tiles_reach_the_bottom(page: Page) -> bool:
+    """Les tuiles chargées couvrent le cadre de la carte jusqu'en bas."""
+    return page.evaluate(
+        """() => {
+          const frame = document.getElementById("carte").getBoundingClientRect();
+          const tiles = [...document.querySelectorAll("#carte img.leaflet-tile-loaded")];
+          const bottom = Math.max(0, ...tiles.map((tile) => tile.getBoundingClientRect().bottom));
+          return frame.height > 200 && bottom >= frame.bottom - 1;
+        }"""
+    )
+
+
+@pytest.mark.browser_context_args(viewport=IPAD)
+def test_the_day_map_fills_its_frame_when_its_styles_come_late(page: Page):
+    """R-110 (vrai iPad : 52 px dessinés sur 432) : la feuille de style de la rubrique arrive
+    après la carte ; la carte recalcule sa taille et se dessine dans tout son cadre."""
+    _serve_tiles(page)
+    _day(_token())
+    late = "**/fleet/fleet*.css"
+    page.route(late, lambda route: route.fulfill(status=200, content_type="text/css", body=""))
+    _login(page, "bureau.demo")
+    _open_map(page)
+    expect(page.locator("#carte.leaflet-container")).to_have_count(1)
+    href = page.locator('link[rel="stylesheet"][href*="fleet/fleet"]').get_attribute("href")
+    page.unroute(late)
+    page.add_style_tag(url=f"{href}?tard=1")
+    # Pas de wait_for_function avec une chaîne : la CSP de la page refuse « eval ».
+    deadline = time.monotonic() + 5
+    while not _tiles_reach_the_bottom(page) and time.monotonic() < deadline:
+        page.wait_for_timeout(100)
+    assert _tiles_reach_the_bottom(page)
 
 
 @pytest.mark.browser_context_args(viewport=OFFICE)
@@ -406,7 +460,7 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
     _accessible(page)
 
     started = time.monotonic()
-    page.get_by_role("link", name="Ajouter un véhicule").click()
+    page.locator(".list-bar").get_by_role("link", name="Ajouter un véhicule").click()
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"ge {digits}")
     page.get_by_label(_label("Conducteur habituel (facultatif)")).select_option(
@@ -482,7 +536,7 @@ def test_each_screen_has_44_px_targets_and_holds_at_320_px(page: Page):
 
     _login(page, "direction.demo")
     _open_vehicles(page)
-    page.get_by_role("link", name="Ajouter un véhicule").click()
+    page.locator(".list-bar").get_by_role("link", name="Ajouter un véhicule").click()
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
     page.get_by_label(_label("Identifiant du traceur (facultatif)")).fill(f"{WIDE}{digits}")
@@ -566,7 +620,7 @@ def test_a_test_position_is_received_shown_then_refused_after_the_cut(
         _open_vehicles(page)
         page.get_by_role("link", name="Positions des véhicules").click()
         expect(page.get_by_role("heading", name="Positions des véhicules")).to_be_visible()
-        expect(page.locator(".reception-details dd").first).to_have_text("en place")
+        expect(page.locator(".reception-details dd").first).to_have_text("branché")
         expect(page.locator(".detail-status")).to_contain_text("Réception coupée")
         _accessible(page)
         page.get_by_label(_label("Employés informés par écrit le")).fill(date.today().isoformat())
@@ -582,9 +636,8 @@ def test_a_test_position_is_received_shown_then_refused_after_the_cut(
         row = page.locator(f"#vehicule-{state['vehicle']}")
         expect(page.get_by_role("heading", name="Véhicules (positions du jour)")).to_be_visible()
         expect(row).to_contain_text(name)
-        expect(row).to_contain_text(
-            f"GE {digits} · position de {measured.astimezone(GENEVA):%H:%M}"
-        )
+        # Le « · » est dessiné, pas écrit (D-407) : il ne fait pas partie du texte.
+        expect(row).to_contain_text(f"GE {digits} position de {measured.astimezone(GENEVA):%H:%M}")
         marker = page.locator(f'.leaflet-marker-icon[title="{name}"]')
         expect(marker).to_be_visible()
         marker.click()

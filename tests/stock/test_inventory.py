@@ -185,3 +185,75 @@ def test_a_stale_count_shows_the_new_stock_and_accepts_a_new_count(office, techn
     data["last_movement"] = services.last_movement(item)
     assert office.post(url, data).status_code == 302
     assert stock(item) == Decimal("21")
+
+
+# Mots et aides du dépôt (relecture du bureau, F8) -------------------------------------------
+
+
+def test_the_sheet_says_add_and_correct_the_stock(office, item):
+    html = office.get(reverse("stock:article", args=[item.pk])).content.decode()
+    assert ">Ajouter du stock</a>" in html and ">Corriger le stock</a>" in html
+    assert ">Entrée</a>" not in html and ">Inventaire</a>" not in html
+
+
+@pytest.mark.parametrize(
+    ("route", "mode", "submit", "done"),
+    [
+        ("stock:entry", "add", "Ajouter au stock", "Stock ajouté."),
+        ("stock:count", "set", "Corriger le stock", "Stock corrigé."),
+    ],
+)
+def test_the_movement_pages_show_the_stock_before_saving(office, item, route, mode, submit, done):
+    """F8 : le stock actuel et sa valeur après la saisie (movement.js) ; mots d'action."""
+    url = reverse(route, args=[item.pk])
+    html = office.get(url).content.decode()
+    assert 'data-stock-current="10.00"' in html and f'data-stock-mode="{mode}"' in html
+    assert 'data-stock-after aria-live="polite"' in html and "stock/movement.js" in html
+    assert f">{submit}</button>" in html
+    data = {"quantity": "12", "unit": "pce"}
+    if mode == "set":
+        data["last_movement"] = services.last_movement(item)
+    response = office.post(url, data, follow=True)
+    assert done in response.content.decode()
+
+
+def test_the_edit_page_says_where_the_stock_changes(office, item):
+    html = office.get(reverse("stock:article_edit", args=[item.pk])).content.decode()
+    assert escape("Il se change avec « Ajouter du stock » et « Corriger le stock »") in html
+    assert "stock/movement.js" not in html
+
+
+def test_the_unit_is_chosen_from_the_list(office, item):
+    """F8 : une liste d'unités, plus de texte libre ; une autre valeur est refusée."""
+    url = reverse("stock:article_new")
+    html = office.get(url).content.decode()
+    assert '<select name="unit"' in html and '<option value="m">m (mètres)</option>' in html
+    data = {"family": item.family.pk, "name": "Tube d'essai", "unit": "pièces", "quantity": "1"}
+    response = office.post(url, data)
+    assert escape("Choisissez une unité de la liste.") in response.content.decode()
+    assert not Article.objects.filter(name="Tube d'essai").exists()
+
+
+def test_an_older_unit_stays_on_its_article(office, item):
+    """Un article d'avant la liste garde son unité, que la modification renvoie telle quelle."""
+    Article.objects.filter(pk=item.pk).update(unit="pièce")
+    url = reverse("stock:article_edit", args=[item.pk])
+    assert '<option value="pièce" selected>pièce</option>' in office.get(url).content.decode()
+    data = {
+        "family": item.family.pk,
+        "name": "Joint d'essai 40 mm",
+        "unit": "pièce",
+        "threshold": "",
+        "location": "Étagère C",
+        "version": Article.objects.get(pk=item.pk).version,
+    }
+    assert office.post(url, data).status_code == 302
+    item.refresh_from_db()
+    assert item.unit == "pièce" and item.location == "Étagère C"
+    other = office.get(reverse("stock:article_new")).content.decode()
+    assert 'value="pièce"' not in other  # la liste des nouveaux articles reste la même
+
+
+def test_the_rename_page_goes_back_to_the_families(office, item):
+    html = office.get(reverse("stock:family_rename", args=[item.family.pk])).content.decode()
+    assert '<span class="visually-hidden">Retour aux familles</span>' in html

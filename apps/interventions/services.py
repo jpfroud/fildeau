@@ -5,7 +5,7 @@ journalisé dans la même transaction que la modification.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, time
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -17,7 +17,7 @@ from apps.directory.models import RequesterKind
 
 from . import absences, extensions, planning
 from .access import check_office
-from .appointments import Appointment
+from .appointments import Appointment, AppointmentSlot
 from .models import (
     Assignment,
     ContactRole,
@@ -27,7 +27,7 @@ from .models import (
     Priority,
     Status,
 )
-from .text import squeeze
+from .text import clean_reference, squeeze
 
 STALE = (
     "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
@@ -126,6 +126,42 @@ def create_intervention(
     )
     record(
         "intervention.create",
+        actor=actor,
+        object_type="intervention",
+        object_id=intervention.pk,
+        new_value=intervention.number,
+    )
+    return intervention
+
+
+@transaction.atomic
+def create_closed_intervention(*, actor, requester, location, description, day, invoice_ref=""):
+    """Intervention déjà faite, importée d'un tableur (lot L7, D-472, D-476, D-478).
+
+    Seule création d'une intervention close, appelée par l'import seulement
+    (``tests/test_boundaries.py``) : « Terminée » sans numéro de facture, « Facturée » avec,
+    par la règle de la saisie (D-045) ; numéro de l'année du jour d'intervention ; demande datée
+    du début de ce jour, heure suisse ; rendez-vous d'un jour, sans intervenant ; objet vide, le
+    travail en description. Une seule entrée de journal « Importée », avec l'auteur et l'instant
+    de l'import : ni création ni changement de statut au journal, aucune notification.
+    """
+    check_office(actor)
+    reference = clean_reference(invoice_ref) if squeeze(invoice_ref) else ""
+    intervention = Intervention.objects.create(
+        number=allocate_number(day),
+        requester=requester,
+        location=location,
+        description=description.strip(),
+        status=Status.FACTUREE if reference else Status.TERMINEE,
+        invoice_ref=reference,
+        created_by=actor,
+        created_at=timezone.make_aware(datetime.combine(day, time.min)),
+        appointment_start_date=day,
+        appointment_end_date=day,
+        appointment_slot=AppointmentSlot.JOURNEE,
+    )
+    record(
+        "intervention.import",
         actor=actor,
         object_type="intervention",
         object_id=intervention.pk,

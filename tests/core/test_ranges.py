@@ -11,7 +11,7 @@ from django.core.files.storage import default_storage
 from django.http import Http404
 from django.test import RequestFactory
 
-from apps.documents import ranges
+from apps.core import ranges
 
 CONTENT = bytes(range(256)) * 40  # 10 240 octets fictifs
 SIZE = len(CONTENT)

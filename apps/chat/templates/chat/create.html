@@ -8,6 +8,8 @@
   </div>
   <form method="post" class="card chat-form" novalidate>
     {% csrf_token %}
+    {# R-120 : le bandeau commun des formulaires quand un champ est à corriger. #}
+    {% if form.errors and not form.non_field_errors %}<div class="errors" role="alert"><p>Le groupe n'est pas créé : corrigez les éléments signalés.</p></div>{% endif %}
     {% include "core/form.html" %}
     <div class="actions"><button type="submit" class="cta i-plus">Créer le groupe</button> <a class="button secondary" href="{% url 'chat:groups' %}">Annuler</a></div>
   </form>

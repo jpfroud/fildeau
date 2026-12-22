@@ -2,20 +2,26 @@
 obligatoire, chaque longueur, chaque refus avec sa raison en français, l'existence lue par lots
 et la création par les fonctions des apps."""
 
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
+from apps.core.models import AuditEntry
 from apps.directory import services
 from apps.directory.forms import POSTAL_CODE
-from apps.directory.models import Building, Requester
+from apps.directory.models import Building, Location, Requester
+from apps.interventions.appointments import AppointmentSlot
+from apps.interventions.models import Intervention, Status
 from apps.stock import services as stock
 from apps.stock.models import Article, Family, Kind, Movement
-from apps.tables.imports import articles, directory, worksites
+from apps.tables.imports import articles, directory, interventions, worksites
 from apps.tables.imports.base import NEW, PRESENT, REQUIRED, Line, Problem, too_long
 from apps.worksites import services as sites
 from apps.worksites.models import Worksite
+from tests import factories
 
 ARTICLE = {
     "Famille": "Robinetterie",
@@ -351,3 +357,299 @@ def test_worksites_are_created_in_preparation(direction, make_user):
 def test_the_worksite_preview_says_a_hand_made_worksite_waits_for_the_import():
     assert worksites.KIND.announce([_line(worksites.KIND, WORKSITE)]) == [worksites.WAIT]
     assert worksites.KIND.announce([]) == []
+
+
+INTERVENTION = {
+    "Type de client": "Régie",
+    "Nom du client": "Régie Exemple SA",
+    "Rue": "Chemin des Essais",
+    "Numéro": "5",
+    "NPA": "1200",
+    "Localité": "Genève",
+    "Travail": "Remplacement du mitigeur de la cuisine.",
+    "Date d'intervention": "04.03.2025",
+    "N° de facture": "F-2025-014",
+}
+DAY = date(2025, 3, 4)
+
+
+def test_an_intervention_line_is_read():
+    line = _line(interventions.KIND, INTERVENTION)
+    assert line.problems == []
+    assert (line.values["day"], line.values["invoice_ref"]) == (DAY, "F-2025-014")
+    bare = {"Numéro": "", "N° de facture": " ", "Date d'intervention": "2025-03-04"}
+    line = _line(interventions.KIND, {**INTERVENTION, **bare})
+    assert (line.problems, line.values["day"], line.values["invoice_ref"]) == ([], DAY, "")
+    # Le travail garde ses lignes, comme à la saisie ; espaces en trop retirés de chacune.
+    written = {"Travail": "  Mitigeur   changé.\n Joint refait.  "}
+    line = _line(interventions.KIND, {**INTERVENTION, **written})
+    assert line.values["description"] == "Mitigeur changé.\nJoint refait."
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Type de client", "Nom du client", "Rue", "NPA", "Localité", "Travail", "Date d'intervention"],
+)
+def test_each_required_intervention_column(title):
+    assert _reasons(_line(interventions.KIND, {**INTERVENTION, title: " "})) == {(title, REQUIRED)}
+
+
+@pytest.mark.parametrize(
+    ("title", "limit"),
+    [("Nom du client", 200), ("Rue", 200), ("Numéro", 20), ("Localité", 100), ("Travail", 5000)],
+)
+def test_each_intervention_length(title, limit):
+    assert _line(interventions.KIND, {**INTERVENTION, title: "x" * limit}).problems == []
+    too_much = _line(interventions.KIND, {**INTERVENTION, title: "x" * (limit + 1)})
+    assert _reasons(too_much) == {(title, too_long(limit))}
+
+
+@pytest.mark.parametrize(
+    ("reference", "reason"),
+    [
+        (
+            "=1+1",
+            "Référence : lettres, chiffres, espaces et - / . _ #, en commençant par une "
+            "lettre ou un chiffre.",
+        ),
+        (
+            "@total",
+            "Référence : lettres, chiffres, espaces et - / . _ #, en commençant par une "
+            "lettre ou un chiffre.",
+        ),
+        ("x" * 41, "La référence fait 40 caractères au plus."),
+    ],
+)
+def test_the_invoice_number_follows_the_rule_of_the_office(reference, reason):
+    """Même règle et mêmes messages que la saisie au bureau (D-045, D-478)."""
+    line = _line(interventions.KIND, {**INTERVENTION, "N° de facture": reference})
+    assert _reasons(line) == {("N° de facture", reason)}
+
+
+def test_an_intervention_date_is_past_and_from_2000(monkeypatch):
+    """D-474 : ni à venir (jour suisse), ni avant 2000. À 23 h 30 en temps universel, il est
+    déjà 0 h 30 le lendemain à Genève : ce lendemain est aujourd'hui."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 22, 23, 30, tzinfo=UTC))
+    for written in ("23.12.2026", "01.01.2000"):
+        line = _line(interventions.KIND, {**INTERVENTION, "Date d'intervention": written})
+        assert line.problems == []
+    refused = {
+        "24.12.2026": interventions.FUTURE,
+        "31.12.1999": interventions.TOO_OLD,
+        "05.12.1926": interventions.TOO_OLD,
+        "31.02.2025": "Écrivez une date comme 05.12.2026.",
+    }
+    for written, reason in refused.items():
+        line = _line(interventions.KIND, {**INTERVENTION, "Date d'intervention": written})
+        assert _reasons(line) == {("Date d'intervention", reason)}
+
+
+def test_the_same_intervention_twice_in_the_file_has_one_key():
+    """Doublon dans le fichier : même client, adresse, date et travail, sans majuscules ni
+    accents."""
+    other = {
+        "Nom du client": "RÉGIE exemple sa",
+        "Rue": "chemin des essais",
+        "Travail": "remplacement du  MITIGEUR de la cuisine.",
+        "Date d'intervention": "2025-03-04",
+        "N° de facture": "",
+    }
+    first = _line(interventions.KIND, INTERVENTION).values
+    second = _line(interventions.KIND, {**INTERVENTION, **other}).values
+    assert interventions.KIND.key(first) == interventions.KIND.key(second)
+    later = _line(interventions.KIND, {**INTERVENTION, "Date d'intervention": "05.03.2025"})
+    assert interventions.KIND.key(later.values) != interventions.KIND.key(first)
+
+
+def _done(direction, client, building, *, day=None, received=None, work="Fuite réparée."):
+    """Une intervention de Fildeau, au premier jour ``day`` ou reçue ``received`` (heure suisse)."""
+    made = factories.intervention(
+        direction,
+        requester_=client,
+        # Un logement par intervention : un lieu est unique dans son immeuble.
+        location_=factories.location(building, designation=work[:100]),
+        description=work,
+    )
+    if day:
+        Intervention.objects.filter(pk=made.pk).update(
+            appointment_start_date=day, appointment_end_date=day, appointment_slot="journee"
+        )
+    if received:
+        Intervention.objects.filter(pk=made.pk).update(created_at=received)
+    return made
+
+
+@pytest.mark.django_db
+def test_interventions_already_present_unknown_clients_and_namesakes(
+    direction, django_assert_num_queries
+):
+    client = factories.requester(name="Régie Exemple SA")
+    factories.requester(name="Régie Double SA")
+    factories.requester(name="Régie Double SA")
+    building = factories.building(
+        street="Chemin des Essais", number="5", postal_code="1200", city="Genève"
+    )
+    _done(direction, client, building, day=DAY, work="Remplacement du mitigeur de la cuisine.")
+    # Sans rendez-vous, la date de « Suivi » est le jour de réception, à Genève.
+    _done(
+        direction,
+        client,
+        building,
+        received=datetime(2025, 3, 5, 23, 30, tzinfo=UTC),
+        work="Détartrage du chauffe-eau",
+    )
+    lines = [
+        _line(
+            interventions.KIND,
+            {
+                **INTERVENTION,
+                "Travail": "REMPLACEMENT du mitigeur de la cuisine.",
+                "N° de facture": "",
+            },
+        ),
+        _line(
+            interventions.KIND,
+            {
+                **INTERVENTION,
+                "Travail": "Détartrage du chauffe-eau",
+                "Date d'intervention": "06.03.2025",
+            },
+        ),
+        _line(interventions.KIND, {**INTERVENTION, "Date d'intervention": "05.03.2025"}),
+        _line(interventions.KIND, {**INTERVENTION, "Travail": "Autre travail."}),
+        _line(interventions.KIND, {**INTERVENTION, "Nom du client": "Inconnue SA"}),
+        _line(interventions.KIND, {**INTERVENTION, "Nom du client": "Régie Double SA"}),
+        _line(interventions.KIND, {**INTERVENTION, "Type de client": "Particulier"}),
+    ]
+    with django_assert_num_queries(2):
+        found = interventions.KIND.look_up(lines)
+    assert found == [
+        PRESENT,
+        PRESENT,
+        NEW,
+        NEW,
+        Problem("Nom du client", worksites.UNKNOWN_CLIENT),
+        Problem("Nom du client", directory.NAMESAKES),
+        Problem("Nom du client", worksites.UNKNOWN_CLIENT),
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("count", [3, 30])
+def test_interventions_present_are_read_in_two_queries(direction, count, django_assert_num_queries):
+    client = factories.requester(name="Régie Exemple SA")
+    building = factories.building(
+        street="Chemin des Essais", number="5", postal_code="1200", city="Genève"
+    )
+    for number in range(count):
+        _done(direction, client, building, day=DAY, work=f"Travail {number}")
+    lines = [
+        _line(interventions.KIND, {**INTERVENTION, "Travail": f"Travail {number}"})
+        for number in range(count)
+    ]
+    with django_assert_num_queries(2):
+        assert interventions.KIND.look_up(lines) == [PRESENT] * count
+
+
+@pytest.mark.django_db
+def test_interventions_are_created_closed_at_an_unspecified_place(direction):
+    client = factories.requester(name="Régie Exemple SA")
+    kept = factories.building(
+        street="Chemin des Essais", number="5", postal_code="1200", city="Genève"
+    )
+    interventions.KIND.create(_line(interventions.KIND, INTERVENTION).values, actor=direction)
+    open_work = {"N° de facture": "", "Travail": "Joint du siphon refait."}
+    interventions.KIND.create(
+        _line(interventions.KIND, {**INTERVENTION, **open_work}).values, actor=direction
+    )
+    elsewhere = {"Rue": "Rue des Exemples", "Numéro": "", "Date d'intervention": "02.01.2026"}
+    interventions.KIND.create(
+        _line(interventions.KIND, {**INTERVENTION, **elsewhere}).values, actor=direction
+    )
+    invoiced, completed, new_place = Intervention.objects.order_by("pk")
+    assert (invoiced.status, invoiced.invoice_ref) == (Status.FACTUREE, "F-2025-014")
+    assert (completed.status, completed.invoice_ref) == (Status.TERMINEE, "")
+    # D-478 : le travail en description, objet vide ; D-476 : numéro de l'année de la date.
+    assert (invoiced.subject, invoiced.description) == ("", INTERVENTION["Travail"])
+    assert [made.number for made in (invoiced, completed, new_place)] == [
+        "2025-0001",
+        "2025-0002",
+        "2026-0001",
+    ]
+    assert timezone.localtime(invoiced.created_at).date() == DAY
+    assert (invoiced.appointment_start_date, invoiced.appointment_end_date) == (DAY, DAY)
+    assert invoiced.appointment_slot == AppointmentSlot.JOURNEE
+    assert not invoiced.assignments.exists()
+    # Immeuble repris, ou créé géré par la régie ; « Lieu non précisé » une fois par immeuble.
+    assert invoiced.location == completed.location
+    assert invoiced.location.building == kept
+    assert new_place.location.building.managing_agency == client
+    assert Location.objects.filter(designation="Lieu non précisé").count() == 2
+    assert invoiced.location.place == "Partie commune : Lieu non précisé"
+    imported = AuditEntry.objects.filter(action="intervention.import")
+    assert sorted(imported.values_list("object_id", flat=True)) == sorted(
+        str(made.pk) for made in (invoiced, completed, new_place)
+    )
+    assert not AuditEntry.objects.filter(action__in=["intervention.create", "intervention.status"])
+
+
+@pytest.mark.django_db
+def test_an_unknown_client_at_creation_is_a_line_error(direction):
+    stranger = {**INTERVENTION, "Nom du client": "Inconnue SA"}
+    with pytest.raises(ValidationError) as refused:
+        interventions.KIND.create(_line(interventions.KIND, stranger).values, actor=direction)
+    assert interventions.KIND.problems(refused.value) == [
+        Problem("Nom du client", worksites.UNKNOWN_CLIENT)
+    ]
+    assert not Intervention.objects.exists()
+
+
+def test_line_numbers_are_written_out_then_capped():
+    assert interventions.line_numbers([4]) == "4"
+    assert interventions.line_numbers([2, 5, 9]) == "2, 5 et 9"
+    twenty = ", ".join(str(number) for number in range(2, 22))
+    assert interventions.line_numbers(list(range(2, 23))) == f"{twenty} et 1 autre"
+    assert interventions.line_numbers(list(range(2, 27))) == f"{twenty} et 5 autres"
+
+
+@pytest.mark.django_db
+def test_the_preview_announces_look_alikes_open_invoices_and_the_wait(
+    direction, django_assert_num_queries, monkeypatch
+):
+    """D-479 : annoncé sans refuser, en une lecture ; rien n'est gardé sur la sorte."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 22, 9, 0, tzinfo=UTC))
+    client = factories.requester(name="Régie Exemple SA")
+    building = factories.building(
+        street="Chemin des Essais", number="5", postal_code="1200", city="Genève"
+    )
+    _done(direction, client, building, day=DAY, work="Contrôle du chauffe-eau.")
+    billed = _done(direction, client, factories.building(), day=date(2024, 6, 1), work="Fuite.")
+    Intervention.objects.filter(pk=billed.pk).update(status="facturee", invoice_ref="F-2025-014")
+    rows = [
+        {"N° de facture": "F-2025-099"},  # même client, immeuble et jour, autre travail
+        {"Date d'intervention": "10.03.2025", "N° de facture": "f-2025-014"},  # même facture
+        {"Date d'intervention": "11.03.2025", "N° de facture": ""},
+        {"Date d'intervention": "12.03.2025", "N° de facture": ""},
+    ]
+    lines = [
+        _line(interventions.KIND, {**INTERVENTION, **row}, number=number)
+        for number, row in enumerate(rows, 2)
+    ]
+    with django_assert_num_queries(1):
+        said = interventions.KIND.announce(lines)
+    assert said == [
+        interventions.ALIKE.format(lines="2 et 3"),
+        interventions.TO_INVOICE.format(count=2),
+    ]
+    this_year = _line(
+        interventions.KIND,
+        {**INTERVENTION, "Date d'intervention": "01.12.2026", "N° de facture": ""},
+        number=6,
+    )
+    assert interventions.KIND.announce([lines[1], this_year]) == [
+        interventions.ALIKE_ONE.format(lines="3"),
+        interventions.TO_INVOICE_ONE,
+        interventions.WAIT,
+    ]
+    assert interventions.KIND.announce([]) == []
+    assert vars(interventions.KIND) == {}

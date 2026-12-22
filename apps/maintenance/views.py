@@ -5,6 +5,9 @@ renvoyé à la connexion. Chaque geste passe par ``services``, sous le verrou de
 avec sa version : une page périmée est refusée sans rien écraser.
 """
 
+import re
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count
@@ -14,7 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 from apps.directory import pickers, search
-from apps.directory.models import Location
+from apps.directory.models import Building, Location
 
 from . import display, forms, schedule, services
 from .models import MaintenanceRule, Occurrence, State
@@ -30,8 +33,13 @@ FILTERS = {
 DEFAULT_FILTER = "actifs"
 # Recherche du lieu sur la page de saisie : quelques immeubles, leurs lieux connus (T014).
 PLACES_SHOWN = 8
-# Fiche : les demandes créées les plus récentes (un entretien hebdomadaire en crée 52 par an).
-REQUESTS_SHOWN = 50
+# « Ajouter cette adresse » (D-431) : « Rue des Bains 12 » tapé devient la rue et le numéro.
+# Un numéro seul est lu, pas l'adresse entière : pas de retour en arrière quadratique
+# (CodeQL, py/polynomial-redos).
+HOUSE_NUMBER = re.compile(r"\d+\s?[A-Za-z]?")
+# Fiche (décision 9) : les dix demandes créées et les dix lignes du journal les plus récentes,
+# puis « Voir tout », sur la même page (un entretien hebdomadaire crée 52 demandes par an).
+SHEET_LINES = 10
 
 
 def _rules():
@@ -77,11 +85,33 @@ def _places(request) -> tuple[str, list]:
     return typed, found
 
 
+def _typed_building(request):
+    """Immeuble connu où ajouter un lieu (``?immeuble=``) ; inconnu : aucun."""
+    pk = pickers.parse_id(request.GET.get("immeuble"))
+    return Building.objects.filter(pk=pk).first() if pk else None
+
+
+def _typed_address(request) -> dict:
+    """Valeurs de départ de « Ajouter cette adresse » : l'immeuble choisi, sinon l'adresse
+    tapée dans la recherche, coupée en rue et numéro quand elle finit par un numéro."""
+    building = _typed_building(request)
+    if building is not None:
+        return {"building_id": building.pk}
+    typed = request.GET.get("adresse", "").strip()[:100]
+    words = typed.split()
+    for size in (2, 1):  # « 12 a » d'abord, puis « 12a » ou « 12 »
+        number = " ".join(words[-size:])
+        if len(words) > size and HOUSE_NUMBER.fullmatch(number):
+            return {"street": " ".join(words[:-size]), "number": number}
+    return {"street": typed}
+
+
 def _page(request, form, *, rule=None, location=None):
     """Formulaire de saisie ou de modification. Sans lieu choisi : d'abord le choix du lieu,
-    seul (recherche de l'adresse, lieux connus de l'immeuble) ; jamais un lieu créé ici."""
-    context = {"form": form, "rule": rule, "location": location}
-    if location is None:
+    seul (recherche de l'adresse, lieux connus de l'immeuble) ; « Ajouter cette adresse » :
+    l'adresse et le lieu saisis dans le formulaire, comme pour une demande (D-431)."""
+    context = {"form": form, "rule": rule, "location": location, "new_place": form.new_place}
+    if location is None and not form.new_place:
         typed, places = _places(request)
         context |= {"typed": typed, "places": places}
     else:
@@ -91,6 +121,8 @@ def _page(request, form, *, rule=None, location=None):
             "preview": _preview_context(values, rule),
             "preview_fields": forms.PREVIEW_FIELDS,
         }
+        if form.new_place:
+            context |= {"place": form.place_pickers(), "common_places": pickers.common_places()}
     return render(request, "maintenance/form.html", context)
 
 
@@ -108,10 +140,11 @@ def create(request):
         form = forms.RuleForm(request.POST, today=today)
         if form.is_valid():
             data = form.cleaned_data
+            requester = form.requester(actor=request.user)
             rule = services.create_rule(
                 actor=request.user,
-                location=data["location"],
-                requester=form.requester(actor=request.user),
+                location=form.place(actor=request.user, requester=requester),
+                requester=requester,
                 subject=data["subject"],
                 description=data["description"],
                 every=data["every"],
@@ -126,6 +159,13 @@ def create(request):
             return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
         return _page(request, form, location=location)
+    if forms.NEW_PLACE in request.GET:
+        initial = _typed_address(request)
+        building = _typed_building(request)
+        if building is not None:
+            initial["requester_id"] = building.managing_agency_id
+        form = forms.RuleForm(initial=initial, today=today, new_place=True)
+        return _page(request, form)
     location = _place(request)
     initial = {}
     if location is not None:
@@ -184,6 +224,12 @@ def preview(request):
     return render(request, "maintenance/_preview.html", context)
 
 
+def _see_all(every: set, anchor: str) -> str:
+    """Adresse de « Voir tout » d'une carte de la fiche, l'autre carte gardée ouverte."""
+    query = urlencode([(name, "tout") for name in ("demandes", "journal") if name in every])
+    return "?" + query + "#" + anchor
+
+
 @office
 @require_GET
 def detail(request, pk):
@@ -192,20 +238,28 @@ def detail(request, pk):
     served = services.served_dates(rule)
     row = display.rows([rule], today=today)[0]
     steps = services.upcoming(rule, served) if rule.state == State.ACTIVE else []
+    # « Voir tout » d'une carte garde l'autre ouverte. Sinon, une ligne de plus que celles
+    # écrites dit s'il faut le lien.
+    every = {name for name in ("demandes", "journal") if request.GET.get(name) == "tout"}
+    requests_all, journal_all = "demandes" in every, "journal" in every
     occurrences = list(
         Occurrence.objects.filter(rule=rule)
         .select_related("intervention")
-        .order_by("-due_date", "-pk")[: REQUESTS_SHOWN + 1]
+        .order_by("-due_date", "-pk")[: None if requests_all else SHEET_LINES + 1]
     )
+    lines = display.journal(rule, limit=None if journal_all else SHEET_LINES + 1)
     context = {
         "rule": rule,
         "row": row,
         "steps": steps,
         "today": today,
-        "occurrences": occurrences[:REQUESTS_SHOWN],
-        "more_occurrences": len(occurrences) > REQUESTS_SHOWN,
+        "occurrences": occurrences if requests_all else occurrences[:SHEET_LINES],
+        "more_occurrences": not requests_all and len(occurrences) > SHEET_LINES,
+        "all_requests_url": _see_all(every | {"demandes"}, "demandes-creees"),
         "workers": rule.usual_workers.order_by("last_name", "first_name", "username"),
-        "journal": display.journal(rule),
+        "journal": lines if journal_all else lines[:SHEET_LINES],
+        "more_journal": not journal_all and len(lines) > SHEET_LINES,
+        "all_journal_url": _see_all(every | {"journal"}, "journal-entretien"),
     }
     return render(request, "maintenance/detail.html", context)
 
@@ -224,12 +278,13 @@ def edit(request, pk):
         if form.is_valid():
             data = form.cleaned_data
             try:
+                requester = form.requester(actor=request.user)
                 changed = services.update_rule(
                     rule.pk,
                     actor=request.user,
                     version=data["version"] or 0,
-                    location=data["location"],
-                    requester=form.requester(actor=request.user),
+                    location=form.place(actor=request.user, requester=requester),
+                    requester=requester,
                     subject=data["subject"],
                     description=data["description"],
                     every=data["every"],
@@ -258,7 +313,13 @@ def edit(request, pk):
             return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
         return _page(request, form, rule=rule, location=location)
-    # « Changer de lieu » : la recherche du lieu ; un lieu choisi (``?lieu=``) remplace l'ancien.
+    # « Changer de lieu » : la recherche du lieu ; un lieu choisi (``?lieu=``) remplace l'ancien ;
+    # « Ajouter cette adresse » (D-431) : une adresse et un lieu saisis, créés à l'enregistrement.
+    if forms.NEW_PLACE in request.GET:
+        form = forms.RuleForm(
+            initial=initial | _typed_address(request), rule=rule, today=today, new_place=True
+        )
+        return _page(request, form, rule=rule)
     if "lieu" in request.GET:
         location = _place(request)
     elif "changer" in request.GET or "adresse" in request.GET:

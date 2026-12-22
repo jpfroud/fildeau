@@ -36,7 +36,7 @@ ACCESS_ENDED = "Votre accès a pris fin le {}. Demandez au bureau de le prolonge
 PROVISIONAL_AGE = timedelta(days=30)
 PROVISIONAL_ENDED = (
     "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les "
-    f"{PROVISIONAL_AGE.days} jours. Demandez-en un nouveau au bureau."
+    f"{PROVISIONAL_AGE.days} jours. Demandez-en un nouveau {{}}."
 )
 
 COMPANY_NAME_TAKEN = "Une autre entreprise porte déjà ce nom."
@@ -187,12 +187,17 @@ class User(AbstractUser):
         until = self.provisional_until
         return until is not None and timezone.now() >= until
 
+    def provisional_ended_message(self) -> str:
+        """Dit à qui en demander un nouveau : à la Direction, qui seule en donne un à un employé
+        (FR-006), ou au bureau, qui gère les sous-traitants (D-300)."""
+        return PROVISIONAL_ENDED.format("au bureau" if self.is_subcontractor else "à la direction")
+
     def refusal(self) -> str:
         """Pourquoi ce compte n'entre plus, même avec le bon mot de passe ; vide s'il entre. Dit
         après un mot de passe juste seulement, ou à la personne dont la session se ferme."""
         if not self.access_open():
             return self.access_ended_message()
-        return PROVISIONAL_ENDED if self.provisional_ended else ""
+        return self.provisional_ended_message() if self.provisional_ended else ""
 
     def allows(self, policy: str) -> bool:
         """Politique d'accès d'une vue (apps.core.policies), vérifiée côté serveur."""

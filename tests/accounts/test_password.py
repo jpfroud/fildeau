@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.accounts import waiting
 from apps.accounts.forms import INVALID_LOGIN
-from apps.accounts.models import PROVISIONAL_ENDED, User
+from apps.accounts.models import User
 from apps.core.models import AuditEntry
 from tests import factories
 from tests.accounts.conftest import CODE_URL
@@ -188,6 +188,12 @@ def test_wrong_tries_sent_at_once_all_count(technicien):
 
 # --- Mot de passe provisoire valable 30 jours (D-556) ---------------------------------------
 
+ENDED = (
+    "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les 30 jours. "
+    "Demandez-en un nouveau "
+)
+ASK_DIRECTION, ASK_OFFICE = f"{ENDED}à la direction.", f"{ENDED}au bureau."
+
 
 def _given(user, **ago):
     User.objects.filter(pk=user.pk).update(provisional_since=timezone.now() - timedelta(**ago))
@@ -210,15 +216,28 @@ def test_a_provisional_password_opens_the_app_for_thirty_days(newcomer):
 
 
 def test_after_thirty_days_the_login_page_says_to_ask_for_a_new_one(newcomer):
+    """Un employé le demande à la Direction, qui seule peut le lui donner (FR-006)."""
     _given(newcomer, days=30)
     client = Client()
     response = post_login(client, newcomer.username, PASSWORD)
     assert response.status_code == 403
-    assert response.context["form"].non_field_errors() == [PROVISIONAL_ENDED]
-    assert "Demandez-en un nouveau au bureau" in response.content.decode()
+    assert response.context["form"].non_field_errors() == [ASK_DIRECTION]
+    assert "Demandez-en un nouveau à la direction." in response.content.decode()
     assert SESSION_KEY not in client.session
     entry = AuditEntry.objects.get(action="auth.login_refused")
-    assert (entry.object_id, entry.new_value) == (str(newcomer.pk), PROVISIONAL_ENDED)
+    assert (entry.object_id, entry.new_value) == (str(newcomer.pk), ASK_DIRECTION)
+
+
+def test_a_subcontractor_asks_the_office_for_a_new_one(bureau):
+    """Le bureau gère les sous-traitants et leurs mots de passe (D-300)."""
+    sam = factories.subcontractor(
+        factories.company(bureau), password=PASSWORD, must_change_password=True
+    )
+    _given(sam, days=30)
+    response = post_login(Client(), sam.username, PASSWORD)
+    assert response.status_code == 403
+    assert response.context["form"].non_field_errors() == [ASK_OFFICE]
+    assert "Demandez-en un nouveau au bureau." in response.content.decode()
 
 
 def test_a_wrong_password_says_nothing_about_the_account(newcomer):
@@ -244,7 +263,7 @@ def test_a_session_ends_with_its_provisional_password(newcomer, login_client):
     _given(newcomer, days=30)
     response = client.get("/mot-de-passe/", follow=True)
     assert response.redirect_chain[0][0].startswith("/connexion/")
-    assert [str(message) for message in response.context["messages"]] == [PROVISIONAL_ENDED]
+    assert [str(message) for message in response.context["messages"]] == [ASK_DIRECTION]
     assert SESSION_KEY not in client.session
 
 
@@ -255,7 +274,7 @@ def test_a_login_waiting_for_its_code_ends_with_the_provisional_password(newcome
     _given(newcomer, days=30)
     response = client.post(CODE_URL, {"code": enrolled.code()}, follow=True)
     assert response.redirect_chain[0] == ("/connexion/", 302)
-    assert [str(message) for message in response.context["messages"]] == [PROVISIONAL_ENDED]
+    assert [str(message) for message in response.context["messages"]] == [ASK_DIRECTION]
     assert SESSION_KEY not in client.session
 
 

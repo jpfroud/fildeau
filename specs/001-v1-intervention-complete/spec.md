@@ -104,7 +104,7 @@ Le technicien voit « Aujourd'hui » et « À venir », ouvre la fiche (adresse 
 **Acceptance Scenarios**:
 
 1. **Given** un technicien connecté sur son téléphone, **When** il ouvre l'application, **Then** il voit ses interventions du jour (« Aujourd'hui ») et les suivantes (« À venir »), et aucune autre.
-2. **Given** la fiche d'une intervention, **When** il touche l'adresse, **Then** l'itinéraire s'ouvre dans l'application de cartes du téléphone ; **When** il touche le contact, **Then** l'appel est proposé (B-75).
+2. **Given** la fiche d'une intervention, **When** il touche l'adresse, **Then** l'itinéraire s'ouvre dans Google Maps, sur tous les téléphones (D-480, 22.12.2026 : demande B5 du client) ; **When** il touche le contact, **Then** l'appel est proposé (B-75).
 3. **Given** une intervention planifiée, **When** il touche « Démarrer » puis « Terminer », **Then** les heures de début et de fin sont préremplies et modifiables, et l'intervention passe à « En cours » au premier démarrage.
 4. **Given** une intervention à deux techniciens, **When** l'un saisit ses heures, **Then** il peut appliquer les mêmes heures à son collègue affecté ; chaque saisie indique qui l'a faite (B-31).
 5. **Given** une intervention sur plusieurs jours, **When** les techniciens saisissent leurs heures chaque jour, **Then** toutes les journées sont conservées et le compte rendu reste unique (B-09).
@@ -227,7 +227,7 @@ Le bureau exporte une liste filtrée (à facturer, période, demandeur) en fichi
 **Terrain (L3)**
 
 - **FR-035**: Un intervenant DOIT voir sur son téléphone ses interventions « Aujourd'hui » et « À venir », et ses interventions passées, à l'exclusion de toute autre.
-- **FR-036**: La fiche DOIT offrir l'itinéraire vers l'adresse (application de cartes du téléphone), l'appel du contact en un geste, la description et les documents visibles (B-30, B-75).
+- **FR-036**: La fiche DOIT offrir l'itinéraire vers l'adresse (Google Maps sur tous les téléphones, iPhone compris : D-480, 22.12.2026, demande B5 du client), l'appel du contact en un geste, la description et les documents visibles (B-30, B-75).
 - **FR-037**: Les boutons « Démarrer » et « Terminer » DOIVENT préremplir les heures de début et de fin, modifiables ; les heures sont saisies par intervenant et par jour, en début/fin ou en durée, et un intervenant peut appliquer ses heures à un collègue affecté à la même intervention (B-31, B-32 simplifié).
 - **FR-038**: L'intervenant DOIT pouvoir saisir le matériel utilisé (quantité, unité, libellé, avec suggestions), ajouter des photos depuis l'appareil photo ou la galerie et rédiger un compte rendu commun à l'intervention (B-33, B-34).
 - **FR-039**: L'intervenant DOIT pouvoir terminer l'intervention (« Terminée ») ou la mettre « À poursuivre » avec un motif obligatoire (B-08).

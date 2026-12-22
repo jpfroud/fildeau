@@ -166,7 +166,7 @@
                     <dd>{% for line in summary.material %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
                     <dt>Photos</dt>
                     <dd>{{ summary.photos }}</dd>
-                    <dt>Compte rendu</dt>
+                    <dt>Travaux effectués</dt>
                     <dd>{{ summary.report|default:"Vide"|linebreaksbr }}</dd>
                   </dl>
                 </details>

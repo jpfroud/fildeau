@@ -158,10 +158,10 @@ def test_my_planning_shows_my_week_only(field, bureau, technicien, technicien_b,
     someone_else = factories.planned(bureau, [technicien_b], MONDAY)
     next_week = factories.planned(bureau, [technicien], date(2026, 12, 21))
     page = field.get(reverse("field:week"), {"semaine": "2026-12-16"}).content.decode()
-    assert "Semaine du 14.12.2026 au 20.12.2026" in page
+    assert "14 au 20 décembre 2026</h2>" in page  # comme « Mes heures » (T-A7, D-401)
     assert _detail(assigned) in page
     assert _detail(later) in page
-    assert "14:00–15:30" in page
+    assert "14:00 – 15:30" in page  # espaces autour du tiret (T-E13, D-359)
     assert someone_else.number not in page
     assert next_week.number not in page
     assert "?semaine=2026-12-07" in page
@@ -169,9 +169,10 @@ def test_my_planning_shows_my_week_only(field, bureau, technicien, technicien_b,
     _assert_nothing_hidden(page)
 
 
-def test_empty_week_says_so(field):
+def test_empty_week_says_so_day_by_day(field):
+    """Chaque jour ouvré dit « Rien de prévu » (T-A20, D-401)."""
     page = field.get(reverse("field:week"), {"semaine": "2026-12-14"}).content.decode()
-    assert "Aucune intervention prévue cette semaine." in page
+    assert page.count('<p class="day-note">Rien de prévu</p>') == 5
 
 
 def test_field_navigation_leads_to_my_planning(field):

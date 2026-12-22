@@ -130,12 +130,14 @@ class Appointment:
             return _minutes(self.start_time), _minutes(self.end_time)
         return SLOT_MINUTES[self.slot]
 
-    def when(self) -> str:
-        """Créneau en abrégé : « matin », « journée » ou « 07:30–12:00 »."""
+    def when(self, *, spaced: bool = False) -> str:
+        """Créneau en abrégé : « matin », « journée » ou « 07:30–12:00 » ; ``spaced`` met des
+        espaces autour du tiret des heures (« 07:30 – 12:00 », cartes du téléphone, s1-07)."""
         if not self:
             return ""
         if self.slot == AppointmentSlot.HEURE:
-            return f"{self.start_time:%H:%M}–{self.end_time:%H:%M}"
+            dash = " – " if spaced else "–"
+            return f"{self.start_time:%H:%M}{dash}{self.end_time:%H:%M}"
         return SHORT[self.slot]
 
     def label(self) -> str:

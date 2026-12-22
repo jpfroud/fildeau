@@ -121,13 +121,14 @@ def test_a_validated_week_read_from_its_record_shows_nothing_reserved(
 
 
 def test_the_colleagues_entered_hours_stay_visible(field, job):
-    """FR-021 : sur une intervention où il est affecté, chacun voit les heures de l'équipe."""
-    for name in ("detail", "hours"):
-        page = html.unescape(
-            field.get(reverse(f"field:{name}", args=[job.number])).content.decode()
-        )
-        assert "Lou Lavabo" in page and "1 h 30" in page, name
-        assert "Tom Terrain" in page and "1 h 45" in page, name
+    """FR-021 : sur une intervention où il est affecté, chacun voit les heures de l'équipe : leur
+    total dans la tuile « Heures » de la fiche (D-402), jamais la durée comptée ; chaque saisie
+    sur la page des heures."""
+    page = html.unescape(field.get(reverse("field:detail", args=[job.number])).content.decode())
+    assert "3 h 15" in page and "2 h 30" not in page
+    page = html.unescape(field.get(reverse("field:hours", args=[job.number])).content.decode())
+    assert "Lou Lavabo" in page and "1 h 30" in page
+    assert "Tom Terrain" in page and "1 h 45" in page
 
 
 @pytest.mark.parametrize(

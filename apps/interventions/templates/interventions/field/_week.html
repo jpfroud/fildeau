@@ -1,16 +1,23 @@
 {% load texts %}
-{# Semaine de l'intervenant, jour par jour (D-031) : jamais de demandeur ni de facturation ; les mêmes cartes que l'accueil (D-146). #}
-<nav class="week-nav" aria-label="Semaines">
-  <a href="{% url 'field:week' %}?semaine={{ field_week.previous|date:'Y-m-d' }}">← Semaine précédente</a>
-  <strong>{{ field_week.label }}</strong>
-  <a href="{% url 'field:week' %}?semaine={{ field_week.next|date:'Y-m-d' }}">Semaine suivante →</a>
-</nav>
-{% for day in field_week.days %}
-  <{{ day_heading }} class="day">{{ day.day|long_day|capfirst }}</{{ day_heading }}>
-  <ul class="field-list">
-    {% for card in day.sites %}{% include "interventions/field/_site_card.html" %}{% endfor %}
-    {% for entry in day.entries %}{% include "interventions/field/_entry.html" %}{% endfor %}
-  </ul>
-{% empty %}
-  <p>Aucune intervention prévue cette semaine.</p>
-{% endfor %}
+{# Semaine de l'intervenant (D-031) : jamais de demandeur ni de facturation ; les mêmes cartes que l'accueil (D-146). La barre de « Mes heures » (T-A7), puis chaque jour ouvré, et tout jour qui a une carte ; un jour sans travail dit pourquoi : jour fermé, ses absences (motif neutre seulement), son horaire, sinon « Rien de prévu » (T-A20, D-401). Tablette : deux colonnes de jours (TAB-G5). #}
+<div class="week-head field-week-head">
+  <nav class="week-nav" aria-label="Semaines">
+    <a class="week-step i-chevron-left" href="{% url 'field:week' %}?semaine={{ field_week.previous|date:'Y-m-d' }}"><span class="visually-hidden">Semaine précédente</span></a>
+    <h2 class="week-title"><span class="week-title-lead">Semaine du </span>{{ field_week.dates }}</h2>
+    <a class="week-step i-chevron-right" href="{% url 'field:week' %}?semaine={{ field_week.next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
+  </nav>
+</div>
+<ol class="week-days">
+  {% for day in field_week.calendar %}
+    <li class="week-day{% if day.today %} is-today{% endif %}">
+      <h3 class="day"{% if day.today %} aria-current="date"{% endif %}>{{ day.name }}{% if day.today %}<span class="hint"> · aujourd'hui</span>{% endif %}</h3>
+      {% if day.note %}<p class="day-note">{{ day.note }}</p>{% elif not day.items %}<p class="day-note">Rien de prévu</p>{% endif %}
+      {% if day.items %}
+        {# Aujourd'hui dans l'ordre de l'accueil (D-359) ; un autre jour, les étapes puis les interventions par heure. #}
+        <ul class="field-list">
+          {% for item in day.items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+        </ul>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ol>

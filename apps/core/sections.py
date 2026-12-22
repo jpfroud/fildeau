@@ -124,8 +124,8 @@ EXACT = {
     "intake:mailbox": "settings",
     "accounts:profile": "profile",
     "accounts:password_change": "profile",
-    # E-G15 (D-394) : la double authentification de son compte est dans son profil ; la remise à
-    # zéro de celle d'un autre compte reste dans « Employés » (préfixe « accounts: »).
+    # T-A21, E-G15 (D-394) : la double authentification de son compte est dans son profil ; la
+    # remise à zéro de celle d'un autre compte reste dans « Employés » (préfixe « accounts: »).
     "accounts:two_factor": "profile",
     "accounts:two_factor_replace": "profile",
     "accounts:two_factor_recovery_codes": "profile",

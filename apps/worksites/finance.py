@@ -245,6 +245,22 @@ def add_deposit(worksite: Worksite, *, actor, amount: Decimal, day: date, refere
     return deposit
 
 
+def deposit_context(worksite) -> str:
+    """Au-dessus du montant d'un nouvel acompte (lot L5, C-G17), bureau seulement : « Devis
+    CHF 38 400,00 · déjà versé CHF 10 000,00 · reste CHF 28 400,00 ». Dépasser le devis reste
+    permis (D-332) : l'excédent est écrit à la place du reste."""
+    amounts = Deposit.objects.filter(worksite=worksite, removed_at__isnull=True).values_list(
+        "amount", flat=True
+    )
+    found = balance(worksite.quote_amount, amounts)
+    paid = f"déjà versé {chf(found.deposits)}"
+    if found.quote is None:
+        return f"Devis à saisir · {paid}"
+    if found.excess:
+        return f"Devis {chf(found.quote)} · {paid} · {chf(found.excess)} de plus que le devis"
+    return f"Devis {chf(found.quote)} · {paid} · reste {chf(found.remaining)}"
+
+
 @transaction.atomic
 def remove_deposit(deposit: Deposit, *, actor) -> bool:
     """Retrait doux (FR-013) : l'acompte sort des totaux et reste au journal ; déjà retiré :

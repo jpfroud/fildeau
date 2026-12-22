@@ -5328,6 +5328,11 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 .field-actions .button, .field-actions button { width: 100%; min-height: 52px; font-size: 1.2rem; }
 .field-actions .button::before, .field-actions button::before { width: 1.45rem; height: 1.45rem; }
 .field-actions .sending, .field-actions .send-error { margin: 0 0 0.6rem; }
+/* Temps arrêté, rapport à faire (constat R10-2) : « Reprendre » sous le rapport, plus discret,
+   à la hauteur du doigt. */
+.field-actions .resume { margin-top: 0.5rem; }
+.field-actions .resume button { min-height: 44px; font-size: 1rem; }
+.field-actions .resume button::before { width: 1.15rem; height: 1.15rem; }
 @media (min-width: 64rem) {
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */

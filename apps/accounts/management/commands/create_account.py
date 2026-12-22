@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from apps.accounts.forms import PASSWORDS_DIFFER
 from apps.accounts.models import STAFF_ROLES, Role, User, normalize_username
 from apps.core.audit import record
 
@@ -62,7 +63,7 @@ class Command(BaseCommand):
         for _ in range(3):
             password = getpass.getpass("Mot de passe : ")
             if password != getpass.getpass("Confirmation : "):
-                self.stderr.write("Les deux mots de passe ne sont pas identiques.")
+                self.stderr.write(PASSWORDS_DIFFER)
                 continue
             try:
                 password_validation.validate_password(password, user)

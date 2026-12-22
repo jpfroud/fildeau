@@ -1,4 +1,4 @@
-"""Onglet « Étapes des chantiers » de Paramètres (lot L5, rang 10, D-485) :
+"""Onglet « Chantiers » de Paramètres (lot L5, rang 10, D-485) :
 /reglages/etapes-des-chantiers/.
 
 À part des adresses des chantiers, comme le coût horaire : il appartient à la rubrique

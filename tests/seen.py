@@ -42,5 +42,6 @@ def second_one_is_told(
     assert LATEST in page
     assert escape(label) in page
     for value in other.values():
-        assert escape(str(value)) in page
+        if not isinstance(value, list):  # des cases : elles se lisent au formulaire
+            assert escape(str(value)) in page
     return page

@@ -1,5 +1,5 @@
 {% load staff_ui texts %}{# Demandes de congé : type, jours, jours comptés, état ; boutons selon la page. #}
-{# show_name : nom de l'employé ; show_note : remarque (Direction ou l'employé, FR-009) ; #}
+{# show_name : nom de l'employé ; show_note : remarque et motif (Direction ou l'employé, FR-009) ; #}
 {# decide : boutons de la Direction ; own : « Annuler » de l'employé ; back : page de retour. #}
 <ul class="emp-leaves">
   {% for row in rows %}
@@ -10,7 +10,7 @@
       </p>
       <p>{{ row.leave|leave_when }} · {% if row.counts %}{{ row.days|days }} pris sur le solde{% else %}pas pris sur le solde{% endif %}</p>
       {% if show_note and row.leave.note %}<p class="hint">Remarque : {{ row.leave.note }}</p>{% endif %}
-      {% if row.leave.decision_note %}<p class="hint">Motif : {{ row.leave.decision_note }}</p>{% endif %}
+      {% if show_note and row.leave.decision_note %}<p class="hint">Motif : {{ row.leave.decision_note }}</p>{% endif %}
       {% if decide and row.leave.status == "pending" %}
         <div class="actions">
           <form method="post" action="{% url 'staff:leave_accept' row.leave.pk %}">

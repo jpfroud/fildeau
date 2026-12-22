@@ -380,6 +380,29 @@ def test_a_refusal_shows_its_reason_to_the_employee(login_client, direction, tec
     assert reverse("staff:my_leave_cancel", args=[pending.pk]) not in page
 
 
+def test_only_the_employee_and_the_direction_read_a_refusal_reason(
+    login_client, bureau, direction, technicien, pending
+):
+    """D-183, FR-009, D-560 : le motif suit la règle de la remarque sur toutes les pages des
+    congés ; le Bureau y lit la demande et son état, sans l'un ni l'autre."""
+    leave.refuse(pending.pk, actor=direction, note="Semaine de forte demande")
+    year = {"annee": pending.start_date.year}
+    listed = reverse("staff:employee_leave", args=[technicien.pk])
+    office = login_client(bureau)
+    for url in _office_pages(technicien):
+        page = office.get(url, year).content.decode()
+        assert "Semaine de forte demande" not in page, url
+        assert "Rendez-vous chez le notaire" not in page, url
+    assert "Refusée" in office.get(listed, year).content.decode()
+    for client, url in (
+        (login_client(direction), listed),
+        (login_client(technicien), reverse("staff:my_leave")),
+    ):
+        page = client.get(url, year).content.decode()
+        assert "Motif : Semaine de forte demande" in page, url
+        assert "Remarque : Rendez-vous chez le notaire" in page, url
+
+
 def test_an_unknown_leave_is_not_found(login_client, direction):
     response = login_client(direction).post(reverse("staff:leave_accept", args=[999999]))
     assert response.status_code == 404

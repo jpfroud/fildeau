@@ -57,8 +57,8 @@ def _cancelled(request, worksite) -> bool:
 
 
 def _closed(request, worksite) -> bool:
-    """Sous-traitant (lot F11, FR-023) : rien ne s'ajoute sur un chantier terminé ou facturé ;
-    le message du technicien, sans un mot de la facturation."""
+    """Sous-traitant (lot F11, FR-023) : rien ne s'ajoute ni ne se retire sur un chantier terminé
+    ou facturé ; le message du technicien, sans un mot de la facturation."""
     if request.user.is_subcontractor and closed_to_subcontractors(worksite):
         messages.error(request, FROZEN_FOR_FIELD)
         return True
@@ -130,6 +130,8 @@ def photo_remove(request, number, photo_id):
     photo = _photo(worksite, photo_id)
     if not can_remove(request.user, photo):
         raise PermissionDenied
+    if _closed(request, worksite):
+        return to_detail(worksite, "photos")
     try:
         if files.remove_photo(photo, actor=request.user):
             messages.success(request, f"Photo « {photo.original_name} » retirée.")
@@ -198,6 +200,8 @@ def observation_remove(request, number, observation_id):
     observation = get_object_or_404(queryset.select_related("worksite"), pk=observation_id)
     if not can_remove(request.user, observation):
         raise PermissionDenied
+    if _closed(request, worksite):
+        return to_detail(worksite)
     try:
         if files.remove_observation(observation, actor=request.user):
             messages.success(request, "Observation retirée.")

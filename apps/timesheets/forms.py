@@ -68,7 +68,7 @@ class OvertimeForm(forms.Form):
 
 
 class CorrectionForm(forms.Form):
-    """Demande de correction d'un de ses jours (FR-028) : rappel, pas de détail médical."""
+    """Demande de correction d'un de ses jours (FR-028) : rappel, aucune raison de santé."""
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -78,8 +78,8 @@ class CorrectionForm(forms.Form):
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 4}),
         help_text=(
-            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de détail médical : "
-            "« absent » ou « malade » suffit."
+            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de raison de santé : "
+            "« absent » suffit."
         ),
     )
 

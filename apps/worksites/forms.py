@@ -224,7 +224,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         label="Contact sur place",
         required=False,
         max_length=MAX_CONTACT,
-        help_text="Concierge, locataire ou responsable du bâtiment. Lu par toute l'équipe, "
+        help_text="Concierge ou responsable sur place. Visible par l'équipe du chantier, "
         "sous-traitants compris : ni prix ni nom de régie.",
     )
     # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.

@@ -6504,6 +6504,11 @@ button.signature-clear {
 .ntf-device-text .hint { margin: 0.15rem 0 0; }
 .ntf-device-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ntf-device-actions form { margin: 0; }
+/* « Retirer » à la taille de « Essayer », côte à côte (constat R58-4) : ici, la règle des
+   boutons l'emporte sur celle des « Retirer » (44 px, sans marge en haut ni en bas). */
+.ntf-device-actions details.remove summary { min-height: 46px; padding: 0.55rem 1.15rem; }
+/* « Cet appareil » : celui qu'on tient, dans la liste (constat R58-4). */
+.ntf-this { color: var(--cyan); }
 
 /* État d'une urgence ouverte (FR-023) : le texte dit l'état ; la teinte le double (rouge : sans
    réponse ou refusée ; ambre : en attente ; vert : prise). */

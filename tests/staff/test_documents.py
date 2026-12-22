@@ -45,6 +45,18 @@ def _direction_urls(document) -> list[str]:
     ]
 
 
+def test_an_empty_list_is_the_common_card(login_client, direction, technicien):
+    """D-F9, D-606 : la carte des listes vides, des deux côtés, avant le premier document."""
+    card = '<div class="card empty-state"><span class="row-icon i-file" aria-hidden="true"></span>'
+    theirs = reverse("staff:documents", args=[technicien.pk])
+    mine = reverse("staff:my_documents")
+    office, field = login_client(direction), login_client(technicien)
+    assert f"{card}<p>Aucun document pour le moment.</p></div>" in _page(office.get(theirs))
+    assert f"{card}<p>Aucun document pour le moment&nbsp;: contrat" in _page(field.get(mine))
+    documents.add(technicien, kind="contrat", uploaded=files.pdf(FILE_NAME), actor=direction)
+    assert "empty-state" not in _page(office.get(theirs)) + _page(field.get(mine))
+
+
 # La Direction range, ouvre et retire --------------------------------------------------------------
 
 

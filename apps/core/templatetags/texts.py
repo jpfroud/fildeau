@@ -11,7 +11,9 @@ HTML, que le navigateur montre comme une apostrophe : aucun texte n'est marqué 
 
 Une date s'écrit sous deux formes : courte « 21.12.2026 », longue « lundi 21.12.2026 » ; un
 moment « 21.12.2026 à 14:32 » ; une période « du 09.12.2026 au 11.12.2026 » (« le 09.12.2026 »
-pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirst ») (D-393).
+pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirst ») (D-393). Un seul
+endroit écrit le mois en lettres : sous le titre du tableau de bord et des accueils, « Mardi
+17 novembre 2026 » (« |full_day ») (D-604).
 
 « de » s'élide devant un nom qui commence par une voyelle : « Heures d'Alix », « Heures de Tom »
 (B-F2, D-394).
@@ -150,6 +152,20 @@ def dotted(text) -> str:
 # Dates (D-393) ------------------------------------------------------------------------------------
 
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MONTHS = (
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
 
 
 def long_date(day) -> str:
@@ -168,6 +184,17 @@ def period_text(start, end) -> str:
 def long_day(day) -> str:
     """``{{ jour|long_day|capfirst }}`` : « Lundi 14.12.2026 » ; vide sans jour."""
     return long_date(day) if day else ""
+
+
+@register.filter
+def full_day(day) -> str:
+    """``{{ today|full_day|capfirst }}`` : « Mardi 17 novembre 2026 », « Mardi 1er décembre 2026 » ;
+    vide sans jour. Seulement sous le titre du tableau de bord et des accueils, comme s1-07 et
+    s1-13 (D-604) ; partout ailleurs, ``long_day``."""
+    if not day:
+        return ""
+    number = "1er" if day.day == 1 else day.day
+    return f"{WEEKDAYS[day.weekday()]} {number} {MONTHS[day.month - 1]} {day.year}"
 
 
 @register.filter

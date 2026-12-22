@@ -14,13 +14,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.initials import team_initials
+from apps.interventions.models import WorkerColor
 from tests import factories
 
 pytestmark = pytest.mark.django_db
 
 # Pastilles d'une page : listes et fiche, planning, messages d'un groupe.
 MARK = re.compile(
-    r'<span class="(?:person-avatar|chip chip--\w+|chat-who)[^"]*" aria-hidden="true">([^<]+)<'
+    r'<span class="(?:person-avatar|chip chip--\w+|chat-who)[^"]*" aria-hidden="true">'
+    r"(?:<small>)?([^<]+)<"
 )
 
 
@@ -83,18 +85,52 @@ def test_a_number_in_the_name_stays_in_the_mark(login_client, direction, make_us
 
 
 def test_a_long_mark_is_smaller_in_its_round_frame(login_client, direction, jean, make_user):
-    """« JDup » et « JDub » : quatre signes touchaient le bord de la pastille ronde. Celle du
-    planning s'élargit d'elle-même. Mesuré dans tests/e2e/test_staff_forms.py."""
+    """« JDup » et « JDub » : quatre signes touchaient le bord de la pastille ronde, au planning
+    aussi (D-608). Mesuré dans tests/e2e/test_staff_forms.py."""
     make_user("jules", role="technicien", first_name="Jules", last_name="Dubois")
     client = login_client(direction)
     page = client.get(reverse("staff:list")).content.decode()
+    ring = '<span class="person-avatar person-ring" aria-hidden="true">'
     for mark in ("JDup", "JDub"):
-        framed = f'<span class="person-avatar" aria-hidden="true"><small>{mark}</small></span>'
-        assert framed in page, mark
-    assert '<span class="person-avatar" aria-hidden="true">DD</span>' in page
+        assert f"{ring}<small>{mark}</small></span>" in page, mark
+    assert f"{ring}DD</span>" in page
     card = client.get(reverse("staff:detail", args=[jean.pk])).content.decode()
     assert '<span aria-hidden="true"><small>JDup</small></span>' in card
-    assert _marks(client, reverse("planning:week")) >= {"JDup", "JDub"}
+    week = client.get(reverse("planning:week")).content.decode()
+    for mark in ("JDup", "JDub"):
+        assert re.search(
+            rf'<span class="chip chip--\w+" aria-hidden="true"><small>{mark}</small></span>', week
+        ), mark
+
+
+def test_the_round_frame_wears_the_planning_colour_everywhere(login_client, direction, jean, julie):
+    """B-F15, D-608 : le rond du planning, à la couleur de la personne, dans chaque liste et sur sa
+    fiche ; gris pour qui n'en a pas (le bureau, une personne que le planning n'a pas montrée). Lire
+    une liste n'en donne aucune."""
+    client = login_client(direction)
+    group = factories.chat_group(direction, jean)
+    factories.chat_message(group, jean)
+    client.get(reverse("staff:list"))
+    assert not WorkerColor.objects.exists()
+    WorkerColor.objects.create(worker=jean, color="pink")
+    ringed = '<span class="person-avatar person-ring chip--pink" aria-hidden="true">JDu</span>'
+    request = factories.intervention(direction)
+    for url in (
+        reverse("staff:list"),
+        reverse("notifications:dispatch", args=[request.number]),
+        reverse("timesheets:week"),
+        reverse("chat:members", args=[group.pk]),
+    ):
+        page = client.get(url).content.decode()
+        assert ringed in page, url
+        assert page.count("person-ring chip--") == 1, url
+    page = client.get(reverse("staff:list")).content.decode()
+    assert '<span class="person-avatar person-ring" aria-hidden="true">JDr</span>' in page
+    card = client.get(reverse("staff:detail", args=[jean.pk])).content.decode()
+    assert '<span class="emp-portrait person-ring chip--pink">' in card
+    talk = client.get(reverse("chat:conversation", args=[group.pk])).content.decode()
+    assert '<span class="chat-who person-ring chip--pink" aria-hidden="true">JDu</span>' in talk
+    assert WorkerColor.objects.count() == 1
 
 
 def test_everyone_counts_even_deactivated_or_subcontractor(direction, julie, make_user):

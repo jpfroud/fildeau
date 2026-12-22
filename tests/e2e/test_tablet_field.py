@@ -223,7 +223,8 @@ def test_tabs_light_their_section_and_step_aside_while_typing(new_context):
     page.goto(f"{BASE_URL}/depot/pris/")
     expect(tabbar.locator('[aria-current="page"]')).to_have_text("Accueil")
     page.goto(f"{BASE_URL}/mot-de-passe/")
-    # Le premier champ a « autofocus » (Django) : partir de lui, puis le quitter.
+    # Le clavier ne s'ouvre plus tout seul (A-F23, D-608) : les onglets sont là à l'arrivée.
+    expect(tabbar).to_be_visible()
     field = page.locator("main input[type=password]").first
     field.focus()
     expect(tabbar).to_be_hidden()

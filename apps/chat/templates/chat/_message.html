@@ -1,10 +1,10 @@
-{% load chat texts %}{# Un message (FR-007) : séparateur de jour porté par le message qui ouvre un jour (revue R9) ; ligne d'information ; bulle avec initiales, auteur, texte (liens sûrs, FR-010), photos (vignettes ouvertes en grand) et PDF (nom et taille), heure ; menu « Actions du message » pour retirer le sien (FR-012). #}
+{% load chat intervention_ui people texts %}{# Un message (FR-007) : séparateur de jour porté par le message qui ouvre un jour (revue R9) ; ligne d'information ; bulle avec initiales, auteur, texte (liens sûrs, FR-010), photos (vignettes ouvertes en grand) et PDF (nom et taille), heure ; menu « Actions du message » pour retirer le sien (FR-012). #}
 {% if message.day %}<li class="chat-day" data-day="{{ message.created_at|date:'Y-m-d' }}"><span>{{ message.day }}</span></li>{% endif %}
 {% if message.is_event %}
   <li class="chat-event" id="m{{ message.pk }}" data-id="{{ message.pk }}" data-date="{{ message.created_at|date:'Y-m-d' }}"><span>{{ message.line }}{% dot %}<time datetime="{{ message.created_at|date:'c' }}">{{ message.time }}</time></span></li>
 {% else %}
   <li class="chat-msg{% if message.mine %} chat-msg--mine{% endif %}{% if message.is_retracted %} chat-msg--retracted{% endif %}" id="m{{ message.pk }}" data-id="{{ message.pk }}" data-date="{{ message.created_at|date:'Y-m-d' }}">
-    {% if not message.mine %}<span class="chat-who" aria-hidden="true">{{ message.badge }}</span>{% endif %}
+    {% if not message.mine %}<span class="chat-who {% person_ring message.author %}" aria-hidden="true">{{ message.badge|framed }}</span>{% endif %}
     <div class="chat-bubble">
       <p class="chat-author">{% if message.mine %}Vous{% else %}{{ message.who }}{% endif %}</p>
       {% if message.is_retracted %}

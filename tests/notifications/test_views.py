@@ -384,7 +384,7 @@ def test_the_form_picks_the_worker_in_rows_like_the_staff_list(
     assert f'<span class="person-title" id="{worker_id}_nom">Tom Terrain</span>' in page
     assert f'<span id="{worker_id}_fonction">Technicien</span>' in page
     assert 'class="status status--' in page
-    assert '<span class="person-avatar" aria-hidden="true">TT</span>' in page
+    assert '<span class="person-avatar person-ring" aria-hidden="true">TT</span>' in page
     data = {"mode": Mode.DESIGNATED, "worker": technicien.pk, "duration": 60}
     page = client.post(url, data | {"version": open_request.version}).content.decode()
     assert "Indiquez l&#x27;heure de début." in page

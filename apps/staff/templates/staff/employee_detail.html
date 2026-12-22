@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load people texts %}
+{% load intervention_ui people texts %}
 {% block title %}{{ person.display_name }}{% endblock %}
 {# Barre du haut de la maquette s1-14 : la recherche des employés, à la place de celle des interventions. #}
 {% block top_search %}
@@ -16,7 +16,7 @@
   {# Fiche d'un employé (s1-14 en plus simple, D-187) : l'en-tête de la maquette, une tuile par #}
   {# page comme la liste (s1-16), puis les cartes des congés de la colonne de droite. #}
   <section class="emp-head" aria-labelledby="fiche-nom">
-    <span class="emp-portrait">{% if photo_url %}<img src="{{ photo_url }}" alt="Photo {{ person.display_name|de }}" width="512" height="512">{% else %}<span aria-hidden="true">{% person_initials person %}</span>{% endif %}</span>
+    <span class="emp-portrait{% if not photo_url %} {% person_ring person %}{% endif %}">{% if photo_url %}<img src="{{ photo_url }}" alt="Photo {{ person.display_name|de }}" width="512" height="512">{% else %}<span aria-hidden="true">{% person_initials person %}</span>{% endif %}</span>
     <div class="emp-identity">
       <h2 id="fiche-nom">{{ person.display_name }}</h2>
       <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>

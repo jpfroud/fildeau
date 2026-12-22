@@ -8,6 +8,7 @@ reçoit aussi la teinte de « Terminée », pour qu'aucune couleur ne trahisse l
 from django import template
 
 from .. import overdue
+from ..colors import known_colors
 from ..models import BILLING_STATUSES, Status
 
 register = template.Library()
@@ -68,6 +69,20 @@ def urgent_of(states, intervention):
     if not states:
         return None
     return states.get(getattr(intervention, "pk", intervention))
+
+
+@register.simple_tag(takes_context=True)
+def person_ring(context, person) -> str:
+    """Classes du rond d'une personne sans photo (B-F15, D-608) : le disque du planning, sa couleur
+    autour quand elle en a déjà une. Les couleurs se lisent une fois par page."""
+    request = context.get("request")
+    colors = getattr(request, "known_colors", None)
+    if colors is None:
+        colors = known_colors()
+        if request is not None:
+            request.known_colors = colors
+    color = colors.get(person.pk)
+    return f"person-ring chip--{color}" if color else "person-ring"
 
 
 @register.filter

@@ -111,6 +111,7 @@ def test_a_chosen_change_can_be_left_a_forced_one_cannot(technicien, make_user, 
     cancel = '<a class="button secondary" href="/profil/">Annuler</a>'
     page = login_client(technicien).get("/mot-de-passe/").content.decode()
     assert page.index("Enregistrer le mot de passe") < page.index(cancel)
+    assert "autofocus" not in page  # le clavier du téléphone ne s'ouvre pas tout seul (A-F23)
     user = make_user("nouveau.tech", role="technicien", must_change_password=True)
     forced = login_client(user).get("/mot-de-passe/").content.decode()
     assert "Annuler" not in forced and 'class="back"' not in forced

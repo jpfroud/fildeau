@@ -91,6 +91,7 @@ def test_the_same_steps_and_split_as_a_technician_of_the_team(
 def test_greeting_figures_and_today(client, subcontractor, steps):
     page = home(client)
     assert "Bonjour Sam" in page
+    assert '<p class="page-date">Lundi 21 décembre 2026</p>' in page  # en toutes lettres (D-604)
     assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
     assert re.search(r'<span class="count">1</span> <span class="label">Pas terminées</span>', page)
     for absent in ('<span class="label">Interventions</span>', "Heures du jour", "Démarrer"):

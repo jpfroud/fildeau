@@ -59,6 +59,12 @@ def colors_for(workers) -> dict[int, str]:
     return {pk: assigned[pk] for pk in ids}
 
 
+def known_colors() -> dict[int, str]:
+    """Couleurs déjà données, sans en attribuer : le rond d'une personne hors du planning
+    (``{% person_ring %}``, D-608)."""
+    return dict(WorkerColor.objects.values_list("worker_id", "color"))
+
+
 def _free_color(used: Counter) -> str:
     """Première couleur libre de la palette, sinon la moins employée (ordre de la palette)."""
     return min(PALETTE, key=lambda color: (used[color], PALETTE.index(color)))

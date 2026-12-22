@@ -184,7 +184,10 @@ def test_no_absence_of_a_person_is_out_of_reach(login_client, direction, technic
     remove = f'action="{reverse("planning:absence_remove", args=[oldest.pk])}"'
     first = client.get(sheet)
     assert len(_lines(first)) == 2 and remove not in first.content.decode()
-    assert 'href="?page=2">Suivante →</a>' in first.content.decode()
+    # Le changement de page au-dessus de la liste et sous elle, chacun à son nom (D-606).
+    text = first.content.decode()
+    assert text.count('href="?page=2">Suivante →</a>') == 2
+    assert text.index('aria-label="Pages, en haut de la liste"') < text.index('aria-label="Pages"')
     second = client.get(sheet, {"page": 2})
     assert len(_lines(second)) == 1 and remove in second.content.decode()
 

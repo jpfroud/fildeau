@@ -383,6 +383,18 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Troisième échéance de l'accueil coupée ; blanc peu lisible sur le rouge (I-18, I-19) | Corrigé (D-454, D-409) | — |
 | « Corriger les heures » : « Corriger » et « Retirer » hors du cadre au téléphone, l'un sur l'autre à l'ordinateur | Corrigé : la même liste que « Corriger le matériel », une ligne par saisie, les deux gestes côte à côte | Signalé par le lot L6 |
 
+**Contrôle de ce qui était décidé** (22.12.2026 ; D-604 à D-608)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| « Mardi 17.11.2026 » sous le titre des accueils, en toutes lettres sur s1-07 et s1-13 | Corrigé (D-604) | Partout ailleurs, la date courte reste (D-393) |
+| Apostrophe droite, courbe sur les maquettes | Corrigé (D-605) par la police, sans changer un texte | — |
+| Point d'une date glissé sous le 7 : « 07.12.2026 » se lisait « 0712.2026 », alors que les points de s1-13 et s1-14 sont bien détachés | Corrigé (D-605) par la police | Vu en refaisant les planches |
+| Phrase nue sur une page vide ; changement de page seulement en bas des listes (B-F13, C-F14, A-G23) | Corrigé (D-606) pour les employés et les heures ; la carte et le gabarit servent aux autres rubriques | Chaque lot les pose sur ses pages |
+| Traînée du bureau large, qui commençait d'un coup, à deux bords clairs (E-F1) | Corrigé (D-607) : fine, née sous le titre sans bord, vive en son milieu, comme s1-13, s1-14 et s1-16 | — |
+| Chevrons de cinq tailles, mots de 10 px à l'accueil du téléphone, aide collée au bloc suivant, bouton « + … » isolé à droite, survol qui reste après un toucher, rangées de 2300 px sur un écran de 2560 (T-A34, T-A35, A-F3, A-F5, I-F4, D-F1) | Corrigé (D-607) ; un essai garde le survol et les chevrons | Les petits textes du tableau de bord du bureau restent : ceux de s1-13 |
+| « Employés » : les quatre tuiles sous l'écran dès neuf personnes ; ronds tous du même bleu, hors du planning (D-F4, B-F15) | Corrigé (D-608) | Au doigt, la page défile comme les autres |
+
 ## Suites
 
 - Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes, carte « Chantiers en cours », onglet et tuile du téléphone), documents récents, échéances, cloche des notifications, signature du client au rapport (F1), objet court dans les barres du planning du bureau (au téléphone : fait, D-146), vignettes des images jointes par le bureau (les photos du terrain en ont, D-147).

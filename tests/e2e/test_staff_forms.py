@@ -220,3 +220,48 @@ def test_the_four_tiles_come_first_on_a_phone(page: Page, screen: str):
     expect(page).to_have_url(re.compile(r"/employes/\?q="))
     assert people.evaluate(top) < tiles.evaluate(top)
     logout(page)
+
+
+# Une équipe de « count » personnes au nom court (des copies de la première rangée, aucun compte
+# créé), quels que soient les comptes des autres parcours, puis ce qui s'en voit : rangées entières,
+# rangées coupées, tuiles.
+TEAM = """(count) => {
+  const box = (el) => el.getBoundingClientRect();
+  const list = document.querySelector('.staff-list'), one = list.firstElementChild;
+  one.querySelector('.person-title').textContent = 'Camille Exemple';
+  one.querySelector('.person-role').textContent = 'Secrétariat';
+  list.replaceChildren(...Array.from({ length: count }, () => one.cloneNode(true)));
+  const rows = [...list.children].map(box), end = box(list).bottom + 1;
+  const tiles = box(document.querySelector('.staff-tiles')), page = document.documentElement;
+  return {
+    whole: rows.filter((row) => row.bottom <= end).length,
+    cut: rows.filter((row) => row.top < end - 2 && row.bottom > end).length,
+    tilesEnd: Math.round(tiles.bottom),
+    sides: [rows[0].left - tiles.left, rows[0].right - tiles.right].map(Math.round),
+    down: page.scrollHeight - innerHeight,
+    sideways: page.scrollWidth - innerWidth,
+  };
+}"""
+
+
+def test_the_four_tiles_stay_in_view_on_a_desktop(new_context):
+    """D-608 (s1-16) : à la souris, une équipe plus haute que l'écran défile dans son cadre, par
+    rangées entières, cinq au moins ; les tuiles restent à l'écran, aussi larges que les rangées,
+    même pendant une recherche. Au doigt (iPad couché), la page défile comme les autres."""
+    page = new_context(viewport={"width": 1280, "height": 720}).new_page()
+    _login(page, "bureau.demo")
+    for width, height, rows in ((1280, 720, 8), (1024, 576, 5), (1366, 650, 6)):
+        page.set_viewport_size({"width": width, "height": height})
+        for address in ("/employes/", "/employes/?q=demo"):
+            page.goto(f"{BASE_URL}{address}")
+            seen = page.evaluate(TEAM, 14)
+            assert (seen["whole"], seen["cut"]) == (rows, 0), (width, address, seen)
+            assert seen["tilesEnd"] <= height, (width, address, seen)
+            assert seen["sides"] == [0, 0], (width, address, seen)
+            assert max(seen["down"], seen["sideways"]) <= 0, (width, address, seen)
+    tablet = new_context(viewport={"width": 1180, "height": 820}, has_touch=True).new_page()
+    _login(tablet, "bureau.demo")
+    tablet.goto(f"{BASE_URL}/employes/")
+    seen = tablet.evaluate(TEAM, 14)
+    assert (seen["whole"], seen["cut"]) == (14, 0), seen
+    assert seen["down"] > 0, seen

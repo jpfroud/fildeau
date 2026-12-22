@@ -1125,20 +1125,21 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
    sur deux colonnes de même hauteur, dans l'ordre de lecture (la première colonne d'abord) ;
    erreurs, avis et boutons sur toute la largeur. Le bouton d'enregistrement remonte d'autant. */
 @media (min-width: 80rem) {
-  .content form.ws-form:has(> fieldset.section ~ fieldset.section) {
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) {
     max-width: 93rem;
     columns: 2;
     column-gap: 1rem;
   }
-  .content form.ws-form:has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
-  .content form.ws-form:has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
 }
 /* « Nouvelle intervention » et sa correction (spéc. 023, D-468) : trois groupes dans l'ordre du
    téléphone. Dès 1024 px, deux colonnes : qui et où, puis pièces jointes et facture à gauche ; la
    demande et son rendez-vous à droite, sur la hauteur des deux groupes de gauche (la rangée du
-   second groupe prend le reste, il suit donc le premier sans vide). */
+   second groupe prend le reste, il suit donc le premier sans vide). Seulement le formulaire en
+   groupes : les autres formulaires « request-form » gardent leur carte de 46 rem. */
 @media (min-width: 64rem) {
-  .content form.request-form {
+  .content form.request-form:has(> .request-what) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto auto 1fr auto;
@@ -1155,7 +1156,7 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
 /* Dès 1280 px, un peu plus de place à droite : la liste des intervenants passe moins à la ligne.
    Plus tôt, la colonne de gauche deviendrait plus étroite qu'un téléphone. */
 @media (min-width: 80rem) {
-  .content form.request-form { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .content form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
    fond devient la carte ; celui qui a déjà ses cadres (rubriques, cartes) ou qui est lui-même dans
@@ -2090,9 +2091,12 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 .field-row > .field { flex: 1 1 12rem; }
 .field-row > .field.narrow { flex: 0 1 8rem; }
 /* Champ court (heure, durée, nombre) seul sur sa ligne : la même largeur que dans une rangée de
-   champs, jamais toute la carte (N-F7, D-368). Son libellé, son aide et ses erreurs prennent la
-   largeur de la carte (D-468 : l'aide de « Durée comptée » tenait sur quatre lignes). */
-.field.narrow > :is(input, select) { max-width: 13rem; }
+   champs, jamais toute la carte (N-F7, D-368). */
+.field.narrow { max-width: 13rem; }
+/* Le même champ court avec une longue aide (« Durée comptée » de « Nouvelle intervention »,
+   D-468 : son aide tenait sur quatre lignes) : seule la saisie reste courte ; libellé, aide et
+   erreurs prennent la largeur de la carte. */
+.field.short > :is(input, select) { max-width: 13rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 /* Champs côte à côte alignés ligne à ligne (spéc. 023, défaut I-2 vu dans Safari d'iPhone) :

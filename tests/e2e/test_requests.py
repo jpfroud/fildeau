@@ -268,6 +268,12 @@ def test_a_private_person_is_written_once_and_the_worker_can_call_her(page: Page
     page.locator("#id_requester_phone").fill("000 000 60 02")
     expect(box).to_have_accessible_name(f"C'est le demandeur ({client}, 000 000 60 02)")
     expect(box).not_to_be_checked()
+    # Page rechargée : la saisie gardée (D-662) remet la case comme on l'avait laissée.
+    page.reload()
+    expect(page.locator(".send-kept")).to_be_visible()
+    expect(box).to_have_accessible_name(f"C'est le demandeur ({client}, 000 000 60 02)")
+    expect(kind).to_have_value("particulier")
+    expect(box).not_to_be_checked()
     box.check()
     page.get_by_label(_label("Rue")).fill(f"Chemin {token}")
     page.get_by_label(_label("N°")).fill("7")

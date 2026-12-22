@@ -4,7 +4,8 @@
 /* « C'est le demandeur (Mme Modèle, 079 000 60 01) » de « Contact sur place » (R05-5, R05-6,
    D-735) : la case nomme le demandeur choisi ou écrit. Elle se coche d'avance pour un particulier,
    sauf si un contact est déjà écrit, et se décoche pour un autre type ; à la main, elle reste comme
-   on l'a laissée tant que le type ne change pas. */
+   on l'a laissée tant que le type ne change pas. Une saisie gardée sur l'appareil (D-662) la remet
+   comme elle était. */
 (function () {
   "use strict";
 
@@ -37,12 +38,24 @@
 
   var kind = requester().kind;
 
-  function refresh() {
+  // Remis par core/send_check.js, pas par la personne : la case revient de la même façon.
+  function putBack(event) {
+    if (!event || !box.form.querySelector(".send-kept")) {
+      return false;
+    }
+    var request = event.detail && event.detail.requestConfig;
+    return request ? !request.triggeringEvent : !event.isTrusted;
+  }
+
+  function refresh(event) {
     var person = requester();
     var told = [person.name, person.phone].filter(Boolean).join(", ");
     who.textContent = told ? " (" + told + ")" : "";
-    if (person.kind !== kind) {
-      kind = person.kind;
+    if (person.kind === kind) {
+      return;
+    }
+    kind = person.kind;
+    if (!putBack(event)) {
       box.checked = kind === box.dataset.tickedFor &&
         !written("contact_id") && !written("contact_name") && !written("contact_phone");
     }
@@ -50,7 +63,7 @@
 
   function typed(event) {
     if (event.target.name && event.target.name.indexOf("requester_") === 0) {
-      refresh();
+      refresh(event);
     }
   }
 

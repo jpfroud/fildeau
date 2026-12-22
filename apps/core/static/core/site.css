@@ -2754,6 +2754,13 @@ table.planning td.lane {
   box-shadow: 0 0 8px rgba(255, 40, 50, 0.6), inset 0 0 6px rgba(255, 150, 160, 0.3);
 }
 .bar--urgent .bar-meta { color: #ffe1e3; }
+/* B-G2 : une étape en retard n'est pas une urgence. Sa barre reste verte (un chantier), bordée de rouge,
+   avec l'icône d'alerte ; seule une intervention urgente est rouge pleine. */
+.bar.ws-bar--late {
+  background: var(--ws-tube);
+  border: 2px solid #ff5a64;
+  box-shadow: 0 0 8px rgba(255, 40, 50, 0.55), inset 0 0 6px rgba(170, 255, 120, 0.3);
+}
 .bar-urgent { font-weight: 700; }
 .bar:hover { border-color: #8cc8ff; box-shadow: 0 0 14px rgba(0, 150, 255, 0.85), inset 0 0 6px rgba(80, 180, 255, 0.35); }
 a.bar-link {
@@ -2970,6 +2977,12 @@ table.month .day-number { font-size: 0.9rem; font-weight: 700; }
 table.month .chips { display: flex; flex-wrap: wrap; gap: 2px; }
 table.month .chip { padding: 0 0.15rem; font-size: 0.7rem; }
 table.month .more, table.month .closed-label { color: var(--muted); font-size: 0.72rem; font-weight: 700; }
+/* I-3 : au téléphone, « Fermé » seul dans la case ; le nom de la fermeture reste sur la page du jour. */
+table.month .closed-short { display: none; }
+@media (max-width: 47.99rem) {
+  table.month .closed-long { display: none; }
+  table.month .closed-short { display: inline; }
+}
 table.month td.other { background: rgba(0, 0, 0, 0.25); }
 table.month td.other .day-number { color: var(--muted); font-weight: 400; }
 table.month td.closed {
@@ -3054,6 +3067,8 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 }
 .people { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
 .people li, .availability .who { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* N-F5 : le nom garde la graisse de sa ligne (700), jamais 900. */
+.availability .who strong { font-weight: inherit; }
 /* Une pastille d'initiales ne rétrécit jamais : le nom à côté passe à la ligne (« F… » pour
    « Félix Fontaine » dans le planning du jour à 1024 px, F3, D-362). */
 @media (min-width: 48.01rem) {

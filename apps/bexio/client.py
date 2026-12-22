@@ -290,13 +290,20 @@ def request(
         raise BexioError(Problem.UNREADABLE, status=reply.status)
     if not reply.body.strip():
         return Response(reply.status, reply.headers, None)
-    if too_deep(reply.body):
-        raise BexioError(Problem.UNREADABLE, status=reply.status)
     try:
-        data = json.loads(reply.body)
+        data = _json(reply.body)
     except ValueError, RecursionError:
         raise BexioError(Problem.UNREADABLE, status=reply.status) from None
     return Response(reply.status, reply.headers, data)
+
+
+def _json(body: bytes):
+    """JSON d'une réponse de bexio, en UTF-8 seulement (RFC 8259 ; marque d'ordre admise) :
+    le décodeur lit ainsi les octets que ``too_deep`` a comptés. En UTF-16 ou UTF-32, que
+    ``json.loads`` reconnaît, l'imbrication échappait au compte (revue GStack du correctif C6)."""
+    if too_deep(body):
+        raise ValueError("imbrication")
+    return json.loads(body.decode("utf-8-sig"))
 
 
 def too_deep(body: bytes) -> bool:
@@ -359,10 +366,8 @@ def bexio_status(value) -> int | None:
 
 
 def _oauth_error(reply: Reply) -> str:
-    if too_deep(reply.body):
-        return ""
     try:
-        data = json.loads(reply.body)
+        data = _json(reply.body)
     except ValueError, RecursionError:
         return ""
     return data.get("error", "") if isinstance(data, dict) else ""

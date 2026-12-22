@@ -243,6 +243,23 @@ def test_the_depth_is_counted_outside_the_strings(body, deep):
     assert client.too_deep(body) is deep
 
 
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16", "utf-32-be"])
+def test_an_answer_outside_utf8_is_unreadable(monkeypatch, encoding):
+    """JSON en UTF-16 ou UTF-32, que le décodeur reconnaît : illisible, sans quoi un guillemet
+    échappé décalait le compte de l'imbrication (revue GStack du correctif C6)."""
+    nested = ('["\\"",' + "[" * 40 + "]" * 40 + "]").encode(encoding)
+    monkeypatch.setattr(client, "transport", lambda *a, **k: Reply(200, {}, nested))
+    fails(Problem.UNREADABLE)
+
+
+def test_a_utf8_answer_may_start_with_a_byte_order_mark(monkeypatch):
+    """Marque d'ordre UTF-8 en tête : lue comme avant (``json.loads`` l'acceptait déjà)."""
+    body = "\ufeff".encode() + b'{"id": 7, "name": "Exemple Sanitaire SA"}'
+    monkeypatch.setattr(client, "transport", lambda *a, **k: Reply(200, {}, body))
+    answer = client.request("GET", API, deadline=deadline(), token="jeton-factice")
+    assert answer.data == {"id": 7, "name": "Exemple Sanitaire SA"}
+
+
 @pytest.mark.parametrize(
     "raised",
     [

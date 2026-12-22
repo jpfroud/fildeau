@@ -7882,6 +7882,10 @@ p > .fin-recap-link { padding-inline: 0; }
   /* Rien à toucher sur une feuille : ni retour, ni onglets, ni vues, ni flèches de période, ni « Voir
      tout ». Sans fond, le carré d'une icône serait vide. */
   .back, .icon-box, .tabs, .section-menu, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
+  /* Ni bouton, ni lien en bouton, ni champ de recherche ; un numéro ou une adresse e-mail en bouton
+     se lit encore. Des filtres d'une liste, celui qui est choisi : il dit ce que montre la feuille. */
+  .content :is(button, .button, .link-button, .sheet-cancel, form[role="search"]):not(a[href^="tel:"], a[href^="mailto:"]) { display: none; }
+  .filter-links a:not([aria-current]), .ws-actions, .ws-more, .ws-history-more, .content form:has(.file-tile), #ajouter-un-fichier, #ajouter-un-fichier + .hint { display: none; }
 }
 /* Le logo de l'entreprise est fait pour un fond noir, lettres claires sur fond transparent : sur le
    papier, ou sur un thème clair à fort contraste, il sortait blanc sur blanc. Ses clairs et ses sombres
@@ -9224,8 +9228,11 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 @media print {
   .content:has(> .stock-sheet) > :not(.stock-sheet), .stock-print, .stock-filters, .stock-row .stock-icon, .stock-row::after { display: none; }
   .content:has(.stock-list, .stock-move-table) > .list-bar { display: none; }
-  .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
-  .stock-row .status { grid-column: 3; }
+  /* « .content » : une feuille A4 est plus étroite qu'une tablette, les règles du téléphone, plus
+     bas, s'y appliquent aussi. */
+  .content .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
+  .content .stock-row .stock-qty { grid-column: 2; }
+  .content .stock-row .status { grid-column: 3; }
   .content > section.stock-sheet { margin: 0; padding: 0; border: 0; }
   .stock-sheet > h2 { margin: 0; font-size: 1.6rem; }
   .stock-sheet > p { margin: 0.2rem 0 1rem; }

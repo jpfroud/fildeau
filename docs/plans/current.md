@@ -869,11 +869,10 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
-## Envois, comptes et fichiers reçus avant la recette finale (22.12.2026, D-550 à D-558, TM-112 à TM-119) — commits locaux, à relire
+## Envois, comptes et fichiers reçus avant la recette finale (22.12.2026, D-550 à D-558, TM-112 à TM-119) — dans la livraison réunie
 
-- Branche `durcissement` (copie `fildeau-secu`) depuis `affichage-groupe-2` (`db43d97`) ; rien de poussé. Une autre
-  session relit le code, puis la session principale réunit les lots (`durcissement-droits` touche aussi
-  `apps/worksites/views_files.py` et les mêmes documents).
+- Branche `durcissement` (`35d107f`) depuis `affichage-groupe-2` (`db43d97`), relue par la session principale, puis
+  réunie dans `livraison-2` (« Livraison réunie »).
 - **Envois sans connexion** (D-550) : refusés sans être lus ; la personne dont la session vient de finir arrive sur la page
   de connexion, qui la ramène à son formulaire. gunicorn passe à 3 processus de 8 fils (D-028), avec `MALLOC_ARENA_MAX=2`.
 - **Comptes** : recevoir le rôle Bureau ou Direction ferme les sessions (D-551) ; après cinq essais faux, le mot de passe
@@ -897,10 +896,10 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   en service). Fichier de Caddy : étape `files`, puis rechargement sans coupure (runbook, « Modifier Caddy »), en
   préproduction d'abord ; l'application et Caddy se mettent à jour dans n'importe quel ordre.
 
-## Relecture des droits avant la recette finale (22.12.2026, D-560 à D-566, TM-120 à TM-124) — commits locaux, à relire
+## Relecture des droits avant la recette finale (22.12.2026, D-560 à D-566, TM-120 à TM-124) — dans la livraison réunie
 
-- Branche `durcissement-droits` (copie `fildeau-secu-droits`) depuis `affichage-groupe-2` (`db43d97`) ; rien de poussé.
-  Une autre session relit le code, puis la session principale réunit les lots.
+- Branche `durcissement-droits` (`b1f46ad`) depuis `affichage-groupe-2` (`db43d97`), relue par la session principale,
+  puis réunie dans `livraison-2` (« Livraison réunie »).
 - **Congés** (D-560) : la remarque d'une demande et le motif d'un refus se lisent par l'employé et la Direction.
 - **Sous-traitants** (D-561) : sur un chantier terminé ou facturé, ajouter et retirer suivent la même règle (services,
   vues, bouton « Retirer »).
@@ -926,15 +925,17 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Mise en ligne** : une migration, `core/0005_form_submission`, qui ajoute une table (compatible avec la version en
   service) ; aucune étape sur le serveur.
 
-## Livraison réunie (22.12.2026) — PR en brouillon
+## Livraison réunie (22.12.2026) — PR 84 en brouillon
 
-Demandée par la session principale : une seule mise en ligne au lieu de trois. Branche `livraison-2` (copie
-`fildeau-livraison`), depuis `affichage-groupe-2` (`db43d97`, PR 80, qui contient la PR 72). PR en brouillon vers
-`main`, sans fusion automatique ; les quatre PR réunies restent telles quelles.
+Demandée par la session principale : une seule mise en ligne au lieu de trois, puis les deux relectures de sécurité du
+même jour en plus. Branche `livraison-2` (copie `fildeau-livraison`), depuis `affichage-groupe-2` (`db43d97`, PR 80, qui
+contient la PR 72). PR 84 en brouillon vers `main`, sans fusion automatique ; les quatre PR réunies restent telles
+quelles.
 
-- **Fusions** : `essais-horloge-avancee` (`7523a8f`, PR 73) en `5df09e3`, puis `f13-bexio` (`141cb5b`, PR 76) en
-  `f2afbed`. Règle des conflits : affichage, la structure du groupe 2 l'emporte et ce que bexio ajoute s'y range ;
-  comportement, les deux côtés sont gardés (spécifications 020 et 022) ; documents, les deux textes, par numéro.
+- **Fusions** : `essais-horloge-avancee` (`7523a8f`, PR 73) en `5df09e3`, `f13-bexio` (`141cb5b`, PR 76) en `f2afbed`,
+  `durcissement` (`35d107f`) en `440dae0`, puis `durcissement-droits` (`b1f46ad`) en `98aa456`. Règle des conflits :
+  affichage, la structure du groupe 2 l'emporte et ce que bexio ajoute s'y range ; comportement, les deux côtés sont
+  gardés (spécifications 020 et 022) ; documents, les deux textes, par numéro.
 - **Choix** : `exports/pdf.py`, le pied de page « Intervention {numéro} » (D-390) et le verrou d'écriture (D-375) ;
   `core/sections.py`, les onglets de Paramètres du groupe 2 avec leurs droits, puis « bexio » en dernier ;
   `directory/history.py`, un seul registre pour les encadrés de la fiche d'un demandeur (celui du lot L5), où un
@@ -944,6 +945,14 @@ Demandée par la session principale : une seule mise en ligne au lieu de trois. 
   bexio et les étapes habituelles, montant prérempli en forme suisse (D-391) ; `_finance_card.html`,
   `_to_invoice_box.html` et `to_invoice.html`, cartes, confirmations et phrases du groupe 2, plus les notes de bexio ;
   `site.css`, les deux blocs.
+- **Avec les deux relectures de sécurité** (leurs sections, au-dessus) : `core/middleware.py` garde les intergiciels du
+  lot et la politique de sécurité qui admet la page d'autorisation de bexio ; les deux serveurs des parcours de la CI
+  ont 8 fils, comme en service, et l'essai des connexions à la base les compte tous ; un mot de passe provisoire
+  dépassé dit d'en demander un nouveau « à la direction » (employé) ou « au bureau » (sous-traitant) (D-556). Le
+  parcours permanent des droits (D-565) relie bexio, avec un contact, des factures et des acomptes relus pour chaque
+  équipe : le technicien et le sous-traitant n'en lisent pas même le nom, le Bureau et la Direction lisent les deux
+  équipes, les réglages s'ouvrent à la Direction seule. L'essai des valeurs inattendues (D-558) ouvre aussi les
+  recherches de bexio.
 - **Écrans de bexio au modèle commun** (D-364 à D-369, D-390 à D-399) : en-tête avec retour et contexte, champs,
   choix, recherches, cartes et boutons ; « Déconnecter » et « Défaire le lien » demandent d'abord (D-392) ; l'onglet
   « bexio » reste marqué pendant la recherche d'un article ; la note d'« À facturer » a sa ligne à elle, sous la
@@ -956,25 +965,46 @@ Demandée par la session principale : une seule mise en ligne au lieu de trois. 
   défauts du groupe 2, les mêmes sans bexio : avec un mot de 30 lettres, le tableau « À facturer » glisse dans son
   cadre à 1280 px et un nom est coupé sur la fiche d'un demandeur ; à 320 px, la liste de cette fiche glisse de 22 px
   dans sa carte.
-- **Vérifié** sur le code réuni, en local : ruff, `makemigrations --check`, contrôles Django, contrôles du socle et
-  Bandit, propres ; 6 725 essais des applications touchées (dont l'ordre et la compatibilité des migrations, les
-  frontières, l'inventaire des accès et les confirmations) : 6 710 réussis, 15 ignorés faute de `psql`, que la CI
-  lance ; 119 parcours dans le navigateur (24 fichiers, polices de la CI), réussis. En route, un essai et un parcours
-  ont échoué sur leur propre écriture, pas sur l'écran : corrigés. pip-audit : une seule faille, celle de Pillow.
-  Gitleaks : avant la poussée, résultat dans la PR. À savoir : lancer les fichiers de parcours dans l'ordre
+- **Vérifié avant les deux relectures de sécurité**, en local : ruff, `makemigrations --check`, contrôles Django,
+  contrôles du socle et Bandit, propres ; 6 725 essais des applications touchées (dont l'ordre et la compatibilité des
+  migrations, les frontières, l'inventaire des accès et les confirmations) : 6 710 réussis, 15 ignorés faute de `psql`,
+  que la CI lance ; 119 parcours dans le navigateur (24 fichiers, polices de la CI), réussis. En route, un essai et un
+  parcours ont échoué sur leur propre écriture, pas sur l'écran : corrigés. pip-audit : une seule faille, celle de
+  Pillow. Gitleaks : avant la poussée, résultat dans la PR. À savoir : lancer les fichiers de parcours dans l'ordre
   alphabétique, comme la CI ; `test_subcontractors.py` laisse un message non lu, qui change le menu du technicien.
-- **Pas fait** : revue GStack de l'assemblage (chaque branche a eu la sienne) ; vrai Safari d'iOS sur les écrans de
-  bexio convertis ; essais unitaires des heures, des groupes, des notifications, des véhicules, des entretiens et du
-  dépôt, et le reste des parcours dans le navigateur, laissés à la suite complète de la CI.
+- **Vérifié avec elles**, en local : toute la suite hors navigateur, en deux passages, 8 580 essais (8 565 réussis, 15
+  ignorés faute de `psql`, que la CI lance), dont l'ordre et la compatibilité des sept migrations, les frontières,
+  l'inventaire des accès, les confirmations, les images rangées et le parcours des droits ; 67 parcours dans le
+  navigateur (18 fichiers : connexion, comptes, documents, photos, « À facturer », formulaires renvoyés, bexio allumé
+  et éteint), réussis ; ruff, `makemigrations --check`, contrôles Django, contrôles du socle, Bandit, `caddy validate`
+  et Gitleaks (contenu des fusions compris), propres. Parcours des droits mis à l'épreuve sur trois copies jetables, une
+  faute volontaire chacune (une page de bexio ouverte au terrain, son nom sur la fiche d'un chantier, la relecture de
+  nuit retirée) : toutes vues.
+- **Regardé avec elles** : 15 états à 390 et 1280 px, mesurés aussi à 320 px (mot de passe provisoire dépassé ou en
+  cours, congé refusé lu par l'employé, la Direction et le Bureau, photos d'un chantier, fiche d'un sous-traitant,
+  « À facturer » et « Documents » vides) : rien de coupé, aucun défilement de côté ; à 320 px, seuls des onglets
+  glissent dans leur bande. Les gabarits d'« À facturer » et de bexio, et les styles, n'ont pas changé depuis `f6621fc`,
+  déjà regardé avec des données.
+- **Vu et laissé** : un formulaire du terrain envoyé juste après la fin de la session mène à la connexion sans rien
+  enregistrer (D-550), mais `core/field.js` le compte comme envoyé (D-566) : si le navigateur rendait ensuite la page
+  qu'il a gardée, elle serait redemandée et la saisie à refaire. Rare (pages « no-store ») et sans doublon possible.
+- **Pas fait** : revue GStack de l'assemblage (les quatre PR ont eu la leur, celle de la PR 80 limitée aux conflits et à
+  D-404 ; les deux relectures de sécurité ont été relues par la session principale) ; vrai Safari d'iOS sur les écrans de
+  bexio convertis ; les autres parcours dans le navigateur (22 fichiers) sur le code final, laissés à la CI.
 - **Avant la fusion** : le contrôle `security` est rouge pour Pillow seulement (une faille, sans correctif) et s'arrête
   à cette étape. L'exception (EXC-03, D-358) attend l'accord de JP et n'est pas dans cette branche. Les PR 72, 73 et
   76, rouges pour Pillow seulement, gardent leur fusion automatique armée : si l'une repassait au vert avant celle-ci
   (exception posée sur sa branche, contrôle relancé après un correctif), elle partirait seule, avec sa propre mise en
   ligne. Les désarmer, ou fusionner celle-ci d'abord : leurs commits y sont déjà. La fusion doit se faire avant le
   28.12.2026 : sans les essais corrigés (D-375), la CI de `main` échoue à partir de ce jour.
-- **Sur le serveur** : cinq migrations compatibles avec la version en service, appliquées par le déploiement
-  (`documents.0002`, `worksites.0004` à `0006`, `bexio.0001`) ; après la fusion, étape `files` (runbook, « bexio »)
-  par la session principale. Sans `config/bexio.env`, bexio reste éteint.
+- **Sur le serveur** : sept migrations compatibles avec la version en service, appliquées par le déploiement
+  (`accounts.0004`, `core.0005`, `documents.0002`, `worksites.0004` à `0006`, `bexio.0001`). Après la fusion, par la
+  session principale : étape `files` (runbook, « bexio » : commande `fildeau`, minuteur de relecture, fichier de
+  Caddy), puis rechargement de Caddy sans coupure (runbook, « Modifier Caddy »), d'abord en préproduction :
+  `fildeau --preprod compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`, puis la même
+  commande sans `--preprod`. L'application et Caddy se mettent à jour dans n'importe quel ordre. Un mot de passe
+  provisoire déjà donné vaut 30 jours à partir de la mise en ligne (D-556). Sans `config/bexio.env`, bexio reste
+  éteint.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

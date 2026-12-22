@@ -180,6 +180,14 @@
     return key;
   }
 
+  // Partie, sa réponse attendue : une liste de propositions qui arrive à ce moment ne la garde pas
+  // de nouveau, sinon la page rouverte remettrait ce qui vient d'être enregistré.
+  function awaited(form) {
+    var box = storage();
+    var entry = box ? read(box, keyOf(form)) : null;
+    return Boolean(entry && entry.sent);
+  }
+
   // Envoyé (ou effacé) : plus d'enregistrement en attente qui remettrait la saisie comme non envoyée.
   function forget(form) {
     waiting = waiting.filter(function (other) {
@@ -840,7 +848,7 @@
     restore(elt);
     resume(elt);
     var form = elt.closest("form");
-    if (form && restored.has(form)) {
+    if (form && restored.has(form) && !awaited(form)) {
       remember(form);
     }
   });

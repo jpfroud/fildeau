@@ -151,3 +151,44 @@ def test_a_new_intervention_comes_back_whole_after_the_menu_and_back(page: Page)
     expect(page.locator("#picker-building.chosen")).to_have_count(0)
     expect(page.get_by_label(_label("Premier jour"))).to_have_value("")
     assert _stored(page) == 0
+
+
+def test_a_late_list_never_brings_back_what_was_saved(page: Page):
+    """Une liste de propositions qui arrive pendant l'envoi ne garde pas de nouveau ce qui part :
+    « Nouvelle intervention » se rouvre vide."""
+    token = _token()
+    _login(page, "bureau.demo")
+    _new_request(page, token)  # répertoire : la régie est connue, la liste a une ligne
+    new_request(page)
+    page.locator("#id_requester_kind").select_option("regie")
+    page.get_by_label(_label("Rue")).fill(f"Rue {token}")
+    page.get_by_label(_label("NPA")).fill("1000")
+    page.get_by_label(_label("Localité")).fill("Exempleville")
+    page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier.")
+    # La page note elle-même que la liste est arrivée avant son départ : une fois l'envoi parti,
+    # Playwright ne lit plus un élément avant la page suivante.
+    page.evaluate(
+        """document.addEventListener("htmx:load", (event) => {
+          if (event.target.closest("#suggest-requester")) sessionStorage.setItem("essai", "liste");
+        })"""
+    )
+    lists, sent = [], []
+    page.route(re.compile("/suggestions/demandeurs/"), lists.append)
+    page.route(
+        re.compile("/interventions/nouvelle/$"),
+        lambda route: sent.append(route) if route.request.method == "POST" else route.continue_(),
+    )
+    with page.expect_request(re.compile("/suggestions/demandeurs/")):
+        page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Planning {token}")
+    with page.expect_request(lambda request: request.method == "POST"):
+        page.get_by_role("button", name="Enregistrer l'intervention").click()
+    with page.expect_response(re.compile("/suggestions/demandeurs/")) as answer:
+        lists[0].continue_()
+    answer.value.finished()
+    sent[0].continue_()
+    expect(page).to_have_url(re.compile(r"/interventions/\d{4}-\d{4,}/$"))
+    assert page.evaluate("sessionStorage.getItem('essai')") == "liste"
+    assert _stored(page) == 0
+    new_request(page)
+    expect(page.locator(".send-kept")).to_have_count(0)
+    expect(page.get_by_label(_label("Description de la demande"))).to_have_value("")

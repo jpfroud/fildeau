@@ -18,7 +18,8 @@ class InterventionsConfig(AppConfig):
         from .open_work import assigned
         from .search import InterventionSearch
 
-        history.register(place_history)
+        # Après les entretiens, les documents et les chantiers (A-G3) : jusqu'à vingt cartes.
+        history.register(place_history, last=True)
         # Ses interventions sur la fiche d'un demandeur (lot L5, D-490).
         history.register_requester(requester_history)
         # Ce qui est encore au nom d'une personne qui part (lot L6, D-540).

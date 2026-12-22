@@ -46,7 +46,7 @@ def fields(target) -> dict:
 def label(target) -> str:
     """Nom d'un rattachement, tel que la liste et la fiche l'écrivent."""
     if target is None:
-        return "Entreprise"
+        return "Notre entreprise"  # C-G12 : jamais une entreprise du répertoire
     if isinstance(target, Intervention):
         return f"Intervention {target.number}"
     if isinstance(target, Location):

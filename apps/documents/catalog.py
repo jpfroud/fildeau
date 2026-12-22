@@ -58,7 +58,7 @@ NATURES = {
     Nature.BON: "Bons de travail",
 }
 TARGETS = {
-    "entreprise": "Entreprise",
+    "entreprise": "Notre entreprise",  # C-G12, décision 23
     "immeubles": "Immeubles et lieux",
     "chantiers": "Chantiers",
     "interventions": "Interventions",
@@ -84,7 +84,8 @@ COLUMNS = (
     "row_filed",
     "row_place",
 )
-# Nature d'une rangée : son icône (R11 : une icône par nature, pas de vignette) et son nom.
+# Nature d'une rangée : son icône (R11 : une icône par nature ; une photo a sa vignette depuis
+# la relecture iOS du groupe 2, R-7, D-538) et son nom.
 ICONS = {
     Nature.DOCUMENT: "i-file",
     Nature.PLAN: "i-plan",
@@ -429,12 +430,25 @@ def _worksite_photos(user, filters: Filters):
     return _text(_since(found, filters), filters, user=user, source=WSPHOTO, with_label=False)
 
 
+def _photo_title():
+    """Titre d'une photo de chantier (relecture iOS du groupe 2, R-7, D-538) : son étape, sinon
+    le chantier (écrit dessous), jamais le nom de son fichier (« etape-2-1.jpg »)."""
+    return Case(
+        When(
+            step__isnull=False,
+            then=Concat(Value("Photo de l'étape « "), F("step__label"), Value(" »")),
+        ),
+        default=Value("Photo du chantier"),
+        output_field=CharField(),
+    )
+
+
 def _worksite_photos_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(WSPHOTO, output_field=CharField()),
         row_id=F("pk"),
-        row_title=_title(with_label=False),
+        row_title=_photo_title(),
         row_name=F("original_name"),
         # Une photo de chantier est une image ; son type n'est pas enregistré.
         row_type=Value("image/*", output_field=CharField()),
@@ -483,6 +497,8 @@ class Row:
     has_prices: bool = False
     content_type: str = ""
     place: str = ""  # le chantier ou la rue (dernières rangées seulement)
+    # Vignette d'une photo (R-7, D-538) : celle du chantier ou de la pièce jointe.
+    thumb_url: str = ""
 
     @property
     def on_worksite(self) -> bool:
@@ -613,6 +629,7 @@ def rows(user, found: list[dict]) -> list[Row]:
         if worksite is not None:
             row.target_label = f"Chantier {worksite.number} · {worksite.name}"
         row.url = _url(row.source, row.id, row.nature, item["row_number"], office=office)
+        row.thumb_url = _thumb_url(row.source, row.id, row.nature, item["row_number"])
         result.append(row)
     return result
 
@@ -652,6 +669,16 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
 def _by_id(queryset, ids) -> dict:
     ids = {pk for pk in ids if pk is not None}
     return {item.pk: item for item in queryset.filter(pk__in=ids)} if ids else {}
+
+
+def _thumb_url(source: str, pk: int, nature: str, number: str) -> str:
+    """Vignette d'une photo de chantier ou d'une photo jointe à une intervention (R-7, D-538) ;
+    chaque adresse contrôle à nouveau les droits de la personne."""
+    if source == WSPHOTO:
+        return reverse("worksites:photo_thumb", args=[number, pk])
+    if source == ATT and nature == Nature.PHOTO:
+        return reverse("attachments:thumb", args=[pk])
+    return ""
 
 
 def _url(source: str, pk: int, nature: str, number: str, *, office: bool) -> str:

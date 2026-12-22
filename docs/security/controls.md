@@ -135,6 +135,21 @@ Depuis, le contrôle bloquant n'utilise plus `--ignore-unfixed` : une nouvelle f
 
 Les exceptions expirées bloquent la promotion jusqu'à réexamen. Pour Trivy, c'est automatique : passé `expired_at`, l'entrée n'est plus appliquée et la faille bloque de nouveau ; une entrée pour un autre paquet que celui signalé ne l'ignore pas (essais locaux du 18.12.2026 avec Trivy 0.77.0 : code 1 dans les deux cas). `tests/ops/test_trivy_exceptions.py` exige pour chaque entrée une faille, des paquets, une date et une déclaration rattachée à ce registre, et vérifie qu'aucun autre contrôle ne lit les exceptions. Ce modèle Markdown, lui, ne vérifie rien tout seul (EXC-01 n'a pas de format lu par une machine).
 
+## Spécification 024 (moment des étapes, ouvriers prévenus) : preuves de la menace TM-104
+
+Relevées sur le code de la branche `024-horaires-chantiers` (22.12.2026), exécutées dans le kit local ; la CI de la PR les rejoue.
+
+| Contrôle | Preuve | Bloquant |
+|---|---|---|
+| Messages d'étape sans nom, rue, client, régie ni montant ; libellé de l'étape à la cloche seulement, jamais vers l'appareil (TM-104) | `tests/notifications/test_crews.py` (les cinq sortes, noms, rues et montants distinctifs, texte vers l'appareil) | Oui (CI) |
+| Destinataires : l'équipe de l'étape, comptes joignables, sous-traitants pour ces seules sortes ; rien pour l'auteur, une étape terminée ou passée avant comme après (TM-104) | `tests/worksites/test_crew_notify.py`, `tests/notifications/test_crews.py`, `tests/subcontractors/test_notifications.py` | Oui (CI) |
+| Lien seulement vers une fiche que la personne voit ; ni nom ni rue sur la ligne (TM-104) | `tests/notifications/test_crews.py` | Oui (CI) |
+| Moment réglé par la Direction et le Bureau seulement ; terrain sans prix, facturation ni régie avec une étape partielle (TM-104, FR-021) | `tests/worksites/test_steps.py`, `tests/worksites/test_views_field.py`, `tests/subcontractors/test_gestures.py`, `tests/interventions/test_field_rights.py` | Oui (CI) |
+| Messages réservés à l'équipe qui va encore sur le terrain et aux sous-traitants ; erreur d'un message journalisée sans défaire l'enregistrement ni priver les autres ; un seul envoi vers les appareils (TM-104, revue de sécurité M1, M3, M4) | `tests/notifications/test_crews.py` (terrain retiré, message en panne, envois groupés, lecture des équipes en une fois) | Oui (CI) |
+| Le terrain et la carte du jour ne montrent une étape que les jours que couvre son moment (FR-008) | `tests/interventions/test_step_moment_planning.py` | Oui (CI) |
+| Les notifications ne lisent des chantiers que leurs portes | `tests/test_boundaries.py` (`WORKSITE_DOORS`) | Oui (CI) |
+| Parcours complet (bureau puis technicien, une étape du matin) | E2E `tests/e2e/test_step_moment.py`, commité avec ce relevé (job `e2e` de la CI) | Oui (CI) |
+
 ## Lot L6 (documents d'un employé, spécification 010, US8) : preuves des menaces TM-105 à TM-108
 
 Relevées sur le code de la branche `l6-employes` (22.12.2026), exécutées dans le kit local du lot ; la CI de la PR les rejoue.

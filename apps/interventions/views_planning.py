@@ -78,6 +78,8 @@ def home(request):
             context["my_meetings"] = [
                 planning.MeetingCard(meeting) for meeting in meetings.upcoming_for(user, today)
             ]
+        # En haut, les encadrés des apps du dessus (« À faire pour démarrer », V16, D-532).
+        context["home_boxes"] = extensions.home_boxes(request)
     if user.allows("field"):
         _field_home(request, user, today, context)
         # Urgences qui attendent sa réponse, propositions comprises (spec 004, FR-026).

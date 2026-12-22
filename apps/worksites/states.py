@@ -90,6 +90,16 @@ def step_dates(start_date: date, end_date: date) -> str:
     return capfirst(period_text(start_date, end_date))
 
 
+def step_span(start_date: date, end_date: date) -> str:
+    """« 16.11 – 24.11.2026 » : la période d'une étape sur une seule ligne, même au téléphone
+    (détail de s1-10) ; deux années : « 28.12.2026 – 08.01.2027 » ; un jour : « 14.12.2026 ».
+    Espaces insécables autour du tiret ; ``step_dates`` reste la phrase des lecteurs d'écran."""
+    if start_date == end_date:
+        return f"{start_date:%d.%m.%Y}"
+    first = f"{start_date:%d.%m}" if start_date.year == end_date.year else f"{start_date:%d.%m.%Y}"
+    return f"{first}\u00a0–\u00a0{end_date:%d.%m.%Y}"
+
+
 @dataclass(frozen=True)
 class Summary:
     """État d'un chantier lu d'une ligne de ``Worksite.objects.with_progress(today)``."""

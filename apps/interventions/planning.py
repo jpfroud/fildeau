@@ -26,6 +26,7 @@ from .appointments import (
     AppointmentSlot,
     long_date,
     overlapping_days,
+    split,
 )
 from .availability import DayHours
 from .colors import markers
@@ -105,12 +106,22 @@ def week_title(monday: date) -> str:
 WORKWEEK = frozenset(range(5))
 
 
+def _weekday_hours(rows) -> dict[int, DayHours]:
+    """Horaires de chaque jour de la semaine ; vide tant qu'ils ne sont pas saisis."""
+    if len(rows) != 7:
+        return {}
+    return {row.weekday: DayHours.of(row) for row in rows}
+
+
+def _opened(hours: dict[int, DayHours]) -> frozenset[int]:
+    if not hours:
+        return WORKWEEK
+    return frozenset(weekday for weekday, day in hours.items() if not day.closed)
+
+
 def open_weekdays() -> frozenset[int]:
     """Jours de la semaine ouverts selon les horaires de l'entreprise (0 pour lundi)."""
-    days = company_hours()
-    if len(days) != 7:
-        return WORKWEEK
-    return frozenset(day.weekday for day in days if not DayHours.of(day).closed)
+    return _opened(_weekday_hours(company_hours()))
 
 
 # Jours occupés par une étape de chantier (lot F5, D-271) ----------------------------------
@@ -128,10 +139,39 @@ def working_days(first: date, last: date, opened, closed) -> frozenset[date]:
     return frozenset(found)
 
 
+@dataclass(frozen=True)
+class Opening:
+    """Jours ouvrés d'une période et horaires de chaque jour de la semaine, d'une seule lecture
+    (spec 024, R4, revue technique RV8) : les jours qu'occupe une étape selon son moment."""
+
+    days: frozenset[date]
+    hours: dict[int, DayHours] = field(default_factory=dict)
+
+    def hours_of(self, day: date) -> DayHours | None:
+        """Horaires de ce jour de la semaine ; None tant qu'ils ne sont pas saisis."""
+        return self.hours.get(day.weekday()) if self.hours else None
+
+    def site_days(self, start: date, end: date, moment=None) -> list[date]:
+        """Jours qu'une étape occupe parmi ceux de la période (D-271), selon son moment (R4)."""
+        days = site_days(start, end, self.days)
+        if moment is None or moment.all_day or not self.hours:
+            return days
+        return [day for day in days if moment.occupies(self.hours_of(day))]
+
+
+def opening(first: date, last: date, closed: frozenset[date] | None = None) -> Opening:
+    """Jours ouvrés d'une période et horaires de la semaine, lus une fois par page : horaires de
+    l'entreprise, puis jours fériés et fermetures (``closures``, lot F4), sauf s'ils sont déjà
+    lus (``closed``)."""
+    hours = _weekday_hours(company_hours())
+    if closed is None:
+        closed = closures.closed_days(first, last).days
+    return Opening(working_days(first, last, _opened(hours), closed), hours)
+
+
 def open_days(first: date, last: date) -> frozenset[date]:
-    """Jours ouvrés d'une période, lus une fois par page : horaires de l'entreprise, puis jours
-    fériés et fermetures (``closures``, lot F4)."""
-    return working_days(first, last, open_weekdays(), closures.closed_days(first, last).days)
+    """Jours ouvrés d'une période, lus une fois par page (``opening``)."""
+    return opening(first, last).days
 
 
 def working_day(day: date) -> bool:
@@ -276,6 +316,22 @@ def _order(entry: Entry) -> tuple:
     return entry.order
 
 
+def day_order(item) -> tuple:
+    """Ordre de la journée du terrain (spec 024, R7) : la clé des rendez-vous (début, fin,
+    numéro) pour une étape comme pour un dépannage ; une étape « Toute la journée » en tête ; à
+    clé égale, l'étape avant le dépannage."""
+    if isinstance(item, SiteCard):
+        span = item.span
+        if span.moment.all_day:
+            # Entre elles, dans l'ordre d'avant la spec 024, celui du registre : début, fin, étape
+            # (FR-004 ; revue GStack, passe 3).
+            return (-1, -1, 0, span.start, span.end, span.key)
+        start, end = span.moment.minutes()
+        return (start, end, 0, span.number, span.position)
+    start, end, number = item.order
+    return (start, end, 1, number, 0)
+
+
 def lead_entry(entries) -> Entry | None:
     """En tête d'aujourd'hui (s1-07, D-359) : l'intervention en cours, sinon la prochaine à
     démarrer, celle du bouton vert ; ``entries`` dans l'ordre des heures."""
@@ -288,17 +344,22 @@ def lead_entry(entries) -> Entry | None:
 
 def day_items(entries, cards, *, lead: bool, meetings=()) -> list:
     """Cartes d'un jour du terrain : avec ``lead`` (aujourd'hui), l'intervention en tête
-    (``lead_entry``) ; puis les étapes de chantier, qui n'ont pas d'heure ; puis les autres
-    interventions par heure (D-359, comme s1-07). Les rendez-vous simples (spécification 025)
-    se mêlent à ces dernières à leur heure, jamais en tête : ils n'ont pas de « Démarrer »."""
+    (``lead_entry``, D-359, comme s1-07) ; puis ses étapes de chantier et ses autres
+    interventions dans l'ordre de la journée (``day_order``, spec 024, R7) : une étape « Toute
+    la journée » d'abord, puis par heure (D-531). Les rendez-vous simples (spécification 025)
+    s'y mêlent à leur heure, jamais en tête : ils n'ont pas de « Démarrer »."""
     first = lead_entry(entries) if lead else None
     rest = [entry for entry in entries if entry is not first]
-    if meetings:
-        rest = sorted(
-            [*rest, *meetings],
-            key=lambda item: item.order if isinstance(item, MeetingCard) else _day_part(item),
-        )
-    return [*([first] if first else []), *cards, *rest]
+    return [*([first] if first else []), *sorted([*cards, *rest, *meetings], key=_day_key)]
+
+
+def _day_key(item) -> tuple:
+    """Clé de ``day_items`` : ``day_order`` (spec 024) ; un rendez-vous simple (spécification
+    025) à son heure, comme un dépannage du même moment, après lui à clé égale."""
+    if isinstance(item, MeetingCard):
+        first, last = item.meeting.span().minutes()
+        return (first, last, 1, f"~{item.meeting.pk:09d}", 0)
+    return day_order(item)
 
 
 def slot_label(intervention, *, today: date | None = None) -> str:
@@ -368,6 +429,9 @@ class Bar:
     # ``place`` : son lieu.
     meeting: Meeting | None = None
     fill: int = 0  # vraie durée d'une barre rallongée (décision 28)
+    # Spec 024 (revue GStack, design) : le jour d'une barre d'une partie du jour, une par jour
+    # occupé ; écrit pour qu'au téléphone, où les barres sont l'une sous l'autre, elles diffèrent.
+    day: date | None = None
 
     @property
     def kind(self) -> str:
@@ -427,6 +491,12 @@ class Bar:
         return len(self.place) > LONG_STREET
 
     @property
+    def halves(self) -> int:
+        """Vraie durée de la barre en demi-journées, sans sa rallonge pâle (décision 28) : une
+        étape du matin rallongée pour son nom reste une demi-barre (spec 024)."""
+        return self.fill or self.span
+
+    @property
     def order(self) -> tuple:
         """Ordre des barres qui commencent ensemble : une absence d'abord, puis les étapes (sans
         heure)."""
@@ -469,7 +539,7 @@ def _bars(
     shown: list[date],
     lane_px: int,
     spans=(),
-    occupied=frozenset(),
+    occupied: Opening | None = None,
     absences=(),
     meetings=(),
 ) -> list[Bar]:
@@ -478,9 +548,13 @@ def _bars(
     passent l'une sous l'autre, et la ligne reste serrée (M4). Faute de place, le libellé
     s'abrège (la rue seule, puis « … ») ; il reste entier dans l'infobulle.
 
-    ``spans`` : étapes de chantier de la ligne (lot F5) ; chacune va, continue, de son premier
-    à son dernier jour occupé montré (``occupied`` : jours ouvrés de la semaine, D-271), placée
-    avec les interventions pour que les libellés tiennent compte de toutes.
+    ``spans`` : étapes de chantier de la ligne (lot F5) ; « Toute la journée » va, continue, de
+    son premier à son dernier jour occupé montré (``occupied`` : jours ouvrés et horaires de la
+    semaine, D-271) ; une étape d'une partie du jour (spec 024, R5) a une barre par jour occupé,
+    en plein sur les seules moitiés que couvre son moment (revue technique RV1 : son temps n'est
+    jamais allongé), le nom du chantier dans une rallonge pâle sur la demi-journée libre d'à
+    côté (décision 28, comme un rendez-vous), les flèches sur la première et la dernière.
+    Toutes sont placées avec les interventions pour que les libellés tiennent compte de toutes.
 
     ``absences`` : absences de la ligne (rang 13) ; chacune couvre exactement ses demi-journées
     montrées, sans s'allonger pour son libellé : la demi-journée libre à côté reste libre (et sa
@@ -488,6 +562,7 @@ def _bars(
 
     ``meetings`` : rendez-vous simples de la ligne (spécification 025, R4), placés comme les
     absences : une visite d'une heure le matin ne prend que le matin."""
+    occupied = occupied or Opening(frozenset())
     columns = {day: index for index, day in enumerate(shown)}
     found: dict[int, list] = {}
     for cell in cells:
@@ -518,29 +593,46 @@ def _bars(
                 f"{entry.intervention.kind_label} – {place}",
                 "",
                 None,
+                None,
             )
         )
     for span in spans:
-        days = [day for day in site_days(span.start, span.end, occupied) if day in columns]
+        days = [
+            day for day in occupied.site_days(span.start, span.end, span.moment) if day in columns
+        ]
         if not days:
             continue
         # Flèches : l'étape a commencé avant la semaine montrée, ou continue après.
         before, after = span.start < shown[0], span.end > shown[-1]
-        start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
-        placed.append(
-            (
-                None,
-                span,
-                None,
-                start,
-                end,
-                before,
-                after,
-                span.title,
-                days_text(days[0], days[-1]),
-                None,
+        if span.moment.all_day:
+            start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
+            placed.append(
+                (
+                    None,
+                    span,
+                    None,
+                    start,
+                    end,
+                    before,
+                    after,
+                    span.title,
+                    days_text(days[0], days[-1]),
+                    None,
+                    None,
+                )
             )
-        )
+            continue
+        last = len(days) - 1
+        for index, day in enumerate(days):
+            hours = occupied.hours_of(day)
+            begin, finish = span.moment.window(hours)
+            middle = split(hours)
+            start = 2 * columns[day] + (1 if begin >= middle else 0)
+            end = 2 * columns[day] + (0 if finish <= middle else 1)
+            first_bar, last_bar = before and index == 0, after and index == last
+            placed.append(
+                (None, span, None, start, end, first_bar, last_bar, span.title, "", None, day)
+            )
     for absence in absences:
         away = Away.of(absence)
         days = [day for day in shown if away.span.covers(day)]
@@ -550,7 +642,7 @@ def _bars(
         begin, finish = away.span.minutes()
         start = 2 * columns[days[0]] + (1 if begin >= NOON and not before else 0)
         end = 2 * columns[days[-1]] + (0 if finish <= NOON and not after else 1)
-        placed.append((None, None, away, start, end, before, after, away.label, "", None))
+        placed.append((None, None, away, start, end, before, after, away.label, "", None, None))
     for meeting in meetings:
         span = meeting.span()
         days = [day for day in shown if span.covers(day)]
@@ -560,20 +652,25 @@ def _bars(
         begin, finish = span.minutes()
         start = 2 * columns[days[0]] + (1 if begin >= NOON and not before else 0)
         end = 2 * columns[days[-1]] + (0 if finish <= NOON and not after else 1)
-        placed.append((None, None, None, start, end, before, after, "", "", meeting))
+        placed.append((None, None, None, start, end, before, after, "", "", meeting, None))
     starts = [item[3] for item in placed]
     bars = []
-    for entry, span, away, start, end, before, after, label, shown_days, meeting in placed:
+    for entry, span, away, start, end, before, after, label, shown_days, meeting, day in placed:
         if away:
             bars.append(Bar(None, start + 1, end - start + 1, before, after, away=away))
             continue
         # La barre s'allonge pour son libellé jusqu'à la barre suivante ; la rallonge n'est pas
         # du temps pris : la vraie durée reste pleine, la rallonge en contour pâle (décision 28).
+        # Une étape d'une partie du jour aussi : le nom du chantier dans sa rallonge pâle.
         length = end - start + 1
         room = min((other for other in starts if other > end), default=halves) - start
         if meeting:  # « Séance – Point avec l'architecte » (``meetings.label``)
             label = f"{meeting.get_kind_display()} – {meeting.title}"
         wanted = label_halves(label, len(shown), lane_px)
+        if day:
+            # Étape d'une partie du jour (RV1) : une demi-barre prend au plus la demi-journée
+            # libre d'à côté pour son nom ; sur deux moitiés, ses heures suffisent.
+            wanted = min(wanted, 2) if length == 1 else 0
         width = max(length, min(wanted, room))
         fill = length if width > length else 0
         if meeting:
@@ -595,6 +692,7 @@ def _bars(
                 site=span,
                 days=shown_days,
                 fill=fill,
+                day=day,
             )
         )
     return sorted(bars, key=lambda bar: (bar.start, bar.order))
@@ -669,6 +767,15 @@ class DayMeeting:
         return (*meetings.day_order(self.meeting)[:3], f"~{self.meeting.pk:09d}")
 
 
+def _bar_days(bar, occupied: Opening) -> list[date]:
+    """Jours d'une barre d'étape dans la semaine au téléphone (R-135) : une étape d'une partie
+    du jour a une barre par jour (spec 024), qui ne compte que pour le sien ; sinon, les jours
+    que l'étape occupe."""
+    if bar.day:
+        return [bar.day]
+    return occupied.site_days(bar.site.start, bar.site.end, bar.site.moment)
+
+
 @dataclass(frozen=True)
 class DayAway:
     """Un absent d'un jour de la semaine au téléphone : son repère et son absence."""
@@ -737,8 +844,9 @@ class OfficeWeek:
     # Jours fériés observés et fermetures de la semaine (lot F4) ; connus si le canton est choisi.
     holidays: dict[date, str] = field(default_factory=dict)
     holidays_known: bool = True
-    # Jours ouvrés de la semaine (D-271) : ceux qu'une étape de chantier occupe vraiment.
-    occupied: frozenset = field(default_factory=frozenset)
+    # Jours ouvrés et horaires de la semaine (D-271, spec 024) : ceux qu'une étape de chantier
+    # occupe vraiment, selon son moment.
+    occupied: Opening = field(default_factory=lambda: Opening(frozenset()))
 
     def __post_init__(self):
         self.days = [self.monday + timedelta(days=n) for n in range(7)]
@@ -803,7 +911,7 @@ class OfficeWeek:
                 for bar in row.bars:
                     if bar.meeting and bar.meeting.span().covers(day):
                         held.setdefault(bar.meeting.pk, (bar.meeting, []))[1].append(row.marker)
-                    elif bar.site and day in site_days(bar.site.start, bar.site.end, self.occupied):
+                    elif bar.site and day in _bar_days(bar, self.occupied):
                         steps.setdefault(bar.site.key, (bar.site, []))[1].append(row.marker)
                     elif bar.away and bar.away.span.covers(day) and day not in self.holidays:
                         # Un jour fermé ne dit pas qui est absent : personne n'y travaille.
@@ -914,13 +1022,15 @@ def office_week(
         for cell in cells[worker.pk]:
             cell.sort(key=_order)
         week.rows.append(Row(worker=worker, cells=cells[worker.pk], marker=marks[worker.pk]))
-    opened = open_weekdays()
+    # Horaires de la semaine, lus une fois (spec 024, RV8) : jours ouverts et moitiés du jour.
+    hours = _weekday_hours(company_hours())
+    opened = _opened(hours)
     busy = {cell.day for row in week.rows for cell in row.cells if cell}
     busy |= {day for meeting in held for day in week.days if meeting.span().covers(day)}
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
     closed = closures.closed_days(week.days[0], week.days[-1])
     week.holidays, week.holidays_known = closed.days, closed.known
-    occupied = working_days(week.days[0], week.days[-1], opened, closed.days)
+    occupied = Opening(working_days(week.days[0], week.days[-1], opened, closed.days), hours)
     week.occupied = occupied
     # Absences (rang 13, D-481) : sur la ligne de chacun, comme au mois et au jour ; une lecture.
     away: dict[int, list] = {}
@@ -1029,8 +1139,9 @@ class Day:
 
     @property
     def items(self) -> list:
-        """Cartes du jour : aujourd'hui dans l'ordre de l'accueil (D-359) ; un autre jour, les
-        étapes puis les interventions par heure ; les rendez-vous simples à leur heure."""
+        """Cartes du jour : aujourd'hui, l'intervention en tête (D-359) ; puis ses étapes et
+        ses interventions dans l'ordre de la journée (spec 024, R7 ; D-531), les rendez-vous
+        simples à leur heure."""
         return day_items(self.entries, self.sites, lead=self.today, meetings=self.meetings)
 
 
@@ -1082,18 +1193,19 @@ def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWee
     sunday = monday + timedelta(days=6)
     current = today or _current_day()
     spans = sites.provider().spans(monday, sunday, worker=worker, today=current)
-    opened = open_weekdays()
     closed = closures.closed_days(monday, sunday)
-    occupied = working_days(monday, sunday, opened, closed.days) if spans else frozenset()
+    # Jours qu'occupe chaque étape selon son moment, ceux du bureau (spec 024, FR-008, R4) ;
+    # horaires et fermetures lus une fois pour la page.
+    occupied = opening(monday, sunday, closed.days)
+    opened = _opened(occupied.hours)
+    taken = [(span, set(occupied.site_days(span.start, span.end, span.moment))) for span in spans]
     notes = _day_notes(worker, monday, sunday, closed)
     held = meetings.for_person(worker, monday, sunday)
     days, calendar = [], []
     for offset in range(7):
         day = monday + timedelta(days=offset)
         entries = [_entry(i) for i in interventions if Appointment.of(i).covers(day)]
-        cards = [
-            SiteCard(span) for span in spans if day in occupied and span.start <= day <= span.end
-        ]
+        cards = [SiteCard(span) for span, its_days in taken if day in its_days]
         entries.sort(key=_order)
         found = Day(entries=entries, sites=cards, today=day == current, day=day)
         # Rendez-vous simples (spécification 025, FR-010), à leur heure parmi les interventions.
@@ -1179,8 +1291,9 @@ class WorkerLists:
 
     @property
     def today_items(self) -> list:
-        """« Aujourd'hui » dans l'ordre de s1-07 (D-359) : l'intervention en tête, ses étapes
-        de chantier, puis ses autres interventions par heure."""
+        """« Aujourd'hui » dans l'ordre de s1-07 (D-359) : l'intervention en tête, puis ses
+        étapes de chantier, ses autres interventions et ses rendez-vous simples dans l'ordre de
+        la journée (spec 024, R7 ; D-531)."""
         return day_items(self.today, self.sites_today, lead=True, meetings=self.meetings_today)
 
     @property
@@ -1261,10 +1374,10 @@ def _with_sites(lists: WorkerLists, found: sites.FieldSites, day: date) -> None:
     lists.sites_url = found.list_url
     if not found.ahead:
         return
-    occupied = open_days(day, day + sites.AHEAD)
+    occupied = opening(day, day + sites.AHEAD)
     coming = []
     for span in found.ahead:
-        days = site_days(span.start, span.end, occupied)
+        days = occupied.site_days(span.start, span.end, span.moment)
         if not days:
             continue  # posée sur des jours fermés : fiche, liste et échéances seulement
         if days[0] == day:
@@ -1486,7 +1599,12 @@ def team_day(day: date, *, today: date | None = None) -> TeamDay:
     ).select_related("worker", "intervention__location__building")
     found = tuple(assignments)
     spans = sites.provider().spans(day, day, today=today or _current_day())
-    if not spans or not working_day(day):
+    if not spans:
+        return TeamDay(day, found, ())
+    # Moment des étapes (spec 024, FR-008) : un jour sans la moitié qu'il couvre n'est pas occupé.
+    occupied = opening(day, day)
+    spans = [span for span in spans if occupied.site_days(day, day, span.moment)]
+    if not spans:
         return TeamDay(day, found, ())
     shown = _shown_workers(monday_of(day))
     return TeamDay(day, found, tuple(span for span in spans if span.worker_id in shown))

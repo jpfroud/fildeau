@@ -110,7 +110,9 @@ def test_each_row_shows_the_icon_of_its_kind_of_file(office, bureau):
 
 def test_without_documents_the_block_says_so(office):
     box = _box(office.get("/").content.decode())
-    assert "Aucun document rangé pour l'instant." in box
+    assert "Aucun document pour l'instant." in box
+    # D'où viendront les lignes (cahier de recette, partie 5.3 ; D-535).
+    assert "ajoutés aux interventions, aux chantiers ou dans « Documents »" in box
     assert "<li>" not in box
 
 

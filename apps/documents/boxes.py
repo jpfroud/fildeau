@@ -23,6 +23,8 @@ from .access import documents_visible_to
 # Fiches du répertoire : les plus récents d'abord ; au-delà, la rubrique.
 SHOWN_ON_PLACES = 20
 ADD_LABEL = "Ajouter un document"
+# Sur un chantier, le bloc de son immeuble (R-4, D-538) : un autre nom que l'ajout au chantier.
+BUILDING_ADD_LABEL = "Ajouter à l'immeuble"
 # Bloc « Documents récents » du tableau de bord (s1-13) : trois rangées.
 RECENT_SHOWN = 3
 
@@ -46,7 +48,9 @@ def _rows(documents) -> list[catalog.Row]:
     ]
 
 
-def _box(request, found, *, title: str, empty: str, add_query: str) -> SafeString:
+def _box(
+    request, found, *, title: str, empty: str, add_query: str, add_label: str = ADD_LABEL
+) -> SafeString:
     """Bloc de rangées de la rubrique (``documents/_box.html``) : les plus récents d'abord."""
     found = found.select_related(
         "building", "location__building", "intervention", "uploaded_by"
@@ -61,6 +65,7 @@ def _box(request, found, *, title: str, empty: str, add_query: str) -> SafeStrin
         "shown": min(total, SHOWN_ON_PLACES),
         "office": office,
         "add_url": f"{reverse('documents:add')}?{add_query}" if office else "",
+        "add_label": add_label,
     }
     return render_to_string("documents/_box.html", context, request=request)
 
@@ -90,6 +95,8 @@ def worksite_documents(request, worksite) -> SafeString:
         title="Documents de l'immeuble",
         empty="Aucun document rangé sur l'immeuble.",
         add_query=f"chantier={worksite.number}",
+        # Relecture iOS du groupe 2, R-4 (D-538) : à côté de « Ajouter un document » du chantier.
+        add_label=BUILDING_ADD_LABEL,
     )
 
 

@@ -4,8 +4,8 @@
 # élargis dans la même transaction ; la version encore en service pendant la mise en ligne écrit
 # ses lignes sans la colonne et affiche une ligne d'un type qu'elle ne connaît pas avec son
 # texte, sans lien (lecture tolérante D-270). Numéro : à la suite de 0010_hours_changed (lot L6),
-# avec son type « Heures changées par le bureau » (réunion des lots, 22.12.2026) ; 0009_crew_kinds
-# (spécification 024) passera avant 0010 et ses types s'ajouteront ici aussi. Dépendances : la
+# elle-même après 0009_crew_kinds (spécification 024) : les choix gardent les types des deux, dans
+# l'ordre de ``Kind`` (réunion des lots, 22.12.2026). Dépendances : la
 # précédente des notifications et la table des rendez-vous ; celles vers les autres apps
 # (ajoutées par makemigrations pour les clés du modèle, que cette migration ne touche pas) sont
 # retirées, comme dans 0005 à 0008.
@@ -64,11 +64,16 @@ class Migration(migrations.Migration):
                     ("maintenance_failed", "Entretien non créé"),
                     ("hours_request", "Demande de correction des heures"),
                     ("hours_answer", "Réponse sur les heures"),
-                    ("hours_changed", "Heures changées par le bureau"),
                     ("stock_taken", "Prise au dépôt"),
                     ("stock_low", "Stock à racheter"),
                     ("vehicle_soon", "Échéance proche"),
                     ("vehicle_overdue", "Échéance dépassée"),
+                    ("crew_added", "Ajout à une étape"),
+                    ("crew_removed", "Retrait d'une étape"),
+                    ("crew_moved", "Étape déplacée"),
+                    ("site_cancelled", "Chantier annulé"),
+                    ("site_restored", "Chantier réactivé"),
+                    ("hours_changed", "Heures changées par le bureau"),
                     ("meeting_added", "Rendez-vous"),
                     ("meeting_moved", "Rendez-vous déplacé"),
                     ("meeting_removed", "Rendez-vous retiré"),
@@ -106,11 +111,16 @@ class Migration(migrations.Migration):
                             "maintenance_failed",
                             "hours_request",
                             "hours_answer",
-                            "hours_changed",
                             "stock_taken",
                             "stock_low",
                             "vehicle_soon",
                             "vehicle_overdue",
+                            "crew_added",
+                            "crew_removed",
+                            "crew_moved",
+                            "site_cancelled",
+                            "site_restored",
+                            "hours_changed",
                             "meeting_added",
                             "meeting_moved",
                             "meeting_removed",

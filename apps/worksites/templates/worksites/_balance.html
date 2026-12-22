@@ -1,11 +1,13 @@
 {% load texts %}
-{# Total des acomptes et reste à facturer sur le devis (D-332) : jamais négatif ; l'excédent écrit en mots et en couleur ; sans devis, ce qui manque. Montants « CHF 12'000.00 » (filtre chf, D-391). #}
+{# Total des acomptes et reste à facturer sur le devis (D-332) : jamais négatif ; l'excédent écrit en mots et en couleur ; sans devis, ce qui manque. Montants « CHF 12'000.00 » (filtre chf, D-391). Chantier facturé (``invoice``, R-1, D-536) : « Facturé », la référence et la date, plus aucun reste. Libellés courts, « Acomptes » et « Reste à facturer », pour que les montants restent à droite (relecture iOS R-125). #}
 <dl class="fin-balance">
-  <div><dt>Total des acomptes</dt><dd>{{ balance.deposits|chf }}</dd></div>
-  {% if balance.remaining is None %}
+  <div><dt>Acomptes</dt><dd>{{ balance.deposits|chf }}</dd></div>
+  {% if invoice %}
+    <div class="fin-balance-rest"><dt>Facturé</dt><dd>{{ invoice.reference }}{% dot %}{{ invoice.day|date:"d.m.Y" }}</dd></div>
+  {% elif balance.remaining is None %}
     <div><dt>Reste à facturer</dt><dd class="hint">Saisissez le montant du devis pour le calculer.</dd></div>
   {% else %}
-    <div class="fin-balance-rest"><dt>Reste à facturer sur le devis</dt><dd>{{ balance.remaining|chf }}</dd></div>
+    <div class="fin-balance-rest"><dt>Reste à facturer</dt><dd>{{ balance.remaining|chf }}</dd></div>
     {% if balance.excess %}<div class="fin-excess"><dt class="i-alert">Acomptes au-delà du devis</dt><dd>Acomptes au-delà du devis de {{ balance.excess|chf }}</dd></div>{% endif %}
   {% endif %}
 </dl>

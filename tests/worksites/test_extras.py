@@ -206,7 +206,7 @@ def test_once_classified_the_author_no_longer_removes_it(site, bureau, technicie
     with pytest.raises(ValidationError) as refused:
         extras.remove(work, actor=technicien)
     assert refused.value.messages == [extras.NO_LONGER_REMOVABLE]
-    for word in ("factur", "classé", "À classer"):
+    for word in ("factur", "classé", "À décider", "facturer ou non"):
         assert word not in extras.NO_LONGER_REMOVABLE
     work.refresh_from_db()
     assert work.removed_at is None
@@ -288,7 +288,7 @@ def test_classify_and_reclassify_until_the_invoice(site, bureau, direction, tech
     assert (work.state, work.classified_by) == (NOT_BILLABLE, direction)
     entries = _journal("worksite.extra_classify")
     assert [(e.old_value, e.new_value) for e in entries] == [
-        ("À classer", "À facturer"),
+        ("À décider", "À facturer"),
         ("À facturer", "Non facturable"),
     ]
     assert {entry.field for entry in entries} == {f"extra:{work.pk}"}

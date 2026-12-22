@@ -871,6 +871,57 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
+## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — PR 81 en brouillon
+
+Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche `024-horaires-chantiers`, depuis `l5-chantiers` (lot L5 réuni le 22.12.2026). Deux migrations, compatibles avec la version en service (D-071, contrôlé par la CI) : `worksites.0007_step_moment` (champs du moment et leurs contraintes, ajouts seulement) et `notifications.0009_crew_kinds` (la contrainte des sortes de notification remplacée pour admettre les sortes nouvelles : la table des notifications est relue une fois pendant la migration).
+
+- **Moment d'une étape** (US1, D-492, D-497) : « Toute la journée » (par défaut), « Matin », « Après-midi » ou « Heures précises » ; réglé par la Direction et le Bureau à la création du chantier (étapes proposées comprises) et à la modification d'une étape ; refusé au terrain.
+- **Planning et disponibilité** (US2) : jours occupés selon les horaires de l'entreprise, barres à la demi-journée, heures écrites, « Disponible » pour le reste du jour ; l'avertissement de D-275 suit le moment.
+- **Terrain** (US3) : étapes et dépannages du jour en une seule liste, dans l'ordre de la journée ; le moment écrit sur la carte de l'étape.
+- **Messages d'équipe** (US5, D-494 à D-496, D-499) : un message par personne et par enregistrement, du type le plus fort ; ni nom, ni rue, ni prix ; sous-traitants admis pour ces seules sortes ; rien pour l'auteur ni pour une étape terminée ou passée.
+- **Heures d'un chantier** (US4, D-498) : la journée comptée se répartit selon les plages libres couvertes par le moment des étapes ; « Toute la journée » donne la répartition d'avant.
+- **Retouches demandées pendant le lot** : une étape terminée garde son seul geste sur la rangée de sa pastille (I-15, T047) ; haut de la fiche au téléphone rapproché de s1-10 (T048).
+- **Revue GStack et revue de sécurité** (T045, 22.12.2026) : le terrain et la carte du jour de la flotte suivent maintenant le moment (une étape de l'après-midi ne s'affiche plus un samedi ouvert le matin seulement) ; messages d'équipe réservés aux personnes qui vont encore sur le terrain et aux sous-traitants, erreurs d'un message journalisées sans toucher à l'enregistrement, un seul envoi vers les appareils ; rangs des étapes de « Nouveau chantier » dans l'ordre de la fiche ; « toute la journée » écrit quand une étape y revient ; moment visible sur les barres de la semaine et jour sur chaque demi-barre ; heures précises comparées à la minute.
+- **À trancher par JP** : la répartition des heures d'un chantier facturé suit encore le moment actuel des étapes d'un autre chantier (D-498) ; faut-il la figer à la validation de la semaine ou à la facture ?
+- **Revue GStack, passes 2 et 3** (22.12.2026) :
+  - « toute la journée » n'est écrit que pour une étape qui y revient ;
+  - essais ajoutés : relevé perdu, ordre de la carte du jour, étape passée, Nouvel An, journal des erreurs par leur type ;
+  - sur l'ordinateur, une demi-barre du matin ou de l'après-midi n'écrit plus le mot : sa place dans la journée dit la moitié, comme pour un rendez-vous ; le mot reste pour les lecteurs d'écran et le téléphone l'écrit ;
+  - les heures d'une ligne de « Nouveau chantier » ne paraissent qu'avec « Heures précises » ;
+  - nouvelle aide : « L'équipe lit le nom de l'étape… » ;
+  - « Toute la journée » passe en tête dans la disponibilité ; entre elles, ces étapes gardent sur le terrain l'ordre d'avant (FR-004).
+- **La revue ne converge pas** après 3 cycles : c'est la règle de GStack, qui interdit une 4e passe. Les dernières retouches sont couvertes par les essais, les E2E, la sonde FR-008 et les captures, mais pas par une revue de plus.
+- **Points ouverts de la revue** :
+  - la répartition des heures hors du moment (D-498, ci-dessus) ;
+  - un sous-traitant ajouté à une étape reçoit aussi « Ajout à un groupe », soit deux messages pour un seul geste ;
+  - la cloche se réduit à « 1 étape » quand un libellé dépasse 100 signes environ ;
+  - une erreur d'un message n'est journalisée que par son type, sans compteur ni file d'attente ;
+  - les migrations n'ont pas de `lock_timeout` au déploiement (point antérieur au lot) ;
+  - un champ nouveau se perd pendant le remplacement des versions (noté au runbook).
+- **QA `/gstack-qa` (22.12.2026, kit du look, 900 s d'exploration)** : parcours C1 à C7 tenus (semaine, jour, mois et disponibilité du bureau, formulaire d'étape et heures inversées refusées, « Nouveau chantier » à 320 px, semaine et cloche du technicien sans nom, rue ni prix, refus 403 au technicien hors équipe). Un défaut moyen corrigé : ISSUE-001, heures précises coupées (« 10:00–15:3… ») dans une barre d'un jour de la semaine du bureau à 1024 px ; `2402eb9` : le nom du chantier seul prend les points de suspension, l'icône cède la place sous 8 rem ; essai E2E vu en échec d'abord (polices de la CI). Limite : à 1024 px avec une semaine de six jours, en DejaVu Sans, les heures finissent par « … » (Segoe UI et SF tiennent). Score 93 → 94 (provisoire). Rapport hors dépôt : `.local/qa/run-20261222T100200Z/`.
+- **Livraison (22.12.2026)** : branche poussée après Gitleaks (18 commits, aucune fuite) ; PR 81 en brouillon sur `l5-chantiers`, sans fusion automatique (la session principale assemble le groupe, comme la PR 79).
+- **Fin de la spécification (22.12.2026)** : contrôles de T044 refaits sur la branche (ruff, Bandit, `makemigrations --check`, Gitleaks : propres) ; D-530 (heures précises dans une barre trop étroite, ISSUE-001) ; haut de la fiche au téléphone refait sur le code final à 440 × 956 : l'étape en cours, deuxième, finit à 777 px, au-dessus de la barre du bas (882 px) ; captures dans le dossier de notes partagé (hors dépôt).
+- **Reste** :
+  - contrôles de GitHub, lus une fois le 22.12.2026 vers 11 h : CodeQL complet sans alerte (aucune ouverte sur la branche) ; qualité, E2E et image réussis ; « security » en échec au contrôle des dépendances (pip-audit), probablement la même alerte Pillow que les PR 76 et 79 (journal lisible seulement à la fin du run) ; essais unitaires, iPhone simulé (workflow « iOS Safari ») et CI de la PR 81 encore en cours. T041 et T046 restent ouvertes jusqu'à leur lecture ;
+  - revue GStack non convergée (3 passes) : une nouvelle revue avant la fusion ;
+  - fusion avec le groupe (L5, puis 024) : décision de la session principale et de JP (exception Pillow).
+
+## Premiers pas et relecture iOS (22.12.2026, branche de la spécification 024, D-532 à D-539)
+
+Lot demandé par la session principale après la spécification 024, sur la même branche, en commits à part (le dernier commit de la 024 reste `324b771`).
+
+- **Fusion du deuxième groupe d'affichage** (`fa4a0fd`, D-531) : l'ordre de la journée du terrain réunit D-359 (bouton vert en tête) et la 024 (heure réelle du moment).
+- **Corrections gênantes de la relecture iOS** : R-1 (chantier facturé : « Facturé », la référence et la date, D-536), R-98 et R-11 (ajouts du terrain sous les étapes, historique en dix lignes, D-537), R-4, R-7 et R-8 (documents, D-538), R-19 (accueil du sous-traitant, D-539).
+- **Premiers pas** : « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532, sans migration) ; répertoire parcourable sans rien taper (V15, R-9, D-533) ; fin annoncée après la fin prévue : la Direction prévenue comme pour un retard, l'écart sur l'étape (V7, D-534) ; écrans vides de la partie 5.3, planning sans personne vers « Employés », spécifications 018 et 024 accordées (D-535).
+- **Petits points R-38 à R-65** (D-539) : faits, sauf R-62 en partie, R-53 (bureau) à reprendre avec la décision 13, R-54 écarté (contredit D-276). R-42 change le libellé d'un choix : migration `worksites/0008_extra_state_words` sans instruction SQL, compatible avec la version en service.
+- **Revue GStack du lot (22.12.2026, en ligne, base `fa4a0fd`)** : 3 défauts, corrigés avec leur essai : l'essai R-59 posait un rendez-vous sans créneau (contrainte `appointment_complete`, échec observé) ; la même fin annoncée de nouveau avec une autre remarque prévenait la Direction une deuxième fois ; R-57 cachait « Ou nouvelle entreprise » quand l'erreur « pas les deux » demandait de le vider (E2E rouge, puis vert). Aussi : « Libellé » → « Titre » dans deux E2E (documents, chantiers), et le répertoire parcouru par une sorte vide montre tout le répertoire. Garde-fous des essais : aucun affaibli (changements de mots seulement, assertions négatives réécrites).
+- **Petits points de l'iPad et de l'iPhone (ajout du 22.12.2026, D-539)** : R-109, R-121 à R-128, R-139, R-140 et « (compte désactivé) » dans « Modifier le chantier » (lot des employés). R-127 vérifié d'abord par un E2E et une sonde : la saisie de « Nouveau chantier » était perdue sans le bouton retour du navigateur ; le lien s'ouvre maintenant à part. Aucune migration.
+- **Captures et guillemets (22.12.2026)** : 18 captures à 440 et 1280 px déposées dans `passe-bureau/024/` (notes partagées, avec un `LISEZMOI.md`) : moment d'une étape, semaine du bureau, équipe et heures d'un chantier, « Modifier le chantier » avec un compte désactivé, « Premiers pas » sur une base vide (tableau de bord, planning, chantiers, répertoire) ; données fictives du kit f13. Elles montraient un « seul en fin de ligne : l'aide des heures précises (`4f4e8be2`) et les phrases des écrans vides de D-535 (`6f178b67`) prennent les espaces insécables déjà employés par la liste des sous-traitants. Ces deux commits, petits et couverts par leurs essais, sont venus après la revue GStack du lot. Les autres gabarits gardent des guillemets à espaces ordinaires : une passe générale serait un lot à part.
+- **Décidé contre fait, section f4 (22.12.2026, D-581)** : 22 points faits en commits locaux, de `3d6f8f07` (point 18 d'abord : « Mettre fin à l'accès » et « Réinitialiser la double authentification » demandent confirmation, D-392) à `ec2f0a56`, puis `37618767` (T-A16 « Classé dans », T-A33 icône de plan et flèche) ; le point 3 revient à t1, il n'y a pas de point 24. Règles communes aux branches : pages aussi en haut des listes (`aria-label="Pages, en haut de la liste"`), listes vides en carte `empty-state` (style dans `look-lumiere`), « Nouvelle intervention » partout. Rien n'est poussé. À la fusion de `look-lumiere` : garder « Piège des branches » (note partagée `recette-finale/decide-fait-chantiers-employes-depot.md`) et les ajouts de ce lot (`at_top` des pages, `documents/_pages.html`, `_invoice_card.html`, option `last` de `directory/history.py`, script office-only de `field.js`, formulaire de document du chantier, carte « Entreprise » à deux ronds, `person_update`, règles `dir-actions`, `touch-only`, `dictate`, `.doc-row-sub` blanc à toutes les tailles).
+- **Suite du lot f4 (22.12.2026)** : le numéro passe entier dans « Modifier le chantier » (`2dc4e911`, filtre `whole_numbers` et `h1 .nobr` comme `look-lumiere`, D-408) ; parcours adaptés à la liste vide, au lieu unique et à la fiche d'un document (`59b6d4ac`) ; revue GStack en ligne du lot (1 critique, 3 informatifs), corrigée en `5ea023c8` : une page de document du chantier ouverte avant le déploiement est lue (D-071), effacement des fichiers écrits essayé (mutation vérifiée), parcours tactile, « Modifier » une personne envoie à l'adresse de sa fiche ; **à valider par JP** : la limite de D-581 (retour arrière pendant une page de document du chantier ouverte). Contrôles : 4 207 essais des applications touchées, ruff, Bandit, 55 parcours dans le navigateur.
+- **Réunion de `affichage-groupe-3` (`36d5fb74`, 22.12.2026)** : 50 fichiers en conflit, résolus par fichier (détail dans le message du commit de fusion). Notifications : `0010_hours_changed` suit `0009_crew_kinds`, avec les cinq sortes d'équipe dans ses `KINDS` et dans `tests/notifications/test_role_change.py`. Au passage, la période d'une étape tient sur une ligne dans la frise (« 16.11 – 24.11.2026 », détail de s1-10 ; la phrase entière reste pour les lecteurs d'écran). Rien n'est poussé.
+- **Reste** : Gitleaks puis push sur la PR 81 (brouillon, sans fusion automatique ; sa base `l5-chantiers` montre aussi les commits du groupe 2 : la repointer est une décision de la session principale). Points ouverts : D-498 à trancher par JP, ligne « absences tenues dans Fildeau » de D-532 à valider, T041 et T046 de la 024.
+
 ## Lot L8 : lumière, police et règles communes des maquettes (22.12.2026, D-450 à D-459, D-405 à D-409, D-604 à D-608) — branche locale, sans PR
 
 Demandé par la session principale : au premier coup d'œil, chaque écran doit ressembler à sa maquette (s1-13 et s1-16
@@ -1151,11 +1202,11 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
   parcours tapait une durée dans l'ancien champ unique : corrigé. ruff, `makemigrations --check`, contrôles Django,
   contrôles du socle, Bandit et Gitleaks (contenu des fusions compris), propres. **Pas fait** : les autres parcours, vrai
   Safari d'iOS, revue GStack de l'assemblage, CI (rien n'est poussé).
-- **Vu et laissé** : dans la police, l'apostrophe des milliers touche un 7 (« 48'763.20 », « 17'700.00 ») et ne se voit
-  presque plus au téléphone. Le crénage d'Inter les rapproche ; `scripts/build_fonts.py` l'ôte déjà autour du point des
-  dates (`date_pairs`, D-605) : y ajouter l'apostrophe, refaire les deux fichiers. Avec un nom de trente lettres
-  larges, bexio allumé ou éteint, les lieux d'« À facturer » sont coupés après deux lignes à 1280 px, et le client d'un
-  chantier l'est sur la fiche d'un demandeur au téléphone (à 320 px, un nom ordinaire aussi).
+- **Corrigé après la réunion** : dans la police, l'apostrophe des milliers se collait au 7 (« 48'763.20 » se lisait
+  « 48763.20 ») ; il a l'écart des autres chiffres (`scripts/build_fonts.py`, D-605), les deux fichiers sont refaits.
+- **Vu et laissé** : avec un nom de trente lettres larges, bexio allumé ou éteint, les lieux d'« À facturer » sont
+  coupés après deux lignes à 1280 px, et le client d'un chantier l'est sur la fiche d'un demandeur au téléphone (à
+  320 px, un nom ordinaire aussi).
 - **Pour un lot qui la fusionne** : d'abord la liste « En fusionnant `look-lumiere` » du lot L8, plus haut ; en plus,
   ces essais échouent exprès tant que le lot n'est pas rangé.
   - Une vue neuve : `tests/test_access_inventory.py`. Une adresse qui ouvre un objet neuf : `tests/two_teams.py`, avec

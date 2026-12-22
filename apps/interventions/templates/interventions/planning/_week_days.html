@@ -46,7 +46,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
             <li>
               <a class="day-item day-item--site {% if site.span.late %}day-item--late i-alert{% else %}i-helmet{% endif %}" href="{{ site.span.url }}">
                 <span class="day-item-what">{{ site.span.worksite }} – {{ site.span.step }}</span>
-                <span class="day-item-meta">{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
+                <span class="day-item-meta">{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
                 <span class="day-people">{% for marker in site.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
               </a>
             </li>

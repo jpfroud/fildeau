@@ -36,20 +36,19 @@
 
   {% if recap.to_classify %}
     <section class="card fin-recap-card fin-recap-card--warn" aria-labelledby="fin-recap-to-classify">
-      <h2 id="fin-recap-to-classify" class="card-title i-alert">Encore à classer ({{ recap.to_classify|length }})</h2>
+      <h2 id="fin-recap-to-classify" class="card-title i-alert">Encore à décider ({{ recap.to_classify|length }})</h2>
       <p class="hint">Ces travaux attendent leur classement sur la fiche du chantier : « À facturer » ou « Non facturable ».</p>
       <ul class="fin-works">{% for work in recap.to_classify %}{% include "worksites/_recap_work.html" %}{% endfor %}</ul>
     </section>
   {% endif %}
 
+  {# Pas de carte vide pour dire qu'il n'y a rien (relecture iOS R-50, D-539). #}
+  {% if recap.not_billable %}
   <section class="card fin-recap-card" aria-labelledby="fin-recap-not-billable">
     <h2 id="fin-recap-not-billable" class="card-title i-list">Non facturables ({{ recap.not_billable|length }})</h2>
-    {% if recap.not_billable %}
-      <ul class="fin-works">{% for work in recap.not_billable %}{% include "worksites/_recap_work.html" %}{% endfor %}</ul>
-    {% else %}
-      <p class="hint">Aucun travail non facturable.</p>
-    {% endif %}
+    <ul class="fin-works">{% for work in recap.not_billable %}{% include "worksites/_recap_work.html" %}{% endfor %}</ul>
   </section>
+  {% endif %}
 
   <section class="card fin-recap-card" aria-labelledby="fin-recap-deposits">
     <h2 id="fin-recap-deposits" class="card-title i-receipt">Acomptes ({{ recap.deposits|length }})</h2>
@@ -60,8 +59,10 @@
     {% else %}
       <p class="hint">Aucun acompte.</p>
     {% endif %}
-    {% include "worksites/_balance.html" with balance=recap.balance %}
+    {% include "worksites/_balance.html" with balance=recap.balance invoice=recap.invoice %}
     {% if recap.billable %}<p class="fin-recap-extra i-alert">En plus du devis : {% if recap.billable|length == 1 %}1 travail supplémentaire à facturer, listé plus haut.{% else %}{{ recap.billable|length }} travaux supplémentaires à facturer, listés plus haut.{% endif %}</p>{% endif %}
   </section>
   <p class="hint fin-recap-date">Récapitulatif établi le {{ today|date:"d.m.Y" }}.</p>
+  {# La suite (C-G14) : la référence de la facture, comme sur la fiche ; jamais imprimée. #}
+  {% include "worksites/_invoice_card.html" with extra_class="fin-recap-invoice" %}
 {% endblock %}

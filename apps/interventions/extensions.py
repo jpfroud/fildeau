@@ -156,6 +156,25 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     return boxes
 
 
+HomeBoxMaker = Callable[..., list]
+_home_box_makers: list[HomeBoxMaker] = []
+
+
+def register_home_box(maker: HomeBoxMaker) -> HomeBoxMaker:
+    """Encadrés en haut du tableau de bord du bureau, par une app du dessus (« À faire pour
+    démarrer », V16, D-532) ; chaque fabricant choisit qui les voit."""
+    if maker not in _home_box_makers:
+        _home_box_makers.append(maker)
+    return maker
+
+
+def home_boxes(request) -> list[Box]:
+    boxes: list[Box] = []
+    for maker in _home_box_makers:
+        boxes.extend(maker(request))
+    return boxes
+
+
 @dataclass(frozen=True)
 class Tile:
     """Fichier rangé par une app du dessus (titre, nature, adresse, icône), ou geste sur ces

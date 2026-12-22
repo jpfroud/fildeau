@@ -58,12 +58,15 @@
 
   {% if tab == "photos" %}
     {% include "worksites/_photos_tab.html" %}
+    {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% elif tab == "plans" %}
     {% include "worksites/_documents_tab.html" with items=sheet.plans kind="plan" empty="Aucun plan." %}
+    {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% elif tab == "documents" %}
     {% include "worksites/_documents_tab.html" with items=sheet.documents kind="document" empty="Aucun document." %}
+    {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
     {# Lot F8 (D-289) : les documents de l'immeuble du chantier, rangés dans la rubrique. #}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% else %}
@@ -77,6 +80,7 @@
         <p class="hint">Aucune étape pour l'instant.{% if office and not sheet.frozen %} Ajoutez la première avec « Ajouter une étape ».{% endif %}</p>
       {% endif %}
       {% if office and not sheet.frozen %}<p class="ws-add-step"><a class="button secondary i-plus" href="{% url 'worksites:step_add' number %}">Ajouter une étape</a></p>{% endif %}
+      {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
       {% if sheet.observations %}
         <h3 class="ws-sub">Observations du chantier</h3>
         <ul class="ws-notes">{% for note in sheet.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
@@ -88,21 +92,15 @@
   {% endif %}
   </div>
 
-  {% if not sheet.closed or office %}
+  {# Au bureau seulement, la colonne de droite : les ajouts, puis ses cartes (décision 13). Au terrain, les ajouts sont dans la page, sous les étapes (R-98, D-537) : aucune colonne vide à la tablette (R-53). #}
+  {% if office %}
     <div class="ws-side">
-      {% if not sheet.closed %}
-        <nav class="ws-actions" aria-label="Ajouter au chantier">
-          <a class="ws-action ws-action--photo i-camera" href="{% url 'worksites:photo_add' number %}">Ajouter des photos</a>
-          {% if office %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_add' number %}{% if tab == 'plans' %}?nature=plan{% endif %}">Ajouter un document</a>{% elif sheet.can_send_document %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_send' number %}">Ajouter un document</a>{% endif %}
-          <a class="ws-action ws-action--note i-pen" href="{% url 'worksites:observation_add' number %}">Observation / Remarque</a>
-          {% if not user.is_subcontractor %}<a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplé&shy;mentaires</a>{% endif %}
-        </nav>
-      {% endif %}
-      {% if office %}{% include "worksites/_office_panel.html" %}{% endif %}
+      {% include "worksites/_actions.html" %}
+      {% include "worksites/_office_panel.html" %}
     </div>
   {% endif %}
 
-  {% if office %}{% include "worksites/_history_card.html" %}{% endif %}
+  {% if office %}{% include "worksites/_history_card.html" %}{% include "worksites/_office_actions.html" %}{% endif %}
   </div>
   {% endwith %}
 {% endblock %}

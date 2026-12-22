@@ -20,6 +20,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from apps.interventions import meetings
+from apps.interventions.appointments import StepMoment
 from apps.interventions.extensions import MORE_ROWS, Box
 from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
 
@@ -87,6 +88,7 @@ def _spans(links, today: date) -> list[SiteSpan]:
                 total=total,
                 segments=marks.get(worksite.pk, ()),
                 late=state == states.LATE,
+                moment=StepMoment.of(step),
                 worker=link.user,
             )
         )

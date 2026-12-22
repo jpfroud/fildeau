@@ -4,10 +4,9 @@
 # la version encore en service pendant la mise en ligne écrit ses lignes sans la colonne et affiche
 # une ligne d'un type qu'elle ne connaît pas avec son texte, sans lien (lecture tolérante D-270).
 #
-# Numéro 0010 : 0009 est prise par la spécification 024 (0009_crew_kinds, autre branche). À la
-# fusion des deux branches, la dépendance ci-dessous passe à 0009_crew_kinds ET ses cinq types
-# s'ajoutent à KINDS, avant hours_changed selon l'ordre de ``Kind`` : sans eux, cette contrainte
-# refuserait les notifications des équipes. ``makemigrations --check`` le dit si on l'oublie.
+# Numéro 0010 : elle suit 0009_crew_kinds (spécification 024) et reprend ses cinq types, avant
+# hours_changed comme dans ``Kind`` : sans eux, cette contrainte refuserait les notifications des
+# équipes. ``makemigrations --check`` le dit si un type manque ou si l'ordre diffère.
 #
 # Dépendance : la précédente des notifications seulement ; celles vers les autres apps (ajoutées par
 # makemigrations pour les clés du modèle, que cette migration ne touche pas) sont retirées, comme
@@ -38,17 +37,22 @@ KINDS = [
     ("maintenance_failed", "Entretien non créé"),
     ("hours_request", "Demande de correction des heures"),
     ("hours_answer", "Réponse sur les heures"),
-    ("hours_changed", "Heures changées par le bureau"),
     ("stock_taken", "Prise au dépôt"),
     ("stock_low", "Stock à racheter"),
     ("vehicle_soon", "Échéance proche"),
     ("vehicle_overdue", "Échéance dépassée"),
+    ("crew_added", "Ajout à une étape"),
+    ("crew_removed", "Retrait d'une étape"),
+    ("crew_moved", "Étape déplacée"),
+    ("site_cancelled", "Chantier annulé"),
+    ("site_restored", "Chantier réactivé"),
+    ("hours_changed", "Heures changées par le bureau"),
 ]
 
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("notifications", "0008_vehicles"),
+        ("notifications", "0009_crew_kinds"),
     ]
 
     operations = [

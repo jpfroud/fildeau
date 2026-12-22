@@ -345,6 +345,8 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - **FR-073**: Le menu, l'onglet « Chantiers » du téléphone et les tuiles « Chantiers » de l'« Accès rapide » (bureau et technicien) DOIVENT mener à la rubrique ; la rubrique remplace la page « Bientôt » à la même adresse (D-144).
 - **FR-074**: Des données fictives DOIVENT permettre les essais locaux (chantiers, étapes, équipes) ; jamais sur le dev partagé.
 - **FR-075**: Les changements de la base DOIVENT rester compatibles avec la version en service (mise en ligne sans interruption, D-071), et un retour arrière NE DOIT casser aucune page : une donnée écrite par la nouvelle version (par exemple une notification d'un type nouveau) reste lisible par la précédente (D-270).
+- **FR-076**: Au terrain, la rangée des ajouts (photos, document, observation, travaux supplémentaires) DOIT suivre directement les étapes, sur une seule colonne ; l'historique du bureau DOIT montrer dix lignes puis « Voir tout », sans les changements de photo ; « Annuler » ou « Réactiver le chantier » DOIT être tout en bas de la fiche, à l'écart ; les photos d'une étape sont à côté de son titre seulement *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-537, D-539).
+- **FR-077**: Quand un sous-traitant annonce une fin qui dépasse la fin prévue de son étape, la frise DOIT écrire l'écart (« 3 jours après la fin prévue ») pour tous ceux qui voient la fiche *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-534).
 
 ### Key Entities *(include if feature involves data)*
 

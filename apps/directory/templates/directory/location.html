@@ -14,7 +14,8 @@
     </div>
   </section>
 
-  <div class="actions">
+  {# Au téléphone, les deux boutons de la même largeur (A-F10, point 16 de f4). #}
+  <div class="actions dir-actions">
     <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
     {% if location.is_logement %}<a class="button" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
   </div>

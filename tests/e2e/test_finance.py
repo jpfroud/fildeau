@@ -73,11 +73,40 @@ def _photos(names: tuple[str, ...]) -> list[dict]:
     ]
 
 
+MICRO = "Le micro du clavier permet de la dicter."
+
+
+def _touch_keeps(page: Page) -> None:
+    """La même page sur un téléphone (écran tactile, sans souris) : la tuile « Prendre une photo »
+    et l'aide du micro restent (C-F8, point 4 de D-581, revue GStack du lot f4)."""
+    touch = page.context.browser.new_context(
+        storage_state=page.context.storage_state(),
+        has_touch=True,
+        is_mobile=True,
+        viewport={"width": 390, "height": 844},
+    )
+    try:
+        phone = touch.new_page()
+        phone.goto(page.url)
+        expect(phone.locator(".file-pair > .touch-only")).to_be_visible()
+        expect(phone.get_by_text(MICRO)).to_be_visible()
+    finally:
+        touch.close()
+
+
 def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, ...] = ()) -> None:
     """La tuile « Travaux supplémentaires » de la fiche, puis le formulaire (FR-001)."""
     page.goto(f"{BASE_URL}{sheet}")
     page.locator("a.ws-action--extra").click()
-    expect(page.get_by_role("heading", name="Travaux supplémentaires", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="Ajouter un travail supplémentaire", exact=True)
+    ).to_be_visible()  # C-F10, point 20 de f4
+    # C-F8 (point 19 de f4) : avec une souris, ni « Prendre une photo » ni l'aide du micro ; elles
+    # sont bien dans la page (revue GStack : `to_be_hidden` passe aussi quand rien n'est trouvé).
+    for hidden in (page.get_by_text(MICRO), page.locator(".file-pair > .touch-only")):
+        expect(hidden).to_have_count(1)
+        expect(hidden).to_be_hidden()
+    _touch_keeps(page)
     page.get_by_label(_label("Description du travail")).fill(text)
     page.get_by_label(_label("Étape")).select_option(label=step)
     if photos:
@@ -190,8 +219,8 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")
     expect(card).to_contain_text(f"réf. AC-{token}")
-    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3'000\.50"))
-    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41'999\.50"))
+    expect(card).to_contain_text(re.compile(r"Acomptes\s*CHF 3'000\.50"))
+    expect(card).to_contain_text(re.compile(r"Reste à facturer\s*CHF 41'999\.50"))
     expect(card).to_contain_text("En plus du devis : 1 travail supplémentaire à facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")
@@ -207,7 +236,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     page.goto(f"{BASE_URL}{sheet}")
     profit = page.locator(".fin-profit")
     expect(profit).to_contain_text("Rentabilité")
-    expect(profit).to_contain_text("Main-d'œuvre à CHF 65.00 de l'heure")
+    expect(profit).to_contain_text("Main-d'œuvre CHF 65.00 de l'heure")
     # Décision 20 (lot L5, C-B2) : chantier en cours, la réserve avant le montant.
     expect(profit).to_contain_text("Rentabilité à ce jour")
     expect(profit).to_contain_text("Sans le matériel ni les heures à venir.")

@@ -123,6 +123,21 @@ def _accessible(page: Page) -> None:
     assert not serious, results.generate_report()
 
 
+def _one_gesture_beside_its_state(page: Page, rank: int) -> None:
+    """I-15 (s1-10) : au téléphone, « Rouvrir » d'une étape terminée est sur la rangée de sa
+    pastille, à droite, cible de 44 px ; la carte s'arrête sous cette rangée."""
+    step = page.locator(".ws-step").nth(rank - 1)
+    state = step.locator(".ws-step-state .status").bounding_box()
+    button = step.get_by_role("button", name=f"Rouvrir l'étape {rank}").bounding_box()
+    card = step.bounding_box()
+    padding = step.evaluate("(el) => parseFloat(getComputedStyle(el).paddingBottom)")
+    assert button["height"] >= 44
+    assert button["y"] <= state["y"] + state["height"] / 2 <= button["y"] + button["height"]
+    assert button["x"] >= state["x"] + state["width"]
+    # Sous la rangée : la marge et le bord de la carte, aucune rangée de plus.
+    assert card["y"] + card["height"] - (button["y"] + button["height"]) <= padding + 2
+
+
 def _fits_narrow(page: Page) -> None:
     """Aucun défilement horizontal sur le plus petit téléphone (320 px), puis retour à 390."""
     page.set_viewport_size(NARROW)
@@ -152,7 +167,8 @@ def _worksites(page: Page) -> None:
 
 def _create(page: Page, token: str, name: str) -> str:
     _worksites(page)
-    page.locator("main").get_by_role("link", name="Nouveau chantier").click()
+    # Une liste vide a aussi « Nouveau chantier » dans sa carte (D-535) : celui de l'en-tête.
+    page.locator("main").get_by_role("link", name="Nouveau chantier").first.click()
     expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
     page.get_by_label(_label("Nom du chantier")).fill(name)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"Famille {token}")
@@ -176,7 +192,7 @@ def _create(page: Page, token: str, name: str) -> str:
 def _add_step(page: Page, label: str, start: date, end: date) -> None:
     page.get_by_role("link", name="Ajouter une étape").click()
     expect(page.get_by_role("heading", name="Nouvelle étape")).to_be_visible()
-    page.get_by_label(_label("Libellé de l'étape")).fill(label)
+    page.get_by_label(_label("Nom de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(start.isoformat())
     page.get_by_label(_label("Fin")).fill(end.isoformat())
     for member in TEAM:
@@ -324,6 +340,8 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
             _accessible(page)
         page.get_by_role("button", name="Terminer quand même").click()
         expect(page.get_by_text(f"Étape « {label} » terminée.")).to_be_visible()
+        if rank == 1 and screen == "telephone":
+            _one_gesture_beside_its_state(page, 1)
     expect(page.locator(".ws-head")).to_contain_text("Terminé")
     if screen == "telephone":
         _fits_narrow(page)
@@ -365,7 +383,7 @@ def _links(page: Page, path: str, selector: str) -> list[str]:
 
 def _observe(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}observations/nouvelle/")
-    page.get_by_label(_label("Votre remarque")).fill(text)
+    page.get_by_label(_label("Votre observation")).fill(text)
     page.get_by_role("button", name="Enregistrer l'observation").click()
     expect(page.get_by_text("Observation enregistrée.")).to_be_visible()
 
@@ -382,10 +400,11 @@ def _photo(page: Page, sheet: str, step: str) -> None:
 
 def _document(page: Page, sheet: str, word: str) -> None:
     page.goto(f"{BASE_URL}{sheet}documents/ajouter/?nature=plan")
-    page.get_by_label(_label("Choisir un fichier")).set_input_files(
+    # Plusieurs fichiers à la fois : « Choisir des fichiers », comme la rubrique (C-G11, D-409).
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
-    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")
+    page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {word}")
     page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
@@ -477,3 +496,83 @@ def test_long_words_never_scroll_sideways(page: Page):
     _narrow(page, "", wide)
     logout(page)
     assert not wide, wide
+
+
+PHONES = ({"width": 440, "height": 956}, {"width": 390, "height": 844})
+PERIODS_ON_ONE_LINE = """[...document.querySelectorAll('.ws-step .stp-period')].every(period => {
+    const rects = period.getClientRects();
+    const line = period.closest('.ws-line').getBoundingClientRect();
+    return rects.length === 1 && rects[0].right <= line.right + 0.5;
+})"""
+
+
+def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
+    """Haut de la fiche au téléphone, rapproché de s1-10 : à 440 × 956 (le plus grand iPhone),
+    l'étape en cours se voit en entier à l'arrivée quand elle est la deuxième ; à 390 × 844, son
+    titre, ses dates et sa pastille. Deux photos sur les deux premières étapes, comme la
+    maquette ; onglets sur une ligne ; rien ne défile de côté."""
+    today = _today()
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    done, current = f"Dépose {token}", f"Colonnes {token}"
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Rénovation {token}")
+    sheet = f"/chantiers/{number}/"
+    _add_step(page, done, today - timedelta(days=6), today - timedelta(days=2))
+    _add_step(page, current, today - timedelta(days=1), today + timedelta(days=5))
+    _add_step(page, f"Appareillage {token}", today + timedelta(days=6), today + timedelta(days=9))
+    for step in (done, done, current, current):
+        _photo(page, sheet, step)
+    page.goto(f"{BASE_URL}{sheet}")
+    page.get_by_role("button", name="Terminer l'étape 1").click()
+    expect(page.get_by_text(f"Étape « {done} » terminée.")).to_be_visible()
+    logout(page)
+
+    _login(page, "technicien.demo")
+    for size in PHONES:
+        page.set_viewport_size(size)
+        page.goto(f"{BASE_URL}{sheet}")
+        bar = page.locator(".tabbar").bounding_box()["y"]
+        step = page.locator(".ws-step--current")
+        expect(step).to_contain_text(current)
+        if size["width"] == 440:
+            box = step.bounding_box()
+            assert box["y"] + box["height"] <= bar
+        else:
+            for part in (".ws-step-title", ".ws-step-body > .ws-line", ".ws-step-state .status"):
+                box = step.locator(part).first.bounding_box()
+                assert box["y"] + box["height"] <= bar, part
+            _accessible(page)
+        assert page.evaluate(
+            "[...document.querySelectorAll('.ws-tab')].every(t => t.scrollWidth <= t.clientWidth)"
+        )
+        # La période d'une étape tient sur une ligne (détail de s1-10) : un seul morceau de texte,
+        # qui ne dépasse pas de sa ligne, pour chacune des trois étapes.
+        expect(page.locator(".ws-step .stp-period")).to_have_count(3)
+        assert page.evaluate(PERIODS_ON_ONE_LINE), size
+        assert _no_horizontal_scroll(page)
+
+
+def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
+    """Relecture iOS R-127 (D-539) : « Modifier la liste des étapes habituelles », dans « Nouveau
+    chantier », s'ouvre dans un nouvel onglet ; ce qui est déjà tapé reste dans le premier. La
+    page des étapes a son titre et sa flèche de retour, sans onglet seul au Bureau."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    _worksites(page)
+    # Une liste vide a aussi « Nouveau chantier » dans sa carte (D-535) : celui de l'en-tête.
+    page.locator("main").get_by_role("link", name="Nouveau chantier").first.click()
+    name = page.get_by_label(_label("Nom du chantier"))
+    name.fill(f"Villa {token}")
+    with page.expect_popup() as opened:
+        page.get_by_role(
+            "link", name=re.compile("Modifier la liste des étapes habituelles")
+        ).click()
+    usual = opened.value
+    heading = usual.get_by_role("heading", name="Étapes habituelles des chantiers", level=1)
+    expect(heading).to_be_visible()
+    expect(usual.locator("nav.section-tabs")).to_have_count(0)
+    expect(usual.locator(".page-head a.back")).to_have_count(1)
+    usual.close()
+    expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
+    expect(name).to_have_value(f"Villa {token}")
+    logout(page)

@@ -17,11 +17,11 @@
     <p class="hint">Aucun acompte.</p>
   {% endif %}
   {% if card.add_url %}<p class="fin-add"><a class="button secondary i-plus" href="{{ card.add_url }}">Ajouter un acompte</a></p>{% endif %}
-  {% include "worksites/_balance.html" with balance=card.balance %}
+  {% include "worksites/_balance.html" with balance=card.balance invoice=card.invoice %}
   {% if card.billable %}<p class="fin-extra-more">En plus du devis : {{ card.billable_text }}, sans prix (à chiffrer dans bexio).</p>{% endif %}
 
   {# Lot L5 (C-G16) : la liste des travaux est dans l'onglet « Étapes » ; ici, seulement ceux qui restent à classer, avec le lien vers eux. #}
-  {% if card.to_classify %}<p class="fin-to-classify"><span class="status status--warn">À classer</span> <a href="?onglet=etapes#ws-extras-title">{% if card.to_classify == 1 %}1 travail supplémentaire à classer{% else %}{{ card.to_classify }} travaux supplémentaires à classer{% endif %}</a></p>{% endif %}
+  {% if card.to_classify %}<p class="fin-to-classify"><span class="status status--warn">À décider</span> <a href="?onglet=etapes#ws-extras-title">{% if card.to_classify == 1 %}1 travail supplémentaire : à facturer ou non ?{% else %}{{ card.to_classify }} travaux supplémentaires : à facturer ou non ?{% endif %}</a></p>{% endif %}
   {% if card.after_invoice %}<p class="hint">{% if card.after_invoice == 1 %}1 travail supplémentaire noté{% else %}{{ card.after_invoice }} travaux supplémentaires notés{% endif %} après la facture.</p>{% endif %}
   {% if card.recap_url %}<p><a class="fin-recap-link i-file" href="{{ card.recap_url }}">Récapitulatif</a></p>{% endif %}
 
@@ -37,7 +37,7 @@
         <p class="fin-reserve">{{ card.profit_reserve }}</p>
         <dl class="fin-balance">
           <div><dt>Heures jusqu'à maintenant</dt><dd>{{ card.labour_hours }}</dd></div>
-          <div><dt>Main-d'œuvre à {{ card.rate|chf }} de l'heure</dt><dd>{{ card.profit.labour|chf }}</dd></div>
+          <div><dt>Main-d'œuvre <span class="fin-rate">{{ card.rate|chf }} de l'heure</span></dt><dd>{{ card.profit.labour|chf }}</dd></div>
           <div class="fin-balance-rest fin-profit-result"><dt>{% if card.finished %}Rentabilité{% else %}Rentabilité à ce jour{% endif %}</dt><dd>{% if card.profit.loss %}<span class="fin-loss i-alert">Perte de {{ card.profit.lost|chf }}</span>{% else %}{{ card.profit.amount|chf }}{% endif %}{% if card.finished and card.profit.share is not None %}<span class="fin-share">{% dot %}{{ card.profit.share|floatformat:"1" }}&nbsp;% du devis</span>{% endif %}</dd></div>
         </dl>
         <p class="hint">Les heures des semaines pas encore validées y sont comprises. Les travaux supplémentaires n'y entrent pas.</p>

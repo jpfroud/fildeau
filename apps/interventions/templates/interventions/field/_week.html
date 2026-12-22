@@ -13,7 +13,7 @@
       <h3 class="day"{% if day.today %} aria-current="date"{% endif %}>{{ day.name }}{% if day.today %}<span class="hint">{% dot %}aujourd'hui</span>{% endif %}</h3>
       {% if day.note %}<p class="day-note">{{ day.note|dotted }}</p>{% elif not day.items %}<p class="day-note">Rien de prévu</p>{% endif %}
       {% if day.items %}
-        {# Aujourd'hui dans l'ordre de l'accueil (D-359) ; un autre jour, les étapes puis les interventions par heure. #}
+        {# Aujourd'hui, l'intervention en tête comme l'accueil (D-359) ; puis les étapes et les interventions dans l'ordre de la journée (spec 024, R7 ; D-531). #}
         <ul class="field-list">
           {% for item in day.items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
         </ul>

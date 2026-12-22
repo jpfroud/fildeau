@@ -1865,6 +1865,9 @@ form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-nu
    au lieu de rester à gauche (passage final du lot L2). */
 @media (max-width: 47.99rem) {
   .actions:has(> .cta) > .button.secondary { flex: 1 1 100%; }
+  /* Fiche d'un logement (A-F10, point 16 de f4) : ses boutons de la même largeur, l'un sous
+     l'autre, au lieu d'une largeur chacun. */
+  .dir-actions > .button { flex: 1 1 100%; justify-content: center; }
 }
 
 /* Itinéraire : épingle ; un numéro de téléphone prend le vert d'« Appeler » (.button.call). */
@@ -2372,6 +2375,9 @@ a.row-card::after {
 .person--sub { grid-template-columns: 3.05rem minmax(0, 1fr) auto auto; padding-right: 2.6rem; }
 .person--sub .status { white-space: nowrap; }
 .sub-meta { display: flex; flex-direction: column; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; }
+/* Le nom et l'entreprise avec son métier entiers, sur deux lignes s'il le faut, jamais coupés par
+   « … » (relecture iPad R-121, D-539). */
+.person--sub .person-title, .person--sub .person-role { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 48rem) {
   .person--sub { grid-template-columns: 3.05rem minmax(0, 1fr); }
   .person--sub .sub-meta, .person--sub .status { grid-column: 2; }
@@ -2380,6 +2386,19 @@ a.row-card::after {
 /* Fiche d'un sous-traitant (FR-030) : la pastille de l'accès passe sous le nom quand la ligne
    manque de place, et un nom ou un chantier sans coupure possible revient à la ligne. */
 .sub-card .job-title { flex-wrap: wrap; }
+/* Fiche d'un sous-traitant (R-55, D-539) : les gestes à la largeur des cartes, deux par rangée dès qu'ils tiennent. */
+.sub-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
+.sub-actions form { margin: 0; }
+.sub-actions :is(.button, button) { justify-content: center; width: 100%; }
+/* Un encadré de confirmation ouvert (D-392) prend toute la rangée des gestes. */
+.sub-actions details.remove[open] { grid-column: 1 / -1; }
+/* « Entreprise » d'un sous-traitant (C-F11, avant R-57 et D-539) : le rond coché montre sa
+   partie, l'entreprise du répertoire ou le nom et le métier d'une nouvelle ; le serveur ne lit
+   que celle-là, et une erreur tombe toujours sur la partie montrée. Sans rond coché (page
+   d'avant le déploiement), tout reste visible. */
+.sub-form:has(#id_entreprise_choix_0:checked) .field-row:has(#id_nouvelle_entreprise),
+.sub-form:has(#id_entreprise_choix_1:checked) .field:has(#id_entreprise) { display: none; }
+.requester-kind { margin-top: -0.25rem; }
 .sub-card .job-title h2 { flex: 1 1 8rem; overflow-wrap: anywhere; }
 .sub-steps { display: grid; gap: 0.6rem; margin: 0.3rem 0 0; padding: 0; list-style: none; }
 .sub-steps li { min-width: 0; overflow-wrap: anywhere; }
@@ -3080,10 +3099,18 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Deux tuiles côte à côte : « Prendre une photo » et « Choisir des photos » (D-367). */
 .file-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; }
 .file-pair > .field .file-tile { max-width: none; }
+/* Sur un ordinateur, pointeur fin qui survole (C-F8, point 19 de f4) : ni appareil photo ni
+   micro du clavier ; « Prendre une photo » et l'aide de la dictée se cachent, « Choisir des
+   photos » prend la rangée. Le téléphone et la tablette les gardent. */
+@media (hover: hover) and (pointer: fine) {
+  .file-pair > .touch-only, .dictate > .helptext { display: none; }
+}
 
 .field-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .field-row > .field { flex: 1 1 12rem; }
 .field-row > .field.narrow { flex: 0 1 8rem; }
+/* Début et fin d'une étape sur une rangée au téléphone, comme « Nouveau chantier » (R-51). */
+.field-row--dates > .field { flex: 1 1 9rem; }
 /* Une date dans une rangée garde la place de sa valeur et de son calendrier (TAB-F5). */
 .field-row > .field.narrow:has(input[type="date"]) { flex: 0 1 13rem; }
 /* Champ court (heure, durée, nombre) seul sur sa ligne : la même largeur que dans une rangée de
@@ -4165,6 +4192,12 @@ a.bar-link::before { width: 1.15rem; height: 1.15rem; background-color: var(--ba
 }
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Barre de chantier : le moment écrit (des heures précises) passe avant le nom, qui seul prend
+   les points de suspension et emporte le « · » qui l'annonce ; trop étroite même pour elles, la
+   barre coupe les heures à leur tour, par des points de suspension (QA de la spec 024, ISSUE-001). */
+.bar-place:has(> .bar-site) { display: flex; column-gap: 0.3em; }
+.bar-place > .bar-when { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.bar-place > .bar-site { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
 .bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : l'adresse garde la
@@ -4190,7 +4223,18 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 @container (max-width: 5.6rem) {
   .bar:not(.bar--urgent, .ws-bar--late) > a.bar-link::before { display: none; }
 }
+/* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
+   dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
+   le chantier ; un chantier en retard garde son alerte (D-362 ; QA de la spec 024, ISSUE-001). */
+@container (max-width: 8rem) {
+  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late) > a.bar-link::before { display: none; }
+}
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans
+   la journée dit la moitié, comme pour un rendez-vous, et le chantier garde la place du texte ;
+   le mot reste lu par les lecteurs d'écran et dans l'infobulle, et le téléphone, aux barres l'une
+   sous l'autre, l'écrit (spec 024 ; revue GStack, passe 3). Des heures précises restent écrites. */
+.bar-when--half { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -4315,6 +4359,8 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   .bar { container-type: normal; }
   a.bar-link { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
   .bar-place { flex: 1 1 0; white-space: normal; }
+  .bar-place:has(> .bar-site) { display: block; }
+  .bar-when--half { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
 }
@@ -5031,6 +5077,12 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 /* Fiche du terrain (M1) : carte du lieu, cartes d'information à icône, documents en tuiles. Le
    rapport garde le même écart entre ses cartes, dans ses deux colonnes comme au téléphone. */
 .content:has(> .job-card) > section, .sheet-main > section, .sheet-side > section, .visit-summary > section, .visit-form > .section { margin-bottom: 0.65rem; }
+/* Fiches d'un sous-traitant et d'une entreprise (relecture iPad R-123, D-539, décision 13) : dès
+   768 px, les cartes d'information vont par deux ; au téléphone, l'une sous l'autre. */
+.sheet-cards > section { margin-bottom: 0.65rem; }
+@media (min-width: 48rem) {
+  .sheet-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; align-items: start; }
+}
 /* Au téléphone, pas de colonnes : leurs boîtes s'effacent, et la grande action reste collée en
    bas de l'écran dès l'arrivée (D-087), le long de toute la page comme avant. */
 @media (max-width: 47.99rem) {
@@ -5595,6 +5647,18 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
    bons à traiter. */
 .quick-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
 .quick-grid > li { display: flex; }
+/* Répertoire parcouru sans recherche (V15, R-9, D-533) : « Voir tout » et pages d'une sorte. */
+.dir-more { margin: 0.4rem 0 1rem; }
+.dir-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.6rem 0; }
+/* « À faire pour démarrer » (V16, D-532) : une carte en haut du tableau de bord de la Direction,
+   une ligne et un lien chacun. */
+.start-card { margin: 0 0 1rem; }
+.start-card .hint { margin: 0 0 0.5rem; }
+.start-list { display: grid; gap: 0.4rem; margin: 0; padding-left: 1.4rem; }
+.start-list a { font-weight: 600; }
+/* Relecture iOS du groupe 2 (R-19, D-539) : moins de quatre tuiles (sous-traitant) se partagent
+   toute la largeur, plutôt que de laisser la moitié droite vide. */
+.mini-tiles--fit, .quick-grid--fit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .quick-link {
   position: relative;
   display: flex;
@@ -5632,8 +5696,6 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   .quick-grid:has(> :nth-child(5):last-child) > li { grid-column: span 2; }
   .quick-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
 }
-/* Deux tuiles (sous-traitant) : la moitié de la largeur chacune, comme « Aujourd'hui / À venir ». */
-:is(.mini-tiles, .quick-grid):has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (hover: hover) { .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: var(--count-disc); border-radius: 999px; }
 @media (min-width: 40rem) {
@@ -6282,11 +6344,14 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-outlook-late { display: flex; align-items: center; gap: 0.45rem; color: var(--danger-text); font-weight: 600; }
 .ws-outlook-late::before { flex: none; width: 1rem; height: 1rem; background-color: #ff4b4b; }
 /* Trois faits du bureau (C-B1) : devis, reste à facturer, heures, comme l'en-tête de s1-14. */
-.ws-key-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.75rem 0 0; background: var(--frame); border: 1px solid transparent; border-radius: 10px; }
-.ws-key-facts > div { min-width: 0; padding: 0.5rem 0.55rem; text-align: center; }
-.ws-key-facts > div + div { border-left: 1px solid rgba(126, 170, 196, 0.36); }
+/* R-38 (D-539) : un montant et une référence d'un seul tenant ; trois cases quand chacune a
+   9,5 rem, sinon deux par rangée (téléphone, colonne de l'iPad). Les traits sont ceux des cases
+   (bord gauche et haut décalés d'un pixel, coupés par le cadre) : justes à chaque rangée. Fond et
+   traits de la lumière de L8. */
+.ws-key-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); margin: 0.75rem 0 0; overflow: hidden; background: var(--frame); border: 1px solid transparent; border-radius: 10px; }
+.ws-key-facts > div { min-width: 0; margin: -1px 0 0 -1px; padding: 0.5rem 0.55rem; text-align: center; border-top: 1px solid rgba(126, 170, 196, 0.36); border-left: 1px solid rgba(126, 170, 196, 0.36); }
 .ws-key-facts dt { color: #d4e0e9; font-size: 0.8rem; }
-.ws-key-facts dd { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ws-key-facts dd { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ws-key-alert { display: flex; justify-content: center; align-items: center; gap: 0.3rem; margin-top: 0.2rem; color: var(--danger-text); font-size: 0.8rem; font-weight: 600; }
 .ws-key-alert::before { flex: none; width: 0.9rem; height: 0.9rem; background-color: #ff4b4b; }
 @media (min-width: 48rem) {
@@ -6464,8 +6529,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-body { display: contents; }
 .ws-step-body > * { grid-column: 2; min-width: 0; }
 .ws-step-mark { grid-column: 1; grid-row: 1; }
-.ws-step-photos { grid-column: 3; grid-row: 1 / span 3; }
-.ws-step-body > :is(.ws-step-actions, .ws-notes) { grid-column: 2 / -1; }
+/* R-39 (D-539) : les photos à côté du titre seulement ; dates, équipe, fin annoncée et gestes
+   dessous, sur toute la largeur (comme les gestes et les observations avant). */
+.ws-step-photos { grid-column: 3; grid-row: 1; }
+.ws-step-body > :not(.ws-step-title) { grid-column: 2 / -1; }
 .ws-step-title { margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
 .ws-step-rank { display: block; font-size: 1.1rem; font-weight: 700; }
 .ws-step--done .ws-step-rank { color: var(--lime); }
@@ -6474,6 +6541,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-label { display: block; overflow-wrap: anywhere; }
 .ws-step-body > .ws-line { gap: 0.35rem; font-size: 0.85rem; }
 .ws-step-body > .ws-line::before { width: 1rem; height: 1rem; }
+/* Écart d'une fin annoncée après la fin prévue (V7, D-534) : en ambre, comme une alerte. */
+.ws-line.ws-announced-gap { color: var(--amber-text); }
+.ws-line.ws-announced-gap::before { background-color: var(--amber); }
 .ws-step-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin: 0.4rem 0 0; }
 .ws-step-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
 .ws-step-body > .hint { margin: 0.35rem 0 0; }
@@ -6542,6 +6612,23 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: none;
 }
 @media (hover: hover) { .ws-inline-form .link-button:hover { color: #9fe0ff; background: none; box-shadow: none; } }
+/* I-15 (s1-10), au téléphone, vue du terrain : le seul geste d'une étape terminée ou à venir
+   (« Rouvrir », « Terminer ») passe sur la rangée de sa pastille, à droite (sous les photos), avec
+   sa cible de 44 px ; l'étape en cours garde sa rangée de gestes. Une étape sans geste visible
+   perd la marge restée sous sa pastille. Le haut de la carte ne bouge pas : le trait entre les
+   marques en dépend. */
+@media (max-width: 47.99rem) {
+  .ws-steps:not(.ws-steps--office) .ws-step-state { display: contents; }
+  .ws-steps:not(.ws-steps--office) .ws-step-state > :is(.status, .ws-inline-form) { align-self: center; margin-top: 0.3rem; }
+  .ws-steps:not(.ws-steps--office) .ws-step-state > .status { grid-column: 2; justify-self: start; }
+  .ws-steps:not(.ws-steps--office) .ws-step-state > .ws-inline-form { grid-column: 3; justify-self: end; }
+  .ws-steps:not(.ws-steps--office) .ws-step:not(:has(.ws-step-actions, .ws-inline-form)) { padding-bottom: 0.45rem; }
+}
+/* Les photos laissent la rangée de la pastille au geste ; à 368 px et moins, elles passent
+   déjà sous le texte (règle plus haut). */
+@media (min-width: 23.01rem) and (max-width: 47.99rem) {
+  .ws-steps:not(.ws-steps--office) .ws-step:has(.ws-inline-form) .ws-step-photos { grid-row: 1 / span 2; }
+}
 .ws-add-step { margin: 0 0 0.9rem; }
 
 /* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et
@@ -6614,6 +6701,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   /* Cartes étroites : moins de marge, pour qu'un mot et son montant tiennent sur une ligne
      (C-G4, TAB-G14). */
   .content .ws-side section.card { padding: 0.9rem 0.95rem; }
+  /* Relecture iOS du groupe 2 (R-98, R-53, D-537) : au terrain, une seule colonne ; ses ajouts,
+     sous les étapes, se partagent une rangée (trois ou quatre tuiles), sans tuile seule étirée. */
+  .ws-main .ws-actions { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .ws-main .ws-action:last-child:nth-child(odd) { grid-column: auto; }
 }
 /* Onglets de la fiche dès 1024 px : l'icône à côté du mot, 44 px de haut (C-F4). Plus étroit,
    « Documents (n) » ne tient pas à côté de son icône dans un quart de la colonne de gauche. */
@@ -6680,7 +6771,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-balance { display: grid; gap: 0.35rem; margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--edge); }
 .fin-balance > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; }
 .fin-balance dt { color: var(--label); font-weight: 600; }
-.fin-balance dd { margin: 0; font-variant-numeric: tabular-nums; }
+/* Montants à droite, même seuls sur leur ligne ; une référence de facture d'un seul long mot se
+   coupe (relecture iOS R-125 et R-1, D-536). Une phrase (aide, excédent) reste à gauche. */
+.fin-balance dd { min-width: 0; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fin-balance dd.hint, .fin-excess dd { margin-left: 0; text-align: left; }
 .fin-balance-rest dd { font-weight: 700; }
 .fin-excess dt, .fin-excess dd { color: #ffbf47; }
 .fin-excess dt::before { width: 1rem; height: 1rem; margin-right: 0.3rem; background-color: currentColor; vertical-align: -0.15rem; }
@@ -6696,7 +6790,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-to-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0.6rem 0 0; }
 .fin-to-classify a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
 /* Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant d'un nouvel acompte. */
-.fin-deposit-context { margin: 0 0 1rem; padding: 0.6rem 0.75rem; color: #e3edf4; font-variant-numeric: tabular-nums; background: var(--frame); border: 1px solid transparent; border-radius: var(--radius-sm); }
+/* Devis, déjà versé et reste dans l'encadré d'aide d'un nouvel acompte (form-aid, décision 14). */
+.fin-deposit-context { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; color: #e3edf4; font-variant-numeric: tabular-nums; }
 .fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
 .fin-add { margin: 0.6rem 0 0.75rem; }
@@ -6738,7 +6833,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Onglet « Coût horaire » de Paramètres (FR-017). */
 .fin-cost-changes { margin-top: 1rem; }
 @media print {
-  .fin-print, .fin-recap-back { display: none; }
+  .fin-print, .fin-recap-back, .fin-recap-invoice { display: none; }
   .fin-recap-card { break-inside: avoid-page; border: 1px solid #9aa3ad; box-shadow: none; }
   .fin-work { break-inside: avoid; }
 }
@@ -6748,10 +6843,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-gallery-item .hint { margin: 0.3rem 0 0; font-size: 0.8rem; }
 .ws-docs { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
 .ws-doc { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-/* L'icône, puis le titre et dessous sa date et son nom de fichier ; côte à côte sur un grand écran. */
+/* L'icône, puis le titre et dessous sa date et son nom de fichier ; côte à côte sur un grand écran.
+   La flèche au bout, comme une rangée de la rubrique (T-A33), à la taille commune (D-607). */
 .ws-doc-link {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.65rem;
   min-height: 44px;
@@ -6760,11 +6856,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 .ws-doc-link::before { grid-row: 1 / span 2; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
 .ws-doc-link .hint { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+.ws-doc-link::after { content: ""; grid-column: 3; grid-row: 1 / span 2; width: var(--chevron-size); height: var(--chevron-size); background: var(--chevron) center / contain no-repeat; }
 .ws-doc-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (min-width: 48rem) {
-  .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .ws-doc-link::before { grid-row: auto; }
   .ws-doc-link .hint { grid-column: 3; text-align: right; }
+  .ws-doc-link::after { grid-column: 4; grid-row: auto; }
 }
 .ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
 .ws-doc-flags .status { min-height: 1.5rem; padding: 0 0.6rem; font-size: 0.78rem; }
@@ -6775,11 +6873,17 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-facts dt { color: var(--label); font-size: 0.85rem; font-weight: 600; }
 .ws-facts dd { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
 .ws-invoice { margin: 0 0 0.9rem; padding: 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.ws-office-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
+/* Tout en bas de la fiche, à l'écart de l'historique (R-41, D-539). */
+.ws-office-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 2rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--edge); }
+/* Tarif de la main-d'œuvre en petit sous son libellé : le montant reste à droite (R-40). */
+.fin-rate { display: block; color: var(--label); font-size: 0.8rem; font-weight: 400; }
 .ws-office-actions form { margin: 0; }
 .ws-history { list-style: none; display: grid; gap: 0.35rem; margin: 0; padding: 0; }
 .ws-history li { padding-left: 0.65rem; border-left: 2px solid var(--border); }
 .ws-history-text { overflow-wrap: anywhere; }
+/* Date et auteur sous le texte, sur leur propre ligne (B-G9) : alignés d'un changement à l'autre. */
+.ws-history-when { display: block; }
+.ws-history-more { margin: 0.6rem 0 0; }
 .ws-reminder { flex-wrap: wrap; }
 
 /* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier
@@ -6830,7 +6934,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 /* Tablette (TAB-G12) : une barre de 7 rem, le pourcentage dessous ; le texte prend le reste. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
-  .ws-row { grid-template-columns: 5.5rem minmax(0, 1fr) 7rem auto; gap: 0.75rem; }
+  /* R-47 (D-539) : colonne de l'état de largeur fixe, comme au bureau : la barre commence au même endroit. */
+  .ws-row { grid-template-columns: 5.5rem minmax(0, 1fr) 7rem 9.4rem; gap: 0.75rem; }
   .ws-row .ws-progress { flex-direction: column; align-items: stretch; gap: 0.25rem; }
   .ws-row .ws-progress progress { flex: none; width: 100%; min-width: 0; }
   .ws-row .ws-percent { text-align: right; }
@@ -6841,7 +6946,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-row-main { grid-area: main; }
   .ws-row-progress { display: flex; flex-wrap: wrap; grid-area: progress; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; min-width: 0; }
   .ws-row-progress .ws-progress { flex: 1 1 6rem; }
-  .ws-row .ws-state { flex: none; }
+  /* R-47 (D-539) : pastilles d'une même largeur, donc des barres d'une même longueur. */
+  .ws-row .ws-state { flex: none; justify-content: center; min-width: 9rem; }
 }
 
 /* Tableau de bord (s1-13) : tuile « Chantiers en cours » au casque vert ; « Chantiers en
@@ -6961,6 +7067,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-job .job-kind { --icon: var(--i-helmet); --kind: #245a06; --kind-low: #2e6a08; --kind-edge: #62ab1c; }
 .ws-job-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-top: 0.15rem; }
 .ws-job-rank { flex: none; color: #eef5fb; font-size: 0.8125rem; font-weight: 700; line-height: 1.3; }
+/* Spec 024 (revue design) : le moment d'une étape ne se coupe pas. À la réunion du groupe 3, le jour
+   et le moment sont un seul texte à côté de l'icône : il passe à la ligne, jamais sous l'icône. */
+.ws-job-moment { white-space: nowrap; }
 .ws-segments { display: flex; flex: 1 1 8rem; gap: 0.35rem; max-width: 12rem; }
 /* Peu d'étapes : des segments courts, comme les trois de s1-07. */
 .ws-segments:not(:has(> :nth-child(7))) { max-width: 9.5rem; }
@@ -7364,7 +7473,8 @@ div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) 
 
 /* Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, la choisie cernée de
    bleu, « La plus récente » d'abord ; « Ajouter une autre photo » suit, en tuile. */
-div.photo-pick { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.25rem 0 0; }
+/* R-46 (D-539) : une grille qui remplit la carte (trois colonnes au téléphone, deux à 320 px). */
+div.photo-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.6rem; margin: 0.25rem 0 0; }
 div.photo-pick > div { margin: 0; }
 div.photo-pick label.photo-choice {
   position: relative;
@@ -7373,7 +7483,7 @@ div.photo-pick label.photo-choice {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  width: 7.75rem;
+  width: 100%;
   min-height: 6.25rem;
   margin: 0;
   padding: 0.4rem;
@@ -7419,6 +7529,16 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   min-width: 0;
 }
 .ws-plan-settings { margin: 0 0 0.4rem; }
+/* Téléphone et écran tactile (D-357, I-23) : « Modifier la liste des étapes habituelles » sur 44 px
+   au doigt. Suivi de son aide « (s'ouvre à part…) » (R-127), le lien n'est plus seul dans son
+   paragraphe : la règle commune des liens seuls ne le prend pas. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .ws-plan-settings > a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* « Nouvelle étape » : un bouton par étape habituelle, sous le nom et son aide (relecture iOS
+   R-139, D-539) ; ils passent à la ligne, un nom long revient à la ligne dans son bouton (320 px). */
+.ws-step-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.ws-step-pick { min-height: 44px; max-width: 100%; padding: 0.3rem 0.9rem; font-size: 0.9375rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
 /* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
    bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */
@@ -8130,6 +8250,10 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
    s1-13 (R11). */
 /* Rubrique « Documents » au téléphone : cibles de 44 px (FR-025) pour les onglets, la recherche
    et « Effacer » (40 px dans la barre de la liste de référence, réglée pour le bureau). */
+/* Téléphone (R-62, D-539) : « Ajouter un document » à gauche, au-dessus de « Filtrer » : plus d'escalier. */
+@media (max-width: 47.99rem) {
+  .doc-list-bar > .button { margin-left: 0; }
+}
 @media (max-width: 63.99rem) {
   .doc-list-bar .tabs a,
   .doc-list-bar .list-search--bar input[type="search"],
@@ -8145,6 +8269,13 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filters button { min-height: 44px; }
 .doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
 .filters-fold > .doc-filters { margin-bottom: 0; }
+/* Au téléphone (A-F17, point 15 de f4) : les trois listes de même largeur, en colonnes égales
+   qui passent l'une sous l'autre quand la place manque. */
+@media (max-width: 47.99rem) {
+  .doc-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); align-items: end; }
+  .doc-filter select { width: 100%; }
+  .doc-filters > #doc-clear:empty { display: none; }
+}
 .doc-filters-fold { margin-bottom: 0.9rem; }
 /* Zones de la recherche remises à jour après un choix de filtre (D-399) : sans boîte à elles. */
 #doc-search-keep, #doc-search-clear { display: contents; }
@@ -8156,7 +8287,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-row {
   position: relative;
   display: grid;
-  grid-template-columns: 3.05rem minmax(0, 1fr) 14rem;
+  grid-template-columns: 3.05rem minmax(0, 1fr);
   align-items: center;
   column-gap: 1.3rem;
   min-height: 3.3rem;
@@ -8179,6 +8310,17 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
 @media (hover: hover) { .doc-row:hover { border-color: rgba(34, 211, 245, 0.5); } }
+/* Relecture iOS du groupe 2 (R-8, D-538) : la colonne de la pastille n'existe que pour le
+   bureau, seul à la voir ; dans une liste plus étroite que 52 rem (tablette), elle passe sous le
+   titre comme au téléphone, plutôt que de couper la date à côté d'une place vide. */
+.doc-list { container-type: inline-size; }
+.doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr) 14rem; }
+@container (max-width: 52rem) {
+  .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; }
+  .doc-row--flags .doc-row-flags { grid-column: 2; }
+}
+/* Vignette d'une photo (R-7) : le rond de la nature, rempli par l'image. */
+.doc-thumb { object-fit: cover; padding: 0; background: #0a2437; }
 .doc-tile {
   display: inline-flex;
   align-items: center;
@@ -8196,14 +8338,16 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-tile--bon::before { background-color: var(--amber); }
 .doc-row-main { display: flex; flex-direction: column; min-width: 0; }
 .doc-row-title { overflow: hidden; font-size: 1.15rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.doc-row-sub { overflow: hidden; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* Le lieu en blanc sous le titre, à toutes les tailles (A-F17, point 15 de f4). */
+.doc-row-sub { overflow: hidden; color: #ffffff; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .doc-row .status { min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
 .doc-row-flags, .doc-head-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; min-width: 0; }
 .doc-row-flags { justify-self: start; }
 /* Marque « prix » d'un document « Bureau seulement » (lot L5, C-G2) : petite, ambre, mot écrit. */
-.doc-price-mark { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.55rem; color: var(--amber-text); font-size: 0.8125rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
+/* Même taille que la pastille « Bureau seulement » (R-62, D-539) : des rangées d'une même hauteur. */
+.doc-price-mark { display: inline-flex; align-items: center; min-height: 1.9rem; padding: 0 0.8rem; color: var(--amber-text); font-size: 0.9375rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
 @media (max-width: 48rem) {
-  .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
+  .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row-flags { grid-column: 2; }
   .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
   /* Un nom de fichier long s'arrête à deux lignes (passage final du lot L2). */
@@ -8232,6 +8376,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-image-link { display: block; }
 .doc-preview-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
 .doc-preview-actions .button { min-height: 44px; }
+/* Gestes dans la grande carte du document (C-G13) : sous le titre, avant la carte des faits. */
+.doc-card > .doc-preview-actions { margin-top: 0.9rem; }
+.doc-card > .doc-card-hint { margin: 0.6rem 0 0; }
 .doc-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Tableau de bord (s1-13, lot F8) : tuile « Documents récents » (icône de document sur le carré
    bleu) ; bloc « Documents récents » : icône de la nature sur un carré arrondi (PDF rouge,
@@ -8737,6 +8884,79 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
 @media (forced-colors: active) {
   .bar.meeting-bar, a.day-item--meeting, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
+/* Moment d'une étape de chantier (spec 024, FR-009) : heures ou demi-journée écrites dans la barre
+   de la semaine, d'un seul bloc. Classes stp- seulement. */
+/* La période d'une étape dans la frise (« 16.11 – 24.11.2026 », détail de s1-10) : d'un seul
+   tenant, sans coupure après le tiret ; son moment la suit, d'un bloc lui aussi. */
+.stp-when, .stp-period { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Spec 024 (T017) : moment de chaque étape proposée par « Nouveau chantier », sur sa propre
+   ligne de la carte : la liste, assez large pour « Toute la journée », puis les deux heures
+   toujours ensemble, côte à côte quand elles tiennent, l'une sous l'autre sinon (téléphone,
+   deux colonnes du formulaire), jamais à une largeur fixée au pixel (revue GStack, design). */
+.stp-plan-moment {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 0.75rem;
+  min-width: 0;
+}
+.stp-plan-slot { flex: 1 1 13rem; }
+.stp-plan-times {
+  display: grid;
+  flex: 2 1 17rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0 0.75rem;
+  min-width: 0;
+}
+/* Les deux heures d'une ligne seulement avec « Heures précises », ou avec une erreur à corriger,
+   comme dans le formulaire d'une étape (D-368 : rien d'inutile ; revue GStack, passe 3). */
+.stp-plan-moment:not(:has(option[value="heure"]:checked)) .stp-plan-times:not(:has(.has-error)) { display: none; }
+
+/* Haut de la fiche d'un chantier au téléphone, rapproché de s1-10 (mesures de la maquette
+   ramenées à 390 px, 22.12.2026) : carte de 130 px environ (marges de 12 px, photo de 4 rem de
+   haut, nom à 18 px, adresse et dates serrées, numéro en petit sous la photo), onglets de 56 px
+   au plus sur une ligne, 10 px entre les blocs, étapes aux lignes serrées (cibles de 44 px
+   gardées). Mesure : à 440 × 956, l'étape en cours se voit en entier à l'arrivée quand elle est
+   la deuxième ; à 390 × 844, son titre, ses dates et sa pastille. */
+@media (max-width: 47.99rem) {
+  .ws-head { margin-bottom: 0.625rem; }
+  .content section.ws-card { margin-bottom: 0.625rem; padding: 0.75rem; }
+  .ws-card-top { position: relative; grid-template-columns: 5.35rem minmax(0, 1fr); align-items: start; gap: 0.75rem; min-height: calc(5.35rem * 3 / 4 + 1.1rem); }
+  .ws-card-text h2 { font-size: 1.15rem; }
+  .ws-card .ws-number { position: absolute; top: calc(5.35rem * 3 / 4 + 0.2rem); left: 0; width: 5.35rem; margin: 0; font-size: 0.72rem; line-height: 1.2; text-align: center; }
+  .ws-card .ws-line { margin: 0.1rem 0; font-size: 0.85rem; line-height: 1.25; }
+  .ws-card .ws-line::before { width: 1rem; height: 1rem; }
+  .ws-reach { margin-top: 0.5rem; }
+  .ws-overall { margin-top: 0.5rem; padding-top: 0.4rem; }
+  .ws-tabs { margin-bottom: 0.625rem; }
+  .ws-tab { min-height: 0; gap: 0.15rem; padding: 0.4rem 0.1rem 0.35rem; white-space: nowrap; }
+  .ws-tab::before { width: 1.25rem; height: 1.25rem; }
+  .ws-steps { gap: 0.625rem; }
+  .ws-step:not(:last-child)::after { bottom: calc(-0.625rem - 2.1rem); }
+  .ws-step-title { margin-bottom: 0.1rem; line-height: 1.2; }
+  .ws-step-rank { font-size: 1rem; }
+  .ws-step-body > .ws-line { margin: 0.05rem 0; }
+  .ws-step-photos { grid-template-columns: repeat(2, 4rem); }
+}
+/* Onglets sur une ligne : chacun au moins aussi large que son texte, le reste partagé à parts
+   égales (« Documents (n) » ne tient pas dans un quart de 390 px avec une police large). Les
+   deux rangées de deux onglets restent sous 360 px. */
+@media (min-width: 22.5rem) and (max-width: 47.99rem) {
+  .ws-tabs { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+}
+@media (min-width: 22.5rem) and (max-width: 29.99rem) {
+  .ws-tab { font-size: 0.75rem; }
+}
+/* Au téléphone, « où on en est » répète la liste des étapes juste dessous : seule la ligne d'un
+   retard reste dans la carte. « Itinéraire » et « Appeler » gardent leurs 44 px (D-487). */
+@media (max-width: 47.99rem) {
+  .ws-outlook > li:not(.ws-outlook-late) { display: none; }
+  .ws-outlook:not(:has(.ws-outlook-late)) { display: none; }
+  .ws-step-body > .ws-line { font-size: 0.8rem; }
+}
+
 /* bexio (lot F13, spec 022) : onglet de Paramètres, contact d'un demandeur, préparation d'un
    brouillon, notes d'« À facturer » et de la carte « Suivi financier », devis acceptés de
    « Nouveau chantier ». En-têtes, cartes, champs, choix, recherches, boutons, pastilles et

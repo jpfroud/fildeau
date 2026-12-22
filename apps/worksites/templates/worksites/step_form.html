@@ -9,11 +9,26 @@
   <form method="post" class="request-form ws-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>L'étape n'est pas enregistrée : corrigez les éléments signalés.</p></div>{% endif %}
-    <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+    {# Sous le nom, son aide, puis un bouton par étape habituelle pas encore créée, qui remplit le nom (relecture iOS R-139, D-539) : au téléphone, la liste du champ ne se voit pas ; elle reste pour la saisie au clavier. #}
+    <div class="field{% if form.label.errors %} has-error{% endif %}">
+      {{ form.label.as_field_group }}
+      {% if form.suggestions %}
+        <div class="ws-step-picks" role="group" aria-label="Étapes habituelles pas encore créées">
+          {% for name in form.suggestions %}<button type="button" class="secondary ws-step-pick" data-fill="{{ form.label.id_for_label }}" data-value="{{ name }}">{{ name }}</button>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
     {% if form.suggestions %}<datalist id="ws-usual-steps">{% for name in form.suggestions %}<option value="{{ name }}"></option>{% endfor %}</datalist>{% endif %}
-    <div class="field-row">
+    <div class="field-row field-row--dates">
       <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
       <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
+    </div>
+    {# Moment de l'étape (spec 024) : les mots et la forme du créneau d'un rendez-vous ; aide des jours passés dès que l'étape a commencé (FR-002). #}
+    <div class="field{% if form.slot.errors %} has-error{% endif %}">{{ form.slot.as_field_group }}</div>
+    {# Heures cachées tant que « Heures précises » n'est pas coché (D-368), comme le rendez-vous d'un dépannage ; leur aide est sous l'heure de début. #}
+    <div class="field-row slot-times">
+      <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+      <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
     </div>
     <div class="field{% if form.team.errors %} has-error{% endif %}">{{ form.team.as_field_group }}</div>
     <div class="actions">

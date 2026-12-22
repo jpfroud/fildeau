@@ -21,7 +21,7 @@ from . import extras as extra_works
 from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
-from .forms import team_names
+from .forms import person_name, team_names
 from .models import (
     Document,
     DocumentKind,
@@ -242,6 +242,7 @@ class StepView:
     total: int
     label: str
     dates: str
+    span: str
     state: str
     state_label: str
     photos: tuple
@@ -249,6 +250,7 @@ class StepView:
     observations: tuple
     can_act: bool
     team: str = ""  # bureau seulement
+    moment: str = ""  # spec 024 : vide pour « Toute la journée »
     done_by: str = ""  # bureau seulement
     # Début et fin, pour la ligne « En cours : …, jusqu'au … » de la carte (lot L5, C-B1).
     start: date | None = None
@@ -260,6 +262,8 @@ class StepView:
     # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe, dans la rangée de gestes.
     announced: str = ""
     announced_note: str = ""
+    # Écart d'une fin annoncée après la fin prévue (V7, D-534) : « 3 jours après la fin prévue ».
+    announced_gap: str = ""
     can_announce: bool = False
     has_extras: bool = False  # un travail supplémentaire non retiré : l'étape ne se retire pas
 
@@ -448,6 +452,8 @@ class OfficePanel:
     invoiced: str
     cancelled: str
     history: tuple = field(default_factory=tuple)
+    # Plus de HISTORY_LINES lignes : « Voir tout » (R-11, D-537).
+    history_more: bool = False
     finished: bool = False
     is_cancelled: bool = False
     is_invoiced: bool = False
@@ -457,6 +463,8 @@ class OfficePanel:
     finance: finance.FinanceCard | None = None
     # Haut de la fiche (lot L5, C-B1) : devis, reste à facturer, heures.
     facts: tuple = field(default_factory=tuple)
+    # Le nom du client mène à sa fiche, comme le demandeur d'une intervention (R-140, D-539).
+    client_id: int | None = None
 
     @property
     def hours_line(self) -> str:
@@ -521,10 +529,19 @@ FIELD_NAMES = {
     "label": "libellé",
     "start_date": "début",
     "end_date": "fin",
+    "moment": "moment",
     "kind": "classement",
     "has_prices": "contient des prix",
-    "team_visible": "visible par l'équipe",
+    "team_visible": "montré à l'équipe",  # « Montré à l'équipe » partout (C-G2)
 }
+
+
+def step_moment(step: Step) -> str:
+    """Moment écrit à côté des dates de la frise, s'il n'est pas « Toute la journée » (spec 024,
+    FR-013) : « Matin », « 10:00–15:30 ». La frise le met dans son propre bloc, qui ne se coupe
+    pas au téléphone (revue GStack, design)."""
+    moment = step.moment
+    return "" if moment.all_day else moment.when
 
 
 def announced_text(step: Step) -> str:
@@ -532,6 +549,15 @@ def announced_text(step: Step) -> str:
     if step.announced_end is None:
         return ""
     return f"Fin annoncée le {step.announced_end:%d.%m.%Y} par {author_name(step.announced_by)}"
+
+
+def announced_gap(step: Step) -> str:
+    """« 3 jours après la fin prévue » quand la fin annoncée dépasse la fin prévue (V7, D-534) ;
+    rien sinon. Jours du calendrier, comme les deux dates."""
+    if step.announced_end is None or step.announced_end <= step.end_date:
+        return ""
+    days = (step.announced_end - step.end_date).days
+    return f"{days} jour{'s' if days > 1 else ''} après la fin prévue"
 
 
 def _announce_history(entry: AuditEntry, label: str) -> str:
@@ -591,7 +617,11 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         label = step.label if step else (entry.new_value or entry.old_value)
         text = f"{STEP_ACTIONS[action]} : {label}"
-        if action == "worksite.step_update":
+        if action == "worksite.step_update" and entry.field == "moment":
+            # Spec 024, FR-007 : « Moment de l'étape « Dépose » modifié : … → … ».
+            old, new = entry.old_value or "—", entry.new_value or "—"
+            text = f"Moment de l'étape « {label} » modifié : {old} → {new}"
+        elif action == "worksite.step_update":
             text = f"Étape « {label} », {_change(entry)}"
         if action == "worksite.step_done" and entry.field == "sans_photo":
             text += " (sans photo)"
@@ -622,17 +652,30 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
     return texts.get(action, UNKNOWN_ACTION)
 
 
-def history(worksite: Worksite, steps: dict, works: dict | None = None) -> tuple[HistoryLine, ...]:
-    """Journal du chantier et de ses étapes, le plus récent d'abord (bureau seulement)."""
+# Historique de la fiche (relecture iOS du groupe 2, R-11, D-537 ; décision 9 du plan du
+# bureau) : les dix lignes les plus récentes, puis « Voir tout ».
+HISTORY_LINES = 10
+
+
+def history(
+    worksite: Worksite, steps: dict, works: dict | None = None, *, limit: int | None = None
+) -> tuple[HistoryLine, ...]:
+    """Journal du chantier et de ses étapes, le plus récent d'abord (bureau seulement), sans
+    les photos ajoutées ni la photo du chantier qui change avec elles (R-11, D-537) : le
+    journal les garde, l'onglet « Photos » les montre. ``limit`` : au plus ce nombre de lignes."""
     step_ids = [str(pk) for pk in steps]
     entries = (
         AuditEntry.objects.filter(
             Q(object_type="worksite", object_id=str(worksite.pk))
             | Q(object_type="worksite_step", object_id__in=step_ids)
         )
+        .exclude(action="worksite.photo_add")
+        .exclude(action="worksite.update", field="cover")
         .select_related("actor")
         .order_by("-at", "-id")
     )
+    if limit is not None:
+        entries = entries[:limit]
     return tuple(
         HistoryLine(
             timezone.localtime(entry.at),
@@ -650,6 +693,11 @@ def _when(at, who) -> str:
     return f"le {timezone.localtime(at):%d.%m.%Y à %H:%M} par {name}"
 
 
+def invoiced_text(worksite: Worksite) -> str:
+    """« le 22.12.2026 à 10:00 par … » : la facture d'un chantier ; vide tant qu'il n'y en a pas."""
+    return _when(worksite.invoiced_at, worksite.invoiced_by)
+
+
 def office_panel(
     worksite: Worksite,
     steps: dict,
@@ -658,10 +706,13 @@ def office_panel(
     works=(),
     direction: bool = False,
     progress: int = 0,
+    history_all: bool = False,
 ) -> OfficePanel:
     """Panneau du bureau ; ``works`` : tous les travaux supplémentaires du chantier, retirés
     compris (l'historique les nomme, la carte compte ceux qui restent)."""
     names = {work.pk: extra_works.excerpt(work.text) for work in works}
+    # Une ligne de plus que celles écrites dit s'il faut « Voir tout ».
+    lines = history(worksite, steps, names, limit=None if history_all else HISTORY_LINES + 1)
     hours = site_hours.of(worksite, timezone.now())
     money = finance.card(
         worksite,
@@ -673,15 +724,17 @@ def office_panel(
     )
     return OfficePanel(
         client=worksite.requester.name,
+        client_id=worksite.requester_id,
         client_phone=worksite.requester.phone,
         quote_reference=worksite.quote_reference,
         quote_amount=worksite.quote_amount,
-        manager=worksite.manager.display_name if worksite.manager else "",
+        manager=person_name(worksite.manager) if worksite.manager else "",
         team=team_names(worksite.team.all()),
         invoice_reference=worksite.invoice_reference,
-        invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),
+        invoiced=invoiced_text(worksite),
         cancelled=_when(worksite.cancelled_at, worksite.cancelled_by),
-        history=history(worksite, steps, names),
+        history=lines[:HISTORY_LINES] if not history_all else lines,
+        history_more=not history_all and len(lines) > HISTORY_LINES,
         finished=finished,
         is_cancelled=worksite.is_cancelled,
         is_invoiced=worksite.is_invoiced,
@@ -736,9 +789,10 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
     )
 
 
-def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
+def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool = False) -> Sheet:
     """Fiche d'un chantier pour ``user`` ; ``documents`` : ceux qu'il peut ouvrir
-    (``access.field_documents``, le seul choix des documents, revue du plan R4)."""
+    (``access.field_documents``, le seul choix des documents, revue du plan R4) ;
+    ``history_all`` : tout l'historique du bureau (« Voir tout », R-11)."""
     office = user.allows("office")
     row = rows(Worksite.objects.filter(pk=worksite.pk), today).get()
     summary = states.summary(row, today)
@@ -825,6 +879,8 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 total=len(active),
                 label=step.label,
                 dates=states.step_dates(step.start_date, step.end_date),
+                span=states.step_span(step.start_date, step.end_date),
+                moment=step_moment(step),
                 state=state,
                 state_label=states.STEP_LABELS[state],
                 photos=tuple(shown[:THUMBS_SHOWN]),
@@ -835,6 +891,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 done_by=_when(step.done_at, step.done_by) if office else "",
                 gestures=gestures,
                 announced=announced_text(step),
+                announced_gap=announced_gap(step),
                 announced_note=step.announced_note if step.announced_end else "",
                 can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,
@@ -872,6 +929,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             works=works,
             direction=user.allows("direction"),
             progress=summary.progress,
+            history_all=history_all,
         )
         if office
         else None,

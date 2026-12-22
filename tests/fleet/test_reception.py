@@ -56,8 +56,10 @@ def test_with_the_secret_the_page_says_set_but_never_shows_it(login_client, dire
 def test_activation_is_refused_without_the_secret(login_client, direction):
     response = login_client(direction).post(reverse("fleet:reception_on"), ACTIVATE)
     assert response.status_code == 200
-    error = '<div class="errors" role="alert"><p>Le secret du fournisseur des traceurs n&#x27;est'
-    assert error in response.content.decode()
+    # V-G15 (D-439) : la Direction lit quoi faire, sans « secret » ni « runbook ».
+    error = '<div class="errors" role="alert"><p>Positions des véhicules : pas encore en service.'
+    page = response.content.decode()
+    assert error in page and "runbook" not in page and "secret" not in page.split("<main")[-1]
     assert not FleetSettings.load().reception_on
     assert not AuditEntry.objects.filter(action="fleet.reception.on").exists()
 

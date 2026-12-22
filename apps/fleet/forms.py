@@ -195,7 +195,7 @@ class ReceptionForm(forms.Form):
     informed_on = forms.DateField(
         label="Employés informés par écrit le",
         widget=_date_input(),
-        help_text="Date à laquelle chaque employé a reçu l'information écrite (runbook).",
+        help_text="Date à laquelle chaque employé a reçu l'information écrite.",
         error_messages={
             "required": "Indiquez la date de l'information écrite des employés.",
             "invalid": "Indiquez une date valide.",

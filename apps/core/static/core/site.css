@@ -1444,6 +1444,28 @@ table.totals { max-width: 24rem; margin-top: 0.75rem; }
 table.totals caption { text-align: left; font-weight: 700; padding: 0.25rem 0; }
 table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem; }
 
+/* Journal au téléphone (défaut I-1, vu dans Safari d'iPhone) : un changement par bloc, la date,
+   l'heure et la personne en haut, puis l'action, puis « avant → après », sans colonne étroite
+   qui coupe les mots. Les rôles ARIA du gabarit gardent le tableau aux lecteurs d'écran ; les
+   en-têtes restent pour eux seuls. Un mot n'est coupé que s'il est plus long que la ligne. */
+@media (max-width: 47.99rem) {
+  table.journal, table.journal tbody { display: block; }
+  table.journal thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.journal tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+  table.journal tbody tr:last-child { border-bottom: 0; }
+  table.journal tr::before, table.journal tr::after { content: ""; flex-basis: 100%; height: 0; }
+  table.journal tr::before { order: 2; }
+  table.journal tr::after { order: 4; }
+  table.journal td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: break-word; }
+  table.journal td:nth-child(1) { order: 1; color: var(--muted); white-space: nowrap; }
+  table.journal td:nth-child(2) { order: 1; font-weight: 700; }
+  table.journal td:nth-child(3), table.journal td:nth-child(4) { order: 3; margin-top: 0.2rem; }
+  table.journal td:nth-child(5), table.journal td:nth-child(6) { order: 5; margin-top: 0.2rem; }
+  table.journal td:nth-child(5) { color: var(--muted); }
+  table.journal td:nth-child(4):not(:empty)::before { content: "· "; content: "· " / ""; color: var(--muted); }
+  table.journal td:nth-child(5):not(:empty) + td:not(:empty)::before { content: "→ "; content: "→ " / ""; color: var(--muted); }
+}
+
 /* Listes du bureau en rangées (M5, D-132) : chaque ligne est une carte arrondie (icône ronde,
    numéro ou nom en gras, pastille d'état, chevron) ; les en-têtes restent, discrets. Les
    cellules ne changent pas : le suivi reste identique à son export (CA-8). Le chevron est un

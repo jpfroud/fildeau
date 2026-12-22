@@ -582,7 +582,8 @@ def test_journal_lists_who_when_what_before_after(office, planned, bureau):
     response = office.get(_url("journal", planned))
     page = _page(response)
     assert response.status_code == 200
-    headers = re.findall(r'<th scope="col">([^<]+)</th>', page)
+    # Rôles ARIA explicites : le tableau le reste au téléphone, où il passe en blocs (I-1).
+    headers = re.findall(r'<th scope="col" role="columnheader">([^<]+)</th>', page)
     assert headers == ["Date", "Qui", "Action", "Élément", "Avant", "Après"]
     assert page.index("Système") < page.index("FA-10") < page.index("Terminée")
     assert "Référence de facture" in page and "Basile Bureau" in page
@@ -593,4 +594,4 @@ def test_journal_has_pages(office, planned, monkeypatch):
     monkeypatch.setattr(views_billing, "JOURNAL_PAGE_SIZE", 2)
     page = _page(office.get(_url("journal", planned)))
     assert "Page 1 sur" in page
-    assert len(re.findall(r"<tr>", page)) == 3  # en-tête et deux lignes
+    assert len(re.findall(r'<tr role="row">', page)) == 3  # en-tête et deux lignes

@@ -5091,6 +5091,8 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   .quick-grid:has(> :nth-child(5):last-child) > li { grid-column: span 2; }
   .quick-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
 }
+/* Deux tuiles (sous-traitant) : la moitié de la largeur chacune, comme « Aujourd'hui / À venir ». */
+:is(.mini-tiles, .quick-grid):has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (hover: hover) { .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: var(--count-disc); border-radius: 999px; }
 @media (min-width: 40rem) {
@@ -6474,8 +6476,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   :root { --streak-head: none; }
   .site-header::after, .side-streak { display: none; }
   .main-col, .status, .urg-state { background: none; }
-  /* La barre du bas flotte sur la page : elle garde un fond plein, sinon les deux textes se mêlent. */
-  .tabbar { background: Canvas; }
+  /* Fonds où la flèche (une image) accompagne la lumière de la carte : le navigateur les gardait
+     entiers, sombres derrière le texte. */
+  .field-list > li.job, .ws-row, .ntf-link { background: none; }
+  /* La barre du bas et les grandes actions flottent sur la page : elles gardent un fond plein, sinon
+     les deux textes se mêlent. */
+  .tabbar, .field-actions, .request-actions { background: Canvas; }
   .chip { border-color: CanvasText; }
   /* Page ou onglet ouvert : un bord, puisque ces couleurs effacent les fonds. */
   .nav-link[aria-current="page"], .tab[aria-current="page"], .segmented a[aria-current], .dash-planning .segmented a[aria-current],
@@ -6525,14 +6531,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .page.signed-in { display: block; }
   .site-nav, .site-nav[popover], .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
-  /* Le logo de l'entreprise est fait pour un fond noir, lettres claires sur fond transparent : sur le
-     papier, il sortait blanc sur blanc. Ses clairs et ses sombres s'inversent, ses couleurs restent
-     (le demi-tour des teintes annule celui de l'inversion) ; un logo à fond blanc reste lisible. */
-  .brand-logo { filter: invert(1) hue-rotate(180deg) brightness(0.75) saturate(2.2); }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
-  /* Rien à toucher sur une feuille : ni onglets, ni vues, ni flèches de période, ni « Voir tout ». */
-  .tabs, .section-menu, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
+  /* Rien à toucher sur une feuille : ni retour, ni onglets, ni vues, ni flèches de période, ni « Voir
+     tout ». Sans fond, le carré d'une icône serait vide. */
+  .back, .icon-box, .tabs, .section-menu, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
+}
+/* Le logo de l'entreprise est fait pour un fond noir, lettres claires sur fond transparent : sur le
+   papier, ou sur un thème clair à fort contraste, il sortait blanc sur blanc. Ses clairs et ses sombres
+   s'inversent, ses couleurs restent (le demi-tour des teintes annule celui de l'inversion) ; un logo à
+   fond blanc reste lisible. */
+@media print, (forced-colors: active) and (prefers-color-scheme: light) {
+  .brand-logo { filter: invert(1) hue-rotate(180deg) brightness(0.75) saturate(2.2); }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -7047,6 +7057,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 }
 @media (forced-colors: active) {
   .chat-badge, .chat-bubble, .chat-row, .chat-tag { border: 1px solid CanvasText; }
+  .chat-compose { background: Canvas; }
 }
 @media print {
   .chat-compose, .chat-head .chat-tool, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }

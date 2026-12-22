@@ -870,14 +870,17 @@ seront fusionnés, puis une dernière passe portera sur l'ensemble.
   large que son téléphone (D-468) ; « Corriger les heures » en liste, ses gestes ne sortent plus du cadre au téléphone ;
   « Mes heures » : les interventions d'un jour côte à côte, chacune dans sa cible de 44 px (au doigt, toucher le bas
   d'un numéro ouvrait le suivant, D-357).
-- **Vérifié** : captures relues à côté des maquettes et sur les pages des lots réunis (320 à 1440 px, souris et doigt,
-  Direction et technicien, impression, couleurs forcées), sans débordement ; 1 515 unitaires (socle, chantiers,
-  documents, rapport PDF, tableau de bord, barres du planning) et, après la dernière fusion, 57 E2E des écrans touchés
-  dans les polices de la CI ; ruff, `makemigrations --check`, Gitleaks. Pas encore : suite complète, vrai Safari, revue
-  indépendante.
-- **Vu, laissé** : au téléphone, numéros du planning du jour de 20 px et ses « · » seuls (L4b) ; de 769 à 800 px de
-  large, « À facturer » et « Suivi » dépassent de 14 et 26 px dans leur propre cadre, qui défile (`l4a-ios` y met des
-  cartes) ; l'accueil d'un sous-traitant n'a pas été regardé dans cette lumière.
+- **Vérifié** : captures relues à côté des maquettes ; 124 pages réunies sans erreur ni défilement de côté à 320, 390,
+  820 et 1280 px, et leurs cibles mesurées au doigt (téléphone, iPad debout et couché) ; Direction, technicien et
+  sous-traitant ; papier et couleurs forcées, clairs et sombres. Unitaires : toute la suite en quatre parties, les
+  employés, les heures et les interventions juste avant le dernier commit de L6, puis 705 essais ciblés après lui.
+  Parcours au navigateur dans l'ordre et les polices de la CI : 236 réussis sur 243 au premier passage, les sept autres
+  corrigés (cinq attentes d'essai, deux fois le même vrai défaut de « Mes heures ») et repassés, un nouveau. ruff,
+  `makemigrations --check`, Bandit, Gitleaks. Pas encore : vrai Safari, revue indépendante.
+- **Vu, laissé** : cibles de 20 à 24 px au doigt dans le planning du jour et les barres de la semaine (L4b), la
+  géolocalisation, les familles et mouvements du dépôt et l'import des Tableaux (L7) ; « · » seuls du planning du jour
+  (L4b) ; de 769 à 800 px de large, « À facturer » et « Suivi » dépassent de 14 et 26 px dans leur propre cadre, qui
+  défile (`l4a-ios` y met des cartes).
 - **Suite** : `l4b-planning`, L7, `l4a-ios`, les spécifications 024 et 025 et F13, chacun au commit donné par la session
   principale, fusionnés dans cette branche ; dernière passe, puis suite complète, Safari réel, revue et PR. À redessiner
   alors : barres d'absence et cases vides de L4b, choix de F13 ; à passer à `{% dot %}` : les écrans de L4b et de L7

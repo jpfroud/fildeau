@@ -135,8 +135,9 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
     expect(page).to_have_url(NUMBER)
     number = NUMBER.search(page.url).group(1)
     expect(page.get_by_text(f"Intervention {number} enregistrée et planifiée")).to_be_visible()
-    # Une seule intervention à cette adresse inventée, quoi qu'ait fait le second clic.
-    page.goto(f"{BASE_URL}/interventions/?q={token}")
+    # Une seule intervention à cette adresse inventée, quoi qu'ait fait le second clic ; planifiée,
+    # elle est dans « Suivi » (« À planifier » ne montre que ce qui ne l'est pas, décision 27).
+    page.goto(f"{BASE_URL}/suivi/?q={token}&etat=toutes")
     expect(page.locator("main table.row-table tbody tr")).to_have_count(1)
 
     # Défaut I-1 : au téléphone, le journal met chaque changement en bloc (date, heure et
@@ -155,7 +156,7 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
         # retire l'intervenant dans « Planifier ».
         page.goto(f"{BASE_URL}/interventions/{number}/planifier/")
         page.locator("#workers-day input[name='workers']:checked").uncheck()
-        page.get_by_role("button", name="Enregistrer le planning").click()
+        page.get_by_role("button", name="Enregistrer le rendez-vous").click()
         expect(page).to_have_url(NUMBER)
         page.goto(f"{BASE_URL}/interventions/{number}/journal/")
         erased = page.locator("table.journal tbody td:nth-child(5):not(:empty) + td:empty").first
@@ -210,9 +211,10 @@ SHORT = [
     ),
 ]
 # La mesure se fait à dix intervenants (SC-008) : les cases suivantes, ajoutées par d'autres
-# parcours de la même base, sont masquées le temps de la mesure.
+# parcours de la même base, sont retirées le temps de la mesure (« hidden » ne les cacherait
+# pas : la liste affiche ses cases en flex).
 TEN_WORKERS = """() => [...document.querySelectorAll("#workers-day .pick-list > label")]
-  .slice(10).forEach((label) => { label.hidden = true; })"""
+  .slice(10).forEach((label) => { label.remove(); })"""
 # Le champ qui a le focus est entier, au-dessus du bouton collé en bas de la fenêtre.
 CLEAR_OF_BUTTON = """() => {
   const field = document.activeElement.getBoundingClientRect();

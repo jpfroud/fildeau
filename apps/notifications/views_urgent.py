@@ -27,7 +27,7 @@ office = access_policy("office")
 direction = access_policy("direction")
 
 STALE_DISPATCH = (
-    "Cette demande a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
+    "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
     "envoyée. Rechargez la page pour voir la dernière version, puis envoyez-la de nouveau."
 )
 NO_LONGER_CURRENT = "Cette urgence n'est plus en cours."
@@ -97,6 +97,7 @@ def dispatch(request, number):
         "form": form,
         "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
+        "alert_delay": NotificationSettings.load().alert_delay,
     }
     return render(request, "notifications/dispatch.html", context)
 

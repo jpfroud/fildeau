@@ -23,6 +23,9 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
   la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
   ainsi la prise de cette ligne, lot F9, research.md R4).
+- ``meeting_changed`` : appelé dans la transaction de chaque enregistrement d'un rendez-vous
+  simple (création, modification, retrait ; spécification 025, R7), avec ses jours, son moment
+  et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
 - ``presences`` : état du jour de chaque employé (D-181), pour le point vert de sa ligne au
   tableau de bord (s1-13, lot L8), une lecture par page.
 
@@ -119,6 +122,12 @@ def urgent_states(interventions: Iterable) -> dict[int, UrgentState]:
     for reader in _state_readers:
         found.update(reader(interventions))
     return found
+
+
+# Deux lignes de plus par bloc du tableau de bord quand l'écran a la hauteur (décision 30 de la
+# recette finale, look-c n° 11) : chaque bloc les lit avec les autres et les marque ; la feuille
+# de style ne les montre qu'au bureau, sur un écran assez haut (classe ``dash-more``).
+MORE_ROWS = 2
 
 
 @dataclass(frozen=True)
@@ -218,6 +227,27 @@ def suggested_workers(intervention) -> list:
     return list(found.values())
 
 
+# (personnes, premier jour, dernier jour) -> congés acceptés de celles qui n'interviennent pas sur
+# le terrain (bureau, Direction), en (personne, début, fin, période) : l'app des employés les lit ;
+# leur ligne de la semaine et les alertes d'un rendez-vous les montrent (relecture de f4 n° 7).
+# Un intervenant a déjà son absence « Congé » au planning. Aucune lecture sans personne.
+OfficeLeaveReader = Callable[..., list]
+_office_leave_readers: list[OfficeLeaveReader] = []
+
+
+def register_office_leaves(reader: OfficeLeaveReader) -> OfficeLeaveReader:
+    if reader not in _office_leave_readers:
+        _office_leave_readers.append(reader)
+    return reader
+
+
+def office_leaves(ids, start, end) -> list[tuple]:
+    ids = list(ids)
+    if not ids:
+        return []
+    return [leave for reader in _office_leave_readers for leave in reader(ids, start, end)]
+
+
 @dataclass(frozen=True)
 class FieldAction:
     """Lien d'une app du dessus dans le menu « Saisies de l'intervention » du terrain : texte,
@@ -295,6 +325,35 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+@dataclass(frozen=True)
+class MeetingSnapshot:
+    """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes et
+    lieu (D-600). Vide avant la création et après le retrait."""
+
+    span: Appointment = field(default_factory=Appointment)
+    people: frozenset = field(default_factory=frozenset)
+    place: str = ""
+
+
+# (rendez-vous, avant, après, auteur) ; lève pour refuser l'enregistrement.
+MeetingListener = Callable[..., None]
+_meeting_listeners: list[MeetingListener] = []
+
+
+def register_meeting_listener(listener: MeetingListener) -> MeetingListener:
+    if listener not in _meeting_listeners:
+        _meeting_listeners.append(listener)
+    return listener
+
+
+def meeting_changed(meeting, before: MeetingSnapshot, after: MeetingSnapshot, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction de l'enregistrement du rendez-vous."""
+    if before == after:
+        return
+    for listener in _meeting_listeners:
+        listener(meeting, before, after, actor)
+
+
 # (comptes, jour) -> état du jour (``label``, ``tone``) par identifiant de compte, en un nombre
 # fixe de requêtes, quel que soit le nombre de comptes.
 PresenceReader = Callable[..., dict]
@@ -327,6 +386,7 @@ def use(
     workers: Iterable[WorkerReader] = (),
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
+    meeting_listeners: Iterable[MeetingListener] = (),
     presence_readers: Iterable[PresenceReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
@@ -338,6 +398,7 @@ def use(
         _worker_readers,
         _action_makers,
         _material_listeners,
+        _meeting_listeners,
         _presence_readers,
     )
     saved = [list(registry) for registry in registries]
@@ -349,6 +410,7 @@ def use(
         workers,
         actions,
         material_listeners,
+        meeting_listeners,
         presence_readers,
     )
     for registry, replacement in zip(registries, replacements, strict=True):

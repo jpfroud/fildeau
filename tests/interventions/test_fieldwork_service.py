@@ -198,7 +198,7 @@ def test_more_than_24_hours_a_day_is_refused(planned, other, technicien):
     ("day", "expected"),
     [
         (date(2026, 12, 17), "pas encore passé"),
-        (date(2026, 12, 9), "avant la demande"),
+        (date(2026, 12, 9), "avant la réception de l'intervention"),
     ],
 )
 def test_day_must_be_between_the_request_and_today(planned, technicien, day, expected):
@@ -530,6 +530,17 @@ def test_locked_message_never_shows_a_billing_status(planned, technicien):
         field_ends.finish(planned, actor=technicien, token=_token())
     message = locked.value.message
     assert "Terminée" in message and "Factur" not in message
+
+
+def test_each_end_reminder_names_the_page_that_settles_it(planned, technicien):
+    assert fieldwork.end_reminders(planned, technicien) == [
+        ("Aucune heure n'est saisie.", "hours"),
+        (fieldwork.REPORT_EMPTY, "report"),
+    ]
+    fieldwork.start(planned, actor=technicien, token=_token())
+    planned.refresh_from_db()
+    # Son propre démarrage se règle par « Terminer », qui reprend le chronomètre.
+    assert fieldwork.end_reminders(planned, technicien)[0][1] == "finish"
 
 
 def test_end_warnings(planned, technicien):

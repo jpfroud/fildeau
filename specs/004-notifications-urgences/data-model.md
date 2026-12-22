@@ -19,7 +19,7 @@ Types (`kind`) et texte envoyé à l'appareil (seulement le type et le numéro, 
 
 | Valeur | Pour | Texte de l'appareil |
 |---|---|---|
-| `assigned` | intervenant affecté | « Affectation n° 2026-0142 » |
+| `assigned` | intervenant affecté | « Nouvelle intervention n° 2026-0142 » (« Affectation » jusqu'au 22.12.2026, relecture du Safari d'iPhone, R-106) |
 | `removed` | intervenant retiré | « Retrait n° 2026-0142 » |
 | `moved` | intervenant affecté, jour ou heures changés | « Intervention déplacée n° 2026-0142 » |
 | `cancelled` | intervenants affectés | « Intervention annulée n° 2026-0142 » |

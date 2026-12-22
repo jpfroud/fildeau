@@ -89,18 +89,27 @@ def test_the_dashboard_link_opens_that_filter(office, bureau, technicien):
 @pytest.mark.parametrize(
     ("page", "shown"),
     [
-        ("/interventions/", 1),
+        # « Demandes » ne montre plus ce qui est planifié (décision 27) : pas de pastille à y voir.
         ("/interventions/{}/", 1),
         ("/interventions/{}/planifier/", 1),
-        # Ligne de contexte sous le titre, puis l'état dans la page.
-        ("/interventions/{}/statut/", 2),
-        ("/suivi/", 1),
+        # La ligne de contexte sous le titre ; plus de carte « Statut » qui la redit (R-23).
+        ("/interventions/{}/statut/", 1),
+        # La carte (téléphone, tablette) et la rangée du bureau.
+        ("/suivi/", 2),
     ],
 )
 def test_the_pill_shows_beside_each_state(office, bureau, technicien, page, shown):
     late = _job(bureau, technicien, start=YESTERDAY)
     body = office.get(page.format(late.number)).content.decode()
     assert body.count(PILL) == shown
+
+
+def test_the_pill_shows_in_the_history_of_a_requester(office, bureau, technicien):
+    """Décision 24 (liste t1 n° 21) : partout le même calcul, au bureau aussi dans l'historique
+    d'un client ou d'une régie : la carte et la rangée."""
+    late = _job(bureau, technicien, start=YESTERDAY)
+    page = office.get(f"/repertoire/demandeurs/{late.requester_id}/").content.decode()
+    assert late.number in page and page.count(PILL) == 2
 
 
 def test_no_pill_while_the_date_is_not_past(office, bureau, technicien):

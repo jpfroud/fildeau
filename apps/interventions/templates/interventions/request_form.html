@@ -3,8 +3,8 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    {# Retour à la fiche, ou à la liste des demandes pour une nouvelle intervention ; un gabarit qui étend celui-ci (bon reçu) donne le sien. #}
-    {% block back_link %}{% if intervention %}<a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>{% else %}<a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>{% endif %}{% endblock %}
+    {# Retour à la fiche, ou, pour une nouvelle intervention, à la page d'où l'on vient (N-G10) ; un gabarit qui étend celui-ci (bon reçu) donne le sien. #}
+    {% block back_link %}{% if intervention %}<a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>{% else %}{% url 'interventions:list' as to_plan_url %}<a class="back" href="{{ back_url|default:to_plan_url }}"><span class="visually-hidden">{{ back_label|default:"Retour à « À planifier »" }}</span></a>{% endif %}{% endblock %}
     <h1 class="{% if intervention %}i-wrench{% else %}i-clipboard{% endif %}"><span>{{ title|whole_numbers }}</span></h1>
   </div>
   {# Blocs neutres : un gabarit qui étend celui-ci (bon reçu, spec 009) y ajoute son contenu. #}
@@ -14,7 +14,7 @@
   son rendez-vous ; pièces jointes et facture. Dès 1024 px, le premier et le dernier à gauche, la
   demande et le rendez-vous à droite, sur la hauteur des deux.
   {% endcomment %}
-  <form method="post" class="request-form" novalidate{% if attachment_form %} enctype="multipart/form-data"{% endif %}>
+  {% block form %}<form method="post" class="request-form" novalidate{% if attachment_form %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     <div class="request-head">
       {% if form.non_field_errors or attachment_form.non_field_errors or appointment_form.non_field_errors or appointment_form.token.errors %}
@@ -100,9 +100,9 @@
     <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
     {# Bouton toujours visible, collé en bas de la fenêtre, au-dessus des onglets au téléphone (s1-09, D-468). #}
     <div class="actions request-actions">
-      {# « Enregistrer » pour une modification, « Annuler » à sa droite (règle commune du lot L2). #}
+      {# « Enregistrer », puis « Annuler » à sa droite, comme sur chaque formulaire (D-409, décision 29) : il ramène où mène « ‹ ». #}
       <button type="submit" class="cta i-check">{% if intervention %}Enregistrer{% else %}<span>Enregistrer<span class="label-more"> l'intervention</span></span>{% endif %}</button>
-      {% block cancel_link %}<a class="button secondary" href="{% if intervention %}{% url 'interventions:detail' intervention.number %}{% else %}{% url 'interventions:list' %}{% endif %}">Annuler</a>{% endblock %}
+      {% block cancel_link %}{% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% else %}{% url 'interventions:list' as to_plan_url %}<a class="button secondary" href="{{ back_url|default:to_plan_url }}">Annuler</a>{% endif %}{% endblock %}
     </div>
-  </form>
+  </form>{% endblock %}
 {% endblock %}

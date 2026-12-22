@@ -51,6 +51,11 @@ MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
 # Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
 # le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
 HOME_HOURS_QUERIES = 8
+# Spécification 025 (R12) : les rendez-vous simples de la personne, une requête pour la période
+# (« Ma semaine », planning du technicien) ; deux à l'accueil (ceux du jour, puis « À venir »),
+# quel que soit leur nombre.
+MEETING_QUERIES = 1
+HOME_MEETING_QUERIES = 2
 # Lot F8 (spec 016, T031) : une de plus à la fiche, les documents rangés de l'intervention, de
 # son lieu et de son immeuble, en une lecture quel que soit leur nombre
 # (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
@@ -292,6 +297,26 @@ def test_detail_offers_the_actions_while_open(field, planned):
         assert f'href="{_url(name, planned)}"' in page, name
     assert 'href="tel:0002222222"' in page
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
+
+
+def test_an_absent_contact_and_no_file_take_one_line_each(field, planned, bureau):
+    """Relecture du Safari d'iPhone (R-99) : sans contact ni fichier, une ligne chacun, pour que
+    la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont."""
+    document = factories.document(bureau, intervention=planned, team_visible=True)
+    page = _page(field.get(_url("detail", planned)))
+    assert "info-card--line" not in page and "media-card--line" not in page
+    assert "media-tile--add" in page and "Documents / Photos (1)" in page
+    document.delete()
+    Intervention.objects.filter(pk=planned.pk).update(onsite_contact=None, onsite_contact_role="")
+    page = _page(field.get(_url("detail", planned)))
+    assert (
+        '<h2 id="contact" class="info-label">Contact sur place : '
+        '<span class="info-value">aucun</span></h2>'
+    ) in page
+    assert '<section class="media-card media-card--line"' in page
+    assert "media-tile--add" not in page and 'class="media-tiles"' not in page
+    photos = _url("photos", planned)
+    assert f'<a class="media-add i-plus-circle" href="{photos}">Ajouter une photo</a>' in page
 
 
 def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
@@ -1073,7 +1098,7 @@ def test_planning_reads_few_queries(
 ):
     for offset in range(-2, 6):
         factories.planned(bureau, [technicien], today + timedelta(days=offset))
-    with django_assert_max_num_queries(MAX_QUERIES):
+    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES):
         assert field.get(reverse("field:planning")).status_code == 200
 
 
@@ -1107,4 +1132,5 @@ def test_screens_with_worksites_read_a_fixed_number_of_queries(
         for n in range(1, 5):
             busy(n)
         assert _queries(field, url) == one
-    assert one <= MAX_QUERIES_WITH_SITES + (HOME_HOURS_QUERIES if name == "home" else 0)
+    extra = HOME_HOURS_QUERIES + HOME_MEETING_QUERIES if name == "home" else MEETING_QUERIES
+    assert one <= MAX_QUERIES_WITH_SITES + extra

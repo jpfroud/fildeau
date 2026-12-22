@@ -131,7 +131,8 @@ def test_on_the_phone_the_report_buttons_sit_in_their_own_card(office, intervent
     for name in ("data-file", "data-subject", "data-mailto", "data-sent-url"):  # même envoi
         values = {re.search(rf'{name}="([^"]*)"', button).group(1) for button in buttons}
         assert len(values) == 1 and values != {""}, name
-    report = page.index('<h2 id="compte-rendu">')
+    # Sans compte rendu, la carte vide garde le titre pour le lecteur d'écran (décision 29).
+    report = page.index('<h2 id="compte-rendu"')
     card = page.index('<section class="phone-report" aria-labelledby="rapport-actions">')
     assert report < card
     inside = page[card : page.index("</section>", card)]

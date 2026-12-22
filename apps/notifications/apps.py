@@ -28,6 +28,7 @@ class NotificationsConfig(AppConfig):
             intake,
             leave,
             maintenance,
+            meetings,
             planning,
             services,
             signals,
@@ -41,6 +42,8 @@ class NotificationsConfig(AppConfig):
         # Compte qui quitte le Bureau ou la Direction (D-549) : les lignes réservées à son rôle.
         roles.register(services.forget_reserved)
         extensions.register_planning_listener(planning.on_planning_changed)
+        # Rendez-vous simples (spécification 025, R7) : ajoutée, déplacé ou retiré.
+        extensions.register_meeting_listener(meetings.on_meeting_changed)
         extensions.register_urgent_states(urgent.states)
         extensions.register_detail_box(boxes.detail_boxes)
         notify.register(leave.on_leave_event)

@@ -128,6 +128,19 @@ def test_the_job_in_progress_leads_and_carries_add_photos(field, site, bureau, t
     assert ready.number in first and "Démarrer l'intervention" in first
 
 
+def test_a_past_appointment_carries_end_on_home_and_planning(field, bureau, technicien):
+    """Relecture du Safari d'iPhone (R-26) : « Rendez-vous passés : terminez-les… » ; leur carte
+    porte « Terminer », la même à l'accueil et dans « Mon planning »."""
+    past = _at(bureau, technicien, (8, 0), (9, 0), day=MONDAY - timedelta(days=3))
+    factories.force_status(past, Status.EN_COURS)
+    end = reverse("field:visit", args=[past.number])
+    for page in (_page(field), _page(field, "field:planning")):
+        block = _between(page, 'id="pas-terminees"', "</ul>")
+        card = next(card for card in _cards(block) if past.number in card)
+        assert f'href="{end}">Terminer<span class="visually-hidden">' in card
+        assert "Ajouter des photos" not in card and "has-action" in card
+
+
 def test_a_job_started_before_its_day_carries_add_photos_in_coming(field, bureau, technicien):
     """Démarrée avant son jour (rien ne l'interdit) : sa carte est dans « À venir », avec le
     bouton ; « Aujourd'hui » ne la montre pas (choix de D-359)."""

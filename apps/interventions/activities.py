@@ -3,11 +3,12 @@
 Les dix derniers événements des interventions, lus dans le journal (D-051) : demande reçue,
 changements de statut (planifiée, démarrée, terminée, mise « À poursuivre », facturée…) et
 passages enregistrés avec leur preuve (F1, D-191). La vue ne les calcule que pour le bureau :
-un technicien n'en reçoit aucune (FR-042).
+un technicien n'en reçoit aucune (FR-042). Une demande créée avec son rendez-vous fait une seule
+carte, « Reçue et planifiée » (R-137 de la relecture de l'iPhone).
 """
 
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 
 from django.db.models import CharField
 from django.db.models.functions import Cast
@@ -18,6 +19,10 @@ from apps.core.models import AuditEntry
 from .models import Intervention, Status, VisitProof
 
 SIZE = 10
+# « Demande reçue » puis « Intervention planifiée » par la même personne dans la même minute :
+# une intervention créée avec son rendez-vous (« Nouvelle intervention »), une seule carte.
+RECEIVED_AND_PLANNED = ("Reçue et planifiée", "i-calendar-check")
+SAME_MOMENT = timedelta(minutes=1)
 ACTIONS = ("intervention.create", "intervention.status", "visit.record")
 # Le journal note le libellé du nouveau statut ; chacun a sa phrase et son icône.
 STATUS_TEXT = {
@@ -54,28 +59,40 @@ def _text(entry: AuditEntry) -> tuple[str, str]:
         parts = entry.new_value.split(" · ")
         proof = next((PROOF_TEXT[part] for part in parts if part in PROOF_TEXT), None)
         return proof or "Passage enregistré", "i-pen"
-    return STATUS_TEXT.get(entry.new_value, ("Changement de statut", "i-refresh"))
+    return STATUS_TEXT.get(entry.new_value, ("Changement d'état", "i-refresh"))
 
 
 def latest(visible, *, size: int = SIZE) -> list[Activity]:
     """Les derniers événements des interventions de ``visible``, le plus récent d'abord."""
     keys = visible.annotate(key=Cast("pk", output_field=CharField())).values("key")
+    # Le double : chaque carte « Reçue et planifiée » en réunit deux (R-137).
     entries = list(
         AuditEntry.objects.filter(
             object_type="intervention", action__in=ACTIONS, object_id__in=keys
         )
         .select_related("actor")
-        .order_by("-at", "-id")[:size]
+        .order_by("-at", "-id")[: 2 * size]
     )
     jobs = visible.select_related("location__building").in_bulk(
         {int(entry.object_id) for entry in entries}
     )
     activities = []
+    # Carte « Intervention planifiée » de chaque intervention, avec sa ligne du journal : la
+    # demande reçue juste avant la rejoint (le plus récent d'abord, sa création vient après).
+    planned: dict[str, tuple[int, AuditEntry]] = {}
     for entry in entries:
         job = jobs.get(int(entry.object_id))
         if job is None:  # retirée entre les deux lectures
             continue
+        if entry.action == "intervention.create" and entry.object_id in planned:
+            index, plan = planned.pop(entry.object_id)
+            if plan.actor_id == entry.actor_id and plan.at - entry.at <= SAME_MOMENT:
+                text, icon = RECEIVED_AND_PLANNED
+                activities[index] = replace(activities[index], text=text, icon=icon)
+                continue
         text, icon = _text(entry)
         who = entry.actor.display_name if entry.actor else "Système"
+        if entry.action == "intervention.status" and entry.new_value == Status.PLANIFIEE.label:
+            planned[entry.object_id] = (len(activities), entry)
         activities.append(Activity(timezone.localtime(entry.at), text, icon, who, job))
-    return activities
+    return activities[:size]

@@ -24,6 +24,7 @@ from apps.accounts.models import Role
 from apps.chat.access import member_group_names, menu_unread
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.colors import LOCK_NAMESPACE, short_name
+from apps.interventions.meetings import visible_to as meetings_visible_to
 from apps.interventions.planning import monday_of
 from apps.worksites.access import worksites_visible_to
 
@@ -41,6 +42,7 @@ from .models import (
     TO_INTERVENTION,
     TO_LEAVE_REVIEW,
     TO_MAINTENANCE,
+    TO_MEETING,
     TO_MY_HOURS,
     TO_MY_LEAVE,
     TO_OFFICE,
@@ -99,6 +101,7 @@ def notify(
     worksite=None,
     stock_article_id=None,
     vehicle_id=None,
+    meeting=None,
     hours_day=None,
     facts: str = "",
 ) -> list[Notification]:
@@ -134,6 +137,7 @@ def notify(
                 worksite=worksite,
                 stock_article_id=stock_article_id,
                 vehicle_id=vehicle_id,
+                meeting=meeting,
                 hours_day=hours_day,
                 text=text,
             )
@@ -381,6 +385,15 @@ def _worksites(user, notes) -> set[int]:
     return set(worksites_visible_to(user).filter(pk__in=ids).values_list("pk", flat=True))
 
 
+def _meetings(user, notes) -> set[int]:
+    """Rendez-vous que la personne voit encore (spécification 025, R7) ; aucune lecture sans
+    eux."""
+    ids = {note.meeting_id for note in notes if note.meeting_id}
+    if not ids:
+        return set()
+    return set(meetings_visible_to(user).filter(pk__in=ids).values_list("pk", flat=True))
+
+
 def _recipient_of(user, dispatch_ids) -> set[int]:
     return set(
         UrgentDispatch.objects.filter(pk__in=dispatch_ids, recipients=user).values_list(
@@ -397,11 +410,17 @@ def link(
     received: set[int],
     groups=None,
     sites=frozenset(),
+    meetings=frozenset(),
 ) -> str:
     """Page à ouvrir si la personne y a encore accès (FR-003, FR-013) ; vide sinon. ``groups`` :
     groupes de discussion dont elle est encore membre (``chat.access.member_group_names``) ;
-    ``sites`` : chantiers qu'elle voit encore (lot F5)."""
+    ``sites`` : chantiers qu'elle voit encore (lot F5) ; ``meetings`` : rendez-vous qu'elle voit
+    encore (spécification 025)."""
     target = kind_info(note.kind).target
+    if target == TO_MEETING:
+        if note.meeting_id and note.meeting_id in meetings:
+            return reverse("planning:meeting", args=[note.meeting_id])
+        return ""
     if target == TO_CHAT:
         if note.chat_group_id and note.chat_group_id in (groups or {}):
             return reverse("chat:conversation", args=[note.chat_group_id])
@@ -426,7 +445,7 @@ def link(
     if target == TO_TO_PLAN and user.allows("office"):
         if note.intervention_id in visible:
             return reverse("interventions:detail", args=[number])
-        return reverse("planning:to_plan")
+        return reverse("interventions:list")
     if target == TO_MAINTENANCE and user.allows("office"):
         return reverse("maintenance:list")
     # Heures (lot F6, FR-029) : les demandes pour la Direction, « Mes heures » pour qui
@@ -461,9 +480,18 @@ def rows(user, notes) -> list[Row]:
     received = _recipient_of(user, {note.dispatch_id for note in notes if note.dispatch_id})
     groups = _groups(user, notes)
     sites = _worksites(user, notes)
+    meetings = _meetings(user, notes)
     found = []
     for note in notes:
-        url = link(user, note, visible=visible, received=received, groups=groups, sites=sites)
+        url = link(
+            user,
+            note,
+            visible=visible,
+            received=received,
+            groups=groups,
+            sites=sites,
+            meetings=meetings,
+        )
         if note.chat_group_id:
             found.append(Row(note, url, title=groups.get(note.chat_group_id, "")))
             continue
@@ -474,6 +502,8 @@ def rows(user, notes) -> list[Row]:
         elif note.worksite_id in sites and note.kind not in CREW_KINDS:
             # Équipes de chantier (D-495) : ni le nom ni la rue, le numéro suffit.
             title, place = note.worksite.name, note.worksite.building.street_line
+        elif note.meeting_id in meetings:
+            title, place = note.meeting.title, note.meeting.place
         else:
             title, place = "", ""
         found.append(Row(note, url, title=title, place=place))
@@ -482,14 +512,14 @@ def rows(user, notes) -> list[Row]:
 
 def page_of(user, number):
     notes = Notification.objects.filter(recipient=user).select_related(
-        "intervention__location__building", "worksite__building"
+        "intervention__location__building", "worksite__building", "meeting"
     )
     return Paginator(notes, PAGE_SIZE).get_page(number)
 
 
 def open_notification(user, pk: int) -> tuple[Notification, str]:
     """Marque lue et rend l'adresse de la page liée, vide si l'accès n'existe plus."""
-    note = Notification.objects.select_related("intervention", "worksite").get(
+    note = Notification.objects.select_related("intervention", "worksite", "meeting").get(
         pk=pk, recipient=user
     )
     if note.read_at is None:
@@ -499,7 +529,16 @@ def open_notification(user, pk: int) -> tuple[Notification, str]:
     received = _recipient_of(user, [note.dispatch_id] if note.dispatch_id else [])
     groups = _groups(user, [note])
     sites = _worksites(user, [note])
-    return note, link(user, note, visible=visible, received=received, groups=groups, sites=sites)
+    meetings = _meetings(user, [note])
+    return note, link(
+        user,
+        note,
+        visible=visible,
+        received=received,
+        groups=groups,
+        sites=sites,
+        meetings=meetings,
+    )
 
 
 def purge(now=None) -> str:

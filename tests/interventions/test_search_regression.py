@@ -4,7 +4,9 @@
 Listes d'interventions qui cherchent avec ``tracking.searched`` ou le suivi (demandes, suivi,
 à facturer, à reprogrammer, à planifier, rattachement d'un bon), liste des employés et liste
 des bons reçus. Les assertions sont des inclusions : une recherche peut trouver davantage
-(objet, description, accents ignorés), jamais moins. Données fictives seulement.
+(objet, description, accents ignorés), jamais moins. Seule exception voulue : « Demandes » ne
+montre plus que ce qui n'est pas encore planifié (décision 27 du plan du bureau, 22.12.2026) ;
+le reste se cherche dans « Suivi ». Données fictives seulement.
 """
 
 import re
@@ -73,11 +75,11 @@ def world(bureau):
 EVERYTHING = ("plan", "done", "again", "billed")
 # (nom, adresse, paramètres en plus, interventions de la liste parmi celles du monde).
 LISTS = [
-    ("demandes", "interventions:list", {}, EVERYTHING),
+    # « Demandes » et « À planifier » : un seul onglet (décision 27), la même liste.
+    ("à planifier", "interventions:list", {}, ("plan",)),
     ("suivi", "billing:tracking", {"etat": "toutes"}, EVERYTHING),
     ("à facturer", "billing:to_invoice", {}, ("done",)),
     ("à reprogrammer", "billing:to_reschedule", {}, ("again",)),
-    ("à planifier", "planning:to_plan", {}, ("plan",)),
     ("rattachement d'un bon", "intake:attach", {}, EVERYTHING),
 ]
 # Ce que ces listes trouvaient avant le lot F8 (``tracking._search``) : références par un
@@ -129,8 +131,9 @@ def test_each_list_still_finds_by_number(office, world, label, name, params, key
 
 def test_invoice_reference_by_a_part(office, world):
     Intervention.objects.filter(number=world["billed"]).update(invoice_ref="FA-7777")
-    for name, params in (("billing:tracking", {"etat": "toutes"}), ("interventions:list", {})):
-        assert world["billed"] in _found(office, name, params, "fa-77")
+    # Une facturée n'est plus dans « Demandes » (décision 27) : le Suivi la trouve.
+    assert world["billed"] in _found(office, "billing:tracking", {"etat": "toutes"}, "fa-77")
+    assert world["billed"] not in _found(office, "interventions:list", {}, "fa-77")
 
 
 # Employés --------------------------------------------------------------------------------

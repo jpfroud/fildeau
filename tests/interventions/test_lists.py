@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.directory import services as directory_services
 from apps.interventions.models import Intervention
@@ -37,7 +38,37 @@ def test_urgent_requests_come_first_then_the_oldest(office, bureau):
     page = office.get(reverse("interventions:list")).content.decode()
 
     assert _order(page, [old_normal, new_normal, urgent]) == [urgent, old_normal, new_normal]
-    assert page.count('class="badge urgent"') == 1
+    assert page.count('class="badge urgent"') == 2  # la carte et la rangée du bureau
+
+
+def test_requests_are_only_what_is_not_planned_yet(office, bureau, technicien):
+    """Décision 27 : « Demandes », ce qui n'est pas encore planifié ; le reste est au Suivi."""
+    waiting = factories.intervention(bureau, description="Pas encore planifiée")
+    planned = factories.planned(bureau, [technicien], timezone.localdate() + timedelta(days=2))
+
+    page = office.get(reverse("interventions:list")).content.decode()
+
+    assert waiting.number in page and planned.number not in page
+    assert f'href="{reverse("billing:tracking")}">Suivi</a>' in page
+
+
+def test_one_card_per_row_from_the_work_to_the_requester(office, bureau):
+    """Relecture de l'iPhone (R-131) : la même carte partout ; l'objet en titre, l'état, puis la
+    réception (sans rendez-vous), l'adresse, le numéro et le demandeur, dans cet ordre."""
+    item = factories.intervention(bureau, description="Robinet qui goutte")
+    page = office.get(reverse("interventions:list")).content.decode()
+    start = page.index('<td class="iv-cell">')
+    card = page[start : page.index("</td>", start)]
+    parts = [
+        "Robinet qui goutte",
+        "À planifier",
+        f"Reçue le {timezone.localdate():%d.%m.%Y}",
+        escape(item.location.building.street_line),
+        f">{item.number}<",
+        escape(item.requester.name),
+    ]
+    assert [card.index(part) for part in parts] == sorted(card.index(part) for part in parts)
+    assert card.count("<a ") == 2  # l'objet, et la flèche pour la souris (hors tabulation)
 
 
 def test_list_is_paginated_by_fifty(office, bureau):
@@ -76,7 +107,7 @@ def test_history_of_a_logement_keeps_former_occupants_interventions(office, bure
     assert _order(page, [before, after]) == [after, before]  # la plus récente d'abord
     assert "Ancien Occupant" in page and "Occupant Actuel" in page
     assert "01.01.2024" in page and "01.01.2026" in page
-    assert page.count('class="badge urgent"') == 1
+    assert page.count('class="badge urgent"') == 2  # la carte et la rangée du bureau
 
 
 def test_history_of_a_building_covers_all_its_places(office, bureau):

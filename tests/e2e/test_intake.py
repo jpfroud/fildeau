@@ -170,6 +170,15 @@ def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: 
     expect(proposals.locator(".hint", has_text="lu dans le PDF")).to_have_count(4)
     assert _no_horizontal_scroll(page)
     _accessible(page)
+    # Le bon à droite de sa fiche dès 1280 px, rien sur une lecture réussie (liste t1 n° 13).
+    expect(page.get_by_text("Lecture du PDF")).to_have_count(0)
+    if screen == "1280":
+        expect(page.locator(".document-pane > iframe")).to_be_visible()
+        main = page.locator(".document-main").bounding_box()
+        pane = page.locator(".document-pane").bounding_box()
+        assert pane["x"] >= main["x"] + main["width"], (main, pane)
+    else:
+        expect(page.locator(".document-pane > iframe")).to_have_count(0)
 
     page.get_by_role("link", name="Créer l'intervention").click()
     expect(page.get_by_role("heading", name="Créer l'intervention")).to_be_visible()
@@ -179,6 +188,20 @@ def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: 
     expect(page.locator("#id_description")).to_have_value(problem)
     expect(page.locator("input[name=contact_role][value=occupant]")).to_be_checked()
     assert _no_horizontal_scroll(page)
+    # Le PDF à droite des champs dès 1280 px (N-G8, liste t1 n° 7, D-594) ; rien n'est chargé au
+    # téléphone, où « Ouvrir le bon » suffit. Le fichier accepte d'être montré par Fildeau.
+    frame = page.locator(".document-pane > iframe")
+    if screen == "1280":
+        expect(frame).to_be_visible()
+        expect(frame).to_have_attribute("src", re.compile(r"^/bons/\d+/fichier/$"))
+        form, pane = page.locator("form.request-form").bounding_box(), frame.bounding_box()
+        assert pane["x"] >= form["x"] + form["width"], (form, pane)
+        assert pane["height"] >= 600, pane
+        headers = page.request.get(frame.evaluate("(frame) => frame.src")).headers
+        assert "frame-ancestors 'self'" in headers["content-security-policy"]
+    else:
+        expect(frame).to_have_count(0)
+        expect(page.locator(".document-pane")).to_be_hidden()
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})

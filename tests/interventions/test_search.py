@@ -62,9 +62,9 @@ def test_accents_and_ligatures_are_ignored(office, bureau):
 
 
 def test_every_list_of_the_shared_search_gains_the_subject(office, bureau):
-    """Demandes, à planifier et rattachement passent par ``tracking.searched``."""
+    """« À planifier » (décision 27) passe par ``tracking.searched``."""
     planned = factories.intervention(bureau, subject="Robinet qui goutte")
-    for name in ("interventions:list", "planning:to_plan"):
+    for name in ("interventions:list",):
         page = office.get(reverse(name), {"q": "goutte"}).content.decode()
         assert reverse("interventions:detail", args=[planned.number]) in page, name
 
@@ -105,7 +105,9 @@ def test_nothing_found_gives_no_group(bureau, boiler):
 
 
 def test_one_query_for_the_group(bureau, boiler, django_assert_num_queries):
-    with django_assert_num_queries(1):
+    """Les interventions en une requête ; l'état de leurs urgences ouvertes, à côté de l'état
+    de chaque carte (N-G10), en une autre, toujours une seule (T023)."""
+    with django_assert_num_queries(2):
         _group(bureau, "chauffe")
 
 

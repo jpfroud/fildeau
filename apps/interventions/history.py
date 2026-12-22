@@ -21,9 +21,8 @@ LATEST = 20
 
 def _latest(found, filters: dict) -> dict:
     total = found.count()
-    latest = list(
-        found.select_related("location__building").order_by("-created_at", "-pk")[:LATEST]
-    )
+    ordered = found.select_related("requester", "location__building").order_by("-created_at", "-pk")
+    latest = list(ordered[:LATEST])
     query = urlencode({"etat": ALL, **filters})
     return {
         "interventions": latest,
@@ -32,6 +31,15 @@ def _latest(found, filters: dict) -> dict:
         "shown": len(latest),
         "tracking_url": f"{reverse('billing:tracking')}?{query}",
     }
+
+
+def new_link(*, requester=None, building=None, location=None) -> str:
+    """« Nouvelle intervention » préremplie depuis une fiche du répertoire (C-G7, D-597) : le lieu,
+    sinon l'immeuble, sinon le client ou la régie."""
+    for key, target in (("logement", location), ("immeuble", building), ("demandeur", requester)):
+        if target is not None:
+            return f"{reverse('interventions:create')}?{urlencode({key: target.pk})}"
+    return ""
 
 
 def place_history(request, *, building=None, location=None) -> SafeString:

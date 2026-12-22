@@ -69,11 +69,20 @@ def test_plan_form_offers_active_field_workers_only(
     request_ = factories.intervention(bureau, description="Chasse qui coule sans arrêt.")
     page = office.get(_plan_url(request_)).content.decode()
     assert "Tom Terrain" in page
+    # La description sur trois lignes au plus, le bouton dit ce qu'il fixe (liste t1 n° 17, 19).
+    assert '<p class="clamp-3">Chasse qui coule sans arrêt.</p>' in page
+    assert ">Enregistrer le rendez-vous</button>" in page
     assert "Lou Lavabo" in page
     assert "Béa Bureau" not in page
     assert "Ali Ancien" not in page
     assert 'name="version"' in page
     assert "Chasse qui coule sans arrêt." in page
+    # R-21 : la rue une seule fois, dans l'en-tête ; le lieu dans l'immeuble dessous ; une aide
+    # qui dit quoi faire.
+    building = request_.location.building
+    assert page.count(building.street_line) == 1 and str(building) not in page
+    assert f'<p class="hint">{request_.location.place}</p>' in page
+    assert "Laissez vide si rien n'est fixé." in page
 
 
 def test_planning_on_two_workers_from_the_form(office, bureau, technicien, technicien_b):
@@ -113,7 +122,7 @@ def test_hours_slot_from_the_form(office, bureau, technicien):
 @pytest.mark.parametrize(
     ("data", "error"),
     [
-        ({"slot": ""}, "Choisissez un créneau."),
+        ({"slot": ""}, "Choisissez un moment."),
         ({"slot": "heure"}, "Indiquez l&#x27;heure de début et l&#x27;heure de fin."),
         (
             {"slot": "heure", "start_time": "10:00", "end_time": "09:00"},
@@ -294,7 +303,7 @@ def test_detail_shows_the_appointment_workers_and_plan_button(office, bureau, te
     assert "Tom Terrain" in page
     assert _plan_url(planned) in page
     page = office.get(reverse("interventions:detail", args=[unplanned.number])).content.decode()
-    assert "Pas encore planifiée" in page
+    assert "Pas encore fixé" in page
     assert _plan_url(unplanned) in page
 
 
@@ -306,10 +315,10 @@ def test_to_plan_lists_urgent_first_then_the_oldest(office, bureau, technicien):
     recent = _aged(factories.intervention(bureau, description="Récente"), 1)
     urgent = _aged(factories.intervention(bureau, priority="urgent", description="Urgente"), 2)
     planned = factories.planned(bureau, [technicien], MONDAY)
-    page = office.get(reverse("planning:to_plan")).content.decode()
+    page = office.get(reverse("interventions:list")).content.decode()
     assert _order(page, [old, recent, urgent]) == [urgent, old, recent]
     assert planned.number not in page
-    assert page.count('class="badge urgent"') == 1
+    assert page.count('class="badge urgent"') == 2  # la carte et la rangée du bureau (R-131)
     assert _plan_url(old) in page
 
 
@@ -326,11 +335,16 @@ def test_to_plan_shows_partial_planning(office, bureau, technicien):
     services.plan_intervention(
         worker_only, appointment=Appointment(), workers=[technicien], version=1, actor=bureau
     )
-    page = office.get(reverse("planning:to_plan")).content.decode()
-    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
-    assert "Sans intervenant" in page
-    assert "Tom Terrain" in page
-    assert "Sans date" in page
+    untouched = factories.intervention(bureau)
+    page = office.get(reverse("interventions:list")).content.decode()
+    # Sous le numéro, au bureau, seulement quand il y a déjà quelque chose (N-G14).
+    assert page.count('<span class="hint">Date fixée, sans intervenant</span>') == 1
+    assert page.count('<span class="hint">Intervenant choisi, sans date</span>') == 1
+    row = page[page.index(f">{untouched.number}</a>") :]
+    row = row[: row.index("</tr>")]
+    assert "Date fixée" not in row and "Intervenant choisi" not in row
+    # La carte du téléphone donne le rendez-vous déjà fixé.
+    assert "<span>14.12.2026, " in page
 
 
 def test_to_plan_is_paginated_by_fifty(office, bureau):
@@ -338,10 +352,24 @@ def test_to_plan_is_paginated_by_fifty(office, bureau):
     requester = factories.requester()
     for _ in range(51):
         factories.intervention(bureau, requester_=requester, location_=location)
-    first = office.get(reverse("planning:to_plan")).content.decode()
-    second = office.get(reverse("planning:to_plan"), {"page": 2}).content.decode()
+    first = office.get(reverse("interventions:list")).content.decode()
+    second = office.get(reverse("interventions:list"), {"page": 2}).content.decode()
     assert first.count('class="number"') == 50
     assert second.count('class="number"') == 1
+
+
+def test_to_plan_empty_says_where_they_come_from(office):
+    """Liste vide (B-F13, D-535) : la carte avec l'icône de sa rubrique (point 11 de f4), la
+    phrase et l'autre source des interventions ; « Nouvelle intervention » n'est qu'une fois,
+    dans la barre."""
+    page = office.get(reverse("interventions:list")).content.decode()
+    assert (
+        '<div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true">'
+        "</span><p>Aucune intervention à planifier. Chaque nouvelle intervention arrive ici,"
+    ) in page
+    inbox = reverse("intake:inbox")
+    assert f'<a class="button secondary" href="{inbox}">Voir les bons reçus</a></div>' in page
+    assert page.count(">Nouvelle intervention</a>") == 1
 
 
 # --- Planning de la semaine -----------------------------------------------------------------
@@ -351,7 +379,10 @@ def test_week_planning_page(office, bureau, technicien, technicien_b):
     shared = factories.planned(bureau, [technicien, technicien_b], MONDAY, "matin")
     page = office.get(reverse("planning:week"), {"semaine": "2026-12-16"}).content.decode()
     assert "Semaine du 14.12.2026 au 20.12.2026" in page
-    assert page.count(f">{shared.number}<") == 2
+    # Une barre par intervenant dans la grille ; au téléphone, une seule ligne au lundi (R-135).
+    grid, days = page.split('<div class="plan-days">')
+    assert grid.count(f">{shared.number}<") == 2
+    assert days.count(f">{shared.number}<") == 1
     assert "Tom Terrain" in page
     assert "Lou Lavabo" in page
     assert "?semaine=2026-12-07" in page
@@ -386,7 +417,7 @@ def test_office_home_shows_the_summary_before_the_week(office, bureau, technicie
     for label in ("Interventions du jour", "Chantiers en cours", "À planifier", "À facturer"):
         assert label in page, label
     assert "Interventions urgentes</span>&nbsp;(0)</h2>" in page
-    assert f'href="{reverse("planning:to_plan")}"' in page
+    assert f'href="{reverse("interventions:list")}"' in page
     assert f'href="{reverse("billing:to_invoice")}"' in page
 
 
@@ -400,7 +431,7 @@ def test_summary_counts_are_on_the_home_page(office, bureau):
 def test_office_navigation_links(office):
     """« Planning » ouvre le mois et la tuile « Aujourd'hui » le jour (002, FR-005, R9)."""
     page = office.get("/").content.decode()
-    assert f'href="{reverse("planning:to_plan")}"' in page
+    assert f'href="{reverse("interventions:list")}"' in page
     assert f'href="{reverse("planning:month")}"' in page
     assert f'href="{reverse("planning:day")}"' in page
 

@@ -104,7 +104,9 @@ jobs:
     runs-on: ubuntu-24.04
     # 25 min depuis le 19.12.2026 (15 avant) : après F7 et F12, la suite dépasse 15 min ; les PR 57
     # et 58 ont été annulées par le délai à 15 min 15 s (runs 50518652529 et 50518653823).
-    timeout-minutes: 25
+    # 45 min depuis le 22.12.2026 : 9 244 essais en 21 min avant les chantiers à la demi-journée ; la
+    # PR 86 a été arrêtée à 25 min 15 s, à 86 % des essais, tous réussis.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -151,7 +153,8 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 30 min depuis le 22.12.2026 (20 avant) : 255 parcours en 15 min, trois lots en ajoutent.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328

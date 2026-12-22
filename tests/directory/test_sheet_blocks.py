@@ -139,7 +139,7 @@ def test_a_building_sheet_shows_its_latest_requests_then_all_of_them(office, bur
     url = f"{reverse('billing:tracking')}?etat=toutes&amp;immeuble={building.pk}"
     assert (
         f'<a class="see-all" href="{url}">Voir toutes<span class="visually-hidden"> les 3 '
-        "demandes de cet immeuble</span></a>"
+        "interventions de cet immeuble</span></a>"
     ) in block
 
 
@@ -160,7 +160,7 @@ def test_a_short_history_shows_everything_without_link(office, bureau):
     assert "Interventions (1)" in block
     assert "Voir toutes" not in block and "plus récentes" not in block
     empty = _history(_place_page(office, factories.location()))
-    assert "Interventions (0)" in empty and "Aucune demande pour ce lieu." in empty
+    assert "Interventions (0)" in empty and "Aucune intervention pour ce lieu." in empty
 
 
 def test_the_building_sheet_lists_its_worksites_with_their_state(office, bureau):

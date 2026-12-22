@@ -245,6 +245,26 @@ def test_five_tabs_all_show_on_phone(page: Page, width: int):
     assert cut == []
 
 
+@pytest.mark.parametrize("width", [440, 320])
+def test_a_very_long_name_wraps_in_the_directory(page: Page, width: int):
+    """D-533 : le Répertoire montre ses listes sans recherche ; un nom et un détail d'un seul mot de
+    trente grandes lettres passent à la ligne, la page ne glisse pas sur le côté."""
+    page.set_viewport_size({"width": width, "height": 844})
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/repertoire/")
+    page.evaluate("document.fonts.ready")
+    assert page.locator(".row-list .row-card-title").count() > 0
+    page.evaluate(
+        """() => document.querySelectorAll('.row-list .row-card-title, .row-list .row-name .hint')
+        .forEach((part) => { part.textContent = 'W' + 'm'.repeat(29); })"""
+    )
+    page.evaluate(REAL_LETTERS)
+    assert (
+        page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        <= 0
+    )
+
+
 @pytest.mark.parametrize("width", [390, 360])
 def test_intervention_tabs_fit_with_their_counts(page: Page, width: int):
     """I-17 : « Suivi », « À reprogrammer 12 » et « À facturer (12) » tiennent sans défiler, sur un

@@ -11,10 +11,13 @@
   </div>
   {% if sites.invoice_box %}{% include sites.invoice_box.template with box=sites.invoice_box %}{% endif %}
   {% invoice_header %}
+  {# Relecture de l'iPhone (R-136) : un titre comme celui des chantiers, pour ne pas croire que les cartes du bas en sont encore. #}
+  <h2 id="interventions-a-facturer" class="card-title i-wrench">Interventions terminées ({{ page.paginator.count }})</h2>
   <p class="hint">Les interventions terminées qui attendent leur facture. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
   {% if rows %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     {# Colonnes de la relecture du bureau (G9, G17, D-443, complète D-049 et D-262) : le travail et son lieu dans une cellule ; « Facturer à », le demandeur dessous seulement s'il est autre ; la durée à facturer à droite, ce qui dépasse la durée comptée dessous en orange, « Aucune heure » en orange (rien à facturer) ; « Facturer » mène à la référence de la facture. #}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
       <table class="row-table invoice-table">
         <thead>
@@ -30,6 +33,7 @@
         <tbody>
           {% for intervention, total, billable in rows %}
             <tr>
+              <td class="iv-cell">{% include "interventions/_card.html" with extra="interventions/billing/_card_invoice.html" %}</td>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
               <td>{{ intervention.intervention_date|date:"d.m.Y" }}</td>
               <td class="row-work"><span class="clamp-2">{{ intervention.title }}</span>{% with where=intervention.location.building.street_line|add:", "|add:intervention.location.place %}<span class="hint" title="{{ where }}">{{ where }}</span>{% endwith %}</td>
@@ -47,7 +51,7 @@
   {% elif search %}
     <p>Aucune intervention à facturer ne correspond à « {{ search }} ».</p>
   {% else %}
-    {# Écran vide (partie 5.3, D-535) : d'où viendront les lignes. #}
-    <p>Aucune intervention à facturer. Une intervention arrive ici quand le technicien la termine ; un chantier, quand toutes ses étapes sont terminées.</p>
+    {# Écran vide en carte, comme partout (B-F13, liste t1 n° 18) : la phrase de D-535 et l'action suivante ; le style est celui de la branche du look. #}
+    <div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true"></span><p>Aucune intervention à facturer. Une intervention arrive ici quand le technicien la termine ; un chantier, quand toutes ses étapes sont terminées.</p><a class="button secondary" href="{% url 'billing:tracking' %}">Voir le suivi</a></div>
   {% endif %}
 {% endblock %}

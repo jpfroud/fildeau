@@ -1,10 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Ma semaine{% endblock %}
+{% block title %}Mon planning, semaine{% endblock %}
 {% block content %}
-  <div class="page-head">
-    <a class="back" href="{% url 'field:planning' %}"><span class="visually-hidden">Retour à mon planning</span></a>
-    <h1 class="i-calendar-check">Ma semaine</h1>
-  </div>
+  {# L'onglet « Semaine » de « Mon planning » : le même titre et le même en-tête, sans flèche de retour (relecture du Safari d'iPhone, R-103) ; une icône par sens, le calendrier (T-A23). #}
+  <h1 class="i-calendar">Mon planning</h1>
   {% include "interventions/field/_planning_switch.html" with current="semaine" %}
   {% include "interventions/field/_week.html" %}
 {% endblock %}

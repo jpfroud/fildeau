@@ -15,6 +15,7 @@
     <div class="field{% if form.reason.errors %} has-error{% endif %}">{{ form.reason.as_field_group }}</div>
     <div class="actions">
       <button type="submit" class="cta i-check">Classer sans suite</button>
+      {# Quitter la page sans classer le bon : « Annuler », comme sur chaque formulaire (D-409, décision 29). #}
       <a class="button secondary" href="{% url 'intake:detail' order.pk %}">Annuler</a>
     </div>
   </form>

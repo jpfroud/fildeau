@@ -177,7 +177,13 @@ def test_the_client_signs_with_a_finger(new_context):
     assert _ink(phone) > 0
 
     phone.get_by_role("button", name=SEND).click()
-    expect(phone.get_by_text("Écrivez le nom de la personne qui signe.")).to_be_visible()
+    # Sous le champ, et dans le bandeau en lien vers la carte de la signature (relecture du
+    # Safari d'iPhone, R-97).
+    missing = "Écrivez le nom de la personne qui signe."
+    proof = phone.get_by_role("group", name="Signature du client")
+    expect(proof.get_by_text(missing)).to_be_visible()
+    link = phone.get_by_role("alert").get_by_role("link", name=missing)
+    expect(link).to_have_attribute("href", "#signature")
     # La zone revenue redémarre sur « htmx:load », que HTMX déclenche après son délai de
     # stabilisation (20 ms) : attendre qu'elle soit prête, puis regarder les traits redessinés.
     expect(phone.locator("[data-signature]")).to_have_attribute("data-signature-ready", "")

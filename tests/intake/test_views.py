@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.core.middleware import CONTENT_SECURITY_POLICY
 from apps.intake import services
 from apps.intake.models import (
     MailboxProblem,
@@ -20,7 +21,7 @@ from apps.intake.models import (
     ReceivedOrder,
     Source,
 )
-from apps.intake.views import created_message, initial_for
+from apps.intake.views import FILE_POLICY, created_message, initial_for, subject_for
 from apps.interventions.models import (
     Attachment,
     AttachmentKind,
@@ -221,6 +222,22 @@ def test_photo_arrives_without_extraction(office):
     assert f'<img class="intake-photo" src="{reverse("intake:file", args=[order.pk])}"' in page
     assert 'alt="Photo du bon bon.jpg"' in page
     assert "Lecture du PDF" not in page
+    assert 'data-kind="photo"' in page
+
+
+def test_the_bon_page_says_only_what_helps(office, deposit):
+    """Liste t1 n° 13 (N-G13) : le bon à droite dès 1280 px, sans le poids du fichier ; rien sur
+    la lecture quand elle a réussi, seulement ce qui empêche de proposer."""
+    order = deposit()
+    assert order.reading == Reading.FOUND
+    page = office.get(reverse("intake:detail", args=[order.pk])).content.decode()
+    assert '<div class="with-document"><div class="document-main">' in page
+    assert f'data-document-pane data-src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert "Lecture du PDF" not in page and "Texte lu" not in page
+    assert not re.search(r"\d\s?(octets|Ko|Mo)\b", page)
+    scanned = deposit(samples.text_pdf())
+    page = office.get(reverse("intake:detail", args=[scanned.pk])).content.decode()
+    assert "<dt>Lecture du PDF</dt>" in page and scanned.get_reading_display() in page
 
 
 def test_several_files_make_several_bons(office):
@@ -279,6 +296,15 @@ def test_inbox_lists_to_process_first_with_filters_and_search(office, bureau):
     found = office.get(reverse("intake:inbox") + "?q=autre-regie").content.decode()
     assert "Bon récent" in found and "Bon ancien" not in found
     assert newest.pk
+    assert '<th scope="col">Lu dans le PDF</th>' in page
+
+
+def test_the_inbox_says_the_work_of_the_intervention_made(office, bureau):
+    """Liste t1 n° 13 : le travail dans chaque liste, y compris la suite donnée à un bon."""
+    intervention = factories.intervention(bureau)
+    factories.received_order(status="demande", subject="Bon traité", intervention=intervention)
+    page = office.get(reverse("intake:inbox") + "?etat=traites").content.decode()
+    assert f'<span class="hint clamp-2">{escape(intervention.title)}</span>' in page
 
 
 def test_inbox_search_keeps_the_chosen_state(office):
@@ -309,13 +335,65 @@ def test_file_is_served_to_the_office_only_with_safe_headers(office, deposit):
     assert response["Cache-Control"] == "no-store"
     assert response["X-Content-Type-Options"] == "nosniff"
     assert b"".join(response.streaming_content).startswith(b"%PDF")
+    # Montré à droite des champs dès 1280 px par une page de Fildeau, jamais par un autre site
+    # (D-594) : seul « frame-ancestors » change, et pour ce seul fichier.
+    assert response["X-Frame-Options"] == "SAMEORIGIN"
+    assert response["Content-Security-Policy"] == FILE_POLICY
+    assert (
+        CONTENT_SECURITY_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+        == FILE_POLICY
+    )
+    page = office.get(reverse("intake:detail", args=[order.pk]))
+    assert page["X-Frame-Options"] == "DENY"
+    assert page["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
+
+
+def test_the_bon_sits_beside_the_fields_of_the_new_intervention(office, deposit):
+    """N-G8, N-G13 (liste t1 n° 7) : le cadre du bon accompagne le formulaire ; il n'est chargé
+    qu'à 1280 px et plus (document_pane.js). Une ligne sans fichier n'en a pas."""
+    order = deposit()
+    page = office.get(reverse("intake:create_request", args=[order.pk])).content.decode()
+    assert '<div class="with-document"><form method="post" class="request-form"' in page
+    assert f'data-document-pane data-src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert 'data-kind="pdf"' in page and "intake/document_pane" in page
+    line = _line()
+    page = office.get(reverse("intake:create_request", args=[line.pk])).content.decode()
+    assert "with-document" not in page and "data-document-pane" not in page
+
+
+@pytest.mark.parametrize(
+    ("subject", "reference", "expected"),
+    [
+        ("Fuite sous l'évier", "", "Fuite sous l'évier"),
+        ("RE: TR : Fwd: Fuite sous l'évier", "", "Fuite sous l'évier"),
+        ("Réf. BT-12 : Fuite sous l'évier", "BT-12", "Fuite sous l'évier"),
+        ("TR: BT-12", "BT-12", ""),
+        ("Retour : chauffage", "", "Retour : chauffage"),
+        ("", "", ""),
+    ],
+)
+def test_the_subject_of_the_email_becomes_the_object(subject, reference, expected):
+    order = ReceivedOrder(subject=subject, proposed_reference=reference)
+    assert subject_for(order) == expected
+    assert initial_for(order).get("subject", "") == expected
+
+
+def test_a_long_subject_is_cut_between_two_words():
+    subject = "Fuite " + " ".join(["importante"] * 12)
+    short = subject_for(ReceivedOrder(subject=subject))
+    assert len(short) <= 80 and subject.startswith(short) and short.endswith("importante")
+    word = subject_for(ReceivedOrder(subject="x" * 120))
+    assert word == "x" * 80
 
 
 def test_line_without_file_has_no_file_and_only_dismiss(office):
     line = services.store_problem("heic", envelope=services.Envelope(message_key="h" * 64))
     assert office.get(reverse("intake:file", args=[line.pk])).status_code == 404
     page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
-    assert "Photo HEIC" in page and "Classer sans suite" in page
+    assert "Photo illisible : demandez un PDF ou un JPEG à la régie." in page
+    assert "Classer sans suite" in page and "with-document" not in page
+    inbox = office.get(reverse("intake:inbox")).content.decode()
+    assert "Photo illisible : demandez un PDF ou un JPEG à la régie</span>" in inbox
     assert reverse("intake:create_request", args=[line.pk]) not in page
     response = office.get(reverse("intake:create_request", args=[line.pk]))
     assert response.status_code == 302
@@ -429,6 +507,8 @@ def test_a_line_shows_the_interventions_nearby(office, bureau, regie):
     page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
     assert "Déjà une intervention ?" in page
     assert len([one for one in same if one.number in page]) == 5
+    # Le travail de chacune (liste t1 n° 13).
+    assert f'</a> {escape(same[0].title)}<span class="hint"><span class="dot"> </span>' in page
     assert elsewhere.number not in page
     assert reverse("interventions:detail", args=[same[-1].number]) in page
     managed = factories.intervention(bureau, requester_=regie)
@@ -516,11 +596,32 @@ def test_attach_proposes_the_same_building_first(office, deposit, bureau):
     assert same.attachments.filter(kind=AttachmentKind.BON).count() == 1
 
 
+def test_attach_shows_the_work_and_names_the_chosen_number(office, deposit, bureau):
+    """N-B2 (décision 27) : la colonne « Travail », lue avec le choix ; la référence du bon et le
+    bouton toujours visibles, le bouton dit le numéro choisi."""
+    order = deposit()
+    job = factories.intervention(bureau, subject="Robinet qui goutte")
+    url = reverse("intake:attach", args=[order.pk])
+    page = office.get(url).content.decode()
+    assert '<th scope="col">Travail</th>' in page
+    assert '<span class="clamp-2" id="travail-1-1">Robinet qui goutte</span>' in page
+    assert 'aria-describedby="travail-1-1"' in page
+    assert '<div class="actions request-actions attach-actions">' in page
+    assert ">Rattacher le bon</button>" in page
+    assert "intake/attach.js" in page
+    # Envoi refusé (référence trop longue) : le choix reste, et le bouton dit son numéro.
+    refused = office.post(url, {"demande": job.number, "work_order_ref": "x" * 101})
+    assert f">Rattacher à {job.number}</button>" in refused.content.decode()
+    # Un numéro hors de la liste n'est jamais nommé.
+    unknown = office.post(url, {"demande": "2099-9999"}).content.decode()
+    assert ">Rattacher le bon</button>" in unknown
+
+
 def test_attach_refuses_an_unknown_request(office, deposit, bureau):
     order = deposit()
     factories.intervention(bureau)
     response = office.post(reverse("intake:attach", args=[order.pk]), {"demande": "2099-9999"})
-    assert "Choisissez une demande de la liste." in response.content.decode()
+    assert "Choisissez une intervention de la liste." in response.content.decode()
     order.refresh_from_db()
     assert order.status == OrderStatus.A_TRAITER
 
@@ -615,6 +716,11 @@ def test_upload_offers_pdf_and_photos_several_at_once(office):
     field = re.search(r'<input type="file" name="bons"[^>]*>', page).group(0)
     assert "multiple" in field and "application/pdf" in field and "image/jpeg" in field
     assert 'enctype="multipart/form-data"' in page
+    # Une zone où glisser les bons, à la souris (liste t1 n° 13).
+    assert (
+        '<span class="file-tile-drop" aria-hidden="true">'
+        "Glissez les bons ici, ou cliquez pour les choisir.</span>"
+    ) in page
 
 
 def test_the_empty_inbox_names_the_mailbox_only_when_it_runs(office):

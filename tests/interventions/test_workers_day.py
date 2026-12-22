@@ -11,7 +11,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.core.models import SiteSettings, WorkingDay
-from apps.interventions import agenda, planning
+from apps.interventions import agenda, meetings, planning
 from apps.interventions.absences import add_absence
 from tests import factories
 
@@ -121,6 +121,28 @@ def test_the_list_says_each_moment_once_in_short_words(bureau, technicien, techn
     )
     view = {worker.marker.worker.pk: _texts(worker.lines) for worker in agenda.day(DAY).workers}
     assert view[technicien.pk][:2] == ["En intervention matin · heure non précisée"] * 2
+
+
+def test_a_simple_meeting_keeps_its_words_in_the_short_lines(bureau, technicien):
+    """FR-009 de la spécification 025 (relecture de f4) : dans « Planifier » et « Nouvelle
+    intervention », une séance se lit « En rendez-vous », jamais « En intervention »."""
+    _hours()
+    factories.planned(bureau, [technicien], DAY, "matin")
+    meetings.create_meeting(
+        actor=bureau,
+        people=[technicien],
+        title="Séance fictive",
+        kind="seance",
+        start_date=DAY,
+        end_date=None,
+        slot="apres_midi",
+        start_time=None,
+        end_time=None,
+        place="",
+        note="",
+    )
+    texts = _texts(agenda.worker_lines(DAY)[technicien.pk])
+    assert texts[:2] == ["En intervention le matin", "En rendez-vous l'après-midi"]
 
 
 def test_without_hours_nobody_is_said_available(bureau, technicien):

@@ -280,6 +280,12 @@ def test_the_report_text_keeps_its_save_button_in_view(new_context):
     expect(page.locator("textarea[name=text]")).to_be_focused()
 
 
+ONE_LINE = """(selector) => [...document.querySelectorAll(selector)].map((el) => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size === 1;
+})"""
+
 BESIDE = """([left, right]) => {
   const a = document.querySelector(left).getBoundingClientRect();
   const b = document.querySelector(right).getBoundingClientRect();
@@ -322,6 +328,13 @@ def test_entries_depot_and_profile_fit_the_tablet(new_context):
         page.goto(f"{BASE_URL}/mes-interventions/{number}/{entry}/")
         found = page.evaluate(BESIDE, [".entry-main", ".entry-noted"])
         assert found == {"beside": True, "gap": 0}, (entry, found)
+    # R-27 (vrai Safari d'iPad) : « Prendre une photo » et « Aucune photo choisie » sur une ligne,
+    # debout comme couchée.
+    for width, height in ((820, 1180), (1180, 820)):
+        page.set_viewport_size({"width": width, "height": height})
+        lines = page.evaluate(ONE_LINE, ".file-tile-label, .file-tile-status")
+        assert lines == [True] * 4, (width, lines)
+    page.set_viewport_size({"width": 820, "height": 1180})
     page.goto(f"{BASE_URL}/depot/pris/")
     found = page.evaluate(BESIDE, [".take-main", ".take-today"])
     assert found == {"beside": True, "gap": 0}, found

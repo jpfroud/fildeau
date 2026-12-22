@@ -48,8 +48,9 @@ class Tab:
 TABS = {
     "requests": (
         Tab("intake:inbox", "Bons reçus"),
-        Tab("interventions:list", "Demandes"),
-        Tab("planning:to_plan", "À planifier"),
+        # « Demandes » et l'ancienne page « À planifier » avaient le même filtre : un seul onglet
+        # (décision 27) ; /a-planifier/ y renvoie.
+        Tab("interventions:list", "À planifier"),
         Tab("maintenance:list", "Entretiens"),  # F14 (D-256) : après « À planifier »
         Tab("directory:index", "Répertoire"),
     ),
@@ -116,7 +117,7 @@ TABS = {
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
 TAB_COUNTS = {
     "intake:inbox": "nav_orders",
-    "planning:to_plan": "nav_to_plan",
+    "interventions:list": "nav_to_plan",
     "billing:to_reschedule": "nav_to_reschedule",
     # Le nombre de la tuile « À facturer » de l'accueil (G9, D-443) ; pas une alerte.
     "billing:to_invoice": "nav_to_invoice",
@@ -265,15 +266,17 @@ QUICK = (
     Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
     Quick("worksites:list", "Chantiers", "i-helmet", "authenticated"),
     Quick("planning:month", "Planning", "i-calendar", "office"),
-    Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
+    Quick("field:planning", "Mon planning", "i-calendar", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
     Quick("documents:list", "Documents", "i-folder", "authenticated", unless="subcontractor"),
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
-    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
-    Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
+    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien. « Carte »
+    # sur la tuile (décision 10, R-138 : « Géo-localisation » s'y coupait en deux) ; le menu garde
+    # « Géolocalisation », comme la maquette.
+    Quick("fleet:map", "Carte", "i-pin", "office"),
     Quick("chat:groups", "Groupes", "i-chat", "authenticated"),
     # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
     Quick("tables:index", "Tableaux", "i-chart", "office"),

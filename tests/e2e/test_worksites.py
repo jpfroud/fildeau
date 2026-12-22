@@ -206,7 +206,8 @@ def _bars_week(page: Page, first: date, bar: re.Pattern) -> None:
     sans fermeture complète (une fermeture de l'entreprise n'est jamais « occupée », D-271)."""
     for week in range(WEEKS_SEARCHED):
         page.goto(f"{BASE_URL}/planning/?semaine={(first + timedelta(weeks=week)).isoformat()}")
-        if page.locator(".planning").get_by_role("link", name=bar).count():
+        # La grille dès 768 px, la liste par jour au téléphone (R-135) : celle qui se voit.
+        if page.locator(".planning, .plan-days").get_by_role("link", name=bar).count():
             return
     pytest.fail("Aucune barre verte de l'étape au planning du bureau.")
 
@@ -279,6 +280,13 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     # Une barre verte sur la ligne de chacun des deux intervenants (FR-020).
     _bars_week(page, first, bar)
     for member in TEAM:
+        if screen == "telephone":
+            # R-135 : au téléphone, la semaine se lit par jour ; l'étape y est une fois par jour,
+            # avec toute son équipe.
+            link = page.locator(".plan-days").get_by_role("link", name=bar).first
+            expect(link).to_be_visible()
+            expect(link).to_contain_text(member)
+            continue
         row = page.locator(".planning tbody tr").filter(
             has=page.get_by_role("rowheader", name=member, exact=True)
         )
@@ -286,11 +294,12 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
-    # Au jour : « Sur chantier », jamais « Disponible » (FR-021) ; au mois : le repère vert.
+    # Au jour : « Sur chantier », jamais « Disponible » (FR-021) ; au mois : le repère au casque.
     day = _on_site_day(page, first, f"Sur chantier : {name} – {step}")
     _screen_ok(page, f"/planning/jour/?jour={day.isoformat()}", screen)
     _screen_ok(page, f"/planning/mois/?mois={day:%Y-%m}", screen)
-    expect(page.get_by_text("Repère vert : sur chantier.")).to_be_attached()
+    # D-521 : le repère du chantier se désigne par sa forme (un casque), plus par sa couleur.
+    expect(page.get_by_text("Repère avec un casque : sur chantier.")).to_be_attached()
     # La phrase du jour, et non un repère vert visible : le planning de démonstration remplit
     # chaque jour du mois en cours (seed_demo_planning) et la case montre d'abord qui est en
     # intervention ; le vert passe alors dans « +n ». Le premier mois qui finit un dimanche

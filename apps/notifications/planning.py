@@ -3,7 +3,8 @@
 Auditeur inscrit dans ``interventions.extensions`` : appelé dans la transaction de chaque
 enregistrement du planning, avec l'état avant et après (statut, rendez-vous, intervenants).
 
-- Retiré → « Retiré de l'intervention n° … » ; affecté → « Affectation n° … : <rendez-vous> » ;
+- Retiré → « Retiré de l'intervention n° … » ; affecté → « Nouvelle intervention n° … :
+  <rendez-vous> », le jour sans l'année (relecture du Safari d'iPhone, R-106) ;
   pour ceux qui restent : annulée, rouverte (et déplacée), ou déplacée (nouveau rendez-vous).
   Un seul message par intervenant (FR-011), du type le plus fort ; rien pour les autres
   changements (FR-012) ni pour l'auteur (FR-009).
@@ -24,7 +25,7 @@ from .models import Kind
 
 
 def _facts(appointment) -> str:
-    return f" : {appointment.label()}" if appointment else " : date à fixer"
+    return f" : {appointment.label(year=False)}" if appointment else " : date à fixer"
 
 
 def changes(before, after, cause: str = "") -> dict[int, tuple[str, str]]:

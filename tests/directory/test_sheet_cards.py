@@ -161,3 +161,23 @@ def test_the_location_sheet_shows_its_occupants_in_a_card(office, bureau):
     card = card[: card.index("</section>")]
     assert "Noé Rivière" in card and "Occupant actuel" in card
     assert reverse("directory:building", args=[place.building.pk]) in page
+
+
+def test_a_new_intervention_starts_from_the_sheet_of_an_agency_a_building_or_a_dwelling(office):
+    """« Nouvelle intervention » sur la fiche ouverte pendant l'appel (C-G7, D-597) : la page de
+    saisie reçoit la régie ou l'adresse."""
+    regie = factories.requester()
+    building = factories.building()
+    dwelling = factories.location(building)
+    create = reverse("interventions:create")
+    for name, pk, query in (
+        ("requester", regie.pk, f"demandeur={regie.pk}"),
+        ("building", building.pk, f"immeuble={building.pk}"),
+        ("location", dwelling.pk, f"logement={dwelling.pk}"),
+    ):
+        page = _page(office, name, pk)
+        assert f'<a class="button i-plus" href="{create}?{query}">Nouvelle intervention</a>' in page
+    # Une seule action principale sur la fiche d'un logement.
+    page = _page(office, "location", dwelling.pk)
+    occupant = reverse("directory:occupant", args=[dwelling.pk])
+    assert f'<a class="button secondary" href="{occupant}">Nouvel occupant</a>' in page

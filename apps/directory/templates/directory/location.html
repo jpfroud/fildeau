@@ -14,10 +14,13 @@
     </div>
   </section>
 
-  {# Au téléphone, les deux boutons de la même largeur (A-F10, point 16 de f4). #}
+  {# « Nouvelle intervention » à cette adresse, pendant l'appel (C-G7, D-597). #}
+  {# Au téléphone, les boutons de la même largeur (A-F10, point 16 de f4). #}
   <div class="actions dir-actions">
+    {% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}
     <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
-    {% if location.is_logement %}<a class="button" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
+    {# Une seule action principale sur la fiche, « Nouvelle intervention » (D-597). #}
+    {% if location.is_logement %}<a class="button secondary" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
   </div>
 
   {% if location.is_logement %}

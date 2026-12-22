@@ -296,7 +296,12 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     phone.get_by_label("À poursuivre", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    expect(phone.get_by_text("Choisissez le motif.")).to_be_visible()
+    # Sous le champ, et dans le bandeau en lien vers la carte du résultat (R-97).
+    expect(
+        phone.get_by_role("group", name="Motif").get_by_text("Choisissez le motif.")
+    ).to_be_visible()
+    link = phone.get_by_role("alert").get_by_role("link", name="Choisissez le motif.")
+    expect(link).to_have_attribute("href", "#resultat")
     _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
     expect(
         phone.get_by_text(f"Motif : Pièce manquante : Vanne {token} à commander")
@@ -336,3 +341,21 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     to_reschedule = re.compile(r"^Interventions \(\d+ à reprogrammer\)$")
     expect(office.locator(".site-nav").get_by_role("link", name=to_reschedule)).to_be_visible()
     _logout(office)
+
+
+@pytest.mark.parametrize("width", [320, 440, 1280])
+def test_my_week_leaves_12_px_under_each_day_name(page: Page, width: int):
+    """T-A17 (look-c n° 17) : 12 px entre le nom du jour et sa carte, plus 4 px."""
+    page.set_viewport_size({"width": width, "height": 900})
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/mes-interventions/semaine/")
+    gaps = page.evaluate(
+        """() => [...document.querySelectorAll('h3.day')].map(h => {
+          const next = h.nextElementSibling;
+          const gap = next.getBoundingClientRect().top - h.getBoundingClientRect().bottom;
+          return [next.tagName, Math.round(gap)];
+        })"""
+    )
+    assert len(gaps) >= 5, gaps  # les jours ouverts de l'entreprise
+    assert all(gap >= 12 for _, gap in gaps), gaps
+    assert all(gap == 12 for tag, gap in gaps if tag == "UL"), gaps

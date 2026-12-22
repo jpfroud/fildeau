@@ -57,7 +57,6 @@ def _get_routes(sample):
         reverse("planning:month"),
         reverse("planning:day"),
         reverse("planning:absences"),
-        reverse("planning:to_plan"),
         reverse("directory:building", args=[sample["building"].pk]),
         reverse("directory:location", args=[sample["location"].pk]),
         reverse("directory:index"),
@@ -149,8 +148,12 @@ def _namespace_routes(namespace):
 def test_every_route_of_a_screen_family_has_its_policy(namespace, policy):
     routes = list(_namespace_routes(namespace))
     assert routes
+    # La fiche d'un rendez-vous simple s'ouvre aussi à ses personnes (spécification 025, D-524,
+    # R10) : connexion exigée, puis le droit par objet dans la vue (403 sinon, même pour un
+    # numéro inconnu) ; toutes les autres adresses du planning restent au bureau.
+    exceptions = {"meeting": "authenticated"} if namespace == "planning" else {}
     assert {pattern.name: pattern.callback.access_policy for pattern in routes} == {
-        pattern.name: policy for pattern in routes
+        pattern.name: exceptions.get(pattern.name, policy) for pattern in routes
     }
 
 

@@ -759,6 +759,8 @@ Demande de JP (21.12.2026) : « pas mal de problèmes d'affichage sur la version
 - **Défauts relevés, à traiter ensuite** : champs de recherche à 15 px (Safari agrandit la page au toucher), cibles de moins de 44 px (liens « ← Retour », numéros des tableaux, cases de l'équipe d'un chantier), remplissage automatique sur fond sombre, mots coupés au milieu (planning du mois et de la semaine, actions d'un chantier), encoche en paysage. Liste classée et captures hors du dépôt (notes de la session principale).
 - **Relevé D-078** : au début du lot suivant, pour chaque PR de la passe.
 - **Lot L3, écrans du technicien au téléphone et sur tablette** (22.12.2026 ; D-357, D-359, D-400 à D-404, D-480 ; plan commun du bureau et de la tablette) : branche `telephone-technicien` depuis `affichage-groupe` (PR 72), avec le balayage du lot L2 (`cb53005`) et l'outil Safari de `ios-safari/audit-groupe-2` ; PR 75 en brouillon vers `affichage-groupe`, sans fusion automatique (consigne du 22.12.2026) ; lot L1 fusionné dedans (`c2da2e2`, `fbfd6ad`) : structure de L3, mots, dates, montants et confirmations de L1. Fait : cibles de 44 px au téléphone, ordre de l'accueil (D-359), deux colonnes dès 768 px (accueil, fiche, rapport, saisies, dépôt), « Ma semaine » (D-401), état des saisies dans les tuiles de la fiche et matériel compté sur la fiche, lu sur sa page (D-402), champ actif (D-403), itinéraire Google Maps partout (D-480), rapport comme s1-09 ; constats de l'iPhone : I-8 (déjà fait), I-9 (étiquettes des photos, `6ec9e26`). Contrôles : essais des applications touchées réussis (3 164, puis 1 497), E2E des parcours touchés (52 sur 54, les 2 échecs corrigés puis réussis), ruff, Bandit, Gitleaks ; revue GStack : 2 points, corrigés en `04d7686` ; après la fusion de L1, 3 666 essais des applications touchées (interventions, core, stock, notifications, essais généraux) et 43 E2E des parcours touchés réussis, Bandit et Gitleaks propres ; planches du téléphone, de la tablette et du bureau regardées une à une. Reste : iPad dans l'outil Safari au prochain audit groupé ; constats transmis aux lots L2 et L5 à L8 (liste dans la PR) ; ensuite le lot L4b (planning, tableau de bord, urgences, notifications). Retouches de s1-09 et s1-08 après les planches de l'aspect (D-404) : rapport dans l'ordre de la maquette (« Heures » après le matériel), aucune ligne d'issue avant le choix, « Travaux effectués » pour ce que lit le client, titre de la fiche sans icône ; « Ajouter une photo » invisible mais à sa place pendant la signature (rien ne bouge sous le doigt) ; à 390 × 844, récapitulatif, travaux et photos au premier écran.
+- **Lot L4b, planning, tableau de bord et urgences** (22.12.2026 ; D-481 à D-484, D-520 à D-522, D-527, FR-026 à FR-034 de la spécification 002, FR-015 de la spécification 004, FR-040, FR-041 et FR-044 de la spécification 007) : branche locale `l4b-planning` depuis `e3d08b9`, **non poussée** (le lot de l'aspect la reprend dans le groupe 3). Fait : confirmation avant « Retirer la proposition » (D-392) ; « Fermé » seul au téléphone, étape en retard verte bordée de rouge ; « Nouvelle intervention » et « À planifier » sur les trois vues, case vide de la semaine, personne libre du jour et jour du mois qui ouvrent « Nouvelle intervention » (rang 3, D-481) ; absences en barre grise à la semaine et au tableau de bord, « Congé » ou « Absent », jamais le motif (rang 13, D-482) ; planning d'un seul employé, `?personne=`, tuile « Planning » de sa fiche (rang 15, D-483) ; la journée de chacun, « ne reçoit pas les notifications » et son téléphone dans « Envoyer en urgence » (N-G1, D-484) ; I-21 (D-520) : noms entiers et pastilles d'initiales qui tiennent au mois, barre du rendez-vous du jour sur deux lignes au téléphone (nature et numéro, puis la rue entière à 1rem, son numéro de maison jamais seul), numéros jamais coupés et, au téléphone, de 44 px de haut dans « Qui est disponible ». Relecture du vrai Safari d'iPhone du groupe 2 (commit de plus, T042) : jours d'une étape dans sa barre de la semaine (R-12) ; au mois du téléphone, chiffres des personnes prises et des absents au lieu de quatre repères et « +N », repère « sur chantier » désigné par un casque (R-13, D-521) ; jour : matin et ses heures, puis « journée », puis l'après-midi, état et intervenants sur une rangée (R-32, D-522) ; absences : la liste d'abord, la saisie repliée (R-33) ; aide « Arrondie aux 5 minutes : 10:07 devient 10:05. » (R-34 ; les noms des modes restent, D-204) ; jours du mois sans soulignement (R-36) ; titre de semaine sans « Semaine du » au téléphone, jamais l'année seule (R-37, mise en page seulement). Relecture du vrai iPad à 820 px (troisième commit, D-527) : semaine en barres de 44 px, le lieu puis l'heure, colonne des noms resserrée (R-111) ; accueil du bureau avec urgences et interventions du jour côte à côte sous les chiffres, raccourcis sans case vide (R-112) ; 16 px sous le mois (R-117) ; « Nouvelle intervention » sur la rangée de la date, « Ajouter une absence » à droite des onglets, qui ouvre la saisie au lieu du repli (R-118). Relecture de l'iPhone du groupe 2, quatre points (quatrième commit) : semaine du téléphone rangée par jour, « Aujourd'hui » ouvert, jours passés repliés, « Fermé » dans le titre, chaque intervention et chaque étape une fois avec ses repères, les absents sur une ligne ; grille dès 768 px tout juste (R-135, B-G2, FR-034 de la spécification 002) ; « Envoyer l'urgence » gardé en bas de l'écran, « (absent maintenant) » plus coupé (R-134, B-G14) ; une carte « Reçue et planifiée » dans « Dernières activités » (R-137) ; tuile « Carte » (R-138, décision 10). `agenda.py` est maintenant touché (chiffres du mois, ordre du jour) : conflit possible avec L4a à la fusion du groupe 3. Essais : unitaires des applications touchées, E2E `tests/e2e/test_planning_l4b.py` (pire cas à 320 px) dans les polices de la CI ; captures à 390, 440, 820, 1180, 1280 et 1440 px regardées une à une. Le code de t1 (L4a, `agenda.worker_lines`) n'est pas dans la base : `agenda.py` et `availability.py` non touchés ; petit conflit possible dans `views_planning.py` à la fusion du groupe 3. Laissé : barres de la semaine coupées par « … » à leur créneau (dessin D-362, hors I-21). Contrôles du 22.12.2026 : revue GStack en ligne de tout le lot (contrat rempli ; un constat mineur : la fixture `worst_case` sautait ses essais même avec E2E_REQUIRED, corrigé) ; Gitleaks sans fuite sur la branche (une valeur d'essai en forme de clé remplacée dans le commit N-G1 avant toute poussée) ; Bandit et ruff propres. PR : par le lot de l'aspect (groupe 3).
+- **Spécification 025, rendez-vous simples et échéance d'une offre** (22.12.2026 ; rangs 6 et 20 du plan des manques, demandes C5 et D30 ; D-523 à D-526) : branche locale `s025-rendez-vous`, partie de `l4b-planning` à 9fb3b2e (copie `fildeau-025`), pas poussée. Fait : `specs/025-rendez-vous/spec.md` (22 exigences, 5 histoires) et sa clarification (mot « Rendez-vous », bureau et Direction seuls, offre sans personne, mois). Reste : plan, revue technique GStack, liste « sécurité et droits », tâches, analyse, réalisation par tranches (tests d'abord pour les droits du technicien et du sous-traitant), E2E à toutes les tailles, planches. Numéros libres : D-527 à D-529, TM-100 et TM-101. Le 22.12.2026 après-midi : quatre points de l4b fusionnés (`0b7f46e9`, puis `ebfa3e83`) ; revue technique du plan faite (`215d3a11`, six constats tranchés, R13 : rendez-vous dans la semaine du téléphone jour par jour) ; tâches T001 à T034 écrites. Le 22.12.2026 en soirée : réalisation faite (T001 à T027, T029) : modèle `Meeting` et migrations additives `interventions/0011` et `notifications/0011`, services et journal, formulaire (personnes actives du personnel, le terrain d'abord, D-528), fiche, modification, retrait, « Rendue », barres exactes de la semaine, semaine du téléphone jour par jour, mois, jour, disponibilité, urgences, alertes de « Planifier », accueils du terrain et du bureau, « Échéances chantiers », notifications ; choix de la réalisation dans `research.md` R14 ; menaces TM-100 et TM-101 ; D-529 laissé libre. Essais : `tests/interventions/test_meetings.py`, `tests/interventions/test_meetings_planning.py`, E2E `tests/e2e/test_meetings.py`. Suite : E2E des écrans touchés, captures, revue GStack depuis `b326fd2c`, Gitleaks, PR en brouillon vers `affichage-groupe-2` (conflits attendus avec L4a, `agenda.worker_lines` ; union des sortes de notification et dépendances de `notifications/0011` à la fusion du groupe). Le 22.12.2026, fin de soirée : E2E des écrans touchés verts (62, polices de la CI), captures à cinq tailles regardées, rôle des personnes du bureau au planning (« bureau », « Direction »), revue GStack propre, Gitleaks propre sur les 27 commits ; `s025-rendez-vous` poussée, PR 85 en brouillon vers `affichage-groupe-2` (elle porte 16 commits de L4b ; conflits seulement dans `docs/plans/current.md` et `docs/security/threat-model.md`, aucune migration en double ; la CI ne part qu'une fois ces conflits réglés). D-529 laissée libre.
 
 ## Tableaux, statistiques et reprise des fichiers Excel (21.12.2026, lot F15, spécification 021, D-340 à D-349) — en ligne (PR 65)
 
@@ -868,6 +870,99 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
+- Relecture du vrai Safari d'iPhone et d'iPad (groupe 2, `6527134`), écrans de L4a : branche `l4a-ios` (copie
+  `fildeau-l4a-ios`) depuis `affichage-groupe-2` (`db43d97`), PR en brouillon vers `affichage-groupe-2`, sans
+  fusion automatique. Faits : R-97 (le bandeau d'un rapport refusé nomme ce qui manque, avec un lien vers la
+  carte), R-31 et R-101 (rappels « À compléter avant d'envoyer » en liens vers la page qui les règle), R-99 et
+  R-100 (fiche du technicien : contact absent et fichiers vides sur une ligne, tuiles de même hauteur), R-106
+  (« Nouvelle intervention n° … : mardi 22.12, … » ; le numéro reste, FR-003 de la spécification 004), R-20 à
+  R-28, R-102, R-103. Non fait : R-30 (deux colonnes du technicien sur tablette, D-400). La saisie d'une durée
+  (R-96) reste à L6. Fusion d'essai avec `l4a-interventions` (PR 77) : 12 conflits dans 11 fichiers, dont deux
+  nouveaux : `forms_planning.py` (garder « Moment » et les deux colonnes de D-468) et `billing/status.html`
+  (garder la page sans la carte « Statut » et l'échéance `_overdue.html` sous l'en-tête) ; les autres
+  étaient déjà là entre les deux groupes. Garder les deux côtés.
+- Relecture du vrai iPad du bureau (820 px), même branche `l4a-ios` (22.12.2026) : R-113, de 768 à 1023 px, les
+  listes du bureau en rangées sont des cartes, comme au téléphone, et leurs filtres restent derrière « Filtrer »
+  (limite commune relevée de 48 à 64 rem, décision 13 du plan du bureau, D-361 et D-354 précisées) ; les deux
+  exports du Suivi et leurs phrases d'aide passent sous la liste. R-115, fiche d'une demande dès 768 px :
+  « Heures », « Matériel » et « Compte rendu » côte à côte, de même largeur (« Heures » sur toute la rangée avec
+  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116
+  (« Statut » dans les listes et les filtres) est revenu sur « État » le même jour (bulle suivante). Fusion : le bloc « À facturer » de
+  `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
+  fiche se place après la `</div>` de `sheet-trio`.
+- Relecture du bureau sur un vrai iPhone, même branche `l4a-ios` (22.12.2026) : R-131 et R-132, une seule
+  carte d'intervention (`interventions/_card.html`) dans les sept listes d'interventions et la recherche,
+  deux lignes de 768 à 1023 px (D-132 précisée) ; « Suivi » aujourd'hui d'abord, puis les jours suivants,
+  puis les plus anciennes, avec le nombre et « Filtrer » sur une seule ligne au téléphone (D-050) ;
+  « Demandes » limitée à ce qui n'est pas encore planifié (D-144), puis un seul onglet « À planifier » à sa
+  place et à celle de l'ancienne page, qui y renvoie (décision 27, D-144 précisée) ; un seul mot, « État », bouton « État
+  et facturation » compris (décision 27 du plan du bureau) ; R-136, « Interventions terminées (n) » au-dessus
+  des interventions de « À facturer » (D-049). `l4a-interventions` (lot L4a) est réunie dans `l4a-ios` :
+  conflits réglés en gardant les deux côtés ; « Date passée » (D-440) aussi dans la carte ; carte de
+  « À facturer » dite comme la colonne du bureau (D-443) ; « À facturer » vert-jaune aussi dans les travaux
+  supplémentaires d'un chantier (rang 21, qui précise la décision 19). R-133 et décision 29, fiche d'une
+  intervention : le travail en titre, le numéro en petit ; les faits d'abord, puis les boutons (« Changer
+  le rendez-vous » quand il y en a un ; « Marquer « Terminée » » une fois planifiée, « Facturer » une
+  fois terminée ; « Annuler l'intervention », plus discret, tant qu'elle n'est pas finie), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
+  carte vide en une ligne avec « Ajouter » (D-047) ; « Retour sans enregistrer » pour quitter « Modifier »
+  et « Classer sans suite » (D-046).
+- Liste t1 de la recette finale, même branche `l4a-ios` (22.12.2026, commits locaux) : « Rattacher »
+  montre le travail de chaque intervention, la référence du bon et « Rattacher à 2026-0312 » restent
+  collés en bas (D-441) ; « ‹ » de la fiche et de « Nouvelle intervention » revient à la page d'où l'on
+  vient, filtres compris (D-591) ; le lieu s'écrit « App. 21, étage 2 » partout (D-592) ; l'état d'une
+  urgence ouverte (« Sans réponse ») suit l'état dans les listes et la recherche (D-217). Essais de la
+  CI : « Nouvelle intervention » mesurée à dix intervenants (la CI en affichait douze : `hidden` ne
+  cachait pas une case en flex), titre caché de « Compte rendu » sur la carte vide. « Suivi » (D-593) :
+  une ligne de filtres au bureau et « Plus de filtres », « État » avec « Priorité » et « Du » avec
+  « Au » au téléphone, une seule recherche, « Nouvelle intervention » en tête, « En cours et à venir »,
+  « Intervenant » à la place de la référence de facture (gardée dans les fichiers, D-053), la date dit
+  « Rendez-vous » ou « Réception », un seul « Exporter » replié. « Créer l'intervention » d'un bon
+  (D-594) : le PDF à droite des champs dès 1280 px (le seul fichier du bon accepte d'être montré par
+  Fildeau : « frame-ancestors 'self' »), « Objet » prérempli par l'objet de l'e-mail. « À
+  reprogrammer » au bureau : une colonne « Travail ». Plus d'une page : les pages aussi au-dessus de
+  la liste (« Pages, en haut de la liste »), dans les six listes du bureau et des bons, dès 1024 px
+  (au téléphone et à la tablette, une seule ligne reste entre les onglets et la première carte). Bon reçu
+  (D-595) : le bon à droite de sa fiche dès 1280 px, sans poids ni « Texte lu », « Photo illisible :
+  demandez un PDF ou un JPEG à la régie », « Lu dans le PDF » dans la liste, le travail de chaque
+  intervention, une zone où glisser les bons. « État et facturation » (D-596) : « Si l'intervention
+  n'est plus à faire… », « La facturation sera possible quand l'intervention sera terminée. », des
+  titres qui ne redisent pas les boutons (« Fin du travail ») ; « Total saisi » dans « Heures ».
+  « Intervention » et « Objet » au lieu de « demande » pour ce qui a un numéro (D-390, n° 15).
+  Recherche (D-283, n° 16) : bouton « Rechercher », « Clients et régies », résultats entiers.
+  « Pas encore fixé » (fiche et PDF), « Enregistrer le rendez-vous » (N-F12, n° 17) ; « Planifier » :
+  la description sur trois lignes au plus (N-G1, n° 19) ; « Date passée » dans l'historique d'un
+  client ou d'une régie au bureau (D-440, n° 21).
+  « À reprogrammer » et « À facturer » vides : la carte de l'écran vide (icône, phrase de D-535,
+  « Ouvrir le planning » ou « Voir le suivi » ; style de la branche du look, B-F13, n° 18).
+  Journal : un changement par ligne, « avant → après », à toutes les largeurs (au bureau, la date
+  et la personne alignées en tête ; N-F8, n° 20).
+  Fiche : le résumé des passages s'ouvre avec la flèche de l'application (A-F18, n° 24).
+  Fiche (relecture du 22.12.2026, D-046) : un titre long reste à côté de « ‹ », le numéro sous le
+  début du titre au téléphone ; au bureau, les boutons principaux, puis le rapport, son envoi et le
+  journal plus discrets, d'un bloc, « Annuler l'intervention » en dernier, à part.
+  « Nouvelle intervention » sur la fiche d'une régie, d'un immeuble ou d'un lieu : la page de saisie
+  reçoit la régie ou l'adresse (C-G7, D-597 ; f4 n° 3).
+- Réunion avec `affichage-groupe-3` (`2f894182` : livraison, L6, L8 et la police ; sans 024, L7 ni
+  025), même branche `l4a-ios`, commit local (22.12.2026). Règle des heurts du groupe : structure du
+  lot L8 pour l'affichage, comportement des deux côtés, documents des deux côtés, par numéro.
+  Tranché : « Annuler » sur chaque formulaire, y compris « Modifier », « Classer sans suite »,
+  « Planifier » et « Rattacher » (« Retour sans enregistrer » disparaît, D-046, D-409), et « Garder cet
+  état » sur la page de l'état ; « · » par `{% dot %}` et `|dotted` sur mes écrans ; titre de la fiche
+  en `.title-line` et `|whole_numbers` ; listes vides en carte (`.card.empty-state`), aussi pour
+  « Bons reçus » et le « Suivi » sans filtre ; pages au-dessus d'une liste par `at_top` : dès 1024 px
+  dès qu'il y a plus d'une page, au téléphone et à la tablette à partir de la page 2 (D-606) ; note
+  bexio sous sa rangée dès 1024 px, comme les rangées ; cartes du terrain du lot L8.
+- Réunion avec `s025-rendez-vous` (`d1aad310`, puis le reste `0aa3e4c4` : 024, planning avec
+  les rendez-vous, relecture de f4 et `c0c97c09` du groupe), même branche, commits locaux
+  (22.12.2026). Tranché : le moment d'un rendez-vous suit les règles du moment d'une étape, au nom
+  « Moment » (R-22) ; « À planifier » reste un onglet unique (`/a-planifier/` y renvoie, la barre du
+  planning et l'accueil du téléphone y mènent) ; écrans de look-c gardés tels quels (planning,
+  accueil du téléphone, actions de la fiche d'un lieu) ; « Mon planning » sans flèche, icône du
+  calendrier ; cartes vides de la liste t1 ; décisions D-591 à D-597, D-598, D-599, D-529, D-600.
+  Ensuite : le journal ne redit pas le champ que l'action nomme (« Changement d'état ») ; le bouton
+  « Nouvelle intervention » des fiches du répertoire vient d'un registre fourni par l'app des
+  demandes (essai de frontière de L1.1) ; « Mes heures » montre le travail à côté du numéro et
+  « À valider par la Direction » (liste t1 n° 23, T-A18).
 
 ## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — PR 81 en brouillon
 

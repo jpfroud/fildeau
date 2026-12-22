@@ -9,9 +9,11 @@ elle est écrite sur un autre objet qu'une intervention (liste ``OTHER_OBJECTS``
 import re
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.interventions import corrections, views_billing
 from apps.interventions.models import Intervention, Status
@@ -75,3 +77,19 @@ def test_the_journal_reads_a_counted_duration_in_french(login_client, bureau, do
     assert "Durée comptée modifiée" in text
     assert "Durée comptée" in text.split("Durée comptée modifiée", 1)[1]  # le champ aussi
     pages.assert_absent(text, ("intervention.counted", "counted_minutes"), "journal")
+
+
+def test_an_action_that_names_its_field_does_not_repeat_it():
+    """Relecture de l'iPhone : ni « Rendez-vous · Rendez-vous », ni « Changement de statut ·
+    État » ; « Changement d'état » seul, et les autres champs restent écrits."""
+
+    def row(action, field):
+        entry = SimpleNamespace(
+            at=timezone.now(), actor=None, action=action, field=field, old_value="", new_value=""
+        )
+        return views_billing.journal_row(entry)
+
+    status = row("intervention.status", "status")
+    assert (status.action, status.field) == ("Changement d'état", "")
+    assert row("intervention.appointment", "appointment").field == ""
+    assert row("intervention.update", "report").field == "Compte rendu"

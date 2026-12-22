@@ -101,8 +101,8 @@ def test_the_field_forms_can_be_left(login_client, bureau, technicien, job):
 
 
 def test_the_status_page_keeps_the_status_instead(office, job):
-    """« Annuler l'intervention » y est un changement de statut : la sortie a un autre nom."""
+    """« Annuler l'intervention » y est un changement d'état : la sortie a un autre nom."""
     page = office.get(reverse("interventions:status", args=[job.number])).content.decode()
     sheet = reverse("interventions:detail", args=[job.number])
-    assert f'<a class="button secondary" href="{sheet}">Garder ce statut</a>' in page
+    assert f'<a class="button secondary" href="{sheet}">Garder cet état</a>' in page
     assert not CANCEL.search(page)

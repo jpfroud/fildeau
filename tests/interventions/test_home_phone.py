@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.core import sections
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.interventions import activities, planning, timekeeping
 from apps.interventions.models import Intervention, Priority, Status, TimeEntry
 from apps.worksites import services as worksite_services
@@ -30,7 +31,7 @@ OFFICE_ONLY = (
     "billing:to_invoice",
     "billing:to_reschedule",
     "planning:month",
-    "planning:to_plan",
+    "interventions:list",
     "directory:index",
     "staff:list",
     "fleet:map",
@@ -80,7 +81,7 @@ QUICK = {
 QUICK_BY_ROLE = {
     "technicien": [
         ("i-helmet", "/chantiers/"),
-        ("i-calendar-check", "/mes-interventions/"),
+        ("i-calendar", "/mes-interventions/"),  # une icône par sens (T-A23)
         ("i-folder", "/documents/"),
         ("i-box", "/depot/pris/"),
         ("i-chat", "/discussions/"),
@@ -172,9 +173,12 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
     assert _hrefs(tiles) == [
         reverse("planning:day"),
         reverse("worksites:list") + "?etat=en-cours",
-        reverse("planning:to_plan"),
+        reverse("interventions:list"),
         reverse("billing:to_invoice"),
     ]
+    # « À facturer » : le document coché du tableau de bord du bureau, pas un ticket (N-G4).
+    assert f'<a class="mini-tile i-report" href="{reverse("billing:to_invoice")}">' in tiles
+    assert "i-receipt" not in tiles
 
 
 def test_office_tiles_show_no_urgent_flag_without_urgent_of_the_day(
@@ -192,7 +196,8 @@ def test_quick_access_of_each_role_is_unchanged(role, request, login_client):
     )
     tiles = re.findall(r'<a class="quick-link (i-[\w-]+)" href="([^"]+)">', quick)
     assert tiles == QUICK_BY_ROLE[role]
-    assert ("Géo\u00adlocalisation</a>" in quick) is (role != "technicien")
+    # R-138 : « Carte » sur la tuile (décision 10) ; le menu garde « Géolocalisation ».
+    assert ("Carte</a>" in quick) is (role != "technicien")
 
 
 @pytest.mark.parametrize("role", ["technicien", "bureau", "direction"])
@@ -250,8 +255,9 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
 def test_add_photos_leads_to_each_intervention_in_progress(
     login_client, bureau, technicien, technicien_b
 ):
-    """FR-040 : « Ajouter des photos » dans la carte de chaque intervention en cours, comme
-    « Démarrer » dans la sienne (T-E1, D-359) ; plus rien entre les tuiles et la liste."""
+    """FR-040 : « Ajouter des photos » dans la carte de chaque intervention en cours du jour, comme
+    « Démarrer » dans la sienne (T-E1, D-359), « Terminer » si le rendez-vous est passé (R-26) ;
+    plus rien entre les tuiles et la liste."""
     started = factories.planned(bureau, [technicien], planning.today(), "matin")
     factories.force_status(started, Status.EN_COURS)
     factories.planned(bureau, [technicien], planning.today(), "apres_midi")  # pas démarrée
@@ -263,15 +269,17 @@ def test_add_photos_leads_to_each_intervention_in_progress(
     page = _home(client)
     cards = re.findall(r'<li class="job[^"]*">.*?</li>', page, flags=re.S)
     with_photos = [card for card in cards if "Ajouter des photos" in card]
-    jobs = (started, past)
     assert [_hrefs(card)[-1] for card in with_photos] == [
-        reverse("field:photos", args=[job.number]) for job in jobs
+        reverse("field:photos", args=[started.number])
     ]
-    assert all(job.number in card for job, card in zip(jobs, with_photos, strict=True))
+    # Rendez-vous passé, toujours en cours : « Terminer », comme dans « Mon planning » (R-26).
+    finish = [card for card in cards if ">Terminer<" in card]
+    assert [_hrefs(card)[-1] for card in finish] == [reverse("field:visit", args=[past.number])]
+    assert started.number in with_photos[0] and past.number in finish[0]
     assert "home-actions" not in page
     assert client.get(reverse("field:photos", args=[started.number])).status_code == 200
     # Plus rien en cours : plus de bouton.
-    for job in jobs:
+    for job in (started, past):
         factories.force_status(job, Status.TERMINEE)
     assert "Ajouter des photos" not in _home(client)
 
@@ -306,7 +314,7 @@ def test_latest_activities_are_the_last_ten_events(bureau):
         ("intervention.status", "Terminée", "Intervention terminée"),
         ("intervention.status", "À poursuivre", "Mise « À poursuivre »"),
         ("intervention.status", "Facturée", "Intervention facturée"),
-        ("intervention.status", "Statut inconnu", "Changement de statut"),
+        ("intervention.status", "Statut inconnu", "Changement d'état"),
         (
             "visit.record",
             "Passage 1 · Intervention terminée · Signature du client · récapitulatif SHA-256 0",
@@ -329,6 +337,53 @@ def test_each_event_reads_as_a_short_sentence(bureau, action, new, text):
     record(action, object_type="intervention", object_id=job.pk, field="status", new_value=new)
     latest = activities.latest(Intervention.objects.all())[0]
     assert (latest.text, latest.who, latest.intervention) == (text, "Système", job)
+
+
+def _planned(job, actor, at):
+    return AuditEntry.objects.create(
+        action="intervention.status",
+        actor=actor,
+        object_type="intervention",
+        object_id=str(job.pk),
+        field="status",
+        new_value="Planifiée",
+        at=at,
+    )
+
+
+def test_created_and_planned_together_make_one_card(bureau, make_user):
+    """R-137 : une demande créée avec son rendez-vous (même personne, même minute) fait une seule
+    carte « Reçue et planifiée » ; planifiée plus tard, ou par une autre personne, deux cartes."""
+    together, later, other = (factories.intervention(bureau) for _ in range(3))
+    created = {
+        entry.object_id: entry.at
+        for entry in AuditEntry.objects.filter(action="intervention.create")
+    }
+    _planned(together, bureau, created[str(together.pk)] + timedelta(seconds=40))
+    _planned(later, bureau, created[str(later.pk)] + timedelta(minutes=5))
+    _planned(other, make_user("direction"), created[str(other.pk)] + timedelta(seconds=10))
+    found = {
+        (activity.intervention.pk, activity.text)
+        for activity in activities.latest(Intervention.objects.all())
+    }
+    assert found == {
+        (together.pk, "Reçue et planifiée"),
+        (later.pk, "Intervention planifiée"),
+        (later.pk, "Demande reçue"),
+        (other.pk, "Intervention planifiée"),
+        (other.pk, "Demande reçue"),
+    }
+
+
+def test_merged_cards_still_fill_the_ten_places(bureau):
+    """Une carte réunie n'en retire pas une autre : toujours dix cartes quand il y a de quoi."""
+    jobs = [factories.intervention(bureau) for _ in range(activities.SIZE)]
+    for job in jobs:
+        entry = AuditEntry.objects.get(action="intervention.create", object_id=str(job.pk))
+        _planned(job, bureau, entry.at + timedelta(seconds=5))
+    found = activities.latest(Intervention.objects.all())
+    assert len(found) == activities.SIZE
+    assert {activity.text for activity in found} == {"Reçue et planifiée"}
 
 
 def test_other_journal_lines_are_not_activities(bureau):

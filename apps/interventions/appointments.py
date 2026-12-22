@@ -121,7 +121,9 @@ class Appointment:
             errors["end_date"] = (
                 f"Un rendez-vous couvre {MAX_DAYS} jours au plus : planifiez la suite à part."
             )
-        errors.update(slot_errors(self.slot, self.start_time, self.end_time))
+        # Mêmes règles que le moment d'une étape (spec 024, R2), au nom du champ : « Moment »
+        # partout (R-22).
+        errors.update(slot_errors(self.slot, self.start_time, self.end_time, noun="moment"))
         if errors:
             raise ValidationError(errors)
 
@@ -144,17 +146,32 @@ class Appointment:
             return f"{self.start_time:%H:%M}{dash}{self.end_time:%H:%M}"
         return SHORT[self.slot]
 
-    def label(self) -> str:
-        """Rendez-vous en toutes lettres, tel qu'il est montré et journalisé."""
+    def label(self, year: bool = True) -> str:
+        """Rendez-vous en toutes lettres, tel qu'il est montré et journalisé ; sans l'année pour
+        une notification (relecture du Safari d'iPhone, R-106)."""
         if not self:
             return ""
         if self.slot == AppointmentSlot.HEURE:
             part = f"de {self.start_time:%H:%M} à {self.end_time:%H:%M}"
         else:
             part = IN_A_SENTENCE[self.slot]
+        start, end = long_date(self.start_date, year), long_date(self.end_date, year)
         if self.end_date == self.start_date:
-            return f"{long_date(self.start_date)}, {part}"
-        return f"du {long_date(self.start_date)} au {long_date(self.end_date)}, {part} chaque jour"
+            return f"{start}, {part}"
+        return f"du {start} au {end}, {part} chaque jour"
+
+    def short(self) -> str:
+        """Rendez-vous d'une carte de liste (relecture de l'iPhone, R-131) : « 23.12.2026, 07:30 –
+        12:00 », ou « du 23.12 au 24.12.2026, matin » ; l'année des deux jours s'ils diffèrent."""
+        if not self:
+            return ""
+        if self.end_date == self.start_date:
+            days = f"{self.start_date:%d.%m.%Y}"
+        elif self.end_date.year == self.start_date.year:
+            days = f"du {self.start_date:%d.%m} au {self.end_date:%d.%m.%Y}"
+        else:
+            days = f"du {self.start_date:%d.%m.%Y} au {self.end_date:%d.%m.%Y}"
+        return f"{days}, {self.when(spaced=True)}"
 
 
 def overlapping_days(first: Appointment, second: Appointment) -> list[date]:

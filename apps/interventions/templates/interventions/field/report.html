@@ -3,7 +3,7 @@
 {% block content %}
   <div class="page-head">
     {% include "interventions/field/_back.html" %}
-    <h1 class="i-report">Compte rendu</h1>
+    <h1 class="i-pen">Compte rendu</h1>
     {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
   {% if conflict %}
@@ -27,7 +27,7 @@
       {# Phrases types (F1, FR-020) : un toucher ajoute la phrase à la fin, sur une nouvelle ligne, et enregistre. #}
       <fieldset class="section phrase-buttons">
         <legend>Phrases types</legend>
-        <p class="hint">Un toucher ajoute la phrase à la fin du texte, sur une nouvelle ligne, puis enregistre.</p>
+        <p class="hint">Touchez une phrase : elle s'ajoute au texte et s'enregistre.</p>
         <div class="phrase-choices">
           {% for phrase in phrases %}<button type="submit" name="phrase" value="{{ phrase.pk }}" class="secondary phrase-choice"><span class="visually-hidden">Ajouter : </span>{{ phrase.text }}</button>{% endfor %}
         </div>

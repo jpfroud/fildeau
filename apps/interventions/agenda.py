@@ -11,22 +11,46 @@ Les règles de disponibilité sont dans ``availability`` (fonctions pures).
 import re
 from calendar import monthrange
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from itertools import combinations
 
 from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.utils.text import capfirst
 
 from apps.core.working_hours import SHORT_DAYS, absences_tracked, company_hours
 
-from . import closures, planning, schedules, sites
+from . import closures, meetings, planning, schedules, sites
 from .absences import in_force
-from .appointments import MONTHS, WEEKDAYS, Appointment, long_date
-from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_for
+from .appointments import (
+    MONTHS,
+    NOON,
+    SHORT,
+    WEEKDAYS,
+    Appointment,
+    AppointmentSlot,
+    long_date,
+)
+from .availability import (
+    UNSPECIFIED,
+    DayAbsence,
+    DayHours,
+    DaySite,
+    DayWork,
+    Line,
+    clash,
+    lines_for,
+)
 from .colors import Marker, markers
-from .models import IN_PLANNING, Assignment, Intervention
+from .models import IN_PLANNING, Assignment, Intervention, Meeting, Status
 
-# Repères montrés dans une case du mois ; au-delà, « +N » (FR-003).
+# Repères montrés dans une case du mois ; au-delà, « +N » (FR-003). Quatre au bureau (un nom par
+# ligne) et au planning d'une personne ; deux rangées de quatre à la tablette, où la case a la
+# place (TAB-F12, look-c n° 10) : les quatre de plus sont marqués ``extra``, et le gabarit écrit
+# les deux « +N », que la feuille de style choisit selon la largeur.
 MAX_CHIPS = 4
+WIDE_CHIPS = 8
 
 
 def month_from(value, *, today: date | None = None) -> date:
@@ -97,6 +121,24 @@ def working_on(day: date) -> set[int]:
     return set(_in_planning(day, day).values_list("worker_id", flat=True))
 
 
+def busy_on(day: date) -> dict[int, list[DayWork]]:
+    """Les rendez-vous de chacun ce jour, avec leurs heures, pour l'état du moment (B-G12 : liste
+    « Employés », fiche, envoi d'une urgence) : interventions à faire ou en cours (la visite
+    terminée ou « à poursuivre » est finie pour ce jour, comme dans « Interventions du jour ») et
+    rendez-vous simples (spécification 025). Deux lectures."""
+    found: dict[int, list[DayWork]] = defaultdict(list)
+    left = _in_planning(day, day).filter(intervention__status__in=planning.BUSY)
+    for assignment in left.select_related("intervention"):
+        found[assignment.worker_id].append(_work(assignment.intervention))
+    for meeting in meetings.occupying(day, day):
+        span = meeting.span()
+        start, end = span.minutes()
+        work = DayWork("", span.slot, start, end, meeting.get_kind_display())
+        for person in meeting.people.all():
+            found[person.pk].append(work)
+    return found
+
+
 def _hours() -> dict[int, DayHours]:
     """Horaires de chaque jour de la semaine ; vide tant que la Direction ne les a pas saisis."""
     days = company_hours()
@@ -139,12 +181,13 @@ def _moments_text(moments, day_hours) -> str:
 
 @dataclass(frozen=True)
 class Chip:
-    """Repère d'une case du mois : plein (en intervention), vert (sur chantier, lot F5) ou en
-    pointillé (absent)."""
+    """Repère d'une case du mois : plein (en intervention), avec un casque (sur chantier, lot F5 ;
+    le vert seul se confondait avec la couleur d'une personne, D-521) ou en pointillé (absent)."""
 
     marker: Marker
     absent: bool = False
     site: bool = False
+    extra: bool = False  # au-delà des quatre premiers : montré à la tablette seulement
 
     @property
     def color(self) -> str:
@@ -171,19 +214,48 @@ class MonthDay:
     holiday: str = ""
     # Sur chantier ce jour (lot F5, FR-022), sans intervention ce jour-là.
     on_site: list[Marker] = field(default_factory=list)
+    # En rendez-vous simple ce jour (spécification 025, FR-007), sans intervention ce jour-là :
+    # un repère plein, comme une intervention ; « Offre » écrit sur la case d'une offre à rendre.
+    meeting: list[Marker] = field(default_factory=list)
+    offers: int = 0
     # Moments des étapes d'une partie du jour (spec 024, FR-010), par personne : « matin ».
     on_site_when: dict[int, str] = field(default_factory=dict)
 
     @property
     def chips(self) -> list[Chip]:
         found = [Chip(marker) for marker in self.busy]
+        found += [Chip(marker) for marker in self.meeting]
         found += [Chip(marker, site=True) for marker in self.on_site]
         found += [Chip(marker, absent=True) for marker in self.absent]
-        return found[:MAX_CHIPS]
+        return [
+            replace(chip, extra=index >= MAX_CHIPS) for index, chip in enumerate(found[:WIDE_CHIPS])
+        ]
+
+    @property
+    def _people(self) -> int:
+        return len(self.busy) + len(self.meeting) + len(self.on_site) + len(self.absent)
 
     @property
     def more(self) -> int:
-        return max(0, len(self.busy) + len(self.on_site) + len(self.absent) - MAX_CHIPS)
+        """« +N » après quatre repères."""
+        return max(0, self._people - MAX_CHIPS)
+
+    @property
+    def more_wide(self) -> int:
+        """« +N » après deux rangées de quatre (tablette)."""
+        return max(0, self._people - WIDE_CHIPS)
+
+    @property
+    def taken(self) -> int:
+        """Personnes prises ce jour, en intervention, en rendez-vous ou sur chantier : le chiffre
+        plein du téléphone, à la place des repères et de « +N » (R-13 de la relecture sur iPhone,
+        D-521). Une personne n'a qu'un repère (``month``) : rien n'est compté deux fois."""
+        return len(self.busy) + len(self.meeting) + len(self.on_site)
+
+    @property
+    def away(self) -> int:
+        """Personnes absentes ce jour, sans autre repère : le chiffre en pointillé (D-521)."""
+        return len(self.absent)
 
     def on_site_name(self, marker: Marker) -> str:
         """« Tom Terrain (matin) » ; le nom seul pour une étape de toute la journée."""
@@ -201,11 +273,17 @@ class MonthDay:
         details = []
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
+        if self.meeting:
+            details.append("en rendez-vous : " + ", ".join(m.name for m in self.meeting))
         if self.on_site:
             details.append("sur chantier : " + ", ".join(map(self.on_site_name, self.on_site)))
         if self.absent:
             label = "absences : " if len(self.absent) > 1 else "absence : "
             details.append(label + ", ".join(m.name for m in self.absent))
+        if self.offers:
+            details.append(
+                "offre à rendre" if self.offers == 1 else f"{self.offers} offres à rendre"
+            )
         if not details:
             return f"{head} : aucune intervention ni absence."  # ni chantier (lot F5)
         return f"{head} : {' ; '.join(details)}."
@@ -264,6 +342,19 @@ def month(first: date, *, today: date | None = None) -> Month:
         people[absence.worker_id] = absence.worker
         for day in _covered(absence.span(), start, end):
             absent[day].add(absence.worker_id)
+    # Rendez-vous simples (spécification 025, FR-007) : leurs personnes sont prises ces jours-là ;
+    # une offre n'occupe personne et écrit « Offre » sur la case de son jour (D-526).
+    in_meeting = {day: set() for day in days}
+    offers = dict.fromkeys(days, 0)
+    for meeting in meetings.in_period(start, end):
+        if meeting.is_offer:
+            if meeting.start_date in offers:
+                offers[meeting.start_date] += 1
+            continue
+        for person in meeting.people.all():
+            people.setdefault(person.pk, person)
+            for day in _covered(meeting.span(), start, end):
+                in_meeting[day].add(person.pk)
     hours = _hours()
     closed = closures.closed_days(start, end)
     on_site = {day: set() for day in days}
@@ -286,15 +377,20 @@ def month(first: date, *, today: date | None = None) -> Month:
                 today=day == today,
                 closed=bool(hours) and hours[day.weekday()].closed,
                 busy=_by_name(marks[pk] for pk in busy[day]),
-                # Un seul repère par personne : en intervention, sinon sur chantier, sinon
-                # absent (absent une demi-journée et occupé le même jour : le repère plein).
-                on_site=_by_name(marks[pk] for pk in on_site[day] - busy[day]),
+                # Un seul repère par personne : en intervention, sinon en rendez-vous, sinon sur
+                # chantier, sinon absent (absent une demi-journée et occupé le même jour : le
+                # repère plein).
+                meeting=_by_name(marks[pk] for pk in in_meeting[day] - busy[day]),
+                on_site=_by_name(marks[pk] for pk in on_site[day] - busy[day] - in_meeting[day]),
                 on_site_when={
                     pk: _moments_text(moments[day, pk], hours.get(day.weekday()) if hours else None)
-                    for pk in on_site[day] - busy[day]
+                    for pk in on_site[day] - busy[day] - in_meeting[day]
                 },
-                absent=_by_name(marks[pk] for pk in absent[day] - busy[day] - on_site[day]),
+                absent=_by_name(
+                    marks[pk] for pk in absent[day] - busy[day] - in_meeting[day] - on_site[day]
+                ),
                 holiday=closed.name(day),
+                offers=offers[day],
             )
             for day in days[index : index + 7]
         ]
@@ -315,12 +411,23 @@ def month(first: date, *, today: date | None = None) -> Month:
 
 @dataclass(frozen=True)
 class Visit:
-    """Un rendez-vous du jour, avec ses intervenants (FR-007)."""
+    """Un rendez-vous du jour, avec ses intervenants (FR-007) ; une intervention, ou un rendez-vous
+    simple (``meeting``, spécification 025, FR-008), mêlés dans l'ordre de la vue du jour."""
 
-    intervention: Intervention
-    when: str
+    intervention: Intervention | None
+    when: str  # « Matin » ou « 08:00–10:00 », en gras (TAB-G9)
     people: list[Marker]
     order: tuple
+    meeting: Meeting | None = None
+    when_note: str = ""  # « heure non précisée », en petit sous le moment (TAB-G9)
+    # Personnes prises ailleurs en même temps (N-G2) : le rendez-vous et elles en rouge, avec la
+    # phrase écrite, jamais la couleur seule.
+    clashes: frozenset = frozenset()
+
+    @property
+    def clash_names(self) -> str:
+        """Les personnes prises ailleurs à la même heure, dans l'ordre du rendez-vous (N-G2)."""
+        return ", ".join(marker.name for marker in self.people if marker.worker.pk in self.clashes)
 
 
 @dataclass(frozen=True)
@@ -341,6 +448,8 @@ class DayView:
     # Jour férié observé ou fermeture (lot F4) : son nom ; jours fériés connus (canton choisi).
     holiday: str = ""
     holidays_known: bool = True
+    # Offres à rendre de ce jour, en tête de la liste, sans heure (spécification 025, D-525).
+    offers: list = field(default_factory=list)
 
     @property
     def label(self) -> str:
@@ -366,7 +475,35 @@ class DayView:
 def _work(intervention) -> DayWork:
     appointment = Appointment.of(intervention)
     start, end = appointment.minutes()
-    return DayWork(intervention.number, appointment.slot, start, end)
+    running = intervention.status == Status.EN_COURS
+    return DayWork(intervention.number, appointment.slot, start, end, running=running)
+
+
+def _moment(work: DayWork) -> tuple[str, str]:
+    """« Matin » en gras et « heure non précisée » en petit dessous (TAB-G9) ; une heure précise
+    seule ; un rendez-vous simple sans heure n'a que son moment (R6 de la spécification 025)."""
+    if work.precise:
+        return work.when, ""
+    return capfirst(SHORT[work.slot]), "" if work.meeting else UNSPECIFIED
+
+
+def _clashing(taken: dict[int, list[tuple[str, DayWork]]]) -> dict[str, frozenset]:
+    """Par rendez-vous du jour, les personnes prises ailleurs en même temps (N-G2)."""
+    found: dict[str, set[int]] = defaultdict(set)
+    for person, items in taken.items():
+        for (key, work), (other_key, other) in combinations(items, 2):
+            if key != other_key and clash(work, other):
+                found[key].add(person)
+                found[other_key].add(person)
+    return {key: frozenset(people) for key, people in found.items()}
+
+
+def _day_order(work: DayWork) -> tuple:
+    """Ordre des rendez-vous du jour (FR-007, R-32 de la relecture sur iPhone) : le matin, ses
+    heures précises comprises (« 08:00–10:00 » ne vient plus après chaque « journée »), puis
+    « journée », puis l'après-midi et ses heures ; dans chaque partie par début, fin et numéro."""
+    part = 1 if work.slot == AppointmentSlot.JOURNEE else 0 if work.start < NOON else 2
+    return (part, work.start, work.end, work.number)
 
 
 @dataclass
@@ -382,6 +519,10 @@ class _DaySources:
     on_site: dict
     marks: dict
     worked: object
+    # Rendez-vous simples du jour (spécification 025, R3) : ceux qui prennent leurs personnes,
+    # puis les offres à rendre, qui n'en prennent aucune.
+    held: list = field(default_factory=list)
+    offers: list = field(default_factory=list)
 
 
 def _sources(day: date, today: date) -> _DaySources:
@@ -402,6 +543,12 @@ def _sources(day: date, today: date) -> _DaySources:
     }
     for item in (*assignments, *absences):
         people.setdefault(item.worker_id, item.worker)
+    # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne ce jour-là.
+    found = list(meetings.in_period(day, day))
+    held = [meeting for meeting in found if not meeting.is_offer]
+    for meeting in held:
+        for person in meeting.people.all():
+            people.setdefault(person.pk, person)
     on_site: dict[int, list[DaySite]] = defaultdict(list)
     for span in spans:
         # Moment de l'étape (spec 024, R4, R6) : un jour sans la moitié qu'il couvre (un samedi
@@ -424,7 +571,18 @@ def _sources(day: date, today: date) -> _DaySources:
         # Jours de travail des temps partiels (lot F6, D-268) : une lecture pour tous ;
         # « Disponible » seulement dans les plages de leurs demi-journées travaillées (R3).
         worked=schedules.half_days(people, day, day),
+        held=held,
+        offers=[meeting for meeting in found if meeting.is_offer],
     )
+
+
+def _meeting_work(meeting: Meeting) -> DayWork:
+    """Un rendez-vous simple comme travail du jour (spécification 025, R3) : ses demi-journées ou
+    ses heures, sa sorte, sa fiche ; il prend ses personnes comme une intervention."""
+    span = meeting.span()
+    start, end = span.minutes()
+    url = reverse("planning:meeting", args=[meeting.pk])
+    return DayWork("", span.slot, start, end, meeting.get_kind_display(), url)
 
 
 def _worker_days(
@@ -438,6 +596,12 @@ def _worker_days(
     works: dict[int, list[DayWork]] = defaultdict(list)
     for assignment in sources.assignments:
         works[assignment.worker_id].append(_work(assignment.intervention))
+    # Rendez-vous simples (spécification 025) : la journée de chacun les compte, ici et dans
+    # le choix des intervenants (worker_lines).
+    for meeting in sources.held:
+        work = _meeting_work(meeting)
+        for person in meeting.people.all():
+            works[person.pk].append(work)
     offs: dict[int, list[DayAbsence]] = defaultdict(list)
     for absence in sources.absences:
         reason = absence.get_reason_display().lower() if reasons else ""
@@ -484,23 +648,51 @@ def day(day: date, *, today: date | None = None) -> DayView:
     sources = _sources(day, today)
     marks = sources.marks
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
+    # Les rendez-vous de chaque personne, pour voir qui est pris deux fois en même temps (N-G2).
+    taken: dict[int, list[tuple[str, DayWork]]] = defaultdict(list)
     for assignment in sources.assignments:
         intervention = assignment.intervention
         grouped.setdefault(intervention.pk, (intervention, []))[1].append(
             marks[assignment.worker_id]
         )
-    visits = []
+        taken[assignment.worker_id].append((f"i{intervention.pk}", _work(intervention)))
+    keyed: list[tuple[str, Visit]] = []
     for intervention, people_of_visit in grouped.values():
         work = _work(intervention)
-        visits.append(
-            Visit(
-                intervention,
-                work.when,
-                _by_name(people_of_visit),
-                (work.start, work.end, intervention.number),
+        when, note = _moment(work)
+        keyed.append(
+            (
+                f"i{intervention.pk}",
+                Visit(
+                    intervention,
+                    when,
+                    _by_name(people_of_visit),
+                    _day_order(work),
+                    when_note=note,
+                ),
             )
         )
-    visits.sort(key=lambda visit: visit.order)
+    for meeting in sources.held:
+        work = _meeting_work(meeting)
+        keyed.append(
+            (
+                f"m{meeting.pk}",
+                Visit(
+                    None,
+                    capfirst(meeting.span().when()),
+                    _by_name([marks[person.pk] for person in meeting.people.all()]),
+                    (*meetings.day_order(meeting)[:3], f"~{meeting.pk:09d}"),
+                    meeting,
+                ),
+            )
+        )
+        for person in meeting.people.all():
+            taken[person.pk].append((f"m{meeting.pk}", work))
+    clashing = _clashing(taken)
+    visits = sorted(
+        (replace(visit, clashes=clashing.get(key, frozenset())) for key, visit in keyed),
+        key=lambda visit: visit.order,
+    )
     day_hours, closed = sources.day_hours, sources.closed
     return DayView(
         day=day,
@@ -512,4 +704,5 @@ def day(day: date, *, today: date | None = None) -> DayView:
         closed=day_hours is not None and day_hours.closed,
         holiday=closed.name(day),
         holidays_known=closed.known,
+        offers=sources.offers,
     )

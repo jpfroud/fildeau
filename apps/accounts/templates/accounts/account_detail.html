@@ -28,6 +28,8 @@
     </form>
     <section class="card" aria-labelledby="securite">
       <h2 id="securite" class="card-title i-lock">Connexion et sécurité</h2>
+      {% url 'accounts:unlock' account.pk as unlock_url %}
+      {% include "accounts/_blocked.html" with until=blocked_until action=unlock_url %}
       <dl class="emp-access">
         <div><dt>Identifiant</dt><dd>{{ account.username }}</dd></div>
         {% if account.provisional_until %}<div><dt>Mot de passe provisoire</dt><dd>{% include "accounts/_provisional.html" with person=account only %}</dd></div>{% endif %}

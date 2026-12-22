@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image, ImageFile
 
+from apps.core import decoding
 from apps.core.submissions import ALREADY
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
@@ -657,8 +658,8 @@ def test_a_busy_server_is_explained_once_for_the_whole_sending(
     vient pas, l'envoi est refusé avec un message sous le champ, après une seule attente pour
     toutes ses photos, et rien n'est enregistré."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     reduce, tried = photos.reduce, []
 
     def counted(uploaded):

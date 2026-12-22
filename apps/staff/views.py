@@ -26,7 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.audit import record
 from apps.core.policies import access_policy
-from apps.core.seen import locked
+from apps.core.seen import locked, locked_row
 from apps.core.templatetags.texts import de
 from apps.interventions import colors, planned
 from apps.interventions.absences import with_reasons
@@ -51,7 +51,15 @@ from .forms import (
     WorkScheduleForm,
     year_from,
 )
-from .models import YEARS, Closure, LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
+from .models import (
+    YEARS,
+    Closure,
+    LeaveEntitlement,
+    LeaveKind,
+    LeaveRequest,
+    LeaveStatus,
+    StaffSettings,
+)
 from .search import employees_for, searched
 
 office = access_policy("office")
@@ -1040,15 +1048,21 @@ def schedule(request, pk):
 @require_http_methods(["GET", "POST"])
 def retention(request):
     """« Conservation », onglet de Paramètres (FR-019, FR-032, D-428) : la durée après laquelle
-    absences, congés et documents d'un employé parti sont effacés la nuit."""
-    form = RetentionForm(
-        request.POST or None,
-        initial={"retention_years": holidays.current_settings().retention_years},
-    )
+    absences, congés et documents d'un employé parti sont effacés la nuit. Une durée qui efface
+    quelque chose pose d'abord la question, avec les nombres de la nuit ; elle la repose si
+    ces nombres ont changé avant la réponse (D-711)."""
+    saved = locked_row(request, StaffSettings).retention_years
+    form = RetentionForm(request.POST or None, initial={"retention_years": saved})
     if request.method == "POST" and form.is_valid():
-        if purge.save_retention(form.cleaned_data["retention_years"], actor=request.user):
+        years, confirmed = form.cleaned_data["retention_years"], form.cleaned_data["confirmed"]
+        going = purge.coming(years)
+        if years != saved and going.by_age and confirmed != going.code:
+            context = {"form": form, "years": years, "going": going, "again": confirmed}
+            return render(request, "staff/retention_confirm.html", context)
+        if purge.save_retention(years, actor=request.user):
             messages.success(request, "Durée de conservation enregistrée.")
         else:
             messages.info(request, "Rien n'a changé.")
         return redirect("staff:retention")
-    return render(request, "staff/retention.html", {"form": form})
+    context = {"form": form, "tonight": purge.coming(saved), "last": purge.last_erasure()}
+    return render(request, "staff/retention.html", context)

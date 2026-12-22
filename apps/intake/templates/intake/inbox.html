@@ -60,7 +60,7 @@
                   <span class="hint">Rien de proposé</span>
                 {% endif %}
               </td>
-              <td class="row-end"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% if order.duplicate_of_id %}<span class="hint">Déjà reçu le {{ order.duplicate_received_at|date:"d.m.Y" }}</span>{% elif order.processed_at %}<span class="hint">Le {{ order.processed_at|date:"d.m.Y" }}</span>{% endif %}<a class="row-go" href="{% url 'intake:detail' order.pk %}" tabindex="-1" aria-hidden="true"></a></td>
+              <td class="row-end"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% if order.duplicate_of_id %}<span class="hint">Déjà reçu le {{ order.duplicate_received_at|date:"d.m.Y" }}</span>{% elif order.known %}<span class="hint">Déjà reçu</span>{% elif order.processed_at %}<span class="hint">Le {{ order.processed_at|date:"d.m.Y" }}</span>{% endif %}<a class="row-go" href="{% url 'intake:detail' order.pk %}" tabindex="-1" aria-hidden="true"></a></td>
             </tr>
           {% endfor %}
         </tbody>

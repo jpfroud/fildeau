@@ -11,8 +11,10 @@ service) : une erreur annule le geste.
 - Au premier, le groupe est créé (nom « numéro · nom du chantier » coupé pour tenir dans les
   60 caractères avec son suffixe « (2) »… si le nom est pris, chaque essai dans un point de
   sauvegarde), avec le responsable, l'équipe par défaut et les équipes des étapes (comptes
-  actifs du personnel) ; ensuite seuls les sous-traitants changent : les employés se gèrent à
-  la main (FR-027).
+  actifs du personnel). Ensuite, un employé ajouté à une étape y entre aussi, prévenu comme
+  tout ajout (constat R45-5, V6 du cahier, D-624) ; personne n'en sort avec sa dernière étape,
+  et celui que quelqu'un a retiré du groupe n'y revient pas tout seul : le reste des employés
+  se gère à la main (FR-027).
 - Le lien n'est jamais retiré : un chantier annulé perd ses sous-traitants et retrouve le même
   groupe s'il est rétabli. Un groupe archivé suit toujours les étapes (cloisonnement, TM-074).
 
@@ -28,7 +30,7 @@ from django.db import IntegrityError, transaction
 
 from apps.accounts.models import Role
 from apps.chat import services as chat
-from apps.chat.models import MAX_NAME, Membership
+from apps.chat.models import MAX_NAME, Event, Membership, Message
 from apps.worksites.models import Step, Worksite
 
 from .models import WorksiteGroup
@@ -69,6 +71,23 @@ def _employees(worksite: Worksite) -> list:
     return list(chosen.distinct().order_by("last_name", "first_name", "pk"))
 
 
+def _joining_employees(worksite: Worksite, group) -> list:
+    """Employés actifs des équipes d'étapes pas encore membres, que personne n'a retirés du
+    groupe (D-624)."""
+    members = Membership.objects.filter(group=group).values("user_id")
+    removed = Message.objects.filter(
+        group=group, event=Event.REMOVED, subject__isnull=False
+    ).values("subject_id")
+    return list(
+        get_user_model()
+        .objects.staff()
+        .filter(is_active=True, pk__in=_in_steps(worksite))
+        .exclude(pk__in=members)
+        .exclude(pk__in=removed)
+        .order_by("last_name", "first_name", "pk")
+    )
+
+
 def _create(worksite: Worksite, actor, wanted: list):
     members = _employees(worksite) + wanted
     for attempt in count(1):
@@ -107,6 +126,10 @@ def reconcile(worksite: Worksite, *, actor) -> None:
     if gone:
         for person in get_user_model().objects.filter(pk__in=gone).order_by("pk"):
             chat.linked_remove(group, actor=actor, user=person)
+    if worksite.cancelled_at is None and group.is_active:
+        joining = _joining_employees(worksite, group)
+        if joining:
+            chat.linked_add(group, actor=actor, users=joining)
 
 
 def on_team_changed(sender, *, worksite, actor, **kwargs) -> None:

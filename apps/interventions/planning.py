@@ -5,6 +5,7 @@ Les règles du rendez-vous sont dans ``appointments`` (D-032).
 """
 
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -233,6 +234,24 @@ class Cell(list):
         self.day = day
 
 
+# Type de voie et article qu'une barre étroite du planning n'écrit pas (G7, D-362) : « Rue de
+# Lausanne 42 » devient « Lausanne 42 ». Formes entières et abréviations courantes à Genève.
+_ROAD = re.compile(
+    r"^(?:rue|ruelle|route|chemin|avenue|boulevard|place|quai|rampe|impasse|allée|promenade|"
+    r"passage|sentier|esplanade|square|cours|clos|cité|pont|parc|port|voie|"
+    r"ch|av|rte|bd|pl|imp|prom)\.?\s+"
+    r"(?:de\s+la\s+|de\s+l['’]|du\s+|des\s+|de\s+|d['’]|la\s+|le\s+|les\s+|l['’]|à\s+la\s+|au\s+|aux\s+)?",
+    re.IGNORECASE,
+)
+
+
+def short_street(line: str) -> str:
+    """La rue sans son type de voie ni son article ; la ligne entière s'il ne resterait qu'un
+    numéro, ou si elle ne commence pas par un type de voie (« Grand-Rue 12 »)."""
+    rest = _ROAD.sub("", line, count=1)
+    return rest if rest != line and any(char.isalpha() for char in rest) else line
+
+
 @dataclass(frozen=True)
 class Bar:
     """Une intervention sur la ligne d'un intervenant (M4, D-130, D-137). Colonnes en
@@ -263,6 +282,12 @@ class Bar:
         if self.site:
             return self.site.title
         return f"{self.kind} – {self.place}"
+
+    @property
+    def short_place(self) -> str:
+        """« Lausanne 42 » : ce qu'écrit une barre de moins de 13 rem, où « Rue de » prenait la
+        place du nom (G7, D-362) ; le libellé entier reste lu et dans l'infobulle."""
+        return short_street(self.place)
 
     @property
     def order(self) -> tuple:

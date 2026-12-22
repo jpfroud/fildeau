@@ -190,6 +190,25 @@ a:hover { text-decoration-thickness: 2px; }
   background: var(--surface);
   color: var(--text);
 }
+/* Téléphone (D-351) : Safari d'iOS 26 laisse voir la page défilée sous l'heure et la batterie
+   (captures de JP) ; il peint cette zone de la couleur de fond d'un élément fixe collé en haut,
+   pleine largeur et d'au moins 6 px. Bande de la couleur du fond, sans effet ni dégradé (Safari
+   ne les reprend pas), sous les dialogues et le menu (couche du haut) ; écran d'accueil : la
+   zone de l'encoche entière. */
+.status-cover { display: none; }
+@media screen and (max-width: 47.99rem) {
+  .status-cover {
+    display: block;
+    position: fixed;
+    z-index: 20;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: max(8px, env(safe-area-inset-top));
+    background-color: var(--bg);
+    pointer-events: none;
+  }
+}
 
 .visually-hidden {
   position: absolute;
@@ -318,6 +337,17 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .menu-button:hover { background: rgba(255, 255, 255, 0.06); border: 0; }
 .menu-icon { --icon: var(--i-menu); display: inline-flex; }
 .menu-icon::before { width: 1.6rem; height: 1.6rem; }
+/* Téléphone (passe d'affichage, D-351) : le ☰ et le logo sur la ligne de la loupe et de la
+   cloche (haut à 0,6 rem, comme la barre du haut), et l'en-tête assez haut pour que la traînée
+   passe sous les icônes, comme s1-08 et s1-09, quel que soit le logo. Avec un logo d'une ligne,
+   l'en-tête faisait 75 px : la traînée coupait le ☰, la loupe et la cloche, et le ☰ était 5 px
+   plus bas qu'elles (captures de JP, iPhone, 21.12.2026). À l'écran seulement : une page imprimée
+   plus étroite que 768 px garde son en-tête d'impression. */
+@media screen and (max-width: 47.99rem) {
+  .signed-in .site-header { min-height: calc(0.6rem + 44px + 2.6rem + 0.3rem); }
+  .signed-in .menu-button { margin-top: 0.15rem; }
+  .signed-in .brand { align-self: start; margin-top: 0.15rem; }
+}
 
 .brand {
   grid-column: 2;
@@ -877,11 +907,13 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
 @media (min-width: 64rem) {
   h1 {
     min-height: 0;
+    min-width: min(12rem, 100%);
     margin: 0 0 1rem 0.45rem;
     display: flex;
     align-items: center;
     font-size: 1.6rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
   h2 { font-size: 1.25rem; }
   .page-date { margin: -0.25rem 0 0.95rem 0.45rem; font-size: 1.03rem; }
@@ -890,17 +922,24 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
   .content > h1:not(:has(+ .page-date)) { margin-bottom: 2.75rem; }
   /* Un lien de retour au-dessus du titre passe à sa gauche, en petit bouton, comme le bouton
      retour devant le titre des maquettes du téléphone : le titre reste dans la barre du haut,
-     au-dessus de la traînée lumineuse (D-143). */
-  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; margin: 0 0.75rem 0 0.45rem; }
+     au-dessus de la traînée lumineuse (D-143). Un nom long (adresse, chantier, article) ne pousse
+     plus le titre sous la cloche ni en colonne de lettres : le bouton garde au plus 18 rem (35 % de
+     la page au plus) et se coupe par des points de suspension, le nom entier restant dans le lien ;
+     le titre garde au moins 12 rem à côté (sinon il passe dessous), et un mot plus long que sa
+     place s'y coupe (D-360). */
+  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; max-width: min(18rem, 35%); margin: 0 0.75rem 0 0.45rem; }
   .content > p:first-child:has(> a:only-child):has(+ h1) > a {
-    display: inline-flex;
-    align-items: center;
+    display: block;
+    overflow: hidden;
     min-height: 2rem;
     padding: 0 0.75rem;
     color: var(--text);
     font-size: 0.875rem;
     font-weight: 600;
+    line-height: calc(2rem - 2px);
     text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: #0d1f2c;
     border: 1px solid rgba(150, 190, 215, 0.45);
     border-radius: 8px;
@@ -1093,9 +1132,22 @@ form.request-form { max-width: 46rem; }
 .field.check label { grid-row: 1; grid-column: 2; display: flex; align-items: center; min-height: 44px; margin-bottom: 0; }
 .field.check .helptext, .field.check div[id$="_helptext"], .field.check .errorlist { grid-column: 2; margin-top: 0; }
 .field .helptext, .field div[id$="_helptext"] { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
+/* Téléphone (D-353) : l'aide passe sous son champ, à 0,3 rem, au lieu d'être collée au champ
+   qui la suit ; deux champs côte à côte gardent libellés et champs alignés quand un seul a une
+   aide (« Premier jour » et « Dernier jour », captures de JP). L'ordre du code ne change pas
+   (libellé, aide, erreurs, champ) : l'aide reste liée au champ (aria-describedby). Le
+   paragraphe d'introduction d'une page s'écarte du premier libellé (« Type »). */
+@media (max-width: 47.99rem) {
+  .field:not(.check):has(> .helptext), .field > fieldset:has(> .helptext) { display: flex; flex-direction: column; }
+  .field:not(.check) > .helptext { order: 1; margin: 0; }
+  .field > fieldset > .helptext { order: 1; margin: 0.15rem 0 0; }
+  .field > .helptext ~ :is(input, select, textarea) { margin-bottom: 0.3rem; }
+  main > p.hint { margin-bottom: 0.9rem; }
+}
 
 input[type="text"], input[type="password"], input[type="email"], input[type="tel"],
-input[type="search"], input[type="date"], input[type="time"], input[type="number"], select,
+input[type="search"], input[type="date"], input[type="time"], input[type="month"],
+input[type="week"], input[type="datetime-local"], input[type="number"], select,
 textarea {
   width: 100%;
   min-height: 48px;
@@ -1113,6 +1165,63 @@ textarea { line-height: 1.5; }
 input[type="checkbox"], input[type="radio"] { accent-color: #1a86ff; }
 .has-error input, .has-error select, .has-error textarea { border-color: var(--danger-text); }
 
+/* Champs de date et d'heure (D-370) : sans apparence native. Sur iPhone, le moteur de Safari
+   impose sinon `box-sizing: content-box` et une largeur minimale (RenderThemeIOS) : le champ
+   dépassait son cadre de 29 px (marge intérieure et bordure), deux champs côte à côte se
+   chevauchaient. Valeur à gauche ; même hauteur que les autres champs, même vide. */
+input[type="date"], input[type="time"], input[type="month"], input[type="week"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input::-webkit-date-and-time-value { min-height: 1.5em; margin: 0; text-align: left; }
+/* Un champ vide n'affiche rien sur iPhone : icône du calendrier ou de l'horloge, réservée à iOS
+   (Chromium garde son propre bouton, sans doublon). */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="time"], input[type="month"], input[type="week"],
+  input[type="datetime-local"] {
+    padding-right: 2.6rem;
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 1.15rem;
+  }
+  input[type="date"], input[type="month"], input[type="week"], input[type="datetime-local"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M8 15.5h3'/%3E%3C/svg%3E");
+  }
+  input[type="time"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  }
+}
+/* Menus déroulants (D-371) : sans apparence native, avec la flèche des icônes du site. Sur
+   iPhone, le menu natif remplaçait notre hauteur minimale (42 px mesurés au lieu de 48, sous
+   les 44 px tactiles). Ailleurs, seule la flèche change. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+}
+select:not([multiple]):not([size]) {
+  padding-right: 2.6rem;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4'%3E%3Cpath d='m5.5 9.5 6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1.1rem;
+}
+/* Couleurs forcées (contraste élevé de Windows) : les contrôles natifs, qui suivent le thème. */
+@media (forced-colors: active) {
+  input[type="date"], input[type="time"], input[type="month"], input[type="week"],
+  input[type="datetime-local"], select {
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+  select:not([multiple]):not([size]) { padding-right: 0.85rem; background-image: none; }
+}
+
 input[type="file"] { min-height: 44px; max-width: 100%; color: var(--muted); }
 input[type="file"]::file-selector-button {
   min-height: 44px;
@@ -1125,6 +1234,18 @@ input[type="file"]::file-selector-button {
   border: 1px solid var(--edge-strong);
   border-radius: 12px;
   cursor: pointer;
+}
+/* Champ rempli par le navigateur (Trousseau d'iCloud, Chrome) : jaune pâle ou bleu clair, texte
+   noir, par une règle du navigateur que la page ne peut pas remplacer. Une ombre intérieure de la
+   couleur du champ le recouvre ; texte et curseur de la couleur du site ; l'anneau du focus
+   revient avec elle (D-356). */
+input:-webkit-autofill, select:-webkit-autofill, textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: inset 0 0 0 1000px var(--field), inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-autofill:focus {
+  box-shadow: inset 0 0 0 1000px var(--field), 0 0 0 3px rgba(34, 211, 245, 0.18);
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -1286,6 +1407,41 @@ table.row-table td.row-action { width: 1%; text-align: right; }
 @media (min-width: 48.01rem) and (max-width: 71.99rem) {
   table.row-table .col-opt { display: none; }
 }
+/* Rue longue (passe bureau et tablette, D-361) : dès 769 px, elle passe à la ligne au lieu
+   d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
+   « Planifier », état, chevron) hors de l'écran. La colonne garde 11,5 rem, la place d'une rue
+   courante sur une ligne (9 rem sous 1152 px) ; aucun minimum dans le cadre du choix de
+   « Rattacher à une demande » (46 rem), ni sous 1152 px dans une liste de six colonnes ou plus
+   (« À facturer »). */
+@media (min-width: 48.01rem) {
+  .row-street { white-space: normal; }
+  /* Jamais un numéro seul sur sa ligne (« Chemin des / Tests 3 », pas « Chemin des Tests / 3 »)
+     là où le navigateur sait éviter un dernier mot isolé. */
+  table.row-table td.row-place { min-width: 11.5rem; text-wrap-style: pretty; }
+  .intake-pick table.row-table td.row-place { min-width: auto; }
+}
+/* Dès 1280 px, la place ne manque plus : une rue ordinaire reste sur une ligne, comme avant, et
+   seule une rue de plus de 14 rem se plie, sans élargir la colonne ; les autres colonnes n'ont plus
+   à céder leur place aux rues ordinaires (D-361). Dans le cadre du choix de « Rattacher à une
+   demande », la rue reste libre. */
+@media (min-width: 80rem) {
+  .row-street { display: block; width: max-content; max-width: 14rem; }
+  table.row-table td.row-place { min-width: auto; }
+  .intake-pick .row-street { display: inline; width: auto; max-width: none; }
+}
+/* De 769 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
+   marges de ses cellules et cache l'icône ronde, décorative : elle tient sans défiler (D-361). */
+@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+  table.row-table:has(> thead th:nth-child(7)) :is(th, td) { padding-right: 0.55rem; padding-left: 0.55rem; }
+  table.row-table:has(> thead th:nth-child(7)) .row-icon { display: none; }
+}
+/* De 769 à 1151 px (D-361) : dans une liste avec un lieu, la pastille « Urgent » passe au-dessus
+   de la date de réception, qui reste d'un bloc. */
+@media (min-width: 48.01rem) and (max-width: 71.99rem) {
+  table.row-table:has(td.row-place) td.number .hint > .badge { display: flex; width: fit-content; margin: 0.1rem 0; }
+  table.row-table td.row-place { min-width: 9rem; }
+  table.row-table:has(> thead th:nth-child(6)) td.row-place, .intake-pick table.row-table td.row-place { min-width: auto; }
+}
 /* Icône ronde en tête de ligne (la photo de la maquette) : document, alerte si urgente. */
 .row-icon {
   flex: none;
@@ -1402,6 +1558,13 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .list-search input[type="search"] { text-overflow: ellipsis; }
 .list-search input[type="search"]:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .list-search-clear { flex: none; display: inline-flex; align-items: center; min-height: 2.5rem; font-size: 0.875rem; font-weight: 600; }
+/* Téléphone : Safari d'iOS agrandit la page quand on touche un champ écrit à moins de 16 px, et
+   elle reste agrandie ; barre et « Effacer » d'au moins 44 px, la cible au doigt (D-355). Le
+   bureau garde les 40 px de la maquette « Employés ». */
+@media (max-width: 47.99rem) {
+  .list-search--bar input[type="search"] { min-height: 44px; font-size: 1rem; }
+  .list-search-clear { min-height: 44px; }
+}
 @media (min-width: 64rem) {
   .list-bar > .button { min-height: 2.5rem; padding: 0.35rem 1.05rem; font-size: 0.9375rem; font-weight: 600; border-color: #5cc4ff; border-radius: 10px; box-shadow: 0 0 18px rgba(0, 140, 255, 0.85), 0 0 4px rgba(120, 205, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 }
@@ -1715,6 +1878,12 @@ fieldset.section > legend + * { clear: both; }
   cursor: pointer;
 }
 input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }
+/* Téléphone (D-353) : trois choix ou plus, un par ligne. À la suite, le dernier tombait seul
+   sur une deuxième ligne, avec un grand vide (« Après-midi », captures de JP). */
+@media (max-width: 47.99rem) {
+  .radios:has(> :nth-child(3)) { display: flex; flex-direction: column; align-items: flex-start; }
+  .radios:has(> :nth-child(3)) > div { margin-right: 0; }
+}
 
 .field-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .field-row > .field { flex: 1 1 12rem; }
@@ -1726,6 +1895,21 @@ form.filters { max-width: none; margin: 0 0 1rem; padding: 0.85rem 1.05rem 0.4re
 form.filters .field-row { align-items: flex-end; }
 form.filters .field { margin-bottom: 0.55rem; }
 form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
+/* Téléphone (D-354) : les filtres ouverts prenaient tout l'écran avant la première intervention
+   (captures de JP) ; ils se replient derrière « Filtrer (n) », n filtres choisis, et s'ouvrent
+   d'eux-mêmes si l'un est invalide. Au bureau, toujours ouverts, sans le bouton, là où le
+   navigateur sait afficher le contenu d'un details fermé ; ailleurs, le bouton reste. */
+.filters-fold { margin: 0 0 1rem; }
+.filters-fold > summary { list-style: none; }
+.filters-fold > summary::-webkit-details-marker { display: none; }
+.filters-fold[open] > summary { margin-bottom: 0.6rem; }
+.filters-fold > form.filters { margin-bottom: 0; }
+@media (min-width: 48rem) {
+  @supports selector(::details-content) {
+    .filters-fold > summary { display: none; }
+    .filters-fold::details-content { display: block; content-visibility: visible; }
+  }
+}
 /* Compte, exports et ordre d'une liste sur une ligne. */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.5rem; }
 .list-head p, .list-head .actions { margin: 0; }
@@ -2390,11 +2574,23 @@ a.bar-link {
 a.bar-link::before { width: 1.05rem; height: 1.05rem; }
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
+.bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : la rue seule. */
 .bar { container-type: inline-size; }
 @container (max-width: 13rem) {
   /* Caché à l'écran seulement : la nature reste lue par les lecteurs d'écran (lot F14). */
   .bar-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* La rue sans son type de voie ni son article (« Lausanne 42 ») : « Rue de » ne prend plus la
+     place du nom ; la rue entière reste lue par les lecteurs d'écran et dans l'infobulle (G7,
+     D-362). */
+  .bar-street:has(+ .bar-short) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar-short { display: inline; }
+}
+/* Barre très étroite (moins de 90 px) : plus d'icône, la couleur dit le type ; l'alerte d'une
+   urgence ou d'un chantier en retard reste, jamais dite par la couleur seule (D-362). */
+@container (max-width: 5.6rem) {
+  .bar:not(.bar--urgent, .ws-bar--late) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
@@ -2479,6 +2675,31 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   background: linear-gradient(180deg, #0b3f78, #062a52);
   border-color: var(--active-edge);
   box-shadow: 0 0 10px rgba(0, 150, 255, 0.5), inset 0 0 8px rgba(0, 140, 255, 0.25);
+}
+/* Téléphone (D-352) : la barre d'onglets prend toute la largeur du contenu (elle s'arrêtait
+   avant le bord droit, captures de JP) ; onglets de même largeur quand ils tiennent, sinon une
+   seule rangée qui défile de côté, l'onglet ouvert amené en vue (core/shell.js) : les huit
+   onglets des réglages passaient sur trois lignes aux colonnes irrégulières. Onglets de 44 px. */
+@media (max-width: 47.99rem) {
+  .tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a {
+    flex: 1 0 0;
+    min-width: max-content;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    font-size: 0.95rem;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .list-bar > .tabs, .planning-bar > .tabs { flex: 1 1 100%; min-width: 0; }
 }
 .planning-card { padding-top: 0.85rem; }
 .planning-card .table-wrap { margin: 0 -0.35rem; border: 0; background: none; box-shadow: none; }
@@ -2626,6 +2847,11 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 }
 .people { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
 .people li, .availability .who { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* Une pastille d'initiales ne rétrécit jamais : le nom à côté passe à la ligne (« F… » pour
+   « Félix Fontaine » dans le planning du jour à 1024 px, F3, D-362). */
+@media (min-width: 48.01rem) {
+  .people li > .chip, .availability .who > .chip { flex: none; }
+}
 .availability .who { font-weight: 700; }
 .availability ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
 .availability .available { color: var(--green-text); font-weight: 700; }
@@ -2638,6 +2864,16 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
   .day-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .day-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+/* Téléphone (D-353) : les sept jours sur une rangée de colonnes égales, ou quatre et trois sous
+   400 px ; « Dim » ne tombe plus seul sur une deuxième ligne. La pastille prend toute sa colonne,
+   sans marge intérieure (sélecteur plus précis que la règle de base, plus bas) ; 44 px au moins. */
+@media (max-width: 47.99rem) {
+  .day-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
+  .day-chips .day-chip label { width: 100%; padding: 0; }
+}
+@media (max-width: 24.99rem) {
+  .day-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+}
 .day-chip { position: relative; }
 /* La case reste la vraie commande (clavier, lecteur d'écran) : invisible, posée sur la pastille. */
 .day-chip input {
@@ -2689,6 +2925,20 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
   .list-bar:has(> .section-tabs > :nth-child(4)) { flex-wrap: wrap; }
   .list-bar:has(> .section-tabs > :nth-child(4)) > .list-search--bar { order: 1; flex: 1 1 100%; max-width: 40rem; }
 }
+/* Rubrique à cinq onglets (« Bons régie / Demandes », avec « Entretiens ») : avec des polices
+   plus larges que celles du poste (tablette, CI), sa barre ne tenait plus sur une ligne de 1152 à
+   1279 px et toute la page défilait de côté (93 px à 1180 px). La recherche y passe dessous, comme
+   sous 1152 px (D-361). */
+@media (min-width: 72rem) and (max-width: 79.99rem) {
+  .list-bar:has(> .section-tabs > :nth-child(5)) { flex-wrap: wrap; }
+  .list-bar:has(> .section-tabs > :nth-child(5)) > .list-search--bar { order: 1; flex: 1 1 100%; max-width: 40rem; }
+}
+/* Rubrique aux sept onglets seuls (« Tableaux ») : avec des polices plus larges que celles du
+   poste, ils dépassaient la page à 1024 px et toute la page défilait de côté (112 px). La barre
+   d'onglets ne dépasse plus sa ligne : les derniers passent dessous (D-361). */
+@media (min-width: 64rem) {
+  .list-bar > .tabs { max-width: 100%; }
+}
 /* Objet d'un e-mail ou nom de fichier : long, il passe à la ligne au lieu d'élargir la liste. */
 table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
@@ -2715,6 +2965,11 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
 .intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
 .intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
+/* Le cadre du choix ne s'élargit plus au tableau des demandes (D-361) : il garde la largeur de
+   la page, et le tableau défile au besoin dans son cadre, jamais la page. */
+@media (min-width: 48.01rem) {
+  fieldset.intake-pick { min-width: 0; }
+}
 @media (max-width: 48rem) {
   table.intake-table td.number { min-width: 0; }
   /* Carte au téléphone : un objet d'e-mail long passe à la ligne avant le chevron. */

@@ -1,7 +1,9 @@
 /* Menu du compte (D-083) : il se ferme avec Échap ou un clic à côté, comme le tiroir du menu.
    Sans ce fichier, il s'ouvre et se ferme toujours par son bouton (élément details).
    Bouton « Imprimer » ([data-print], récapitulatif d'un chantier, lot F7) : aucun script dans
-   la page, la CSP ne change pas ; sans ce fichier, l'impression du navigateur suffit. */
+   la page, la CSP ne change pas ; sans ce fichier, l'impression du navigateur suffit.
+   Barre d'onglets qui défile de côté au téléphone (D-352) : l'onglet ouvert est amené en vue ;
+   sans ce fichier, on le trouve en faisant défiler la barre. */
 (function () {
   "use strict";
 
@@ -48,6 +50,23 @@
       event.preventDefault();
       window.print();
     }
+  });
+
+  function showCurrentTabs(root) {
+    (root || document).querySelectorAll(".tabs").forEach(function (bar) {
+      var current = bar.querySelector("[aria-current]");
+      if (!current || bar.scrollWidth <= bar.clientWidth) {
+        return;
+      }
+      var offset = current.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+      bar.scrollLeft += offset - (bar.clientWidth - current.offsetWidth) / 2;
+    });
+  }
+
+  showCurrentTabs();
+  // Contenu remplacé par HTMX (navigation renforcée, morceaux de page) : mêmes onglets en vue.
+  document.addEventListener("htmx:load", function (event) {
+    showCurrentTabs(event.target);
   });
 
   document.addEventListener("keydown", function (event) {

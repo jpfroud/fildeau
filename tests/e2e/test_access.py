@@ -80,7 +80,7 @@ def test_account_lifecycle(page: Page, screen: str):
     provisional = f"Provisoire-{secrets.token_hex(6)}!"
     page.get_by_label(_label("Identifiant")).fill(username)
     page.get_by_label(_label("Prénom")).fill("Essai")
-    page.get_by_label(_label("Nom")).fill("Terrain")
+    page.get_by_label(_label("Nom de famille")).fill("Terrain")
     page.get_by_label(_label("Rôle")).select_option("technicien")
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
     page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill(provisional)

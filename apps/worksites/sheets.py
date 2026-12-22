@@ -11,17 +11,18 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 
-from django.db.models import OuterRef, Q, Subquery
+from django.contrib.auth import get_user_model
+from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
 
+from . import crew, finance, states
 from . import extras as extra_works
-from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
-from .forms import ExtraStateForm, person_name, team_names
+from .forms import ExtraStateForm, person_name, team_names, written_order
 from .gallery import WITHOUT_STEP
 from .models import (
     Document,
@@ -275,7 +276,9 @@ class StepView:
     more: int
     observations: tuple
     can_act: bool
-    team: str = ""  # bureau seulement
+    team: str = ""  # bureau seulement : les employés
+    outsiders: tuple = ()  # bureau seulement : les sous-traitants, un par ligne (``crew.Outsider``)
+    shut: str = ""  # tous ses jours sont fermés (R28-2, D-684), pour tous ceux qui voient la fiche
     moment: str = ""  # spec 024 : vide pour « Toute la journée »
     done_by: str = ""  # bureau seulement
     # Début et fin, pour la ligne « En cours : …, jusqu'au … » de la carte (lot L5, C-B1).
@@ -871,7 +874,9 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
     all_steps = list(
         Step.objects.filter(worksite=worksite)
         .select_related("done_by", "announced_by__company")
-        .prefetch_related("team")
+        .prefetch_related(
+            Prefetch("team", queryset=get_user_model().objects.select_related("company"))
+        )
         .order_by("start_date", "end_date", "pk")
     )
     by_pk = {step.pk: step for step in all_steps}
@@ -926,6 +931,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
             )
         )
     frozen = worksite.is_cancelled or worksite.is_invoiced
+    closed_steps = {} if frozen else crew.shut(active)
     current_works = [work for work in works if work.removed_at is None]
     steps_with_works = {work.step_id for work in current_works if work.step_id}
     step_views = []
@@ -944,6 +950,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
         else:
             gestures = not frozen and state in (states.CURRENT, states.LATE)
         shown = by_step.get(step.pk, [])
+        team = list(step.team.all()) if office else []
         step_views.append(
             StepView(
                 pk=step.pk,
@@ -959,7 +966,13 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 more=max(0, len(shown) - THUMBS_SHOWN),
                 observations=tuple(notes.get(step.pk, ())),
                 can_act=can_act_on_step(user, step, worksite=worksite),
-                team=team_names(step.team.all()) if office else "",
+                team=team_names(person for person in team if not person.is_subcontractor),
+                outsiders=tuple(
+                    crew.outsider(person, step, today, moving=not frozen)
+                    for person in sorted(team, key=written_order)
+                    if person.is_subcontractor
+                ),
+                shut=closed_steps.get(step.pk, ""),
                 done_by=_when(step.done_at, step.done_by) if office else "",
                 gestures=gestures,
                 announced=announced_text(step),

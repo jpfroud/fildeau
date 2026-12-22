@@ -7752,6 +7752,24 @@ button.picked-remove { position: absolute; top: 0; right: 0; display: grid; plac
 .file-pair > .field:not(.touch-only):has(> .errorlist) { display: contents; }
 .file-pair > .field:has(> .errorlist) > .file-tile { align-self: start; }
 .file-pair > .field > .errorlist { grid-column: 1 / -1; }
+/* Équipe d'une étape (R46-2, D-684) : les sous-traitants à part, sous leur titre. */
+.pick-title { margin: 0.8rem 0 0.1rem; color: var(--label); font-weight: 600; }
+/* Un accès qui finit avant une étape, au bureau (R40-4, D-684) : la phrase en ambre et le lien qui le
+   prolonge, sous la rangée de la personne, sur sa fiche et sur l'étape. */
+.sub-short { display: flex; align-items: flex-start; gap: 0.45rem; margin: 0.1rem 0 0.4rem; padding: 0 1.3rem; color: var(--amber-text); }
+.sub-short::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.2rem; background-color: var(--amber); }
+.sub-short > span { min-width: 0; overflow-wrap: anywhere; }
+:is(.sub-short, .sub-step-late, .ws-outsider) a { color: #9fe0ff; font-weight: 600; }
+.sub-step-late { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; margin-top: 0.3rem; }
+.ws-access { color: var(--amber-text); font-weight: 600; white-space: nowrap; }
+/* Au doigt, 44 px sans écarter les lignes : la marge intérieure d'un lien dans une phrase. */
+@media (pointer: coarse) {
+  :is(.sub-short, .sub-step-late, .ws-outsider) a { padding-block: 0.75rem; }
+}
+/* Une étape dont tous les jours sont fermés (R28-2, D-684) : en ambre, comme un écart. */
+.ws-line.ws-shut { color: var(--amber-text); }
+.ws-line.ws-shut::before { background-color: var(--amber); }
+
 /* « Étape sans photo » (R33-6) : une carte, deux boutons sur toute la largeur, l'un sous l'autre. */
 .ws-reminder { max-width: 34rem; }
 .ws-reminder > p { margin-top: 0; }

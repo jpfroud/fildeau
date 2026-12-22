@@ -110,6 +110,30 @@ def test_an_htmx_request_after_midnight_goes_to_the_login_page(geneva, sam, logi
     assert ENDED in _messages(page)
 
 
+def test_an_access_ended_by_hand_says_the_day_of_the_gesture(geneva, sam, login_client, bureau):
+    """Recette R40-6 (D-685) : l'accès coupé le 28.12 à 15 h disait « a pris fin le 27.12 », un
+    jour où il travaillait encore. La fiche, la liste et la connexion disent le jour du geste."""
+    geneva.set(2026, 12, 28, 15, 0)
+    office = login_client(bureau)
+    office.post(reverse("subcontractors:end_access", args=[sam.pk]))
+    sam.refresh_from_db()
+    assert sam.access_ends_on == date(2026, 12, 27)  # fermé tout de suite, le jour même
+    refused = post_login(Client(), sam.username, PASSWORD)
+    assert refused.status_code == 403
+    assert "Votre accès a pris fin le 28.12.2026." in refused.content.decode()
+    sheet = reverse("subcontractors:detail", args=[sam.pk])
+    listed = reverse("subcontractors:list") + "?etat=termines"
+    company = reverse("directory:company", args=[sam.company_id])
+    for page in (sheet, listed, company):
+        assert "Accès terminé le 28.12.2026" in office.get(page).content.decode(), page
+    # Le lendemain aussi ; et une fin atteinte d'elle-même garde son dernier jour.
+    geneva.set(2026, 12, 29, 8, 0)
+    assert "Accès terminé le 28.12.2026" in office.get(sheet).content.decode()
+    sam.access_ends_on = date(2026, 12, 25)
+    sam.save(update_fields=["access_ends_on"])
+    assert "Accès terminé le 25.12.2026" in office.get(sheet).content.decode()
+
+
 def test_a_photo_arriving_at_midnight_saves_nothing(geneva, sam, login_client, bureau):
     site = make.worksite(bureau)
     geneva.set(*LAST_MINUTE)

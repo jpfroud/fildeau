@@ -1,0 +1,30 @@
+{% comment %}
+Équipe d'une étape avec ce que chacun a déjà entre ses deux dates (recette R46-2, D-684), sur le
+modèle de « Intervenants » (spéc. 023, D-464) : sous chaque nom, absences sans motif (D-462), jours
+non travaillés, travaux prévus. La liste se recharge quand une date change (fragment « step_team »,
+cases cochées gardées) ; sans script, c'est celle des dates de l'ouverture. Les sous-traitants à
+part, avec leur entreprise (R39-2). Le nom est le libellé de la case, le reste sa description.
+{% endcomment %}{% load texts %}{% with groups=form.team_groups dates=form.period %}
+<div id="workers-day" class="field workers-day{% if form.team.errors %} has-error{% endif %}" hx-get="{% url 'worksites:step_team' number %}{% if step %}?etape={{ step.pk }}{% endif %}" hx-trigger="change from:#id_start_date, change from:#id_end_date" hx-include="#id_start_date, #id_end_date, #workers-day input[name='team']:checked" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace">
+  {% if groups %}
+    <fieldset aria-describedby="workers-day-hint">
+      <legend>{{ form.team.label }}</legend>
+      <div class="helptext" id="workers-day-hint">{% if dates %}Sous chaque nom, ce qui est déjà prévu {{ dates.0|period:dates.1 }}.{% else %}Choisissez les deux dates pour voir ce que chacun a déjà.{% endif %}</div>
+      {% for title, rows in groups %}
+        {% if title %}<p class="pick-title" id="workers-day-others">{{ title }}</p>{% endif %}
+        <div class="pick-list"{% if title %} role="group" aria-labelledby="workers-day-others"{% endif %}>
+          {% for choice, lines in rows %}
+            <label for="{{ choice.id_for_label }}">
+              <input type="checkbox" name="{{ choice.data.name }}" value="{{ choice.data.value }}" id="{{ choice.id_for_label }}" aria-labelledby="{{ choice.id_for_label }}_name"{% if lines %} aria-describedby="{{ choice.id_for_label }}_day"{% endif %}{% if choice.data.selected %} checked{% endif %}>
+              <span class="who"><span id="{{ choice.id_for_label }}_name">{{ choice.choice_label }}</span>{% if lines %}<span class="day" id="{{ choice.id_for_label }}_day">{% for line in lines %}<span>{{ line|unbroken|whole_numbers }}</span>{% endfor %}</span>{% endif %}</span>
+            </label>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      {{ form.team.errors }}
+    </fieldset>
+  {% else %}
+    <p><strong>{{ form.team.label }}</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
+  {% endif %}
+</div>
+{% endwith %}

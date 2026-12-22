@@ -25,7 +25,16 @@ from django.db import transaction
 
 from .models import FormSubmission
 
-ALREADY = "Déjà enregistré : cet envoi était bien arrivé."
+ARRIVED = "Déjà enregistré : votre premier envoi était bien arrivé."
+
+
+def already(what: str) -> str:
+    """Message d'un renvoi. Son contenu n'est pas comparé au premier : la personne qui l'avait
+    changé sait que ce changement n'est pas enregistré, et ``what`` lui dit quoi faire."""
+    return f"{ARRIVED} Si vous avez changé quelque chose depuis, {what}."
+
+
+ALREADY = already("vérifiez ici et ajoutez ce qui manque")  # la page montre ce qui est enregistré
 USED_ELSEWHERE = (
     "Ce formulaire a déjà servi pour un autre envoi. Rechargez la page, puis recommencez."
 )

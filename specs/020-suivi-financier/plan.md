@@ -637,7 +637,7 @@ Nombres de « À facturer » (constat 4.1) :
 | Chemin | Panne réaliste | Test ou traitement | Ce que voit la personne |
 |---|---|---|---|
 | Noter un travail | chantier annulé entre l'ouverture et l'envoi | refus sous verrou, test | message écrit |
-| Noter un travail | double envoi du formulaire | jeton d'envoi : un seul travail (D-562, 22.12.2026), test | « Déjà enregistré : cet envoi était bien arrivé. » |
+| Noter un travail | double envoi du formulaire | jeton d'envoi : un seul travail (D-562, 22.12.2026), test | « Déjà enregistré », et quoi faire si la saisie avait changé (D-566) |
 | Classer | référence de facture saisie au même moment | verrou avant la lecture de l'état, test de concurrence | refus écrit |
 | Retirer un travail | photos perdues avec lui | photos gardées, test (R1) | photos toujours au chantier |
 | Acompte | saisie suisse mal lue | `AmountField`, tests des formes et des refus | message du champ |

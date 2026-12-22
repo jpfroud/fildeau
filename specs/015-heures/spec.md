@@ -241,7 +241,7 @@ Le bureau télécharge le mois d'une personne en tableur Excel et en CSV, pour l
 **Heures supplémentaires notées (US4)**
 
 - **FR-025**: Une personne suivie DOIT pouvoir noter pour elle seule des heures supplémentaires d'un jour (aujourd'hui ou passé, pas avant sa date d'entrée) : durée de 5 min à 12 h, par 5 min ; chantier facultatif, parmi ceux dont une étape gardée, sur un chantier non annulé, occupe ce jour (D-271) et la compte dans son équipe ; remarque facultative de 200 caractères au plus ; au journal.
-- **FR-026**: Le bureau DOIT pouvoir noter de même des heures supplémentaires pour toute personne suivie. Dans les deux cas, le même formulaire arrivé deux fois (réponse perdue, double appui) ne compte qu'une fois, avec « Déjà enregistré : cet envoi était bien arrivé. » ; deux saisies voulues restent deux lignes (D-562).
+- **FR-026**: Le bureau DOIT pouvoir noter de même des heures supplémentaires pour toute personne suivie. Dans les deux cas, le même formulaire arrivé deux fois (réponse perdue, double appui) ne compte qu'une fois : « Déjà enregistré », et quoi faire si la saisie avait changé (D-566) ; deux saisies voulues restent deux lignes (D-562).
 - **FR-027**: L'auteur ou le bureau DOIT pouvoir retirer une heure supplémentaire notée (gardée comme retirée, au journal), jamais dans une semaine validée.
 
 **Demandes de correction (US5)**

@@ -844,7 +844,7 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
-## Relecture des droits avant la recette finale (22.12.2026, D-560 à D-565, TM-120 à TM-124) — commits locaux, à relire
+## Relecture des droits avant la recette finale (22.12.2026, D-560 à D-566, TM-120 à TM-124) — commits locaux, à relire
 
 - Branche `durcissement-droits` (copie `fildeau-secu-droits`) depuis `affichage-groupe-2` (`db43d97`) ; rien de poussé.
   Une autre session relit le code, puis la session principale réunit les lots.
@@ -854,6 +854,9 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 - **Formulaires renvoyés** (D-562) : photos, observation, travail supplémentaire et document d'un chantier, heures
   supplémentaires, entrée au dépôt ; le jeton d'envoi de D-040 vaut aussi hors des interventions
   (`apps/core/submissions.py`).
+- **Saisie changée avant un renvoi, retour en arrière** (D-566), interventions comprises : le message dit que le premier
+  envoi était arrivé, où vérifier et quoi faire du reste. Une page déjà envoyée que le navigateur rend telle qu'il l'a
+  gardée prend un jeton neuf (`core/field.js`) ; jamais envoyée, elle garde la saisie.
 - **Aides** : contact sur place d'un chantier (D-563), demande de correction des heures (D-564). Droits inchangés.
 - **Parcours permanent des droits** (D-565) : `tests/test_two_teams.py` et son petit monde `tests/two_teams.py`. Une page
   nouvelle est prise d'elle-même ; si elle ouvre une sorte d'objet que le monde n'a pas, l'essai demande de l'y ajouter
@@ -862,8 +865,11 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 - **Contrôles**, en local, hors E2E : chantiers, sous-traitants, heures, dépôt, employés et socle (2 388) ; terrain des
   interventions et pages qui emploient ses formulaires (1 207) ; migrations, conservation des données, frontières,
   inventaire des accès, confirmations et envois répétés (654) ; parcours permanent (2, en 36 s, 55 s avec la création
-  de la base) ; ruff, contrôles Django, migrations à jour, Bandit : verts. Pas lancés : la suite complète et les E2E,
-  laissés à la CI de la PR.
+  de la base) ; ruff, contrôles Django, migrations à jour, Bandit : verts. Après D-566 : terrain des interventions,
+  envois répétés et gardes communes (1 054) ; 53 parcours dans un navigateur, sur une base neuve (formulaires renvoyés,
+  terrain, rapport signé, discussion, heures, dépôt, sous-traitants, suivi financier, congés) ; huit fautes volontaires
+  dans le script, toutes vues par `tests/e2e/test_send_once.py`. Pas lancés : la suite complète et les autres E2E,
+  laissés à la CI de la PR. Pas vérifié : le retour en arrière sur un vrai iPhone.
 - **Mise en ligne** : une migration, `core/0005_form_submission`, qui ajoute une table (compatible avec la version en
   service) ; aucune étape sur le serveur.
 

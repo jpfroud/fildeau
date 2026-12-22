@@ -9,7 +9,7 @@ Données fictives.
 
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,6 +18,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.core.models import FormSubmission
 from apps.core.submissions import ALREADY, USED_ELSEWHERE, AlreadyRecordedError, recorded_once
@@ -52,13 +53,14 @@ def media(settings, tmp_path):
 
 @dataclass
 class Page:
-    """Une page de formulaire ouverte par une personne : sa saisie, neuve à chaque envoi, et ce
-    qu'elle enregistre."""
+    """Une page de formulaire ouverte par une personne : sa saisie, neuve à chaque envoi, ce
+    qu'elle enregistre et comment la page d'arrivée le montre."""
 
     client: Client
     url: str
     entry: object  # rend les champs saisis
     recorded: object  # les lignes enregistrées
+    shown: str
 
     def token(self) -> str:
         """Le jeton que porte la page qui s'ouvre."""
@@ -92,47 +94,57 @@ def forms(login_client, bureau, technicien, step, article) -> dict[str, Page]:
     number = [step.worksite.number]
 
     def hours():
-        return {"day": make.today().isoformat(), "duration": "0:30", "note": "Essai"}
+        return {"day": make.today().isoformat(), "duration": "0:30", "note": "Colonne bouchée"}
 
     return {
         "photos": Page(
             field,
             reverse("worksites:photo_add", args=number),
-            lambda: {"step": "", "gallery": [test_files.image(size=(32, 24))]},
+            lambda: {"step": "", "gallery": [test_files.image("colonne.png", size=(32, 24))]},
             Photo.objects.all(),
+            "Photo colonne.jpg",  # réduite en JPEG
         ),
         "observation": Page(
             field,
             reverse("worksites:observation_add", args=number),
             lambda: {"step": step.pk, "text": "Joint à reprendre."},
             Observation.objects.all(),
+            "Joint à reprendre.",
         ),
         "travail supplémentaire": Page(
             field,
             reverse("worksites:extra_add", args=number),
             lambda: {"step": step.pk, "text": "Vanne d'arrêt à remplacer."},
             ExtraWork.objects.all(),
+            "Vanne d'arrêt à remplacer.",
         ),
         "document": Page(
             field,
             reverse("worksites:document_send", args=number),
             lambda: {"step": step.pk, "label": "Schéma", "file": test_files.pdf("schema.pdf")},
             Document.objects.all(),
+            "Schéma",
         ),
         "heures supplémentaires": Page(
-            field, reverse("timesheets:my_overtime_add"), hours, Overtime.objects.all()
+            field,
+            reverse("timesheets:my_overtime_add"),
+            hours,
+            Overtime.objects.all(),
+            "Colonne bouchée",
         ),
         "heures supplémentaires (bureau)": Page(
             office,
             reverse("timesheets:overtime_add", args=[technicien.pk]),
             hours,
             Overtime.objects.all(),
+            "Colonne bouchée",
         ),
         "entrée au dépôt": Page(
             office,
             reverse("stock:entry", args=[article.pk]),
-            lambda: {"quantity": "5", "unit": "pce", "note": "Livraison"},
+            lambda: {"quantity": "5", "unit": "pce", "note": "Livraison du grossiste"},
             Movement.objects.filter(kind=Kind.ENTRY),
+            "Livraison du grossiste",
         ),
     }
 
@@ -155,7 +167,9 @@ def test_a_form_sent_again_records_nothing_more_and_says_so(forms, media, name):
     assert (again.status_code, again.url) == (302, first.url)
     assert page.count() == 1
     assert files_in(media) == written
-    assert ALREADY in page.client.get(again.url).content.decode()
+    # « Vérifiez ici » : la page montre ce qui a été enregistré.
+    arrival = page.client.get(again.url).content.decode()
+    assert ALREADY in arrival and escape(page.shown) in arrival
     # La page rouverte porte un autre jeton : un nouvel ajout, même identique, est enregistré.
     fresh = page.token()
     assert fresh != token
@@ -205,7 +219,7 @@ def test_a_token_serves_one_person_and_one_form(forms, login_client, technicien_
     photos, note = forms["photos"], forms["observation"]
     token = photos.token()
     assert photos.send(token).status_code == 302
-    colleague = Page(login_client(technicien_b), photos.url, photos.entry, photos.recorded)
+    colleague = replace(photos, client=login_client(technicien_b))
     for page, count in ((note, 0), (colleague, 1)):
         refused = page.send(token)
         assert refused.status_code == 200
@@ -235,8 +249,9 @@ def test_a_double_tap_records_once(login_client, bureau):
         reverse("stock:entry", args=[item.pk]),
         lambda: {"quantity": "5", "unit": "pce", "note": "Livraison"},
         Movement.objects.filter(kind=Kind.ENTRY),
+        "Livraison",
     )
-    other = Page(login_client(bureau), page.url, page.entry, page.recorded)
+    other = replace(page, client=login_client(bureau))
     token = page.token()
     outcomes = race(lambda: page.send(token), lambda: other.send(token))
     assert [outcomes[name].status_code for name in ("first", "second")] == [302, 302]

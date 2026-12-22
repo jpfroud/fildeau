@@ -190,7 +190,11 @@ def test_the_client_signs_with_a_finger(new_context):
     assert len(_strokes(phone)) == 1  # saisies et traits restent pour le renvoi
     phone.unroute_all()
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
+    _message(
+        phone,
+        "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque "
+        "chose depuis, vérifiez ici et dites au bureau ce qui manque.",
+    )
     expect(_line(phone, f"Intervention terminée · Signé par {SIGNER} le ")).to_have_count(1)
     _accessible(phone)
 

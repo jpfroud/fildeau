@@ -242,7 +242,8 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - Étape retirée : seulement par le bureau, et seulement sans photo ni observation (non retirées) et non terminée ; sinon elle reste.
 - Dates d'une étape : la fin ne précède jamais le début ; une étape d'un seul jour est permise.
 - Envoi de photos ou de documents trop gros, d'un format refusé ou abîmé : message clair, rien n'est enregistré.
-- Photos, observation ou document de l'équipe envoyés deux fois par le même formulaire (réponse perdue, double appui) : enregistrés une seule fois ; le second envoi mène à la même page avec « Déjà enregistré : cet envoi était bien arrivé. » (D-562).
+- Photos, observation ou document de l'équipe envoyés deux fois par le même formulaire (réponse perdue, double appui) : enregistrés une seule fois ; le second envoi mène à la même page, qui montre ce qui est enregistré, avec « Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque chose depuis, vérifiez ici et ajoutez ce qui manque. » (D-562, D-566).
+- Retour en arrière sur un formulaire déjà envoyé : un formulaire neuf ; une nouvelle saisie est enregistrée (D-566).
 - Retard : une étape dont la date de fin est un vendredi est « En retard » dès le samedi ; la notification part le lundi à partir de 7 h (premier jour ouvré), sauf si l'étape a été terminée entre-temps. Tant que la Direction n'a pas choisi le canton, seuls les jours fermés par les horaires de l'entreprise (le samedi et le dimanche par défaut) comptent pour ce contrôle.
 - Retard de plusieurs étapes d'un même chantier découvert au même contrôle : un seul message, qui donne les numéros des étapes.
 - Étape terminée à temps puis rouverte après sa date de fin : elle est en retard, et la Direction est notifiée une fois (ce retard n'avait jamais été signalé).

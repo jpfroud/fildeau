@@ -1633,8 +1633,8 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: var(--form
   .with-document > .document-pane { display: block; position: sticky; top: 1rem; height: calc(100dvh - 2rem); overflow: hidden; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
   .document-pane > iframe { display: block; width: 100%; height: 100%; border: 0; }
   .document-pane > img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  /* La photo d'un bon est dans le cadre : pas une seconde fois sur sa fiche. */
-  .with-document .intake-file .intake-photo { display: none; }
+  /* Les photos d'un bon sont dans le cadre : pas une seconde fois sur sa fiche. */
+  .with-document:has(> .document-pane[data-kind="photo"]) .intake-file :is(.intake-photo, .intake-photos, .intake-photos-hint) { display: none; }
   .content .with-document > form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "head" "who" "what" "more" "actions"; max-width: none; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
@@ -5489,10 +5489,21 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-steps li { margin: 0 0 0.6rem; padding-left: 0.2rem; }
 .intake-steps li::marker { color: var(--cyan); font-weight: 700; }
 .intake-steps code { overflow-wrap: anywhere; }
-/* Texte d'un e-mail gardé (spéc. 026) : tel qu'écrit, coupé dans sa carte ; au-dessus du
-   formulaire de « Créer l'intervention », il défile au-delà de 16 rem. */
+/* Texte d'un e-mail gardé (spéc. 026, D-746) : tel qu'écrit. Long, ses premières lignes, chacune
+   entière, puis « Voir tout le texte » qui l'ouvre (recette du 22.12.2026, R04-12). */
 .message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
+.message-start { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; }
+.message-read:has(> .message-all[open]) > .message-start { display: none; }
+.message-all > summary { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--cyan); font-weight: 600; text-decoration: underline; list-style: none; cursor: pointer; }
+.message-all > summary::-webkit-details-marker { display: none; }
+.message-all:not([open]) > summary .message-less, .message-all[open] > summary .message-more { display: none; }
+/* Photos reçues avec un bon (R03-2, D-746) : en vignettes sur sa fiche, l'une sous l'autre dans le
+   cadre de droite. */
+.intake-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: 0.6rem; }
+.intake-photos a { display: block; border-radius: 12px; }
+.intake-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(1, 10, 18, 0.55); border: 1px solid var(--edge); border-radius: 12px; }
+.document-pane:has(> img + img) { overflow-y: auto; }
+.document-pane:has(> img + img) > img { height: auto; }
 /* « Envoyer le rapport » (rang 9, D-469) : le bouton n'apparaît qu'avec son script ; la ligne
    d'état, vide, ne prend pas de place. */
 .actions [data-send-report][hidden] { display: none; }

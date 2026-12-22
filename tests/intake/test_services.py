@@ -92,17 +92,16 @@ def test_a_scanned_pdf_or_a_photo_gets_nothing_read(deposit):
         )
 
 
-def test_the_body_goes_with_one_bon_only():
-    """R20 : un corps passé avec plus d'un bon est une erreur de programmation, rien n'est
-    écrit ; une ligne dont une pièce a été écartée ne garde jamais de texte (D-449)."""
+def test_the_text_of_an_email_with_several_bons_is_shown_and_fills_nothing():
+    """D-447, D-746 : deux PDF dans le même e-mail, son texte est gardé sur chacun ; lequel il
+    décrit n'est pas sûr, il ne remplit donc aucun champ."""
     prepared = [services.prepare(upload(samples.bon_pdf(f"BT-{n}"))) for n in (1, 2)]
-    with pytest.raises(ValueError):
-        services.store(prepared, source=Source.EMAIL, body="Locataire : M. Paul Fictif")
-    with pytest.raises(ValueError):
-        services.store_problem(
-            Problem.HEIC, envelope=services.Envelope(message_key="h" * 64), body="Texte"
-        )
-    assert not ReceivedOrder.objects.exists()
+    text = "Locataire : M. Paul Fictif"
+    orders = services.store(prepared, source=Source.EMAIL, body=text)
+    assert [(order.message_text, order.proposed_contact_name) for order in orders] == [
+        (text, ""),
+        (text, ""),
+    ]
 
 
 def test_photo_keeps_the_hash_of_what_was_received(deposit):
@@ -261,9 +260,9 @@ def _line(problem, key: str, body: str = ""):
 
 
 def test_a_line_without_any_attachment_becomes_a_request_without_a_bon(bureau):
-    """Contrat de non-régression (R9, D-449) : une ligne « aucune pièce jointe » devient une
-    intervention sans pièce « Bon de travail » ; une ligne dont une pièce a été écartée reste
-    refusée ; « Rattacher » refuse toute ligne sans fichier (``NO_FILE``)."""
+    """Contrat de non-régression (R9, D-746) : une ligne « aucune pièce jointe » devient une
+    intervention sans pièce « Bon de travail » ; une ligne sans texte dont la pièce a été écartée
+    reste refusée ; « Rattacher » refuse toute ligne sans fichier (``NO_FILE``)."""
     line = _line(Problem.NO_ATTACHMENT, "k", "Fuite au salon.")
     intervention, added = services.create_request(line, _request_data(), actor=bureau)
     assert added == []
@@ -299,8 +298,9 @@ def test_a_line_without_any_attachment_becomes_a_request_without_a_bon(bureau):
         Problem.UNREADABLE_MESSAGE,
     ],
 )
-def test_a_line_with_a_dropped_attachment_keeps_no_text_and_is_not_created(problem, bureau):
-    """D-449, R12 : la pièce écartée est le vrai bon ; la ligne garde la règle de la spéc. 009."""
+def test_a_line_with_a_dropped_attachment_needs_the_text_to_be_created(problem, bureau):
+    """R03-1 (D-746) : sans texte, il n'y a rien à lire, la ligne se classe seulement ; avec le
+    texte de l'e-mail, elle devient une intervention, sans pièce « Bon de travail »."""
     line = _line(problem, "p")
     assert (line.message_text, line.message_cut, line.can_create) == ("", False, False)
     with pytest.raises(ValidationError) as refused:
@@ -308,6 +308,11 @@ def test_a_line_with_a_dropped_attachment_keeps_no_text_and_is_not_created(probl
     assert refused.value.code == services.NO_FILE
     line.refresh_from_db()
     assert line.status == OrderStatus.A_TRAITER
+    told = _line(problem, "t", "Problème : fuite au salon.")
+    assert told.can_create and told.proposed_problem == "fuite au salon."
+    intervention, added = services.create_request(told, _request_data(), actor=bureau)
+    assert added == [] and _erased(told)
+    assert told.status == OrderStatus.DEMANDE and told.intervention == intervention
 
 
 def test_the_text_of_a_line_without_attachment_is_kept_clean_and_cut():

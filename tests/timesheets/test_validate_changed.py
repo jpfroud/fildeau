@@ -68,3 +68,13 @@ def test_a_page_opened_before_the_update_still_validates(clock, login_client, di
     client = login_client(direction)
     client.post(reverse("timesheets:validate", args=[worker.pk]), {"semaine": MONDAY})
     assert WeekValidation.objects.filter(worker=worker).count() == 1
+
+
+@pytest.mark.parametrize("sent", ["²", "1e3", "-60", "1234567", " 60"])
+def test_a_strange_total_is_ignored_never_an_error(clock, login_client, direction, worker, sent):
+    """Un total illisible compte comme absent : la validation passe, jamais une erreur 500."""
+    client = login_client(direction)
+    validate = reverse("timesheets:validate", args=[worker.pk])
+    response = client.post(validate, {"semaine": MONDAY, "total": sent})
+    assert response.status_code == 302
+    assert WeekValidation.objects.filter(worker=worker).count() == 1

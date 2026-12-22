@@ -287,7 +287,8 @@ def _shown(post, names: dict[int, str]) -> dict[int, int]:
     found = {}
     for pk, name in names.items():
         value = post.get(name, "")
-        if value.isdigit():
+        # « ² » passe isdigit() mais pas int() : chiffres décimaux seulement, six au plus.
+        if value.isdecimal() and len(value) <= 6:
             found[pk] = int(value)
     return found
 

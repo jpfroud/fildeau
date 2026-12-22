@@ -101,18 +101,23 @@ def test_delays_are_medians_in_tenths_of_a_day_with_their_count(bureau, directio
 def test_imported_interventions_are_neither_requested_nor_timed(
     bureau, direction, count, django_assert_num_queries
 ):
-    """D-477 : une intervention importée (journal « Importée ») n'est ni demandée ni dans les
-    délais ; les autres comptent comme avant ; une requête de plus, quel que soit leur nombre."""
+    """D-477 : une intervention importée (journal « Importée ») n'est ni demandée, ni terminée,
+    ni dans les délais, même remise à facturer après l'import (« Facturée » puis « Terminée ») ;
+    les autres comptent comme avant ; une requête de plus, quel que soit leur nombre."""
     created = _at(2026, 11, 2)
     followed = _request(bureau, created)
     _journal(followed, stats.STARTED, created + timedelta(hours=24))
     _journal(followed, stats.STATUS, created + timedelta(hours=48), "Terminée")
     for _ in range(count):
-        _journal(_request(bureau, created), stats.IMPORTED, _at(2026, 12, 1))
+        imported = _request(bureau, created)
+        _journal(imported, stats.IMPORTED, _at(2026, 12, 1))
+        _journal(imported, stats.STATUS, _at(2026, 12, 3), "Terminée")  # remise à facturer
     with django_assert_num_queries(4):
         months = stats.interventions(direction, stats.period("", TODAY))
     november = next(month for month in months if month.first == date(2026, 11, 1))
+    december = next(month for month in months if month.first == date(2026, 12, 1))
     assert (november.requested, november.finished) == (1, 1)
+    assert (december.requested, december.finished) == (0, 0)
     assert november.start_delay == stats.Delay(Decimal("1.0"), 1)
     assert november.end_delay == stats.Delay(Decimal("2.0"), 1)
 

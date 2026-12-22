@@ -130,7 +130,8 @@ class Month:
 
 def interventions(user, chosen: Period) -> list[Month]:
     """Demandées et terminées par mois ; délais par mois de création (D-342). Les interventions
-    importées (journal « Importée ») ne sont ni demandées ni dans les délais (D-477)."""
+    importées (journal « Importée ») ne sont ni demandées, ni terminées, ni dans les délais, même
+    quand le bureau les remet à facturer après l'import (D-477)."""
     start, end = _bounds(chosen)
     imported = _firsts(IMPORTED)  # une requête de plus, quel que soit leur nombre (R14)
     created = {
@@ -143,7 +144,11 @@ def interventions(user, chosen: Period) -> list[Month]:
     done = _firsts(STATUS, new_value=Status.TERMINEE.label)
     started = _firsts(STARTED)
     requested = Counter(_month_of(moment) for moment in created.values())
-    finished = Counter(_month_of(moment) for moment in done.values() if start <= moment < end)
+    finished = Counter(
+        _month_of(moment)
+        for pk, moment in done.items()
+        if pk not in imported and start <= moment < end
+    )
     to_start: dict[date, list[float]] = defaultdict(list)
     to_end: dict[date, list[float]] = defaultdict(list)
     for pk, moment in created.items():

@@ -69,6 +69,9 @@ def _check(client, *rows, **extra):
 def test_the_import_page_shows_each_kind_and_its_templates(boss):
     page = boss.get(reverse("tables:import")).content.decode()
     assert "Interventions sans bon" in page  # quatrième sorte (lot L7, FR-030)
+    # Titre sans nombre (T061) : il reste juste quand une sorte s'ajoute.
+    assert '<h2 id="import-sortes">Fichiers à importer</h2>' in page
+    assert "Trois sortes" not in page and "Quatre sortes" not in page
     for kind in flow.KINDS.values():
         assert kind.title in page
         for fmt in ("xlsx", "csv"):

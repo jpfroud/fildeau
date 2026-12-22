@@ -99,7 +99,7 @@ Période : les douze derniers mois civils (par défaut) ou une année civile ; u
 | Série | Valeurs par mois | Règle |
 |---|---|---|
 | Interventions demandées | nombre | création de la demande dans le mois, sans les interventions importées (entrée `intervention.import`, D-477) |
-| Interventions terminées | nombre | première entrée du journal `intervention.status` vers « Terminée » dans le mois (une intervention importée n'en a pas) |
+| Interventions terminées | nombre | première entrée du journal `intervention.status` vers « Terminée » dans le mois ; une intervention importée n'y est jamais comptée, même remise à facturer après l'import (D-477) |
 | Délai d'intervention | médiane en jours (au dixième) et nombre compté | de la création à la première entrée `assignment.start` (D-342) ; sans les importées (D-477) |
 | Délai de fin | médiane en jours (au dixième) et nombre compté | de la création à la première entrée vers « Terminée » (D-342) ; sans les importées (D-477) |
 | Heures par personne | total de la période, en minutes | heures effectuées (lot F6), comme le tableau « Heures par mois » |

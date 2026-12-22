@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from . import agenda, creation, extensions, planning
-from .absences import CONGE_NOT_COUNTED, NOT_A_WORKER
+from .absences import NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
 from .counted import parse_counted
@@ -302,12 +302,14 @@ class AbsenceForm(forms.Form):
     )
     reason = forms.ChoiceField(
         label="Motif",
-        choices=[
-            (value, CONGE_NOT_COUNTED if value == AbsenceReason.CONGE else label)
-            for value, label in AbsenceReason.choices
-        ],
+        # Mots courts, sur une ligne au téléphone ; l'aide dit la règle que les listes écrivent
+        # dans le libellé (absences.CONGE_NOT_COUNTED, D-394).
+        choices=AbsenceReason.choices,
         widget=forms.RadioSelect(attrs={"class": "radios inline"}),
-        help_text="Jamais de motif de santé : « Autre » suffit.",
+        help_text=(
+            "Jamais de motif de santé : « Autre » suffit. "
+            "Un congé noté ici n'est pas déduit des vacances."
+        ),
         error_messages={
             "required": "Choisissez un motif.",
             "invalid_choice": "Choisissez un motif.",

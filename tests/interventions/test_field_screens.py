@@ -166,7 +166,7 @@ def test_status_is_shown_without_billing(field, planned):
     assert "Terminée" in page
     # La pastille garde aussi la teinte de « Terminée » (D-087).
     assert '<span class="status status--ok">Terminée</span>' in page
-    pages.assert_absent(page, ("Factur", "status--off"))
+    pages.assert_absent(page, ("Factur", "status--off", "status--check", "status--due"))
 
 
 def test_home_of_a_field_worker_is_my_planning(field, planned):

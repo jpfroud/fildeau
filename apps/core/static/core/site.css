@@ -2020,6 +2020,18 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 .status--overdue { color: #ffc48a; background: #2a1604; border-color: rgba(255, 150, 50, 0.85); box-shadow: 0 0 8px rgba(255, 140, 40, 0.3); }
 .status--overdue::before { background: #ff9a3c; }
 .status--off { color: var(--muted); background: #0d1a24; border-color: rgba(180, 196, 210, 0.45); box-shadow: none; }
+/* Rang 21 (décision 19 précisée) : « À facturer » en vert-jaune, celui de la tuile « À facturer » ;
+   « Facturée » en vert, une coche à la place du point (jamais la couleur seule). */
+.status--due { color: #d8ff9a; background: #1a2a06; border-color: rgba(180, 255, 60, 0.8); box-shadow: 0 0 8px rgba(116, 242, 60, 0.35); }
+.status--due::before { background: #b4ff3c; }
+.status--check::before {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask: var(--i-check) center / contain no-repeat;
+  mask: var(--i-check) center / contain no-repeat;
+}
 .status--off::before { box-shadow: none; }
 /* « En cours » : bleu électrique, comme la rubrique ouverte du menu (D-087). */
 .status--live { color: #d6ecff; background: linear-gradient(180deg, #0b3f78, #062a52); border-color: var(--active-edge); box-shadow: 0 0 8px rgba(0, 150, 255, 0.4); }
@@ -3264,6 +3276,10 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
    formulaire de « Créer l'intervention », il défile au-delà de 16 rem. */
 .message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
+/* « Envoyer le rapport » (rang 9, D-469) : le bouton n'apparaît qu'avec son script ; la ligne
+   d'état, vide, ne prend pas de place. */
+.actions [data-send-report][hidden] { display: none; }
+.send-report-status:empty { margin: 0; }
 /* Choix de la demande : toute la case du numéro est une cible de 44 px au moins. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
 .intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui texts %}
+{% load intervention_ui report_share static texts %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -15,7 +15,12 @@
     <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
     <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
     <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+    {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
+    {% report_share intervention as share %}{% csrf_token %}
+    <button type="button" class="button secondary" hidden data-send-report="{% url 'exports:report_pdf' intervention.number %}" data-sent-url="{% url 'exports:report_sent' intervention.number %}" data-file="{{ share.file }}" data-subject="{{ share.subject }}" data-text="{{ share.text }}" data-mailto="{{ share.mailto }}">Envoyer le rapport</button>
   </div>
+  <p class="hint send-report-status" role="status" data-send-report-status></p>
+  <script src="{% static 'exports/send_report.js' %}" defer></script>
   {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici. #}
   {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
 

@@ -1,0 +1,112 @@
+"""« Envoyer le rapport » (rang 9 du plan des manques, D-469).
+
+Le rapport PDF part par le partage du téléphone ou de l'ordinateur ; sans partage de fichiers,
+il est téléchargé et un message prérempli s'ouvre (adresse du demandeur, objet). Aucun serveur
+d'envoi : la date d'envoi est notée au journal de l'intervention. Bureau et Direction seulement.
+"""
+
+import html
+import re
+from datetime import date
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from django.urls import resolve, reverse
+
+from apps.core.models import AuditEntry
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+MONDAY = date(2026, 12, 14)
+SENT = "export.report_sent"
+
+
+@pytest.fixture
+def intervention(bureau, technicien):
+    return factories.planned(bureau, [technicien], MONDAY)
+
+
+def _sent(client, intervention, way="partage"):
+    url = reverse("exports:report_sent", args=[intervention.number])
+    return client.post(url, {"way": way})
+
+
+def _attribute(page: str, name: str) -> str:
+    found = re.search(rf'{name}="([^"]*)"', page)
+    assert found, name
+    return html.unescape(found.group(1))
+
+
+def test_the_route_is_for_the_office_only():
+    assert resolve("/interventions/2026-0001/rapport/envoye/").func.access_policy == "office"
+
+
+@pytest.mark.parametrize(
+    ("way", "noted"), [("partage", "par le partage"), ("message", "par un message")]
+)
+def test_sending_is_noted_in_the_journal(office, intervention, way, noted):
+    response = _sent(office, intervention, way)
+    assert response.status_code == 204
+    entry = AuditEntry.objects.get(action=SENT)
+    assert (entry.object_type, entry.object_id, entry.new_value) == (
+        "intervention",
+        str(intervention.pk),
+        noted,
+    )
+
+
+def test_the_journal_of_the_intervention_says_the_report_was_sent(office, intervention):
+    _sent(office, intervention, "message")
+    page = office.get(reverse("interventions:journal", args=[intervention.number]))
+    text = page.content.decode()
+    assert "Rapport envoyé" in text
+    assert "par un message" in text
+
+
+def test_an_unknown_way_or_a_reading_records_nothing(office, intervention):
+    assert _sent(office, intervention, "fax").status_code == 400
+    url = reverse("exports:report_sent", args=[intervention.number])
+    assert office.get(url).status_code == 405
+    assert (
+        office.post(
+            reverse("exports:report_sent", args=["2026-9999"]), {"way": "partage"}
+        ).status_code
+        == 404
+    )
+    assert not AuditEntry.objects.filter(action=SENT).exists()
+
+
+@pytest.mark.parametrize("who", ["technicien", "technicien_b"])
+def test_a_technician_is_refused_without_a_journal_entry(login_client, request, who, intervention):
+    client = login_client(request.getfixturevalue(who))
+    assert _sent(client, intervention).status_code == 403
+    assert not AuditEntry.objects.filter(action=SENT).exists()
+
+
+def test_the_office_fiche_offers_to_send_the_report(office, intervention):
+    requester = intervention.requester
+    requester.email = "secretariat@regie-exemple.test"
+    requester.save(update_fields=["email"])
+    page = office.get(reverse("interventions:detail", args=[intervention.number])).content.decode()
+    number = intervention.number
+    assert ">Envoyer le rapport</button>" in page
+    assert _attribute(page, "data-send-report") == f"/interventions/{number}/rapport.pdf"
+    assert _attribute(page, "data-sent-url") == f"/interventions/{number}/rapport/envoye/"
+    assert _attribute(page, "data-file") == f"rapport-{number}.pdf"
+    assert _attribute(page, "data-subject") == f"Rapport de l'intervention {number}"
+    assert f"rapport de l'intervention {number}" in _attribute(page, "data-text")
+    mailto = urlsplit(_attribute(page, "data-mailto"))
+    assert (mailto.scheme, mailto.path) == ("mailto", "secretariat@regie-exemple.test")
+    query = parse_qs(mailto.query)
+    assert query["subject"] == [f"Rapport de l'intervention {number}"]
+    assert query["body"][0].startswith("Bonjour,\r\n\r\nVoici le rapport")
+    assert "+" not in mailto.query  # espaces en %20 : un « + » resterait tel quel (RFC 6068)
+
+
+def test_without_an_address_the_message_opens_without_a_recipient(office, intervention):
+    requester = intervention.requester
+    requester.email = ""
+    requester.save(update_fields=["email"])
+    page = office.get(reverse("interventions:detail", args=[intervention.number])).content.decode()
+    assert _attribute(page, "data-mailto").startswith("mailto:?subject=")

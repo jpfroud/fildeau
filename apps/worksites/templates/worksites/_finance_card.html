@@ -23,7 +23,7 @@
   <h4 class="fin-sub">Travaux supplémentaires</h4>
   <ul class="fin-counts">
     <li><span class="status status--warn">À classer</span> <span class="fin-count">{{ card.to_classify }}</span></li>
-    <li><span class="status status--live">À facturer</span> <span class="fin-count">{{ card.billable }}</span></li>
+    <li><span class="status status--due">À facturer</span> <span class="fin-count">{{ card.billable }}</span></li>
     <li><span class="status status--off">Non facturable</span> <span class="fin-count">{{ card.not_billable }}</span></li>
   </ul>
   {% if card.after_invoice %}<p class="hint">Dont {{ card.after_invoice }} noté{{ card.after_invoice|pluralize }} après la facture.</p>{% endif %}

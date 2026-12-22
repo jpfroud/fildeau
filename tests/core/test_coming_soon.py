@@ -113,6 +113,11 @@ class _Match:
         # « Mes congés » relève du profil ; les jours fériés, des paramètres (lot F4).
         ("staff:my_leave", "profile"),
         ("staff:my_leave_new", "profile"),
+        # Lot L6 : ses documents dans « Profil », ceux d'un employé dans « Employés ».
+        ("staff:my_documents", "profile"),
+        ("staff:my_document_file", "profile"),
+        ("staff:documents", "employees"),
+        ("staff:document_remove", "employees"),
         ("staff:holidays", "settings"),
         ("staff:closure_add", "settings"),
         # Lot F6 (spec 015) : les heures du bureau dans « Employés », « Mes heures » dans

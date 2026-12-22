@@ -85,6 +85,8 @@ DIRECTION_PAGES = [
     ("staff:leave_add", "get"),
     ("staff:leave_add", "post"),
     ("staff:employee_absences", "get"),
+    ("staff:documents", "get"),
+    ("staff:documents", "post"),
     ("staff:schedule", "get"),
     ("staff:schedule", "post"),
     ("accounts:detail", "get"),

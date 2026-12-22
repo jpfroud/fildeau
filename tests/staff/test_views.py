@@ -44,6 +44,7 @@ def _direction_pages(person):
         reverse("staff:edit", args=[person.pk]),
         reverse("staff:leave_add", args=[person.pk]),
         reverse("staff:holidays"),
+        reverse("staff:retention"),
     ]
 
 
@@ -204,6 +205,7 @@ def test_the_direction_completes_the_card(login_client, direction, technicien):
         {
             "job_title": "  Monteur   sanitaire ",
             "work_phone": "+41 22 000 00 00",
+            "work_email": " tom+pro@exemple.test ",
             "start_date": "2022-03-01",
             "activity_rate": "80",
             "color": "",
@@ -224,13 +226,41 @@ def test_the_direction_completes_the_card(login_client, direction, technicien):
     }
     assert journal == {
         "job_title": "Monteur sanitaire",
-        "work_phone": "",  # le changement est noté, jamais le numéro
+        "work_phone": "",  # le changement est noté, jamais le numéro ni l'adresse
+        "work_email": "",
         "start_date": "2022-03-01",
         "activity_rate": "80",
     }
     page = client.get(response.url).content.decode()
     assert "Monteur sanitaire" in page and "80 %" in page and "01.03.2022" in page
     assert 'href="tel:+41220000000"' in page
+    assert '<a href="mailto:tom%2Bpro@exemple.test">tom+pro@exemple.test</a>' in page
+
+
+def test_the_office_writes_from_the_card_and_a_missing_address_shows_nothing(
+    login_client, bureau, technicien, technicien_b
+):
+    """FR-025 : la Direction et le Bureau écrivent depuis la fiche ; rien si l'adresse manque."""
+    Employee.objects.filter(user=technicien).update(work_email="tom@exemple.test")
+    client = login_client(bureau)
+    page = client.get(reverse("staff:detail", args=[technicien.pk])).content.decode()
+    assert '<p class="emp-email i-mail"><a href="mailto:tom@exemple.test">' in page
+    page = client.get(reverse("staff:detail", args=[technicien_b.pk])).content.decode()
+    assert "mailto:" not in page and "emp-email" not in page
+    # La liste et la recherche ne la montrent pas : elle se lit sur la fiche.
+    assert "exemple.test" not in client.get(reverse("staff:list")).content.decode()
+
+
+def test_an_incomplete_address_stays_on_the_form(login_client, direction, technicien):
+    response = login_client(direction).post(
+        reverse("staff:edit", args=[technicien.pk]),
+        {"job_title": "Monteur", "work_email": "tom@exemple", "activity_rate": "100"},
+    )
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "Écrivez une adresse e-mail valide, par exemple" in page
+    assert 'value="tom@exemple"' in page
+    assert Employee.objects.get(user=technicien).job_title == ""
 
 
 def test_a_bad_phone_stays_on_the_form(login_client, direction, technicien):
@@ -397,11 +427,21 @@ def test_holiday_settings_and_closures(login_client, direction):
 
 
 def test_the_direction_chooses_how_long_absences_are_kept(login_client, direction):
+    """« Conservation », onglet de Paramètres (D-428) : plus au bas de « Congés / Vacances »."""
     client = login_client(direction)
-    response = client.post(reverse("staff:retention"), {"retention_years": "5"})
-    assert response.url == reverse("staff:leave")
+    url = reverse("staff:retention")
+    page = client.get(url).content.decode()
+    # L'écran dit ce qui s'efface, documents d'un employé parti compris (FR-032).
+    assert f'<a href="{url}" aria-current="page">Conservation</a>' in page
+    assert "absences, les demandes de congé et les droits annuels" in page
+    assert "documents d'un employé parti" in page and "désactivation de son compte" in page
+    assert '<option value="" selected>' in page
+    response = client.post(url, {"retention_years": "5"}, follow=True)
+    assert response.redirect_chain == [(url, 302)]
+    page = response.content.decode()
+    assert "Durée de conservation enregistrée." in page and '<option value="5" selected>' in page
     assert holidays.current_settings().retention_years == 5
-    page = client.get(reverse("staff:leave")).content.decode()
-    assert '<option value="5" selected>' in page
-    client.post(reverse("staff:retention"), {"retention_years": "4"})
+    refused = client.post(url, {"retention_years": "4"})
+    assert refused.status_code == 200 and "n'est pas enregistrée" in refused.content.decode()
     assert holidays.current_settings().retention_years == 5
+    assert "retention_years" not in client.get(reverse("staff:leave")).content.decode()

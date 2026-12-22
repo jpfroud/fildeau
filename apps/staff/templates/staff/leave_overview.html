@@ -61,15 +61,4 @@
     </div>
     <p class="hint">Calculés avec les jours fériés et fermetures actuels ; un tiret : droit annuel pas encore saisi.</p>
   </section>
-  {% if direction %}
-    <section aria-labelledby="conservation">
-      <h2 id="conservation">Conservation</h2>
-      <p class="hint">Chaque nuit, les absences, les demandes et les droits annuels plus anciens que cette durée sont effacés. Tant qu'elle n'est pas choisie, rien n'est effacé.</p>
-      <form method="post" action="{% url 'staff:retention' %}" novalidate>
-        {% csrf_token %}
-        <div class="field">{{ retention_form.retention_years.as_field_group }}</div>
-        <div class="actions"><button type="submit" class="cta i-check">Enregistrer la durée</button></div>
-      </form>
-    </section>
-  {% endif %}
 {% endblock %}

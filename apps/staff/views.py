@@ -2,7 +2,8 @@
 
 Bureau (Direction et Bureau) : liste, fiches, congés et absences, en lecture pour le Bureau,
 qui ne voit que les employés actifs (404 sur la page d'un compte désactivé, revue R10).
-Direction : modifications, photo, décisions, réglages. Chaque employé : « Mes congés ».
+Direction : modifications, photo, décisions, réglages, documents d'un employé (lot L6 : elle
+seule et la personne les voient). Chaque employé : « Mes congés » et « Mes documents ».
 Les règles et le journal sont dans les services ; une erreur de saisie répond 200 avec le
 message sous son champ.
 """
@@ -14,6 +15,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,10 +27,11 @@ from apps.core.policies import access_policy
 from apps.interventions import colors
 from apps.interventions.models import Absence, PlanningColor, WorkerColor
 
-from . import balance, holidays, hours, leave, photos, presence, purge, schedules
+from . import balance, documents, holidays, hours, leave, photos, presence, purge, schedules
 from .employees import FIELDS, employee_of, save_employee
 from .forms import (
     ClosureForm,
+    DocumentForm,
     EmployeeForm,
     EntitlementForm,
     HolidaySettingsForm,
@@ -249,6 +252,81 @@ def photo(request, pk):
     return response
 
 
+# Documents d'un employé (lot L6, FR-027 à FR-031, D-422) ------------------------------------------
+
+
+@direction_only
+@transaction.non_atomic_requests
+@require_http_methods(["GET", "POST"])
+def employee_documents(request, pk):
+    """Documents d'un employé : la liste et l'ajout, à la même adresse (Direction seule). Hors de
+    la transaction de la requête, comme les autres envois de fichiers (D-065) : le service ouvre
+    la sienne et efface le fichier si elle échoue."""
+    user = _staff_user(pk)
+    if request.method == "POST":
+        form = DocumentForm(request.POST, request.FILES)
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                documents.add(user, kind=data["kind"], uploaded=data["file"], actor=request.user)
+            except ValidationError as error:
+                form.add_error("file", error)
+            else:
+                messages.success(request, "Document ajouté.")
+                return redirect("staff:documents", pk=user.pk)
+    else:
+        form = DocumentForm()
+    return render(
+        request,
+        "staff/employee_documents.html",
+        {
+            "person": user,
+            "documents": documents.of(user),
+            "form": form,
+            "no_health": documents.NO_HEALTH,
+        },
+    )
+
+
+@direction_only
+@require_GET
+def document_file(request, pk, document_id):
+    """Ouvre le document d'un employé (Direction) ; l'ouverture est au journal (FR-030)."""
+    user = _staff_user(pk, employee=False)
+    document = get_object_or_404(documents.of(user), pk=document_id)
+    return documents.opened(document, actor=request.user)
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def document_remove(request, pk, document_id):
+    """Retire un document après confirmation : la ligne et le fichier sont effacés (FR-031)."""
+    user = _staff_user(pk, employee=False)
+    if request.method == "POST":
+        if documents.remove(user, document_id, actor=request.user):
+            messages.success(request, "Document retiré : son fichier est effacé.")
+        else:
+            messages.info(request, "Ce document était déjà retiré.")
+        return redirect("staff:documents", pk=user.pk)
+    document = get_object_or_404(documents.of(user), pk=document_id)
+    return render(request, "staff/document_remove.html", {"person": user, "document": document})
+
+
+@connected
+@require_GET
+def my_documents(request):
+    """« Mes documents » (Profil) : les siens seulement, en lecture (FR-028)."""
+    return render(request, "staff/my_documents.html", {"documents": documents.of(request.user)})
+
+
+@connected
+@require_GET
+def my_document_file(request, document_id):
+    """Ouvre un de ses documents ; celui d'un autre n'existe pas pour elle (404)."""
+    document = get_object_or_404(documents.of(request.user), pk=document_id)
+    return documents.opened(document, actor=request.user)
+
+
 # Congés d'un employé ---------------------------------------------------------------------------
 
 
@@ -423,12 +501,6 @@ def leave_overview(request):
             "balances": [(person, balances[person.pk]) for person in people],
             "holidays_known": closed.known,
             "today": today,
-            "retention_form": RetentionForm(
-                initial={"retention_years": holidays.current_settings().retention_years}
-            )
-            if direction
-            else None,
-            "refuse_form": RefuseForm(),
         },
     )
 
@@ -483,21 +555,6 @@ def leave_withdraw(request, leave_id):
     else:
         messages.success(request, "Congé retiré : il a quitté le planning.")
     return _back(request, employee_id)
-
-
-@direction_only
-@require_POST
-def retention(request):
-    """Durée de conservation des absences et des congés (FR-019)."""
-    form = RetentionForm(request.POST)
-    if form.is_valid():
-        if purge.save_retention(form.cleaned_data["retention_years"], actor=request.user):
-            messages.success(request, "Durée de conservation enregistrée.")
-        else:
-            messages.info(request, "Rien n'a changé.")
-    else:
-        messages.error(request, "Choisissez une durée de la liste.")
-    return redirect("staff:leave")
 
 
 # Mes congés -----------------------------------------------------------------------------------
@@ -675,3 +732,21 @@ def schedule(request, pk):
         return redirect("staff:schedule", pk=user.pk)
     rows = [(row, schedules.summary(schedules.values_of(row))) for row in schedules.history(user)]
     return render(request, "staff/schedule.html", {"person": user, "form": form, "rows": rows})
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def retention(request):
+    """« Conservation », onglet de Paramètres (FR-019, FR-032, D-428) : la durée après laquelle
+    absences, congés et documents d'un employé parti sont effacés la nuit."""
+    form = RetentionForm(
+        request.POST or None,
+        initial={"retention_years": holidays.current_settings().retention_years},
+    )
+    if request.method == "POST" and form.is_valid():
+        if purge.save_retention(form.cleaned_data["retention_years"], actor=request.user):
+            messages.success(request, "Durée de conservation enregistrée.")
+        else:
+            messages.info(request, "Rien n'a changé.")
+        return redirect("staff:retention")
+    return render(request, "staff/retention.html", {"form": form})

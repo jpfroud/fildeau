@@ -62,6 +62,7 @@ TABS = {
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
         Tab("staff:holidays", "Jours fériés"),
+        Tab("staff:retention", "Conservation"),  # lot L6 (D-428) : données des employés
         Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
         Tab("intake:mailbox", "Bons régie"),
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
@@ -130,9 +131,13 @@ EXACT = {
     "staff:my_leave": "profile",
     "staff:my_leave_new": "profile",
     "staff:my_leave_cancel": "profile",
+    # Lot L6 : « Mes documents » aussi ; ceux d'un employé restent dans « Employés » (PREFIXES).
+    "staff:my_documents": "profile",
+    "staff:my_document_file": "profile",
     "staff:holidays": "settings",
     "staff:closure_add": "settings",
     "staff:closure_remove": "settings",
+    "staff:retention": "settings",
     # Lot F2 (spec 004) : appareils dans « Profil », délai d'alerte dans Paramètres ; l'envoi
     # d'une urgence part de la fiche d'une intervention, sa fiche réduite de l'accueil.
     "notifications:devices": "profile",

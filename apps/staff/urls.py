@@ -17,6 +17,15 @@ urlpatterns = [
     path("employes/<int:pk>/conges/droit/", views.entitlement, name="entitlement"),
     path("employes/<int:pk>/conges/ajouter/", views.leave_add, name="leave_add"),
     path("employes/<int:pk>/absences/", views.employee_absences, name="employee_absences"),
+    path("employes/<int:pk>/documents/", views.employee_documents, name="documents"),
+    path(
+        "employes/<int:pk>/documents/<int:document_id>/", views.document_file, name="document_file"
+    ),
+    path(
+        "employes/<int:pk>/documents/<int:document_id>/retirer/",
+        views.document_remove,
+        name="document_remove",
+    ),
     path("employes/<int:pk>/jours-de-travail/", views.schedule, name="schedule"),
     path("conges/", views.leave_overview, name="leave"),
     path("conges/<int:leave_id>/accepter/", views.leave_accept, name="leave_accept"),
@@ -26,6 +35,8 @@ urlpatterns = [
     path("profil/conges/", views.my_leave, name="my_leave"),
     path("profil/conges/nouvelle/", views.my_leave_new, name="my_leave_new"),
     path("profil/conges/<int:leave_id>/annuler/", views.my_leave_cancel, name="my_leave_cancel"),
+    path("profil/documents/", views.my_documents, name="my_documents"),
+    path("profil/documents/<int:document_id>/", views.my_document_file, name="my_document_file"),
     path("reglages/jours-feries/", views.holidays_settings, name="holidays"),
     path("reglages/jours-feries/fermetures/", views.closure_add, name="closure_add"),
     path(

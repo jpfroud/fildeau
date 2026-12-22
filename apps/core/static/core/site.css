@@ -1862,6 +1862,52 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   .emp-facts { justify-self: start; }
   table.emp-balances .emp-cell-label { display: inline; color: var(--muted); }
 }
+
+/* ---- Lot L6 : employés, heures, congés, comptes et paramètres (22.12.2026) ---- */
+/* E-mail professionnel sous le téléphone (s1-14, D-420) : l'enveloppe et le lien pour écrire ; une
+   adresse longue passe à la ligne au lieu de faire défiler la page. */
+.i-mail { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Cpath d='m4 7.5 8 6 8-6'/%3E%3C/svg%3E"); }
+.emp-email { display: flex; align-items: center; gap: 0.55rem; margin: 0.15rem 0 0; font-size: 1rem; }
+@media (pointer: coarse) {
+  /* Au doigt : téléphone et e-mail se touchent sur 44 px. */
+  .emp-phone, .emp-email { margin: 0; }
+  .emp-phone a, .emp-email a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.emp-email a { min-width: 0; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
+.emp-email a:hover { text-decoration: underline; }
+/* « En congé jusqu'au 24.12 » (FR-026, D-421) : la colonne de la pastille prend la place libre à sa
+   droite ; son bord gauche ne bouge pas (72 % de la rangée, s1-16). Trop étroite, elle passe à la
+   ligne dans la pastille. */
+.person .status { max-width: 100%; white-space: normal; }
+@media (min-width: 48.01rem) {
+  .staff-list .person { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 2.5rem; }
+}
+/* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui. */
+.worker-away { display: block; margin-top: 0.15rem; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
+/* Cinquième tuile de la fiche, « Documents » (Direction, D-422) : une ligne de cinq ; au téléphone,
+   sous les quatre autres, sur toute la largeur. */
+.staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 48rem) {
+  .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-tiles > :nth-child(5):last-child { grid-column: 1 / -1; }
+}
+/* Documents d'un employé (US8) : la liste, et l'ajout à sa droite dès 1024 px. */
+.emp-docs-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+.emp-docs-who { margin: 0 0 0.75rem; }
+.emp-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.emp-doc:not(:has(> .button)) { grid-template-columns: minmax(0, 1fr); }
+.emp-doc .doc-row { min-height: 4.4rem; padding-block: 0.4rem; }
+@media (max-width: 48rem) {
+  /* Au téléphone, la rangée garde la largeur : « Retirer » n'est plus que sa corbeille de 44 px,
+     son nom reste lu par les lecteurs d'écran. */
+  .emp-doc-remove { width: 44px; min-width: 44px; padding: 0; justify-content: center; gap: 0; }
+  .emp-doc-remove-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.emp-no-health { margin: 0; font-weight: 600; }
+.emp-doc-named { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+@media (min-width: 64rem) {
+  .emp-docs-page { grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 1fr); }
+}
 @media (max-width: 48rem) {
   /* Au téléphone : une carte par ligne, ses cellules l'une sous l'autre. */
   table.row-table, table.row-table tbody, table.row-table tr, table.row-table td { display: block; width: 100%; }

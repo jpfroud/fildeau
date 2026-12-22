@@ -17,9 +17,17 @@ from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
 
 from . import holidays, leave, schedules
-from .models import ACTIVITY_RATES, KIND_LABELS, RETENTION_YEARS, YEARS, LeaveKind
+from .models import (
+    ACTIVITY_RATES,
+    KIND_LABELS,
+    RETENTION_YEARS,
+    YEARS,
+    DocumentKind,
+    LeaveKind,
+)
 
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
+DOCUMENT_TYPES = f"application/pdf,.pdf,{PHOTO_TYPES}"
 PHONE = re.compile(r"[0-9 +().\-]*")
 HALF_STEP = Decimal("0.5")
 
@@ -36,6 +44,8 @@ def _check_half(value: Decimal | None, name: str) -> None:
 class EmployeeForm(forms.Form):
     """Fiche d'un employé et couleur de planning d'un intervenant (Direction, FR-005)."""
 
+    optional_fields = ("job_title", "work_phone", "work_email", "start_date")
+
     job_title = forms.CharField(label="Fonction", max_length=60, required=False)
     work_phone = forms.CharField(
         label="Téléphone professionnel",
@@ -43,6 +53,16 @@ class EmployeeForm(forms.Form):
         required=False,
         widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
         help_text="Chiffres, espaces et « + ( ) - . » seulement.",
+    )
+    work_email = forms.EmailField(
+        label="E-mail professionnel",
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(attrs={"autocomplete": "off"}),
+        help_text="Vu par la Direction et le Bureau.",
+        error_messages={
+            "invalid": "Écrivez une adresse e-mail valide, par exemple nom@example.com."
+        },
     )
     start_date = forms.DateField(label="Entrée en fonction", required=False, widget=_date_input())
     activity_rate = forms.TypedChoiceField(
@@ -95,6 +115,23 @@ class PhotoForm(forms.Form):
         uploaded = self.cleaned_data["photo"]
         field_photos.check(uploaded)  # en-tête seulement : rien n'est décodé ici
         return uploaded
+
+
+class DocumentForm(forms.Form):
+    """Ajouter un document à un employé (Direction, FR-027) : sa sorte et son fichier."""
+
+    kind = forms.ChoiceField(
+        label="Sorte",
+        choices=DocumentKind.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        error_messages={"required": "Choisissez la sorte du document."},
+    )
+    file = forms.FileField(
+        label="Fichier",
+        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        help_text="PDF, JPEG, PNG ou WebP, 20 Mo au plus.",
+        error_messages={"required": "Choisissez un fichier."},
+    )
 
 
 class LeaveForm(forms.Form):
@@ -243,13 +280,17 @@ class ClosureForm(forms.Form):
 
 
 class RetentionForm(forms.Form):
+    """Durée de conservation (FR-019, FR-032) : absences et congés comptés depuis leur dernier
+    jour, documents d'un employé depuis la désactivation de son compte."""
+
     retention_years = forms.TypedChoiceField(
-        label="Durée de conservation des absences et des congés",
+        label="Durée de conservation",
         coerce=int,
         empty_value=None,
         required=False,
-        choices=[("", "Pas encore choisie : rien n'est effacé")]
-        + [(years, f"{years} ans après le dernier jour") for years in RETENTION_YEARS],
+        choices=[("", "Pas encore choisie")]
+        + [(years, f"{years} ans") for years in RETENTION_YEARS],
+        help_text="Tant qu'aucune durée n'est choisie, rien n'est effacé.",
     )
 
 

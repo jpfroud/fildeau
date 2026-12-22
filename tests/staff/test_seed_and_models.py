@@ -14,6 +14,7 @@ from apps.interventions import absences
 from apps.staff import purge
 from apps.staff.models import (
     Employee,
+    EmployeeDocument,
     LeaveEntitlement,
     LeaveRequest,
     StaffSettings,
@@ -50,6 +51,13 @@ def test_seed_completes_the_demo_cards_once(monkeypatch):
     _run("seed_demo_staff")
     cards = dict(Employee.objects.values_list("user__username", "job_title"))
     assert cards["technicien.demo"] == "Monteur sanitaire"
+    assert set(Employee.objects.values_list("work_email", flat=True)) == {
+        f"{username}@exemple.test" for username in cards
+    }
+    assert sorted(EmployeeDocument.objects.values_list("employee__username", "kind")) == [
+        ("technicien.demo", "contrat"),
+        ("technicien.demo", "formation"),
+    ]
     assert LeaveEntitlement.objects.filter(year=timezone.localdate().year).count() == 4
     assert sorted(LeaveRequest.objects.values_list("status", flat=True)) == [
         "accepted",

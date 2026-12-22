@@ -344,16 +344,19 @@ LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
     "accounts/templates/accounts/account_create.html": ["staff:list"],
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
-    "accounts/templates/accounts/profile.html": ["staff:my_leave"],
+    "accounts/templates/accounts/profile.html": ["staff:my_documents", "staff:my_leave"],
     "accounts/views_manage.py": ["staff:detail", "staff:list"],
     "core/sections.py": [
         "staff:closure_add",
         "staff:closure_remove",
         "staff:holidays",
         "staff:list",  # « Employés » de l'« Accès rapide » du téléphone (D-119), comme le menu
+        "staff:my_document_file",
+        "staff:my_documents",
         "staff:my_leave",
         "staff:my_leave_cancel",
         "staff:my_leave_new",
+        "staff:retention",
     ],
     "core/templates/base.html": ["staff:list"],
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],

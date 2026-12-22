@@ -134,7 +134,7 @@ def worksite_list(request):
     query = " ".join(request.GET.get("q", "").split())[:100]
     queryset = worksites_visible_to(request.user)
     if query:
-        queryset = queryset.filter(search_filter(query, with_client=is_office))
+        queryset = queryset.filter(search_filter(query, office=is_office))
     wanted = states.FILTERS[chosen][1]
     found = list(sheets.rows(queryset, today))
     cards = [sheets.card(row, today, office=is_office) for row in found]
@@ -145,18 +145,23 @@ def worksite_list(request):
         (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),
     )
+    # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
+    filters = [
+        (name, label, sum(item.state in wanted_by for item in cards))
+        for name in names
+        for label, wanted_by in [states.FILTERS[name]]
+    ]
     return render(
         request,
         "worksites/list.html",
         {
             "cards": shown,
             "count_label": sheets.count_text(len(shown)),
-            # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
-            "filters": [
-                (name, label, sum(item.state in wanted_by for item in cards))
-                for name in names
-                for label, wanted_by in [states.FILTERS[name]]
-            ],
+            "filters": filters,
+            # Cherché dans « Actifs », trouvé ailleurs (un chantier facturé, par exemple) : la page
+            # le dit et y mène (R38-11).
+            "chosen_label": states.FILTERS[chosen][0],
+            "elsewhere": sheets.count_text(len(cards)) if query and cards and not shown else "",
             "chosen": chosen,
             "query": query,
             "is_office": is_office,

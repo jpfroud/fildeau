@@ -155,6 +155,14 @@ def case():
     _shell(CLEANUP, E2E_TOKEN=token)
 
 
+# L'icône de l'offre reste dans sa case du mois (retouche 7 de look-c).
+OFFER_INSIDE = """(td) => {
+  const marker = td.querySelector('.meeting-offer').getBoundingClientRect();
+  const cell = td.getBoundingClientRect();
+  return marker.left >= cell.left - 0.5 && marker.right <= cell.right + 0.5;
+}"""
+
+
 def _not_wide(page: Page, where: str, width: int) -> None:
     assert not page.evaluate(WIDE_PROBE), f"{where} défile de côté à {width} px"
 
@@ -222,6 +230,17 @@ def test_the_worst_case_never_scrolls_sideways_at_the_office(page: Page, width: 
     expect(bar.locator(".meeting-where")).to_contain_text(f"Chemin {WIDE} 4")
     assert not bar.evaluate(BOX_PROBE)["cut"], f"barre du rendez-vous coupée à {width} px"
     _not_wide(page, "la vue du jour", width)
+
+    # Retouche 7 de look-c : au mois, l'icône seule de l'offre (le mot touchait « Fermé » de la
+    # case voisine) ; la phrase de la case la nomme pour les lecteurs d'écran.
+    page.goto(f"{BASE_URL}/planning/mois/?mois={case['day']:%Y-%m}")
+    cell = page.locator(f'table.month td:has(a.day-link[href*="jour={case["day"].isoformat()}"])')
+    marker = cell.locator(".meeting-offer")
+    expect(marker).to_be_visible()
+    expect(marker.locator(".meeting-offer-word")).to_be_hidden()
+    expect(cell.locator(".visually-hidden").first).to_contain_text("offre à rendre")
+    inside = cell.evaluate(OFFER_INSIDE)
+    assert inside, f"l'offre sort de sa case à {width} px"
 
 
 @pytest.mark.parametrize("width", PHONES)

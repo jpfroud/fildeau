@@ -201,6 +201,13 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
   tablette ; le compte rendu la plume (menu, page, carte du rapport) ; le planning du technicien le
   calendrier de l'onglet « Planning » (menu, tuile « Mon planning », titres « Mon planning » et
   « Ma semaine »).
+- **FR-051** (recette finale, look-c, retouches 4 et 7) : un mot d'en-tête ou de repère DOIT rester
+  entier : « Équipes / Ouvriers », en-tête de la colonne des noms du planning du tableau de bord,
+  passe sur deux lignes quand la colonne est trop étroite pour la police (il était coupé en
+  « Équipes / Ouvrie » à 1180, 1280 et 1440 px ; la rangée des jours a déjà deux lignes, sa
+  hauteur ne change pas) ; au mois du téléphone, l'offre à rendre n'est plus que son icône (le mot
+  « Offre » touchait « Fermé » de la case voisine), la phrase de la case la nommant aux lecteurs
+  d'écran (« offre à rendre »).
 
 ### Key Entities *(include if feature involves data)*
 

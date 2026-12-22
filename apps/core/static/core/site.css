@@ -2370,6 +2370,14 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-side { contain: size; }
   .dash-side > .ws-deadlines { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
   .dash-side .ws-deadline-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  /* « Mes rendez-vous » sous les échéances, s'il y en a (retouche 3 de look-c) : les deux cartes
+     se partagent la place laissée par les urgentes, les rendez-vous jamais plus que leurs lignes ;
+     chacune garde son titre et au moins une ligne, les autres défilent dans leur carte. Sur un
+     écran bas (1280 × 720), le planning et la colonne grandissent juste assez pour les deux. */
+  .dash-side:has(> .my-meetings) > .ws-deadlines { min-height: 5.25rem; }
+  .dash-side > .my-meetings { display: flex; flex: 1 1 0; flex-direction: column; min-height: 5.6rem; max-height: max-content; margin: 0; }
+  .dash-side .my-meeting-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  .dashboard:has(.dash-side > .my-meetings) .dash-planning { min-height: 22rem; }
   /* « Voir tout » des deux cartes de droite réduit à son chevron, à 24 px de haut (la cible
      minimale des écrans d'ordinateur, WCAG 2.2) : l'en-tête garde la hauteur de son titre. */
   .dash-side .see-all { min-height: 1.5rem; }
@@ -2505,6 +2513,23 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 .dash-row--urgent .dash-row-title { grid-area: title; font-size: 0.8125rem; line-height: 1.3; }
 .dash-row--urgent .dash-row-sub { grid-area: sub; min-width: 0; font-size: 0.78rem; line-height: 1.3; }
 .dash-row--urgent .badge { grid-area: badge; padding: 0 0.45rem; font-size: 0.7rem; line-height: 1.25; }
+/* « Mes rendez-vous » du tableau de bord (retouche 3 de look-c) : comme les urgentes, trait de la
+   couleur des rendez-vous ; la sorte et le titre, puis le jour et l'heure. */
+.dash-row--meeting {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon title" "icon sub";
+  align-items: center;
+  column-gap: 0.55rem;
+  row-gap: 0;
+  min-height: 2.35rem;
+  padding: 0.15rem 0.6rem 0.15rem 0.5rem;
+  border-left: 3px solid var(--meeting-edge, #6ff0de);
+}
+.dash-row--meeting .dash-row-text { display: contents; }
+.dash-row--meeting::before { grid-area: icon; align-self: start; width: 1.1rem; height: 1.1rem; margin-top: 0.1rem; }
+.dash-row--meeting .dash-row-title { grid-area: title; font-size: 0.8125rem; line-height: 1.3; }
+.dash-row--meeting .dash-row-sub { grid-area: sub; min-width: 0; overflow: hidden; color: #9ff5e8; font-size: 0.78rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .dash-row--urgent::after {
   content: "";
   position: absolute;
@@ -2950,6 +2975,9 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    ligne (« Hugo M. »), le nom entier pour les lecteurs d'écran. */
 table.planning.planning--compact th:first-child { width: 8.1rem; padding-right: 0.3rem; }
 table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: nowrap; }
+/* « Équipes / Ouvriers » jamais coupé (retouche 4 de look-c ; « Équipes / Ouvrie » à 1180, 1280 et
+   1440 px) : sur deux lignes quand la colonne des noms est trop étroite pour la police. */
+table.planning.planning--compact thead th:first-child { line-height: 1.15; white-space: normal; }
 .planning--compact .worker { max-width: 100%; }
 .planning--compact .worker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Au téléphone, sous 768 px comme les onglets du bas : dès 768 px, la tablette garde la grille
@@ -6590,6 +6618,11 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 /* Mois : « Offre » dans la case du jour où une offre est à rendre. */
 .meeting-offer { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.15rem; color: #dcfff9; font-size: 0.75rem; font-weight: 600; }
 .meeting-offer::before { width: 0.8rem; height: 0.8rem; }
+/* Mois au téléphone : l'icône seule (le mot touchait « Fermé » de la case voisine, retouche 7 de
+   look-c) ; la phrase de la case dit « offre à rendre » aux lecteurs d'écran. */
+@media (max-width: 47.99rem) {
+  .meeting-offer-word { display: none; }
+}
 /* Vue du jour : les offres à rendre avant les rendez-vous, une rangée de 44 px chacune. */
 .meeting-offers { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 a.meeting-offer-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 44px; padding: 0.35rem 0.8rem; color: var(--text); text-decoration: none; background: rgba(8, 24, 36, 0.75); border: 1px solid rgba(111, 240, 222, 0.55); border-radius: var(--radius-sm); }

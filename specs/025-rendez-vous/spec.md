@@ -253,7 +253,12 @@ journal.
   venir », avec la sorte, le titre, le moment, le lieu et la note, sans « Démarrer » ni rapport ; un
   rendez-vous n'entre jamais dans « Pas encore terminées » ; une « Offre à rendre » n'y paraît jamais.
   L'accueil du bureau et de la Direction DOIT montrer, à qui y figure, ses rendez-vous d'aujourd'hui
-  et des jours qui suivent (FR-003a).
+  et des jours qui suivent (FR-003a) : au tableau de bord, « Mes rendez-vous » dans la colonne de
+  droite sous « Échéances chantiers », seulement s'il y en a, jamais au-dessus des quatre tuiles
+  (s1-13 prime ; look-c, retouche 3) ; les deux cartes s'y partagent la place laissée par les
+  urgentes, chacune avec son titre et au moins une ligne, la suite défilant dans la carte ; sur un
+  écran bas (1280 × 720), le planning et la colonne grandissent juste assez (56 px). Au téléphone
+  et à la tablette, après les tuiles.
 - **FR-011** : La fiche d'un rendez-vous DOIT montrer sa sorte, son titre, ses jours et son moment,
   ses personnes, son lieu et sa note ; au bureau, les gestes « Modifier » et « Retirer le
   rendez-vous », et pour une offre « Rendue » ou « Pas encore rendue ».

@@ -30,7 +30,7 @@
                 <span class="visually-hidden">{{ cell.sentence }}</span>
                 <span class="day-number" aria-hidden="true">{{ cell.day.day }}</span>
                 {% with states=urgent_days|urgent_of:cell.day %}{% if states %}<span class="month-urgent i-alert"><span class="visually-hidden">Urgence{{ states|length|pluralize }} : </span>{{ states.0.short }}{% if states|length > 1 %} +{{ states|length|add:"-1" }}{% endif %}</span>{% endif %}{% endwith %}
-                {% if cell.offers %}<span class="meeting-offer i-file" aria-hidden="true">Offre</span>{% endif %}
+                {% if cell.offers %}<span class="meeting-offer i-file" aria-hidden="true"><span class="meeting-offer-word">Offre</span></span>{% endif %}
                 {% if cell.holiday %}<span class="closed-label emp-holiday" aria-hidden="true"><span class="closed-long">Fermé · {{ cell.holiday }}</span><span class="closed-short">Fermé</span></span>{% elif cell.closed and not cell.chips %}<span class="closed-label" aria-hidden="true">fermé</span>{% endif %}
                 {% if cell.chips %}
                   {# Au téléphone (R-13, D-521) : le nombre de personnes prises (plein) et d'absents (pointillé) à la place des repères, sauf au planning d'une personne. #}

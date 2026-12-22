@@ -160,6 +160,18 @@ def test_the_month_marks_people_in_a_meeting_and_counts_offers(bureau, technicie
     assert "2 offres à rendre" in cell.sentence
 
 
+def test_the_month_page_writes_the_offer_word_apart_from_its_icon(login_client, bureau):
+    # Retouche 7 de look-c : au téléphone, la feuille de style n'en garde que l'icône.
+    offer(bureau, WEDNESDAY)
+    page = login_client(bureau).get(reverse("planning:month"), {"mois": "2026-12"})
+    marker = (
+        '<span class="meeting-offer i-file" aria-hidden="true">'
+        '<span class="meeting-offer-word">Offre</span></span>'
+    )
+    assert page.content.decode().count(marker) == 1
+    assert "offre à rendre" in page.content.decode()
+
+
 def test_an_urgency_is_not_proposed_to_someone_in_a_meeting(bureau, technicien, technicien_b):
     note(bureau, [technicien], day=TUESDAY, start=time(7), end=time(10))
     at_eight = datetime(2026, 12, 22, 7, 30, tzinfo=UTC)  # 08:30 à Zurich
@@ -203,6 +215,19 @@ def test_the_office_home_shows_my_meetings(login_client, bureau, direction, tech
     assert "Mes rendez-vous" in html
     assert reverse("planning:meeting", args=[meeting.pk]) in html
     assert "Mes rendez-vous" not in login_client(bureau).get(reverse("home")).content.decode()
+    # Retouche 3 de look-c : au tableau de bord, dans la colonne de droite sous « Échéances
+    # chantiers », jamais au-dessus des tuiles (s1-13 prime) ; au téléphone, après les tuiles.
+    desk = (
+        html[: html.index('<div class="home-phone')] if '<div class="home-phone' in html else html
+    )
+    side = desk.index('<div class="dash-side">')
+    assert desk.index('class="dash-tiles"') < side < desk.index('id="echeances"')
+    assert desk.index('id="echeances"') < desk.index('id="mes-rendez-vous"')
+    assert desk.index('id="mes-rendez-vous"') < desk.index('<div class="dash-bottom">')
+    link = reverse("planning:meeting", args=[meeting.pk])
+    assert f'<a class="dash-row dash-row--meeting i-meeting" href="{link}"' in desk
+    phone = html[html.index('<div class="home-phone') :]
+    assert phone.index('class="mini-tiles"') < phone.index('id="mes-rendez-vous-tel"')
 
 
 def test_the_field_week_has_the_meeting_day(bureau, technicien):

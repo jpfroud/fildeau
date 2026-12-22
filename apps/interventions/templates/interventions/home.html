@@ -7,7 +7,6 @@
     <div class="home-desk">
     <h1>Tableau de bord</h1>
     <p class="page-date">{{ today|long_day|capfirst }}</p>
-    {% if my_meetings %}{% include "interventions/_my_meetings.html" with heading_id="mes-rendez-vous" %}{% endif %}
     <div class="dashboard">
       <section class="dash-tiles" aria-labelledby="resume">
         <h2 id="resume" class="visually-hidden">Résumé</h2>
@@ -55,6 +54,8 @@
           <p class="dash-empty">Les échéances des chantiers s'afficheront ici avec la gestion des chantiers.</p>
         </section>
         {% endif %}
+        {# « Mes rendez-vous » (spécification 025, FR-010) sous « Échéances chantiers », seulement s'il y en a : jamais au-dessus des quatre tuiles, s1-13 prime (retouche 3 de look-c). #}
+        {% if my_meetings %}{% include "interventions/_my_meetings.html" with heading_id="mes-rendez-vous" side=True %}{% endif %}
       </div>
       <div class="dash-bottom">
         <section class="card dash-today" aria-labelledby="du-jour">

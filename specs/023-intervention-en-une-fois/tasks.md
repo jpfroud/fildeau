@@ -35,7 +35,7 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 **⚠️ CRITICAL**: aucun récit ne commence avant la fin de cette phase
 
-- [ ] T003 [P] Écrire les essais de la cause `ALREADY_DONE` dans `tests/notifications/test_planning_notifications.py` (ou le fichier existant des notifications de planification) : `changes()` ne rend rien pour cette cause ; les causes `""` et `URGENT` gardent leur comportement (contrat de non-régression)
+- [ ] T003 [P] Écrire les essais de la cause `ALREADY_DONE` dans `tests/notifications/test_planning.py` : `changes()` ne rend rien pour cette cause ; les causes `""` et `URGENT` gardent leur comportement (contrat de non-régression)
 - [ ] T004 Ajouter `ALREADY_DONE` dans `apps/interventions/extensions.py` et la condition dans `apps/notifications/planning.py` (`changes()` et `on_planning_changed`, qui ne ferme pas les urgences pour cette cause) jusqu'à ce que T003 passe
 - [ ] T005 Écrire l'essai de `plan_intervention(…, cause=…)` dans `tests/interventions/test_create_once.py` : la cause arrive à `extensions.planning_changed` ; sans cause, comportement inchangé
 - [ ] T006 Ajouter le paramètre `cause=""` à `plan_intervention` dans `apps/interventions/services.py` et le passer à `_plan_locked` (déjà prévu pour `plan_urgent`) ; les essais existants de la planification restent verts sans changement d'attente
@@ -54,15 +54,15 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T009 [P] [US1] Essais du service dans `tests/interventions/test_create_once.py` : sans rendez-vous → « À planifier » ; jour et intervenants → « Planifiée » et notifications ; jour seul ou intervenant seul → « À planifier » ; durée comptée enregistrée (revue T1 : version relue, aucune `StaleVersionError`) ; intervenant désactivé entre l'affichage et l'envoi → erreur et rien de créé (point de sauvegarde) ; ordre du journal (data-model.md)
+- [ ] T009 [P] [US1] Essais du service dans `tests/interventions/test_create_once.py` : sans rendez-vous → « À planifier » ; jour et intervenants → « Planifiée » et notifications ; jour seul ou intervenant seul → « À planifier » ; durée comptée enregistrée (revue T1 : version relue, aucune `StaleVersionError`) ; intervenant désactivé entre l'affichage et l'envoi → erreur et rien de créé (point de sauvegarde) ; ordre du journal (data-model.md) ; chevauchement ou absence d'un intervenant signalés après l'enregistrement, sans bloquer (FR-008)
 - [ ] T010 [P] [US1] Essais du jeton dans `tests/interventions/test_create_once.py` : même jeton, même auteur → l'intervention existante, même message ; autre auteur → refus « Ce formulaire a déjà servi : rechargez la page, puis recommencez. » (contracts/routes.md) ; course à deux connexions (`transaction=True`) → une seule intervention ; une autre `IntegrityError` est relancée (revue T2)
-- [ ] T011 [P] [US1] Essais des vues dans `tests/interventions/test_create_once.py` : `POST /interventions/nouvelle/` crée toujours par `create_and_plan`, avec ou sans rendez-vous (revue T3) ; une erreur garde tout ce qui est saisi et rouvre la partie « Rendez-vous » ; messages du tableau de contracts/routes.md
+- [ ] T011 [P] [US1] Essais des vues dans `tests/interventions/test_create_once.py` : `POST /interventions/nouvelle/` crée toujours par `create_and_plan`, avec ou sans rendez-vous (revue T3) ; une erreur garde tout ce qui est saisi et rouvre la partie « Rendez-vous », et l'avis des fichiers joints à renvoyer reste affiché (FR-015) ; messages du tableau de contracts/routes.md
 
 ### Implementation for User Story 1
 
 - [ ] T012 [US1] Créer `apps/interventions/creation.py` : `create_and_plan(data, *, appointment, workers, counted, done, token, actor) -> Created` (plan.md, « Design » étapes 1 à 7) ; version relue entre les étapes (revue T1) ; course du jeton reconnue par la contrainte `interventions_fieldsubmission_pkey` comme `apps/stock/services.py`, toute autre erreur relancée (revue T2) ; `FieldSubmission` écrit en dernier (data-model.md, `FieldSubmission.token`)
 - [ ] T013 [US1] Ajouter `NewAppointmentForm(AppointmentFields)` dans `apps/interventions/forms_planning.py` avec `counted` (même analyse que `CountedForm`, D-262) et `token` (champ caché, `INCOMPLETE` comme `FieldForm`) ; partie facultative : vide → aucun rendez-vous
-- [ ] T014 [US1] Brancher `views.create` dans `apps/interventions/views.py` : les trois formulaires, `create_and_plan` toujours (revue T3), messages de contracts/routes.md, rejeu → redirection vers l'intervention existante
+- [ ] T014 [US1] Brancher `views.create` dans `apps/interventions/views.py` : les trois formulaires, `create_and_plan` toujours (revue T3), messages de contracts/routes.md et avertissements de chevauchement et d'absence repris de `views_planning._report` (FR-008), rejeu → redirection vers l'intervention existante ; contrat de non-régression : `tests/interventions/test_create.py` vert sans changement d'attente (FR-019)
 - [ ] T015 [US1] Créer `apps/interventions/templates/interventions/planning/_appointment.html` (jours, moment, heures) et l'inclure dans `plan.html` et dans le bloc « Rendez-vous » de `request_form.html` (`details` fermé par défaut, ouvert sur erreur) ; conventions du balayage L2 (champ commun, « (facultatif) », `cta`) ; champs d'heure et de jour alignés par le bas (défaut I-2, plan.md « Gabarits et styles »)
 - [ ] T016 [US1] Styles de la partie repliable et de l'alignement par le bas dans `apps/core/static/core/site.css` : mise en page en flux, cibles de 44 px au téléphone, aucune largeur au pixel
 
@@ -99,7 +99,7 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T022 [P] [US3] Essais dans `tests/interventions/test_create_once.py` : jour après aujourd'hui → « Un travail déjà fait ne peut pas être daté après aujourd'hui. » ; sans jour ou sans intervenant → « Pour un travail déjà fait, indiquez le jour et qui l'a fait. » ; cas valide → « Terminée », journal complet, aucune notification, aucune heure créée, ligne dans « À facturer »
+- [ ] T022 [P] [US3] Essais dans `tests/interventions/test_create_once.py` : jour après aujourd'hui à Genève (`timezone.localdate()`) → « Un travail déjà fait ne peut pas être daté après aujourd'hui. » ; sans jour ou sans intervenant → « Pour un travail déjà fait, indiquez le jour et qui l'a fait. » ; cas valide → « Terminée », journal complet, aucune notification, aucune heure créée, ligne dans « À facturer »
 
 ### Implementation for User Story 3
 
@@ -202,3 +202,7 @@ pytest tests/interventions/test_create_once.py -k "service or token or views"
 - Vérifier que les essais échouent avant le code
 - Les captures restent hors de Git (dépôt public) ; aucun nom réel ni détail d'infrastructure dans les essais
 - Ne jamais présenter une étape comme faite sans l'avoir observée
+
+## Analyse (/speckit-analyze, 22.12.2026)
+
+Corrections appliquées sans question (consigne d'autonomie de JP, 18.12.2026) : C1 (FR-008, avertissements après la création : T009, T014), C2 (FR-019, `tests/interventions/test_create.py` : T014), C3 (FR-015, avis des fichiers joints : T011), U1 (chemin exact de T003), U2 (aujourd'hui à Genève : T022). Aucun problème critique ; couverture 26/26 exigences.

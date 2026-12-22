@@ -23,6 +23,7 @@ sans suite à la fin.
 import re
 import secrets
 import string
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -207,17 +208,18 @@ def test_day_planning_chips_keep_their_initials(page: Page):
     """F3 du relevé (D-362) : dans le planning du jour à 1024 px, un nom sur deux lignes
     (« Félix Fontaine ») laisse ses initiales entières dans la pastille, jamais « F… »."""
     _login(page, "direction.demo")
-    # Le jour du serveur (heure suisse), puis les six suivants par « Jour suivant » : le planning
-    # fictif remplit le mois en cours à Zurich, et la date du conteneur des essais est en UTC.
+    # Jours 1 à 7 du mois du serveur (heure suisse), lu dans le lien « Jour suivant » de la page du
+    # jour : le planning fictif remplit ce mois, chaque intervenant au moins un de ces sept jours,
+    # et la date du conteneur des essais est en UTC.
     page.goto(f"{BASE_URL}/planning/jour/")
+    following = page.get_by_role("link", name="Jour suivant").get_attribute("href")
+    first = (date.fromisoformat(following.rsplit("=", 1)[1]) - timedelta(days=1)).replace(day=1)
     wrapped = []
-    for _ in range(7):
-        day = page.locator(".week-title").inner_text()
+    for offset in range(7):
+        day = first + timedelta(days=offset)
+        page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")
         for item in page.evaluate(CHIPS):
-            assert not item["cut"], f"initiales coupées le {day} : {item['text']}"
+            assert not item["cut"], f"initiales coupées le {day:%d.%m.%Y} : {item['text']}"
             if item["wraps"]:
                 wrapped.append(item["text"])
-        following = page.get_by_role("link", name="Jour suivant").get_attribute("href")
-        assert following, f"pas de lien « Jour suivant » le {day}"
-        page.goto(f"{BASE_URL}{following}")
     assert wrapped, "aucun nom sur deux lignes à 1024 px : l'essai ne vérifierait rien"

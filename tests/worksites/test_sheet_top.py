@@ -189,3 +189,25 @@ def test_the_page_has_two_columns_and_the_history_under_the_steps(office, field,
     assert found == sorted(found)
     responsable = reverse("worksites:edit", args=[site.number]) + "#id_manager"
     assert f'<dd><a href="{responsable}">À choisir</a></dd>' in page
+
+
+def _step_block(page: str, label: str) -> str:
+    start = page.index(f'<span class="ws-step-label">{label}</span>')
+    start = page.rindex("<li ", 0, start)
+    return page[start : page.index("</li>", page.index("ws-step-body", start))]
+
+
+def test_only_the_step_at_work_gets_the_green_finish_button(office, bureau):
+    """C-G3 : au bureau, « Terminer » en vert seulement sur l'étape en cours ou en retard ;
+    l'étape à venir garde le même geste, au dessin secondaire ; tous les gestes restent."""
+    site = make.worksite(bureau, name="Villa Gestes")
+    _three_steps(site, bureau)
+    page = office.get(_detail(site)).content.decode()
+    assert 'class="ws-steps ws-steps--office"' in page
+    current, coming = _step_block(page, "Colonnes"), _step_block(page, "Finitions")
+    assert 'class="ws-done i-check">Terminer<' in current
+    assert 'class="secondary">Terminer<' in coming and "ws-done" not in coming
+    for block in (current, coming):
+        for gesture in (">Photo<", ">Observation<", ">Modifier<"):
+            assert gesture in block, gesture
+    assert ">Rouvrir<" in _step_block(page, "Dépose")

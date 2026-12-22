@@ -69,7 +69,8 @@ def _rows(user) -> tuple[list[Row], list[Row]]:
 def groups(request):
     """« Groupes de discussion » : ses groupes actifs, puis « Groupes archivés »."""
     active, archived = _rows(request.user)
-    context = {"active": active, "archived": archived}
+    # R-5 : la Direction voit « Tous les groupes » ; une liste vide l'y renvoie.
+    context = {"active": active, "archived": archived, "sees_all": request.user.allows("direction")}
     return render(request, "chat/list.html", context)
 
 

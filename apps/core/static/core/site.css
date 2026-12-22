@@ -4907,7 +4907,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Membres : une rangée par personne (rond, nom, rôle et arrivée), « Retirer » à droite ;
    puis les cartes « Ajouter des membres », « Renommer », « Archiver ». */
-.chat-group-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; font-size: 1.15rem; }
+/* R-68 : le même espace sous l'en-tête que sur les autres pages. */
+.chat-group-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 1rem 0; font-size: 1.15rem; }
 .chat-group-name .chat-avatar { width: 2.6rem; height: 2.6rem; font-size: 0.9rem; }
 .chat-members { display: grid; gap: 0.33rem; max-width: 56rem; margin: 0 0 1.4rem; padding: 0; list-style: none; }
 .chat-member {
@@ -4942,7 +4943,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    cernée de bleu. Même liste partout où l'on choisit des personnes (pick-list : intervenants du
    planning, des heures et des entretiens, équipe d'un chantier ou d'une étape, D-369). */
 .chat-form { max-width: 46rem; }
-div:is(.chat-pick, .pick-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
+/* R-119 : deux colonnes à 820 px aussi dans « Ajouter des membres », comme « Nouveau groupe » : un nom ne se coupe plus ; une colonne au téléphone, sans déborder à 320 px. */
+div:is(.chat-pick, .pick-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
 div:is(.chat-pick, .pick-list) label {
   display: flex;
   align-items: center;
@@ -6116,3 +6118,10 @@ details.remove > form .actions { margin: 0; }
 /* A-F21 (D-394) : les cas particuliers d'une règle, repliés sous elle. */
 details.hint-more { margin: 0 0 0.75rem; }
 details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+
+/* R-6 : le nom du chantier d'abord ; son numéro en petit dessous (liste) ou dans la ligne d'en dessous (conversation, membres). */
+.chat-row-number, .chat-number { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-group-name .chat-number { font-size: 0.9rem; font-weight: 400; }
+/* R-67 : un seul titre pour la liste des personnes à ajouter ; la légende reste lue par les lecteurs d'écran. */
+.chat-add legend, .chat-add .field > label:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+

@@ -8,7 +8,7 @@
     {# F11 (D-439) : la page sert aussi à ajouter, renommer et archiver ; elle s'appelle « Membres » pour qui ne peut que les lire. #}
     {% if manager or user.role == "direction" %}<h1 class="page-title i-gear">Réglages du groupe</h1>{% else %}<h1 class="page-title i-users">Membres</h1>{% endif %}
   </div>
-  <p class="chat-group-name"><span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span> <strong>{{ group.name }}</strong>{% if not group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}</p>
+  <p class="chat-group-name"><span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span> <strong>{{ group.name|group_title }}</strong>{% with number=group.name|group_number %}{% if number %} <span class="chat-number">{{ number }}</span>{% endif %}{% endwith %}{% if not group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}</p>
   {% if not group.is_active %}<p class="hint">Ce groupe est archivé : ses membres et son nom ne changent plus, et on ne peut plus y écrire.</p>{% endif %}
   {% if not membership and group.is_active and user.role == "direction" %}
     {# « M'ajouter » (FR-002a) : depuis la rangée d'un groupe dont la Direction n'est pas membre (F11, D-439). #}
@@ -27,7 +27,7 @@
         <span class="person-avatar" aria-hidden="true">{{ item.user|initials }}</span>
         <span class="chat-member-main">
           <span class="chat-member-name">{{ item.user.display_name }}{% if item.user.pk == user.pk %} (vous){% endif %}{% if not item.user.is_active %} <span class="chat-tag">compte désactivé</span>{% endif %}</span>
-          <span class="chat-member-role">{% if item.user.is_subcontractor %}Sous-traitant · {{ item.user.company.name }}{% else %}{{ item.user.get_role_display }}{% endif %} · {% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
+          <span class="chat-member-role">{% if item.user.is_subcontractor %}Sous-traitant · {{ item.user.company.name }}{% if manager %} · il entre et sort tout seul, selon ses étapes et son accès{% endif %}{% else %}{{ item.user.get_role_display }}{% endif %} · {% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
         </span>
         {% if manager and not item.user.is_subcontractor %}
           {# Un sous-traitant quitte le groupe par les étapes de ses chantiers (lot F11, FR-028). #}
@@ -46,7 +46,7 @@
     {% endfor %}
   </ul>
   {% if manager %}
-    <section class="card chat-manage" aria-labelledby="ajouter">
+    <section class="card chat-manage chat-add" aria-labelledby="ajouter">
       <h2 id="ajouter">Ajouter des membres</h2>
       <form method="post" novalidate>
         {% csrf_token %}

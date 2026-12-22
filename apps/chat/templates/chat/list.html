@@ -20,7 +20,7 @@
       {% for row in active %}{% include "chat/_group_row.html" %}{% endfor %}
     </ul>
   {% else %}
-    <p class="hint">{% if user.is_office %}Aucun groupe pour l'instant. Créez-en un avec « Nouveau groupe » : les personnes choisies seront prévenues.{% else %}Vous ne faites partie d'aucun groupe pour l'instant. Le bureau vous ajoutera aux groupes de vos chantiers.{% endif %}</p>
+    <p class="hint">{% if user.is_office %}Vous n'êtes dans aucun groupe pour l'instant.{% if sees_all %} <a href="{% url 'chat:all' %}">Voir tous les groupes</a>.{% endif %} Créez-en un avec « Nouveau groupe » : les personnes choisies seront prévenues.{% else %}Vous ne faites partie d'aucun groupe pour l'instant. Le bureau vous ajoutera aux groupes de vos chantiers.{% endif %}</p>
   {% endif %}
   {% if archived %}
     <details class="chat-archived">

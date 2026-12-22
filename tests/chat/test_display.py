@@ -1,0 +1,85 @@
+"""Noms, phrases et formulaires des groupes relus sur le vrai Safari d'iPhone et d'iPad
+(relecture du 22.12.2026 : R-5, R-6, R-66, R-67, R-120). Données fictives."""
+
+import pytest
+from django.urls import reverse
+
+from apps.chat import services as chat
+from apps.chat.forms import NAME_REQUIRED
+from apps.chat.models import Group
+from apps.chat.templatetags.chat import group_initials, group_number, group_title, split_name
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+SITE = "CH-2026-003 · Résidence des Tilleuls"
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "number", "initials"),
+    [
+        (SITE, "Résidence des Tilleuls", "CH-2026-003", "RD"),
+        ("CH-2026-012 · Villa (2)", "Villa (2)", "CH-2026-012", "VI"),
+        ("Chantier Rive", "Chantier Rive", "", "CR"),
+        ("CH-2026-003", "CH-2026-003", "", "CH"),
+        ("Secrétariat · CH-2026-003", "Secrétariat · CH-2026-003", "", "SC"),
+    ],
+)
+def test_a_worksite_group_shows_its_name_first_and_its_number_apart(name, title, number, initials):
+    assert split_name(name) == (title, number)
+    assert (group_title(name), group_number(name), group_initials(name)) == (
+        title,
+        number,
+        initials,
+    )
+
+
+def test_the_list_and_the_conversation_put_the_name_before_the_number(client, bureau):
+    group = factories.chat_group(bureau, name=SITE)
+    client.force_login(bureau)
+    page = client.get(reverse("chat:groups")).content.decode()
+    assert '<span class="chat-row-name">Résidence des Tilleuls' in page
+    assert '<span class="chat-row-number">CH-2026-003</span>' in page
+    assert '<span class="chat-avatar" aria-hidden="true">RD</span>' in page
+    page = client.get(reverse("chat:conversation", args=[group.pk])).content.decode()
+    assert '<h1 class="chat-title">Résidence des Tilleuls</h1>' in page
+    assert '<span class="chat-number">CH-2026-003</span>' in page
+
+
+def test_an_empty_list_never_says_there_is_no_group_at_all(client, direction, bureau):
+    """R-5 : la Direction qui n'est dans aucun groupe est renvoyée à « Tous les groupes »."""
+    factories.chat_group(bureau, name="Secrétariat")
+    client.force_login(direction)
+    page = client.get(reverse("chat:groups")).content.decode()
+    assert "Vous n'êtes dans aucun groupe pour l'instant." in page
+    assert f'<a href="{reverse("chat:all")}">Voir tous les groupes</a>' in page
+    assert "Aucun groupe pour l" not in page
+
+
+def test_the_office_without_the_direction_gets_no_link_to_all_groups(client, bureau):
+    client.force_login(bureau)
+    page = client.get(reverse("chat:groups")).content.decode()
+    assert "Vous n'êtes dans aucun groupe" in page
+    assert reverse("chat:all") not in page
+
+
+def test_a_new_group_without_name_shows_the_common_banner(client, bureau):
+    """R-120 : le bandeau commun, et quoi faire, comme les autres formulaires."""
+    client.force_login(bureau)
+    response = client.post(reverse("chat:create"), {"name": "  "})
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert """<div class="errors" role="alert"><p>Le groupe n'est pas créé""" in page
+    assert NAME_REQUIRED in page and "Ce champ est obligatoire." not in page
+    assert not Group.objects.exists()
+
+
+def test_a_subcontractor_member_says_why_he_has_no_remove_button(client, bureau):
+    """R-67 : il entre et sort tout seul ; un seul titre au-dessus des personnes à ajouter."""
+    firm = factories.company(bureau)
+    worker = factories.subcontractor(firm, first_name="Noa", last_name="Essai")
+    group = chat.linked_create(actor=bureau, name=SITE, members=[worker])
+    client.force_login(bureau)
+    page = client.get(reverse("chat:members", args=[group.pk])).content.decode()
+    assert "il entre et sort tout seul, selon ses étapes et son accès" in page
+    assert 'class="card chat-manage chat-add"' in page

@@ -56,6 +56,9 @@ def active_accounts(*, other_than=()):
     )
 
 
+NAME_REQUIRED = "Donnez un nom au groupe."
+
+
 class MembersField(forms.ModelMultipleChoiceField):
     widget = forms.CheckboxSelectMultiple(attrs={"class": "chat-pick"})
 
@@ -69,6 +72,7 @@ class GroupForm(forms.Form):
     name = forms.CharField(
         label="Nom du groupe",
         max_length=MAX_NAME,
+        error_messages={"required": NAME_REQUIRED},
         help_text="60 caractères au plus, par exemple « Chantier Rive » ou « Secrétariat ».",
     )
     members = MembersField(
@@ -87,7 +91,9 @@ class GroupForm(forms.Form):
 
 
 class RenameForm(forms.Form):
-    name = forms.CharField(label="Nouveau nom", max_length=MAX_NAME)
+    name = forms.CharField(
+        label="Nouveau nom", max_length=MAX_NAME, error_messages={"required": NAME_REQUIRED}
+    )
 
     def clean_name(self):
         return clean_name(self.cleaned_data["name"])

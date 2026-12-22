@@ -383,6 +383,16 @@ def test_the_tenant_phone_is_never_the_concierge_phone():
 
 
 @pytest.mark.django_db
+def test_a_concierge_read_in_the_body_never_takes_the_tenant_number():
+    """Locataire lu dans le PDF ; concierge et locataire dans le corps : le numéro écrit sous le
+    locataire est le sien (revue de recette-corrections, n° 2)."""
+    body = f"Concierge : {CONCIERGE}\nLocataire : {samples.TENANT}\nTél. {samples.TENANT_PHONE}"
+    proposal = proposals.propose(f"Locataire : {samples.TENANT}", "", body=body)
+    assert (proposal.contact_name, proposal.phone) == (samples.TENANT, samples.TENANT_PHONE)
+    assert _concierge(proposal) == (CONCIERGE, "", ReadFrom.EMAIL)
+
+
+@pytest.mark.django_db
 def test_on_one_line_each_keeps_its_own_number():
     text = (
         f"Locataire : {samples.TENANT}, tél. {samples.TENANT_PHONE}, "

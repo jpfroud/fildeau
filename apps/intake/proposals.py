@@ -668,7 +668,10 @@ def _read_four(proposal: Proposal, pdf: _Lines, mail: _Lines, requester) -> None
     in_mail = (concierge,) if concierge is not None and concierge_from == ReadFrom.EMAIL else ()
     if concierge is not None:
         text = pdf if in_pdf else mail
-        beside = (chosen,) if chosen is not None and source == concierge_from else ()
+        # L'autre contact lu dans le même texte que le concierge, même s'il n'est pas celui
+        # qu'on propose : jamais son numéro (revue de recette-corrections, n° 2).
+        other = contact if concierge_from == ReadFrom.PDF else mail_contact
+        beside = (other,) if other is not None and not _same(other, concierge) else ()
         proposal.concierge_name, proposal.concierge_from = concierge.name, concierge_from
         proposal.concierge_phone = _joined(_phones(text, concierge, requester, beside))
     numbers, source = _phones(pdf, contact, requester, in_pdf), ReadFrom.PDF

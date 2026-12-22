@@ -149,8 +149,8 @@ def test_the_week_of_the_entry_is_to_validate(clock, login_client, direction, wo
 
 
 def test_a_week_after_the_departure_is_not_to_validate(clock, login_client, direction, worker):
-    """Parti le vendredi : sa dernière semaine se valide après une réactivation ; la suivante
-    n'attend plus rien (D-611)."""
+    """Parti le vendredi : sa dernière semaine se valide sans rouvrir le compte (recette R48,
+    D-647) ; la suivante n'attend plus rien (D-611)."""
     worker.is_active = False
     worker.save(update_fields=["is_active"])
     # Date posée par la purge de la nuit qui suit : le dernier jour est la veille.
@@ -158,7 +158,8 @@ def test_a_week_after_the_departure_is_not_to_validate(clock, login_client, dire
     clock(at(WEEK + timedelta(days=15)))
     client = login_client(direction)
     last = _page(client.get(_person_url(worker), {"semaine": "2026-12-21"}))
-    assert TO_VALIDATE in last and "réactivez-le d'abord" in last
+    assert TO_VALIDATE in last and "réactivez-le d'abord" not in last
+    assert "ses journées comptent jusqu'à son dernier jour, le 25.12.2026" in last
     gone = _page(client.get(_person_url(worker), {"semaine": "2026-12-28"}))
     assert AFTER_LEAVING in gone and "Rien à valider." in gone
     assert "réactivez-le d'abord" not in gone and "Valider la semaine" not in gone
@@ -360,7 +361,8 @@ def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
     page = _page(client.get(WEEK_URL))
     assert "Tom Terrain" not in page and "Lou Lavabo" in page
     page = _page(client.get(_person_url(worker)))
-    assert "est désactivé ou n'intervient plus sur le terrain" in page
+    # Recette R48 (D-647) : ses semaines se valident sans rouvrir le compte.
+    assert "est désactivé : ses journées comptent jusqu'à son dernier jour" in page
     assert "18:00–19:00" in page
 
 

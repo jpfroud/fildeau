@@ -143,7 +143,11 @@ def person(request, pk):
     refusal = None
     if found.validation is None and found.state.due:
         common = weeks.common_refusals(
-            monday, found.today, hours_set=found.hours_set, holidays_known=found.holidays_known
+            monday,
+            found.today,
+            hours_set=found.hours_set,
+            holidays_known=found.holidays_known,
+            employment=days.employment(person),
         )
         refusal = common[0] if common else weeks.person_refusals([person], monday).get(person.pk)
     return render(
@@ -160,6 +164,11 @@ def person(request, pk):
             "pending": weeks.pending_requests([person.pk], monday).get(person.pk, 0),
             "direction": request.user.allows("direction"),
             "tracked": days.tracked(person),
+            "closed_until": (
+                days.employment(person).last
+                if not person.is_active and person.is_field_worker
+                else None
+            ),
             # B-G10 (D-394) : « Avant l'entrée » sans date d'entrée se lit avec cet avis.
             "start_missing": days.tracked(person) and days.start_missing(person),
             "joined": timezone.localdate(person.date_joined),

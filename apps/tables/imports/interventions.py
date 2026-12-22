@@ -88,6 +88,9 @@ class Interventions(Kind):
     title = "Interventions sans bon"
     one, many = "intervention", "interventions"
     feminine = True
+    # Mesure du 22.12.2026 (revue de t1) : environ 11 s pour 1 000 lignes à la vérification, autant
+    # à l'import, chacune une requête ; 2 000 lignes restent loin des 60 s du serveur (D-646).
+    max_rows = 2_000
     columns = (
         Column("Type de client", "kind", required=True, read=client_kind, example="Régie"),
         Column("Nom du client", "client", required=True, limit=200, example="Régie Exemple SA"),
@@ -114,6 +117,8 @@ class Interventions(Kind):
         "est laissée de côté.",
         "Avec un numéro de facture, l'intervention est « Facturée » ; sans, elle est "
         "« Terminée » et entre dans « À facturer ».",
+        f"Au plus {max_rows:_} lignes par fichier : partagez un fichier plus long, puis importez "
+        "les parties l'une après l'autre.".replace("_", "\u202f"),
     )
 
     def rules(self, line: Line) -> None:

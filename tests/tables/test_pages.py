@@ -92,8 +92,11 @@ def test_one_page_has_no_page_links_and_no_general_search(office, boss, trial):
 def test_an_empty_table_says_so_without_export(office, trial):
     trial(0)
     page = office.get(URL).content.decode()
-    # F12 : une seule phrase, dans la ligne du compte, sans « 0 ligne ».
-    assert '<p role="status">Aucune ligne ne correspond à ces filtres (essai).</p>' in page
+    # F12 : une seule phrase, sans « 0 ligne » ; D-606 : dans la carte commune des listes vides.
+    assert (
+        '<div class="card empty-state" role="status"><span class="row-icon i-chart" '
+        'aria-hidden="true"></span><p>Aucune ligne ne correspond à ces filtres (essai).</p>'
+    ) in page
     assert "0 ligne" not in page
     assert "Exporter" not in page
     assert "<table" not in page

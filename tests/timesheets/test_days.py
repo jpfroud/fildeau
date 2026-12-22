@@ -92,12 +92,22 @@ def test_hours_of_a_cancelled_intervention_or_a_removed_worker_still_count(worke
     assert rules.totals(week).total == 1620
 
 
-def test_a_disabled_account_keeps_its_entries_without_base(worker, bureau):
+def test_a_disabled_account_keeps_its_base_days_until_its_last_day(worker, bureau):
+    """Recette R48-1 (D-647) : un compte fermé garde ses journées jusqu'à son dernier jour, le jour
+    même tant que la purge de la nuit n'est pas passée ; après, ses heures saisies seulement."""
     fictitious_week(worker, bureau)
+
+    def totals():
+        week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
+        return [day.total for day in week]
+
+    active = totals()
     worker.is_active = False
     worker.save(update_fields=["is_active"])
-    week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
-    assert [day.total for day in week[:3]] == [0, 90, 180]
+    assert totals() == active
+    Employee.objects.filter(user=worker).update(inactive_since=WEEK + timedelta(days=1))
+    closed = totals()
+    assert closed[0] == active[0] > 0 and closed[1:3] == [90, 180]
 
 
 def test_before_the_start_date_nothing_is_based(worker):
@@ -136,6 +146,9 @@ def test_the_time_in_the_company_runs_from_the_entry_to_the_day_before_the_purge
     technicien.is_active = False
     assert days.employment(technicien) == days.Employment(WEEK, WEEK + timedelta(days=4))
     card.update(inactive_since=None)
+    # Purge pas encore passée : fermé aujourd'hui, son dernier jour (recette R48-6, D-647).
+    assert days.employment(technicien) == days.Employment(WEEK, timezone.localdate())
+    technicien.is_active = True
     assert days.employment(technicien) == days.Employment(WEEK)
 
 

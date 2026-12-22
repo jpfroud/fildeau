@@ -5,9 +5,9 @@ clé propre aux groupes ; documents montrés par leur nom."""
 import pytest
 from django.core.cache import caches
 from django.core.files.storage import default_storage
-from django.template.defaultfilters import filesizeformat
 from django.urls import reverse
 
+from apps.core.templatetags import texts
 from tests import factories, videos
 from tests.files import image_bytes
 
@@ -143,7 +143,7 @@ def test_the_player_loads_nothing_before_a_tap(login_client, technicien_b, group
     assert f'<a class="chat-doc i-video" href="{url}" target="_blank" rel="noopener">' in page
     assert "&lt;b&gt;Visite&lt;/b&gt;.mp4" in page
     assert "<b>Visite</b>" not in page
-    assert f"Vidéo, {filesizeformat(item.size)}" in page
+    assert f"Vidéo, {texts.file_size(item.size)}" in page
     assert 'preload="metadata"' not in page and 'preload="auto"' not in page
 
 

@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from apps.accounts.forms import AccountCreateForm, propose_username, require_names
+from apps.core.seen import SeenMixin
 from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
@@ -430,9 +431,12 @@ class ClosureForm(forms.Form):
         return cleaned
 
 
-class RetentionForm(forms.Form):
+class RetentionForm(SeenMixin, forms.Form):
     """Durée de conservation (FR-019, FR-032) : absences et congés comptés depuis leur dernier
-    jour, documents d'un employé depuis la désactivation de son compte."""
+    jour, documents d'un employé depuis la désactivation de son compte. ``confirmed`` : les
+    nombres lus sur la question d'une durée qui efface (D-711)."""
+
+    not_seen = ("confirmed",)
 
     retention_years = forms.TypedChoiceField(
         label="Durée de conservation",
@@ -443,6 +447,7 @@ class RetentionForm(forms.Form):
         + [(years, f"{years} ans") for years in RETENTION_YEARS],
         help_text="Tant qu'aucune durée n'est choisie, rien n'est effacé.",
     )
+    confirmed = forms.CharField(required=False, widget=forms.HiddenInput)
 
 
 def year_from(value, *, today: date | None = None) -> int:

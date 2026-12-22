@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Garder {{ years }} ans et effacer{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:retention' %}"><span class="visually-hidden">Retour à la conservation</span></a>
+    <h1 class="page-title i-trash">Effacer pour toujours ?</h1>
+  </div>
+  {# Une durée qui efface se confirme (D-711) : les nombres sont ceux de la tâche de nuit, relus à la réponse ; s'ils ont changé, ou si une autre personne a choisi une durée entre-temps, rien n'est enregistré. #}
+  <form method="post" class="stack card" novalidate>
+    {% csrf_token %}{{ form.seen }}{{ form.retention_years.as_hidden }}<input type="hidden" name="confirmed" value="{{ going.code }}">
+    {% if again %}<p class="notice" role="alert">Ces nombres ont changé pendant ce temps : relisez-les.</p>{% endif %}
+    <p>Cette nuit seront effacés pour toujours : <strong>{{ going.text }}</strong>.</p>
+    <p>Ensuite, chaque nuit, ce qui dépasse {{ years }}&nbsp;ans.</p>
+    <div class="actions">
+      <button type="submit" class="danger">Garder {{ years }} ans et effacer</button>
+      <a class="button secondary" href="{% url 'staff:retention' %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

@@ -9824,3 +9824,13 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 @media (pointer: coarse) {
   .bx-link { min-height: 2.75rem; }
 }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Paramètres, connexion et profil (recette du 22.12.2026, D-711 à D-725).                  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Des faits dans une carte (« Effacements », « Boîte des bons ») : pas de second cadre. */
+.card > dl.details.facts { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.card > dl.details.facts:not(:last-child) { margin-bottom: 1rem; }
+/* Une question posée sur sa page : sa première phrase suit des champs cachés, sans vide au-dessus. */
+form.card > input[type="hidden"] + p { margin-top: 0; }

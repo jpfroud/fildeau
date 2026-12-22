@@ -1,0 +1,6 @@
+{# Bandeau d'un formulaire refusé : ses erreurs générales (« Cette page a changé… », D-661), sinon la phrase de la page (told), les champs disent le reste. #}
+{% if form.non_field_errors %}
+  <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+{% elif form.errors %}
+  <div class="errors" role="alert"><p>{{ told }}</p></div>
+{% endif %}

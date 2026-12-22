@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell static %}
 {% block title %}{{ title }} · Tableaux{% endblock %}
+{% block head_styles %}<script src="{% static 'tables/frame.js' %}" defer></script>{% endblock %}
 {% block content %}
   {# Rubrique « Tableaux » (lot F15, D-345) : onglets des tableaux en tête, comme les listes du bureau (s1-16) ; la Direction a aussi « Statistiques » et « Import ». #}
   <h1 class="page-title i-chart">Tableaux</h1>

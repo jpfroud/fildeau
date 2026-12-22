@@ -118,7 +118,10 @@ def test_fiche_names_the_colleagues_only(field, bureau, technicien, technicien_b
 
 def test_fiche_shows_field_photos_as_thumbnails(field, bureau, technicien, mine):
     photo = _photo(mine, technicien)
-    plan = attachments.add_attachment(mine, files.image("plan.png"), kind="document", actor=bureau)
+    # Plan montré au technicien par le bureau (D-643).
+    plan = attachments.add_attachment(
+        mine, files.image("plan.png"), kind="document", actor=bureau, shown=True
+    )
     page = _page(field, _url("detail", mine))
     thumb = reverse("attachments:thumb", args=[photo.pk])
     assert f'<img src="{thumb}" alt="Photo evier.jpg" loading="lazy" decoding="async">' in page

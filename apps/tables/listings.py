@@ -35,6 +35,12 @@ class Listing:
     # (filtres) -> (dans le nom du fichier, onglet de la feuille) : un tableau d'une période la
     # nomme à la place du jour de l'export (« Heures par mois », recette R44-11, D-654).
     period: Callable[[dict], tuple[str, str]] | None = None
+    # Recette R55-4 (D-658) : un tableau qui mêle l'actif et le fini s'ouvre sur l'actif ; sans
+    # autre filtre, la ligne du nombre dit aussi le nombre de tout (« 33 chantiers actifs sur
+    # 479 ») et mène à tout en un toucher. (compte) -> nombre de tout.
+    overall: Callable[..., int] | None = None
+    active_noun: tuple[str, str] = ("", "")
+    show_all: str = ""  # filtre de l'adresse de « Voir tous »
 
     def empty_text(self, user, today: date) -> str:
         """Phrase d'un tableau vide : rien encore, ou rien pour ces filtres."""
@@ -42,9 +48,10 @@ class Listing:
             return self.table.nothing
         return self.table.empty
 
-    def count_text(self, count: int) -> str:
+    def count_text(self, count: int, noun: tuple[str, str] | None = None) -> str:
         """« 0 ligne », « 1 ligne », « 2 lignes » (singulier jusqu'à un, en français)."""
-        return f"{count} {self.noun[1] if count > 1 else self.noun[0]}"
+        noun = noun or self.noun
+        return f"{count} {noun[1] if count > 1 else noun[0]}"
 
 
 LISTINGS: dict[str, Listing] = {
@@ -55,6 +62,9 @@ LISTINGS: dict[str, Listing] = {
         "tables:worksites",
         worksites.NOUN,
         anything=worksites.anything,
+        overall=worksites.overall,
+        active_noun=worksites.ACTIVE_NOUN,
+        show_all=worksites.SHOW_ALL,
     ),
     no_order.TABLE.slug: Listing(
         no_order.TABLE,

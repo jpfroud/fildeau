@@ -23,7 +23,7 @@ Application `staff` (`app_name = "staff"`), incluse dans `config/urls.py` avant 
 | POST | `/conges/<id>/accepter/` | `staff:leave_accept` | direction | accepte ; absence au planning pour un intervenant |
 | POST | `/conges/<id>/refuser/` | `staff:leave_refuse` | direction | refuse, motif facultatif |
 | POST | `/conges/<id>/retirer/` | `staff:leave_withdraw` | direction | retire un congé accepté |
-| GET, POST | `/conges/conservation/` | `staff:retention` | direction | onglet « Conservation » de Paramètres (D-428) : durée de conservation des absences, des congés et des documents d'un employé parti |
+| GET, POST | `/conges/conservation/` | `staff:retention` | direction | onglet « Conservation » de Paramètres (D-428) : durée de conservation des absences, des congés et des documents d'un employé parti ; une durée qui efface dès la prochaine nuit rend d'abord la question, avec ses nombres (D-711) |
 | GET | `/profil/conges/` | `staff:my_leave` | authenticated | « Mes congés » : solde et demandes de la personne |
 | GET, POST | `/profil/conges/nouvelle/` | `staff:my_leave_new` | authenticated | nouvelle demande pour soi |
 | POST | `/profil/conges/<id>/annuler/` | `staff:my_leave_cancel` | authenticated + objet | annule sa demande en attente ; celle d'un autre : 404 |

@@ -54,6 +54,8 @@ def test_opening_shows_the_last_50_and_marks_everything_read(
     assert "Message n°011" not in page
     assert f'?avant={messages[11].id}"' in page  # « Messages précédents »
     assert "data-poll=" in page and "data-compose" in page
+    # Envoyée par son script : ni contrôle avant l'envoi, ni saisie gardée pendant la frappe (C2).
+    assert "data-compose data-own-send>" in page
     assert unread.total(technicien) == 0
     membership = group.memberships.get(user=technicien)
     assert membership.last_read_id == Message.objects.latest("id").id
@@ -184,8 +186,7 @@ def test_the_head_has_one_way_to_the_members_and_a_written_mute_button(
     members = reverse("chat:members", args=[group.pk])
     assert page.count(f'href="{members}"') == 1
     assert 'title="Retour aux groupes"' in page
-    assert 'form="chat-mute"' in page
-    assert 'id="chat-mute"' in page
+    assert page.count(f'action="{reverse("chat:mute", args=[group.pk])}"') == 1
     assert 'Couper les notifications<span class="visually-hidden"> de ce groupe</span>' in page
     assert "chat-tool" not in page  # plus de cloche du groupe comme la cloche générale
     assert f'placeholder="{escape(write_to(group.name))}"' in page

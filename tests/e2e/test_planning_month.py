@@ -136,7 +136,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
         assert height <= HOURS_PHONE_MAX_PX, f"Page des horaires trop haute : {height} px"
     page.get_by_role("button", name="Enregistrer").click()
     expect(
-        page.get_by_text(re.compile("^(Horaires enregistrés|Aucune modification)\\.$"))
+        page.get_by_text(re.compile("^(Horaires enregistrés\\s: .+|Aucune modification)\\.$"))
     ).to_be_visible()
     expect(page.get_by_text("Horaires non renseignés")).to_have_count(0)
     _logout(page)

@@ -1,7 +1,7 @@
 {% load texts %}{% if items %}
 <ul class="suggestion-list">
   {% for item in items %}
-  <li><button type="button" class="suggestion" hx-get="{{ choose_url }}{{ item.pk }}" hx-target="#picker-{{ prefix }}" hx-swap="outerHTML">{{ item.label }}{% if item.hint %}<span class="hint">{% dot %}{{ item.hint }}</span>{% endif %}</button></li>
+  <li><button type="button" class="suggestion" hx-get="{{ choose_url }}{{ item.pk }}" hx-target="#picker-{{ prefix }}" hx-swap="outerHTML"{% if prefix == "building" %}{% include "directory/pickers/around.html" %}{% elif prefix == "location" %} hx-include="#picker-location, #picker-contact"{% endif %}>{{ item.label }}{% if item.hint %}<span class="hint">{% dot %}{{ item.hint }}</span>{% endif %}</button></li>
   {% endfor %}
 </ul>
 {% elif empty %}

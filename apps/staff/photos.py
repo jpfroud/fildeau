@@ -80,15 +80,15 @@ def remove_photo(user, *, actor) -> bool:
     return True
 
 
+def of_inactive():
+    """Fiches d'un compte désactivé qui ont encore leur photo."""
+    return Employee.objects.filter(user__is_active=False).exclude(photo="")
+
+
 def purge_inactive() -> int:
     """Photos des comptes désactivés, effacées chaque nuit (FR-006) ; rend leur nombre."""
     removed = 0
-    rows = (
-        Employee.objects.select_for_update(of=("self",))
-        .filter(user__is_active=False)
-        .exclude(photo="")
-    )
-    for employee in rows:
+    for employee in of_inactive().select_for_update(of=("self",)):
         old, employee.photo = employee.photo, ""
         employee.save(update_fields=["photo"])
         _delete_later(old)

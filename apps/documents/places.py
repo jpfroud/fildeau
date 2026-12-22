@@ -12,6 +12,7 @@ seulement : l'aide lit les demandeurs, les occupants et les régies.
 from dataclasses import dataclass
 
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.core.search import full_text, matching
 from apps.core.templatetags.texts import long_date
@@ -123,10 +124,14 @@ def _buildings(typed: str):
 
 
 def _worksites(user, typed: str):
-    """La règle de la liste des chantiers (``search_filter`` : numéro, nom, adresse, client, devis,
-    facture) ; jamais un chantier annulé, où rien ne s'ajoute."""
+    """La règle de la liste des chantiers (``search_filter``), avec les abréviations d'une adresse
+    en plus (« ch. » pour « chemin ») ; jamais un chantier annulé, où rien ne s'ajoute."""
     found = worksites_visible_to(user).filter(cancelled_at__isnull=True)
-    found = found.filter(search_filter(typed, office=True))
+    for word in normalize.tokens(typed):
+        found = found.filter(
+            search_filter(word, office=True)
+            | starting_with("building__normalized_key", normalize.address_tokens(word))
+        )
     return found.select_related("building").order_by("-created_at", "-pk")
 
 
@@ -136,7 +141,8 @@ def _jobs(user, typed: str):
     found = tracking.filter_interventions(interventions_visible_to(user), {"etat": tracking.ALL})
     for word in normalize.tokens(typed):
         people = Person.objects.filter(starting_with("name_key", [word]))
-        lived_there = Occupancy.objects.filter(person__in=people).values("location")
+        entered = Occupancy.objects.entered(timezone.localdate())
+        lived_there = entered.filter(person__in=people).values("location")
         found = found.filter(
             Q(number__contains=word)
             | starting_with("location__building__normalized_key", normalize.address_tokens(word))

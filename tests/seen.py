@@ -5,20 +5,22 @@ sans rien y toucher ; ``second_one_is_told`` joue le cas entier. Chaque page qui
 a le sien : la deuxième personne est avertie, la première correction reste.
 """
 
+from django.core.files import File
 from django.utils.html import escape
 
 from apps.core.seen import LATEST
 
 
 def opened(client, url: str, form: str = "form") -> dict:
-    """La saisie d'une page qui s'ouvre : chaque champ tel qu'affiché, l'empreinte comprise."""
+    """La saisie d'une page qui s'ouvre : chaque champ tel qu'affiché, l'empreinte comprise ; un
+    navigateur ne renvoie jamais un fichier déjà enregistré."""
     response = client.get(url)
     assert response.status_code == 200, url
     page = response.context[form]
     data = {}
     for name in page.fields:
         value = page[name].value()
-        if value is not None and value is not False:
+        if value is not None and value is not False and not isinstance(value, File):
             data[page.add_prefix(name)] = "on" if value is True else value
     seen = page.add_prefix("seen")
     assert data.get(seen), f"{url} : le formulaire ne porte pas « seen »"

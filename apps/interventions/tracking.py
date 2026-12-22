@@ -146,7 +146,8 @@ def _search(text: str) -> Q:
     )
     if words := normalize.tokens(text):
         people = Person.objects.filter(starting_with("name_key", words))
-        lived_there = Occupancy.objects.filter(person__in=people).values("location")
+        entered = Occupancy.objects.entered(timezone.localdate())
+        lived_there = entered.filter(person__in=people).values("location")
         condition |= (
             starting_with("requester__name_key", words)
             | Q(onsite_contact__in=people)
@@ -235,7 +236,7 @@ def row(intervention) -> tuple[str, ...]:
         f"{intervention.intervention_date:%d.%m.%Y}",
         intervention.title,
         intervention.requester.name,
-        f"{location.building}\n{location.place}",
+        "\n".join(part for part in (str(location.building), location.place) if part),
         intervention.get_status_display(),
         intervention.invoice_ref,
     )

@@ -11,14 +11,22 @@
     var status = document.getElementById(button.dataset.status || "");
     var token = button.parentElement.querySelector("input[name=csrfmiddlewaretoken]");
     var label = button.textContent;
-    var FAILED = "Le rapport n'a pas pu être préparé : rechargez la page, puis réessayez.";
+    var FAILED = "Le rapport n'a pas pu être préparé.";
     var UNNOTED = " L'envoi n'a pas pu être noté au journal.";
     var ready = null;
     var busy = false;
 
-    function say(text) {
+    // Un échec finit par « Ouvrir la dernière version », la page rouverte (liste C2, D-665).
+    function say(text, latest) {
       if (status) {
         status.textContent = text;
+        if (latest) {
+          var link = document.createElement("a");
+          link.href = window.location.pathname + window.location.search;
+          link.textContent = "Ouvrir la dernière version";
+          status.appendChild(document.createTextNode(" "));
+          status.appendChild(link);
+        }
       }
     }
 
@@ -150,11 +158,11 @@
           // Partage du fichier refusé autrement : le message prérempli et le PDF téléchargé.
           fallback().then(idle, function () {
             idle();
-            say(FAILED);
+            say(FAILED, true);
           });
           return;
         } else {
-          say(FAILED);
+          say(FAILED, true);
         }
         idle();
       });

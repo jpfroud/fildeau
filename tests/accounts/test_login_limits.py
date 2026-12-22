@@ -54,7 +54,7 @@ def _refused(response):
     content = response.content.decode()
     return (
         response.status_code == 429
-        and "15 minutes" in content
+        and "15\u00a0minutes" in content
         and "où vous vous êtes déjà connecté" in content
     )
 
@@ -117,8 +117,10 @@ ALERT = re.compile(r'<div class="errors" role="alert">.*?</div>', re.S)
 
 
 def _alert(response) -> str:
+    """Sans l'heure de la fin, qui change d'une minute à l'autre ; à heure figée, la page entière
+    est comparée dans ``test_lockout.py``."""
     match = ALERT.search(response.content.decode())
-    return match.group(0) if match else ""
+    return re.sub(r"\d\d:\d\d", "", match.group(0)) if match else ""
 
 
 def test_unknown_and_existing_accounts_are_slowed_down_alike(technicien):
@@ -146,7 +148,7 @@ def test_refusals_are_written_to_the_security_log(technicien):
     assert PASSWORD not in f"{entry.old_value}{entry.new_value}"
 
 
-def test_slow_down_ends_15_minutes_after_the_last_failure(technicien):
+def test_slow_down_ends_after_15_minutes(technicien):
     _spread_attack("technicien.test")
     AccessAttempt.objects.update(attempt_time=timezone.now() - timedelta(minutes=16))
     response = post_login(Client(), "technicien.test", PASSWORD, origin="203.0.113.99")

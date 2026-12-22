@@ -9,20 +9,44 @@ tout. Les clés comparent sans majuscules en Python (``casefold``), pour ne pas 
 langue de la base.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
 
+from apps.directory import addresses
+
 from . import reading, values
 
 NEW, PRESENT = "new", "present"
+# Marque d'une ligne dont la fiche déjà là reçoit ce qui lui manque (R56-1, D-731).
+FILLED = "filled"
 REQUIRED = "Cette valeur est obligatoire."
 EXAMPLE = "C'est la ligne d'exemple du modèle : remplacez-la par vos données ou supprimez-la."
 
 
 def too_long(limit: int) -> str:
     return f"{limit} caractères au plus."
+
+
+SHOWN_LINES = 20
+
+
+def line_numbers(numbers: list[int]) -> str:
+    """« 4 », « 2, 5 et 9 » ; au-delà de 20 numéros : « 2, 3, … 21 et 5 autres »."""
+    shown = [str(number) for number in numbers[:SHOWN_LINES]]
+    rest = len(numbers) - len(shown)
+    if rest:
+        return f"{', '.join(shown)} et {rest} autre{'s' if rest > 1 else ''}"
+    return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} et {shown[-1]}"
+
+
+def address_text(row: dict) -> str:
+    """L'adresse d'une ligne sur une seule ligne d'écran ; « » sans adresse."""
+    if not row.get("street"):
+        return ""
+    keys = ("street", "number", "postal_code", "city")
+    return addresses.written(**{key: row[key] for key in keys}).replace("\n", ", ")
 
 
 def same(text: str) -> str:
@@ -48,12 +72,14 @@ class Problem:
 
 @dataclass
 class Line:
-    """Une ligne du fichier : son numéro, ses cellules par titre, ses valeurs et ses refus."""
+    """Une ligne du fichier : son numéro, ses cellules par titre, ses valeurs, ses refus et ses
+    marques (ce que l'aperçu dit d'elle sans la refuser)."""
 
     number: int
     cells: dict
     values: dict = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
+    marks: set[str] = field(default_factory=set)
 
     def refuse(self, column: str, reason: str) -> None:
         self.problems.append(Problem(column, reason))
@@ -67,6 +93,13 @@ class Kind:
     feminine = False  # accord du résumé : « créées », « déjà présentes »
     columns: tuple[Column, ...] = ()
     notes: tuple[str, ...] = ()
+    shown: tuple[str, ...] = ()  # titres des lignes montrées à l'aperçu (R56-6, D-733)
+    # Après l'import : le lien vers la liste de ce qu'il a créé, ou seulement complété, sa route et
+    # les filtres qui la montrent en entier.
+    created_link = ""
+    completed_link = ""
+    list_route = ""
+    list_filters = ""
     # Lignes au plus dans un fichier ; une sorte lourde en prend moins, pour que la vérification
     # et l'import restent loin des 60 s du serveur (D-646).
     max_rows = reading.MAX_ROWS
@@ -107,9 +140,15 @@ class Kind:
     def look_up(self, lines: list[Line]) -> list:
         raise NotImplementedError
 
-    def announce(self, lines: list[Line]) -> list[str]:
-        """Ce que l'aperçu annonce en plus des lignes (par exemple les familles à créer)."""
+    def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
+        """Ce que l'aperçu annonce en plus des lignes (par exemple les familles à créer) ;
+        ``lines`` : celles qui seront écrites, ``present`` : celles laissées de côté."""
         return []
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        """La ligne telle qu'elle sera enregistrée : un texte par titre de ``shown``, « » si rien
+        n'est à écrire là."""
+        raise NotImplementedError
 
     def create(self, row: dict, *, actor) -> None:
         raise NotImplementedError

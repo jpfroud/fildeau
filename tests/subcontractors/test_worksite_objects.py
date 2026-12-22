@@ -56,6 +56,7 @@ class Place:
             "photo_add": reverse("worksites:photo_add", args=[number]),
             "observation_add": reverse("worksites:observation_add", args=[number]),
             "photo": reverse("worksites:photo", args=[number, photo]),
+            "photo_open": reverse("worksites:photo_open", args=[number, photo]),
             "photo_thumb": reverse("worksites:photo_thumb", args=[number, photo]),
             "document_file": reverse("worksites:document_file", args=[number, document]),
             # Annonce de la fin d'une de ses étapes : sa page à lui seul (politique

@@ -26,9 +26,12 @@
   map.attributionControl.setPrefix(false);
   // Ni repère ni fenêtre sous les boutons « + » et « − », en haut à gauche (constat R54-1) :
   // leur place reste libre à gauche quand la carte cadre les repères, et en haut quand une
-  // fenêtre s'ouvre et que la carte se déplace pour la montrer.
-  var FRAME = { paddingTopLeft: [60, 36], paddingBottomRight: [36, 36], maxZoom: 16 };
-  var POPUP = { autoPanPaddingTopLeft: [50, 84], autoPanPaddingBottomRight: [10, 10] };
+  // fenêtre s'ouvre et que la carte se déplace pour la montrer. Boutons et repères grandissent
+  // avec l'écran (D-726) : leur place aussi, jamais moins que pour des boutons de 44 px.
+  var REM = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+  var SCALE = Math.max(1, REM / 16 || 1);
+  var FRAME = { paddingTopLeft: [60 * SCALE, 36 * SCALE], paddingBottomRight: [36 * SCALE, 36 * SCALE], maxZoom: 16 };
+  var POPUP = { autoPanPaddingTopLeft: [50 * SCALE, 84 * SCALE], autoPanPaddingBottomRight: [10, 10] };
   map.on("popupopen", function (event) {
     var close = event.popup.getElement().querySelector(".leaflet-popup-close-button");
     if (close) {

@@ -28,6 +28,6 @@ Pages du terrain : aucun prix, aucune facturation, aucun nom de régie (essais e
 
 ## Liste des notifications et cloche
 
-- Sortes nouvelles : texte seul (ni nom ni rue du chantier ajoutés à la ligne, D-495).
-- Lien : la fiche du chantier si la personne la voit encore ; sinon la ligne reste lisible, sans lien.
+- Sortes nouvelles : dans la cloche, le nom du chantier en titre et sa rue, tels que la personne les connaissait à l'envoi (D-625, qui y remplace D-495) ; vers l'appareil, la sorte et le numéro seulement (D-095).
+- Lien : la fiche du chantier si la personne la voit encore ; sinon la page de l'alerte, qui garde ce titre et cette rue.
 - Textes : voir [crew-notify.md](crew-notify.md).

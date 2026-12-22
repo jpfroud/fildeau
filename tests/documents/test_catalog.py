@@ -66,8 +66,13 @@ def kinds(bureau, mine, site):
             building=location.building,
             team_visible=True,
         ),
+        # Montré au technicien par le bureau (D-643).
         "att": add_attachment(
-            mine, test_files.pdf("schema-colonne.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
+            mine,
+            test_files.pdf("schema-colonne.pdf"),
+            kind=AttachmentKind.DOCUMENT,
+            actor=bureau,
+            shown=True,
         ),
         "bon": add_attachment(
             mine, test_files.pdf("bon-signe.pdf"), kind=AttachmentKind.BON, actor=bureau

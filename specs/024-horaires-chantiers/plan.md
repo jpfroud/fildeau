@@ -42,7 +42,7 @@ Playwright (axe) : le Bureau règle « Matin » sur une étape, la semaine montr
 **Constraints**:
 
 - frontière : `interventions` ne connaît pas `worksites` (registre `sites.py`) ; `worksites` ne connaît pas `notifications` (porte `notify.py`, auditeur inscrit au démarrage) ;
-- texte vers l'appareil : type et numéro seulement ; cloche : numéro, libellé, dates et moment des étapes, sans nom de chantier, adresse, nom ni prix (D-095, D-495) ;
+- texte vers l'appareil : type et numéro seulement ; cloche : numéro, libellé, dates et moment des étapes, avec le nom et la rue du chantier connus à l'envoi (D-625, qui y remplace D-495), jamais un prix ni un client (D-095) ;
 - droits côté serveur : seuls la Direction et le Bureau règlent le moment (politique `office` des formulaires d'étape) ;
 - mise en page à toutes les tailles, sans réglage au pixel (police plus étroite à venir, lot L8) ; classes nouvelles préfixées `stp-` ;
 - aucune donnée réelle ni nom du client.

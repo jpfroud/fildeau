@@ -21,10 +21,11 @@ from django.utils import timezone
 from PIL import Image, ImageFilter
 from pypdf import PdfReader
 
+from apps.core import decoding, logo
 from apps.core.models import AuditEntry, SiteSettings
 from apps.directory.models import Occupancy
 from apps.exports import pdf, report
-from apps.interventions import corrections, photos, visits
+from apps.interventions import corrections, visits
 from apps.interventions.models import (
     Assignment,
     Attachment,
@@ -387,7 +388,7 @@ def test_the_logo_is_decoded_once_per_process(done, company):
     second = report.build(done, produced_at=PRODUCED).logo
     assert first is not None
     assert second == first
-    info = report._logo.cache_info()
+    info = logo.for_paper.cache_info()
     assert (info.misses, info.hits) == (1, 1)
 
 
@@ -417,15 +418,15 @@ def test_a_broken_logo_is_not_kept_in_memory(done, company):
 def test_the_logo_takes_the_decoding_turn_of_the_photos(done, company, monkeypatch):
     """Un décodage à la fois dans le conteneur, logo du rapport compris (D-065, T1 D-157)."""
     turns = []
-    real = photos.decoding_turn
+    real = logo.decoding_turn
 
     @contextlib.contextmanager
-    def watched(name):
-        with real(name):
+    def watched(name, wait=None):
+        with real(name, wait):
             turns.append(name)
             yield
 
-    monkeypatch.setattr(photos, "decoding_turn", watched)
+    monkeypatch.setattr(logo, "decoding_turn", watched)
     assert report.build(done, produced_at=PRODUCED).logo is not None
     assert turns == ["logo"]
 
@@ -436,14 +437,14 @@ def test_a_busy_server_gives_the_report_without_logo_this_time(
     """Tour pas venu en DECODING_WAIT secondes : le rapport sort sans logo, rien n'est gardé ;
     le rapport suivant a son logo."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     with open(lock, "a", encoding="utf-8") as other:
         fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus de l'application décode
         data = report.build(done, produced_at=PRODUCED)
     assert (data.company, data.logo) == ("Sanitaires Fictifs Sàrl", None)
     assert "serveur occupé, logo laissé de côté" in caplog.text
-    assert report._logo.cache_info().currsize == 0
+    assert logo.for_paper.cache_info().currsize == 0
     assert report.build(done, produced_at=PRODUCED).logo is not None
 
 

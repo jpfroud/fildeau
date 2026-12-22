@@ -4,6 +4,7 @@ Réservés à la Direction ; une seule ligne, créée au premier enregistrement,
 lecture ; chaque modification est journalisée.
 """
 
+import fcntl
 import io
 import re
 from datetime import timedelta
@@ -13,12 +14,16 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 from PIL import Image
 
 from apps.accounts import two_factor
 from apps.accounts.models import TwoFactor
+from apps.core import decoding
 from apps.core.models import AuditEntry, SiteSettings
+from apps.core.seen import LATEST
 from tests import files
+from tests.seen import opened, second_one_is_told
 
 pytestmark = pytest.mark.django_db
 
@@ -71,10 +76,21 @@ def test_name_and_logo_appear_in_the_header(boss, login_client, technicien):
 
     # « Réglages » montre le logo actuel et propose de le retirer (régression du look, T1).
     settings_page = boss.get(URL).content.decode()
-    assert f'src="/reglages/logo/?v={settings_.logo_version}" alt="Logo actuel"' in settings_page
+    assert f'src="/reglages/logo/?v={settings_.logo_version}" alt="Logo actuel' in settings_page
     # R-77 (D-548) : son libellé au-dessus de lui, comme celui des champs, et non collé à gauche.
-    assert "<figcaption>Logo actuel</figcaption><img " in settings_page
+    title = settings_page.index('<p class="logo-now-title">Logo actuel</p>')
+    assert title < settings_page.index('class="logo-preview"')
     assert 'name="remove_logo"' in settings_page
+
+
+def test_the_account_menu_gives_the_whole_company_name(boss, login_client, technicien):
+    """Le bouton du compte coupe un nom de plus d'une trentaine de lettres ; le menu qu'il ouvre
+    le donne en entier (R57-10, D-727). Pas encore de nom : pas de ligne vide."""
+    line = '<p class="who who-org">'
+    assert line not in boss.get(reverse("home")).content.decode()
+    name = "Entreprise Fictive de Plomberie et de Chauffage SA"
+    boss.post(URL, {"company_name": name})
+    assert f"{line}{name}</p>" in login_client(technicien).get(reverse("home")).content.decode()
 
 
 def test_the_header_keeps_its_logo_while_the_account_only_reaches_one_page(
@@ -151,7 +167,7 @@ def test_the_tab_icon_files_exist():
 @pytest.mark.parametrize(
     ("upload", "message"),
     [
-        (lambda: files.pdf("logo.pdf"), "image PNG, JPEG ou WebP"),
+        (lambda: files.pdf("logo.pdf"), "n&#x27;est pas une image PNG, JPEG ou WebP"),
         (lambda: files.image("logo.png", size=(1400, 1400), fmt="PNG"), None),
         (lambda: files.pdf("logo.png", files.PDF + b"0" * (3 * 1024 * 1024)), "2 Mo"),
     ],
@@ -173,17 +189,137 @@ def _light_png(size) -> SimpleUploadedFile:
     return SimpleUploadedFile("logo.png", buffer.getvalue(), content_type="image/png")
 
 
-@pytest.mark.parametrize(("size", "accepted"), [((4_000, 4_000), True), ((5_000, 4_000), False)])
-def test_a_logo_has_at_most_16_million_points(boss, size, accepted):
-    """D-057 : un logo plus grand est refusé dès l'envoi (le rapport PDF le décode)."""
-    response = boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": _light_png(size)})
-    if accepted:
-        assert response.status_code == 302
-        assert SiteSettings.objects.get().logo
-        return
+def _refused(boss, logo) -> str:
+    """Le refus du logo, écrit sous son champ ; rien n'est enregistré."""
+    response = boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": logo})
     assert response.status_code == 200
-    assert "Logo trop grand : 16 millions de points au plus" in response.content.decode()
+    (error,) = response.context["form"].errors["logo"]
+    assert escape(error) in response.content.decode()
     assert not SiteSettings.objects.exists()
+    return error.replace("\u00a0", " ")
+
+
+@pytest.mark.parametrize(
+    ("size", "found"),
+    [
+        ((12_000, 300), "12 000 points de large, "),
+        ((300, 4_001), "4 001 points de haut, "),
+        ((5_000, 4_500), "5 000 points de large, "),
+        ((14_000, 14_000), ""),  # refusée par Pillow avant de dire sa taille
+    ],
+)
+def test_a_logo_too_large_says_the_limit_and_what_to_do(boss, size, found):
+    """D-057 : 4 000 points de côté au plus, refusé dès l'envoi. Recette R57-6 : le refus disait
+    « trop grande (dimensions) », sans la limite ni quoi faire."""
+    most = "4 000 au plus" if found else "4 000 points de côté au plus"
+    refusal = _refused(boss, _light_png(size))
+    assert refusal == f"{found}{most} : réduisez l'image, puis recommencez."
+
+
+def test_a_logo_of_4000_points_a_side_is_kept(boss):
+    logo = _light_png((4_000, 4_000))
+    response = boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": logo})
+    assert response.status_code == 302
+    assert SiteSettings.objects.get().logo
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
+def test_a_logo_cut_while_it_was_sent_is_refused(boss, fmt):
+    """Recette R57-5 : un JPEG coupé pendant l'envoi s'enregistrait, coupé en deux dans le menu, et
+    le rapport PDF sortait sans logo."""
+    noise = Image.effect_noise((300, 120), 90).convert("RGB")
+    buffer = io.BytesIO()
+    noise.save(buffer, format=fmt)
+    half = buffer.getvalue()[: len(buffer.getvalue()) // 2]
+    logo = SimpleUploadedFile(f"logo.{fmt.lower()}", half, content_type=files.FORMATS[fmt])
+    assert _refused(boss, logo) == "Cette image est abîmée : choisissez-en une autre."
+
+
+def test_a_logo_waits_for_the_photos_then_says_what_to_do(boss, monkeypatch, tmp_path):
+    lock = tmp_path / "decodage.lock"
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
+    with open(lock, "a", encoding="utf-8") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)  # une photo du terrain se décode
+        refusal = _refused(boss, files.image("logo.png"))
+    assert refusal == (
+        "Le logo n'a pas pu être vérifié : le serveur traite des photos en ce moment. "
+        "Réessayez dans une minute."
+    )
+
+
+def test_a_name_has_at_most_80_letters_and_the_page_says_so(boss):
+    """Recette R57-6 : au-delà, le nom ne tient plus dans le menu."""
+    assert "80 lettres au plus." in boss.get(URL).content.decode()
+    response = boss.post(URL, {"company_name": "N" * 81})
+    assert "au plus 80" in response.context["form"].errors["company_name"][0]
+    assert boss.post(URL, {"company_name": "N" * 80}).status_code == 302
+
+
+# Deux personnes sur les mêmes réglages (D-661, recette R57-4) --------------------------------
+
+
+@pytest.fixture
+def two(boss, login_client, make_user):
+    """Deux personnes de la Direction, chacune dans son navigateur."""
+    boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": files.image("logo.png")})
+    return boss, login_client(make_user("seconde.direction", role="direction"))
+
+
+def _kept() -> tuple:
+    saved = SiteSettings.objects.get()
+    return saved.company_name, saved.logo.name
+
+
+def test_the_second_person_never_puts_the_old_name_back(two):
+    _, logo = _kept()
+    second_one_is_told(
+        *two,
+        URL,
+        change={"company_name": "Nouvelle Raison SA"},
+        other={"company_name": "Ancienne Raison SA"},
+        label="Nom de l'entreprise",
+    )
+    assert _kept() == ("Nouvelle Raison SA", logo)
+
+
+def test_adding_a_logo_never_puts_the_old_name_back(two):
+    """Le cas de la recette : la page de la deuxième personne montre encore l'ancien nom."""
+    first, second = two
+    data = opened(second, URL)
+    first.post(URL, opened(first, URL) | {"company_name": "Nouvelle Raison SA"})
+    before = _kept()
+    response = second.post(URL, data | {"logo": files.image("autre.png")})
+    page = response.content.decode()
+    assert LATEST in page and "Nom de l&#x27;entreprise" in page
+    assert "Joignez à nouveau le logo" in page
+    assert _kept() == before
+
+
+@pytest.mark.parametrize("other", [{"remove_logo": "on"}, {"logo": files.image("autre.png")}])
+def test_a_logo_that_the_page_did_not_show_is_never_removed_or_replaced(two, other):
+    first, second = two
+    data = opened(second, URL)
+    first.post(URL, opened(first, URL) | {"logo": files.image("nouveau.png")})
+    before = _kept()
+    response = second.post(URL, data | other)
+    assert response.status_code == 200 and LATEST in response.content.decode()
+    assert _kept() == before
+
+
+def test_a_change_of_logo_does_not_stop_a_change_of_name(two):
+    """Rien ne serait effacé : le nom de l'une et le logo de l'autre restent tous les deux."""
+    first, second = two
+    data = opened(second, URL)
+    first.post(URL, opened(first, URL) | {"logo": files.image("nouveau.png")})
+    _, logo = _kept()
+    assert second.post(URL, data | {"company_name": "Nouvelle Raison SA"}).status_code == 302
+    assert _kept() == ("Nouvelle Raison SA", logo)
+
+
+def test_opening_the_page_does_not_ask_for_the_logo_again(two):
+    page = two[0].get(URL).content.decode()
+    assert "Joignez à nouveau le logo" not in page
 
 
 def test_changes_are_journaled_and_old_logo_erased(

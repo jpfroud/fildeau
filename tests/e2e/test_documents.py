@@ -326,6 +326,7 @@ def test_a_half_typed_place_never_loses_the_chosen_files(page: Page):
     field.fill("2099-9999")
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.locator(".doc-place .errorlist")).to_contain_text("vérifiez ce que vous avez tapé")
+    expect(field).to_be_focused()
     assert files.evaluate("(input) => input.files.length") == 1
     page.goto(f"{BASE_URL}/documents/")  # le champ a le clavier : barre d'onglets cachée
     logout(page)

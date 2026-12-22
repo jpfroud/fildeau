@@ -331,7 +331,8 @@ def test_one_common_timer_for_two(new_context):
     second.get_by_label(_label("Fin")).fill("")
     type_duration(second, "Ou une durée", "", "15")
     second.get_by_role("button", name="Enregistrer les heures").click()
-    _message(second, "Heures enregistrées.")
+    # « Terminer » mène au rapport, la suite du travail (recette R10-1).
+    _message(second, "Heures enregistrées. Il reste le rapport à envoyer.")
 
     # Pour les deux, et le chronomètre est arrêté.
     _open(first, number)
@@ -340,6 +341,40 @@ def test_one_common_timer_for_two(new_context):
     _no_office_word(first)
     office.reload()
     expect(office.get_by_text(re.compile("^Chronomètre démarré par"))).to_have_count(0)
+
+
+def test_the_hours_page_reads_the_duration_and_the_lunch_break(new_context):
+    """Recettes R10-6 et R10-7 : « Enregistrer les heures » collé en bas de l'écran du téléphone ;
+    la durée se lit pendant la saisie ; une plage qui contient toute la pause de midi la dit et
+    coche d'avance « Retirer la pause », que l'on peut décocher."""
+    office = new_context(viewport=DESKTOP).new_page()
+    phone = new_context(viewport={"width": 440, "height": 956}).new_page()
+    _login(office, "bureau.demo")
+    _ensure_company_hours(office)
+    number = _new_request(office, _token())
+    _plan(office, number, slot="Toute la journée", check=[TECHNICIAN], day=_today().isoformat())
+    _login(phone, "technicien.demo")
+    phone.goto(f"{BASE_URL}/mes-interventions/{number}/heures/")
+    expect(phone.get_by_role("button", name="Enregistrer les heures")).to_be_in_viewport()
+    monday = _today() - timedelta(days=_today().weekday())
+    phone.get_by_label(_label("Jour")).fill(monday.isoformat())
+    phone.get_by_label(_label("Début")).fill("11:00")
+    phone.get_by_label(_label("Fin")).fill("14:00")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_visible()
+    pause = phone.get_by_role("checkbox", name="Retirer la pause (1 h)")
+    expect(pause).to_be_checked()
+    expect(phone.get_by_text("Durée à enregistrer : 2 h", exact=True)).to_be_visible()
+    pause.uncheck()
+    expect(phone.get_by_text("Durée à enregistrer : 3 h", exact=True)).to_be_visible()
+    phone.get_by_label(_label("Fin")).fill("11:46")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_hidden()
+    expect(phone.get_by_text("Durée à enregistrer : 46 min", exact=True)).to_be_visible()
+    # 12:00–13:00 pile : la pause n'est pas dépassée, rien n'est proposé (relecture).
+    phone.get_by_label(_label("Début")).fill("12:00")
+    phone.get_by_label(_label("Fin")).fill("13:00")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_hidden()
+    expect(phone.get_by_text("Durée à enregistrer : 1 h", exact=True)).to_be_visible()
+    _no_office_word(phone)
 
 
 def _ensure_company_hours(page: Page) -> None:
@@ -366,7 +401,7 @@ def _ensure_company_hours(page: Page) -> None:
     saturday.get_by_label(_label("Fin du matin")).fill("12:00")
     page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
     page.get_by_role("button", name="Enregistrer").click()
-    expect(page.get_by_text(re.compile("^Horaires enregistrés\\.$"))).to_be_visible()
+    expect(page.get_by_text(re.compile("^Horaires enregistrés\\s: .+\\.$"))).to_be_visible()
 
 
 def _ensure_canton(page: Page) -> None:

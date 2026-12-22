@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -26,9 +26,11 @@ from apps.interventions.forms import RequestForm
 from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.views import request_form_page
 
-from . import services
+from . import second, services
+from .already import already, known_references
 from .body import KEPT, message_part
-from .forms import AttachForm, DismissForm, OtherDocumentsForm, UploadForm
+from .candidates import candidates, nearby
+from .forms import REPLACE, AttachForm, DismissForm, OtherDocumentsForm, UploadForm
 from .models import (
     MAILBOX_DOWN,
     MAILBOX_OFF,
@@ -39,14 +41,13 @@ from .models import (
     Source,
     without_reference,
 )
+from .people import same_name
 from .search import ALL, searched
 
 office = access_policy("office")
 direction = access_policy("direction")
 
 PAGE_SIZE = 50
-CANDIDATES = 30
-NEARBY = 5
 # Budget de lecture des PDF d'un dépôt, attente du tour comprise (R2) : au-delà, les PDF
 # restants sont reçus sans être lus.
 UPLOAD_READING = 20.0
@@ -123,6 +124,9 @@ def inbox(request):
     search = (request.GET.get("q") or "").strip()[:100]
     orders = searched(orders, search)
     page = Paginator(orders, PAGE_SIZE).get_page(request.GET.get("page"))
+    known = known_references(page.object_list)
+    for order in page.object_list:
+        order.known = order.pk in known
     counts = ReceivedOrder.objects.aggregate(
         **{
             key.replace("-", "_"): Count("pk", filter=Q(status__in=statuses))
@@ -182,11 +186,14 @@ def detail(request, pk):
     duplicate = None
     if order.duplicate_of_id:
         duplicate = ReceivedOrder.objects.filter(pk=order.duplicate_of_id).first()
+    joined = services.joined_attachment(order)
     context = {
         "order": order,
         "duplicate": duplicate,
-        "joined": services.joined_attachment(order),
-        "nearby": _nearby(request, order),
+        "already": already(order, interventions_visible_to(request.user)),
+        "joined": joined,
+        "effects": services.detach_effects(order) if joined else [],
+        "nearby": nearby(request.user, order),
     }
     return render(request, "intake/detail.html", context)
 
@@ -235,6 +242,18 @@ def _processed(request, order, error: ValidationError):
     """Bon traité entre-temps (autre personne, autre onglet) : rien n'a été changé."""
     messages.info(request, error.messages[0])
     return redirect("intake:detail", pk=order.pk)
+
+
+def _already_done(request, pk):
+    """Bon traité par une autre personne pendant que celle-ci écrivait (R07-1, D-748) : qui l'a
+    traité, l'intervention, et ce qui a été écrit ici et n'y est pas. Un second envoi de la même
+    personne, sans rien de plus, ouvre simplement son intervention."""
+    order = get_object_or_404(_orders(), pk=pk)
+    written = second.not_kept(request.POST, order.intervention)
+    if order.intervention and not written and order.processed_by_id == request.user.pk:
+        return redirect("interventions:detail", number=order.intervention.number)
+    context = {"order": order, "written": written, "files": bool(request.FILES)}
+    return render(request, "intake/already_done.html", context, status=409)
 
 
 def created_message(number: str, others: int, with_bon: bool = True) -> str:
@@ -323,6 +342,8 @@ def initial_for(order: ReceivedOrder) -> dict:
 def create_request(request, pk):
     """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001) ; d'un bon avec
     fichier, ou d'une ligne « aucune pièce jointe » d'après le texte de l'e-mail (D-449)."""
+    if request.method == "POST" and services.is_processed(pk):
+        return _already_done(request, pk)
     order, refused = _open_order(request, pk, need_file=False)
     if refused:
         return refused
@@ -333,10 +354,17 @@ def create_request(request, pk):
         had_file = order.has_file
         try:
             intervention, added = services.create_request(
-                order, form.cleaned_data, files.cleaned_data["files"], actor=request.user
+                order,
+                form.cleaned_data,
+                files.cleaned_data["files"],
+                actor=request.user,
+                shown=files.cleaned_data["shown"],
+                has_prices=files.cleaned_data["has_prices"],
             )
         except ValidationError as error:
-            if error.code in (services.PROCESSED, services.NO_FILE):
+            if error.code == services.PROCESSED:
+                return _already_done(request, pk)
+            if error.code == services.NO_FILE:
                 return _processed(request, order, error)
             form.add_error(None, error)
         else:
@@ -350,85 +378,72 @@ def create_request(request, pk):
         attachment_form=files,
         title="Créer l'intervention",
         order=order,
+        already=already(order, interventions_visible_to(request.user)),
     )
 
 
-# Les trois groupes de « Rattacher » (décision 25 du plan commun, D-441), dans cet ordre.
-CANDIDATE_GROUPS = ("Même immeuble", "Même régie", "Autres interventions")
-
-
-def _candidates(request, order):
-    """Demandes à proposer en trois groupes titrés : même immeuble, même régie, puis les autres,
-    les plus récentes d'abord dans chaque groupe ; ou la recherche du bureau (numéro, adresse,
-    demandeur), rangée de même. Un groupe vide n'est pas montré."""
-    found = interventions_visible_to(request.user).select_related("requester", "location__building")
-    found, search = tracking.searched(found, request.GET)
-    nothing = Q(pk__in=[])
-    building = (
-        Q(location__building_id=order.proposed_building_id)
-        if order.proposed_building_id
-        else nothing
-    )
-    regie = Q(requester_id=order.proposed_requester_id) if order.proposed_requester_id else nothing
-    found = found.annotate(
-        closeness=Case(
-            When(building, then=Value(0)),
-            When(regie, then=Value(1)),
-            default=Value(2),
-            output_field=IntegerField(),
-        )
-    ).order_by("closeness", "-created_at", "-pk")
-    rows = list(found[:CANDIDATES])
-    groups = [
-        (title, [row for row in rows if row.closeness == index])
-        for index, title in enumerate(CANDIDATE_GROUPS)
-    ]
-    return [(title, members) for title, members in groups if members], search
-
-
-def _nearby(request, order) -> list:
-    """« Déjà une intervention ? » d'une ligne sans fichier à traiter (R13, D-449) : celles du
-    même immeuble, puis de la même régie, cinq au plus (règle de « Rattacher ») ; aucune autre."""
-    if order.has_file or not order.is_open:
-        return []
-    if not (order.proposed_building_id or order.proposed_requester_id):
-        return []
-    groups, _ = _candidates(request, order)
-    close = [row for _, members in groups for row in members if row.closeness < 2]
-    return close[:NEARBY]
+def _contact_question(order, intervention):
+    """L'intervention a un autre contact que celui du bon : les deux sont montrés, rien ne change
+    sans un choix (R06-3). Rien à demander si le bon nomme la même personne."""
+    read, person = services.read_contact(order), intervention.onsite_contact
+    if read is None or person is None:
+        return None
+    if same_name(read.name, person.name):
+        return None
+    return {"number": intervention.number, "person": person, "read": read}
 
 
 @office
 @require_http_methods(["GET", "POST"])
 def attach(request, pk):
-    """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail »."""
+    """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail » ;
+    ``?demande=`` : l'intervention proposée par le bon est déjà choisie (R07-2)."""
     order, refused = _open_order(request, pk, need_file=True)
     if refused:
         return refused
-    form = AttachForm(request.POST or None, initial={"work_order_ref": order.proposed_reference})
+    initial = {"work_order_ref": order.proposed_reference, "demande": request.GET.get("demande")}
+    form = AttachForm(request.POST or None, initial=initial)
+    question = None
     if request.method == "POST" and form.is_valid():
-        number = form.cleaned_data["demande"]
-        intervention = interventions_visible_to(request.user).filter(number=number).first()
+        data = form.cleaned_data
+        intervention = (
+            interventions_visible_to(request.user)
+            .select_related("onsite_contact")
+            .filter(number=data["demande"])
+            .first()
+        )
+        contact = services.read_contact(order) if data["add_contact"] else None
         if intervention is None:
             form.add_error("demande", "Choisissez une intervention de la liste.")
         else:
-            try:
-                services.attach(
-                    order, intervention, form.cleaned_data["work_order_ref"], actor=request.user
-                )
-            except ValidationError as error:
-                return _processed(request, order, error)
-            messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
-            return redirect("interventions:detail", number=intervention.number)
-    groups, search = _candidates(request, order)
+            question = _contact_question(order, intervention) if contact else None
+            if question and (answer := form.contact_answer(intervention.number)):
+                contact = contact if answer == REPLACE else None
+                question = None
+            if question is None:
+                try:
+                    services.attach(
+                        order,
+                        intervention,
+                        data["work_order_ref"],
+                        actor=request.user,
+                        contact=contact,
+                    )
+                except ValidationError as error:
+                    return _processed(request, order, error)
+                messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
+                return redirect("interventions:detail", number=intervention.number)
+    groups, search = candidates(request.user, order, request.GET)
     # Le bouton dit le numéro choisi (N-B2), s'il est dans la liste montrée.
-    shown = {intervention.number for _title, rows in groups for intervention in rows}
+    shown = {intervention.number for group in groups for intervention in group.rows}
     chosen = form["demande"].value()
     context = {
         "order": order,
         "form": form,
         "groups": groups,
         "chosen": chosen if chosen in shown else "",
+        "contact": services.read_contact(order),
+        "question": question,
         **tracking.search_context(search),
     }
     return render(request, "intake/attach.html", context)
@@ -474,14 +489,15 @@ def detach(request, pk):
     l'intervention ; le bon revient « À traiter » avec son fichier, prêt à être rattaché."""
     order = get_object_or_404(ReceivedOrder.objects.select_related("intervention"), pk=pk)
     number = order.intervention.number if order.intervention else ""
+    effects = services.detach_effects(order) if order.intervention else []
     try:
         services.detach(order, actor=request.user)
     except ValidationError as error:
         return _processed(request, order, error)
-    messages.success(
-        request,
-        f"« {order.title} » est détaché de l'intervention {number} : il est de nouveau à traiter.",
+    said = (
+        f"« {order.title} » est détaché de l'intervention {number} : il est de nouveau à traiter."
     )
+    messages.success(request, " ".join([said, *effects]))
     return redirect("intake:detail", pk=order.pk)
 
 

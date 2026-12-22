@@ -102,6 +102,29 @@ def floor_key(value) -> str:
     return words[:FLOOR_KEY_LENGTH]
 
 
+# Ce qu'un numéro de téléphone contient à côté de ses chiffres ; ni « + », ni lettres.
+_DIGITS = frozenset("0123456789")
+_PHONE_SIGNS = _DIGITS | frozenset(" .-/()'’\u00a0\u202f")
+
+
+def phone(value) -> str:
+    """Un téléphone de neuf chiffres sans 0 devant reçoit son 0 (R56-10, D-732) : Excel retire
+    celui d'un numéro qu'il prend pour un nombre, et un numéro suisse ou français en a dix. Tout
+    autre texte (« + » ou « 00 » devant, d'autres chiffres, des lettres) reste tel qu'écrit."""
+    written = str(value or "")
+    places = [place for place, sign in enumerate(written) if sign in _DIGITS]
+    if len(places) != 9 or written[places[0]] == "0" or not _PHONE_SIGNS.issuperset(written):
+        return written
+    return f"{written[: places[0]]}0{written[places[0] :]}"
+
+
+def same_number(first: str, second: str) -> bool:
+    """Deux écritures du même téléphone : « 079 … », « +41 79 … » et « 0041 79 … » ont les mêmes
+    neuf derniers chiffres."""
+    ends = ["".join(filter(_DIGITS.__contains__, text))[-9:] for text in (first, second)]
+    return ends[0] == ends[1]
+
+
 def designation_key(value) -> str:
     """« App. 12 », « N° 12 » et « 12 » donnent « 12 » ; « 12 A » donne « 12a »."""
     words = tokens(value)

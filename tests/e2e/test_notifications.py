@@ -7,6 +7,7 @@ de clés de notifications web : la page des appareils le dit, la cloche marche s
 """
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -198,7 +199,7 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     if screen == "telephone":
         waiting = page.locator(".urg-waiting")
         expect(waiting).to_contain_text(f"À confirmer n° {number}")
-    _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
+    _open_from_bell(page, f"Urgence n° {number} : ")
     expect(page.get_by_role("heading", name="Urgence", exact=True)).to_be_visible()
     card = page.locator(".urg-card")
     expect(card).to_contain_text(f"Clé chez le concierge {token}")
@@ -332,7 +333,7 @@ def test_the_bell_changes_in_place_and_urgent_screens_stay_quick(page: Page):
         assert page.evaluate("window.sameDocument === true")
 
         # Écrans de l'urgence en « 4G lente » : accueil, cloche, fiche réduite, fiche.
-        _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
+        _open_from_bell(page, f"Urgence n° {number} : ")
         expect(page).to_have_url(re.compile(r"/urgences/\d+/$"))
         screens = [
             f"{BASE_URL}/",
@@ -471,6 +472,45 @@ FAKE_BROWSER = """(() => {
     new Response(step.body, {status: step.status, headers: {"Content-Type": step.type}}),
   );
 })();"""
+# Appareil déjà inscrit qu'on tient (constat R58-4) : autorisation accordée et abonnement
+# existant ; la page réunit la zone d'activation, la liste des appareils et le lien de la cloche,
+# réduits à ce que lisent devices.js et site.css.
+HELD_BROWSER = """(() => {
+  const registration = {pushManager: {getSubscription: () => Promise.resolve(
+    {endpoint: "https://fcm.googleapis.com/fcm/send/tenu"})}};
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: {
+      getRegistration: () => Promise.resolve(registration),
+      ready: Promise.resolve(registration),
+    },
+  });
+  window.PushManager = window.PushManager || function PushManager() {};
+  window.Notification = {
+    permission: "granted",
+    requestPermission: () => Promise.resolve("granted"),
+  };
+})();"""
+HELD_PAGE = """<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Appareils</title><style>{css}</style></head>
+<body><section id="ntf-activate" data-key="{point}" data-endpoints="{other} {mine}">
+<p data-state="unsupported">Navigateur sans notifications</p>
+<div data-state="ready" hidden><button type="button" data-activate>Activer</button></div>
+<p data-state="active" hidden>Cet appareil reçoit les notifications</p></section>
+<ul class="ntf-devices">
+<li class="card ntf-device" data-endpoint="{other}"><div class="ntf-device-text">
+<p class="ntf-device-name">Chrome sur Android<span class="ntf-this"
+data-this hidden><span class="dot"> </span>Cet appareil</span></p></div>
+</li><li class="card ntf-device" data-endpoint="{mine}"><div class="ntf-device-text">
+<p class="ntf-device-name">Safari sur iPhone<span class="ntf-this"
+data-this hidden><span class="dot"> </span>Cet appareil</span></p></div>
+<div class="ntf-device-actions"><form><button type="submit" class="button secondary">Essayer
+</button></form><details class="remove"><summary class="button secondary">Retirer</summary>
+</details></div></li></ul>
+<p class="hint ntf-devices-hint" data-endpoints="{mine}"><a href="#">Recevoir aussi</a></p>
+<script>{script}</script>
+</body></html>"""
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps/core/static/core/site.css"
 GENERAL_FAILURE = "L'activation n'a pas abouti. Réessayez dans un moment."
 SERVER_REFUSAL = "Ce navigateur n'a pas pu être activé : essayez avec un navigateur à jour."
 
@@ -517,3 +557,34 @@ def test_device_activation_errors_stay_in_plain_french(page: Page, step: dict, s
     error = page.get_by_role("alert")
     expect(error).to_have_text(shown)
     expect(error).to_be_visible()
+
+
+@DESK
+def test_the_device_in_hand_is_named_and_the_bell_stops_offering_it(page: Page):
+    """Constat R58-4 : l'appareil qu'on tient, déjà inscrit, est « Cet appareil » dans la liste,
+    et lui seul ; le lien de la cloche ne le propose plus ; « Essayer » et « Retirer », côte à
+    côte, ont la même hauteur. Navigateur simulé : seuls devices.js et site.css sont en jeu."""
+    point = base64.urlsafe_b64encode(b"\x04" + bytes(64)).rstrip(b"=").decode()
+    mine = hashlib.sha256(b"https://fcm.googleapis.com/fcm/send/tenu").hexdigest()
+    other = hashlib.sha256(b"https://fcm.googleapis.com/fcm/send/autre").hexdigest()
+    html = HELD_PAGE.format(
+        point=point,
+        mine=mine,
+        other=other,
+        css=SITE_CSS.read_text(encoding="utf-8"),
+        script=DEVICES_JS.read_text(encoding="utf-8"),
+    )
+    page.route(
+        "https://fildeau.test/**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=html),
+    )
+    page.add_init_script(HELD_BROWSER)
+    page.goto("https://fildeau.test/appareils/")
+    expect(page.get_by_text("Cet appareil reçoit les notifications")).to_be_visible()
+    marks = page.locator("[data-this]")
+    expect(marks.nth(1)).to_be_visible()
+    expect(marks.nth(0)).to_be_hidden()
+    expect(page.locator(".ntf-devices-hint")).to_be_hidden()
+    tried = page.get_by_role("button", name="Essayer").bounding_box()
+    removed = page.locator("summary", has_text="Retirer").bounding_box()
+    assert tried and removed and tried["height"] == removed["height"], (tried, removed)

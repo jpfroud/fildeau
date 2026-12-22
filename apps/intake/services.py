@@ -7,6 +7,7 @@ attendu (FR-019). Conservation : bons classés sans suite effacés après 90 jou
 """
 
 import hashlib
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import PurePosixPath
@@ -21,7 +22,12 @@ from apps.core.uploads import PDF, CheckedFile, check_file, generated_name, save
 from apps.directory.models import RequesterKind
 from apps.interventions import attachments, photos
 from apps.interventions import services as interventions
-from apps.interventions.models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
+from apps.interventions.models import (
+    MAX_ATTACHMENT_SIZE,
+    Attachment,
+    AttachmentKind,
+    Intervention,
+)
 
 from . import notify, proposals, reading
 from .body import clean
@@ -43,6 +49,8 @@ NOT_ATTACHED_MESSAGE = "Ce bon n'est plus joint à une intervention : rien n'a �
 FILE_REMOVED = (
     "Le fichier de ce bon a été retiré de l'intervention : il ne peut plus être remis à traiter."
 )
+# « Détacher » relit le PDF du bon (R06-2) : attente du tour et lecture comprises.
+READ_AGAIN = 20.0
 # Longueur du nom d'une pièce jointe (interventions.Attachment.original_name).
 ATTACHMENT_NAME = 120
 
@@ -202,6 +210,10 @@ def _locked(order: ReceivedOrder, *expected: str) -> ReceivedOrder:
     return current
 
 
+def is_processed(pk: int) -> bool:
+    return ReceivedOrder.objects.exclude(status=OrderStatus.A_TRAITER).filter(pk=pk).exists()
+
+
 def no_file_message(order: ReceivedOrder) -> str:
     """Refus d'une action qui demande un fichier, selon ce que la ligne permet encore."""
     return NO_FILE_MESSAGE if order.can_create else ONLY_DISMISS_MESSAGE
@@ -219,6 +231,16 @@ def _require_creatable(order: ReceivedOrder) -> None:
         raise ValidationError(ONLY_DISMISS_MESSAGE, code=NO_FILE)
 
 
+# Ce qu'un bon a écrit sur son intervention, et ce qu'il y avait avant (R06-1, R06-3, D-747).
+GIVEN = (
+    "given_reference",
+    "replaced_reference",
+    "given_contact",
+    "replaced_contact",
+    "replaced_contact_role",
+)
+
+
 def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reason="") -> None:
     """Bon traité. Devenu une intervention ou rattaché, il perd le texte de l'e-mail et les
     propositions qui nomment une personne (D-446, R3) : l'intervention les porte désormais.
@@ -229,6 +251,7 @@ def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reaso
     order.intervention = intervention
     order.dismiss_reason = reason
     fields = ["status", "processed_at", "processed_by", "intervention", "dismiss_reason"]
+    fields += GIVEN
     if status in (OrderStatus.DEMANDE, OrderStatus.RATTACHE):
         for name, value in ReceivedOrder.erased().items():
             setattr(order, name, value)
@@ -271,7 +294,9 @@ def _copy_to_attachment(order: ReceivedOrder, intervention, *, actor):
         )
 
 
-def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> list:
+def _move_file(
+    order: ReceivedOrder, intervention, *, actor, documents=(), shown=None, has_prices=False
+) -> list:
     """Copie du bon et des autres documents en pièces jointes, après les écritures de la base.
 
     Une seule copie du bon reste (FR-022) : son fichier de « bons reçus » est effacé après la
@@ -281,7 +306,9 @@ def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> li
     try:
         attachment = _copy_to_attachment(order, intervention, actor=actor)
         written.append(attachment.file.name)
-        others = attachments.add_all(intervention, documents, actor=actor)
+        others = attachments.add_all(
+            intervention, documents, actor=actor, shown=shown, has_prices=has_prices
+        )
         written += [other.file.name for other in others]
         order.attachment = attachment
         order.file = ""
@@ -295,14 +322,18 @@ def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> li
 
 
 @transaction.atomic
-def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
-    """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes.
+def create_request(
+    order: ReceivedOrder, data: dict, documents=(), *, actor, shown=None, has_prices=False
+):
+    """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes ;
+    « Montré au technicien » et « Contient des prix » valent pour les autres documents (D-643).
 
     Retourne la demande et les pièces jointes ajoutées (le bon d'abord, s'il a un fichier ; une
     ligne « aucune pièce jointe » n'en a pas, D-449)."""
     order = _locked(order, OrderStatus.A_TRAITER)
     _require_creatable(order)
     intervention = interventions.submit_request(data, actor=actor)
+    order.given_reference, order.replaced_reference = intervention.work_order_ref, ""
     _close(order, OrderStatus.DEMANDE, actor=actor, intervention=intervention)
     remember_sender(order, intervention.requester)
     record(
@@ -312,16 +343,59 @@ def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
         object_id=order.pk,
         new_value=intervention.number,
     )
+    chosen = {"shown": shown, "has_prices": has_prices}
     if not order.has_file:
-        return intervention, attachments.add_all(intervention, documents, actor=actor)
-    return intervention, _move_file(order, intervention, actor=actor, documents=documents)
+        return intervention, attachments.add_all(intervention, documents, actor=actor, **chosen)
+    return intervention, _move_file(order, intervention, actor=actor, documents=documents, **chosen)
+
+
+@dataclass(frozen=True)
+class ReadContact:
+    """Contact sur place lu dans un bon, tel que « Rattacher » le propose (R06-3)."""
+
+    name: str
+    phone: str = ""
+    role: str = ""
+
+
+def read_contact(order: ReceivedOrder) -> ReadContact | None:
+    if not order.proposed_contact_name:
+        return None
+    return ReadContact(
+        order.proposed_contact_name, order.proposed_contact_phone, order.proposed_contact_role
+    )
 
 
 @transaction.atomic
-def attach(order: ReceivedOrder, intervention, reference: str = "", *, actor):
-    """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail »."""
+def attach(
+    order: ReceivedOrder,
+    intervention,
+    reference: str = "",
+    *,
+    actor,
+    contact: ReadContact | None = None,
+):
+    """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail » ;
+    ``contact`` : le contact lu sur le bon, que le bureau a choisi d'écrire (R06-3).
+
+    Ce que le bon écrit, et ce qu'il remplace, restent notés sur lui : « Détacher » défait le tout
+    (R06-1, D-747)."""
     order = _locked(order, OrderStatus.A_TRAITER)
     _require_file(order)
+    before = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    reference = reference.strip()
+    order.replaced_reference = before.work_order_ref
+    if reference and reference != before.work_order_ref:
+        order.given_reference = reference
+        interventions.set_work_order_ref(before, reference, actor=actor)
+    if contact is not None:
+        after = interventions.set_onsite_contact(
+            before, name=contact.name, phone=contact.phone, role=contact.role, actor=actor
+        )
+        if after.onsite_contact_id != before.onsite_contact_id:
+            order.given_contact = after.onsite_contact
+            order.replaced_contact = before.onsite_contact
+            order.replaced_contact_role = before.onsite_contact_role
     _close(order, OrderStatus.RATTACHE, actor=actor, intervention=intervention)
     remember_sender(order, intervention.requester)
     record(
@@ -331,8 +405,6 @@ def attach(order: ReceivedOrder, intervention, reference: str = "", *, actor):
         object_id=order.pk,
         new_value=intervention.number,
     )
-    if reference.strip():
-        interventions.set_work_order_ref(intervention, reference, actor=actor)
     return _move_file(order, intervention, actor=actor)[0]
 
 
@@ -381,17 +453,90 @@ def _copy_back(order: ReceivedOrder, attachment) -> str:
         return save_upload(generated_name(FOLDER, checked), handle)
 
 
-@transaction.atomic
+def _brought_reference(order: ReceivedOrder) -> str:
+    """Référence écrite par ce bon sur son intervention. Un bon traité avant la recette du
+    22.12.2026 n'en gardait pas la trace : c'est alors celle lue sur lui."""
+    if order.given_reference or order.replaced_reference:
+        return order.given_reference
+    return order.proposed_reference
+
+
+def detach_effects(order: ReceivedOrder) -> list[str]:
+    """Ce que « Détacher » change sur l'intervention (R06-1, D-747), en phrases : montrées avant
+    le choix, et redites après."""
+    job = order.intervention
+    number, current, given = job.number, job.work_order_ref, _brought_reference(order)
+    said = []
+    if current and given == current:
+        back = order.replaced_reference
+        said.append(
+            f"La référence {current} est retirée de {number}"
+            + (f" : {back} y revient." if back else ".")
+        )
+    elif current and given:
+        said.append(f"La référence de {number}, changée depuis à la main, reste {current}.")
+    elif current:
+        said.append(f"La référence {current} reste sur {number}.")
+    if order.given_contact_id and order.given_contact_id == job.onsite_contact_id:
+        back = " : celui d'avant y revient." if order.replaced_contact_id else "."
+        said.append(f"Le contact ajouté avec ce bon est retiré aussi{back}")
+    return said
+
+
+def _read_again(order: ReceivedOrder) -> reading.PdfText | None:
+    """Texte du PDF d'un bon à détacher (R06-2), relu avant toute écriture : la lecture peut durer
+    quelques secondes. Rien pour une photo, ni quand le fichier ou le tour de lecture manque."""
+    attachment = joined_attachment(order)
+    if attachment is None or not order.is_pdf:
+        return None
+    try:
+        with default_storage.open(attachment.file.name, "rb") as handle:
+            read = reading.read_pdf(handle.read(), deadline=time.monotonic() + READ_AGAIN)
+    except FileNotFoundError:
+        return None
+    return read if read.status == reading.FOUND else None
+
+
 def detach(order: ReceivedOrder, *, actor) -> ReceivedOrder:
     """« Détacher ce bon » (décision 25 du plan commun, D-442) : un bon rattaché, ou devenu une
-    intervention, revient « À traiter » avec son fichier.
+    intervention, revient « À traiter » avec son fichier et ce qui se lit dans son PDF (R06-2).
 
     Sa pièce jointe « Bon de travail » est retirée de l'intervention (la ligne et le journal
-    restent, comme « Retirer », FR-028) ; l'intervention, sa référence et ses autres pièces ne
-    changent pas. Le fichier est recopié avant les écritures de la base et effacé si elles
-    échouent ; une copie restée sans ligne part avec la purge de nuit (R5)."""
-    order = ReceivedOrder.objects.select_for_update().get(pk=order.pk)
-    if order.status not in (OrderStatus.RATTACHE, OrderStatus.DEMANDE):
+    restent, comme « Retirer », FR-028), avec la référence et le contact qu'il y avait écrits
+    (R06-1, D-747) ; ses autres pièces ne changent pas. Le fichier est recopié avant les écritures
+    de la base et effacé si elles échouent ; une copie restée sans ligne part avec la purge de
+    nuit (R5)."""
+    order = ReceivedOrder.objects.get(pk=order.pk)
+    text = _read_again(order)
+    with transaction.atomic():
+        return _detach(order, text, actor)
+
+
+def _undo(order: ReceivedOrder, actor) -> None:
+    """Référence et contact écrits par ce bon : ce qu'il y avait avant revient. Un bon rattaché
+    après lui à la même intervention ne remettra pas non plus ce qui vient d'en partir."""
+    given, before = _brought_reference(order), order.replaced_reference
+    contact = (order.given_contact, order.replaced_contact, order.replaced_contact_role)
+    interventions.take_back(
+        order.intervention, reference=(given, before), contact=contact, actor=actor
+    )
+    others = ReceivedOrder.objects.filter(intervention=order.intervention).exclude(pk=order.pk)
+    if order.given_reference:
+        others.filter(replaced_reference=order.given_reference).update(replaced_reference=before)
+    if order.given_contact_id:
+        others.filter(replaced_contact=order.given_contact).update(
+            replaced_contact=order.replaced_contact,
+            replaced_contact_role=order.replaced_contact_role,
+        )
+
+
+def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
+    # L'intervention d'abord : deux bons de la même intervention se détachent l'un après l'autre.
+    intervention = Intervention.objects.select_for_update().filter(pk=order.intervention_id)
+    intervention = intervention.first()
+    order = ReceivedOrder.objects.select_for_update(of=("self",)).get(pk=order.pk)
+    joined = order.status in (OrderStatus.RATTACHE, OrderStatus.DEMANDE)
+    if not joined or intervention is None or order.intervention_id != intervention.pk:
         raise ValidationError(NOT_ATTACHED_MESSAGE, code=NOT_ATTACHED)
     attachment = (
         Attachment.objects.select_for_update()
@@ -400,28 +545,28 @@ def detach(order: ReceivedOrder, *, actor) -> ReceivedOrder:
     )
     if attachment is None:
         raise ValidationError(FILE_REMOVED, code=NOT_ATTACHED)
-    number = order.intervention.number
     stored = _copy_back(order, attachment)
     try:
+        _undo(order, actor)
+        if text is not None:
+            for name, value in proposals.propose(text.text, order.sender).fields().items():
+                setattr(order, name, value)
         order.status = OrderStatus.A_TRAITER
         order.processed_at = None
         order.processed_by = None
         order.intervention = None
         order.attachment = None
+        order.given_reference = order.replaced_reference = order.replaced_contact_role = ""
+        order.given_contact = order.replaced_contact = None
         order.file = stored
-        order.save(
-            update_fields=[
-                "status",
-                "processed_at",
-                "processed_by",
-                "intervention",
-                "attachment",
-                "file",
-            ]
-        )
+        order.save()
         attachments.remove_attachment(attachment, actor=actor)
         record(
-            "bon.detach", actor=actor, object_type=OBJECT_TYPE, object_id=order.pk, old_value=number
+            "bon.detach",
+            actor=actor,
+            object_type=OBJECT_TYPE,
+            object_id=order.pk,
+            old_value=intervention.number,
         )
     except BaseException:
         default_storage.delete(stored)

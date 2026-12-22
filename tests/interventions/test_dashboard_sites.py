@@ -113,7 +113,7 @@ def test_running_block_shows_three_closest_ends(office, bureau):
     page = office.get(reverse("home")).content.decode()
     block = page[page.index('id="chantiers-en-cours"') :]
     block = block[: block.index("</section>")]
-    assert "Chantiers en cours</span>&nbsp;(4)</h2>" in block
+    assert "Chantiers en cours&nbsp;(4)</span></h2>" in block
     names = re.findall(r'<span class="ws-running-title">([^<]+)', block)
     # Le quatrième, pour un écran assez haut seulement (décision 30, look-c n° 11).
     assert [name.strip() for name in names] == [

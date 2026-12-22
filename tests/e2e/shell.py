@@ -87,6 +87,7 @@ def logout(page: Page) -> None:
     if _phone(page):
         if page.locator("#site-nav").is_visible():
             page.keyboard.press("Escape")  # tiroir ouvert : il couvre les onglets
+        page.evaluate("document.activeElement.blur()")  # ils s'effacent pendant la saisie (T-A30)
         page.locator(".tabbar").get_by_role("link", name="Profil", exact=True).click()
         page.locator(".profile-logout").get_by_role("button", name="Se déconnecter").click()
     else:

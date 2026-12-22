@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from tests.e2e.shell import type_duration
 from tests.e2e.test_chat import _compose, _create_group, _send
 from tests.e2e.test_field import _field_url, _menu, _message, _posts, _send_error
 from tests.e2e.test_planning import _label, _login
@@ -145,16 +146,16 @@ def test_an_ordinary_form_sent_comes_back_with_a_fresh_token(new_context):
     notes = [f"Colonne {_token()}", f"Vanne {_token()}"]
     phone = _phone(new_context)
     phone.goto(f"{BASE_URL}/profil/heures/supplementaires/")
-    remark = phone.get_by_label(_label("Remarque"))
+    remark = phone.get_by_label(_label("Remarque (facultatif)"))
     send = phone.get_by_role("button", name="Noter les heures")
 
-    def fill(note: str, duration: str = "0:15") -> str:
+    def fill(note: str, minutes: str = "15") -> str:
         phone.get_by_label(_label("Jour")).fill(today.isoformat())
-        phone.get_by_label(_label("Durée")).fill(duration)
+        type_duration(phone, "Durée", "", minutes)
         remark.fill(note)
         return _send_token(phone).input_value()
 
-    token = fill(notes[0], "0:01")
+    token = fill(notes[0], "1")
     send.click()
     expect(phone.locator(".errors")).to_contain_text("Rien n'est enregistré")
     assert not phone.evaluate(SHOW_AGAIN, True)  # refusée : la saisie est à corriger

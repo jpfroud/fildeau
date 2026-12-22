@@ -1584,7 +1584,7 @@ p.hint:where(:has(+ :not(p, .hint-more, .button))) { margin-bottom: 0.9rem; }
    du bureau, D-368), celle de « Nouvelle intervention » ; toute la page en dessous (« --form-width »).
    Champs courts pour une date, une heure, une durée, un nombre ou un code : leur valeur tient dans
    13 rem. */
-form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: var(--form-width); }
+form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
 .field :is(input[type="date"], input[type="time"], input[type="month"], input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { max-width: 13rem; }
 /* Formulaire de plusieurs parties (décision 14, D-368 ; N-G8) : dès 1280 px, ses cartes se rangent
    sur deux colonnes de même hauteur, dans l'ordre de lecture (la première colonne d'abord) ;
@@ -2810,10 +2810,6 @@ div:is(.chat-pick, .pick-list) label { overflow-wrap: anywhere; }
    bord de sa ligne (R-107). */
 .tf-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
 .rows .row-link--state { padding-block: 0.75rem; }
-/* « Logo actuel » au-dessus du logo (R-77, D-548), comme le libellé d'un champ. */
-.logo-now { margin: 0 0 1.1rem; }
-.logo-now figcaption { margin-bottom: 0.35rem; color: #e6eef5; font-weight: 700; }
-.logo-now .logo-preview { display: block; }
 /* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
 @media (pointer: coarse) { .tf-qr > summary { margin-block: -0.3rem; padding-block: 0.65rem; } }
 /* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
@@ -2898,11 +2894,12 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
   :is(.emp-leave, .emp-line) details.remove .actions > * { flex: 1 1 auto; padding-inline: 0.7rem; }
 }
 /* Jours fériés (E-F4, D-428, D-612) : sur une à trois colonnes, « jeu 01.01.2026 » jamais coupé, puis
-   le nom, tous alignés ; en gris, un jour férié de week-end, et pourquoi. */
+   le nom, tous alignés ; la case en face de la première ligne d'un nom qui en prend deux (D-719) ; en
+   gris, un jour férié de week-end, et pourquoi. */
 .emp-canton { max-width: 24rem; }
 .emp-holidays { columns: 3 17rem; column-gap: 0.5rem; }
 .emp-holidays > div { break-inside: avoid; }
-.emp-holidays label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.6rem; font-weight: 400; cursor: pointer; }
+.emp-holidays label { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 2.6rem; padding-block: 0.55rem; font-weight: 400; cursor: pointer; }
 .emp-holidays input { flex: none; margin: 0; }
 .emp-feast { display: grid; grid-template-columns: minmax(7.7em, max-content) minmax(0, 1fr); gap: 0 0.35rem; }
 .emp-day { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2917,10 +2914,10 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 :is(.hint-more, .tf-qr) > summary::before { width: 0.8rem; height: 0.8rem; }
 :is(.hint-more, .tf-qr)[open] > summary::before { transform: rotate(90deg); }
 @media (pointer: coarse) {
-  .emp-holidays label { min-height: 44px; }
+  .emp-holidays label { min-height: var(--touch); padding-block: 0.625rem; }
   .hint-more > summary { padding-block: 0.7rem; }
 }
-.fin-cost-changes, .phrase-card { max-width: var(--form-width); }
+.phrase-card { max-width: var(--form-width); }
 /* Profil, notifications et double authentification : la largeur de lecture des formulaires, la même
    pour toutes leurs cartes (TAB-F6, R-76). */
 .profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .ntf-alone, .ntf-activate, .ntf-activate + section { max-width: var(--form-width); }
@@ -3829,12 +3826,6 @@ dl.details dd { margin: 0; }
 .att-photo > .att-commands { grid-column: 1 / -1; margin-top: 0.3rem; }
 .att-commands { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .att-commands > .photo-label { margin: 0; }
-/* Aperçu du logo dans les « Réglages » : sur le fond sombre, comme dans l'en-tête (D-084). */
-.logo-preview {
-  max-height: 4.5rem;
-  max-width: 13rem;
-  vertical-align: middle;
-}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Accueil du bureau : tuiles de chiffres clés (M4).                                          */
@@ -5415,8 +5406,8 @@ table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
 table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-title { overflow-wrap: anywhere; }
-.intake-form, .intake-mailbox, .intake-file, dl.intake-facts { max-width: var(--form-width); }
-.intake-form .actions, .intake-mailbox .actions { margin-top: 1rem; }
+.intake-form, .intake-file, dl.intake-facts { max-width: var(--form-width); }
+.intake-form .actions { margin-top: 1rem; }
 /* « Rattacher » (décision 25 du plan commun, D-441) : le bon reste sous les yeux pendant le
    choix, au-dessus de la liste, puis à sa droite et fixe au défilement dès 1280 px. Plus tôt,
    la colonne du bon prendrait la place dont la liste a besoin pour ne jamais couper la fin de
@@ -5982,7 +5973,15 @@ form.htmx-request .sending { display: block; }
 .job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1rem; font-weight: 700; line-height: 1.2; }
 .job-addr { display: flex; align-items: flex-start; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; line-height: 1.3; }
 .job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.08rem; }
-.job-start, .job-photo { position: relative; z-index: 1; margin: 0.4rem 0 0; }
+.job-start, .job-photo, .job-running { position: relative; z-index: 1; margin: 0.4rem 0 0; }
+/* Travail en cours, le temps tourne (recette R14-2) : depuis quand, et « Terminer » à côté. */
+.job-running { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
+.job-running-since { display: flex; flex: 1 1 9rem; align-items: center; gap: 0.35rem; min-width: 0; margin: 0; color: var(--green-text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.job-running-since::before { flex: none; width: 1rem; height: 1rem; background-color: var(--green-text); }
+.job-running .button { flex: 1 1 8rem; min-height: var(--touch); }
+/* « À poursuivre » sans nouvelle date dans « Pas encore terminées » (recette R12-4). */
+.job-waiting { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.35rem; margin: 0.4rem 0 0; color: var(--amber-text); font-size: 0.875rem; font-weight: 600; }
+.job-waiting::before { flex: none; width: 1rem; height: 1rem; background-color: currentColor; }
 /* « Ajouter des photos » dans la carte d'une intervention en cours (T-E1, D-359). */
 .job-photo .button { width: 100%; }
 .job-photo .button::before { background-color: var(--cyan); }
@@ -7483,8 +7482,6 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-missing { margin: 0 0 0.4rem; color: var(--amber-text); overflow-wrap: anywhere; }
 .fin-rate-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
 .fin-rate-link::before { width: 1rem; height: 1rem; background-color: currentColor; }
-/* Onglet « Coût horaire » de Paramètres (FR-017). */
-.fin-cost-changes { margin-top: 1rem; }
 /* Récapitulatif (R38-1) : étapes et heures côte à côte dès la tablette. Une étape par ligne : son nom,
    ses dates, le jour où elle a été terminée. */
 .i-layers { --icon: var(--i-layers); }
@@ -7924,8 +7921,8 @@ html:has(> .viewer) { background: #000000; }
 }
 /* Plus de cinq pages dans une rubrique (« Paramètres », « Tableaux » ; I-22, D-406). Au téléphone,
    une ligne au nom de la page ouverte déplie les autres, en deux colonnes ; elles ne défilent plus de
-   côté. Dès 768 px, la même barre d'onglets que partout : dix y tiennent sur deux rangées, une seule
-   à 1280 px. Un navigateur qui ne sait pas ouvrir « details » par le style garde la ligne. */
+   côté. Dès 768 px, la même barre d'onglets que partout : ils y tiennent sur deux rangées, une seule
+   à 1280 px (D-718). Un navigateur qui ne sait pas ouvrir « details » par le style garde la ligne. */
 .section-menu { flex: 1 1 100%; min-width: 0; background: rgba(1, 12, 21, 0.7); border: 1px solid var(--edge-strong); border-radius: 12px; }
 .section-menu > summary { display: flex; align-items: center; gap: 0.6rem; min-height: max(44px, 3rem); padding: 0.3rem 0.9rem 0.3rem calc(0.8rem + 4px); color: var(--cyan); font-size: 1.0625rem; font-weight: 700; line-height: 1.2; list-style: none; cursor: pointer; }
 .section-menu > summary::-webkit-details-marker { display: none; }
@@ -9129,6 +9126,9 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
    manque (1024 px), sans élargir la colonne du numéro ni couper « Planifier ». */
 table.row-table td.number .hint.due-hint { white-space: normal; }
 .due-hint .due-date { white-space: nowrap; }
+/* Échéance passée sans rendez-vous (R08-10, D-780) : l'orange de « Date passée », en toutes
+   lettres. */
+.due-late { color: #ffc48a; font-weight: 600; }
 /* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
 .icon-box--maintenance {
   color: #e6d8ff;
@@ -9747,7 +9747,6 @@ legend + .take-group { margin-top: 0; }
   .take-done:first-child > .take-cancel[open] > summary { top: 0; }
 }
 .take-empty { margin: 0; color: var(--muted); }
-.stock-settings { max-width: var(--form-width); }
 @media (max-width: 48rem) {
   .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
   .stock-row .stock-qty, .stock-row .status { grid-column: 2; justify-self: start; }
@@ -10299,7 +10298,7 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 /* Largeur d'un formulaire (« --form-width ») dans l'onglet et les pages de bexio ; les devis
    acceptés ont celle du formulaire « Nouveau chantier » dessous, qui passe à deux colonnes dès
    1280 px. */
-.bx-connection, .bx-article, .bx-page, .bx-quotes { max-width: var(--form-width); }
+.bx-article, .bx-page, .bx-quotes { max-width: var(--form-width); }
 @media (min-width: 80rem) { .bx-quotes { max-width: 93rem; } }
 /* Faits dans une carte : la liste d'une fiche, sans second cadre dans le premier. */
 dl.details.bx-facts { padding: 0; background: none; border: 0; box-shadow: none; }
@@ -10409,12 +10408,73 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 }
 
 /* ---------------------------------------------------------------------------------------- */
-/* Paramètres, connexion et profil (recette du 22.12.2026, D-711 à D-725).                  */
+/* Paramètres, connexion et profil (recette du 22.12.2026).                                  */
 /* ---------------------------------------------------------------------------------------- */
 
+/* Onglets de « Paramètres » (D-718) : le cadre a toujours la largeur de la page, il ne saute plus d'un
+   onglet à l'autre ; les champs gardent leur largeur de lecture (46 rem). Dès 1280 px, ce qui aide (à
+   quoi sert le réglage, l'aperçu du logo) se lit à droite des champs, derrière un filet, et deux cartes
+   de même rang se rangent côte à côte, de même hauteur ; dessous, tout se suit. */
+.set-split, .set-pair, .set-wide { --form-width: none; }
+.set-fields { max-width: 46rem; }
+.set-help { margin-bottom: 1rem; }
+:is(.set-fields, .set-help) > :first-child { margin-top: 0; }
+.set-help > :last-child { margin-bottom: 0; }
+.set-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin: 0 0 1rem; }
+.set-pair > .card { min-width: 0; margin: 0; }
+@media (min-width: 80rem) {
+  .set-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-auto-flow: row dense; align-items: start; gap: 0 1.75rem; }
+  .set-split > * { grid-column: 1 / -1; min-width: 0; }
+  .set-split > .set-fields { grid-column: 1; }
+  .set-split > .set-help { grid-column: 2; align-self: stretch; margin-bottom: 0; padding-left: 1.75rem; border-left: 1px solid var(--edge); }
+  /* Un bouton après l'explication (« Relier bexio ») : dessous les champs, à côté d'elle. */
+  .set-split > .set-fields + .set-help:not(:last-child) { grid-row: span 2; }
+  .set-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Avec « bexio », le onzième : des marges un peu plus courtes les gardent sur une rangée dès 1280 px,
+   barre de défilement comprise (D-718). */
+@media (min-width: 80rem) and (max-width: 83.99rem) {
+  .section-tabs:has(> :nth-child(11)) > a { padding: 0 0.45rem; }
+}
 /* Des faits dans une carte (« Effacements », « Boîte des bons ») : pas de second cadre. */
 .card > dl.details.facts { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .card > dl.details.facts:not(:last-child) { margin-bottom: 1rem; }
+/* Le logo sur ses deux fonds (D-715) : celui de l'application, et la page blanche du rapport PDF. */
+.logo-now { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.75rem; max-width: 30rem; }
+.logo-now-title { grid-column: 1 / -1; margin: 0; color: #e6eef5; font-weight: 700; }
+.logo-ground { min-width: 0; margin: 0; }
+.logo-ground figcaption { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
+.logo-preview { display: block; width: 100%; height: 6rem; padding: 0.8rem; object-fit: contain; background: var(--sidebar); border: 1px solid var(--edge-strong); border-radius: var(--radius-sm); }
+.logo-ground--paper .logo-preview { background: #ffffff; }
+/* Sans logo, le nom de l'entreprise au menu du bureau (D-716) : trois lignes au plus, puis « … »,
+   jamais une ligne tranchée ; le bloc grandit s'il le faut, le menu défile. */
+@media (min-width: 64rem) {
+  .signed-in .brand:has(> .brand-mark) { height: auto; min-height: clamp(4.4rem, calc(25.7vh - 4.875rem), 6.7rem); }
+  .signed-in .brand-mark ~ .brand-name { display: -webkit-box; max-width: 100%; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow-wrap: anywhere; }
+}
+/* La dernière lettre, penchée, sort un peu de sa place : elle ne se coupe plus. */
+.signed-in .brand-mark ~ .brand-name { padding-inline-end: 0.15em; }
+/* Sur un petit téléphone, « FILDEAU » s'arrêtait à « FILDE… » entre le menu et la loupe : un peu plus
+   petit, puis sans sa goutte. */
+@media (max-width: 23.4rem) {
+  .signed-in .brand:has(> .brand-mark) { gap: 0.35rem; font-size: 1rem; }
+  .signed-in .brand-mark::before { width: 1.2rem; height: 1.2rem; }
+}
+@media (max-width: 21.9rem) {
+  .signed-in .brand:has(> .brand-mark) { font-size: 0.9rem; }
+  .signed-in .brand-mark { display: none; }
+}
+/* Jours fériés sur le plus petit téléphone : le nom tient à côté de sa date, sans mot coupé (D-719). */
+@media (max-width: 21.9rem) { .emp-holidays label { gap: 0.35rem; font-size: 0.93rem; } }
+/* « À faire pour démarrer » (D-721) : au doigt, chaque ligne se touche sans viser. Sous le message d'un
+   réglage enregistré depuis la liste, le point suivant et le retour ; l'un sous l'autre au téléphone. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .start-list { gap: 0; }
+  .start-list a { display: block; padding-block: calc((var(--touch) - 1.5em) / 2); }
+}
+.start-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; margin: 0 0 1.25rem; }
+.start-next > p { margin: 0; font-weight: 700; }
+@media (max-width: 47.99rem) { .start-next > .button { flex: 1 1 100%; } }
 /* Une question posée sur sa page : sa première phrase suit des champs cachés, sans vide au-dessus. */
 form.card > input[type="hidden"] + p { margin-top: 0; }
 /* Connexion bloquée (D-713) : l'état, sa raison et « Débloquer », en tête de la carte des accès. */
@@ -10422,5 +10482,14 @@ form.card > input[type="hidden"] + p { margin-top: 0; }
 .login-blocked p { margin: 0; }
 .login-blocked .status { max-width: 100%; padding-block: 0.2rem; line-height: 1.25; white-space: normal; }
 .info-body > .login-blocked { margin-block: 0.4rem 0.75rem; }
+/* « Vos codes de secours » (D-724) : les garder d'un geste, puis le dire avant de partir. « Imprimer » à
+   l'ordinateur seulement. Sur le papier, les codes et ce qu'ils sont. */
+.codes-keep { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.codes-status { margin: 0.6rem 0 0; }
+.codes-status:empty { margin: 0; }
+.codes-done { margin: 1.1rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--edge); }
+@media (max-width: 47.99rem) { .codes-keep > button { flex: 1 1 100%; } }
+@media (pointer: coarse) { .codes-print { display: none; } }
+@media print { .codes-keep, .codes-status, .codes-done { display: none; } }
 /* Horaires de l'entreprise : le total des horaires enregistrés, sous les horaires habituels (D-714). */
 .hours-total { margin: 0.35rem 0 0; font-weight: 700; }

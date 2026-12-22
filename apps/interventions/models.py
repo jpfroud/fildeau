@@ -12,7 +12,7 @@ from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
 from .appointments import Appointment, AppointmentSlot, long_date
-from .text import headline, used_label
+from .text import headline, unit_text, used_label
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 MAX_SUBJECT = 80
@@ -742,7 +742,7 @@ class MaterialLine(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.quantity_display} {self.unit} · {self.label}"
+        return f"{self.quantity_display} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def is_removed(self) -> bool:

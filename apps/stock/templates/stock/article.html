@@ -13,9 +13,9 @@
       <p class="stock-card-meta">{{ article.family.name }}{% if article.location %}{% dot %}{{ article.location }}{% endif %}</p>
       {% if article.is_archived %}<span class="status status--off">Archivé</span>{% elif article.is_negative %}<span class="status status--late">Stock négatif</span>{% elif article.is_low %}<span class="status status--warn">À racheter</span>{% endif %}
     </div>
-    <p class="stock-card-qty{% if article.is_negative %} is-negative{% endif %}"><span class="stock-card-number">{{ article.quantity|qty }}</span> {{ article.unit }}</p>
+    <p class="stock-card-qty{% if article.is_negative %} is-negative{% endif %}"><span class="stock-card-number">{{ article.quantity|qty }}</span> {{ article.unit|agreed:article.quantity }}</p>
     <dl class="stock-card-facts">
-      <div><dt>Seuil d'alerte</dt><dd>{% if article.threshold is None %}Aucun : alerte seulement en stock négatif{% else %}{{ article.threshold|qty }} {{ article.unit }}{% endif %}</dd></div>
+      <div><dt>Seuil d'alerte</dt><dd>{% if article.threshold is None %}Aucun : alerte seulement en stock négatif{% else %}{{ article.threshold|amount:article.unit }}{% endif %}</dd></div>
       {% if article.is_archived %}<div><dt>Archivé</dt><dd>le {{ article.archived_at|date:"d.m.Y" }}{% if article.archived_by %} par {{ article.archived_by|short_name }}{% endif %}</dd></div>{% endif %}
     </dl>
     <div class="actions stock-actions">

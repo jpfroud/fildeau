@@ -58,7 +58,7 @@ Pas de table nouvelle : `apps.core.audit.record(action, actor=…, object_type="
 | `maintenance.suspend`, `maintenance.resume`, `maintenance.stop` | la personne du bureau | — |
 | `maintenance.failed` | aucun (« Système ») | `field="due_date"`, `new_value` = l'échéance (AAAA-MM-JJ) ; une seule fois par échéance (FR-018) |
 
-Le journal de la demande créée reçoit `intervention.create` (auteur : celui de l'entretien, par `create_intervention`) puis `intervention.maintenance` sans auteur (« Créée par l'entretien périodique », R4).
+Le journal de la demande créée reçoit `intervention.create` (sans auteur, « Système », par `create_intervention(by_system=True)` : D-779) puis `intervention.maintenance` sans auteur (« Créée par l'entretien périodique », R4).
 
 ## interventions.Intervention (table existante, migration `interventions.0009`)
 

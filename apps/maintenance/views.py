@@ -72,7 +72,11 @@ def _place(request):
     pk = pickers.parse_id(request.GET.get("lieu"))
     if pk is None:
         return None
-    return Location.objects.select_related("building__managing_agency").filter(pk=pk).first()
+    return (
+        Location.objects.select_related("building__managing_agency", "building__concierge")
+        .filter(pk=pk)
+        .first()
+    )
 
 
 def _places(request) -> tuple[str, list]:
@@ -126,6 +130,8 @@ def _page(request, form, *, rule=None, location=None, due=None):
         }
         if form.new_place:
             context |= {"place": form.place_pickers(), "common_places": pickers.common_places()}
+        else:
+            context["contact"] = services.site_contact(location)
     return render(request, "maintenance/form.html", context)
 
 

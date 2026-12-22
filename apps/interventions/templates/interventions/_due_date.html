@@ -1,0 +1,1 @@
+{# Échéance d'une demande d'entretien sans rendez-vous (F14) ; passée, elle se voit (R08-10, D-780) : ses mots changent, et l'orange de « Date passée ». #}{% load intervention_ui %}{% if intervention|is_late_visit %}<span class="due-late">Échéance dépassée : {{ intervention.due_date|date:"d.m.Y" }}</span>{% else %}Échéance le {{ intervention.due_date|date:"d.m.Y" }}{% endif %}

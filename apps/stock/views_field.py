@@ -37,6 +37,7 @@ FIELD_OF = {
     services.ARCHIVED: "article",
     services.UNIT_CHANGED: "quantity",
     TOO_LARGE: "quantity",
+    **dict.fromkeys(display.WHOLE_REFUSALS, "quantity"),
     services.GONE_INTERVENTION: "pour",
     services.GONE_WORKSITE: "pour",
     services.CLOSED_WORKSITE: "pour",

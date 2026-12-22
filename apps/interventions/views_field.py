@@ -93,6 +93,7 @@ def _intervention(request, number, *, full=False):
 # une adresse reçue (pas de redirection ouverte). Le rapport y ramène ce qu'on y a ouvert :
 # « Modifier », les photos et le matériel (D-148) ; sans le champ, ou fermée, c'est la fiche.
 RETURNS = {"fin": "field:visit"}
+FINISHED_HOURS = "Heures enregistrées. Il reste le rapport à envoyer."
 
 
 def _return_to(request) -> str:
@@ -101,10 +102,11 @@ def _return_to(request) -> str:
     return value if value in RETURNS else ""
 
 
-def _back(request, intervention, *, closed=False):
+def _back(request, intervention, *, closed=False, to=""):
     """Retour à la fiche, ou à la page de ``RETURNS`` demandée tant que l'intervention est
-    ouverte : par l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
-    name = "field:detail" if closed else RETURNS.get(_return_to(request), "field:detail")
+    ouverte (``to`` : la page qui suit, comme le rapport après « Terminer », R10-1) : par
+    l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
+    name = "field:detail" if closed else to or RETURNS.get(_return_to(request), "field:detail")
     url = reverse(name, args=[intervention.number])
     if request.htmx:
         return HttpResponseClientRedirect(url)
@@ -149,7 +151,7 @@ def _already(intervention, tile="") -> str:
     return ALREADY
 
 
-def _done(request, intervention, outcome, message, *, saved_anyway=False):
+def _done(request, intervention, outcome, message, *, saved_anyway=False, to=""):
     """``saved_anyway`` : un envoi sans changement dit tout de même ``message`` (le compte rendu,
     déjà gardé par une phrase type : constat R10-3)."""
     if outcome.replayed:
@@ -160,10 +162,10 @@ def _done(request, intervention, outcome, message, *, saved_anyway=False):
         messages.success(request, message)
     else:
         messages.info(request, NO_CHANGE)
-    return _back(request, intervention)
+    return _back(request, intervention, to=to)
 
 
-def _write(request, intervention, form, action, message):
+def _write(request, intervention, form, action, message, *, to=""):
     """Écriture d'un formulaire valide ; None si elle est refusée (l'erreur va au formulaire)."""
     try:
         outcome = action()
@@ -173,7 +175,7 @@ def _write(request, intervention, form, action, message):
     except ValidationError as error:
         form.add_error(None, error)
         return None
-    return _done(request, intervention, outcome, message)
+    return _done(request, intervention, outcome, message, to=to)
 
 
 def _token(form):
@@ -243,6 +245,9 @@ def detail(request, number):
         "tiles": tiles,
         "file_count": len(files) + len(tiles),
         "entries": entries,
+        # Heures du passage en cours, pas encore dans un rapport signé (recettes R10-1, R10-2) :
+        # à la visite suivante d'une intervention « À poursuivre », on démarre d'abord.
+        "open_hours": any(entry.visit_id is None for entry in entries),
         "material": material,
         "tile_states": _tile_states(intervention, entries, material),
         # Issue et preuve de chaque passage (FR-010) ; jamais l'image de la signature.
@@ -314,16 +319,63 @@ def _removable_entries(intervention, user):
     return [(entry, user.pk in (entry.entered_by_id, entry.worker_id)) for entry in entries]
 
 
-def _reminder_links(intervention, user) -> list[tuple[str, str]]:
-    """Chaque rappel de la page de fin, avec le lien de la page qui le règle ; on y revient
-    après l'envoi (relecture du Safari d'iPhone, R-101)."""
+def _reminder_pages(intervention) -> dict[str, str]:
     hours = reverse("field:hours", args=[intervention.number])
-    pages = {
+    return {
         "finish": f"{hours}?terminer=1&retour=fin",
         "hours": f"{hours}?retour=fin",
         "report": reverse("field:report", args=[intervention.number]) + "?retour=fin",
     }
-    return [(text, pages[target]) for text, target in fieldwork.end_reminders(intervention, user)]
+
+
+def _reminder_links(intervention, user, *, timed=None) -> list[tuple[str, str]]:
+    """Chaque rappel de la page de fin, avec le lien de la page qui le règle ; on y revient
+    après l'envoi (relecture du Safari d'iPhone, R-101)."""
+    pages = _reminder_pages(intervention)
+    found = fieldwork.end_reminders(intervention, user, timed=timed)
+    return [(text, pages[target]) for text, target in found]
+
+
+def _report_timer(intervention, user, now):
+    """Le travail encore en marche, démarré aujourd'hui : ses heures vont sur le rapport, déjà
+    remplies (recette R10-5). Un démarrage d'un autre jour garde le rappel et « Terminer »."""
+    timer = fieldwork.running_timer(intervention, user)
+    if timer is None or timezone.localtime(timer.started_at).date() != now.date():
+        return None
+    return timer
+
+
+def _report_team(intervention, user) -> list:
+    """Pour qui partent les heures du rapport (recette R10-5) : l'équipe active, celle que
+    « Terminer » propose cochée (D-263), sauf qui a déjà des heures depuis le dernier rapport."""
+    entered = set(
+        intervention.time_entries.filter(removed_at__isnull=True, visit__isnull=True).values_list(
+            "worker_id", flat=True
+        )
+    )
+    team = TimeEntryForm(intervention=intervention, user=user).fields["workers"].queryset
+    return [worker for worker in team if worker.pk not in entered]
+
+
+def _names(people) -> str:
+    """« Noé Exemple », « Noé Exemple et Rose Fictif », « A, B et C »."""
+    names = [person.display_name for person in people]
+    return " et ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def _report_hours(data, now, team) -> dict | None:
+    """Les heures écrites sur le rapport (recette R10-5), pour ``record_visit`` : toute l'équipe
+    active, comme « Terminer » (D-263), le jour du démarrage."""
+    if not data.get("hours_timer"):
+        return None
+    return {
+        "day": now.date(),
+        "workers": team,
+        "start_time": data["hours_start"],
+        "end_time": data["hours_end"],
+        "from_timer": True,
+        "timer": data["hours_timer"],
+    }
 
 
 def _finish_values(timer, now) -> tuple[dict, bool]:
@@ -382,7 +434,10 @@ def hours(request, number):
                     token=_token(form),
                     **form.hours(),
                 ),
-                "Heures enregistrées.",
+                # « Terminer » mène au rapport, la suite du travail (recette R10-1) : l'ouvrier
+                # ne croit plus avoir fini quand il reste la signature et l'envoi.
+                FINISHED_HOURS if finishing else "Heures enregistrées.",
+                to="field:visit" if finishing else "",
             )
             if response:
                 return response
@@ -685,6 +740,11 @@ def visit(request, number):
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
+    now = timezone.localtime()
+    timer = _report_timer(intervention, request.user, now)
+    team = _report_team(intervention, request.user) if timer else []
+    if not team:
+        timer = None  # chacun a déjà ses heures : le démarrage s'efface à l'envoi, comme avant
     form = VisitForm()
     if request.method == "POST":
         form = VisitForm(request.POST, request.FILES or None)
@@ -696,6 +756,7 @@ def visit(request, number):
                     form.reduce,
                     actor=request.user,
                     token=_token(form),
+                    hours=_report_hours(data, now, team),
                     **{field: data[field] for field in VISIT_FIELDS},
                 )
             except fieldwork.FieldLockedError as error:
@@ -715,6 +776,14 @@ def visit(request, number):
     shown = summary.fingerprint()
     if not form.is_bound:
         form.initial["shown"] = shown
+        if timer is not None:
+            # Les heures du travail en marche, à la place du rappel jaune (recette R10-5).
+            values, _too_long = _finish_values(timer, now)
+            form.initial |= {
+                "hours_timer": timer.reference,
+                "hours_start": values.get("start_time"),
+                "hours_end": values.get("end_time"),
+            }
     elif form.data.get("shown") != shown:
         form = _summary_changed(request, shown)
     tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}
@@ -727,7 +796,13 @@ def visit(request, number):
         "summary": summary,
         "photos": [(photo, photo.uploaded_by_id == request.user.pk) for photo in shown_photos],
         "has_visits": intervention.visits.exists(),
-        "warnings": _reminder_links(intervention, request.user),
+        "report_timer": timer,
+        # Le nom de chacun, sauf quand les heures sont seulement les siennes.
+        "report_team": "" if [w.pk for w in team] == [request.user.pk] else _names(team),
+        "finish_link": _reminder_pages(intervention)["finish"],
+        "warnings": _reminder_links(
+            intervention, request.user, timed=timer.worker if timer else None
+        ),
     }
     return _form_page(request, "interventions/field/visit.html", context)
 

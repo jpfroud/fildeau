@@ -9,7 +9,7 @@ tout. Les clés comparent sans majuscules en Python (``casefold``), pour ne pas 
 langue de la base.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
@@ -17,12 +17,26 @@ from django.core.exceptions import ValidationError
 from . import reading, values
 
 NEW, PRESENT = "new", "present"
+# Marque d'une ligne dont la fiche déjà là reçoit ce qui lui manque (R56-1, D-731).
+FILLED = "filled"
 REQUIRED = "Cette valeur est obligatoire."
 EXAMPLE = "C'est la ligne d'exemple du modèle : remplacez-la par vos données ou supprimez-la."
 
 
 def too_long(limit: int) -> str:
     return f"{limit} caractères au plus."
+
+
+SHOWN_LINES = 20
+
+
+def line_numbers(numbers: list[int]) -> str:
+    """« 4 », « 2, 5 et 9 » ; au-delà de 20 numéros : « 2, 3, … 21 et 5 autres »."""
+    shown = [str(number) for number in numbers[:SHOWN_LINES]]
+    rest = len(numbers) - len(shown)
+    if rest:
+        return f"{', '.join(shown)} et {rest} autre{'s' if rest > 1 else ''}"
+    return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} et {shown[-1]}"
 
 
 def same(text: str) -> str:
@@ -48,12 +62,14 @@ class Problem:
 
 @dataclass
 class Line:
-    """Une ligne du fichier : son numéro, ses cellules par titre, ses valeurs et ses refus."""
+    """Une ligne du fichier : son numéro, ses cellules par titre, ses valeurs, ses refus et ses
+    marques (ce que l'aperçu dit d'elle sans la refuser)."""
 
     number: int
     cells: dict
     values: dict = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
+    marks: set[str] = field(default_factory=set)
 
     def refuse(self, column: str, reason: str) -> None:
         self.problems.append(Problem(column, reason))
@@ -107,8 +123,9 @@ class Kind:
     def look_up(self, lines: list[Line]) -> list:
         raise NotImplementedError
 
-    def announce(self, lines: list[Line]) -> list[str]:
-        """Ce que l'aperçu annonce en plus des lignes (par exemple les familles à créer)."""
+    def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
+        """Ce que l'aperçu annonce en plus des lignes (par exemple les familles à créer) ;
+        ``lines`` : celles qui seront écrites, ``present`` : celles laissées de côté."""
         return []
 
     def create(self, row: dict, *, actor) -> None:

@@ -70,6 +70,65 @@ def test_buildings_are_proposed_by_address_words(office):
     assert "Avenue des Essais 12" in page
 
 
+@pytest.fixture
+def one_street():
+    """Une rue, des numéros, et un NPA qui commence par 12 comme à Genève (constat R04-9)."""
+    for number in ("1", "12", "12a", "16", "37", ""):
+        factories.building(
+            street="Rue de l'Exemple", number=number, postal_code="1205", city="Exempleville"
+        )
+    factories.building(
+        street="Rue du 12 Septembre", number="8", postal_code="1212", city="Exempleville"
+    )
+
+
+def _numbers(page: str) -> list[str]:
+    return sorted(re.findall(r"Rue (?:de l&#x27;Exemple|du 12 Septembre)( ?\w*), 12", page))
+
+
+def test_the_typed_number_is_compared_to_the_house_number(office, one_street):
+    """« 12 » gardait toute la rue : c'est aussi le début de 1205."""
+    for street, number in (("Rue de l'Exemple", "12"), ("Rue de l'Exemple 12", "")):
+        page = _suggest(office, "immeubles", street=street, number=number)
+        assert _numbers(page) == [" 12", " 12a"], street
+    page = _suggest(office, "immeubles", street="Rue de l'Exemple", number="1")
+    assert _numbers(page) == [" 1", " 12", " 12a", " 16"]
+    page = _suggest(office, "immeubles", street="Rue de l'Exemple", number="12 A")
+    assert _numbers(page) == [" 12a"]
+    # Un nombre qui fait partie du nom de la rue se trouve encore, comme un NPA entier.
+    page = _suggest(office, "immeubles", street="Rue du 12", number="")
+    assert "Rue du 12 Septembre 8, 1212 Exempleville" in page
+    page = _suggest(office, "immeubles", street="exemple 16, 1205 Exempleville", number="")
+    assert _numbers(page) == [" 16"]
+
+
+def test_the_list_closes_on_a_complete_unknown_address(office, one_street):
+    """L'adresse entière ne correspond à aucun immeuble : plus de liste, une phrase."""
+    unknown = "Adresse inconnue : l&#x27;immeuble sera ajouté au répertoire."
+    address = {"street": "Rue de l'Exemple", "number": "14"}
+    page = _suggest(office, "immeubles", **address)
+    assert unknown in page and "<li" not in page
+    # La même rue et le même numéro dans une autre localité : le NPA tranche.
+    address = {"street": "Rue de l'Exemple", "number": "16", "postal_code": "1212"}
+    page = _suggest(office, "immeubles", **address)
+    assert unknown in page and "<li" not in page
+    # Un NPA commencé, ou le bon : l'immeuble reste proposé, sa localité écrite autrement ou non.
+    for typed in ("12", "1205", "CH-1205"):
+        page = _suggest(office, "immeubles", **address | {"postal_code": typed, "city": "Exemple"})
+        assert _numbers(page) == [" 16"], typed
+
+
+def test_the_street_the_number_and_the_postal_code_ask_for_the_list(office):
+    page = office.get(reverse("interventions:create")).content.decode()
+    picker = page.partition('id="picker-building"')[2].partition('id="picker-location"')[0]
+    url = reverse("directory:suggest", args=["immeubles"])
+    for name in ("street", "number", "postal_code"):
+        field = re.search(rf'<input[^>]*name="{name}"[^>]*>', picker)[0]
+        assert f'hx-get="{url}"' in field and 'hx-target="#suggest-building"' in field, name
+        # Une seule demande à la fois pour l'adresse : la plus récente l'emporte.
+        assert 'hx-sync="closest .picker:replace"' in field, name
+
+
 def test_locations_of_the_chosen_building_only(office):
     building = factories.building()
     factories.location(building, floor="2", designation="Nord")

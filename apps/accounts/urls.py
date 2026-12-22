@@ -29,6 +29,7 @@ urlpatterns = [
     path("comptes/<int:pk>/a-son-nom/", views_manage.account_open_work, name="open_work"),
     path("comptes/<int:pk>/desactiver/", views_manage.account_deactivate, name="deactivate"),
     path("comptes/<int:pk>/reactiver/", views_manage.account_reactivate, name="reactivate"),
+    path("comptes/<int:pk>/debloquer/", views_manage.account_unlock, name="unlock"),
     path(
         "comptes/<int:pk>/mot-de-passe/",
         views_manage.account_password_reset,

@@ -486,6 +486,37 @@ def record_hours(
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
+    entries = _add_hours(
+        current,
+        actor=actor,
+        day=day,
+        workers=workers,
+        start_time=start_time,
+        end_time=end_time,
+        duration_minutes=duration_minutes,
+        outside_hours=outside_hours,
+        from_timer=from_timer,
+        timer=timer,
+    )
+    _store_token(current, actor, token)
+    return Outcome(added=tuple(entries))
+
+
+def _add_hours(
+    current,
+    *,
+    actor,
+    day,
+    workers,
+    start_time=None,
+    end_time=None,
+    duration_minutes=None,
+    outside_hours=False,
+    from_timer=False,
+    timer="",
+) -> list:
+    """Les lignes d'heures et l'arrêt du chronomètre, sous le verrou déjà pris : « Enregistrer
+    les heures » et les heures du rapport (recette R10-5), dans la transaction de l'appelant."""
     running = None
     if from_timer and timer:
         running = _running_assignment(current, timer)
@@ -520,8 +551,7 @@ def record_hours(
     elif from_timer:
         # Formulaire d'avant le lot F6 (sans champ ``timer``) : son propre démarrage.
         Assignment.objects.filter(intervention=current, worker=actor).update(started_at=None)
-    _store_token(current, actor, token)
-    return Outcome(added=tuple(entries))
+    return entries
 
 
 @transaction.atomic
@@ -765,10 +795,11 @@ def end_warnings(intervention, actor) -> list[str]:
     return [warning for warning, _ in end_reminders(intervention, actor)]
 
 
-def end_reminders(intervention, actor) -> list[tuple[str, str]]:
+def end_reminders(intervention, actor, *, timed=None) -> list[tuple[str, str]]:
     """Les avertissements de ``end_warnings``, chacun avec ce qui le règle (relecture du Safari
     d'iPhone, R-101) : ``finish`` (son propre démarrage, « Terminer » de la fiche), ``hours``
-    ou ``report``."""
+    ou ``report``. ``timed`` : l'intervenant dont le démarrage a ses heures sur le rapport
+    même (recette R10-5) ; pas de rappel pour lui."""
     warnings = []
     with_hours = set(
         intervention.time_entries.filter(removed_at__isnull=True).values_list(
@@ -779,7 +810,7 @@ def end_reminders(intervention, actor) -> list[tuple[str, str]]:
     # celui d'un collègue compris (revue de la PR 11).
     starts = (
         Assignment.objects.filter(intervention=intervention, started_at__isnull=False)
-        .exclude(worker_id__in=with_hours)
+        .exclude(worker_id__in=with_hours | ({timed.pk} if timed else set()))
         .select_related("worker")
         .order_by("started_at")
     )
@@ -965,8 +996,14 @@ def record_visit(
     signer_name="",
     remark="",
     strokes="",
+    hours=None,
 ) -> Outcome:
     """« Terminer et envoyer le rapport » (US1) : la seule fin sur le terrain (SC-002).
+
+    ``hours`` (recette R10-5) : les heures du travail encore en marche, remplies sur le rapport
+    et corrigeables (arguments de ``record_hours`` sans jeton) ; enregistrées dans la même
+    transaction que le passage, après la vérification du récapitulatif montré, et comptées
+    dans ce qu'il couvre : un travail démarré n'est jamais « Terminée » sans heures.
 
     1. Transaction courte : verrou, jeton déjà reçu (D-040), intervention ouverte, issue et
        motif (règles de T1), preuve ; l'image de la signature est dessinée ici.
@@ -980,17 +1017,24 @@ def record_visit(
             return REPLAYED
         end = _checked_end(outcome, kind, access, reason, proof, signer_name, remark, strokes)
     photo = reduce() if end.outcome == VisitOutcome.A_POURSUIVRE else None
-    return _record_visit(intervention, actor=actor, token=token, shown=shown, end=end, photo=photo)
+    return _record_visit(
+        intervention, actor=actor, token=token, shown=shown, end=end, photo=photo, hours=hours
+    )
 
 
 @transaction.atomic
-def _record_visit(intervention, *, actor, token, shown, end, photo) -> Outcome:
+def _record_visit(intervention, *, actor, token, shown, end, photo, hours=None) -> Outcome:
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
     summary, covered = visits.build_summary(current)
     if summary.fingerprint() != shown:
         raise SummaryChangedError()
+    if hours:
+        # Les heures écrites sur ce rapport, à côté du récapitulatif (recette R10-5) : ajoutées
+        # puis comptées dans ce que le passage couvre ; un refus annule tout l'envoi.
+        _add_hours(current, actor=actor, **hours)
+        summary, covered = visits.build_summary(current)
     added = []
     if photo is not None:
         added = attachments.add_all(

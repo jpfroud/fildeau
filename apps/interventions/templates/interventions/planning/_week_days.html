@@ -16,8 +16,12 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
         {% if wd.folded %}<span class="plan-day-sum">{{ wd.summary }}</span>{% endif %}
         <span class="plan-day-fold i-chevron-right" aria-hidden="true"></span>
       </summary>
-      {% if wd.visits or wd.sites %}
+      {% if wd.offers or wd.visits or wd.sites %}
         <ul class="day-items">
+          {% for offer in wd.offers %}
+            {# Offre à rendre ce jour (recette R26-4) : en tête, comme au jour, sans heure ni personne. #}
+            <li><a class="day-item day-item--offer i-file" href="{% url 'planning:meeting' offer.pk %}"><span class="day-item-what">Offre à rendre – {{ offer.title }}</span>{% if offer.is_handed %}<span class="day-item-meta">Rendue</span>{% endif %}</a></li>
+          {% endfor %}
           {% for visit in wd.visits %}
             {% if visit.meeting %}
               {# Rendez-vous simple (spécification 025, R13) : à son heure parmi les interventions, son icône, « Rendez-vous » écrit, sa sorte et son titre, puis ses personnes. #}
@@ -46,9 +50,9 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
           {% endfor %}
           {% for site in wd.sites %}
             <li>
-              <a class="day-item day-item--site {% if site.span.late %}day-item--late i-alert{% else %}i-helmet{% endif %}" href="{{ site.span.url }}">
+              <a class="day-item day-item--site {% if site.span.late %}day-item--late i-alert{% elif site.span.done %}i-check-circle{% else %}i-helmet{% endif %}" href="{{ site.span.url }}">
                 <span class="day-item-what">{{ site.span.worksite }} – {{ site.span.step }}</span>
-                <span class="day-item-meta">{% if site.closed %}<strong class="bar-urgent">Fermé : à déplacer</strong>{% dot %}{% endif %}{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
+                <span class="day-item-meta">{% if site.closed %}<strong class="bar-urgent">Fermé : à déplacer</strong>{% dot %}{% endif %}{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{% if site.span.done %}<strong class="bar-done">Terminée</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
                 <span class="day-people">{% for marker in site.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
               </a>
             </li>
@@ -58,7 +62,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
       {% if wd.absent %}
         <p class="day-away"><span class="day-away-lead">Absents :</span> {% for item in wd.absent %}<span class="day-person">{% include "interventions/planning/_chip.html" with marker=item.marker absent=True %}<span aria-hidden="true">{{ item.text }}</span><span class="visually-hidden">{{ item.marker.name }} ({{ item.what }})</span></span>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
       {% endif %}
-      {% if not wd.visits and not wd.sites and not wd.absent %}<p class="day-none hint">Rien de planifié.</p>{% endif %}
+      {% if not wd.offers and not wd.visits and not wd.sites and not wd.absent %}<p class="day-none hint">Rien de planifié.</p>{% endif %}
     </details>
   {% endfor %}
 </div>

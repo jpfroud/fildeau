@@ -1,0 +1,11 @@
+{% comment %}
+Connexion bloquée après trop de mots de passe faux (D-713) : jusqu'à quelle heure, et « Débloquer ».
+Dans « Compte et accès » (Direction) et sur la fiche d'un sous-traitant (bureau) ; rien sans blocage.
+``until`` : ``lockout.of_account`` ; ``action`` : l'adresse de « Débloquer ».
+{% endcomment %}{% if until %}
+<form method="post" action="{{ action }}" class="login-blocked">
+  {% csrf_token %}
+  <p><span class="status status--late">Connexion bloquée jusqu'à&nbsp;{{ until|date:"H:i" }}</span></p>
+  <p class="hint">Trop de mots de passe faux. Un nouveau mot de passe provisoire débloque aussi.</p>
+  <button type="submit" class="button secondary">Débloquer</button>
+</form>{% endif %}

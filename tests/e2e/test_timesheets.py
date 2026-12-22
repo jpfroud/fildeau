@@ -331,7 +331,8 @@ def test_one_common_timer_for_two(new_context):
     second.get_by_label(_label("Fin")).fill("")
     type_duration(second, "Ou une durée", "", "15")
     second.get_by_role("button", name="Enregistrer les heures").click()
-    _message(second, "Heures enregistrées.")
+    # « Terminer » mène au rapport, la suite du travail (recette R10-1).
+    _message(second, "Heures enregistrées. Il reste le rapport à envoyer.")
 
     # Pour les deux, et le chronomètre est arrêté.
     _open(first, number)

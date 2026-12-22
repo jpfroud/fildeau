@@ -8,6 +8,7 @@ immeuble ; responsable : un compte actif, nommé sans majuscules ni accents (« 
 """
 
 from collections import defaultdict
+from collections.abc import Sequence
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -124,7 +125,7 @@ class Worksites(Kind):
                 found.append(NEW)
         return found
 
-    def announce(self, lines: list[Line]) -> list[str]:
+    def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
         return [WAIT] if lines else []
 
     def create(self, row: dict, *, actor) -> None:

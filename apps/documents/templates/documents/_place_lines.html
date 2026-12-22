@@ -1,0 +1,10 @@
+{% load texts %}{# Propositions de « Rattaché à » (R52-2, D-692) : même liste que « Nouvelle intervention », avec ce qu'est chaque ligne. #}{% with found=picker.found %}{% if found.items %}
+<ul class="suggestion-list">
+  {% for item in found.items %}
+  <li><button type="button" class="suggestion place-line" hx-get="{% url 'documents:choose' %}?cle={{ item.key }}{% if not picker.worksites %}&amp;sans=chantier{% endif %}" hx-target="#picker-place" hx-swap="outerHTML"><span class="row-icon {{ item.icon }}" aria-hidden="true"></span><span class="row-name"><span class="place-title">{{ item.title|dotted }}</span> <span class="hint">{{ item.detail|dotted }}</span></span></button></li>
+  {% endfor %}
+</ul>
+{% if found.more %}<p class="hint">Précisez votre recherche : seuls les {{ found.items|length }} premiers résultats sont montrés.</p>{% endif %}
+{% elif found.searched and not picker.errors %}
+<p class="hint">{{ picker.not_found }}</p>
+{% endif %}{% endwith %}

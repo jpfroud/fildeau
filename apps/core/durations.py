@@ -1,8 +1,9 @@
-"""Une durée saisie en deux petits champs à chiffres, « h » et « min » (R-96, D-545).
+"""Une durée, écrite (« 2 h 30 », ``duration_label``) et saisie partout de la même façon.
 
-Un seul composant pour tous les écrans : heures d'une intervention (terrain et bureau), heures
-supplémentaires et durée comptée. Le clavier à chiffres de l'iPhone n'a ni « h » ni « : » : « 1 h
-30 » ne pouvait pas s'y écrire dans un seul champ. Sans script.
+Saisie en deux petits champs à chiffres, « h » et « min » (R-96, D-545). Un seul composant pour
+tous les écrans : heures d'une intervention (terrain et bureau), heures supplémentaires et durée
+comptée. Le clavier à chiffres de l'iPhone n'a ni « h » ni « : » : « 1 h 30 » ne pouvait pas s'y
+écrire dans un seul champ. Sans script.
 
 Le formulaire reçoit le même texte qu'avec un seul champ (« 1:30 », « 1,5 », « 20 min »), lu par
 ``apps.interventions.counted.parse_minutes``. Les heures seules acceptent encore « 1,5 » et, au
@@ -14,6 +15,14 @@ from django.core.exceptions import ValidationError
 
 WHOLE_HOURS = "Avec des minutes, écrivez les heures en un nombre entier."
 MINUTES_RANGE = "Les minutes vont de 0 à 59."
+
+
+def duration_label(minutes: int) -> str:
+    """« 2 h », « 2 h 30 » ou « 45 min »."""
+    hours, rest = divmod(minutes, 60)
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h {rest:02d}" if rest else f"{hours} h"
 
 
 class DurationInput(forms.MultiWidget):

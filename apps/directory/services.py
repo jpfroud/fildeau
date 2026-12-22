@@ -76,16 +76,21 @@ def namesakes(kind: str, name: str) -> int:
     return Requester.objects.filter(kind=kind, name_key=key).count() if key else 0
 
 
-def find_or_create_requester(*, kind, name, actor, phone="", email=""):
+def find_or_create_requester(*, kind, name, actor, phone="", email="", address=""):
     """Demandeur repris s'il est le seul de ce type et de ce nom, sinon créé (D-023)."""
     matches = list(Requester.objects.filter(kind=kind, name_key=normalize.name_key(name))[:2])
     if len(matches) > 1:
         raise ValidationError(NAMESAKES)
     if matches:
-        _complete(matches[0], actor=actor, object_type="requester", phone=phone, email=email)
+        details = {"phone": phone, "email": email, "address": address}
+        _complete(matches[0], actor=actor, object_type="requester", **details)
         return matches[0], False
     requester = Requester.objects.create(
-        kind=kind, name=name.strip(), phone=phone.strip(), email=email.strip()
+        kind=kind,
+        name=name.strip(),
+        phone=phone.strip(),
+        email=email.strip(),
+        address=address.strip(),
     )
     record(
         "requester.create",

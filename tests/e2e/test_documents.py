@@ -3,7 +3,7 @@ T028, T032, T041 et T043).
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py : chaque passage invente
 sa demande avec un mot tiré au hasard et y range ses fichiers. Le bureau ajoute deux PDF depuis
-la fiche de l'immeuble, une vidéo par le numéro de l'intervention, et se voit refuser « prix »
+la fiche de l'immeuble, une vidéo sur l'intervention trouvée en tapant, et se voit refuser « prix »
 avec « équipe » ; il retrouve ses fichiers dans la liste (vues, filtres, recherche, pages) et
 ouvre une rangée de chaque sorte. Au téléphone, le technicien lit la vidéo depuis la carte
 « Documents / Photos ». Le tableau de bord tient sur un écran de 1280 × 720 (D-138). Chaque
@@ -63,6 +63,8 @@ TARGETS = (
     ".field.check label, select, textarea, "
     "input:not([type=hidden]):not([type=radio]):not([type=checkbox])"
 )
+# « Rattaché à » en tapant (recette du 22.12.2026, R52-2, D-692).
+SEARCH = "Intervention, chantier ou immeuble"
 TITLE_FOR_ONE = (
     "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
@@ -167,8 +169,8 @@ def _add(page: Page, files: list, *, number="", label="", team=False, prices=Fal
     page.goto(f"{BASE_URL}/documents/ajouter/")
     expect(page.get_by_role("heading", name="Ajouter un document")).to_be_visible()
     if number:
-        page.get_by_label("Intervention (n°)", exact=True).check()
-        page.get_by_label(_label("Numéro de l'intervention")).fill(number)
+        page.get_by_label(SEARCH, exact=True).check()
+        page.get_by_label(_label("Numéro, rue ou nom")).fill(number)
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=files)
     if label:
         page.get_by_label(_label("Titre (facultatif)")).fill(label)
@@ -205,8 +207,8 @@ def _rows(page: Page, text: str):
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
-    """T022 : deux PDF depuis la fiche de l'immeuble (déjà choisi), une vidéo par le numéro de
-    l'intervention, et « prix » avec « équipe » refusé sans perdre la saisie."""
+    """T022 : deux PDF depuis la fiche de l'immeuble (déjà choisi), une vidéo sur l'intervention
+    trouvée en tapant, et « prix » avec « équipe » refusé sans perdre la saisie."""
     token = _token()
     building = f"Rue {token} 7, 1000 Exempleville"
     _login(page, "bureau.demo")
@@ -236,12 +238,23 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
         expect(box.locator("a.doc-row").filter(has_text=name)).to_contain_text("Bureau seulement")
     _screen_ok(page, screen, "section.doc-box")
 
-    # Une vidéo sur l'intervention, par son numéro, depuis la rubrique du menu.
+    # Une vidéo sur l'intervention, trouvée par sa rue, depuis la rubrique du menu.
     menu(page).get_by_role("link", name="Documents", exact=True).click()
     expect(page.get_by_role("heading", name="Documents", exact=True)).to_be_visible()
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
-    page.get_by_label("Intervention (n°)", exact=True).check()
-    page.get_by_label(_label("Numéro de l'intervention")).fill(number)
+    field = page.get_by_label(_label("Numéro, rue ou nom"))
+    expect(field).to_be_hidden()
+    page.get_by_label(SEARCH, exact=True).check()
+    field.press_sequentially(f"7 {token}", delay=20)
+    lines = page.locator("#suggest-place .suggestion")
+    expect(lines).to_have_count(2)
+    expect(lines.first).to_contain_text(building)
+    expect(lines.first).to_contain_text("Immeuble")
+    _screen_ok(page, screen)
+    lines.filter(has_text=number).click()
+    chosen = page.locator("#picker-place")
+    expect(chosen).to_contain_text(number)
+    expect(chosen.get_by_role("button", name="Changer")).to_be_focused()
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[_video(f"visite-{token}.mp4")]
     )
@@ -255,8 +268,8 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     # « Contient des prix » impose « Bureau seulement » tout de suite (C-G11) ; un refus (un
     # titre pour deux fichiers) garde la saisie.
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
-    page.get_by_label("Intervention (n°)", exact=True).check()
-    page.get_by_label(_label("Numéro de l'intervention")).fill(number)
+    page.get_by_label(SEARCH, exact=True).check()
+    page.get_by_label(_label("Numéro, rue ou nom")).fill(number)
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[_pdf(f"devis-{token}.pdf"), _pdf(f"annexe-{token}.pdf")]
     )
@@ -271,14 +284,49 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
         "Rien n'est rangé : corrigez les éléments signalés."
     )
     expect(page.get_by_text(TITLE_FOR_ONE, exact=True)).to_be_visible()
-    expect(page.get_by_label("Intervention (n°)", exact=True)).to_be_checked()
-    expect(page.get_by_label(_label("Numéro de l'intervention"))).to_have_value(number)
+    expect(page.get_by_label(SEARCH, exact=True)).to_be_checked()
+    expect(chosen).to_contain_text(number)
     expect(page.get_by_label(_label("Contient des prix"))).to_be_checked()
     expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
     expect(team).to_be_disabled()
     _screen_ok(page, screen)
     page.goto(f"{BASE_URL}/documents/?q={token}")
     expect(page.locator("#doc-count")).to_have_text("3 documents")
+    logout(page)
+
+
+def test_a_half_typed_place_never_loses_the_chosen_files(page: Page):
+    """R52-2 : la rue tapée sans toucher la ligne. Un refus du serveur effacerait les fichiers
+    choisis ; la page demande donc d'abord où ranger, montre les lignes, et garde les fichiers."""
+    page.set_viewport_size(PHONE)
+    token = _token()
+    _login(page, "bureau.demo")
+    _new_request(page, token)
+    page.goto(f"{BASE_URL}/documents/ajouter/")
+    files = page.get_by_label(_label("Choisir des fichiers"))
+    files.set_input_files(files=[_pdf(f"bail-{token}.pdf")])
+    page.get_by_label(SEARCH, exact=True).check()
+    field = page.get_by_label(_label("Numéro, rue ou nom"))
+    field.fill(token)
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    expect(page.get_by_text("Touchez la bonne ligne de la liste.")).to_be_visible()
+    expect(field).to_have_value(token)
+    expect(field).to_be_focused()
+    assert files.evaluate("(input) => input.files.length") == 1
+    _screen_ok(page, "telephone")
+    page.locator("#suggest-place .suggestion").first.click()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    _message(page, "Document ajouté.")
+    row = _rows(page, f"bail-{token}.pdf")
+    expect(row).to_contain_text(f"Rue {token} 7")
+    # Un texte qui ne désigne rien : dit en rouge, les fichiers restent aussi.
+    page.goto(f"{BASE_URL}/documents/ajouter/")
+    files.set_input_files(files=[_pdf(f"perdu-{token}.pdf")])
+    page.get_by_label(SEARCH, exact=True).check()
+    field.fill("2099-9999")
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    expect(page.locator(".doc-place .errorlist")).to_contain_text("vérifiez ce que vous avez tapé")
+    assert files.evaluate("(input) => input.files.length") == 1
     logout(page)
 
 
@@ -556,8 +604,8 @@ def _narrow(
 @pytest.mark.browser_context_args(viewport=NARROW)
 def test_long_words_never_scroll_sideways(page: Page, new_context):
     """T043, pire cas : un mot de 30 lettres larges dans la demande, son immeuble, les noms et
-    libellés des documents et un numéro refusé ; aucun écran du lot ne défile de côté à 320 px
-    et leurs cibles font 44 px, au bureau comme au téléphone du technicien."""
+    libellés des documents et les lignes de « Rattaché à » ; aucun écran du lot ne défile de
+    côté à 320 px et leurs cibles font 44 px, au bureau comme au téléphone du technicien."""
     wide: list = []
     small: list = []
     _login(page, "bureau.demo")
@@ -589,16 +637,17 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
     # Fiche de l'intervention au bureau : seule la sous-liste « Documents rangés » est du lot.
     _narrow(page, f"/interventions/{number}/", wide, small, ".filed-documents", whole=False)
 
-    # Un numéro refusé : le message le répète, sans défilement de côté.
+    # « Rattaché à » en tapant : ses lignes, puis celle qu'on touche, sans défilement de côté.
     page.goto(f"{BASE_URL}/documents/ajouter/")
-    page.get_by_label("Intervention (n°)", exact=True).check()
-    page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
+    page.get_by_label(SEARCH, exact=True).check()
+    page.get_by_label(_label("Numéro, rue ou nom")).fill(WIDE)
     page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {WIDE}")
     page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
     page.get_by_role("button", name="Ajouter", exact=True).click()
-    expect(
-        page.get_by_text(f"Aucune intervention ne porte le numéro « {WIDE[:20]} ».")
-    ).to_be_visible()
+    expect(page.get_by_text("Touchez la bonne ligne de la liste.")).to_be_visible()
+    _narrow(page, "", wide, small)
+    page.locator("#suggest-place .suggestion").first.click()
+    expect(page.locator("#picker-place").get_by_role("button", name="Changer")).to_be_visible()
     _narrow(page, "", wide, small)
     logout(page)
 

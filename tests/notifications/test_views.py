@@ -239,6 +239,22 @@ def test_devices_page_gives_only_digests_of_ones_own_devices(
     assert 'data-state="active"' in page and "Cet appareil reçoit les notifications" in page
 
 
+def test_the_lists_name_the_device_in_hand(login_client, technicien, technicien_b):
+    """Constat R58-4 : chaque appareil de la liste porte l'empreinte de son adresse, et le lien de
+    la cloche celles des appareils de la personne : le script nomme « Cet appareil » et cache le
+    lien sur l'appareil qui reçoit déjà. Jamais les adresses, ni rien d'un autre compte."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    client = login_client(technicien)
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    devices = client.get(reverse("notifications:devices")).content.decode()
+    assert f'data-endpoint="{digest}"' in devices and "Cet appareil</span>" in devices
+    bell = client.get(reverse("notifications:list")).content.decode()
+    assert f'class="hint ntf-devices-hint" data-endpoints="{digest}"' in bell
+    for page in (devices, bell):
+        assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+        assert mine.endpoint not in page and other.endpoint not in page
+
+
 def test_subscribe_creates_the_device_and_sends_a_test(
     login_client, technicien, push_service, django_capture_on_commit_callbacks
 ):

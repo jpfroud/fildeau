@@ -30,11 +30,11 @@ def _mine_url(monday) -> str:
 @access_policy("field")
 @require_GET
 def mine(request):
-    """Sa semaine (la semaine en cours par défaut, ``?semaine=``), le mois choisi (le mois en
-    cours par défaut, ``?mois=``) et ses jours de travail."""
+    """Sa semaine (la semaine en cours par défaut, ``?semaine=``), le mois choisi (``?mois=``,
+    sinon celui de la semaine montrée : R44-6) et ses jours de travail."""
     now = timezone.localtime()
     monday = planning.week_from(request.GET.get("semaine"), today=now.date())
-    month = agenda.month_from(request.GET.get("mois"), today=now.date())
+    month = agenda.month_from(request.GET.get("mois"), today=pages.month_shown(monday, now.date()))
     week = pages.person_week(request.user, monday, viewer=request.user, now=now, month=month)
     user = request.user
     # Heures supplémentaires (US4) : il retire celles qu'il a notées lui-même.

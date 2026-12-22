@@ -2,7 +2,7 @@
 US2, T020, FR-010 à FR-017, contracts/routes.md)."""
 
 import html
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 
 import pytest
 from django.db import connection
@@ -403,6 +403,21 @@ def test_the_month_card_moves_by_month(clock, login_client, bureau, worker):
     assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-12#mois"' in page
     assert page.count('id="mois"') == 1
     page = _page(client.get(_person_url(worker), {"mois": "abc"}))
+    assert "Heures – décembre 2026" in page
+
+
+def test_the_month_follows_the_week_shown(clock, login_client, bureau, worker):
+    """Recette R44-6 (D-653) : le 08.01.2027, pour les salaires de décembre, la semaine du 14 au
+    20 décembre montre et exporte décembre ; la semaine en cours, janvier ; une semaine à cheval
+    sur deux mois, le mois de son jeudi."""
+    clock(at(date(2027, 1, 8), 10))
+    client = login_client(bureau)
+    page = _page(client.get(_person_url(worker), {"semaine": "2026-12-14"}))
+    assert "Heures – décembre 2026" in page
+    assert f"/heures/{worker.pk}/mois.xlsx?mois=2026-12" in page
+    page = _page(client.get(_person_url(worker), {"semaine": "2027-01-04"}))
+    assert "Heures – janvier 2027" in page
+    page = _page(client.get(_person_url(worker), {"semaine": "2026-12-28"}))
     assert "Heures – décembre 2026" in page
 
 

@@ -72,7 +72,10 @@ def _open(page: Page, number: str) -> None:
 
 
 def _menu(page: Page, name: str, heading: str) -> None:
-    page.get_by_role("link", name=name, exact=True).click()
+    # Une tuile des saisies : depuis le constat R10-2 (D-621), « Rapport d'intervention » est aussi
+    # la grande action d'une intervention commencée, sous le même nom.
+    menu = page.get_by_role("navigation", name="Saisies de l'intervention")
+    menu.get_by_role("link", name=name, exact=True).click()
     expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)

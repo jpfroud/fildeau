@@ -216,12 +216,12 @@ def test_home_blocks_for_the_tablet_columns_keep_the_phone_order(field, bureau, 
     past = _at(bureau, technicien, (8, 0), (9, 0), day=MONDAY - timedelta(days=3))
     page = _page(field)
     marks = [
-        'class="field-home"',
+        'class="field-columns"',
         '<nav class="switch"',
-        '<div class="field-lists field-home-main">',
+        '<div class="field-lists field-main">',
         'id="mes-interventions"',
         f"/mes-interventions/{today.number}/",
-        '<div class="field-lists field-home-late">',
+        '<div class="field-lists field-side">',
         'id="pas-terminees"',
         f"/mes-interventions/{past.number}/",
         'id="acces-rapide"',
@@ -230,5 +230,5 @@ def test_home_blocks_for_the_tablet_columns_keep_the_phone_order(field, bureau, 
     assert places == sorted(places)
     # « À venir » : sa liste seule à gauche, rien de « Pas encore terminées ».
     coming = _page(field, vue="a-venir")
-    assert '<div class="field-lists field-home-main">' in coming
-    assert "field-home-late" not in coming
+    assert '<div class="field-lists field-main">' in coming
+    assert "field-side" not in coming

@@ -2,8 +2,9 @@
 
 Accueil (TAB-G2) : le travail du jour à gauche, « Pas encore terminées » à droite, côte à côte ;
 « Accès rapide » dessous, ses tuiles sur une rangée (TAB-F2) ; les tuiles du jour vont jusqu'au
-bord droit (TAB-F1). Tablette droite (820 × 1180) et couchée (1180 × 820, menu à gauche) ; au
-téléphone, une seule colonne.
+bord droit (TAB-F1). « Mon planning » : aujourd'hui à gauche, le reste à droite ; « Ma semaine » :
+deux colonnes de jours (TAB-G5, D-401). Tablette droite (820 × 1180) et couchée (1180 × 820,
+menu à gauche) ; au téléphone, une seule colonne.
 """
 
 import os
@@ -31,7 +32,7 @@ BLOCKS = """() => {
   const tops = [...document.querySelectorAll('.quick-grid > li')]
     .map((el) => Math.round(el.getBoundingClientRect().top));
   return {
-    main: box('.field-home-main'), late: box('.field-home-late'), quick: box('#acces-rapide'),
+    main: box('.field-main'), late: box('.field-side'), quick: box('#acces-rapide'),
     tiles: box('.mini-tiles'), last: box('.mini-tiles > li:last-child'), quickTops: tops,
   };
 }"""
@@ -54,8 +55,8 @@ def _token() -> str:
 def _home(page: Page, width: int, height: int, today: str, past: str) -> dict:
     page.set_viewport_size({"width": width, "height": height})
     page.goto(f"{BASE_URL}/")
-    assert page.locator(f'.field-home-main a[href="/mes-interventions/{today}/"]').count()
-    assert page.locator(f'.field-home-late a[href="/mes-interventions/{past}/"]').count()
+    assert page.locator(f'.field-main a[href="/mes-interventions/{today}/"]').count()
+    assert page.locator(f'.field-side a[href="/mes-interventions/{past}/"]').count()
     return page.evaluate(BLOCKS)
 
 
@@ -79,3 +80,41 @@ def test_home_puts_today_and_not_finished_side_by_side_on_a_tablet(new_context):
         assert abs(found["last"]["right"] - found["tiles"]["right"]) < 2, (width, found)
     found = _home(page, 390, 844, today, past)
     assert found["late"]["top"] >= found["main"]["bottom"], found
+
+
+COLUMNS = """() => {
+  const box = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom};
+  };
+  return {
+    main: box(document.querySelector('.field-main')),
+    side: box(document.querySelector('.field-side')),
+    days: [...document.querySelectorAll('.week-day')].map(box),
+  };
+}"""
+
+
+def test_planning_and_week_use_two_columns_on_a_tablet(new_context):
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    today = _new_request(office, _token())
+    _plan(office, today, slot="Matin", check=[TECHNICIAN], day=_today())
+    page = new_context(viewport={"width": 390, "height": 844}).new_page()
+    _login(page, "technicien.demo")
+    for width, height in (*TABLETS, (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(f"{BASE_URL}/mes-interventions/")
+        assert page.locator(f'.field-main a[href="/mes-interventions/{today}/"]').count()
+        found = page.evaluate(COLUMNS)
+        main, side = found["main"], found["side"]
+        page.goto(f"{BASE_URL}/mes-interventions/semaine/")
+        first, second = page.evaluate(COLUMNS)["days"][:2]
+        if width == 390:
+            assert side["top"] >= main["bottom"], (width, main, side)
+            assert second["top"] >= first["bottom"], (width, first, second)
+            continue
+        assert side["left"] >= main["right"] and side["top"] < main["bottom"], (width, main, side)
+        assert second["left"] >= first["right"], (width, first, second)
+        assert abs(second["top"] - first["top"]) < 2, (width, first, second)

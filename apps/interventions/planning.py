@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from apps.core.working_hours import company_hours
 
-from . import closures, extensions, sites
+from . import closures, extensions, schedules, sites
 from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
@@ -29,7 +29,16 @@ from .appointments import (
 )
 from .availability import DayHours
 from .colors import markers
-from .models import FIELD_OPEN, IN_PLANNING, Assignment, Intervention, Priority, Status
+from .models import (
+    FIELD_OPEN,
+    IN_PLANNING,
+    Absence,
+    AbsenceReason,
+    Assignment,
+    Intervention,
+    Priority,
+    Status,
+)
 from .text import headline
 
 __all__ = ["Appointment", "overlapping_days"]
@@ -570,6 +579,14 @@ class Day:
     # Étapes de chantier qui occupent ce jour (lot F5, D-271).
     sites: list[SiteCard] = field(default_factory=list)
     today: bool = False
+    # Pourquoi ce jour n'a pas de travail (T-A20) : « Fermé · Noël », « Congé »,
+    # « Formation le matin », « Non travaillé ».
+    note: str = ""
+
+    @property
+    def name(self) -> str:
+        """« Lundi 21.12 », comme « Mes heures » (T-A20)."""
+        return f"{WEEKDAYS[self.day.weekday()].capitalize()} {self.day:%d.%m}"
 
     @property
     def items(self) -> list:
@@ -581,7 +598,9 @@ class Day:
 @dataclass
 class WorkerWeek:
     monday: date
-    days: list[Day]
+    days: list[Day]  # les jours qui ont une carte
+    # Chaque jour ouvré, et tout jour qui a une carte, dans l'ordre (T-A20).
+    calendar: list[Day] = field(default_factory=list)
 
     @property
     def previous(self) -> date:
@@ -594,6 +613,11 @@ class WorkerWeek:
     @property
     def label(self) -> str:
         return week_label(self.monday)
+
+    @property
+    def dates(self) -> str:
+        """« 14 au 20 décembre 2026 » : la barre de « Mes heures » (T-A7)."""
+        return week_title(self.monday).removeprefix(TITLE_LEAD)
 
 
 def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -> list:
@@ -611,26 +635,70 @@ def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -
 
 def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWeek:
     """Les jours de la semaine où cet intervenant a une intervention ou une étape de chantier
-    (aux jours qu'elle occupe, D-271), dans l'ordre. Horaires et jours fermés ne sont lus que
-    s'il a une étape cette semaine."""
+    (aux jours qu'elle occupe, D-271), dans l'ordre ; et son calendrier : chaque jour ouvré,
+    avec la raison d'un jour sans travail (T-A20)."""
     interventions = [
         assignment.intervention for assignment in _week_assignments(monday).filter(worker=worker)
     ]
     sunday = monday + timedelta(days=6)
     current = today or _current_day()
     spans = sites.provider().spans(monday, sunday, worker=worker, today=current)
-    occupied = open_days(monday, sunday) if spans else frozenset()
-    days = []
+    opened = open_weekdays()
+    closed = closures.closed_days(monday, sunday)
+    occupied = working_days(monday, sunday, opened, closed.days) if spans else frozenset()
+    notes = _day_notes(worker, monday, sunday, closed)
+    days, calendar = [], []
     for offset in range(7):
         day = monday + timedelta(days=offset)
         entries = [_entry(i) for i in interventions if Appointment.of(i).covers(day)]
         cards = [
             SiteCard(span) for span in spans if day in occupied and span.start <= day <= span.end
         ]
+        entries.sort(key=_order)
+        found = Day(entries=entries, sites=cards, today=day == current, day=day)
+        found.note = notes.get(day, "")
         if entries or cards:
-            entries.sort(key=_order)
-            days.append(Day(day=day, entries=entries, sites=cards, today=day == current))
-    return WorkerWeek(monday=monday, days=days)
+            days.append(found)
+        if entries or cards or day.weekday() in opened:
+            calendar.append(found)
+    return WorkerWeek(monday=monday, days=days, calendar=calendar)
+
+
+# Motifs neutres (FR-012), mots de « Mes heures ».
+ABSENT = {
+    AbsenceReason.CONGE: "Congé",
+    AbsenceReason.FORMATION: "Formation",
+    AbsenceReason.AUTRE: "Absence",
+}
+HALF_DAY = {AppointmentSlot.MATIN: " le matin", AppointmentSlot.APRES_MIDI: " l'après-midi"}
+
+
+def _day_notes(worker, first: date, last: date, closed: closures.ClosedDays) -> dict[date, str]:
+    """Raison d'un jour sans travail (T-A20) : le jour fermé l'emporte (« Fermé · Noël »,
+    comme le planning du bureau), puis ses absences, puis son horaire (« Non travaillé »,
+    comme « Mes heures »). Une lecture des absences ; les horaires, une lecture au plus."""
+    away: dict[date, list[str]] = {}
+    found = Absence.objects.filter(
+        worker=worker, removed_at__isnull=True, start_date__lte=last, end_date__gte=first
+    ).order_by("start_date", "pk")
+    for absence in found:
+        text = ABSENT.get(absence.reason, "Absence") + HALF_DAY.get(absence.period, "")
+        day = max(absence.start_date, first)
+        while day <= min(absence.end_date, last):
+            away.setdefault(day, []).append(text)
+            day += timedelta(days=1)
+    worked = schedules.half_days([worker.pk], first, last)
+    notes = {}
+    day = first
+    while day <= last:
+        if closed.name(day):
+            notes[day] = f"Fermé · {closed.name(day)}"
+        elif day in away:
+            notes[day] = " · ".join(dict.fromkeys(away[day]))
+        elif worked.of(worker.pk, day).none:
+            notes[day] = "Non travaillé"
+        day += timedelta(days=1)
+    return notes
 
 
 # Minute de début de chaque jour du rendez-vous, calculée par la base (ordre de « À venir »).

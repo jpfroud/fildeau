@@ -3348,11 +3348,12 @@ button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; 
 .photo-label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
 .photo-label select { min-height: 44px; width: auto; }
 h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
-/* « Aujourd'hui » ou « À venir » de l'accueil du téléphone (s1-07) : deux moitiés, l'une allumée. */
+/* « Aujourd'hui » ou « À venir » de l'accueil du téléphone (s1-07), « Jour » ou « Semaine » du
+   planning (T-A8) : deux moitiés, l'une allumée. */
 .switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; margin: 0 0 0.9rem; padding: 0.15rem; background: rgba(5, 13, 19, 0.85); border: 1px solid var(--edge-strong); border-radius: 999px; }
 .switch-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; color: #eef5fb; font-size: 1.05rem; font-weight: 600; text-decoration: none; border-radius: 999px; }
 .switch-link::before { width: 1.25rem; height: 1.25rem; }
-.switch-link[aria-current="true"] { color: #ffffff; background: linear-gradient(180deg, #136ad8, #0a4aa8); box-shadow: 0 0 14px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.switch-link[aria-current] { color: #ffffff; background: linear-gradient(180deg, #136ad8, #0a4aa8); box-shadow: 0 0 14px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .switch-link:not([aria-current]):hover { background: rgba(120, 180, 230, 0.08); }
 .hello .wave { font-weight: 400; }
 /* Dès 1024 px, le titre est une rangée (flex) qui avalait l'espace avant la main (TAB-F3). */
@@ -3371,28 +3372,40 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   box-shadow: 0 0 6px rgba(114, 253, 2, 0.45);
 }
 
-/* Accueil du technicien sur tablette, dès 768 px (TAB-G2, décision 13) : « Mes interventions du
-   jour » (ou « À venir ») à gauche ; les urgences, puis « Pas encore terminées » à droite, chaque
-   colonne de la largeur d'une carte de s1-07 (362 px à 768, 388 à 820, 462 couchée) ; « Accès
-   rapide » dessous, ses tuiles sur une rangée (TAB-F2). Rien à droite : les cartes du jour sur
-   deux colonnes. Au téléphone, une colonne dans l'ordre de s1-07. */
+/* Accueil et « Mon planning » du technicien sur tablette, dès 768 px (TAB-G2, TAB-G5, décision
+   13, D-400) : le travail du jour à gauche (« Mes interventions du jour », « À venir » de l'accueil,
+   « Aujourd'hui » du planning) ; les urgences, puis le reste à droite (« Pas encore terminées », et
+   « À venir » du planning), chaque colonne de la largeur d'une carte de s1-07 (362 px à 768, 388 à
+   820, 462 couchée) ; « Accès rapide » dessous, ses tuiles sur une rangée (TAB-F2). Rien à droite :
+   les cartes du jour sur deux colonnes. Au téléphone, une colonne dans l'ordre de s1-07. */
 @media (min-width: 48rem) {
-  .field-home {
+  .field-columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto auto 1fr;
-    grid-template-areas: "switch switch" "main boxes" "main late";
+    grid-template-areas: "switch switch" "main boxes" "main side";
     column-gap: 1rem;
     align-items: start;
   }
   /* Dans une grille, les marges ne se fondent plus : celle du titre dessous suffit. */
-  .field-home > .switch { grid-area: switch; margin-bottom: 0; }
-  .field-home-main { grid-area: main; }
-  .field-home-boxes { grid-area: boxes; }
-  .field-home-late { grid-area: late; }
-  .field-home:not(:has(> .field-home-boxes, > .field-home-late)) > .field-home-main { grid-column: 1 / -1; }
-  .field-home:not(:has(> .field-home-boxes, > .field-home-late)) .field-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .field-home ~ .home-block .quick-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .field-columns > .switch { grid-area: switch; margin-bottom: 0; }
+  .field-main { grid-area: main; }
+  .field-boxes { grid-area: boxes; }
+  .field-side { grid-area: side; }
+  .field-columns:not(:has(> .field-boxes, > .field-side)) > .field-main { grid-column: 1 / -1; }
+  .field-columns:not(:has(> .field-boxes, > .field-side)) .field-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-columns ~ .home-block .quick-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+/* « Ma semaine » (T-A7, T-A20, D-401) : la barre de « Mes heures » (flèches rondes de 44 px,
+   « Semaine du … »), puis chaque jour ouvré ; un jour sans travail dit pourquoi, en rangée pâle.
+   Tablette, dès 768 px : deux colonnes de jours (TAB-G5). */
+.field-week-head .week-nav { min-width: 0; }
+.field-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.week-days { list-style: none; display: grid; column-gap: 1rem; margin: 0; padding: 0; }
+.week-day { min-width: 0; }
+.week-day .day-note { margin: 0 0 0.5rem; padding: 0.65rem 0.8rem; color: var(--muted); background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 12px; }
+@media (min-width: 48rem) {
+  .week-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 
 /* Chiffres du jour du technicien : petites tuiles, la première allumée (accueil du téléphone). */

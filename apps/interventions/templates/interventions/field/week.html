@@ -3,5 +3,6 @@
 {% block content %}
   <p><a href="{% url 'field:planning' %}">← Mon planning</a></p>
   <h1>Ma semaine</h1>
-  {% include "interventions/field/_week.html" with day_heading="h2" %}
+  {% include "interventions/field/_planning_switch.html" with current="semaine" %}
+  {% include "interventions/field/_week.html" %}
 {% endblock %}

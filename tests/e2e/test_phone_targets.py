@@ -60,6 +60,7 @@ PAGES = {
         "/profil/heures/",
         "/notifications/",
         "/mes-interventions/",
+        "/mes-interventions/semaine/",
         "/",
     ],
 }

@@ -173,15 +173,26 @@ def create_closed_intervention(*, actor, requester, location, description, day, 
     return intervention
 
 
-def _contact(data: dict, location, actor):
-    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble."""
+def _contact(data: dict, requester, location, actor):
+    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble ; avec
+    « C'est le demandeur » (D-735), la personne du demandeur, sans l'écrire deux fois."""
+    known = Intervention.objects.filter(location__building=location.building).values(
+        "onsite_contact"
+    )
+    if data.get("contact_is_requester"):
+        return directory.requester_on_site(
+            requester,
+            # Le téléphone écrit ne compte que pour un demandeur écrit : c'est celui de la case.
+            phone="" if data["requester"] else data["requester_phone"],
+            chosen=data["contact"],
+            location=location,
+            also_known=known,
+            actor=actor,
+        )
     if data["contact"] is not None:
         return data["contact"]
     if not data["contact_name"]:
         return None
-    known = Intervention.objects.filter(location__building=location.building).values(
-        "onsite_contact"
-    )
     return directory.find_or_create_person(
         name=data["contact_name"],
         phone=data["contact_phone"],
@@ -228,7 +239,7 @@ def resolve_parties(data: dict, *, actor) -> dict:
             designation=data["designation"],
             actor=actor,
         )[0]
-    contact = _contact(data, location, actor)
+    contact = _contact(data, requester, location, actor)
     role = (data["contact_role"] or ContactRole.AUTRE) if contact else ""
     if contact and role == ContactRole.OCCUPANT:
         # Logement sans occupant : le contact « occupant » le devient (D-024).
@@ -352,7 +363,8 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
 
 
 def _place_text(location) -> str:
-    return f"{location.building.street_line} ({location.place})"
+    street, place = location.building.street_line, location.place
+    return f"{street} ({place})" if place else street
 
 
 def _tell_new_place(current, old_location, actor) -> None:

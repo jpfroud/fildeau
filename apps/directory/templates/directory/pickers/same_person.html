@@ -1,0 +1,7 @@
+{# « C'est le demandeur » (constats R05-5 et R05-6, D-735) : le nom et le téléphone ne s'écrivent qu'une fois, et l'ouvrier sait chez qui il va. Cochée, elle cache les champs du contact (feuille commune) ; directory/pickers.js écrit entre parenthèses le demandeur du moment et la coche d'avance pour un particulier. #}
+<div class="field same-person">
+  <div class="check-line">
+    <input type="checkbox" id="id_contact_is_requester" name="contact_is_requester" value="1"{% if picker.ticked %} checked{% endif %} data-ticked-for="particulier">
+    <label for="id_contact_is_requester"><span>C'est le demandeur<span data-requester>{% if picker.who %} ({{ picker.who }}){% endif %}</span></span></label>
+  </div>
+</div>

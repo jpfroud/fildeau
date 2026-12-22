@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.core.policies import access_policy, refuse_head
@@ -23,16 +24,30 @@ STOPPED = (
     "Lecture arrêtée après 1\u202f000 lignes vides de suite : les lignes plus bas ne sont pas lues."
 )
 CHOOSE_AGAIN = "Pour importer, choisissez de nouveau le même fichier, puis « Importer »."
+READ_AGAIN = "Un import ne s'annule pas : relisez ces lignes."
+
+
+NO_KIND = "Choisissez la sorte de fichier."
 
 
 class ImportForm(forms.Form):
     sorte = forms.ChoiceField(
-        label="Sorte de fichier", choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()]
+        label="Sorte de fichier",
+        choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()],
+        error_messages={"required": NO_KIND, "invalid_choice": NO_KIND},
     )
     fichier = forms.FileField(
-        label="Fichier (Excel ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
+        label="Fichier (Excel ou CSV)",
+        widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"}),
+        error_messages={"required": "Choisissez un fichier.", "empty": "Ce fichier est vide."},
     )
     jeton = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def clean(self):
+        """Une tuile en rouge prend le clavier : la faute se voit et se corrige là (P43-4)."""
+        if "fichier" in self.errors:
+            self.fields["fichier"].widget.attrs["autofocus"] = True
+        return super().clean()
 
 
 FORMAT_NAMES = {"xlsx": "Excel", "csv": "CSV"}
@@ -70,6 +85,7 @@ def _render(request, form, *, preview=None, error="", waiting=0):
         "limits": templates.form_limits(flow.KINDS.values()),
         "stopped_text": STOPPED,
         "choose_again": CHOOSE_AGAIN,
+        "read_again": READ_AGAIN,
     }
     shown = "tables/_preview.html" if request.htmx else "tables/import.html"
     return render(request, shown, context)
@@ -106,6 +122,14 @@ def check(request):
     return _render(request, form, preview=flow.verify(kind, name, content, request.user))
 
 
+def _done(result: flow.Done):
+    """Le résumé de l'import, puis le lien vers la liste de ce qu'il a créé (R56-6, D-733)."""
+    kind = result.kind
+    url = f"{reverse(kind.list_route)}{kind.list_filters}"
+    label = kind.created_link if result.created else kind.completed_link
+    return format_html('{}. <a href="{}">{}</a>', result.summary, url, label)
+
+
 @direction
 @memory_upload
 @require_POST
@@ -116,7 +140,7 @@ def run(request):
         return _render(request, form, error=content)
     result = flow.run(kind, name, content, request.user, form.cleaned_data["jeton"])
     if isinstance(result, flow.Done):
-        messages.success(request, result.summary)
+        messages.success(request, _done(result))
         if kind.slug == worksites.Worksites.slug:
             return redirect(f"{reverse('tables:import')}?importe={kind.slug}")
         return redirect("tables:import")

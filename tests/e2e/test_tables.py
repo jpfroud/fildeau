@@ -9,7 +9,7 @@
 - Un technicien n'a pas la rubrique : rien au menu, 403 sur chaque adresse.
 - La Direction importe des interventions sans bon (scénario 5, lot L7), au bureau et au
   téléphone : une date à venir et un client absent nommés, puis corrigés ; 8 annoncées pour
-  « À facturer » ; 12 closes au lieu non précisé, « Sans bon reçu » sans les facturées puis
+  « À facturer » ; 12 closes, l'adresse seule, « Sans bon reçu » sans les facturées puis
   avec « Toutes » ; le même fichier renvoyé est tout déjà présent.
 - Chaque écran passe axe-core au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone,
   le tableau défile dans son cadre, jamais la page ; aucun défilement horizontal à 320 px avec le
@@ -278,7 +278,8 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     expect(found.filter(has_text="Terminée")).to_have_count(8)
     # G10 : l'état dans sa pastille, de la couleur de la fiche (vert pour « Terminée »).
     expect(found.first.locator(".status.status--ok")).to_have_text("Terminée")
-    expect(found.first).to_contain_text("Lieu non précisé")
+    expect(found.first).to_contain_text(street)
+    expect(page.get_by_text("Lieu non précisé")).to_have_count(0)
     if screen == "bureau":  # un tableau dès 1024 px ; en dessous, des cartes (R-113)
         # G6 : au bureau, le numéro (un lien) est sur la ligne du reste de la rangée.
         tops = found.first.evaluate(TEXT_TOPS)

@@ -3638,6 +3638,18 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Ligne choisie au clavier (constat P43-3, D-740 ; core/suggestions.js) : sa couleur et sa barre. */
+.suggestion.active { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--cyan); }
+/* « Lieux connus de cet immeuble… » part avec sa liste (constat R05-8, D-740). */
+.known-places:not(:has(+ .suggestions:not([hidden]) > ul)) { display: none; }
+/* « C'est le demandeur » (constats R05-5 et R05-6, D-735) : cochée, le contact ne s'écrit pas une
+   seconde fois, ses champs se cachent. Sur la fiche, sans contact ni concierge, la phrase en jaune
+   et son bouton, sous « Aucun ». */
+.same-person { margin-bottom: 0.6rem; }
+.same-person:has(input:checked) ~ #picker-contact { display: none; }
+.same-person label { overflow-wrap: anywhere; }
+.nobody-to-call > p { display: flex; align-items: center; gap: 0.4rem; margin: 0.25rem 0 0.6rem; color: var(--amber-text); font-weight: 600; }
+.nobody-to-call > p::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 /* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
    l'aide de la rue ; le NPA et la suite du formulaire ne descendent pas. */
 #hint-building:has(+ .suggestions > .hint) { display: none; }

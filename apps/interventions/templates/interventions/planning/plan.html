@@ -8,7 +8,7 @@
   </div>
   {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</p>{% endif %}
   {# La rue est dans la ligne de contexte de l'en-tête : le lieu dans l'immeuble seul ici (relecture du Safari d'iPhone, R-21 ; l'adresse était écrite deux fois de suite). #}
-  <p class="hint">{{ intervention.location.place }}</p>
+  {% if intervention.location.place %}<p class="hint">{{ intervention.location.place }}</p>{% endif %}
   {# L'objet est dans la ligne de contexte de l'en-tête (N-G16). #}
   {# Trois lignes au plus (N-G1, liste t1 n° 19) : les champs restent sous les yeux ; tout est sur la fiche. #}
   <p class="clamp-3">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>

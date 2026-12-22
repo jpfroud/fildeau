@@ -20,7 +20,7 @@ import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django import template
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 register = template.Library()
 
@@ -112,3 +112,23 @@ def period(start, end) -> str:
     if not start:
         return ""
     return period_text(start, end or start)
+
+
+# Nos numéros : « 2026-0145 » (intervention) et « CH-2026-001 » (chantier).
+_NUMBER = re.compile(r"\b((?:CH-)?\d{4}-\d{3,5})\b")
+
+
+@register.filter
+def whole_numbers(text) -> str:
+    """Un titre dont les numéros passent entiers à la ligne : « Modifier l'intervention » puis
+    « 2026-0145 », jamais « 2026- » puis « 0145 » (D-408). À mettre dans un seul ``<span>`` avec
+    le reste du titre : un titre à icône range ses enfants côte à côte."""
+    pieces = enumerate(_NUMBER.split(str(text or "")))
+    return format_html_join(
+        "",
+        "{}",
+        (
+            (format_html('<span class="nobr">{}</span>', piece) if rank % 2 else piece,)
+            for rank, piece in pieces
+        ),
+    )

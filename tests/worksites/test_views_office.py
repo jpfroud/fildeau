@@ -3,6 +3,7 @@ chaque adresse du bureau refuse le technicien (403)."""
 
 import re
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -582,3 +583,16 @@ def test_the_team_is_listed_as_it_is_written_first_name_first(
     assert order(reverse("worksites:edit", args=[site.number])) == written
     assert order(reverse("worksites:step_add", args=[site.number])) == written
     assert sheets.team_names([technicien, technicien_b, alain]) == ", ".join(written)
+
+
+def test_the_worksite_number_stays_whole_in_the_edit_title(office, bureau):
+    """« Modifier le chantier CH-2026-⏎010 » au téléphone : le numéro passe entier à la ligne,
+    avec la classe « nobr » des fiches d'intervention (filtre « whole_numbers », D-408)."""
+    site = make.worksite(bureau)
+    page = office.get(reverse("worksites:edit", args=[site.number])).content.decode()
+    title = f'Modifier le chantier <span class="nobr">{site.number}</span>'
+    assert f'<h1 class="i-helmet"><span>{title}</span></h1>' in page
+    css = (Path(__file__).resolve().parents[2] / "apps/core/static/core/site.css").read_text(
+        encoding="utf-8"
+    )
+    assert "h1 .nobr { white-space: nowrap; }" in css

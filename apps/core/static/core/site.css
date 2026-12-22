@@ -1001,6 +1001,8 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 }
 /* Écrans du terrain : le retour et le titre, puis la première carte tout près (s1-08, s1-09). */
 .page-head { display: flex; align-items: center; gap: 0.75rem; margin: 0.35rem 0 0.6rem; }
+/* Un numéro passe entier à la ligne, pas « 2026- / 0145 » (filtre « whole_numbers », D-408). */
+h1 .nobr { white-space: nowrap; }
 .head-number { flex: none; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .page-head h1 { flex: 1 1 auto; margin: 0; }
 .back {

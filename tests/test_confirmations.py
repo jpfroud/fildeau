@@ -1,8 +1,9 @@
 """Une action sans retour demande d'abord (décision 11 du plan, D-392).
 
 Un bouton qui retire, efface, annule, arrête, désactive, déconnecte, ferme, fait quitter, met fin à
-un accès ou réinitialise n'agit jamais au premier clic. Il est dans un encadré (élément details) qui dit ce qui va disparaître,
-avec le bouton rouge et « Annuler » (core/_cancel.html) ; ou sur une page qui pose la question,
+un accès ou réinitialise n'agit jamais au premier clic. Il est dans un encadré (élément details)
+qui dit ce qui va disparaître, avec le bouton rouge et « Annuler » (core/_cancel.html) ; ou sur
+une page qui pose la question,
 avec le bouton rouge et un lien « Annuler ». Un nouveau bouton de ce genre sans confirmation fait
 échouer ces essais : une exception s'écrit ici, avec sa raison (retour possible en un clic).
 Lecture des gabarits ; deux pages rendues pour le lien « Annuler ».

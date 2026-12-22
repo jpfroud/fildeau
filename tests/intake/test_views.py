@@ -275,7 +275,7 @@ def test_attach_refuses_an_unknown_request(office, deposit, bureau):
 def test_attach_without_any_request_points_to_create(office, deposit):
     order = deposit()
     page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
-    assert "Aucune demande pour le moment" in page
+    assert "Aucune intervention pour le moment" in page
     assert reverse("intake:create_request", args=[order.pk]) in page
 
 

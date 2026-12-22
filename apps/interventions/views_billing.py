@@ -148,7 +148,8 @@ def _report_status(request, intervention, transition, outcome) -> None:
         )
     else:
         messages.success(
-            request, f"Intervention {intervention.number} : « {intervention.get_status_display()} »."
+            request,
+            f"Intervention {intervention.number} : « {intervention.get_status_display()} ».",
         )
     if outcome.duplicates:
         messages.warning(

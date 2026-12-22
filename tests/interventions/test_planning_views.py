@@ -159,7 +159,7 @@ def test_rescheduling_a_one_day_appointment_to_a_later_day(office, bureau, techn
     intervention = factories.planned(bureau, [technicien], MONDAY)
     factories.force_status(intervention, Status.A_POURSUIVRE)
     page = office.get(_plan_url(intervention)).content.decode()
-    assert "Reprogrammer la demande" in page
+    assert "Reprogrammer l'intervention" in page  # texte du gabarit, non échappé
     assert 'name="start_date" value="2026-12-14"' in page
     assert 'name="end_date" value=' not in page
     later = MONDAY + timedelta(days=7)
@@ -262,7 +262,7 @@ def test_overlap_is_a_warning_after_saving(office, bureau, technicien):
     response = _post(office, request_, slot="journee", workers=[technicien.pk])
     assert response.status_code == 302
     page = office.get(response.url).content.decode()
-    assert f"Attention : Tom Terrain a déjà l'intervention {first.number}" in page
+    assert f"Attention : Tom Terrain a déjà l&#x27;intervention {first.number}" in page
     assert 'class="message warning"' in page
     request_.refresh_from_db()
     assert request_.status == Status.PLANIFIEE

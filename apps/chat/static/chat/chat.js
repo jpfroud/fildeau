@@ -16,7 +16,9 @@
    - Un envoi abouti ne vide que ce qui est parti : le texte écrit ou les fichiers choisis
      pendant l'envoi restent (revue GStack).
    - Les tailles sont contrôlées avant l'envoi, avec les limites et les messages que le serveur
-     a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-P8). */
+     a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-P8).
+   - Pouce (lot L7, D-P9) : un échec ne ferme jamais la conversation ; le rafraîchissement met
+     les pouces à jour, sauf pour un message touché par un appui plus récent que lui. */
 (function () {
   "use strict";
 
@@ -28,6 +30,7 @@
   var ARCHIVED = "Ce groupe est archivé : on ne peut plus y écrire.";
   var EMPTY = "Écrivez un message ou joignez un fichier.";
   var KEPT = "Votre message n'est pas parti : le voici, pour le copier.";
+  var THUMB_FAILED = "Le pouce n'a pas abouti : réessayez.";
 
   var root = document.querySelector("[data-chat]");
   if (!root || !window.fetch || !("content" in document.createElement("template"))) {
@@ -44,6 +47,10 @@
   var again = false;
   var stopped = false;
   var sending = false;
+  /* Appuis sur le pouce numérotés : un rafraîchissement parti avant le dernier appui sur un
+     message ne change pas ce message (revue R9, D-P9). */
+  var taps = 0;
+  var lastTap = {};
 
   function token() {
     var field = root.querySelector("input[name=csrfmiddlewaretoken]");
@@ -193,7 +200,7 @@
     if (!bubble) {
       return;
     }
-    bubble.querySelectorAll(".chat-text, .chat-files, .chat-actions").forEach(function (node) {
+    bubble.querySelectorAll(".chat-text, .chat-files, .chat-thumbs, .chat-actions").forEach(function (node) {
       node.remove();
     });
     var text = document.createElement("p");
@@ -258,6 +265,15 @@
       compose = null;
     }
     list.querySelectorAll(".chat-actions").forEach(function (node) { node.remove(); });
+    /* Groupe archivé : plus de pouce à mettre ; ceux déjà mis restent lisibles. */
+    list.querySelectorAll("form[data-thumb]").forEach(function (form) {
+      var button = form.querySelector("button");
+      if (button) {
+        button.disabled = true;
+      }
+      var count = form.querySelector(".chat-thumb-count");
+      form.hidden = !count || count.hidden;
+    });
     stopped = true;
     schedule();
   }
@@ -273,6 +289,7 @@
     polling = true;
     var inUse = Date.now() - lastUse < IN_USE;
     var url = root.getAttribute("data-poll") + "?apres=" + last + "&depuis=" + oldest + "&actif=" + (inUse ? "1" : "0");
+    var sentAt = taps;
     request(url).then(function (result) {
       if (!result || !result.ok) {
         return;
@@ -280,6 +297,9 @@
       var data = result.body;
       add(data.html, data.last);
       (data.retracted || []).forEach(retract);
+      if (data.thumbs) {
+        refreshThumbs(data.thumbs, sentAt);
+      }
       if (data.writable === false) {
         readOnly(data.notice);
       }
@@ -294,6 +314,58 @@
         again = false;
         refresh();
       }
+    });
+  }
+
+  /* Pouces d'un message (FR-029) : nombre, le sien (bouton enfoncé), noms écrits et liste
+     entière ; les éléments rendus par chat/_thumbs.html. */
+  function showThumbs(id, state) {
+    var container = list.querySelector('[data-thumbs="' + id + '"]');
+    if (!container) {
+      return;
+    }
+    var count = state ? state.count : 0;
+    var button = container.querySelector("button.chat-thumb");
+    if (button) {
+      var mine = Boolean(state && state.mine);
+      button.setAttribute("aria-pressed", mine ? "true" : "false");
+      var wanted = container.querySelector("input[name=pouce]");
+      if (wanted) {
+        wanted.value = mine ? "0" : "1";
+      }
+    } else {
+      container.hidden = count === 0;
+    }
+    container.querySelectorAll(".chat-thumb-count").forEach(function (node) {
+      node.textContent = String(count);
+      if (button) {
+        node.hidden = count === 0;
+      }
+    });
+    var names = container.querySelector(".chat-thumb-names");
+    if (names) {
+      names.hidden = count === 0;
+      names.title = state ? state.names : "";
+      var shown = names.querySelector("[data-shown]");
+      if (shown) {
+        shown.textContent = state ? state.shown : "";
+      }
+      var full = names.querySelector("[data-names]");
+      if (full) {
+        full.textContent = state ? "Pouces : " + state.names : "";
+      }
+    }
+  }
+
+  /* Le rafraîchissement porte les pouces de chaque message affiché qui en a ; les autres
+     reviennent à zéro, sauf un message touché par un appui parti après lui (revue R9). */
+  function refreshThumbs(states, sentAt) {
+    list.querySelectorAll("[data-thumbs]").forEach(function (container) {
+      var id = container.getAttribute("data-thumbs");
+      if ((lastTap[id] || 0) > sentAt) {
+        return;
+      }
+      showThumbs(id, states[id] || null);
     });
   }
 
@@ -359,6 +431,69 @@
   }
 
   /* Retrait de son message (menu « Actions du message »). */
+  /* Pouce (lot L7, FR-028) : hors de l'arrêt de request() ; un échec ne ferme jamais la
+     conversation (un sous-traitant reçoit 403 pour un message introuvable, revue R4) : le
+     rafraîchissement suivant dit l'état réel. Retiré entre-temps : le message est retiré de
+     l'écran ; groupe archivé : lecture seule. */
+  function thumbFailed() {
+    var line = root.querySelector("[data-errors]");
+    if (line) {
+      line.textContent = THUMB_FAILED;
+      line.hidden = false;
+    }
+    say(THUMB_FAILED);
+  }
+
+  root.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (event.defaultPrevented || !form.matches || !form.matches("form[data-thumb]")) {
+      return;
+    }
+    event.preventDefault();
+    var button = form.querySelector("button");
+    if (!button || button.disabled || stopped) {
+      return;
+    }
+    var id = form.getAttribute("data-thumbs");
+    taps += 1;
+    lastTap[id] = taps;
+    button.disabled = true;
+    window.fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      credentials: "same-origin",
+      redirect: "manual",
+      cache: "no-store",
+      headers: {"Accept": "application/json", "X-CSRFToken": token()}
+    }).then(function (response) {
+      if (response.status === 409) {
+        readOnly(ARCHIVED);
+        return;
+      }
+      if (!response.ok || response.type === "opaqueredirect") {
+        thumbFailed();
+        return;
+      }
+      return response.json().then(function (body) {
+        if (body.retracted) {
+          retract(String(body.retracted));
+          say("Ce message a été retiré.");
+        } else if (body.thumbs) {
+          showThumbs(id, body.thumbs[id] || null);
+          var line = root.querySelector("[data-errors]");
+          if (line && line.textContent === THUMB_FAILED) {
+            line.textContent = "";
+            line.hidden = true;
+          }
+        }
+      });
+    }).catch(thumbFailed).finally(function () {
+      if (!stopped) {
+        button.disabled = false;
+      }
+    });
+  });
+
   root.addEventListener("submit", function (event) {
     var form = event.target;
     if (event.defaultPrevented || !form.matches || !form.matches("form[data-retract]")) {

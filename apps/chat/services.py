@@ -32,6 +32,7 @@ from .models import (
     Membership,
     Message,
     MessageFile,
+    ThumbsUp,
 )
 
 NAME_EMPTY = "Donnez un nom au groupe."
@@ -62,6 +63,11 @@ OBJECT_TYPE = "chat.group"
 
 class Archived(Exception):
     """Le groupe est archivé : lecture seule (FR-004 ; 409 à l'envoi)."""
+
+
+class Retracted(Exception):
+    """Message retiré entre-temps (pouce, lot L7, revue R4) : la page le retire de l'écran, sans
+    erreur."""
 
 
 class WrongState(Exception):
@@ -575,9 +581,42 @@ def retract(group, message_id, *, actor) -> bool:
         return False
     names = list(message.files.values_list("file", flat=True))
     message.files.all().delete()
+    ThumbsUp.objects.filter(message=message).delete()  # ses pouces partent avec lui (FR-030)
     message.text = ""
     message.retracted_at = timezone.now()
     message.save(update_fields=["text", "retracted_at"])
     _journal("chat.retract", actor=actor, group=group, field="message", value=message.pk)
     files.delete_after_commit(names)
     return True
+
+
+# Pouce (lot L7, US7 ; FR-028 à FR-030, D-P2, D-P9) ------------------------------------------
+
+
+@transaction.atomic
+def set_thumbs_up(membership, message_id, *, on: bool) -> bool:
+    """Pouce d'un membre sur le message d'un autre : la demande porte l'état voulu (un renvoi ne
+    l'inverse pas). Sous le verrou du groupe, comme le retrait : deux appuis simultanés font un
+    seul pouce, et un pouce ne survit pas au retrait du message. Ni notification, ni non-lu, ni
+    journal, ni changement de l'ordre des groupes (FR-030). Rend True si l'état a changé.
+
+    Message d'un autre groupe, ligne d'information ou d'avant l'arrivée d'un sous-traitant :
+    ``Message.DoesNotExist`` ; retiré : ``Retracted`` ; le sien, ou membre retiré entre-temps :
+    ``PermissionDenied`` ; groupe archivé : ``Archived``."""
+    group = _lock(membership.group)
+    _require_active(group)
+    if not Membership.objects.filter(group=group, user_id=membership.user_id).exists():
+        raise PermissionDenied  # retiré du groupe entre-temps
+    visible = _from(Message.objects.filter(group=group), history_start(membership))
+    message = visible.filter(pk=message_id, kind=Kind.MESSAGE).first()
+    if message is None:
+        raise Message.DoesNotExist
+    if message.is_retracted:
+        raise Retracted
+    if message.author_id == membership.user_id:
+        raise PermissionDenied
+    if on:
+        _, created = ThumbsUp.objects.get_or_create(message=message, user_id=membership.user_id)
+        return created
+    deleted, _ = ThumbsUp.objects.filter(message=message, user_id=membership.user_id).delete()
+    return bool(deleted)

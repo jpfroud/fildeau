@@ -124,6 +124,7 @@
   --i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
   --i-plan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z'/%3E%3Cpath d='M9 4v13.5M15 6.5V20'/%3E%3C/svg%3E");
   --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='13.5' height='12' rx='2'/%3E%3Cpath d='m16 10.5 5.5-3.5v10L16 13.5z'/%3E%3C/svg%3E");
+  --i-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10h4v10.5H3z'/%3E%3Cpath d='M7 11l4-8c1.5 0 2.5 1.2 2.2 2.7L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7.4a2 2 0 0 1-2 1.8H7'/%3E%3C/svg%3E");
   --i-calendar-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2.5'/%3E%3Cpath d='M8 3v4M16 3v4M3 10h18'/%3E%3Cpath d='M8 16.5c1.5 0 2-2 3.5-2s2 2 4.5 1.5'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
   /* Dessin estompé des cartes du terrain (s1-07, D-146) : un robinet au trait, fait maison. */
@@ -290,6 +291,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .i-folder { --icon: var(--i-folder); }
 .i-plan { --icon: var(--i-plan); }
 .i-video { --icon: var(--i-video); }
+.i-thumb { --icon: var(--i-thumb); }
 .i-calendar-edit { --icon: var(--i-calendar-edit); }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -5137,6 +5139,25 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .chat-video { flex: 1 1 100%; display: grid; gap: 0.3rem; margin: 0; max-width: 18rem; }
 .chat-video-player { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #02070c; border: 1px solid var(--edge-strong); border-radius: 10px; }
 .chat-video .chat-doc { width: 100%; }
+/* Pouce (lot L7, FR-028, FR-029) : au bas de la bulle, à gauche de l'heure ; enfoncé : le sien
+   est mis ; les noms (deux au plus) à côté, qui passent à la ligne plutôt que d'élargir. */
+.chat-bubble > .chat-thumbs { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.45rem; margin: 0.15rem 0 0; }
+.chat-thumbs[hidden], .chat-thumb-count[hidden], .chat-thumb-names[hidden] { display: none; }
+.chat-thumb,
+.chat-thumb-read { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: 2rem; min-width: 2.25rem; padding: 0 0.55rem; color: #e8f1f8; font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(150, 190, 215, 0.35); border-radius: 999px; }
+.chat-thumb { cursor: pointer; }
+.chat-thumb::before, .chat-thumb-read::before { flex: none; width: 1rem; height: 1rem; }
+.chat-thumb:hover { background: rgba(255, 255, 255, 0.12); }
+.chat-thumb:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chat-thumb[aria-pressed="true"] { color: #7fe3ff; background: rgba(34, 211, 245, 0.16); border-color: rgba(34, 211, 245, 0.7); }
+.chat-thumb:disabled { cursor: default; opacity: 0.6; }
+.chat-msg--mine .chat-thumb-read { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.35); }
+.chat-thumb-names { min-width: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.3; overflow-wrap: anywhere; }
+.chat-msg--mine .chat-thumb-names { color: rgba(232, 241, 248, 0.82); }
+@media (max-width: 48rem) {
+  /* Au téléphone, une cible de 44 px au moins. */
+  .chat-thumb { min-height: 2.75rem; min-width: 2.75rem; }
+}
 .chat-msg--mine .chat-doc-size { color: #cfe3f5; }
 .chat-bubble > .chat-meta { flex: 1 1 auto; margin: 0.1rem 0 0; color: rgba(220, 235, 245, 0.78); font-size: 0.75rem; font-variant-numeric: tabular-nums; text-align: right; }
 /* « ⋯ » : retirer son message, avec une confirmation. */

@@ -11,9 +11,10 @@ import uuid
 from django.contrib import messages
 from django.core.cache import caches
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from apps.accounts import sessions
@@ -108,8 +109,9 @@ def conversation(request, pk):
 @authenticated
 @require_GET
 def poll(request, pk):
-    """Rafraîchissement (D-236) : les messages d'après ``apres``, les retraits depuis
-    ``depuis`` ; ``actif=1`` (page utilisée) : lus, présence notée, ligne de la cloche lue."""
+    """Rafraîchissement (D-236) : les messages d'après ``apres``, les retraits et les pouces
+    depuis ``depuis`` (pouces : lot L7, FR-029) ; ``actif=1`` (page utilisée) : lus, présence
+    notée, ligne de la cloche lue."""
     membership = membership_or_403(request.user, pk)
     group = membership.group
     after_id = _number(request.GET.get("apres")) or 0
@@ -125,6 +127,11 @@ def poll(request, pk):
             "last": reading.last,
             "more": reading.newer,
             "retracted": services.retracted_since(group, since, start=start) if since else [],
+            "thumbs": (
+                display.thumbs_since(group, since, viewer=request.user, start=start)
+                if since
+                else {}
+            ),
             "writable": group.is_active,
             "notice": "" if group.is_active else services.ARCHIVED,
         }
@@ -241,6 +248,39 @@ def retract(request, pk, message_id):
         return _json({"retracted": message_id})
     messages.success(request, "Message retiré.")
     return redirect("chat:conversation", membership.group_id)
+
+
+@authenticated
+@require_POST
+def thumbs_up(request, pk, message_id):
+    """Pouce mis (``pouce=1``) ou retiré (``pouce=0``) sur le message d'un autre membre (lot L7,
+    FR-028, D-P2) : répéter ne change rien ; JSON ``{"thumbs": {id: état}}`` pour le script,
+    sinon retour au message. Retiré entre-temps : 200 ``{"retracted": id}``, jamais une erreur
+    qui fermerait la conversation (revue R4, D-P9) ; groupe archivé : 409. Ni notification ni
+    journal (FR-030)."""
+    membership = membership_or_403(request.user, pk)
+    wanted = request.POST.get("pouce")
+    if wanted not in ("0", "1"):
+        return HttpResponseBadRequest("pouce=1 ou pouce=0")
+    wants_json = _wants_json(request)
+    try:
+        services.set_thumbs_up(membership, message_id, on=wanted == "1")
+    except Message.DoesNotExist:
+        raise Http404 from None
+    except services.Retracted:
+        if wants_json:
+            return _json({"retracted": message_id})
+        messages.info(request, "Ce message a été retiré.")
+        return redirect("chat:conversation", pk)
+    except services.Archived:
+        if wants_json:
+            return _json({"errors": [services.ARCHIVED], "writable": False}, status=409)
+        messages.error(request, services.ARCHIVED)
+        return redirect("chat:conversation", pk)
+    if wants_json:
+        state = display.thumbs([message_id], viewer=request.user).get(message_id)
+        return _json({"thumbs": {str(message_id): state or display.NO_THUMBS}})
+    return redirect(f"{reverse('chat:conversation', args=[pk])}#m{message_id}")
 
 
 def _file_of(request, pk) -> MessageFile:

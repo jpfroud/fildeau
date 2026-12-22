@@ -28,6 +28,7 @@
           </div>
         {% endif %}{% endwith %}
       {% endif %}
+      {% if not message.is_retracted %}{% include "chat/_thumbs.html" %}{% endif %}
       <p class="chat-meta"><time datetime="{{ message.created_at|date:'c' }}">{{ message.time }}</time></p>
       {% if message.mine and not message.is_retracted and group.is_active %}
         <details class="chat-actions">

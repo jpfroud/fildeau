@@ -10,7 +10,7 @@ import uuid
 import pytest
 
 from apps.chat import services
-from apps.chat.models import Message, MessageFile
+from apps.chat.models import Membership, Message, MessageFile, ThumbsUp
 from apps.notifications.models import Kind as NotificationKind
 from apps.notifications.models import Notification
 from tests.files import pdf
@@ -80,3 +80,48 @@ def test_a_message_arriving_while_reading_starts_a_new_line(bureau, technicien, 
     )
     lines = _lines(technicien, group)
     assert [(count, read_at is None) for count, read_at in lines] == [(1, False), (1, True)]
+
+
+# Pouce (lot L7, FR-028 ; D-P2) -----------------------------------------------------------------
+
+
+def _thumb(group, user, message, on=True):
+    membership = Membership.objects.get(group=group, user=user)
+    return services.set_thumbs_up(membership, message.pk, on=on)
+
+
+def test_two_members_putting_a_thumb_at_once_both_count(bureau, technicien, technicien_b, group):
+    message = services.post(
+        group, author=technicien, text="Photo du compteur", uploads=(), token=uuid.uuid4()
+    ).message
+    race(lambda: _thumb(group, bureau, message), lambda: _thumb(group, technicien_b, message))
+    assert ThumbsUp.objects.filter(message=message).count() == 2
+
+
+def test_the_same_thumb_twice_at_once_counts_once(technicien, technicien_b, group):
+    message = services.post(
+        group, author=technicien, text="Fuite", uploads=(), token=uuid.uuid4()
+    ).message
+    outcomes = race(
+        lambda: _thumb(group, technicien_b, message), lambda: _thumb(group, technicien_b, message)
+    )
+    assert sorted([outcomes["first"], outcomes["second"]]) == [False, True]
+    assert ThumbsUp.objects.filter(message=message).count() == 1
+
+
+def test_a_thumb_waiting_for_a_retraction_finds_the_message_retracted(
+    technicien, technicien_b, group
+):
+    message = services.post(
+        group, author=technicien, text="Fuite", uploads=(), token=uuid.uuid4()
+    ).message
+
+    def late_thumb():
+        try:
+            return _thumb(group, technicien_b, message)
+        except services.Retracted:
+            return "retiré"
+
+    outcomes = race(lambda: services.retract(group, message.pk, actor=technicien), late_thumb)
+    assert outcomes == {"first": True, "second": "retiré"}
+    assert not ThumbsUp.objects.exists()

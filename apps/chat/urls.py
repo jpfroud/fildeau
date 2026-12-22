@@ -22,6 +22,11 @@ urlpatterns = [
         views_conversation.retract,
         name="retract",
     ),
+    path(
+        "<int:pk>/messages/<int:message_id>/pouce/",
+        views_conversation.thumbs_up,
+        name="thumbs_up",
+    ),
     path("<int:pk>/membres/", views.members, name="members"),
     path("<int:pk>/rejoindre/", views.join, name="join"),
     path("<int:pk>/archiver/", views.archive, name="archive"),

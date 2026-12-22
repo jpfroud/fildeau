@@ -62,8 +62,10 @@ def test_another_group_its_messages_and_files_are_refused(
         ("chat:mute", [other_group.pk], {"muted": "1"}),
         ("chat:members", [other_group.pk], {"action": "remove", "user": technicien.pk}),
         ("chat:retract", [other_group.pk, message.pk], {}),
+        ("chat:thumbs_up", [other_group.pk, message.pk], {"pouce": "1"}),
         # Un message d'un autre groupe sous l'adresse de son groupe : refusé de même.
         ("chat:retract", [his_group.pk, message.pk], {}),
+        ("chat:thumbs_up", [his_group.pk, message.pk], {"pouce": "1"}),
     ]
     for name, args, data in writes:
         response = subcontractor_client.post(reverse(name, args=args), data)

@@ -11,9 +11,13 @@ from django.utils.text import Truncator, capfirst
 from apps.core.templatetags.texts import long_date
 from apps.interventions.colors import initials, short_name
 
-from .models import Event, Message
+from .models import Event, Message, ThumbsUp
 
 PREVIEW_LENGTH = 70
+# Pouce (lot L7, FR-029, D-P9) : noms écrits sous la bulle, deux au plus, puis « et n autres » ;
+# la liste entière au survol et pour les lecteurs d'écran.
+SHOWN_NAMES = 2
+NO_THUMBS = {"count": 0, "mine": False, "names": "", "shown": ""}
 
 
 def day_label(day, today) -> str:
@@ -64,7 +68,61 @@ def decorate(messages, *, viewer, people=()) -> list:
         message.time = local.strftime("%H:%M")
         message.day = day_label(local.date(), today) if getattr(message, "opens_day", False) else ""
         message.line = event_text(message) if message.is_event else ""
+    shown = [m for m in messages if not m.is_event and not m.is_retracted]
+    states = thumbs([m.pk for m in shown], viewer=viewer)
+    for message in shown:
+        message.thumbs = states.get(message.pk, NO_THUMBS)
     return list(messages)
+
+
+def _thumb_state(names: list[str], *, mine: bool) -> dict:
+    """Nombre, le sien ou non, noms (tous) et noms écrits (deux, puis « et n autres »)."""
+    shown = ", ".join(names[:SHOWN_NAMES])
+    rest = len(names) - SHOWN_NAMES
+    if rest == 1:
+        shown += " et 1 autre"
+    elif rest > 1:
+        shown += f" et {rest} autres"
+    return {"count": len(names), "mine": mine, "names": ", ".join(names), "shown": shown}
+
+
+def _states(rows, viewer) -> dict[int, dict]:
+    """États des pouces par message, dans l'ordre où ils ont été mis ; « Vous » pour le sien."""
+    names: dict[int, list[str]] = {}
+    mine: set[int] = set()
+    for row in rows:
+        own = row.user_id == viewer.pk
+        if own:
+            mine.add(row.message_id)
+        names.setdefault(row.message_id, []).append("Vous" if own else short_name(row.user))
+    return {pk: _thumb_state(found, mine=pk in mine) for pk, found in names.items()}
+
+
+def _thumb_rows(queryset):
+    return queryset.select_related("user").order_by("created_at", "pk")
+
+
+def thumbs(message_ids, *, viewer) -> dict[int, dict]:
+    """Pouces de ces messages (une lecture) ; un message retiré n'en a jamais, même laissés en
+    base par une version antérieure (FR-030, revue A6)."""
+    ids = list(message_ids)
+    if not ids:
+        return {}
+    rows = ThumbsUp.objects.filter(message_id__in=ids, message__retracted_at__isnull=True)
+    return _states(_thumb_rows(rows), viewer)
+
+
+def thumbs_since(group, oldest_id: int, *, viewer, start=None) -> dict[str, dict]:
+    """Pouces des messages qu'une page affiche (à partir du plus ancien), pour le
+    rafraîchissement : sans horloge ni oubli, comme les retraits (FR-029) ; une lecture."""
+    rows = ThumbsUp.objects.filter(
+        message__group=group,
+        message__id__gte=oldest_id,
+        message__retracted_at__isnull=True,
+    )
+    if start is not None:
+        rows = rows.filter(message__created_at__gte=start)
+    return {str(pk): state for pk, state in _states(_thumb_rows(rows), viewer).items()}
 
 
 def preview(message, *, viewer) -> str:

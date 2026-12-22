@@ -1232,11 +1232,13 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
    pendant qu'on descend (comme « Rattacher », D-442). Le formulaire d'une intervention y passe sur
    une colonne. Plus étroit, le bon s'ouvre par son lien. */
 .document-pane { display: none; }
-@media (min-width: 80rem) {
+@media (min-width: 80rem) and (scripting: enabled) {
   .with-document { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; align-items: start; }
   .with-document > .document-pane { display: block; position: sticky; top: 1rem; height: calc(100dvh - 2rem); overflow: hidden; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
   .document-pane > iframe { display: block; width: 100%; height: 100%; border: 0; }
   .document-pane > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* La photo d'un bon est dans le cadre : pas une seconde fois sur sa fiche. */
+  .with-document .intake-file .intake-photo { display: none; }
   .content .with-document > form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "head" "who" "what" "more" "actions"; max-width: none; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
@@ -1504,6 +1506,13 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .file-tile > .file-tile-label { margin: 0; color: inherit; cursor: pointer; }
 .file-tile-status { color: var(--muted); font-size: 0.9rem; font-weight: 400; overflow-wrap: anywhere; }
 .has-error .file-tile { border-color: var(--danger-text); }
+/* Dépôt des bons : une zone où glisser les fichiers, à la souris (liste t1 n° 13, D-595) ; le champ
+   natif couvre la tuile et reçoit ce qu'on y lâche. Au doigt, la tuile habituelle. */
+.file-tile-drop { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .file-tile:has(> .file-tile-drop) { min-height: 10rem; }
+  .file-tile > .file-tile-drop { display: block; color: var(--muted); font-size: 0.9rem; font-weight: 400; }
+}
 .file-current { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
 /* « Document à ranger », lien de la même rangée que les tuiles de fichiers (R-25). */
 a.file-tile { text-decoration: none; }

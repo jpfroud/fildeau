@@ -35,7 +35,7 @@
           <tr>
             <th scope="col">Bon</th>
             <th scope="col">Provenance</th>
-            <th scope="col">{% if state == "a-traiter" %}Proposé{% elif state == "tous" %}Proposé ou suite donnée{% else %}Suite donnée{% endif %}</th>
+            <th scope="col">{% if state == "a-traiter" %}Lu dans le PDF{% elif state == "tous" %}Lu dans le PDF ou suite donnée{% else %}Suite donnée{% endif %}</th>
             <th scope="col">État</th>
           </tr>
         </thead>
@@ -46,7 +46,7 @@
               <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.original_name %} · {{ order.original_name|truncatechars:40 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %} · {{ order.original_name|truncatechars:40 }}{% endif %}</span>{% endif %}</td>
               <td class="row-place">
                 {% if order.status == "demande" or order.status == "rattache" %}
-                  <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a>
+                  <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a><span class="hint clamp-2">{{ order.intervention.title }}</span>
                 {% elif order.status == "sans_suite" %}
                   <span class="clamp-2">{{ order.dismiss_reason }}</span>
                 {% elif order.problem %}

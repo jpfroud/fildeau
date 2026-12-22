@@ -23,6 +23,11 @@ class UploadForm(forms.Form):
         error_messages={"required": "Choisissez au moins un fichier."},
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Une zone où glisser les bons, à la souris (liste t1 n° 13, D-595).
+        self.fields["bons"].drop_hint = "Glissez les bons ici, ou cliquez pour les choisir."
+
     def clean_bons(self):
         files = self.cleaned_data["bons"]
         if not files:

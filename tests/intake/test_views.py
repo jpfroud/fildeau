@@ -199,6 +199,22 @@ def test_photo_arrives_without_extraction(office):
     assert f'<img class="intake-photo" src="{reverse("intake:file", args=[order.pk])}"' in page
     assert 'alt="Photo du bon bon.jpg"' in page
     assert "Lecture du PDF" not in page
+    assert 'data-kind="photo"' in page
+
+
+def test_the_bon_page_says_only_what_helps(office, deposit):
+    """Liste t1 n° 13 (N-G13) : le bon à droite dès 1280 px, sans le poids du fichier ; rien sur
+    la lecture quand elle a réussi, seulement ce qui empêche de proposer."""
+    order = deposit()
+    assert order.reading == Reading.FOUND
+    page = office.get(reverse("intake:detail", args=[order.pk])).content.decode()
+    assert '<div class="with-document"><div class="document-main">' in page
+    assert f'data-document-pane data-src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert "Lecture du PDF" not in page and "Texte lu" not in page
+    assert not re.search(r"\d\s?(octets|Ko|Mo)\b", page)
+    scanned = deposit(samples.text_pdf())
+    page = office.get(reverse("intake:detail", args=[scanned.pk])).content.decode()
+    assert "<dt>Lecture du PDF</dt>" in page and scanned.get_reading_display() in page
 
 
 def test_several_files_make_several_bons(office):
@@ -257,6 +273,15 @@ def test_inbox_lists_to_process_first_with_filters_and_search(office, bureau):
     found = office.get(reverse("intake:inbox") + "?q=autre-regie").content.decode()
     assert "Bon récent" in found and "Bon ancien" not in found
     assert newest.pk
+    assert '<th scope="col">Lu dans le PDF</th>' in page
+
+
+def test_the_inbox_says_the_work_of_the_intervention_made(office, bureau):
+    """Liste t1 n° 13 : le travail dans chaque liste, y compris la suite donnée à un bon."""
+    intervention = factories.intervention(bureau)
+    factories.received_order(status="demande", subject="Bon traité", intervention=intervention)
+    page = office.get(reverse("intake:inbox") + "?etat=traites").content.decode()
+    assert f'<span class="hint clamp-2">{escape(intervention.title)}</span>' in page
 
 
 def test_inbox_search_keeps_the_chosen_state(office):
@@ -342,7 +367,10 @@ def test_line_without_file_has_no_file_and_only_dismiss(office):
     line = services.store_problem("heic", envelope=services.Envelope(message_key="h" * 64))
     assert office.get(reverse("intake:file", args=[line.pk])).status_code == 404
     page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
-    assert "Photo HEIC" in page and "Classer sans suite" in page
+    assert "Photo illisible : demandez un PDF ou un JPEG à la régie." in page
+    assert "Classer sans suite" in page and "with-document" not in page
+    inbox = office.get(reverse("intake:inbox")).content.decode()
+    assert "Photo illisible : demandez un PDF ou un JPEG à la régie</span>" in inbox
     assert reverse("intake:create_request", args=[line.pk]) not in page
     response = office.get(reverse("intake:create_request", args=[line.pk]))
     assert response.status_code == 302
@@ -456,6 +484,8 @@ def test_a_line_shows_the_interventions_nearby(office, bureau, regie):
     page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
     assert "Déjà une intervention ?" in page
     assert len([one for one in same if one.number in page]) == 5
+    # Le travail de chacune (liste t1 n° 13).
+    assert f'</a> {escape(same[0].title)} <span class="hint">' in page
     assert elsewhere.number not in page
     assert reverse("interventions:detail", args=[same[-1].number]) in page
     managed = factories.intervention(bureau, requester_=regie)
@@ -661,6 +691,11 @@ def test_upload_offers_pdf_and_photos_several_at_once(office):
     field = re.search(r'<input type="file" name="bons"[^>]*>', page).group(0)
     assert "multiple" in field and "application/pdf" in field and "image/jpeg" in field
     assert 'enctype="multipart/form-data"' in page
+    # Une zone où glisser les bons, à la souris (liste t1 n° 13).
+    assert (
+        '<span class="file-tile-drop" aria-hidden="true">'
+        "Glissez les bons ici, ou cliquez pour les choisir.</span>"
+    ) in page
 
 
 def test_the_empty_inbox_names_the_mailbox_only_when_it_runs(office):

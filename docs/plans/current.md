@@ -893,7 +893,10 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   (D-594) : le PDF à droite des champs dès 1280 px (le seul fichier du bon accepte d'être montré par
   Fildeau : « frame-ancestors 'self' »), « Objet » prérempli par l'objet de l'e-mail. « À
   reprogrammer » au bureau : une colonne « Travail ». Plus d'une page : les pages aussi au-dessus de
-  la liste (« Pages, en haut de la liste »), dans les six listes du bureau et des bons.
+  la liste (« Pages, en haut de la liste »), dans les six listes du bureau et des bons. Bon reçu
+  (D-595) : le bon à droite de sa fiche dès 1280 px, sans poids ni « Texte lu », « Photo illisible :
+  demandez un PDF ou un JPEG à la régie », « Lu dans le PDF » dans la liste, le travail de chaque
+  intervention, une zone où glisser les bons.
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

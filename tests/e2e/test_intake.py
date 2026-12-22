@@ -170,6 +170,15 @@ def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: 
     expect(proposals.locator(".hint", has_text="lu dans le PDF")).to_have_count(4)
     assert _no_horizontal_scroll(page)
     _accessible(page)
+    # Le bon à droite de sa fiche dès 1280 px, rien sur une lecture réussie (liste t1 n° 13).
+    expect(page.get_by_text("Lecture du PDF")).to_have_count(0)
+    if screen == "1280":
+        expect(page.locator(".document-pane > iframe")).to_be_visible()
+        main = page.locator(".document-main").bounding_box()
+        pane = page.locator(".document-pane").bounding_box()
+        assert pane["x"] >= main["x"] + main["width"], (main, pane)
+    else:
+        expect(page.locator(".document-pane > iframe")).to_have_count(0)
 
     page.get_by_role("link", name="Créer l'intervention").click()
     expect(page.get_by_role("heading", name="Créer l'intervention")).to_be_visible()

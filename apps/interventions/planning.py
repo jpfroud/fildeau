@@ -346,7 +346,9 @@ class Bar:
     demi-journées, comptées à partir de 1 : la barre commence à la demi-journée où commence son
     rendez-vous et couvre au moins tout son créneau jusqu'à son dernier jour montré ; elle
     s'allonge pour montrer son libellé entier, comme sur la maquette, sans dépasser la semaine.
-    Le créneau exact reste écrit dans la barre pour les lecteurs d'écran et dans son infobulle."""
+    Le créneau exact reste écrit dans la barre pour les lecteurs d'écran et dans son infobulle.
+    ``fill`` : la vraie durée quand la barre est rallongée (décision 28) ; la vraie durée en plein,
+    la rallonge en contour pâle ; 0 quand la barre a sa vraie longueur."""
 
     entry: Entry | None
     start: int
@@ -361,9 +363,11 @@ class Bar:
     # Jours d'une étape de chantier dans la semaine montrée (R-12 de la relecture sur iPhone) :
     # « du lundi 14.12 au mercredi 16.12 », écrits au téléphone comme les jours d'un rendez-vous.
     days: str = ""
-    # Rendez-vous simple (spécification 025, R4) : ses demi-journées exactes, comme une absence ;
-    # icône et bord propres, un lien vers sa fiche ; ``place`` : son lieu.
+    # Rendez-vous simple (spécification 025, R4) : ses demi-journées exactes en plein (rallonge
+    # pâle pour son libellé, décision 28) ; icône et bord propres, un lien vers sa fiche ;
+    # ``place`` : son lieu.
     meeting: Meeting | None = None
+    fill: int = 0  # vraie durée d'une barre rallongée (décision 28)
 
     @property
     def kind(self) -> str:
@@ -375,6 +379,11 @@ class Bar:
         if self.meeting:
             return self.meeting.get_kind_display()
         return SITE_LABEL if self.site else self.entry.intervention.kind_label
+
+    @property
+    def length(self) -> int:
+        """Vraie durée en demi-journées, rallonge non comprise (décision 28)."""
+        return self.fill or self.span
 
     @property
     def meeting_days(self) -> str:
@@ -545,24 +554,36 @@ def _bars(
         if away:
             bars.append(Bar(None, start + 1, end - start + 1, before, after, away=away))
             continue
+        # La barre s'allonge pour son libellé jusqu'à la barre suivante ; la rallonge n'est pas
+        # du temps pris : la vraie durée reste pleine, la rallonge en contour pâle (décision 28).
+        length = end - start + 1
+        room = min((other for other in starts if other > end), default=halves) - start
+        if meeting:  # « Séance – Point avec l'architecte » (``meetings.label``)
+            label = f"{meeting.get_kind_display()} – {meeting.title}"
+        wanted = label_halves(label, len(shown), lane_px)
+        width = max(length, min(wanted, room))
+        fill = length if width > length else 0
         if meeting:
             bars.append(
                 Bar(
-                    None,
-                    start + 1,
-                    end - start + 1,
-                    before,
-                    after,
-                    meeting.place,
-                    meeting=meeting,
+                    None, start + 1, width, before, after, meeting.place, meeting=meeting, fill=fill
                 )
             )
             continue
-        room = min((other for other in starts if other > end), default=halves) - start
-        wanted = label_halves(label, len(shown), lane_px)
-        width = max(end - start + 1, min(wanted, room))
         place = entry.intervention.location.building.street_line if entry else span.place
-        bars.append(Bar(entry, start + 1, width, before, after, place, site=span, days=shown_days))
+        bars.append(
+            Bar(
+                entry,
+                start + 1,
+                width,
+                before,
+                after,
+                place,
+                site=span,
+                days=shown_days,
+                fill=fill,
+            )
+        )
     return sorted(bars, key=lambda bar: (bar.start, bar.order))
 
 

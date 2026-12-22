@@ -125,7 +125,10 @@ def test_week_page_draws_the_bar_and_links_the_worksite(office, site, bureau, te
     make.step(site, bureau, label="Dépose", start=MONDAY, end=TUESDAY, team=[technicien])
     for name in ("planning:week", "home"):
         page = office.get(reverse(name)).content.decode()
-        assert re.search(r'<li class="bar ws-bar at-1 span-\d+">', page), name
+        # Rallongée pour son nom (décision 28) : la vraie durée en plein, la rallonge pâle.
+        assert re.search(
+            r'<li class="bar ws-bar at-1 span-\d+(?: bar--extended fill-\d+)?">', page
+        ), name
         assert f'href="{reverse("worksites:detail", args=[site.number])}"' in page
         assert "Villa des Essais – Dépose" in page
 

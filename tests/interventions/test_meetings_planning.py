@@ -76,11 +76,25 @@ def test_a_bar_covers_exactly_its_half_days(bureau, technicien):
     note(bureau, [technicien], day=TUESDAY, slot="journee", title="Formation fictive")
 
     bars = {bar.meeting.title: bar for bar in row_of(planning.office_week(MONDAY), technicien).bars}
-    assert (bars["Séance de chantier"].start, bars["Séance de chantier"].span) == (5, 1)
-    assert (bars["Passage au dépôt"].start, bars["Passage au dépôt"].span) == (2, 1)
-    assert (bars["Formation fictive"].start, bars["Formation fictive"].span) == (3, 2)
+    assert (bars["Séance de chantier"].start, bars["Séance de chantier"].length) == (5, 1)
+    assert (bars["Passage au dépôt"].start, bars["Passage au dépôt"].length) == (2, 1)
+    assert (bars["Formation fictive"].start, bars["Formation fictive"].length) == (3, 2)
+    # Décision 28 : la séance du mercredi matin s'allonge pour son libellé (la place à côté est
+    # libre) ; sa vraie durée reste d'une demi-journée, la rallonge est pâle. Les deux autres
+    # touchent la barre suivante : leur vraie longueur.
+    assert bars["Séance de chantier"].span > 1 and bars["Séance de chantier"].fill == 1
+    assert bars["Passage au dépôt"].fill == bars["Formation fictive"].fill == 0
     assert bars["Séance de chantier"].label == "Séance – Séance de chantier"
     assert bars["Séance de chantier"].meeting_time == ("10:00", "–11:30")
+
+
+def test_a_lengthened_intervention_bar_keeps_its_real_length_in_full(bureau, technicien):
+    """Décision 28 : deux heures le lundi matin ne prennent pas l'air d'une demi-journée de plus ;
+    la rallonge du libellé est marquée (``fill``), la page la dessine en contour pâle."""
+    factories.planned(bureau, [technicien], MONDAY, "heure", start_time=time(8), end_time=time(10))
+    bar = row_of(planning.office_week(MONDAY), technicien).bars[0]
+    assert (bar.start, bar.length, bar.fill) == (1, 1, 1)
+    assert bar.span > bar.length
 
 
 def test_a_person_without_a_planning_row_gets_one_the_weeks_of_a_meeting(bureau, direction):

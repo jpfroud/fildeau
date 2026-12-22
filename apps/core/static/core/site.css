@@ -2840,6 +2840,54 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Décision 28 : une barre rallongée pour que son libellé tienne garde sa vraie durée en plein ;
+   la rallonge (la place du texte, pas du temps pris) est un contour pâle. ``fill-N`` : sa vraie
+   durée, ``span-M`` : sa longueur ; le voile pâle commence à N/M de la barre (marges des barres
+   comprises). Au téléphone, chaque barre est une rangée entière : rien à distinguer. */
+@media (min-width: 48rem) {
+  .bar.bar--extended { position: relative; box-shadow: none; }
+  .bar.bar--extended > a.bar-link { position: relative; z-index: 1; }
+  .bar.bar--extended::after {
+    content: "";
+    position: absolute;
+    top: -1.5px;
+    right: -1.5px;
+    bottom: -1.5px;
+    left: calc((100% + 0.4rem + 3px) * var(--fill) / var(--span) - 0.2rem - 1.5px);
+    border: 1.5px solid rgba(190, 215, 255, 0.45);
+    border-left: 1.5px solid;
+    border-left-color: inherit;
+    border-radius: 0 6px 6px 0;
+    background: rgba(4, 12, 26, 0.88);
+  }
+  .bar--after.bar--extended::after { right: 0; border-right: 0; border-radius: 0; }
+  .fill-1 { --fill: 1; }
+  .fill-2 { --fill: 2; }
+  .fill-3 { --fill: 3; }
+  .fill-4 { --fill: 4; }
+  .fill-5 { --fill: 5; }
+  .fill-6 { --fill: 6; }
+  .fill-7 { --fill: 7; }
+  .fill-8 { --fill: 8; }
+  .fill-9 { --fill: 9; }
+  .fill-10 { --fill: 10; }
+  .fill-11 { --fill: 11; }
+  .fill-12 { --fill: 12; }
+  .fill-13 { --fill: 13; }
+  .bar--extended.span-2 { --span: 2; }
+  .bar--extended.span-3 { --span: 3; }
+  .bar--extended.span-4 { --span: 4; }
+  .bar--extended.span-5 { --span: 5; }
+  .bar--extended.span-6 { --span: 6; }
+  .bar--extended.span-7 { --span: 7; }
+  .bar--extended.span-8 { --span: 8; }
+  .bar--extended.span-9 { --span: 9; }
+  .bar--extended.span-10 { --span: 10; }
+  .bar--extended.span-11 { --span: 11; }
+  .bar--extended.span-12 { --span: 12; }
+  .bar--extended.span-13 { --span: 13; }
+  .bar--extended.span-14 { --span: 14; }
+}
 /* Rang 13 : une absence à la semaine et au tableau de bord, en barre grise en pointillé comme le
    repère « absent » du mois (.chip--absent) : « Congé » ou « Absent », jamais le motif ; ni lien,
    ni halo, ni survol ; au téléphone, ses jours et son moment sous le libellé, comme les autres. */

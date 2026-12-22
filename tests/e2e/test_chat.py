@@ -35,7 +35,7 @@ UPLOAD_BUDGET = PREPARED_BUDGET + 8192  # corps de l'envoi : la photo préparée
 SESSION_ENDED = "Votre session est terminée : rechargez la page pour vous reconnecter."
 ARCHIVED = "Ce groupe est archivé"
 ATTACH = "Joindre des photos, des documents (PDF) ou des vidéos, 10 au plus"
-FILES = "/discussions/fichiers/"  # chat:file : rien avant « Lire » (D-P7)
+FILES = "/discussions/fichiers/"  # chat:file : rien avant « Lire » (D-515)
 # Écarts à la politique de sécurité du contenu (CSP), notés dès l'ouverture de chaque page.
 WATCH_CSP = """
 window.cspViolations = [];
@@ -446,8 +446,8 @@ def test_group_screens_fit_from_320_to_1440_px_and_pass_axe(browser: Browser):
 @PHONE
 def test_a_video_and_a_thumb_reach_the_other_browser(page: Page, tmp_path):
     """US6 et US7 (lot L7, rang 19) : une vidéo trop lourde est refusée par la page avant
-    l'envoi (D-P8) ; une vidéo MP4 part avec « Envoi en cours… », dans un lecteur qui ne demande
-    rien avant « Lire » (D-P7), et elle est servie par plages (206) ; le pouce d'un autre membre
+    l'envoi (D-516) ; une vidéo MP4 part avec « Envoi en cours… », dans un lecteur qui ne demande
+    rien avant « Lire » (D-515), et elle est servie par plages (206) ; le pouce d'un autre membre
     arrive chez l'auteur sans recharger, avec son nom lisible à 320 px, puis s'enlève."""
     token = _token()
     clip = tmp_path / f"fuite-{token}.mp4"
@@ -533,7 +533,7 @@ def test_a_video_and_a_thumb_reach_the_other_browser(page: Page, tmp_path):
 
 @PHONE
 def test_a_thumb_never_closes_the_conversation(page: Page):
-    """Revue R4 et R9 (D-P9) : un échec du pouce laisse la conversation ouverte avec un message ;
+    """Revue R4 et R9 (D-517) : un échec du pouce laisse la conversation ouverte avec un message ;
     un rafraîchissement parti avant l'appui ne le défait pas ; un message retiré entre-temps est
     retiré de l'écran, sans erreur."""
     token = _token()

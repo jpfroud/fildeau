@@ -161,7 +161,7 @@ def test_too_many_boxes_are_refused_rather_than_walked_forever():
         video.box_types(io.BytesIO(content), len(content))
 
 
-# --- Règle partagée par « Documents » et les groupes (lot L7, revue R7, D-P10) ---------------
+# --- Règle partagée par « Documents » et les groupes (lot L7, revue R7, D-518) ---------------
 
 
 def test_the_switch_sends_a_video_by_content_or_by_name_and_nothing_else():

@@ -98,7 +98,7 @@ Groupe créé par la réconciliation : nom « numéro · nom du chantier », le 
 
 ## subcontractors.CompanyGroup (nouvelle table `subcontractors_companygroup`, 22.12.2026)
 
-Lien entre une entreprise et son groupe de discussion (US9, D-P3 à D-P5).
+Lien entre une entreprise et son groupe de discussion (US9, D-512 à D-514).
 
 | Champ | Type | Règles |
 |---|---|---|
@@ -109,9 +109,9 @@ Lien entre une entreprise et son groupe de discussion (US9, D-P3 à D-P5).
 
 Le lien n'est jamais retiré. Groupe créé : nom de l'entreprise (120 caractères au plus) coupé pour que le nom, suffixe « (n) » compris, tienne dans les 60 caractères de `chat.Group.name`, suffixe au besoin (même règle que le groupe du chantier) ; archivé par Fildeau la nuit sans auteur (`chat.Group.archived_by` vide, spec 012 data-model.md).
 
-Réconciliation d'une entreprise : sous le verrou de la ligne de l'entreprise (deux gestes simultanés sur deux comptes de la même entreprise : un seul groupe), dans la transaction du geste ; ordre des verrous : compte, entreprise, groupe. Un geste qui touche deux entreprises (changement d'entreprise) les verrouille ensemble, en une seule lecture, dans l'ordre des identifiants, avant tout groupe : deux changements croisés ne se bloquent pas (revue du 22.12.2026, R5, D-P11).
+Réconciliation d'une entreprise : sous le verrou de la ligne de l'entreprise (deux gestes simultanés sur deux comptes de la même entreprise : un seul groupe), dans la transaction du geste ; ordre des verrous : compte, entreprise, groupe. Un geste qui touche deux entreprises (changement d'entreprise) les verrouille ensemble, en une seule lecture, dans l'ordre des identifiants, avant tout groupe : deux changements croisés ne se bloquent pas (revue du 22.12.2026, R5, D-519).
 
-Création de nuit (entreprises d'avant le lot, D-P5, D-P6) : `chat.linked_create` sans acteur ; lignes d'information, `Membership.added_by` et `chat.Group.created_by` au nom de `Company.created_by` (le schéma exige une personne) ; aucune notification ; journal sans auteur ; `Company.created_by` membre seulement si son compte est actif. Passage de nuit : une transaction par entreprise ; s'il y a eu une erreur, le crochet finit en échec après les autres (revue R6, D-P11).
+Création de nuit (entreprises d'avant le lot, D-514) : `chat.linked_create` sans acteur ; lignes d'information, `Membership.added_by` et `chat.Group.created_by` au nom de `Company.created_by` (le schéma exige une personne) ; aucune notification ; journal sans auteur ; `Company.created_by` membre seulement si son compte est actif. Passage de nuit : une transaction par entreprise ; s'il y a eu une erreur, le crochet finit en échec après les autres (revue R6, D-519).
 
 ## Lectures et index
 

@@ -81,15 +81,15 @@ Contraintes : la contrainte des types (`notifications_notification_kind_valid`) 
 
 ## Compléments du 22.12.2026 (lot L7, rang 19 ; et rang 14, spec 018)
 
-### MessageFile : vidéos (D-P1)
+### MessageFile : vidéos (D-510)
 
-`content_type` reçoit aussi `video/mp4` et `video/quicktime` : vidéo gardée telle quelle (ni réduite ni convertie), nom enregistré `discussions/<année>/<aléatoire>.mp4` ou `.mov` (extension du contenu reconnu, donnée par `core.video` : `core.uploads.EXTENSIONS` n'a pas les vidéos et ne change pas, `CheckedFile.extension` lèverait `KeyError` ; revue du 22.12.2026, Q1, D-P10) ; `size` jusqu'à 50 Mo. La contrainte `chat_messagefile_type_valid` est refaite avec les quatre types. Propriété `is_video` (MP4 ou MOV) à côté de `is_photo`.
+`content_type` reçoit aussi `video/mp4` et `video/quicktime` : vidéo gardée telle quelle (ni réduite ni convertie), nom enregistré `discussions/<année>/<aléatoire>.mp4` ou `.mov` (extension du contenu reconnu, donnée par `core.video` : `core.uploads.EXTENSIONS` n'a pas les vidéos et ne change pas, `CheckedFile.extension` lèverait `KeyError` ; revue du 22.12.2026, Q1, D-518) ; `size` jusqu'à 50 Mo. La contrainte `chat_messagefile_type_valid` est refaite avec les quatre types. Propriété `is_video` (MP4 ou MOV) à côté de `is_photo`.
 
-### Group : archivé par Fildeau (spec 018, groupe de l'entreprise, D-P4)
+### Group : archivé par Fildeau (spec 018, groupe de l'entreprise, D-513)
 
 `archived_by` peut rester vide pour un groupe archivé : le groupe d'une entreprise fermé la nuit par Fildeau (date de fin atteinte d'elle-même) n'a pas d'auteur. La contrainte `chat_group_archived_by_set` (les deux vides ou les deux remplis) est remplacée par `chat_group_archived_by_only_archived` : une personne seulement pour un groupe archivé (`archived_by IS NULL OR archived_at IS NOT NULL`). Rien ne lit `archived_by` hors des services d'archivage.
 
-### ThumbsUp (`chat_thumbsup`) : un pouce (D-P2)
+### ThumbsUp (`chat_thumbsup`) : un pouce (D-511)
 
 | Champ | Type | Règle |
 |---|---|---|

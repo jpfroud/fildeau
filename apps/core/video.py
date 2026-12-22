@@ -1,5 +1,5 @@
 """Vidéos (lot F8 ; R4, D-104) : structure vérifiée, rien n'est décodé. Partagé par
-« Documents » et les groupes de discussion (lot L7, spec 012, D-P1).
+« Documents » et les groupes de discussion (lot L7, spec 012, D-510).
 
 Le MP4 et le MOV sont des suites de boîtes (format ISO de base) : une taille sur 4 octets (1 :
 sur 8 octets à la suite ; 0 : jusqu'à la fin du fichier), un type de 4 caractères, puis le

@@ -764,22 +764,22 @@ Suppressed findings: none.
 
 ## Complément du 22.12.2026 : vidéos et pouce (lot L7, rang 19)
 
-Demandes du client K4 et K5 (`couverture-demandes.md`), plan des manques de la recette finale (rang 19). Décisions D-P1 (vidéos) et D-P2 (pouce), menace TM-099.
+Demandes du client K4 et K5 (`couverture-demandes.md`), plan des manques de la recette finale (rang 19). Décisions D-510 (vidéos) et D-511 (pouce), menace TM-099.
 
 ### Vidéos (US6, FR-008, FR-027)
 
 - `chat` ne peut pas importer `documents` (tests/test_boundaries.py). Les contrôles des vidéos (`apps/documents/video.py`) et la lecture par plages (`apps/documents/ranges.py`) passent dans le socle, sans changement de comportement : `apps/core/video.py` (types MP4 et MOV, extensions, 50 Mo) et `apps/core/ranges.py` ; `documents/files.py` prend ses constantes des vidéos dans `core.video`, ses services et sa vue importent `core.video` et `core.ranges` ; les essais des vidéos et des plages suivent (`tests/core/`).
-- `chat/files.py` : `check` reconnaît une vidéo (contenu « ftyp » d'une marque vidéo, ou extension de vidéo) et la contrôle par `core.video.check` (50 Mo) ; sinon la règle de la V1 (PDF ou image, 20 Mo). `check_all` refuse en plus un envoi de plus de 200 Mo en tout (sous les 220 Mo que le serveur web accepte par requête, comme « Documents »). `prepare` garde la vidéo telle quelle. Revue du 22.12.2026 (R7, D-P10) : l'aiguillage (vidéo par contenu ou extension), le contrôle, le message d'un type inconnu, le plafond de 200 Mo et son message, et l'extension du nom enregistré vivent dans `core.video`, appelés par `chat/files.py` et par `documents/services.py` : une règle et un texte pour les deux rubriques ; `core.uploads.check_file` marque son erreur de type inconnu d'un code, qui n'est plus reconnue par son texte. `write` prend l'extension d'une vidéo dans `core.video` (Q1 : `core.uploads.generated_name` lit `EXTENSIONS`, qui n'a pas les vidéos). Le script de réduction des photos (`core/field.js`) laisse passer un fichier typé qui n'est pas une image ; un fichier sans type est d'abord essayé comme photo, puis envoyé tel quel (résultat juste). La page contrôle les tailles avant l'envoi et montre « Envoi en cours… » (R10, D-P8, T045).
-- `chat:file` sert chaque fichier par `core.ranges.response` (200, 206 pour une plage, 416 ; sans cache, `nosniff`, `Content-Disposition` au nom assaini) au lieu de `FileResponse` : mêmes droits (`_file_of`), même 404 pour un message retiré ; `require_safe` (GET et `HEAD`, comme « Documents », D-P10) ; jamais passive (ouvrir ou lire est une utilisation) : le lecteur ne la demande qu'à la lecture (R3, D-P7).
-- Gabarit : `video.chat-video` (`controls`, `preload="none"`, `playsinline`) dans une boîte de taille fixe de la liste des fichiers, sous lui le lien du nom et la taille ; boîte carrée à l'implémentation (22.12.2026) : les vidéos du téléphone, souvent en hauteur, y tiennent aussi bien que celles en largeur ; la liste des groupes dit « Vidéo » (`display.preview`). Revue du 22.12.2026 (R3, D-P7) : avec `metadata`, le navigateur demanderait seul le début de chaque vidéo affichée, aussi celles du rafraîchissement : la session serait prolongée (FR-011) et un fil de l'application occupé par vidéo ; rien n'est demandé avant l'appui sur lecture. Champ des fichiers : types acceptés et aide complétés (vidéos MP4 et MOV, 50 Mo), limites et messages des tailles rendus par le serveur pour le contrôle de la page (R10).
+- `chat/files.py` : `check` reconnaît une vidéo (contenu « ftyp » d'une marque vidéo, ou extension de vidéo) et la contrôle par `core.video.check` (50 Mo) ; sinon la règle de la V1 (PDF ou image, 20 Mo). `check_all` refuse en plus un envoi de plus de 200 Mo en tout (sous les 220 Mo que le serveur web accepte par requête, comme « Documents »). `prepare` garde la vidéo telle quelle. Revue du 22.12.2026 (R7, D-518) : l'aiguillage (vidéo par contenu ou extension), le contrôle, le message d'un type inconnu, le plafond de 200 Mo et son message, et l'extension du nom enregistré vivent dans `core.video`, appelés par `chat/files.py` et par `documents/services.py` : une règle et un texte pour les deux rubriques ; `core.uploads.check_file` marque son erreur de type inconnu d'un code, qui n'est plus reconnue par son texte. `write` prend l'extension d'une vidéo dans `core.video` (Q1 : `core.uploads.generated_name` lit `EXTENSIONS`, qui n'a pas les vidéos). Le script de réduction des photos (`core/field.js`) laisse passer un fichier typé qui n'est pas une image ; un fichier sans type est d'abord essayé comme photo, puis envoyé tel quel (résultat juste). La page contrôle les tailles avant l'envoi et montre « Envoi en cours… » (R10, D-516, T045).
+- `chat:file` sert chaque fichier par `core.ranges.response` (200, 206 pour une plage, 416 ; sans cache, `nosniff`, `Content-Disposition` au nom assaini) au lieu de `FileResponse` : mêmes droits (`_file_of`), même 404 pour un message retiré ; `require_safe` (GET et `HEAD`, comme « Documents », D-518) ; jamais passive (ouvrir ou lire est une utilisation) : le lecteur ne la demande qu'à la lecture (R3, D-515).
+- Gabarit : `video.chat-video` (`controls`, `preload="none"`, `playsinline`) dans une boîte de taille fixe de la liste des fichiers, sous lui le lien du nom et la taille ; boîte carrée à l'implémentation (22.12.2026) : les vidéos du téléphone, souvent en hauteur, y tiennent aussi bien que celles en largeur ; la liste des groupes dit « Vidéo » (`display.preview`). Revue du 22.12.2026 (R3, D-515) : avec `metadata`, le navigateur demanderait seul le début de chaque vidéo affichée, aussi celles du rafraîchissement : la session serait prolongée (FR-011) et un fil de l'application occupé par vidéo ; rien n'est demandé avant l'appui sur lecture. Champ des fichiers : types acceptés et aide complétés (vidéos MP4 et MOV, 50 Mo), limites et messages des tailles rendus par le serveur pour le contrôle de la page (R10).
 - CSP : `default-src 'self'` couvre déjà les vidéos (`media-src` non défini) ; rien à changer.
 
 ### Pouce (US7, FR-028 à FR-030)
 
-- Modèle `ThumbsUp` (data-model.md). Service `set_thumbs_up(membership, message_id, *, on)` : sous le verrou de la ligne du groupe (comme l'envoi et le retrait, donc jamais de pouce sur un message en train d'être retiré) ; groupe actif (sinon `Archived`) ; message de sorte `message` dans l'historique de la personne (sinon `Message.DoesNotExist` → 404) ; retiré entre-temps : rien n'est écrit, `Retracted` → réponse 200 `{"retracted": id}` (revue R4, D-P9 : pour un sous-traitant, un 404 devient 403, D-306, et le script fermerait la conversation) ; pas le sien (`PermissionDenied` → 403) ; `on` : création dans un point de sauvegarde (la contrainte unique absorbe un double appui simultané), sinon suppression ; rend l'état du pouce du message. Le retrait d'un message (`retract`) efface ses pouces.
-- Vue `chat:thumbs_up` (`POST /discussions/<pk>/messages/<id>/pouce/`, politique `authenticated`, membre seulement) : champ `pouce` = `1` ou `0` ; réponse JSON `{"thumbs": {id: état}}` pour le script (`{"retracted": id}` pour un message retiré entre-temps), sinon retour à la conversation (`#m<id>`). Le pouce n'utilise pas l'arrêt de `request()` sur 403 : tout échec dit « Le pouce n'a pas abouti : réessayez. » et remet l'état d'avant, 409 met la conversation en lecture seule ; le rafraîchissement suivant décide (revue R4, D-P9). Ajoutée à la liste fermée des pages du sous-traitant (`apps/subcontractors/scope.py`).
-- Affichage (`display.decorate`) : une lecture des pouces des messages montrés ; état d'un message = nombre, le sien ou non, noms courts dans l'ordre. Gabarit : sous la bulle, un formulaire `form.chat-thumb[data-thumb]` (bouton `aria-pressed`, icône, nombre) sur le message d'un autre, puis les noms écrits : deux au plus, puis « et n autres », la liste complète en `title` et en texte caché ; sur le sien, sans bouton, l'icône, le nombre et les mêmes noms quand il y en a (revue R8, D-P9 : au téléphone, rien ne se survole). Les lectures ne prennent que les pouces des messages non retirés (revue A6 : une version antérieure, après un retour arrière, retire un message sans effacer ses pouces).
-- Rafraîchissement (`poll`) : `thumbs` = état des messages affichés qui ont au moins un pouce (à partir de `depuis`) ; le script remet à zéro ceux qui n'y sont plus. Le script envoie l'état voulu (`aria-pressed` inversé) et met la réponse en place sans attendre le rafraîchissement ; il numérote ses appuis et ignore, pour un message, les `thumbs` d'un rafraîchissement envoyé avant le dernier appui sur lui (revue R9, D-P9).
+- Modèle `ThumbsUp` (data-model.md). Service `set_thumbs_up(membership, message_id, *, on)` : sous le verrou de la ligne du groupe (comme l'envoi et le retrait, donc jamais de pouce sur un message en train d'être retiré) ; groupe actif (sinon `Archived`) ; message de sorte `message` dans l'historique de la personne (sinon `Message.DoesNotExist` → 404) ; retiré entre-temps : rien n'est écrit, `Retracted` → réponse 200 `{"retracted": id}` (revue R4, D-517 : pour un sous-traitant, un 404 devient 403, D-306, et le script fermerait la conversation) ; pas le sien (`PermissionDenied` → 403) ; `on` : création dans un point de sauvegarde (la contrainte unique absorbe un double appui simultané), sinon suppression ; rend l'état du pouce du message. Le retrait d'un message (`retract`) efface ses pouces.
+- Vue `chat:thumbs_up` (`POST /discussions/<pk>/messages/<id>/pouce/`, politique `authenticated`, membre seulement) : champ `pouce` = `1` ou `0` ; réponse JSON `{"thumbs": {id: état}}` pour le script (`{"retracted": id}` pour un message retiré entre-temps), sinon retour à la conversation (`#m<id>`). Le pouce n'utilise pas l'arrêt de `request()` sur 403 : tout échec dit « Le pouce n'a pas abouti : réessayez. » et remet l'état d'avant, 409 met la conversation en lecture seule ; le rafraîchissement suivant décide (revue R4, D-517). Ajoutée à la liste fermée des pages du sous-traitant (`apps/subcontractors/scope.py`).
+- Affichage (`display.decorate`) : une lecture des pouces des messages montrés ; état d'un message = nombre, le sien ou non, noms courts dans l'ordre. Gabarit : sous la bulle, un formulaire `form.chat-thumb[data-thumb]` (bouton `aria-pressed`, icône, nombre) sur le message d'un autre, puis les noms écrits : deux au plus, puis « et n autres », la liste complète en `title` et en texte caché ; sur le sien, sans bouton, l'icône, le nombre et les mêmes noms quand il y en a (revue R8, D-517 : au téléphone, rien ne se survole). Les lectures ne prennent que les pouces des messages non retirés (revue A6 : une version antérieure, après un retour arrière, retire un message sans effacer ses pouces).
+- Rafraîchissement (`poll`) : `thumbs` = état des messages affichés qui ont au moins un pouce (à partir de `depuis`) ; le script remet à zéro ceux qui n'y sont plus. Le script envoie l'état voulu (`aria-pressed` inversé) et met la réponse en place sans attendre le rafraîchissement ; il numérote ses appuis et ignore, pour un message, les `thumbs` d'un rafraîchissement envoyé avant le dernier appui sur lui (revue R9, D-517).
 - Aucun effet sur les notifications, les non-lus, le journal ni `last_message_at` (essais négatifs).
 
 ### Essais
@@ -788,9 +788,9 @@ Contrôles des vidéos (vraie structure MP4 et MOV fabriquée, 50 Mo + 1 octet, 
 
 ## Revue technique GStack (plan-eng-review, 22.12.2026, rangs 14 et 19)
 
-Cible fixe, nommée par la session du lot L7 (option B/C du choix de la cible) : les changements non validés des documents (`git diff -- specs docs`) du dossier de travail du lot, branche `l7-depot-tableaux` au commit `044a348` (contient `origin/main` à `f45ce58`) : spécifications 012 (rang 19, vidéos et pouce) et 018 (rang 14, groupe de l'entreprise), `docs/project/decisions.md` (D-P1 à D-P5), `docs/security/threat-model.md` (TM-099). Une seule revue pour les deux rangs : cette partie porte le rang 19 et les éléments communs ; le rang 14 est dans le plan de la spécification 018, sous le même titre. Les constats citent les lignes des documents relus, avant les amendements de cette revue ; le complément du 22.12.2026 ci-dessus porte déjà les amendements.
+Cible fixe, nommée par la session du lot L7 (option B/C du choix de la cible) : les changements non validés des documents (`git diff -- specs docs`) du dossier de travail du lot, branche `l7-depot-tableaux` au commit `044a348` (contient `origin/main` à `f45ce58`) : spécifications 012 (rang 19, vidéos et pouce) et 018 (rang 14, groupe de l'entreprise), `docs/project/decisions.md` (D-510 à D-514), `docs/security/threat-model.md` (TM-099). Une seule revue pour les deux rangs : cette partie porte le rang 19 et les éléments communs ; le rang 14 est dans le plan de la spécification 018, sous le même titre. Les constats citent les lignes des documents relus, avant les amendements de cette revue ; le complément du 22.12.2026 ci-dessus porte déjà les amendements.
 
-Numéros propres à cette revue : constats S1 (Step 0), A1 à A7 (architecture), Q1 à Q8 (qualité du code), P1 à P3 (performance), G1 à G18 (essais manquants) ; décisions R1 à R10 (questions D1 à D11). Les R1 à R10 de la revue du 19.12.2026 restent plus haut ; dans `tasks.md`, « revue R… » renvoie à cette revue-ci. Personne ne pouvait répondre aux questions (JP injoignable) : chaque question a reçu l'option recommandée, par décision automatique de la revue sur consigne de la session du lot, à valider par JP au premier usage (D-P6 à D-P11).
+Numéros propres à cette revue : constats S1 (Step 0), A1 à A7 (architecture), Q1 à Q8 (qualité du code), P1 à P3 (performance), G1 à G18 (essais manquants) ; décisions R1 à R10 (questions D1 à D11). Les R1 à R10 de la revue du 19.12.2026 restent plus haut ; dans `tasks.md`, « revue R… » renvoie à cette revue-ci. Personne ne pouvait répondre aux questions (JP injoignable) : chaque question a reçu l'option recommandée, par décision automatique de la revue sur consigne de la session du lot, à valider par JP au premier usage (D-514 à D-519).
 
 ### Préparation
 
@@ -940,17 +940,17 @@ Ignorée sur consigne de la session du lot (ni voix extérieure ni codex) : aucu
 
 ### Amendements de la revue (rang 19 ; appliqués au plan, à la spec, à la data-model, au contrat, aux tâches, aux décisions et à la menace)
 
-- R3 : lecteur `preload="none"` dans une boîte de taille fixe ; spec FR-027 et cas limite ; contrat de `chat:file` ; D-P7 ; tâches T039, T040, T043.
-- R4 : 200 `{"retracted": id}`, échec du pouce local au bouton, 409 en lecture seule ; spec FR-028 et cas limites ; contrat de `chat:thumbs_up` ; D-P9 ; T041, T042, T043.
-- R7 : `core.video` porte la règle des vidéos, le type inconnu a un code d'erreur ; `chat:file` en `require_safe` (`HEAD`) ; contrat ; D-P10 ; T038, T039, T040.
-- R8 : noms écrits sous la bulle, sur son propre message aussi ; spec FR-029 ; D-P9 ; T041, T042, T043.
-- R9 : un rafraîchissement plus ancien qu'un appui ne change pas ce message ; spec FR-029 et cas limite ; contrat du rafraîchissement ; D-P9 ; T042, T043.
-- R10 : tailles contrôlées par la page avant l'envoi, « Envoi en cours… » ; spec FR-008 et cas limite ; D-P8 ; nouvelle tâche T045.
-- Sans question : extension du nom enregistré (Q1 ; data-model ; T039, T040) ; pouces des messages retirés ignorés (A6 ; spec FR-030, data-model ; T041, T042) ; `_fill` avec des pouces (P3 ; T041) ; « PDF » en retour arrière (Q7 ; data-model) ; `thumbs` du rafraîchissement et vignette d'une vidéo (Q8 ; contrat) ; TM-099 (session, D-P7) ; runbook « Documents et vidéos » (T044) ; complément du 22.12.2026 ci-dessus.
+- R3 : lecteur `preload="none"` dans une boîte de taille fixe ; spec FR-027 et cas limite ; contrat de `chat:file` ; D-515 ; tâches T039, T040, T043.
+- R4 : 200 `{"retracted": id}`, échec du pouce local au bouton, 409 en lecture seule ; spec FR-028 et cas limites ; contrat de `chat:thumbs_up` ; D-517 ; T041, T042, T043.
+- R7 : `core.video` porte la règle des vidéos, le type inconnu a un code d'erreur ; `chat:file` en `require_safe` (`HEAD`) ; contrat ; D-518 ; T038, T039, T040.
+- R8 : noms écrits sous la bulle, sur son propre message aussi ; spec FR-029 ; D-517 ; T041, T042, T043.
+- R9 : un rafraîchissement plus ancien qu'un appui ne change pas ce message ; spec FR-029 et cas limite ; contrat du rafraîchissement ; D-517 ; T042, T043.
+- R10 : tailles contrôlées par la page avant l'envoi, « Envoi en cours… » ; spec FR-008 et cas limite ; D-516 ; nouvelle tâche T045.
+- Sans question : extension du nom enregistré (Q1 ; data-model ; T039, T040) ; pouces des messages retirés ignorés (A6 ; spec FR-030, data-model ; T041, T042) ; `_fill` avec des pouces (P3 ; T041) ; « PDF » en retour arrière (Q7 ; data-model) ; `thumbs` du rafraîchissement et vignette d'une vidéo (Q8 ; contrat) ; TM-099 (session, D-515) ; runbook « Documents et vidéos » (T044) ; complément du 22.12.2026 ci-dessus.
 
 ## Decision ledger (22.12.2026)
 
-Réponses : décisions automatiques de la revue, sur consigne de la session du lot L7 (22.12.2026 : JP injoignable ; prendre l'option recommandée et l'inscrire ici) ; à valider par JP au premier usage (D-P7 à D-P10 de `docs/project/decisions.md`). Rang 19 ci-dessous ; R1, R2, R5 et R6 : plan de la spec 018.
+Réponses : décisions automatiques de la revue, sur consigne de la session du lot L7 (22.12.2026 : JP injoignable ; prendre l'option recommandée et l'inscrire ici) ; à valider par JP au premier usage (D-515 à D-518 de `docs/project/decisions.md`). Rang 19 ci-dessous ; R1, R2, R5 et R6 : plan de la spec 018.
 
 ### R3: Vidéo : rien chargé avant la lecture
 Finding: Architecture A2, CRITICAL, confidence 8/10, `specs/012-groupes-discussion/plan.md:774` ; Performance P1
@@ -971,7 +971,7 @@ B) Préchargement, adresse passive
 C) Tel quel
 `preload="metadata"` : session prolongée par les vidéos qui arrivent.
 State: approved
-Actual answer: A) Aucun préchargement — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P7)
+Actual answer: A) Aucun préchargement — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-515)
 Accepted scope: `chat/_message.html` (`preload="none"`), CSS de la boîte dans `site.css` ; essais G5 (gabarit, page et rafraîchissement) et G6 (E2E : aucune demande de `chat:file` avant la lecture) ; spec FR-027 ; T039, T040, T043
 History: none
 
@@ -992,7 +992,7 @@ A) Réponse « retiré » et échec local (recommended)
 B) Tel quel
 404 (403 pour un sous-traitant), conversation fermée.
 State: approved
-Actual answer: A) Réponse « retiré » et échec local — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P9)
+Actual answer: A) Réponse « retiré » et échec local — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-517)
 Accepted scope: `set_thumbs_up` lève `Retracted`, la vue répond 200 `{"retracted": id}` ; `chat.js` traite le pouce hors de l'arrêt de `request()` ; essais G7 et G8 ; spec FR-028 ; contrat ; T041, T042, T043
 History: none
 
@@ -1013,7 +1013,7 @@ A) Règle dans le socle (recommended)
 B) Copie dans les groupes
 `chat/files.py` reprend l'aiguillage et les textes de « Documents ».
 State: approved
-Actual answer: A) Règle dans le socle — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P10)
+Actual answer: A) Règle dans le socle — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-518)
 Accepted scope: `apps/core/video.py`, `apps/core/uploads.py` (code d'erreur), `apps/documents/services.py`, `apps/chat/files.py`, `apps/chat/views_conversation.py` ; essais G1 à G4 ; T038, T039, T040
 History: none
 
@@ -1034,7 +1034,7 @@ Sous la bulle : icône, nombre, deux noms au plus, puis « et n autres » ; list
 B) Tel quel
 Noms au survol et pour les lecteurs d'écran seulement.
 State: approved
-Actual answer: A) Noms écrits — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P9)
+Actual answer: A) Noms écrits — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-517)
 Accepted scope: `display.decorate`, `chat/_message.html`, `site.css`, `chat.js` (noms mis à jour) ; essai G11 (et E2E à 320 px) ; spec FR-029 ; T041, T042, T043
 History: none
 
@@ -1055,7 +1055,7 @@ Le script numérote ses appuis et ignore les `thumbs` d'un rafraîchissement env
 B) Tel quel
 Le dernier rafraîchissement arrivé remplace l'état.
 State: approved
-Actual answer: A) L'appui le plus récent gagne — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P9)
+Actual answer: A) L'appui le plus récent gagne — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-517)
 Accepted scope: `chat.js` ; essai G10 (E2E, réponse retardée) ; spec FR-029 ; contrat du rafraîchissement ; T042, T043
 History: none
 
@@ -1076,7 +1076,7 @@ Limites et messages rendus par le serveur dans le champ (attributs `data-`) ; re
 B) Serveur seul
 Le fichier part en entier, le refus vient après.
 State: approved
-Actual answer: A) Contrôle de la page — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-P8)
+Actual answer: A) Contrôle de la page — décision automatique de la revue, consigne de la session du lot L7 (22.12.2026 : JP injoignable, option recommandée prise et inscrite) ; à valider par JP au premier usage (D-516)
 Accepted scope: `apps/chat/forms.py`, gabarit de la conversation, `chat.js` ; essai G13 (E2E) ; spec FR-008 ; nouvelle tâche T045, E2E dans T043
 History: none
 
@@ -1204,6 +1204,6 @@ Suppressed findings: `apps/core/static/core/field.js:123` — une vidéo sans ty
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
 
 - **OUTSIDE COVERAGE:** 22.12.2026 — outside voice and codex skipped on the calling session's instruction; no outside findings and no outside coverage claimed. 19.12.2026 — codex, plan-review phase — not installed (unavailable); native Claude subagent fallback launched in the background and stopped when the five-minute timer finished first, without a complete report; no outside findings and no outside coverage claimed.
-- **VERDICT:** no review CLEAR — Eng Review ISSUES OPEN (22.12.2026: 36 findings for ranks 14 and 19, 2 critical gaps closed in the plan by R2 and R3, decisions R1 to R10 taken by auto-decision of the reviewer on the lot session's instruction, to be validated by JP at first use (D-P6 to D-P11); 19.12.2026: 55 findings mapped to tasks T1–T11) — eng review required
+- **VERDICT:** no review CLEAR — Eng Review ISSUES OPEN (22.12.2026: 36 findings for ranks 14 and 19, 2 critical gaps closed in the plan by R2 and R3, decisions R1 to R10 taken by auto-decision of the reviewer on the lot session's instruction, to be validated by JP at first use (D-514 to D-519); 19.12.2026: 55 findings mapped to tasks T1–T11) — eng review required
 
 NO UNRESOLVED DECISIONS

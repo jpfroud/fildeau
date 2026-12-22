@@ -44,7 +44,7 @@ VIDEOS = frozenset({MP4, MOV})
 IMAGES = frozenset({JPEG, PNG, WEBP})
 DOCUMENT_MAX_SIZE = CONTENT_TYPES[PDF].max_size
 # Envoi de plusieurs fichiers : 10 au plus (comme la V1) ; 200 Mo en tout, règle du socle
-# partagée avec les groupes (``core.video.MAX_TOTAL_SIZE``, lot L7, D-P10).
+# partagée avec les groupes (``core.video.MAX_TOTAL_SIZE``, lot L7, D-518).
 MAX_FILES = 10
 # Choix proposés par le sélecteur de fichiers (types et extensions) ; le contenu décide.
 ACCEPT = ",".join(

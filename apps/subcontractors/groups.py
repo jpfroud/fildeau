@@ -19,7 +19,7 @@ service) : une erreur annule le geste.
 Une fin annoncée (``end_announced``) s'écrit dans le groupe au nom du sous-traitant, s'il en
 est membre et que le groupe est actif ; les membres sont prévenus comme pour tout message.
 
-Groupe de l'entreprise (lot L7, US9 ; FR-031 à FR-033, D-P3 à D-P6, D-P11) : à chaque geste
+Groupe de l'entreprise (lot L7, US9 ; FR-031 à FR-033, D-512 à D-514, D-519) : à chaque geste
 sur un compte sous-traitant (création, modification, même sans changement, fin d'accès), sous
 les verrous des entreprises touchées, pris ensemble dans l'ordre des identifiants après celui
 du compte et avant tout groupe. Créé quand un compte actif a un accès qui court (nom de
@@ -277,14 +277,14 @@ def _night(pk: int, today) -> str:
     if link is None:
         if not is_open:
             return ""
-        # Entreprise d'avant le lot : sans personne, au nom de qui l'a enregistrée (D-P6).
+        # Entreprise d'avant le lot : sans personne, au nom de qui l'a enregistrée (D-514).
         _create_company_group(company, people, actor=None, on_behalf=company.created_by)
         return "created"
     return _follow_access(link, is_open, actor=None)
 
 
 def nightly(today=None) -> Night:
-    """Passage de la nuit (D-P11) : chaque entreprise qui a un compte ou un groupe, dans sa
+    """Passage de la nuit (D-519) : chaque entreprise qui a un compte ou un groupe, dans sa
     transaction ; une entreprise en échec est notée (type d'erreur seul) et n'arrête pas les
     autres."""
     today = today or timezone.localdate()

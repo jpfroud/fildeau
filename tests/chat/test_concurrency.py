@@ -82,7 +82,7 @@ def test_a_message_arriving_while_reading_starts_a_new_line(bureau, technicien, 
     assert [(count, read_at is None) for count, read_at in lines] == [(1, False), (1, True)]
 
 
-# Pouce (lot L7, FR-028 ; D-P2) -----------------------------------------------------------------
+# Pouce (lot L7, FR-028 ; D-511) -----------------------------------------------------------------
 
 
 def _thumb(group, user, message, on=True):

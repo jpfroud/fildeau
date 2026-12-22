@@ -263,7 +263,7 @@ def _named(write):
 
 def _add(group, user, actor, *, silent=False) -> Membership:
     """Membre ajouté (ou qui s'ajoute) : ligne d'information, lu jusqu'à elle (FR-002b).
-    ``silent`` (la nuit, lot L7, D-P6) : ``actor`` est la personne au nom de qui le groupe est
+    ``silent`` (la nuit, lot L7, D-514) : ``actor`` est la personne au nom de qui le groupe est
     tenu ; personne n'est prévenu et le journal n'a pas d'auteur."""
     if not user.is_active:
         raise ValidationError(NOT_ACTIVE_ACCOUNT)
@@ -416,7 +416,7 @@ def reactivate(group, *, actor) -> None:
 def linked_create(*, actor, name, members=(), on_behalf=None) -> Group:
     """Groupe lié (chantier, entreprise) : la personne qui a agi en est membre, comme pour toute
     création ; les autres membres (comptes actifs) sont ajoutés et prévenus. Sans personne (la
-    nuit : groupe d'une entreprise enregistrée avant le lot L7, D-P6) : lignes, « créé par »
+    nuit : groupe d'une entreprise enregistrée avant le lot L7, D-514) : lignes, « créé par »
     et « ajouté par » au nom de ``on_behalf`` (le schéma veut une personne), qui n'est membre
     que si son compte est actif ; personne n'est prévenu ; journal sans auteur. Un nom déjà pris
     lève l'erreur de la base dans ce point de sauvegarde : l'appelant essaie le suivant."""
@@ -463,7 +463,7 @@ def linked_remove(group, *, actor, user) -> bool:
 @transaction.atomic
 def linked_archive(group, *, actor=None) -> bool:
     """Archivage d'un groupe lié (groupe d'une entreprise dont plus aucun accès ne court, lot L7,
-    D-P4) : par un geste sur un compte, avec la ligne d'information et le journal au nom de la
+    D-513) : par un geste sur un compte, avec la ligne d'information et le journal au nom de la
     personne ; la nuit, sans personne (ni ligne, ni « archivé par », journal sans auteur).
     Déjà archivé : rien (False)."""
     group = _lock(group)
@@ -480,7 +480,7 @@ def linked_archive(group, *, actor=None) -> bool:
 
 @transaction.atomic
 def linked_reactivate(group, *, actor=None, name=None) -> bool:
-    """Réactivation d'un groupe lié (D-P4) ; ``name`` le renomme en même temps (son nom a été
+    """Réactivation d'un groupe lié (D-513) ; ``name`` le renomme en même temps (son nom a été
     repris par un groupe actif). Nom pris : l'erreur de la base, dans le point de sauvegarde de
     l'appelant, qui essaie le suivant. Déjà actif : rien (False)."""
     group = _lock(group)
@@ -638,7 +638,7 @@ def retract(group, message_id, *, actor) -> bool:
     return True
 
 
-# Pouce (lot L7, US7 ; FR-028 à FR-030, D-P2, D-P9) ------------------------------------------
+# Pouce (lot L7, US7 ; FR-028 à FR-030, D-511, D-517) ------------------------------------------
 
 
 @transaction.atomic

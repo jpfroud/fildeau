@@ -31,9 +31,9 @@ EXTENSIONS = {
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
 # Code de l'erreur d'un type inconnu : une rubrique qui accepte d'autres types (vidéos) la
-# remplace par son propre message sans chercher le texte (lot L7, revue R7, D-P10).
+# remplace par son propre message sans chercher le texte (lot L7, revue R7, D-518).
 UNKNOWN_TYPE = "unknown_type"
-# Fichier trop lourd ; la page d'envoi d'un groupe le montre avant l'envoi (lot L7, D-P8).
+# Fichier trop lourd ; la page d'envoi d'un groupe le montre avant l'envoi (lot L7, D-516).
 TOO_LARGE_FILE = "Le fichier « {name} » dépasse {limit}."
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})

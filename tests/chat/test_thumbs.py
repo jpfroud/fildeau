@@ -1,4 +1,4 @@
-"""Pouce sur un message (spec 012, US7, FR-028 à FR-030 ; lot L7, rang 19 ; D-P2, D-P9, TM-099).
+"""Pouce sur un message (spec 012, US7, FR-028 à FR-030 ; lot L7, rang 19 ; D-511, D-517, TM-099).
 
 Un seul par personne et par message d'un autre membre ; ni sur le sien, ni sur une ligne
 d'information, un message retiré ou dans un groupe archivé ; aucune notification, aucun non-lu,

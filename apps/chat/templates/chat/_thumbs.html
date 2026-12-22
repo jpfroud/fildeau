@@ -1,4 +1,4 @@
-{# Pouce d'un message (lot L7, FR-028, FR-029, D-P2, D-P9) : sur le message d'un autre, dans un groupe actif, un bouton (enfoncé : le sien est mis) ; sinon le nombre seul, quand il y en a. Deux noms écrits au plus, puis « et n autres » ; la liste entière au survol et pour les lecteurs d'écran. chat.js met à jour les mêmes éléments. #}
+{# Pouce d'un message (lot L7, FR-028, FR-029, D-511, D-517) : sur le message d'un autre, dans un groupe actif, un bouton (enfoncé : le sien est mis) ; sinon le nombre seul, quand il y en a. Deux noms écrits au plus, puis « et n autres » ; la liste entière au survol et pour les lecteurs d'écran. chat.js met à jour les mêmes éléments. #}
 {% with state=message.thumbs %}
 {% if not message.mine and group.is_active %}
   <form class="chat-thumbs" method="post" action="{% url 'chat:thumbs_up' group.pk message.pk %}" data-thumbs="{{ message.pk }}" data-thumb>

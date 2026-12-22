@@ -5133,7 +5133,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 /* Nom entier, sur plusieurs lignes au besoin : un nom coupé ne dit plus quel document c'est. */
 .chat-doc-name { flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .chat-doc-size { flex: none; color: var(--muted); font-size: 0.8rem; }
-/* Vidéo d'un message (lot L7, D-P1, D-P7) : boîte carrée de taille fixe (une vidéo du téléphone,
+/* Vidéo d'un message (lot L7, D-510, D-515) : boîte carrée de taille fixe (une vidéo du téléphone,
    en hauteur comme en largeur, y tient et la page ne saute pas) ; rien n'est chargé avant
    « Lire » ; le lien en dessous (nom, « Vidéo », taille) ouvre le fichier. */
 .chat-video { flex: 1 1 100%; display: grid; gap: 0.3rem; margin: 0; max-width: 18rem; }

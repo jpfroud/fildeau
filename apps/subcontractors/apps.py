@@ -32,7 +32,7 @@ class SubcontractorsConfig(AppConfig):
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (apps/core/management/commands/purge_expired.py) :
-        appareils des accès terminés (R10), puis groupes des entreprises (lot L7, D-P11). Rend la
+        appareils des accès terminés (R10), puis groupes des entreprises (lot L7, D-519). Rend la
         ligne du compte rendu (vide : rien) ; une entreprise en échec : le crochet finit en échec
         après toutes les autres, sa ligne en nombres écrite au journal du serveur avant."""
         import logging

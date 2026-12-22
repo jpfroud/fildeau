@@ -67,7 +67,7 @@ def test_the_conversation_shows_thumbnails_and_document_names(
     assert "<b>Devis</b>" not in page
 
 
-# Vidéos (lot L7, US6 ; FR-027, D-P1, D-P7, revue R3 et R7) -----------------------------------
+# Vidéos (lot L7, US6 ; FR-027, D-510, D-515, revue R3 et R7) -----------------------------------
 
 
 def _video(message, name="visite.mp4", content=None, position=0):
@@ -132,7 +132,7 @@ def test_a_video_is_refused_to_others_and_after_a_retraction(
 
 def test_the_player_loads_nothing_before_a_tap(login_client, technicien_b, group, message):
     """Rien n'est demandé avant la lecture : la session ne s'allonge pas toute seule (revue R3,
-    D-P7) ; le nom et la taille ouvrent le fichier."""
+    D-515) ; le nom et la taille ouvrent le fichier."""
     item = _video(message, name="<b>Visite</b>.mp4")
     page = login_client(technicien_b).get(reverse("chat:conversation", args=[group.pk]))
     page = page.content.decode()

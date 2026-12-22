@@ -254,9 +254,9 @@ def retract(request, pk, message_id):
 @require_POST
 def thumbs_up(request, pk, message_id):
     """Pouce mis (``pouce=1``) ou retiré (``pouce=0``) sur le message d'un autre membre (lot L7,
-    FR-028, D-P2) : répéter ne change rien ; JSON ``{"thumbs": {id: état}}`` pour le script,
+    FR-028, D-511) : répéter ne change rien ; JSON ``{"thumbs": {id: état}}`` pour le script,
     sinon retour au message. Retiré entre-temps : 200 ``{"retracted": id}``, jamais une erreur
-    qui fermerait la conversation (revue R4, D-P9) ; groupe archivé : 409. Ni notification ni
+    qui fermerait la conversation (revue R4, D-517) ; groupe archivé : 409. Ni notification ni
     journal (FR-030)."""
     membership = membership_or_403(request.user, pk)
     wanted = request.POST.get("pouce")
@@ -301,7 +301,7 @@ def _file_of(request, pk) -> MessageFile:
 def file(request, pk):
     """Photo, PDF ou vidéo d'un message (TM-036) : type reconnu à l'envoi, jamais deviné, sans
     cache, affiché dans le navigateur ; servi par plages (l'iPhone lit une vidéo par plages,
-    lot L7, D-P1), ``HEAD`` compris (``core.ranges``, comme « Documents », D-P10)."""
+    lot L7, D-510), ``HEAD`` compris (``core.ranges``, comme « Documents », D-518)."""
     item = _file_of(request, pk)
     return ranges.response(
         request, item.file, content_type=item.content_type, filename=item.original_name

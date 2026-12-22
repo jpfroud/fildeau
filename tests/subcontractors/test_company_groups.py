@@ -1,4 +1,4 @@
-"""Groupe de l'entreprise (spec 018, US9 ; lot L7, rang 14 ; D-P3 à D-P6, D-P11, TM-099).
+"""Groupe de l'entreprise (spec 018, US9 ; lot L7, rang 14 ; D-512 à D-514, D-519, TM-099).
 
 Créé au premier compte dont l'accès court, tenu à chaque geste sur un compte de l'entreprise,
 archivé quand plus aucun accès ne court et réactivé quand un accès reprend ; la nuit, sans
@@ -247,7 +247,7 @@ def test_two_first_accounts_at_once_make_one_group(bureau, direction, firm):
 def test_the_night_creates_silently_in_the_name_of_who_registered_the_company(
     bureau, direction, make_user
 ):
-    """Entreprise d'avant le lot (revue R2, D-P6) : personne n'est prévenu ; journal sans auteur ;
+    """Entreprise d'avant le lot (revue R2, D-514) : personne n'est prévenu ; journal sans auteur ;
     la personne qui l'a enregistrée, partie depuis, n'en est pas membre."""
     gone = make_user("bureau.parti.test", role="bureau", is_active=False)
     older = factories.company(gone, name="Ancienne Entreprise SA")
@@ -277,7 +277,7 @@ def test_a_form_saved_without_change_puts_back_a_missing_member(bureau, firm):
 def test_the_night_failure_of_a_company_makes_the_purge_fail_after_the_others(
     bureau, firm, monkeypatch
 ):
-    """Revue R6, D-P11 : la surveillance de l'effacement de la nuit alerte."""
+    """Revue R6, D-519 : la surveillance de l'effacement de la nuit alerte."""
     other = factories.company(bureau, name="Carrelage Essai SA", trade="Carrelage")
     factories.subcontractor(firm)
     factories.subcontractor(other)

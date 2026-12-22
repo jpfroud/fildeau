@@ -16,7 +16,7 @@ from .services import clean_name
 
 # Caractères du nom du groupe dans le champ d'écriture (G2) : deux lignes au plus à 320 px.
 PLACEHOLDER_NAME = 24
-# Fichiers d'un message : ceux de la V1 et les vidéos MP4 et MOV (lot L7, D-P1).
+# Fichiers d'un message : ceux de la V1 et les vidéos MP4 et MOV (lot L7, D-510).
 VIDEO_CHOICES = [*VIDEO_TYPES, *(ext for kind in VIDEO_TYPES.values() for ext in kind)]
 ACCEPTED = ",".join([ACCEPTED_FILES, *VIDEO_CHOICES])
 FILES_HINT = "Photo ou PDF (20 Mo au plus), vidéo MP4 ou MOV (50 Mo au plus) ; 200 Mo par envoi."
@@ -24,7 +24,7 @@ FILES_HINT = "Photo ou PDF (20 Mo au plus), vidéo MP4 ou MOV (50 Mo au plus) ; 
 
 def size_limits() -> dict[str, str]:
     """Limites et messages des tailles, rendus dans le champ des fichiers : la page refuse avant
-    l'envoi, avec les mots du serveur, qui garde tous ses contrôles (revue R10, D-P8)."""
+    l'envoi, avec les mots du serveur, qui garde tous ses contrôles (revue R10, D-516)."""
     return {
         "data-max-file": str(MAX_ATTACHMENT_SIZE),
         "data-max-video": str(VIDEO_MAX_SIZE),
@@ -108,7 +108,7 @@ class AddMembersForm(forms.Form):
 
 class MessageForm(forms.Form):
     """Zone d'écriture : texte, fichiers (photos préparées au téléphone, ``data-reduce`` ;
-    tailles contrôlées avant l'envoi, D-P8) et jeton d'envoi de la page (research.md R7)."""
+    tailles contrôlées avant l'envoi, D-516) et jeton d'envoi de la page (research.md R7)."""
 
     text = forms.CharField(
         label="Message",

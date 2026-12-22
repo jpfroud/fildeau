@@ -14,7 +14,7 @@ from apps.interventions.colors import initials, short_name
 from .models import Event, Message, ThumbsUp
 
 PREVIEW_LENGTH = 70
-# Pouce (lot L7, FR-029, D-P9) : noms écrits sous la bulle, deux au plus, puis « et n autres » ;
+# Pouce (lot L7, FR-029, D-517) : noms écrits sous la bulle, deux au plus, puis « et n autres » ;
 # la liste entière au survol et pour les lecteurs d'écran.
 SHOWN_NAMES = 2
 NO_THUMBS = {"count": 0, "mine": False, "names": "", "shown": ""}

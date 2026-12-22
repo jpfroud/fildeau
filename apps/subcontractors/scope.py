@@ -48,7 +48,7 @@ OPEN_TO_SUBCONTRACTORS = frozenset(
         "chat:away",
         "chat:mute",
         "chat:retract",
-        "chat:thumbs_up",  # pouce (lot L7, D-P2)
+        "chat:thumbs_up",  # pouce (lot L7, D-511)
         "chat:members",
         "chat:file",
         "chat:thumb",

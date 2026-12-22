@@ -1,6 +1,6 @@
 """Fichiers des messages (D-234, research.md R5, TM-036) : les contrôles des pièces jointes de la
 V1, puis la chaîne des photos du terrain ; les vidéos avec les règles de « Documents » (lot L7,
-D-P1 : règle partagée ``core.video``, D-P10).
+D-510 : règle partagée ``core.video``, D-518).
 
 1. ``check_all`` : 200 Mo au plus par envoi ; chaque fichier reconnu sur son contenu (PDF, ou
    image JPEG, PNG, WebP dont l'en-tête est lu sans rien décoder ; vidéo MP4 ou MOV dont la

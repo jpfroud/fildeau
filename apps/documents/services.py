@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 def _check(uploaded):
     """Fichier accepté (``CheckedFile``) ou ValidationError : la règle du socle (vidéo par sa
-    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-P10)."""
+    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-518)."""
     return video.check_upload(uploaded, max_size=DOCUMENT_MAX_SIZE)
 
 

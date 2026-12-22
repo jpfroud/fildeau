@@ -16,8 +16,8 @@
    - Un envoi abouti ne vide que ce qui est parti : le texte écrit ou les fichiers choisis
      pendant l'envoi restent (revue GStack).
    - Les tailles sont contrôlées avant l'envoi, avec les limites et les messages que le serveur
-     a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-P8).
-   - Pouce (lot L7, D-P9) : un échec ne ferme jamais la conversation ; le rafraîchissement met
+     a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-516).
+   - Pouce (lot L7, D-517) : un échec ne ferme jamais la conversation ; le rafraîchissement met
      les pouces à jour, sauf pour un message touché par un appui plus récent que lui. */
 (function () {
   "use strict";
@@ -48,7 +48,7 @@
   var stopped = false;
   var sending = false;
   /* Appuis sur le pouce numérotés : un rafraîchissement parti avant le dernier appui sur un
-     message ne change pas ce message (revue R9, D-P9). */
+     message ne change pas ce message (revue R9, D-517). */
   var taps = 0;
   var lastTap = {};
 
@@ -527,7 +527,7 @@
     var tokenField = compose.querySelector("input[name=token]");
     var sendingLine = compose.querySelector("[data-sending]");
 
-    /* Tailles contrôlées avant l'envoi (revue R10, D-P8) : limites et messages viennent du
+    /* Tailles contrôlées avant l'envoi (revue R10, D-516) : limites et messages viennent du
        serveur, dans le champ ; rien ne part au-delà, le texte reste. Le serveur refait tout. */
     var tooLarge = function () {
       if (!files || !files.files.length) {
@@ -637,7 +637,7 @@
         send.disabled = true;
       }
       if (sendingLine && files && files.files.length) {
-        sendingLine.hidden = false;  // « Envoi en cours… » jusqu'à la réponse (D-P8)
+        sendingLine.hidden = false;  // « Envoi en cours… » jusqu'à la réponse (D-516)
       }
       var data = new FormData(compose);
       data.set("apres", String(last));

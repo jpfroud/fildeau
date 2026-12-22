@@ -21,7 +21,7 @@ MAX_FILES = 10
 PAGE_SIZE = 50
 JPEG = "image/jpeg"
 PDF = "application/pdf"
-# Vidéos (lot L7, D-P1) : les règles de « Documents » (core.video).
+# Vidéos (lot L7, D-510) : les règles de « Documents » (core.video).
 VIDEOS = (MP4, MOV)
 
 
@@ -61,7 +61,7 @@ class Group(models.Model):
             ),
             models.CheckConstraint(condition=~Q(name=""), name="chat_group_name_not_empty"),
             # Archivé par une personne, ou la nuit sans personne (groupe d'une entreprise dont
-            # plus aucun accès ne court, lot L7, D-P4) : jamais une personne sans archivage.
+            # plus aucun accès ne court, lot L7, D-513) : jamais une personne sans archivage.
             models.CheckConstraint(
                 condition=Q(archived_by__isnull=True) | Q(archived_at__isnull=False),
                 name="chat_group_archived_by_only_archived",
@@ -202,7 +202,7 @@ class Message(models.Model):
 
 class MessageFile(models.Model):
     """Une photo (réenregistrée en JPEG), un PDF (D-234) ou une vidéo MP4 ou MOV gardée telle
-    quelle (lot L7, D-P1) d'un message."""
+    quelle (lot L7, D-510) d'un message."""
 
     message = models.ForeignKey(
         Message, verbose_name="message", on_delete=models.CASCADE, related_name="files"
@@ -244,7 +244,7 @@ class MessageFile(models.Model):
 
 
 class ThumbsUp(models.Model):
-    """Pouce d'un membre sur le message d'un autre (lot L7, FR-028, D-P2) : un par personne et
+    """Pouce d'un membre sur le message d'un autre (lot L7, FR-028, D-511) : un par personne et
     par message ; ni notification, ni non-lu (FR-030) ; effacé quand le message est retiré."""
 
     message = models.ForeignKey(

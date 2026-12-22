@@ -302,7 +302,7 @@ def test_a_refused_files_only_send_to_an_archived_group_keeps_nothing_to_copy(
     assert "chat-kept-text" not in response.content.decode()
 
 
-# Vidéos (lot L7, US6 ; FR-008, FR-027, D-P1, revue R7 et Q1) ----------------------------------
+# Vidéos (lot L7, US6 ; FR-008, FR-027, D-510, revue R7 et Q1) ----------------------------------
 
 
 def test_mp4_and_mov_videos_are_kept_as_they_are(media, technicien, group):

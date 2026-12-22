@@ -9,9 +9,10 @@ Deux fichiers variables (graisses 400 à 800), dans apps/core/static/core/fonts/
   fildeau-sans-narrow.woff2  contours resserrés à 82 % : les autres textes du bureau. Un contour
                              resserré perd l'épaisseur de ses traits : la graisse la lui rend.
 Ce qui est fait à la police : lettres utiles seulement, axe optique fixé, graisses de l'application
-calées sur celles des maquettes, crénage gardé, sauf autour du point et de la virgule des nombres,
-chiffres de même largeur (« tabular-nums ») un peu moins espacés, apostrophe du clavier montrée
-courbe comme sur les maquettes, lettres resserrées pour le second fichier. Rien n'est redessiné.
+calées sur celles des maquettes, crénage gardé, sauf dans un nombre (point, virgule, apostrophe des
+milliers), chiffres de même largeur (« tabular-nums ») un peu moins espacés, apostrophe du clavier
+montrée courbe comme sur les maquettes, lettres resserrées pour le second fichier. Rien n'est
+redessiné.
 
 Rejouer la fabrique depuis zéro (rend les octets du dépôt, sinon code 1) :
   docker run --rm -v "$PWD:/depot" -w /depot python:3.14-slim-trixie sh -c \\
@@ -81,6 +82,10 @@ FEATURES = ["kern", "tnum"]
 # Largeur de ces chiffres (sur 2048) : celle des chiffres d'Apple dans Safari, 4 % de moins que
 # chez Inter ; dates, heures et montants tiennent ainsi dans les mêmes colonnes.
 FIGURE_WIDTH = 1270
+# Les classes de signes d'Inter qui touchent un nombre, et la place à ajouter entre l'apostrophe des
+# milliers et le 7 (sur 2048) : l'écart devient celui des autres chiffres, un dixième de cadratin.
+FIGURES, POINTS, APOSTROPHES = "0123456789", ".,…", "'’”"
+SEVEN_GAP = 86
 # L'apostrophe du clavier (U+0027) prend le dessin de l'apostrophe typographique (U+2019), celle des
 # maquettes : « Aujourd’hui », « CHF 21’500.00 » (D-605). Les textes ne changent pas : la recherche,
 # la copie, les exports et les lecteurs d'écran gardent U+0027.
@@ -125,7 +130,7 @@ def build(original, weights, ratio=1.0):
     limits = {"opsz": OPTICAL_SIZE, "wght": (lightest, lightest, boldest)}
     font = instancer.instantiateVariableFont(font, limits)
     tighten_figures(font)
-    loosen_dates(font)
+    loosen_numbers(font)
     if ratio != 1:
         squeeze(font, ratio)
     remap(font, weights)
@@ -175,27 +180,34 @@ def tighten_figures(font):
         metrics[name] = (FIGURE_WIDTH, glyph.xMin)
 
 
-def loosen_dates(font):
-    """Inter glisse le point sous le 7 : « 07.12 » se lisait « 0712 ». Il garde sa place (D-605)."""
-    for value in date_pairs(font):
-        value.XAdvance = 0
-        if hasattr(value, "XAdvDevice"):
-            del value.XAdvDevice
+def loosen_numbers(font):
+    """Inter glisse le point sous le 7, et le 7 contre l'apostrophe : « 07.12 » se lisait « 0712 »,
+    « 48'763 » se lisait « 48763 ». Le point garde sa place, le 7 a celle des autres (D-605)."""
+    for value in [*pairs(font, FIGURES, POINTS), *pairs(font, POINTS, FIGURES)]:
+        space(value, 0)
+    for value in list(pairs(font, APOSTROPHES, "7")):
+        space(value, SEVEN_GAP)
 
 
-def date_pairs(font):
-    """Le crénage non nul entre un chiffre et le point ou la virgule, dans les deux sens."""
+def space(value, advance):
+    """La même valeur de crénage à toutes les graisses."""
+    value.XAdvance = advance
+    if hasattr(value, "XAdvDevice"):
+        del value.XAdvDevice
+
+
+def pairs(font, before, after):
+    """Le crénage non nul entre un signe de « before » et un signe de « after »."""
     names = font.getBestCmap()
-    figures = {names[ord(sign)] for sign in "0123456789"}
-    points = {names[ord(sign)] for sign in ".,…"}  # une seule classe chez Inter
+    before, after = ({names[ord(sign)] for sign in signs} for signs in (before, after))
     for lookup in font["GPOS"].table.LookupList.Lookup:
         for table in lookup.SubTable:
             for first, second, value in pair_values(getattr(table, "ExtSubTable", table)):
                 if not value.XAdvance and not getattr(value, "XAdvDevice", None):
                     continue
-                if (figures & first and points & second) or (points & first and figures & second):
-                    if not first | second <= figures | points:
-                        sys.exit("crénage inattendu : une lettre dans la classe d'un chiffre")
+                if before & first and after & second:
+                    if not (first <= before and second <= after):
+                        sys.exit("crénage inattendu : un autre signe dans la même classe")
                     yield value
 
 
@@ -304,8 +316,10 @@ def control(name, data):
         sys.exit(f"{name} : lettres absentes {' '.join(missing)}")
     if any(table[code] != table[drawn] for code, drawn in DRAWN_AS.items()):
         sys.exit(f"{name} : l'apostrophe du clavier garde son dessin droit")
-    if list(date_pairs(font)):
+    if [*pairs(font, FIGURES, POINTS), *pairs(font, POINTS, FIGURES)]:
         sys.exit(f"{name} : un chiffre et le point d'une date sont rapprochés")
+    if not all(value.XAdvance > 0 for value in pairs(font, APOSTROPHES, "7")):
+        sys.exit(f"{name} : le 7 colle à l'apostrophe des milliers")
     figures = {name: to for part in figure_tables(font) for name, to in part.mapping.items()}
     stems = {}
     for weight in WEIGHTS:

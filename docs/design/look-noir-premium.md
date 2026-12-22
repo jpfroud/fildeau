@@ -100,7 +100,7 @@ Une police, « Fildeau Sans », servie par l'application et la même sur tous le
 - **Graisses** 400 à 800 dans chaque fichier, avec toutes les valeurs entre deux ; l'épaisseur est réglée dans le fichier pour coller aux maquettes, sans rien compenser dans la feuille.
 - **Chiffres de même largeur** (`tabular-nums`) là où ils s'alignent : tableaux, heures, montants, champs de date, d'heure et de nombre ; naturels dans les phrases et les numéros de téléphone.
 - **Apostrophe** : celle du clavier se dessine courbe, comme sur les maquettes ; le texte garde le signe du clavier, pour la recherche, la copie, les exports et les lecteurs d'écran (D-605).
-- **Point d'une date ou d'un montant** : à sa place entre les deux chiffres, sans rapprochement ; « 07.12.2026 » se lisait « 0712.2026 » (D-605).
+- **Point d'une date ou d'un montant** : à sa place entre les deux chiffres, sans rapprochement ; « 07.12.2026 » se lisait « 0712.2026 » (D-605) ; de même, un 7 garde après l'apostrophe des milliers l'écart des autres chiffres : « 48'763.20 » se lisait « 48763.20 ».
 - **Repli** : le temps que la police arrive, celle de l'appareil, réglée à la même largeur et aux mêmes hauteurs de ligne ; rien ne bouge. Une lettre hors du fichier (⋯, ☰, 👋) vient aussi de l'appareil.
 - Les PDF gardent leur propre police (ADR-0003).
 

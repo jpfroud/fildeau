@@ -12,8 +12,8 @@ CORE = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core"
 FONTS = CORE / "fonts"
 SHA256 = {
     "LICENSE": "1a54a25c3b06206e87fbffe665f525b814f6fb576317d9821a1a19ee6f41a69e",
-    "fildeau-sans-narrow.woff2": "1193203131e48e95d514a514ed5fcd5bbb5cf6fe1742530610787f3207c78507",
-    "fildeau-sans.woff2": "cb4634d54340ff2cd8406e9713a42cc998b773b4016a037b8790432f09229478",
+    "fildeau-sans-narrow.woff2": "912fe83668e85bf9bb6bebc86d8ebc59cd3b1abffd74db5942d9ac15f2c65a81",
+    "fildeau-sans.woff2": "636ac3023001f5c5b534279bc4b069151eb17a00c88d4a0b535484a68a3471e2",
 }
 
 

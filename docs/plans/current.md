@@ -1149,11 +1149,11 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
   parcours tapait une durée dans l'ancien champ unique : corrigé. ruff, `makemigrations --check`, contrôles Django,
   contrôles du socle, Bandit et Gitleaks (contenu des fusions compris), propres. **Pas fait** : les autres parcours, vrai
   Safari d'iOS, revue GStack de l'assemblage, CI (rien n'est poussé).
-- **Vu et laissé** : dans la police, l'apostrophe des milliers touche un 7 (« 48'763.20 », « 17'700.00 ») et ne se voit
-  presque plus au téléphone. Le crénage d'Inter les rapproche ; `scripts/build_fonts.py` l'ôte déjà autour du point des
-  dates (`date_pairs`, D-605) : y ajouter l'apostrophe, refaire les deux fichiers. Avec un nom de trente lettres
-  larges, bexio allumé ou éteint, les lieux d'« À facturer » sont coupés après deux lignes à 1280 px, et le client d'un
-  chantier l'est sur la fiche d'un demandeur au téléphone (à 320 px, un nom ordinaire aussi).
+- **Corrigé après la réunion** : dans la police, l'apostrophe des milliers se collait au 7 (« 48'763.20 » se lisait
+  « 48763.20 ») ; il a l'écart des autres chiffres (`scripts/build_fonts.py`, D-605), les deux fichiers sont refaits.
+- **Vu et laissé** : avec un nom de trente lettres larges, bexio allumé ou éteint, les lieux d'« À facturer » sont
+  coupés après deux lignes à 1280 px, et le client d'un chantier l'est sur la fiche d'un demandeur au téléphone (à
+  320 px, un nom ordinaire aussi).
 - **Pour un lot qui la fusionne** : d'abord la liste « En fusionnant `look-lumiere` » du lot L8, plus haut ; en plus,
   ces essais échouent exprès tant que le lot n'est pas rangé.
   - Une vue neuve : `tests/test_access_inventory.py`. Une adresse qui ouvre un objet neuf : `tests/two_teams.py`, avec

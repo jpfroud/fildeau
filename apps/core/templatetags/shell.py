@@ -92,7 +92,9 @@ class MessagesAfterHeadNode(template.Node):
         items = format_html_join(
             "",
             '<li class="message {}">{}</li>',
-            ((getattr(message, "tags", ""), message) for message in messages),
+            # Le texte du message, comme {{ message }} : gardé s'il a été marqué sûr (le lien du
+            # rappel de la double authentification), échappé sinon.
+            ((getattr(message, "tags", ""), str(message)) for message in messages),
         )
         block = format_html('<div role="status"><ul class="messages">{}</ul></div>', items)
         # Le rendu d'un nœud est repris tel quel par le gabarit : le contenu est déjà échappé par

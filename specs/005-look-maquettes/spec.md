@@ -310,7 +310,7 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Bouton « Filtrer » des formulaires de filtres | Corrigé (D-399) : un choix met la liste à jour seul, le formulaire reste tel quel ; Entrée dans un champ applique | Décision 16 |
 | Ce qui aide à décider sous le formulaire | Corrigé (D-368) : au-dessus au téléphone, à droite dès 1024 px (`form-with-aid`), d'abord au dépôt | Décision 14 |
 | « Annuler » absent d'un formulaire sur deux ; quatre textes pour « Enregistrer » ; formulaire du véhicule dans un cadre de toute la largeur | Corrigé (D-368) : « Annuler » à droite du bouton principal, « Enregistrer » pour une modification, un seul cadre de 46 rem | C-F9, V-G17 |
-| Message après un enregistrement avant l'en-tête, à côté de la barre du haut | Corrigé (D-365) : juste après l'en-tête, sur toute la largeur | defauts.md F8, G12 |
+| Message après un enregistrement avant l'en-tête, à côté de la barre du haut | Corrigé (D-365) : juste après l'en-tête, sur toute la largeur ; lien d'un message gardé, après tout l'en-tête d'une conversation, lu au téléphone sur l'accueil du bureau (revue du lot L2) | defauts.md F8, G12 |
 | Titre long coupé au milieu d'un mot court (« Pe-tit ») | Corrigé (D-365) : coupure à la syllabe pour un mot de 12 lettres au moins | Balayage L2 |
 | Carré d'icône et pastille collés au bas de la carte d'en-tête (document, entreprise, sous-traitant) ; icône collée aux titres d'un chantier | Corrigé : même marge en bas qu'en haut ; icône centrée à 8 px du mot | C-F1, C-F2 |
 | Recherche du répertoire avec un bouton « Rechercher » | Corrigé : la barre de recherche commune des listes, envoyée par Entrée | C-F13 |

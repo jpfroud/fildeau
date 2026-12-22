@@ -3,7 +3,8 @@
 Le message (« Véhicule enregistré. ») se lit juste après l'en-tête de la page (retour, titre et sa
 date), jamais avant lui : avant, il prenait la ligne du titre à côté de la barre du haut, et le
 titre descendait sous lui. Le contenu de la page est écrit par chaque gabarit ; la fin de son
-en-tête est cherchée dans le texte rendu.
+en-tête est cherchée dans le texte rendu. Un en-tête qui ne suit pas le modèle commun (la
+conversation d'un groupe : retour, avatar, titre, membres et outils) porte « data-page-head ».
 """
 
 from html.parser import HTMLParser
@@ -13,8 +14,9 @@ WINDOW = 20_000
 
 
 class _HeadEnd(HTMLParser):
-    """Fin de l'en-tête : le premier « div.page-head » ou, sans lui, le premier « h1 » ; une date
-    (« .page-date ») qui le suit immédiatement en fait partie."""
+    """Fin de l'en-tête : le premier élément marqué « data-page-head » ou « div.page-head », ou,
+    sans eux, le premier « h1 » ; une date (« .page-date ») qui le suit immédiatement en fait
+    partie."""
 
     def __init__(self):
         super().__init__(convert_charrefs=False)
@@ -27,9 +29,11 @@ class _HeadEnd(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if self.done:
             return
-        classes = (dict(attrs).get("class") or "").split()
+        given = dict(attrs)
+        classes = (given.get("class") or "").split()
         if self.tag is None:
-            if (tag == "div" and "page-head" in classes) or tag == "h1":
+            marked = "data-page-head" in given
+            if marked or (tag == "div" and "page-head" in classes) or tag == "h1":
                 self.tag, self.depth = tag, 1
         elif self.after:
             if "page-date" in classes:

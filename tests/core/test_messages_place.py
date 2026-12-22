@@ -2,7 +2,11 @@
 Données fictives."""
 
 import pytest
+from django.contrib.messages import constants
+from django.contrib.messages.storage.base import Message
+from django.template import Context, Template
 from django.urls import reverse
+from django.utils.safestring import mark_safe
 
 from apps.core.messages_place import WINDOW, insert_after_head
 from tests import factories
@@ -63,3 +67,48 @@ def test_a_saved_page_shows_its_message_under_the_head(login_client, bureau):
     # Une page sans message n'a pas de zone vide.
     page = office.get(reverse("stock:article", args=[item.pk])).content.decode()
     assert 'class="messages"' not in page
+
+
+PAGE = (
+    "{% load shell %}{% messages_after_head %}<h1>Titre</h1><p>Fin</p>{% endmessages_after_head %}"
+)
+
+
+def test_a_safe_message_keeps_its_link_and_the_others_are_escaped():
+    """Comme {{ message }} : un message marqué sûr garde son lien, les autres sont échappés."""
+    shown = [
+        Message(constants.WARNING, mark_safe('Activez-la : <a href="/profil/">profil</a>.')),
+        Message(constants.SUCCESS, "Article <b>enregistré</b>."),
+    ]
+    html = Template(PAGE).render(Context({"messages": shown}))
+    assert '<li class="message warning">Activez-la : <a href="/profil/">profil</a>.</li>' in html
+    assert '<li class="message success">Article &lt;b&gt;enregistré&lt;/b&gt;.</li>' in html
+    assert html.index("</h1>") < html.index('<div role="status">') < html.index("<p>Fin</p>")
+    assert Template(PAGE).render(Context({})) == "<h1>Titre</h1><p>Fin</p>"
+
+
+def test_a_marked_head_keeps_its_title_and_its_members_line():
+    """Un en-tête marqué ``data-page-head`` (conversation d'un groupe) : le message vient après
+    lui tout entier, pas entre le nom du groupe et « N membres »."""
+    head = (
+        '<div class="chat-head" data-page-head><a class="back"></a>'
+        '<div class="chat-head-main"><h1>Groupe</h1><p>3 membres</p></div></div>'
+    )
+    page = f'<div class="chat">{head}<section>Fil</section></div>'
+    expected = f'<div class="chat">{head}{BLOCK}<section>Fil</section></div>'
+    assert insert_after_head(page, BLOCK) == expected
+
+
+@pytest.mark.django_db
+def test_a_group_message_comes_after_the_whole_head(login_client, bureau):
+    group = factories.chat_group(bureau)
+    page = login_client(bureau).post(
+        reverse("chat:mute", args=[group.pk]), {"muted": "1"}, follow=True
+    )
+    content = page.content.decode()
+    assert "Notifications de ce groupe coupées." in content
+    assert (
+        content.index('class="chat-subtitle"')
+        < content.index('class="messages"')
+        < content.index('class="chat-thread"')
+    )

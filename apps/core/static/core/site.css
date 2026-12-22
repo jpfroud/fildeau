@@ -3541,7 +3541,9 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
    tableau de bord de la maquette (s1-13), seul et inchangé. Le technicien n'a que le premier. */
 .home-phone { display: none; }
 @media (max-width: 63.99rem) {
-  .home-desk { display: none; }
+  /* Le message d'un enregistrement (mot de passe changé, rappel) suit le titre du tableau de bord
+     (D-365) : il reste lu au téléphone, seul de ce bloc (revue du lot L2). */
+  .home-desk > :not([role="status"]) { display: none; }
   .home-phone { display: block; }
 }
 /* Tuiles du bureau : des liens, comme celles du tableau de bord ; « dont N urgentes » en rouge. */
@@ -4003,10 +4005,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-title { margin: 0; }
 .urg-card { max-width: 40rem; }
 /* L'en-tête de l'urgence a la largeur de ses cartes (TAB-F10) : le numéro s'aligne sur leur bord
-   droit au lieu de celui de la page. */
-.content > .page-head:has(+ .urg-card, + .urg-closed-card) { max-width: 40rem; }
+   droit au lieu de celui de la page ; le message d'un enregistrement peut s'intercaler. */
+.content > .page-head:has(+ :is(.urg-card, .urg-closed-card), + [role="status"] + :is(.urg-card, .urg-closed-card)) { max-width: 40rem; }
 /* Au bureau, l'en-tête est en retrait de 0,45 rem (D-136) : il finit au même bord que la carte. */
-@media (min-width: 64rem) { .content > .page-head:has(+ .urg-card, + .urg-closed-card) { max-width: 39.55rem; } }
+@media (min-width: 64rem) { .content > .page-head:has(+ :is(.urg-card, .urg-closed-card), + [role="status"] + :is(.urg-card, .urg-closed-card)) { max-width: 39.55rem; } }
 .urg-closed-card { max-width: 40rem; }
 .urg-card > section { margin-bottom: 0.65rem; }
 .job-meta .badge.urgent { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 1.85rem; padding: 0 0.85rem 0 0.7rem; font-size: 0.9375rem; letter-spacing: 0; }

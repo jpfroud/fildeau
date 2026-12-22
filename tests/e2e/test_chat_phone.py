@@ -30,6 +30,7 @@ from tests.e2e.test_chat import (
     _token,
     _until,
 )
+from tests.e2e.test_phone_targets import MEASURE
 
 pytestmark = pytest.mark.e2e
 
@@ -426,8 +427,96 @@ def test_one_arrives_at_the_first_unread_message(browser: Browser):
 
 
 # Place du champ d'écriture, du dernier message et des onglets (R53-5).
+FIELD = """() => {
+  const field = document.querySelector('.chat-compose').getBoundingClientRect();
+  const newest = document.querySelector('[data-messages]').lastElementChild;
+  const tabs = document.querySelector('.tabbar');
+  return {
+    below: Math.round(window.innerHeight - field.bottom),
+    hidden: Math.round(newest.getBoundingClientRect().bottom - field.top),
+    tabs: tabs.checkVisibility()
+      ? Math.round(tabs.getBoundingClientRect().top - field.bottom) : null,
+  };
+}"""
+
+
 # Le clavier de Safari : posé sur la page, qui garde sa hauteur ; seul « visualViewport » le dit.
 # Compte les défilements demandés par la page (``window.moves``).
+KEYBOARD = """(height) => {
+  if (window.moves === undefined) {
+    const scroll = window.scrollTo.bind(window);
+    window.scrollTo = (...where) => { window.moves += 1; scroll(...where); };
+  }
+  window.moves = 0;
+  Object.defineProperty(window.visualViewport, 'height', {configurable: true, value: height});
+  window.visualViewport.dispatchEvent(new Event('resize'));
+}"""
+
+
+def test_the_field_rests_on_the_keyboard(browser: Browser):
+    """R53-5 : clavier ouvert, 73 px restaient vides entre le champ et le clavier, à la place des
+    onglets. Pendant qu'on écrit, le champ touche le bas de l'écran, que le clavier réduise la
+    fenêtre (440 × 560) ou qu'il la recouvre (Safari : la page garde sa hauteur) ; le dernier
+    message reste au-dessus de lui, même quand il grandit ; « Envoyer » répond au premier toucher ;
+    puis les onglets reviennent sous le champ. À la souris, dans une fenêtre étroite, au premier
+    clic aussi."""
+    with _browser(browser, "bureau.demo", viewport={"width": 440, "height": 700}) as office:
+        url = _group(office, f"Clavier {_token()}", TECHNICIAN)
+        _post(office, url, 1, 20)
+        office.goto(url)
+        _compose(office).click()
+        _compose(office).fill("Fenêtre étroite, à la souris.")
+        send = office.get_by_role("button", name="Envoyer", exact=True).bounding_box()
+        assert send
+        office.mouse.move(send["x"] + 24, send["y"] + 24)
+        office.mouse.down()
+        # Bouton de la souris encore enfoncé : la page a eu le temps de bouger, et ne bouge pas.
+        office.evaluate(
+            "() => new Promise((done) => setTimeout(() => requestAnimationFrame(done)))"
+        )
+        office.mouse.up()
+        sent = office.locator(".chat-msg--mine", has_text="Fenêtre étroite, à la souris.")
+        expect(sent).to_be_visible()
+        _until(office, lambda: office.evaluate(FIELD)["tabs"] in (0, 1, -1))
+    with _touch(browser, "technicien.demo") as phone:
+        phone.goto(url)
+        phone.goto(url)  # tout est lu : au dernier message
+        for height, text in ((956, "Clavier par-dessus."), (560, "Fenêtre réduite.")):
+            _compose(phone).tap()
+            phone.set_viewport_size({"width": 440, "height": height})
+            _until(phone, lambda: phone.evaluate(FIELD)["hidden"] <= 1)
+            seen = phone.evaluate(FIELD)
+            assert abs(seen["below"]) <= 1 and seen["tabs"] is None, seen
+            _compose(phone).fill(f"{text}\nDeuxième ligne.\nTroisième ligne.")
+            _until(phone, lambda: phone.evaluate(FIELD)["hidden"] <= 1)
+            phone.get_by_role("button", name="Envoyer", exact=True).tap()
+            expect(phone.locator(".chat-msg--mine", has_text=text)).to_be_visible()
+            expect(phone.locator(".tabbar")).to_be_visible()
+            phone.set_viewport_size({"width": 440, "height": 956})
+            phone.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            seen = phone.evaluate(FIELD)
+            assert abs(seen["tabs"]) <= 1 and seen["hidden"] <= 1, seen
+        # Une photo choisie : sa case prend 90 px au-dessus du champ, jamais sur le dernier message.
+        files = phone.get_by_label(_label(ATTACH))
+        files.set_input_files([_photo("vanne.jpg", "blue")])
+        expect(phone.locator(".chat-chosen-file img")).to_be_visible()
+        _until(phone, lambda: phone.evaluate(FIELD)["hidden"] <= 1)
+        files.set_input_files([])
+        expect(phone.locator(".chat-chosen-file")).to_have_count(0)
+        # Clavier de Safari : il fait glisser la page lui-même ; un défilement de plus cacherait le
+        # champ derrière lui. Le dernier message revient au-dessus du champ quand il se ferme.
+        _compose(phone).tap()
+        phone.evaluate(KEYBOARD, 560)
+        _compose(phone).fill("Une ligne.\nDeux lignes.\nTrois lignes.")
+        phone.touchscreen.tap(4, 300)
+        expect(phone.locator(".tabbar")).to_be_visible()
+        phone.evaluate("() => new Promise((done) => setTimeout(() => requestAnimationFrame(done)))")
+        assert phone.evaluate("window.moves") == 0 and phone.evaluate(FIELD)["hidden"] > 40
+        phone.evaluate(KEYBOARD, 956)
+        _until(phone, lambda: phone.evaluate(FIELD)["hidden"] <= 1)
+        _no_csp_violation(phone)
+
+
 # Bulles atteintes par un point de l'écran, du haut jusqu'au bas de l'en-tête et sur toute la
 # largeur de la conversation (R53-4).
 ABOVE = """() => {
@@ -471,3 +560,45 @@ def test_no_bubble_passes_beside_or_above_the_head(browser: Browser):
             strip = Image.open(io.BytesIO(office.screenshot(clip=under))).convert("L")
             assert strip.getextrema()[1] < 30, f"{width} × {height} : une bulle sous le champ"
         _no_csp_violation(office)
+
+
+def test_every_control_of_the_groups_reaches_44_px(browser: Browser):
+    """R53-6 : « ••• » faisait 32 px, « Retirer » 36 à 40 px. Au doigt, chaque lien, bouton et case
+    des groupes fait 44 px de haut au moins, sans recouvrir son voisin : la liste, une conversation
+    (ses messages et ceux des autres, une photo, un PDF, un pouce), les membres, un nouveau groupe ;
+    du plus petit téléphone à la tablette."""
+    name = f"Cibles {_token()}"
+    pdf = {
+        "name": "Plan des colonnes montantes, sous-sol et rez, indice C.pdf",
+        "mimeType": "application/pdf",
+        "buffer": b"%PDF-1.4\n%%EOF\n",
+    }
+    with _touch(browser, "technicien.demo") as phone, _browser(browser, "bureau.demo") as office:
+        url = _group(office, name, TECHNICIAN)
+        office.get_by_label(_label(ATTACH)).set_input_files([_photo("nourrice.jpg", "red"), pdf])
+        _send(office, "Voici la nourrice et le plan.")
+        phone.goto(url)
+        phone.locator(".chat-thumb").first.tap()
+        expect(phone.locator('.chat-thumb[aria-pressed="true"]')).to_be_visible()
+        phone.get_by_label(_label(ATTACH)).set_input_files([_photo("vanne.jpg", "blue"), pdf])
+        _send(phone, "Vu, je passe demain.")
+        phone.locator(".chat-actions > summary").tap()
+        expect(phone.locator(".chat-actions[open]")).to_be_visible()
+        office.goto(url)
+        for width in (320, 440, 820):
+            phone.set_viewport_size({"width": width, "height": 900})
+            for path in ("", "membres/", "../"):
+                if path or width != 320:  # à 320 px, le menu « ••• » est ouvert
+                    phone.goto(f"{url}{path}")
+                found = phone.evaluate(MEASURE)
+                assert found["count"] and not found["small"], (width, path, found["small"])
+                assert not found["overlaps"], (width, path, found["overlaps"])
+        _no_csp_violation(phone)
+    with _touch(browser, "bureau.demo") as phone:
+        for width in (320, 440, 820):
+            phone.set_viewport_size({"width": width, "height": 900})
+            for path in (f"{url}membres/", f"{BASE_URL}/discussions/nouveau/"):
+                phone.goto(path)
+                found = phone.evaluate(MEASURE)
+                assert found["count"] and not found["small"], (width, path, found["small"])
+                assert not found["overlaps"], (width, path, found["overlaps"])

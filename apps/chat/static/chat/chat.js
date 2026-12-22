@@ -20,6 +20,8 @@
      pendant l'envoi restent (revue GStack).
    - Chaque fichier choisi se voit avant l'envoi, avec sa croix (R53-3, D-703) ; l'aperçu d'une
      photo est une petite image « data: », la CSP n'admet pas « blob: ».
+   - Au téléphone, pendant qu'on écrit, le champ prend la place des onglets, sur le clavier
+     (R53-5, D-709), et le dernier message reste au-dessus de lui.
    - Les tailles sont contrôlées avant l'envoi, avec les limites et les messages que le serveur
      a mis dans le champ des fichiers ; « Envoi en cours… » jusqu'à la réponse (lot L7, D-516).
    - Pouce (lot L7, D-517) : un échec ne ferme jamais la conversation ; le rafraîchissement met
@@ -866,6 +868,73 @@
       }
     }
 
+    /* Clavier du téléphone (R53-5, D-709) : pendant qu'on écrit, le champ prend la place des onglets
+       (« data-typing », site.css). Il ne la rend qu'après le geste en cours : au moment où l'on
+       touche « Envoyer », le champ perd le clavier, le bouton remontait sous le doigt et l'appui se
+       perdait. Qui lisait le dernier message le lit encore. */
+    var atEnd = function () {  // le dernier message se voit au-dessus du champ (marge de 12 px)
+      var page = document.documentElement;
+      return page.scrollHeight - (window.scrollY + window.innerHeight) < 13;
+    };
+    var readsNewest = atEnd();
+    var height = compose.offsetHeight;  // du champ, au dernier contrôle
+    var pressed = false;
+    /* Safari pose le clavier par-dessus la page et la fait glisser lui-même : tant qu'il est là, la
+       faire défiler cacherait le champ derrière lui. */
+    var viewport = window.visualViewport;
+    var covered = function () {
+      return Boolean(viewport) && window.innerHeight - viewport.height * viewport.scale > 100;
+    };
+    var settle = function () {
+      height = compose ? compose.offsetHeight : 0;
+      if (readsNewest && !atEnd() && !covered()) {
+        toEnd();
+      }
+    };
+    var rest = function () {
+      window.setTimeout(function () {
+        if (compose && !pressed && document.activeElement !== text && compose.hasAttribute("data-typing")) {
+          compose.removeAttribute("data-typing");
+          settle();
+        }
+      }, 0);
+    };
+    text.addEventListener("focus", function () {
+      if (compose) {
+        compose.setAttribute("data-typing", "");
+      }
+    });
+    text.addEventListener("blur", rest);
+    document.addEventListener("pointerdown", function () { pressed = true; });
+    ["pointerup", "pointercancel"].forEach(function (name) {
+      document.addEventListener(name, function () {
+        pressed = false;
+        rest();
+      });
+    });
+    window.addEventListener("scroll", function () {
+      if (!compose || compose.offsetHeight === height) {  // sinon, le champ grandit : voir settle
+        readsNewest = atEnd();
+      }
+    }, {passive: true});
+    /* Clavier ouvert ou fermé : selon le navigateur, la fenêtre change de hauteur, ou seulement sa
+       partie visible (« visualViewport »). */
+    var wasCovered = false;
+    var resized = function () {
+      var now = covered();
+      if (document.activeElement === text || (wasCovered && !now)) {
+        settle();
+      }
+      wasCovered = now;
+    };
+    window.addEventListener("resize", resized);
+    if (viewport) {
+      viewport.addEventListener("resize", resized);
+    }
+    if (window.ResizeObserver) {  // le champ grandit : photos choisies, texte sur plusieurs lignes
+      new ResizeObserver(settle).observe(compose);
+    }
+
     /* Entrée envoie au pointeur fin (souris) ; Maj+Entrée va à la ligne ; au téléphone,
        Entrée va toujours à la ligne. */
     var finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
@@ -955,6 +1024,9 @@
 
   if (!window.location.hash) {
     arrive();
+  }
+  if (compose) {
+    readsNewest = atEnd();
   }
   schedule();
 })();

@@ -8230,8 +8230,8 @@ button.chat-head-action { box-shadow: none; }
 .chat-msg--mine .chat-thumb-read { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.35); }
 .chat-thumb-names { min-width: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.3; overflow-wrap: anywhere; }
 .chat-msg--mine .chat-thumb-names { color: rgba(232, 241, 248, 0.82); }
-@media (max-width: 48rem) {
-  /* Au téléphone, une cible de 44 px au moins. */
+@media (max-width: 48rem), (pointer: coarse) {
+  /* Au doigt, une cible de 44 px au moins. */
   .chat-thumb { min-height: 2.75rem; min-width: 2.75rem; }
 }
 .chat-msg--mine .chat-doc-size { color: #cfe3f5; }
@@ -8251,6 +8251,11 @@ button.chat-head-action { box-shadow: none; }
   cursor: pointer;
 }
 .chat-actions > summary::-webkit-details-marker { display: none; }
+/* Au doigt, 44 px (R53-6) : la cible prend le bord de la bulle, à droite et en bas, qui ne grandit
+   que de quelques pixels. */
+@media (max-width: 48rem), (pointer: coarse) {
+  .chat-actions > summary { width: 44px; height: 44px; margin: 0 -0.7rem -0.3rem 0; }
+}
 .chat-actions > summary::before { width: 1.15rem; height: 1.15rem; }
 @media (hover: hover) { .chat-actions > summary:hover { background: rgba(255, 255, 255, 0.12); } }
 .chat-actions[open] > summary { float: right; }
@@ -8275,6 +8280,14 @@ button.chat-head-action { box-shadow: none; }
   /* Barre opaque, de la famille des onglets juste dessous : les bulles ne transparaissent pas. */
   background: linear-gradient(180deg, #0c1822, #08121b);
   border-top: 1px solid rgba(126, 170, 196, 0.2);
+}
+/* R53-5 (D-709) : au téléphone, les onglets s'effacent pendant qu'on écrit (T-A30) ; le champ prend
+   leur place, au bas de l'écran, sans bande vide au-dessus du clavier. « data-typing » (chat.js)
+   dure jusqu'à la fin du geste qui quitte le champ, onglets compris : « Envoyer » ne bouge pas. */
+@media (max-width: 47.99rem) {
+  .signed-in .content:has(.chat-compose[data-typing]) { padding-bottom: 0; }
+  .chat-compose[data-typing] { bottom: 0; margin-bottom: 0; }
+  body:has(.chat-compose[data-typing]) .tabbar { display: none; }
 }
 .chat-compose textarea {
   flex: 1 1 10rem;
@@ -9695,6 +9708,7 @@ details.remove > form {
 details.remove > form > p { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
 details.remove > form .actions { margin: 0; }
 .chat-member-remove > summary { min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; white-space: nowrap; }
+@media (max-width: 48rem), (pointer: coarse) { .chat-member-remove > summary { min-height: 44px; } }
 .chat-retract .actions { margin: 0; }
 .thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }
 .thumb-remove .button.secondary { width: 100%; min-height: 44px; margin-top: 0.35rem; padding: 0 0.4rem; font-size: 0.85rem; }

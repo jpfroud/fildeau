@@ -30,7 +30,7 @@
         {% if box.context.can_send %}<a class="button secondary" href="{% url 'notifications:dispatch' item.number %}">Nouvel envoi</a>{% endif %}
       </div>
     {% else %}
-      <p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui, ou proposez-la à l'équipe : le premier qui répond la prend.</p>
+      {% if item.status == "planifiee" %}<p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui ; déjà planifiée, elle ne se propose pas à l'équipe.</p>{% else %}<p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui, ou proposez-la à l'équipe : le premier qui répond la prend.</p>{% endif %}
       <div class="actions"><a class="button {% if item.is_urgent %}urg-send{% else %}secondary{% endif %}" href="{% url 'notifications:dispatch' item.number %}">Envoyer en urgence</a></div>
     {% endif %}
   </section>

@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image, ImageChops, ImageDraw, ImageFile
 
+from apps.core import decoding
 from apps.core.submissions import ALREADY
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
@@ -657,8 +658,8 @@ def test_a_busy_server_is_explained_once_for_the_whole_sending(
     vient pas, l'envoi est refusé avec un message sous le champ, après une seule attente pour
     toutes ses photos, et rien n'est enregistré."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     reduce, tried = photos.reduce, []
 
     def counted(uploaded):
@@ -731,6 +732,19 @@ def test_report_is_saved(field, technicien, planned):
     assert response.status_code == 302
     planned.refresh_from_db()
     assert planned.report == "Fuite réparée."
+
+
+def test_a_report_already_kept_by_a_phrase_says_it_is_saved(field, planned):
+    """Une phrase type enregistre déjà le texte : l'envoi suivant, sans changement, dit
+    « Compte rendu enregistré. », jamais « Aucune modification. » (constat R10-3)."""
+    page = _page(field.get(_url("report", planned)))
+    base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    base = fieldwork.fingerprint("Fuite réparée.")
+    response = _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    shown = _messages(field, response)
+    assert "Compte rendu enregistré." in shown
+    assert "Aucune modification." not in shown
 
 
 def test_simultaneous_report_keeps_my_text(field, technicien_b, planned):

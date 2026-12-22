@@ -11,15 +11,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from apps.core import ranges
+from apps.core import office_files, ranges, video
 from apps.core.policies import access_policy
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
+from apps.worksites.files import CANCELLED
 
 from . import catalog, services, targets
 from .access import documents_visible_to
-from .files import MAX_TOTAL_SIZE
 from .forms import AddForm, EditForm
 from .models import Document
 
@@ -32,11 +32,12 @@ files_policy = access_policy("office_or_field")
 _FIELD_OF = {
     services.LABEL_FOR_ONE: "libelle",
     services.LABEL_TOO_LONG: "libelle",
-    services.VIDEO_NOT_PLAN: "plan",
-    services.SPREADSHEET_NOT_PLAN: "plan",
-    services.SPREADSHEET_OFFICE_ONLY: "visibilite",
+    office_files.VIDEO_NOT_PLAN: "plan",
+    office_files.SPREADSHEET_NOT_PLAN: "plan",
+    office_files.SPREADSHEET_OFFICE_ONLY: "visibilite",
     services.PRICES_STAY_IN_OFFICE: "prix",
     services.TARGET_GONE: "rattachement",
+    CANCELLED: "recherche",
 }
 
 
@@ -100,8 +101,25 @@ def _origin(request) -> _Origin:
     return _Origin()
 
 
+def _sent(data):
+    """D-071 : une page ouverte avant D-692 envoie « Intervention (n°) » et son numéro ; ils se
+    lisent comme le texte tapé d'aujourd'hui, et rien n'est refusé."""
+    if data.get("rattachement") != targets.OLD_NUMBER:
+        return data
+    data = data.copy()
+    data["rattachement"], data["recherche"] = targets.SEARCH, data.get("numero", "")
+    return data
+
+
 def _form_page(request, form, origin: _Origin, document=None):
-    context = {"form": form, "origin": origin, "document": document, "max_total": MAX_TOTAL_SIZE}
+    context = {
+        "form": form,
+        "origin": origin,
+        "document": document,
+        "max_total": video.MAX_TOTAL_SIZE,
+        "max_video": video.VIDEO_MAX_SIZE,
+        "max_file": office_files.DOCUMENT_MAX_SIZE,
+    }
     return render(request, "documents/form.html", context)
 
 
@@ -114,8 +132,8 @@ def add(request):
     elle échoue (comme les photos du terrain, D-065)."""
     origin = _origin(request)
     if request.method != "POST":
-        return _form_page(request, AddForm(places=origin.places), origin)
-    form = AddForm(request.POST, request.FILES, places=origin.places)
+        return _form_page(request, AddForm(user=request.user, places=origin.places), origin)
+    form = AddForm(_sent(request.POST), request.FILES, user=request.user, places=origin.places)
     if not form.is_valid():
         return _form_page(request, form, origin)
     data = form.cleaned_data
@@ -177,12 +195,8 @@ def documents(request):
         "count_label": f"{found.total} {word}{'s' if found.total > 1 else ''}",
         "clear_url": filters.query(nature="", rattachement="", periode="", q=""),
         "clear_search_url": filters.query(q=""),
-        "previous_url": (
-            filters.query(page=found.number - 1 if found.number > 2 else "")
-            if found.has_previous
-            else ""
-        ),
-        "next_url": filters.query(page=found.number + 1) if found.has_next else "",
+        # Filtres sans « ? » ni page, pour le gabarit commun des pages (D-606).
+        "page_query": filters.query().removeprefix("?"),
     }
     return render(request, "documents/list.html", context)
 
@@ -255,8 +269,9 @@ def edit(request, pk):
         back_url=reverse("documents:detail", args=[document.pk]), back_label=document.title
     )
     if request.method != "POST":
-        return _form_page(request, EditForm(document=document), origin, document)
-    form = EditForm(request.POST, document=document)
+        form = EditForm(user=request.user, document=document)
+        return _form_page(request, form, origin, document)
+    form = EditForm(_sent(request.POST), user=request.user, document=document)
     if form.is_valid():
         data = form.cleaned_data
         try:

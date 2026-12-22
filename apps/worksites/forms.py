@@ -19,9 +19,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
-from apps.core.search import containing
+from apps.core import office_files
+from apps.core.search import containing, full_text, matching, words
+from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
+from apps.directory.forms import PhoneField
 from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
@@ -227,8 +230,10 @@ class PersonField(forms.ModelChoiceField):
         return person_name(obj)
 
 
-class WorksiteForm(DirectoryChoices, forms.Form):
-    """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
+class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
+    """Fiche d'un chantier (FR-002) : création et modification par le bureau. À la modification,
+    la page porte l'empreinte de ce qu'elle montre (D-661, D-671) : un devis corrigé entre-temps
+    par quelqu'un d'autre n'est jamais remis à son ancienne valeur."""
 
     optional_fields = (
         *("contact_name", "contact_phone", "quote_reference", "quote_amount", "hours_budget"),
@@ -244,12 +249,13 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         error_messages={"required": "Indiquez le nom du chantier."},
         help_text="Par exemple « Immeuble Les Tilleuls – colonnes ».",
     )
-    requester_id = forms.IntegerField(required=False, min_value=1)
+    # Libellés des légendes de la page : le message d'une page dépassée nomme ce qui a changé.
+    requester_id = forms.IntegerField(label="Client", required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
-    building_id = forms.IntegerField(required=False, min_value=1)
+    building_id = forms.IntegerField(label="Lieu", required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
     number = forms.CharField(required=False, max_length=20)
     postal_code = forms.CharField(required=False, max_length=10)
@@ -263,7 +269,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         "sous-traitants compris : ni prix ni nom de régie.",
     )
     # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
-    contact_phone = forms.CharField(
+    contact_phone = PhoneField(
         label="Téléphone",
         required=False,
         max_length=MAX_PHONE,
@@ -438,9 +444,10 @@ TEAM_READS = (
 )
 
 
-class StepForm(forms.Form):
+class StepForm(SeenMixin, forms.Form):
     """Étape datée avec son équipe (FR-005) et son moment (spec 024) ; l'équipe par défaut est
-    proposée à l'ajout."""
+    proposée à l'ajout. ``initial_for`` : l'étape telle qu'elle est enregistrée, à l'envoi aussi
+    (D-661)."""
 
     optional_fields = ("team",)
 
@@ -513,6 +520,18 @@ class StepForm(forms.Form):
                 "Choisissez ci-dessous une étape habituelle pas encore créée, ou tapez un autre "
                 "nom. " + TEAM_READS
             )
+
+    @staticmethod
+    def initial_for(step) -> dict:
+        return {
+            "label": step.label,
+            "start_date": step.start_date,
+            "end_date": step.end_date,
+            "slot": step.slot,
+            "start_time": step.start_time,
+            "end_time": step.end_time,
+            "team": [person.pk for person in step.team.all()],
+        }
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
@@ -666,7 +685,7 @@ def planned_steps(data=None, labels=()):
     return PlannedSteps(data, prefix=PLANNED_PREFIX)
 
 
-class UsualStepsForm(forms.Form):
+class UsualStepsForm(SeenMixin, forms.Form):
     """Étapes habituelles, une par ligne (lot L5, rang 10, D-485) ; le contrôle est celui du
     service (``usual.clean``)."""
 
@@ -678,15 +697,30 @@ class UsualStepsForm(forms.Form):
     )
 
 
-class InvoiceForm(forms.Form):
+REFERENCE_NEEDED = "Écrivez la référence de la facture."
+
+
+class InvoiceForm(SeenMixin, forms.Form):
     """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
 
     invoice_reference = forms.CharField(
         label="Référence de la facture (bexio)", required=False, max_length=MAX_REFERENCE
     )
 
+    @staticmethod
+    def initial_for(worksite) -> dict:
+        return {"invoice_reference": worksite.invoice_reference}
 
-class AnnounceForm(forms.Form):
+    def clean_invoice_reference(self) -> str:
+        """Vide, elle efface la référence d'un chantier facturé ; sinon rien n'est à enregistrer,
+        et c'est dit sous le champ (R38-3, D-677)."""
+        reference = self.cleaned_data["invoice_reference"]
+        if not reference and not self.initial.get("invoice_reference"):
+            raise ValidationError(REFERENCE_NEEDED)
+        return reference
+
+
+class AnnounceForm(SeenMixin, forms.Form):
     """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) : de aujourd'hui
     à 366 jours, remarque facultative de 200 caractères au plus."""
 
@@ -852,7 +886,15 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
         return cleaned
 
 
-class LabourCostForm(forms.Form):
+class ExtraStateForm(SeenMixin, forms.Form):
+    """L'état d'un travail tel que le bureau l'a lu sur la fiche (D-671), « Compris dans la
+    facture » compris (``extras.reading``) : classé entre-temps par quelqu'un d'autre, le travail
+    n'est ni reclassé ni retiré sans le dire. Le geste demandé est contrôlé par la vue."""
+
+    state = forms.CharField(required=False)
+
+
+class LabourCostForm(SeenMixin, forms.Form):
     """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
     même pour toute l'équipe ; réglé par la Direction."""
 
@@ -867,11 +909,17 @@ class LabourCostForm(forms.Form):
 FIRST_DEPOSIT_DAY = date(2000, 1, 1)
 
 
-class DepositForm(forms.Form):
+class DepositForm(SeenMixin, forms.Form):
     """Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse, date
-    (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative."""
+    (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative.
+
+    La page montre ce qui est « Déjà versé » (``paid``, jamais envoyé) : un acompte noté ou retiré
+    entre-temps se lit avant d'en ajouter un, pour ne pas le compter deux fois (D-671)."""
 
     optional_fields = ("reference",)
+    not_seen = ("day",)  # le jour proposé change à minuit, sans que personne ne corrige rien
+
+    paid = forms.CharField(label="Déjà versé", required=False, widget=forms.HiddenInput)
 
     amount = AmountField(label="Montant (CHF)")
     day = forms.DateField(
@@ -887,8 +935,8 @@ class DepositForm(forms.Form):
         help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
     )
 
-    def __init__(self, *args, today: date, **kwargs):
-        kwargs.setdefault("initial", {"day": today})
+    def __init__(self, *args, today: date, paid: Decimal = Decimal(0), **kwargs):
+        kwargs.setdefault("initial", {"day": today, "paid": paid})
         super().__init__(*args, **kwargs)
         self.today = today
 
@@ -906,13 +954,14 @@ class DepositForm(forms.Form):
 OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
-DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
-# Sous la tuile d'un fichier, du bureau comme de l'équipe : les formats en une ligne ; le nombre
-# de fichiers et les autres limites sont dits par le message de refus (D-409).
-DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
+# Envoi de l'équipe d'une étape (D-488) ; le bureau ajoute les fichiers de la rubrique
+# « Documents » (``office_files``, D-694). Sous la tuile : les formats en une ligne ; le nombre de
+# fichiers et les autres limites sont dits par le message de refus (D-409).
+TEAM_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+TEAM_HINT = "PDF ou image, 20 Mo au plus."
 
 
-class DocumentForm(forms.Form):
+class DocumentForm(SeenMixin, forms.Form):
     """Plan ou document du bureau (FR-040) : mêmes champs, mêmes mots et même ordre que
     « Ajouter un document » de la rubrique (C-G11) ; jamais « avec prix » et montré."""
 
@@ -940,6 +989,16 @@ class DocumentForm(forms.Form):
         help_text="Montré à l'équipe : l'équipe du chantier le voit au téléphone.",
     )
 
+    def __init__(self, *args, document=None, **kwargs):
+        """``document`` : celui qu'on corrige ; la page n'offre que ce que son fichier permet,
+        comme la rubrique (D-489, D-694)."""
+        super().__init__(*args, **kwargs)
+        if document is not None and (document.is_video or document.is_spreadsheet):
+            del self.fields["is_plan"]
+        if document is not None and document.is_spreadsheet:
+            self.fields["visibility"].choices = VISIBILITY[:1]
+            self.fields["visibility"].help_text = "Un tableur n'est jamais montré à l'équipe."
+
     @staticmethod
     def initial_for(document) -> dict:
         return {
@@ -962,7 +1021,7 @@ class DocumentForm(forms.Form):
         """Les champs du document, dans les mots du modèle (service ``files``)."""
         data = self.cleaned_data
         return {
-            "kind": DocumentKind.PLAN if data["is_plan"] else DocumentKind.DOCUMENT,
+            "kind": DocumentKind.PLAN if data.get("is_plan") else DocumentKind.DOCUMENT,
             "label": data["label"],
             "has_prices": data["has_prices"],
             "team_visible": data["visibility"] == TEAM,
@@ -974,9 +1033,9 @@ class DocumentAddForm(DocumentForm):
     # D-409).
     uploads = MultipleFileField(
         label="Choisir des fichiers",
-        help_text=DOCUMENT_HINT,
+        help_text=office_files.HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
-        widget=MultipleFileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=MultipleFileInput(attrs={"accept": office_files.ACCEPT}),
     )
 
     field_order = ["uploads", "is_plan", "label", "has_prices", "visibility"]
@@ -1019,9 +1078,9 @@ class TeamDocumentForm(OnceForm):
     )
     file = forms.FileField(
         label="Choisir un fichier",
-        help_text=DOCUMENT_HINT,
+        help_text=TEAM_HINT,
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=forms.FileInput(attrs={"accept": TEAM_TYPES}),
     )
     label = forms.CharField(
         label="Titre",  # une seule règle, « Titre » (R-65)
@@ -1035,8 +1094,8 @@ class TeamDocumentForm(OnceForm):
         self.fields["step"].queryset = team_steps(worksite, user)
 
     def clean_file(self):
-        """La chaîne des documents du bureau (20 Mo, type reconnu sur le contenu), refaite
-        par le service : un refus s'écrit sous le champ."""
+        """PDF ou image, 20 Mo au plus, type reconnu sur le contenu ; refait par le service : un
+        refus s'écrit sous le champ."""
         uploaded = self.cleaned_data["file"]
         attachment_chain.check(uploaded)
         return uploaded
@@ -1050,20 +1109,26 @@ def team_names(users) -> str:
     return ", ".join(person_name(person) for person in sorted(users, key=written_order))
 
 
-def search_filter(text: str, *, with_client: bool) -> Q:
-    """Recherche de la liste (FR-001), mot à mot : nom, numéro, rue, localité, et le client
-    pour le bureau ; le terrain ne lit pas le client, il ne cherche pas par lui (D-221).
-    Accents et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la
-    recherche globale, qui mène à cette liste."""
+# Ce que lit la recherche d'un chantier (R36-1, R38-11, D-678) : un morceau de ces textes, ou le
+# début du numéro de rue ou du NPA. Le client, le devis et la facture : au bureau seulement (D-221).
+_SEARCHED = ("name", "number", "building__street", "building__city")
+_SEARCHED_BY_THE_OFFICE = ("requester__name", "quote_reference", "invoice_reference")
+_SEARCHED_FROM_THE_START = ("building__number", "building__postal_code")
+_TYPED = re.compile(r"[^\s,;()\"'’«»]+")
+
+
+def search_filter(text: str, *, office: bool) -> Q:
+    """Recherche de la liste (FR-001), mot à mot, dans n'importe quel ordre : nom, numéro, rue et
+    son numéro, NPA, localité ; pour le bureau, aussi le client, le numéro du devis et la
+    référence de facture. Le terrain ne les lit pas : il ne trouve rien par eux (D-221). Accents
+    et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la recherche globale,
+    qui mène à cette liste, et des chantiers de « Tableaux »."""
+    typed = _TYPED.findall(text)
+    if not typed:
+        return Q(pk__in=[])
+    read = full_text(*_SEARCHED, *(_SEARCHED_BY_THE_OFFICE if office else ()))
+    numbers = full_text(*_SEARCHED_FROM_THE_START)
     query = Q()
-    for word in text.split():
-        found = (
-            containing("name", word)
-            | containing("number", word)
-            | containing("building__street", word)
-            | containing("building__city", word)
-        )
-        if with_client:
-            found |= containing("requester__name", word)
-        query &= found
+    for word in typed:
+        query &= containing(read, word) | matching(numbers, words(word))
     return query

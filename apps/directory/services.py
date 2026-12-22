@@ -76,16 +76,21 @@ def namesakes(kind: str, name: str) -> int:
     return Requester.objects.filter(kind=kind, name_key=key).count() if key else 0
 
 
-def find_or_create_requester(*, kind, name, actor, phone="", email=""):
+def find_or_create_requester(*, kind, name, actor, phone="", email="", address=""):
     """Demandeur repris s'il est le seul de ce type et de ce nom, sinon créé (D-023)."""
     matches = list(Requester.objects.filter(kind=kind, name_key=normalize.name_key(name))[:2])
     if len(matches) > 1:
         raise ValidationError(NAMESAKES)
     if matches:
-        _complete(matches[0], actor=actor, object_type="requester", phone=phone, email=email)
+        details = {"phone": phone, "email": email, "address": address}
+        _complete(matches[0], actor=actor, object_type="requester", **details)
         return matches[0], False
     requester = Requester.objects.create(
-        kind=kind, name=name.strip(), phone=phone.strip(), email=email.strip()
+        kind=kind,
+        name=name.strip(),
+        phone=phone.strip(),
+        email=email.strip(),
+        address=address.strip(),
     )
     record(
         "requester.create",
@@ -172,6 +177,35 @@ def find_or_create_person(*, name, location, actor, phone="", email="", also_kno
         _complete(person, actor=actor, object_type="person", phone=phone, email=email)
         return person, False
     return create_person(name=name, actor=actor, phone=phone, email=email), True
+
+
+def set_concierge(building: Building, *, actor, person=None, name="", phone="") -> bool:
+    """Concierge de l'immeuble (demande A10, D-616, D-617) : la personne choisie, ou celle
+    écrite, reprise si c'est déjà le concierge ou un occupant de l'immeuble au même nom (D-023),
+    sinon créée ; ni l'une ni l'autre : plus de concierge. Le changement va au journal de
+    l'immeuble, le nom seulement (D-027). Vrai si quelque chose a changé (concierge, ou son
+    téléphone ajouté)."""
+    name = name.strip()
+    completed = False
+    if person is None and normalize.text(name):
+        known = Q(pk=building.concierge_id) | Q(occupancies__location__building=building)
+        person = (
+            Person.objects.filter(known, name_key=normalize.name_key(name))
+            .distinct()
+            .order_by("pk")
+            .first()
+        )
+        if person:
+            completed = bool(phone.strip()) and not person.phone
+            _complete(person, actor=actor, object_type="person", phone=phone)
+        else:
+            person = create_person(name=name, actor=actor, phone=phone)
+    if (person.pk if person else None) == building.concierge_id:
+        return completed
+    before = snapshot(building, ["concierge"])
+    building.concierge = person
+    building.save(update_fields=["concierge"])
+    return bool(journal_changes(building, before, actor=actor, object_type="building"))
 
 
 def current_occupancy(location) -> Occupancy | None:

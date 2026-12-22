@@ -109,6 +109,29 @@
     showCurrentTabs(event.target);
   });
 
+  // Moment d'un rendez-vous (recette R25-6, D-627) : « Toute la journée », « Matin » ou
+  // « Après-midi » vident et désactivent les heures, cachées : elles ne sont plus envoyées ;
+  // « Heures précises » les rend. Sans script, le serveur ignore ces heures cachées.
+  function syncSlotTimes(form) {
+    var chosen = form.querySelector('input[name="slot"]:checked');
+    if (!chosen) {
+      return;
+    }
+    var precise = chosen.value === "heure";
+    form.querySelectorAll('.slot-times input[name="start_time"], .slot-times input[name="end_time"]').forEach(function (field) {
+      if (!precise) {
+        field.value = "";
+      }
+      field.disabled = !precise;
+    });
+  }
+  document.addEventListener("change", function (event) {
+    var target = event.target;
+    if (target.name === "slot" && target.form && target.form.querySelector(".slot-times")) {
+      syncSlotTimes(target.form);
+    }
+  });
+
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") {
       return;

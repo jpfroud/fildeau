@@ -10,6 +10,7 @@ majuscules, accents ni espaces en trop (D-473). Créée close par ``create_close
 """
 
 from collections import defaultdict
+from collections.abc import Sequence
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -24,7 +25,7 @@ from apps.interventions.services import create_closed_intervention
 from apps.interventions.text import clean_reference
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem
+from .base import NEW, PRESENT, Column, Kind, Line, Problem, line_numbers
 from .directory import NAMESAKES, client_kind, place, postal_code
 from .worksites import UNKNOWN_CLIENT
 
@@ -35,7 +36,6 @@ FUTURE = "La date d'intervention ne peut pas être à venir."
 TOO_OLD = f"La date d'intervention doit être en {FIRST_YEAR} ou après."
 UNSPECIFIED = "Lieu non précisé"
 # Aperçu (D-479) : annoncé sans refuser ; rien n'est gardé sur la sorte d'une étape à l'autre.
-SHOWN_LINES = 20
 ALIKE_ONE = (
     "La ligne {lines} ressemble à une intervention déjà dans Fildeau (même client, même adresse "
     "et même jour, ou même numéro de facture) : vérifiez qu'elle n'y est pas déjà."
@@ -50,15 +50,6 @@ WAIT = (
     "Pendant l'import, une intervention créée à la main attend la fin de l'import : les numéros "
     "de l'année se suivent sans trou."
 )
-
-
-def line_numbers(numbers: list[int]) -> str:
-    """« 4 », « 2, 5 et 9 » ; au-delà de 20 numéros : « 2, 3, … 21 et 5 autres »."""
-    shown = [str(number) for number in numbers[:SHOWN_LINES]]
-    rest = len(numbers) - len(shown)
-    if rest:
-        return f"{', '.join(shown)} et {rest} autre{'s' if rest > 1 else ''}"
-    return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} et {shown[-1]}"
 
 
 def invoice_reference(value) -> str:
@@ -180,7 +171,7 @@ class Interventions(Kind):
                 found.append(NEW)
         return found
 
-    def announce(self, lines: list[Line]) -> list[str]:
+    def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
         """Ce que l'aperçu annonce sans refuser (D-479) : les lignes qui ressemblent à une
         intervention de Fildeau (une lecture), celles qui entreront dans « À facturer », l'attente
         des créations à la main avec des lignes de l'année en cours."""

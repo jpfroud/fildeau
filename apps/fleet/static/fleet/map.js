@@ -24,6 +24,14 @@
   var map = L.map(area, { scrollWheelZoom: false, zoomControl: false }).setView(GENEVA, 12);
   L.control.zoom({ zoomInTitle: "Agrandir la carte", zoomOutTitle: "Réduire la carte" }).addTo(map);
   map.attributionControl.setPrefix(false);
+  // Ni repère ni fenêtre sous les boutons « + » et « − », en haut à gauche (constat R54-1) :
+  // leur place reste libre à gauche quand la carte cadre les repères, et en haut quand une
+  // fenêtre s'ouvre et que la carte se déplace pour la montrer. Boutons et repères grandissent
+  // avec l'écran (D-726) : leur place aussi, jamais moins que pour des boutons de 44 px.
+  var REM = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+  var SCALE = Math.max(1, REM / 16 || 1);
+  var FRAME = { paddingTopLeft: [60 * SCALE, 36 * SCALE], paddingBottomRight: [36 * SCALE, 36 * SCALE], maxZoom: 16 };
+  var POPUP = { autoPanPaddingTopLeft: [50 * SCALE, 84 * SCALE], autoPanPaddingBottomRight: [10, 10] };
   map.on("popupopen", function (event) {
     var close = event.popup.getElement().querySelector(".leaflet-popup-close-button");
     if (close) {
@@ -154,7 +162,7 @@
         keyboard: true,
         zIndexOffset: 1000
       });
-      marker.bindPopup(function () { return vehiclePopup(row); });
+      marker.bindPopup(function () { return vehiclePopup(row); }, POPUP);
       group.addLayer(marker);
       bounds.push(point);
     });
@@ -180,7 +188,7 @@
         title: text(document.getElementById(ids[0]), ".day-place-address"),
         keyboard: true
       });
-      marker.bindPopup(function () { return popup(ids); });
+      marker.bindPopup(function () { return popup(ids); }, POPUP);
       group.addLayer(marker);
       ids.forEach(function (id) { markerOf[id] = marker; });
       bounds.push(point);
@@ -195,7 +203,7 @@
     });
     legend(shown, rows.length - shown, bounds.length, data.waiting > 0);
     if (bounds.length) {
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      map.fitBounds(bounds, FRAME);
     }
     // Adresses laissées pour plus tard : une seule nouvelle demande, 5 secondes après.
     if (data.waiting > 0 && !retried) {

@@ -1,5 +1,7 @@
 """Connexion et blocage (FR-006, FR-007, CA-12) ; adresse d'origine posée par Caddy."""
 
+import html
+
 import pytest
 from django.test import Client
 
@@ -48,8 +50,8 @@ def test_five_failures_block_the_account_from_this_origin(technicien):
         post_login(client, "technicien.test", "mauvais-mot-de-passe")
     response = post_login(client, "technicien.test", PASSWORD)
     assert response.status_code == 429
-    content = response.content.decode()
-    assert "15 minutes" in content
+    content = html.unescape(response.content.decode())
+    assert "15\u00a0minutes" in content
     assert "Connexion bloquée" in content
 
 

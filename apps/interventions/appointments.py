@@ -136,6 +136,17 @@ class Appointment:
             return _minutes(self.start_time), _minutes(self.end_time)
         return SLOT_MINUTES[self.slot]
 
+    def minutes_on(self, day: date, hours=None) -> tuple[int, int]:
+        """Partie du jour ``day`` couverte ; avec ``hours`` (horaires de l'entreprise par jour de
+        la semaine, ``DayHours``), « Toute la journée » couvre les heures de travail de ce
+        jour-là, pas la nuit : une visite à 20:30 ne la croise pas (recette R26-9, D-628)."""
+        if self.slot == AppointmentSlot.JOURNEE and hours:
+            day_hours = hours.get(day.weekday())
+            if day_hours is not None and not day_hours.closed:
+                ranges = day_hours.ranges()
+                return ranges[0][0], ranges[-1][1]
+        return self.minutes()
+
     def when(self, *, spaced: bool = False) -> str:
         """Créneau en abrégé : « matin », « journée » ou « 07:30–12:00 » ; ``spaced`` met des
         espaces autour du tiret des heures (« 07:30 – 12:00 », cartes du téléphone, s1-07)."""
@@ -174,18 +185,24 @@ class Appointment:
         return f"{days}, {self.when(spaced=True)}"
 
 
-def overlapping_days(first: Appointment, second: Appointment) -> list[date]:
-    """Jours où les deux rendez-vous se chevauchent (le même créneau vaut chaque jour)."""
+def overlapping_days(first: Appointment, second: Appointment, hours=None) -> list[date]:
+    """Jours où les deux rendez-vous se chevauchent (le même créneau vaut chaque jour) ;
+    ``hours`` : horaires de l'entreprise, deux travaux « Toute la journée » ne couvrant alors que
+    les heures de travail de chaque jour (``Appointment.minutes_on``, recette R26-9, D-628)."""
     if not first or not second:
         return []
     start = max(first.start_date, second.start_date)
     end = min(first.end_date, second.end_date)
     if start > end:
         return []
-    (first_start, first_end), (second_start, second_end) = first.minutes(), second.minutes()
-    if first_start < second_end and second_start < first_end:
-        return [start + timedelta(days=n) for n in range((end - start).days + 1)]
-    return []
+    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+    found = []
+    for day in days:
+        (first_start, first_end) = first.minutes_on(day, hours)
+        (second_start, second_end) = second.minutes_on(day, hours)
+        if first_start < second_end and second_start < first_end:
+            found.append(day)
+    return found
 
 
 @dataclass(frozen=True)

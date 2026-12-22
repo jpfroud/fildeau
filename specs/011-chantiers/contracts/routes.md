@@ -10,7 +10,7 @@ Application `worksites` (`app_name = "worksites"`), incluse dans `config/urls.py
 | GET, POST | `/chantiers/<number>/modifier/` | `worksites:edit` | office | nom, client, lieu, devis, responsable, équipe par défaut, photo du chantier |
 | POST | `/chantiers/<number>/annuler/` | `worksites:cancel` | office | refusé (message) s'il est facturé |
 | POST | `/chantiers/<number>/reactiver/` | `worksites:restore` | office | chantier annulé seulement |
-| POST | `/chantiers/<number>/facture/` | `worksites:invoice` | office | saisit, corrige ou efface la référence de facture d'un chantier terminé |
+| POST | `/chantiers/<number>/facture/` | `worksites:invoice` | office | saisit, corrige ou efface la référence de facture d'un chantier terminé ; vide alors que rien n'est noté : refusée (message) ; déjà prise par un autre chantier : enregistrée et dite (D-677) |
 | GET, POST | `/chantiers/<number>/etapes/nouvelle/` | `worksites:step_add` | office | libellé, dates, équipe (l'équipe par défaut proposée) ; refusé s'il est facturé |
 | GET, POST | `/chantiers/<number>/etapes/<id>/modifier/` | `worksites:step_edit` | office | libellé, dates, équipe ; refusé s'il est facturé |
 | POST | `/chantiers/<number>/etapes/<id>/retirer/` | `worksites:step_remove` | office | seulement une étape non terminée, sans photo ni observation |

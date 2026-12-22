@@ -11,13 +11,14 @@ sous-traitants rend 403).
 from datetime import date
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 from apps.core.sections import TABS as SECTION_TABS
+from apps.core.seen import locked
 from apps.directory import services as directory
 from apps.interventions.views_field import route_url
 
@@ -40,6 +41,8 @@ everyone = access_policy("authenticated")
 announcer = access_policy("subcontractor")
 USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
 CONTACT_FIELDS = ("contact_name", "contact_phone")
+# Champs absents de certaines pages : ce qui n'est pas envoyé reste tel quel.
+SENT_ONLY = (*CONTACT_FIELDS, *services.FROZEN_FIELDS)
 USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
@@ -56,11 +59,26 @@ STATE_ORDER = {
 ACTIVE = frozenset({states.PREPARATION, states.RUNNING})
 
 
-def visible_worksite(request, number):
-    queryset = worksites_visible_to(request.user).select_related(
+def _visible(user):
+    return worksites_visible_to(user).select_related(
         "requester", "building", "manager", "invoiced_by", "cancelled_by"
     )
-    return get_object_or_404(queryset, number=number)
+
+
+def visible_worksite(request, number):
+    return get_object_or_404(_visible(request.user), number=number)
+
+
+def corrected_worksite(request, number):
+    """Le chantier d'une page qui corrige ce qui y est déjà enregistré (D-661, D-671) : à l'envoi,
+    verrouillé dès sa lecture, comme le font tous ses services. Ce que la page compare et ce
+    qu'elle remplace sont alors la même chose, même pour deux envois au même instant."""
+    return locked(request, _visible(request.user), number=number)
+
+
+def is_stale(form) -> bool:
+    """Le formulaire remplacerait ce que quelqu'un d'autre vient d'enregistrer (D-661)."""
+    return form.has_error(NON_FIELD_ERRORS, code="stale")
 
 
 def active_step(worksite, step_id) -> Step:
@@ -116,7 +134,7 @@ def worksite_list(request):
     query = " ".join(request.GET.get("q", "").split())[:100]
     queryset = worksites_visible_to(request.user)
     if query:
-        queryset = queryset.filter(search_filter(query, with_client=is_office))
+        queryset = queryset.filter(search_filter(query, office=is_office))
     wanted = states.FILTERS[chosen][1]
     found = list(sheets.rows(queryset, today))
     cards = [sheets.card(row, today, office=is_office) for row in found]
@@ -127,18 +145,23 @@ def worksite_list(request):
         (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),
     )
+    # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
+    filters = [
+        (name, label, sum(item.state in wanted_by for item in cards))
+        for name in names
+        for label, wanted_by in [states.FILTERS[name]]
+    ]
     return render(
         request,
         "worksites/list.html",
         {
             "cards": shown,
             "count_label": sheets.count_text(len(shown)),
-            # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
-            "filters": [
-                (name, label, sum(item.state in wanted_by for item in cards))
-                for name in names
-                for label, wanted_by in [states.FILTERS[name]]
-            ],
+            "filters": filters,
+            # Cherché dans « Actifs », trouvé ailleurs (un chantier facturé, par exemple) : la page
+            # le dit et y mène (R38-11).
+            "chosen_label": states.FILTERS[chosen][0],
+            "elsewhere": sheets.count_text(len(cards)) if query and cards and not shown else "",
             "chosen": chosen,
             "query": query,
             "is_office": is_office,
@@ -176,9 +199,7 @@ def detail(request, number):
         "boxes": boxes.boxes(request, worksite, tab),
     }
     if sheet.office is not None:
-        context["invoice_form"] = InvoiceForm(
-            initial={"invoice_reference": sheet.office.invoice_reference}
-        )
+        context["invoice_form"] = InvoiceForm(initial=InvoiceForm.initial_for(worksite))
     return render(request, "worksites/detail.html", context)
 
 
@@ -191,6 +212,10 @@ def _form_page(request, form, *, worksite=None, title, plan=None, blocks=()):
             "form": form,
             "pickers": form.pickers(),
             "number": worksite and worksite.number,
+            # Facturé : son devis et son budget se lisent, avec la phrase qui dit comment les
+            # rouvrir (R38-2, D-674).
+            "settled": worksite if worksite and worksite.is_invoiced else None,
+            "settled_text": services.SHEET_FROZEN,
             "title": title,
             "plan": plan,
             # Les libellés des étapes sont lus par l'équipe (spec 024, FR-015, revue M2).
@@ -307,13 +332,17 @@ def create(request):
     return to_detail(worksite)
 
 
+def _usual_steps(*, lock: bool = False) -> dict:
+    return {"labels": "\n".join(usual.labels(lock=lock))}
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def usual_steps_settings(request):
     """Onglet « Étapes des chantiers » de Paramètres (rang 10, D-485) : la liste proposée à
     « Nouveau chantier », réglée par le bureau (Direction et Bureau)."""
     if request.method == "POST":
-        form = UsualStepsForm(request.POST)
+        form = UsualStepsForm(request.POST, initial=_usual_steps(lock=True))
         if form.is_valid():
             try:
                 changed = usual.save(form.cleaned_data["labels"], actor=request.user)
@@ -323,7 +352,7 @@ def usual_steps_settings(request):
                 messages.success(request, USUAL_STEPS_SAVED if changed else USUAL_STEPS_SAME)
                 return redirect("usual_steps:settings")
     else:
-        form = UsualStepsForm(initial={"labels": "\n".join(usual.labels())})
+        form = UsualStepsForm(initial=_usual_steps())
     # Un seul onglet de Paramètres pour ce rôle (le Bureau, D-345) : pas d'onglet, mais le titre
     # de la page et sa flèche de retour (relecture iOS R-127, D-539).
     tabs = [tab for tab in SECTION_TABS["settings"] if request.user.allows(tab.policy)]
@@ -333,16 +362,17 @@ def usual_steps_settings(request):
 @office
 @require_http_methods(["GET", "POST"])
 def edit(request, number):
-    """Fiche du chantier (FR-002) ; refusée sur un chantier annulé (D-224)."""
-    worksite = visible_worksite(request, number)
+    """Fiche du chantier (FR-002) ; refusée sur un chantier annulé (D-224), et quand elle
+    remplacerait ce que quelqu'un d'autre vient d'y corriger (D-671)."""
+    worksite = corrected_worksite(request, number)
     title = f"Modifier le chantier {worksite.number}"
     if worksite.is_cancelled:
         messages.error(request, services.CANCELLED)
         return to_detail(worksite)
+    saved = {"worksite": worksite, "initial": WorksiteForm.initial_for(worksite)}
     if request.method != "POST":
-        form = WorksiteForm(worksite=worksite, initial=WorksiteForm.initial_for(worksite))
-        return _form_page(request, form, worksite=worksite, title=title)
-    form = WorksiteForm(request.POST, request.FILES, worksite=worksite)
+        return _form_page(request, WorksiteForm(**saved), worksite=worksite, title=title)
+    form = WorksiteForm(request.POST, request.FILES, **saved)
     if not form.is_valid():
         return _form_page(request, form, worksite=worksite, title=title)
     data = form.cleaned_data
@@ -355,14 +385,11 @@ def edit(request, number):
             name=data["name"],
             requester=requester,
             building=building,
-            quote_reference=data["quote_reference"],
-            quote_amount=data["quote_amount"],
-            hours_budget=data["hours_budget"],
             manager=data["manager"],
             cover=data.get("cover"),
-            # Fiche ouverte avant la mise en ligne (rang 12, D-071) : sans ces champs, le
-            # contact déjà noté reste.
-            **{name: data[name] for name in CONTACT_FIELDS if name in request.POST},
+            # Le contact manque à une fiche ouverte avant la mise en ligne (rang 12, D-071), le
+            # devis et le budget à celle d'un chantier facturé (D-674) : ils restent.
+            **{name: data[name] for name in SENT_ONLY if name in request.POST},
         )
     except ValidationError as error:
         form.add_error(None, error)
@@ -398,26 +425,61 @@ def restore(request, number):
     return to_detail(worksite)
 
 
+def _invoiced_meanwhile(worksite, data) -> str:
+    """Quelqu'un a noté ou effacé la facture entre-temps (D-671) : les deux références sont dites,
+    et la fiche rouverte montre celle qui est enregistrée."""
+    found = worksite.invoice_reference
+    news = f"noter la facture « {found} »" if found else "effacer la référence de la facture"
+    typed = " ".join(data.get("invoice_reference", "").split())
+    mine = f"« {typed} » n'est pas enregistrée" if typed else "rien n'est effacé"
+    return f"Quelqu'un vient de {news} : {mine}. Vérifiez, puis corrigez ici si besoin."
+
+
 @office
 @require_POST
 def invoice(request, number):
-    """Référence de facture d'un chantier terminé : saisie, corrigée ou effacée (FR-061)."""
-    worksite = visible_worksite(request, number)
-    form = InvoiceForm(request.POST)
+    """Référence de facture d'un chantier terminé, depuis sa fiche : saisie, corrigée ou effacée
+    (FR-061). Refusée : la fiche, avec le message en haut ; le récapitulatif la prend aussi, et
+    garde l'erreur sous son champ (``views_finance.recap``)."""
+    worksite = corrected_worksite(request, number)
+    form = save_invoice(request, worksite)
+    if form is not None and not told_stale(request, worksite, form):
+        refused(request, ValidationError(sum(form.errors.values(), [])))
+    return to_detail(worksite)
+
+
+def save_invoice(request, worksite) -> InvoiceForm | None:
+    """Enregistre la référence envoyée et le dit ; sinon rend le formulaire, avec ses erreurs. Une
+    référence déjà prise par un autre chantier est enregistrée, et dite (R38-6, D-677)."""
+    form = InvoiceForm(request.POST, initial=InvoiceForm.initial_for(worksite))
     if not form.is_valid():
-        refused(request, ValidationError(form.errors["invoice_reference"]))
-        return to_detail(worksite)
+        return form
     reference = form.cleaned_data["invoice_reference"]
     try:
         changed = services.set_invoice(worksite, reference, actor=request.user)
     except ValidationError as error:
-        refused(request, error)
-        return to_detail(worksite)
-    if changed and reference:
-        messages.success(request, f"Chantier {worksite.number} facturé ({reference}).")
-    elif changed:
+        form.add_error(None, error)
+        return form
+    if not changed:
+        return None
+    if not reference:
         messages.success(request, f"Référence de facture effacée : {worksite.number} à facturer.")
-    return to_detail(worksite)
+        return None
+    text = f"Chantier {worksite.number} facturé ({reference})."
+    if others := services.same_invoice(worksite, reference):
+        listed = " et ".join(filter(None, [", ".join(others[:-1]), others[-1]]))
+        messages.warning(request, f"{text} Cette référence est déjà celle de {listed}.")
+    else:
+        messages.success(request, text)
+    return None
+
+
+def told_stale(request, worksite, form) -> bool:
+    """La référence a changé depuis que la page est ouverte : dit, rien n'est remplacé (D-671)."""
+    if not is_stale(form):
+        return False
+    messages.error(request, _invoiced_meanwhile(worksite, request.POST))
+    return True
 
 
 # Étapes du bureau ---------------------------------------------------------------------------
@@ -441,6 +503,12 @@ def _step_page(request, form, worksite, *, step=None):
     )
 
 
+def _step_values(form) -> dict:
+    """Ce qu'une étape enregistre ; l'empreinte de la page (D-671) n'en fait pas partie."""
+    names = ("label", "start_date", "end_date", "team", "slot", "start_time", "end_time")
+    return {name: form.cleaned_data[name] for name in names}
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def step_add(request, number):
@@ -457,7 +525,7 @@ def step_add(request, number):
     if not form.is_valid():
         return _step_page(request, form, worksite)
     try:
-        step = services.add_step(worksite, actor=request.user, **form.cleaned_data)
+        step = services.add_step(worksite, actor=request.user, **_step_values(form))
     except ValidationError as error:
         refused(request, error)
         return to_detail(worksite)
@@ -468,44 +536,26 @@ def step_add(request, number):
 @office
 @require_http_methods(["GET", "POST"])
 def step_edit(request, number, step_id):
-    worksite = visible_worksite(request, number)
+    """Nom, dates, moment et équipe d'une étape ; refusé quand l'envoi remplacerait ce que
+    quelqu'un d'autre vient d'y corriger (D-671)."""
+    worksite = corrected_worksite(request, number)
     step = active_step(worksite, step_id)
-    team = list(step.team.all())
     # Moment (spec 024) : gardé si la page a été ouverte avant sa mise en ligne ; aide des jours
     # passés dès que l'étape a commencé (FR-002, début ≤ aujourd'hui).
     options = {
-        "keep": team,
+        "initial": StepForm.initial_for(step),
+        "keep": list(step.team.all()),
         "moment": step.moment,
         "started": step.start_date <= timezone.localdate(),
     }
     if request.method != "POST":
-        initial = {
-            "label": step.label,
-            "start_date": step.start_date,
-            "end_date": step.end_date,
-            "slot": step.slot,
-            "start_time": step.start_time,
-            "end_time": step.end_time,
-            "team": [person.pk for person in team],
-        }
-        form = StepForm(initial=initial, **options)
-        return _step_page(request, form, worksite, step=step)
+        return _step_page(request, StepForm(**options), worksite, step=step)
     form = StepForm(request.POST, **options)
     if not form.is_valid():
         return _step_page(request, form, worksite, step=step)
-    data = form.cleaned_data
+    data = _step_values(form)
     try:
-        changed = services.update_step(
-            step,
-            actor=request.user,
-            team=data["team"],
-            label=data["label"],
-            start_date=data["start_date"],
-            end_date=data["end_date"],
-            slot=data["slot"],
-            start_time=data["start_time"],
-            end_time=data["end_time"],
-        )
+        changed = services.update_step(step, actor=request.user, **data)
     except ValidationError as error:
         refused(request, error)
         return to_detail(worksite)
@@ -587,13 +637,14 @@ def step_reopen(request, number, step_id):
 def step_announce(request, number, step_id):
     """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) ; une étape
     terminée : un message clair, rien n'est changé."""
-    worksite = visible_worksite(request, number)
+    worksite = corrected_worksite(request, number)
     step = own_step(request, worksite, step_id)
     if step.done_at is not None:
         messages.error(request, services.ANNOUNCE_DONE)
         return to_detail(worksite)
+    initial = {"fin": step.announced_end, "remarque": step.announced_note}
     if request.method == "POST":
-        form = AnnounceForm(request.POST)
+        form = AnnounceForm(request.POST, initial=initial)
         if form.is_valid():
             data = form.cleaned_data
             try:
@@ -609,7 +660,7 @@ def step_announce(request, number, step_id):
                 messages.info(request, "Cette fin était déjà annoncée.")
             return to_detail(worksite)
     else:
-        form = AnnounceForm(initial={"fin": step.announced_end, "remarque": step.announced_note})
+        form = AnnounceForm(initial=initial)
     return render(
         request,
         "worksites/announce.html",

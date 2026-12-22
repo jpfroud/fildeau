@@ -6,11 +6,12 @@ from django import forms
 
 from apps.core.seen import SeenMixin
 
-from . import normalize, services
+from . import normalize, pickers, services
 from .models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
 POSTAL_CODE = "Le NPA compte 4 chiffres (5 en France)."
 COMPANY_NOTES = 1000
+GONE_PERSON = "Cette personne n'est plus dans le répertoire : recherchez-la à nouveau."
 
 
 def clean_postal_code(value: str) -> str:
@@ -20,12 +21,21 @@ def clean_postal_code(value: str) -> str:
     return value
 
 
+class PhoneField(forms.CharField):
+    """Le champ de téléphone de tous les formulaires : la règle de ``normalize.phone`` (R56-10,
+    D-732), avant le contrôle de la longueur."""
+
+    def to_python(self, value):
+        return normalize.phone(super().to_python(value))
+
+
 class RequesterForm(SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "address", "notes")
 
     class Meta:
         model = Requester
         fields = ["kind", "name", "phone", "email", "address", "notes"]
+        field_classes = {"phone": PhoneField}
         # « Remarques », comme la fiche d'une entreprise (relecture iPad R-128, D-539).
         labels = {
             "kind": "Type",
@@ -45,6 +55,10 @@ class RequesterForm(SeenMixin, forms.ModelForm):
 
 class BuildingForm(SeenMixin, forms.ModelForm):
     optional_fields = ("number", "managing_agency")
+    # Concierge de l'immeuble (demande A10, D-617) : choisi ou écrit, comme le contact sur place.
+    concierge_id = forms.CharField(required=False, label="Concierge")
+    concierge_name = forms.CharField(required=False, max_length=200)
+    concierge_phone = PhoneField(required=False, max_length=50)
 
     class Meta:
         model = Building
@@ -61,6 +75,9 @@ class BuildingForm(SeenMixin, forms.ModelForm):
         agency = self.fields["managing_agency"]
         agency.queryset = Requester.objects.filter(kind=RequesterKind.REGIE).order_by("name_key")
         agency.empty_label = "Aucune"
+        # Le concierge enregistré entre dans l'empreinte (D-661) : deux personnes qui le changent,
+        # la deuxième est avertie et rien d'elle n'est écrit.
+        self.initial["concierge_id"] = str(self.instance.concierge_id or "")
 
     def clean_postal_code(self):
         return clean_postal_code(self.cleaned_data.get("postal_code"))
@@ -74,7 +91,38 @@ class BuildingForm(SeenMixin, forms.ModelForm):
                 raise forms.ValidationError(
                     "Cette adresse existe déjà dans le répertoire : corrigez plutôt cet immeuble."
                 )
+        self._clean_concierge(cleaned)
         return cleaned
+
+    def _clean_concierge(self, cleaned) -> None:
+        pk = pickers.parse_id(cleaned.get("concierge_id"))
+        cleaned["concierge"] = Person.objects.filter(pk=pk).first() if pk else None
+        if pk and cleaned["concierge"] is None:
+            self.add_error("concierge_id", GONE_PERSON)
+        if not normalize.text(cleaned.get("concierge_name")):
+            cleaned["concierge_name"] = ""
+
+    def concierge(self) -> dict:
+        """Ce que ``services.set_concierge`` attend, une fois le formulaire valide."""
+        data = self.cleaned_data
+        return {
+            "person": data["concierge"],
+            "name": data["concierge_name"],
+            "phone": data.get("concierge_phone", "").strip(),
+        }
+
+    def concierge_picker(self) -> pickers.Picker:
+        """Sélecteur du concierge : l'enregistré, ou ce qui vient d'être envoyé et ses erreurs."""
+        if not self.is_bound:
+            return pickers.person_picker("concierge", selected=self.instance.concierge)
+        pk = pickers.parse_id(self.data.get("concierge_id"))
+        names = {"id": "concierge_id", "name": "concierge_name", "phone": "concierge_phone"}
+        return pickers.person_picker(
+            "concierge",
+            selected=Person.objects.filter(pk=pk).first() if pk else None,
+            values={short: self.data.get(f"concierge_{short}", "") for short in ("name", "phone")},
+            errors={short: self.errors.get(name, []) for short, name in names.items()},
+        )
 
 
 class LocationForm(SeenMixin, forms.ModelForm):
@@ -117,6 +165,7 @@ class PersonForm(SeenMixin, forms.ModelForm):
     class Meta:
         model = Person
         fields = ["name", "phone", "email", "notes"]
+        field_classes = {"phone": PhoneField}
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
         error_messages = {"name": {"required": "Indiquez le nom."}}
 
@@ -130,7 +179,7 @@ class OccupantForm(forms.Form):
         queryset=Person.objects.all(), required=False, widget=forms.HiddenInput
     )
     name = forms.CharField(label="Nom", max_length=200, required=False)
-    phone = forms.CharField(label="Téléphone", max_length=50, required=False)
+    phone = PhoneField(label="Téléphone", max_length=50, required=False)
     start_date = forms.DateField(
         label="Date d'entrée",
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -170,7 +219,7 @@ class CompanyForm(SeenMixin, forms.Form):
 
     nom = forms.CharField(label="Nom", max_length=120)
     metier = forms.CharField(label="Métier", max_length=80, required=False)
-    telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
+    telephone = PhoneField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne de l'entreprise (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
     # Sur plusieurs lignes, comme l'adresse d'un client ou d'une régie (relecture iPad R-128).

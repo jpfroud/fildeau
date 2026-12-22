@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image
 
+from apps.core import decoding
 from apps.core.models import AuditEntry
 from apps.interventions import fieldwork, photos, services
 from apps.interventions.models import (
@@ -428,8 +429,8 @@ def test_a_photo_the_server_cannot_read_is_explained_under_its_field(field, plan
 
 def test_a_busy_server_keeps_the_reason_on_screen(field, planned, monkeypatch, tmp_path):
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     with open(lock, "a", encoding="utf-8") as other:
         fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus de l'application décode
         response = _end(field, planned, {"kind": "autre", "reason": "Gardée", "photo": _jpeg()})

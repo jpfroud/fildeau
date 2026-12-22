@@ -99,7 +99,8 @@ def test_a_free_person_of_the_day_has_a_new_intervention_button(login_client, bu
     )
 
 
-def test_the_new_intervention_of_a_free_line_takes_its_first_free_range():
+def test_each_free_range_has_its_own_new_intervention():
+    """Recette R24-4 (D-630) : un « + » par plage libre, qui ouvre cette plage."""
     lines = lines_for(
         absences=[],
         works=[DayWork("2026-0001", "heure", 8 * 60, 10 * 60)],
@@ -110,7 +111,7 @@ def test_the_new_intervention_of_a_free_line_takes_its_first_free_range():
     assert free.kind == AVAILABLE and free.plannable
     # La première plage du texte « Disponible 07:30–08:00, 10:00–12:00, 13:00–17:00 ».
     assert free.text.startswith("Disponible 07:30–08:00, 10:00–12:00")
-    assert (free.free_start, free.free_end) == ("07:30", "08:00")
+    assert free.spans == [("07:30", "08:00"), ("10:00", "12:00"), ("13:00", "17:00")]
     assert not work.plannable
     assert Line(NOTHING, "Rien de planifié").plannable
     assert not Line(ABSENT, "Absent").plannable and not Line(CLOSED, "Fermé · Noël").plannable

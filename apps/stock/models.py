@@ -7,7 +7,7 @@ ne se supprime : un article s'archive (FR-007), un mouvement reste (FR-019). Auc
 fournisseur, aucune commande (D-106).
 """
 
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from django.conf import settings
 from django.db import models
@@ -135,6 +135,14 @@ class Article(models.Model):
             and (self.quantity <= self.threshold)
         )
 
+    @property
+    def to_buy(self) -> Decimal:
+        """Le moins à acheter, en nombre entier, pour quitter la liste « À racheter » (D-691) :
+        repasser au-dessus du seuil ; sans seuil, un stock négatif revient à zéro."""
+        if self.threshold is None:
+            return max(-self.quantity, Decimal(0)).to_integral_value(ROUND_CEILING)
+        return (self.threshold - self.quantity).to_integral_value(ROUND_FLOOR) + 1
+
 
 class Kind(models.TextChoices):
     START = "start", "Stock de départ"
@@ -209,6 +217,10 @@ class Movement(models.Model):
         related_name="+",
         db_index=False,  # couvert par stock_movement_cancels_unique
     )
+
+    # « Prise annulée » qui a rendu cette prise au stock, posée par les listes (``queries``) ;
+    # jamais enregistrée : la donnée est ``cancels``, sur l'annulation.
+    cancellation = None
 
     class Meta:
         verbose_name = "mouvement"
@@ -299,6 +311,12 @@ class Movement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} {self.quantity} {self.unit}"
+
+    @property
+    def about(self) -> Movement:
+        """La prise dont une annulation parle : elle porte le chantier ou l'intervention, que
+        l'annulation ne répète pas (contrainte ``stock_movement_take_fields``) ; sinon lui-même."""
+        return self.cancels if self.cancels_id else self
 
 
 class StockSettings(models.Model):

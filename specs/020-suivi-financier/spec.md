@@ -42,7 +42,7 @@ Sur un chantier, un intervenant de l'équipe fait un travail qui n'était pas pr
 
 ### User Story 2 - Le bureau classe les travaux supplémentaires (Priority: P1)
 
-Au bureau, chaque travail supplémentaire arrive « À classer ». Le Bureau ou la Direction le classe « À facturer » ou « Non facturable » ; le classement se change tant que le chantier n'est pas facturé. Le bureau peut aussi noter lui-même un travail supplémentaire.
+Au bureau, chaque travail supplémentaire arrive « À classer ». Le Bureau ou la Direction le classe « À facturer » ou « Non facturable » ; le classement se change tant que le chantier n'est pas facturé, et ensuite pour les travaux que la facture ne comprend pas (D-673). Le bureau peut aussi noter lui-même un travail supplémentaire.
 
 **Why this priority**: sans classement, le récapitulatif de fin de chantier ne dit pas quoi facturer ([F150]).
 
@@ -52,9 +52,9 @@ Au bureau, chaque travail supplémentaire arrive « À classer ». Le Bureau ou 
 
 1. **Given** un travail supplémentaire « À classer », **When** le Bureau le classe « À facturer », **Then** son état devient « À facturer », au journal, avec l'auteur et le moment du classement.
 2. **Given** un travail classé, **When** le Bureau le reclasse « Non facturable », **Then** son état change et l'historique garde les deux gestes.
-3. **Given** un chantier facturé (référence de facture saisie), **When** le bureau tente de reclasser un de ses travaux, **Then** le geste est refusé avec un message qui explique comment rouvrir la facturation.
+3. **Given** un chantier facturé (référence de facture saisie), **When** le bureau tente de reclasser un travail classé avant la facture, **Then** le geste est refusé avec un message qui explique comment rouvrir la facturation ; ce travail, « À facturer » jusque-là, se lit « Compris dans la facture … » (D-673).
 4. **Given** un technicien, **When** il envoie lui-même la demande de classement, **Then** elle est refusée et rien ne change.
-5. **Given** un chantier facturé, **When** un technicien de l'équipe y note un travail supplémentaire, **Then** le travail s'enregistre « À classer », le bureau le voit signalé « Noté après la facture », et rien de ce que voit le technicien ne change (D-331).
+5. **Given** un chantier facturé, **When** un technicien de l'équipe y note un travail supplémentaire, **Then** le travail s'enregistre « À classer », le bureau le voit signalé « Noté après la facture » et le classe en un geste, sans effacer la référence, et rien de ce que voit le technicien ne change (D-331, D-673).
 
 ---
 
@@ -69,10 +69,11 @@ Quand toutes les étapes d'un chantier sont terminées, son récapitulatif exist
 **Acceptance Scenarios**:
 
 1. **Given** un chantier dont toutes les étapes sont terminées et un travail supplémentaire classé « À facturer », **When** le bureau ouvre « À facturer », **Then** le chantier y figure avec le nombre de ses travaux supplémentaires à facturer et un lien vers son récapitulatif.
-2. **Given** ce récapitulatif, **When** le bureau l'ouvre, **Then** il lit les travaux à facturer (description, date, auteur, étape, photos), les non facturables à part, les travaux encore à classer signalés, les acomptes et le reste à facturer.
+2. **Given** ce récapitulatif, **When** le bureau l'ouvre, **Then** il lit le numéro et le montant du devis, les étapes et le jour où chacune a été terminée, les heures (total, budget, par personne), les travaux à facturer (description, date, auteur, étape, photos), les non facturables à part, les travaux encore à classer signalés, les acomptes et le reste à facturer : tout pour facturer sans rouvrir la fiche (D-676).
 3. **Given** un travail encore « À classer » à la fin du chantier, **When** le bureau ouvre « À facturer », **Then** le chantier signale le nombre de travaux à classer.
-4. **Given** le récapitulatif ouvert, **When** le bureau l'imprime, **Then** la page imprimée est lisible (texte foncé sur fond clair, sans menu).
+4. **Given** le récapitulatif ouvert, **When** le bureau l'imprime, **Then** la page imprimée est lisible (texte foncé sur fond clair, sans menu ni icône), les travaux commencent sur la première feuille, et chaque feuille porte le numéro du chantier et le sien (« Page 1 sur 2 »).
 5. **Given** un chantier qui n'est pas terminé, **When** le bureau demande son récapitulatif, **Then** il est ramené à la fiche du chantier avec un message qui dit que le récapitulatif se fait à la fin du chantier.
+6. **Given** le récapitulatif d'un chantier terminé, **When** le bureau enregistre une référence vide, **Then** il reste sur le récapitulatif et l'erreur est sous le champ ; **When** il enregistre une référence déjà prise par un autre chantier, **Then** elle est enregistrée et le message nomme cet autre chantier (D-677).
 
 ---
 
@@ -130,13 +131,15 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 ### Edge Cases
 
 - Chantier annulé : ni travail supplémentaire, ni classement, ni retrait, ni acompte ; ce qui existe reste lisible ; tout reprend à sa réactivation (règle du lot F5).
-- Chantier facturé (référence de facture saisie) : classements et acomptes ne changent plus ; effacer la référence (lot F5) rouvre la facturation et remet le chantier dans « À facturer » avec son récapitulatif à jour.
-- Travail supplémentaire noté par le terrain après la facture : le terrain le note comme avant, sans rien voir de la facturation ; il arrive « À classer », signalé « Noté après la facture » dans la carte « Suivi financier » et le récapitulatif ; le bureau efface la référence de facture pour le classer, puis la saisit de nouveau (D-331).
+- Chantier facturé (référence de facture saisie) : les acomptes et les classements faits avant la facture ne changent plus ; effacer la référence (lot F5) rouvre la facturation et remet le chantier dans « À facturer » avec son récapitulatif à jour ; la même référence remise garde la date de la facture (D-673).
+- Travail supplémentaire noté par le terrain après la facture : le terrain le note comme avant, sans rien voir de la facturation ; il arrive « À classer », signalé « Noté après la facture » sur la fiche et le récapitulatif ; le bureau le classe « À facturer » (une facture de plus), « Non facturable » ou « Compris dans la facture » sans effacer la référence (D-331, revu par D-673).
+- Travail pas encore décidé quand la facture est notée : elle ne le comprend pas ; il reste « À décider » et le chantier reste signalé dans « À facturer » (D-673).
+- Référence de facture corrigée (faute de frappe) : c'est la même facture, ni sa date ni ce qu'elle comprend ne changent (D-673).
 - Étape rouverte sur un chantier terminé et pas encore facturé : le chantier repasse « En cours », sort de « À facturer », et l'adresse de son récapitulatif ramène à la fiche jusqu'à sa nouvelle fin (D-331).
 - Étape à laquelle un travail supplémentaire non retiré est attaché : elle ne se retire pas, comme une étape qui a des photos ou des observations (lot F5).
 - Auteur qui quitte l'équipe ou dont le compte est désactivé : ses travaux restent, à son nom ; il ne voit plus le chantier et ne les retire plus, le bureau le peut (D-330).
 - Compte du bureau qui intervient aussi au terrain : il voit la vue du bureau, états compris, et retire comme le bureau (D-330).
-- Retrait d'un travail supplémentaire : par son auteur tant que le bureau ne l'a pas classé, par le bureau tant que le chantier n'est ni annulé ni facturé ; le travail retiré sort des listes et du récapitulatif, et reste au journal. Une faute dans la description se corrige en retirant le travail et en le notant de nouveau (D-330).
+- Retrait d'un travail supplémentaire : par son auteur tant que le bureau ne l'a pas classé, par le bureau tant que le chantier n'est pas annulé et que la facture ne l'a pas figé (D-673) ; le travail retiré sort des listes et du récapitulatif, et reste au journal. Une faute dans la description se corrige en retirant le travail et en le notant de nouveau (D-330).
 - Auteur qui tente de retirer son travail après son classement : refusé sans rien changer, avec « Ce travail ne peut plus être retiré : demandez au bureau. », sans état ni facturation (D-330). Retrait envoyé deux fois : rien ne change, avec un message.
 - Classement d'un travail que son auteur vient de retirer, ou retrait par l'auteur d'un travail que le bureau vient de classer : le premier geste passe, le second est refusé avec un message, rien ne change.
 - Formulaire d'un travail supplémentaire envoyé deux fois (réponse perdue, double appui) : un seul travail ; « Déjà enregistré », et quoi faire si la saisie avait changé (D-562, D-566).
@@ -147,6 +150,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - Montant du devis à CHF 0,00 : la rentabilité s'affiche en francs, sans part du devis.
 - Aucune heure au chantier : rentabilité égale au montant du devis ; budget à 0 h consommée.
 - Heures d'une semaine pas encore validée : les heures du chantier sont celles du moment (lot F6) ; la rentabilité peut encore changer jusqu'à la validation, ce qu'une mention rappelle (D-334).
+- Étape terminée avant sa date : le budget et la rentabilité ne comptent plus aucun jour après celui où elle a été terminée ; rouverte, elle reprend ses dates (D-672).
 - Rentabilité négative : « Perte de CHF … », en mots et en couleur, jamais un signe moins seul (D-334).
 - Montants saisis à la manière suisse (« 12'500.50 », « 12 500,50 ») : compris ; plus de deux décimales, montant nul, négatif ou au-delà du plafond : refusés avec un message (D-332).
 - Date d'acompte dans le futur ou avant le 01.01.2000 : refusée avec un message (D-332).
@@ -164,17 +168,17 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **FR-001**: Toute personne qui voit un chantier non annulé (son équipe au terrain, le bureau) DOIT pouvoir y noter un travail supplémentaire : une description obligatoire, une étape facultative parmi ses étapes non retirées, et des photos facultatives.
 - **FR-002**: La fiche du chantier DOIT montrer, au téléphone comme au bureau, la tuile d'action « Travaux supplémentaires » dans la rangée d'actions de la maquette s1-10, à côté de « Ajouter des photos », « Ajouter un document » (bureau) et « Observation / Remarque » ; elle ne s'affiche pas sur un chantier annulé.
 - **FR-003**: L'onglet « Étapes » DOIT lister les travaux supplémentaires non retirés du chantier, du plus récent au plus ancien, avec description, auteur, date, étape et photos ; pour le terrain, sans aucun classement.
-- **FR-004**: Un travail supplémentaire DOIT être « À classer » à sa création ; le Bureau et la Direction DOIVENT pouvoir le classer « À facturer » ou « Non facturable », et changer ce classement tant que le chantier n'est pas facturé.
+- **FR-004**: Un travail supplémentaire DOIT être « À classer » à sa création ; le Bureau et la Direction DOIVENT pouvoir le classer « À facturer » ou « Non facturable », et changer ce classement tant que le chantier n'est pas facturé ; ensuite, seulement pour un travail que la facture ne comprend pas (FR-025).
 - **FR-005**: Chaque création, classement, changement de classement et retrait d'un travail supplémentaire DOIT passer au journal et se lire dans l'historique du chantier, au bureau comme le reste de cet historique (lot F5), avec l'auteur, le moment et le nouvel état. Aucune notification n'est envoyée, comme pour les observations ([F146]) : la carte « Suivi financier » compte les travaux « À classer » (FR-014) et le récapitulatif les signale (D-330).
-- **FR-006**: Un travail supplémentaire NE DOIT pas se modifier une fois noté : pour le corriger, on le retire puis on le note de nouveau. Il DOIT pouvoir être retiré par son auteur tant qu'il est « À classer » et que le chantier n'est pas annulé, et par le Bureau ou la Direction tant que le chantier n'est ni annulé ni facturé ; rien n'est effacé (B-77, D-330). Le terrain n'apprend jamais l'état d'un travail : son auteur voit seulement disparaître le bouton « Retirer » une fois le travail classé, et un retrait refusé dit « Ce travail ne peut plus être retiré : demandez au bureau. », sans état ni facturation (D-330).
+- **FR-006**: Un travail supplémentaire NE DOIT pas se modifier une fois noté : pour le corriger, on le retire puis on le note de nouveau. Il DOIT pouvoir être retiré par son auteur tant qu'il est « À classer » et que le chantier n'est pas annulé, et par le Bureau ou la Direction tant que le chantier n'est pas annulé et que le travail n'est pas figé avec la facture (FR-025) ; rien n'est effacé (B-77, D-330). Le terrain n'apprend jamais l'état d'un travail : son auteur voit seulement disparaître le bouton « Retirer » une fois le travail classé, et un retrait refusé dit « Ce travail ne peut plus être retiré : demandez au bureau. », sans état ni facturation (D-330).
 - **FR-007**: Les photos d'un travail supplémentaire DOIVENT suivre les règles des photos du chantier (formats, poids, préparation au téléphone, retrait) et se voir avec lui ; elles comptent comme photos de leur étape pour le rappel d'une étape terminée sans photo (lot F5).
 
 **Récapitulatif et « À facturer » (US3)**
 
-- **FR-008**: Dès que toutes les étapes non retirées d'un chantier, au moins une, sont terminées (états « Terminé » et « Facturé » du lot F5), son récapitulatif DOIT exister sans geste de personne et rester à jour : travaux à facturer, non facturables, encore à classer (signalés, avec « Noté après la facture » s'il y a lieu), acomptes, total des acomptes et reste à facturer sur le devis. Avant, et pour un chantier annulé ou sans étape, son adresse DOIT ramener à la fiche du chantier avec un message (D-331).
+- **FR-008**: Dès que toutes les étapes non retirées d'un chantier, au moins une, sont terminées (états « Terminé » et « Facturé » du lot F5), son récapitulatif DOIT exister sans geste de personne et rester à jour : travaux compris dans la facture (chantier facturé, FR-025), à facturer, non facturables, encore à classer (signalés, avec « Noté après la facture » s'il y a lieu), acomptes, total des acomptes et reste à facturer sur le devis (en tête, le devis, les étapes et les heures : FR-026). Avant, et pour un chantier annulé ou sans étape, son adresse DOIT ramener à la fiche du chantier avec un message (D-331).
 - **FR-009**: Le récapitulatif DOIT être réservé au Bureau et à la Direction, lisible au téléphone comme au bureau, et imprimable proprement (texte foncé sur fond clair, sans menu ni boutons ; en tête, le numéro, le nom et le client du chantier ; les photos en vignettes).
-- **FR-010**: Dans « À facturer », chaque chantier terminé DOIT montrer, s'il y en a, le nombre de ses travaux supplémentaires à facturer et celui des travaux encore à classer, et mener à son récapitulatif. Les chantiers facturés qui ont un travail noté après la facture encore « À classer » DOIVENT y paraître à part (« Notés après la facture »), chacun menant à sa fiche : sans notification, c'est là que le bureau les trouve ; le compteur « À facturer » du tableau de bord ne les compte pas (D-331).
-- **FR-011**: Une fois la référence de facture saisie, classements, retraits par le bureau et acomptes du chantier NE DOIVENT plus changer ; effacer la référence (lot F5) DOIT tout rouvrir. Le terrain DOIT pouvoir noter un travail supplémentaire sur un chantier facturé comme sur un autre, sans rien voir de la facturation : il arrive « À classer » et le bureau le voit signalé « Noté après la facture », mention qui reste écrite au bureau même une fois le travail classé (D-331).
+- **FR-010**: Dans « À facturer », chaque chantier terminé DOIT montrer, s'il y en a, le nombre de ses travaux supplémentaires à facturer et celui des travaux encore à classer, et mener à son récapitulatif. Les chantiers facturés qui ont un travail que la facture ne comprend pas, « À décider » ou « À facturer », DOIVENT y paraître à part (« Travaux pas compris dans la facture »), chacun menant à sa fiche : sans notification, c'est là que le bureau les trouve ; le compteur « À facturer » du tableau de bord ne les compte pas (D-331, D-673).
+- **FR-011**: Une fois la référence de facture saisie, les acomptes du chantier, et le classement et le retrait par le bureau des travaux classés avant elle, NE DOIVENT plus changer ; effacer la référence (lot F5) DOIT tout rouvrir. Le terrain DOIT pouvoir noter un travail supplémentaire sur un chantier facturé comme sur un autre, sans rien voir de la facturation : il arrive « À classer » et le bureau le voit signalé « Noté après la facture », mention qui reste écrite au bureau une fois le travail classé, tant que la facture ne le comprend pas (D-331, D-673).
 
 **Acomptes (US4)**
 
@@ -184,7 +188,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 
 **Budget d'heures (US5)**
 
-- **FR-015**: La fiche du chantier DOIT accepter un budget d'heures facultatif, en heures entières de 1 à 99 999, saisi, changé et effacé par le Bureau et la Direction, chaque changement dans l'historique du chantier (D-333).
+- **FR-015**: La fiche du chantier DOIT accepter un budget d'heures facultatif, en heures entières de 1 à 99 999, saisi, changé et effacé par le Bureau et la Direction, chaque changement dans l'historique du chantier (D-333) ; une fois le chantier facturé, le budget, comme le numéro et le montant du devis, NE DOIT plus changer tant que la référence de facture n'est pas effacée (D-674).
 - **FR-016**: Avec un budget, la carte « Heures » de la fiche (lot L5, D-410 ; d'abord la carte « Suivi financier ») DOIT montrer en une ligne les heures du chantier jusqu'à maintenant (le total du lot F6), le budget et la part consommée (en pour cent entier), « 96 h 30 sur 80 h (121 %) », et, au-delà, le dépassement en mots, avec une icône et une couleur ; aucune notification ni aucune marque dans la liste des chantiers (D-333).
 
 **Rentabilité et coût horaire (US6)**
@@ -200,10 +204,13 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **FR-022**: Les pages du lot DOIVENT suivre le look « Noir Premium » : quasi identiques à la maquette s1-10 pour la rangée d'actions, au style des écrans déjà faits ailleurs ; aucun défilement horizontal à 320 px ; cibles de 44 px au téléphone ; jamais la couleur seule pour un état.
 - **FR-023**: Les données du lot DOIVENT se garder comme le dossier du chantier (lot F5, D-199), sans tâche d'effacement ; seuls les fichiers des photos retirées s'effacent, comme ceux du chantier.
 - **FR-024**: Un chantier facturé DOIT écrire « Facturé », la référence et la date de la facture à la place du reste à facturer (carte et récapitulatif) ; un travail supplémentaire non classé se dit « À décider » (« à facturer ou non ? ») partout ; le récapitulatif n'affiche pas de carte « Non facturables » vide *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-536, D-539).
+- **FR-025** (R38-4, R38-5): Sur un chantier facturé, un travail classé « À facturer » avant la facture DOIT se lire « Compris dans la facture » et sa référence, sans couleur d'alerte ; tout travail que la facture ne comprend pas (noté après elle, ou pas décidé quand elle a été notée) DOIT rester à traiter et se classer en un geste, sans toucher à la référence : « À facturer », « Non facturable » ou « Compris dans la facture ». Corriger la référence NE DOIT changer ni la date de la facture ni ce qu'elle comprend ; la même référence, effacée puis remise, DOIT garder la date et l'auteur de la facture *(D-673, 22.12.2026)*.
+- **FR-026** (R38-1, R38-9): Le récapitulatif DOIT suffire pour facturer : avant les travaux supplémentaires, le numéro et le montant du devis, les étapes (nom, dates prévues, jour où elle a été terminée) et les heures (total, budget d'heures, par personne, jours pas comptés). Imprimé, chaque feuille DOIT porter le numéro et le nom du chantier, le jour et son propre numéro ; aucune feuille presque vide, aucun travail coupé en deux ; ni icône ni place vide à sa gauche, règle commune à toutes les pages imprimées *(D-676, 22.12.2026)*.
+- **FR-027** (R38-3, R38-6): Une référence de facture vide sur un chantier pas encore facturé DOIT être refusée, l'erreur sous son champ, sans quitter le récapitulatif. Une référence déjà prise par un autre chantier DOIT être enregistrée et le message DOIT nommer cet autre chantier *(D-677, 22.12.2026)*.
 
 ### Key Entities *(include if feature involves data)*
 
-- **Travail supplémentaire** : un chantier, une étape facultative, une description (jamais modifiée), un auteur et un moment ; un état (« À classer », « À facturer », « Non facturable ») avec l'auteur et le moment du dernier classement ; « Noté après la facture » quand il a été noté sur un chantier facturé ; un retrait éventuel (qui, quand).
+- **Travail supplémentaire** : un chantier, une étape facultative, une description (jamais modifiée), un auteur et un moment ; un état (« À classer », « À facturer », « Non facturable ») avec l'auteur et le moment du dernier classement ; « Noté après la facture » quand il a été noté sur un chantier facturé ; « Compris dans la facture » quand il était « À facturer » avant elle, ou que le bureau l'a dit ensuite (D-673) ; un retrait éventuel (qui, quand).
 - **Photo d'un travail supplémentaire** : une photo du chantier rattachée à un travail supplémentaire, avec les règles des photos du chantier.
 - **Acompte** : un chantier, un montant en CHF, une date, une référence bexio facultative, l'auteur et le moment de la saisie ; un retrait éventuel (qui, quand).
 - **Budget d'heures** : un nombre d'heures entières facultatif (1 à 99 999) sur la fiche du chantier.

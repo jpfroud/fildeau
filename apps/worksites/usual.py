@@ -40,9 +40,11 @@ def clean(text: str) -> list[str]:
     return found
 
 
-def labels() -> list[str]:
-    """Étapes proposées, dans l'ordre choisi ; la liste du client tant qu'aucune n'est réglée."""
-    row = UsualSteps.objects.filter(pk=1).first()
+def labels(*, lock: bool = False) -> list[str]:
+    """Étapes proposées, dans l'ordre choisi ; la liste du client tant qu'aucune n'est réglée.
+    ``lock`` : lue pour être corrigée, elle ne change plus jusqu'à la fin de la requête (D-661)."""
+    rows = UsualSteps.objects.filter(pk=1)
+    row = (rows.select_for_update() if lock else rows).first()
     return split(row.labels) if row else list(DEFAULTS)
 
 

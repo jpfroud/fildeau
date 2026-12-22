@@ -28,6 +28,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
                   <span class="day-item-meta">Rendez-vous{% if visit.meeting.place %}{% dot %}{{ visit.meeting.place }}{% endif %}</span>
                   <span class="day-people">{% for marker in visit.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
                 </a>
+                {% for sentence in visit.away %}<p class="day-item-absent i-alert">{{ sentence }}</p>{% endfor %}
               </li>
             {% else %}
             {% with intervention=visit.entry.intervention state=urgent_states|urgent_of:visit.entry.intervention %}
@@ -38,6 +39,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
                   <span class="day-item-meta">{% if state %}<strong class="bar-urgent">{{ state.short }}</strong><span class="visually-hidden"> ({{ state.text }})</span>{% dot %}{% elif intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong>{% dot %}{% endif %}{{ intervention.number }}</span>
                   <span class="day-people">{% for marker in visit.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
                 </a>
+                {% for sentence in visit.away %}<p class="day-item-absent i-alert">{{ sentence }}</p>{% endfor %}
               </li>
             {% endwith %}
             {% endif %}
@@ -46,7 +48,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
             <li>
               <a class="day-item day-item--site {% if site.span.late %}day-item--late i-alert{% else %}i-helmet{% endif %}" href="{{ site.span.url }}">
                 <span class="day-item-what">{{ site.span.worksite }} – {{ site.span.step }}</span>
-                <span class="day-item-meta">{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
+                <span class="day-item-meta">{% if site.closed %}<strong class="bar-urgent">Fermé : à déplacer</strong>{% dot %}{% endif %}{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
                 <span class="day-people">{% for marker in site.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
               </a>
             </li>

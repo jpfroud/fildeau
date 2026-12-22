@@ -97,6 +97,7 @@ DIRECTION_PAGES = [
     ("accounts:password_reset", "post"),
     ("accounts:close_sessions", "post"),
     ("accounts:two_factor_reset", "post"),
+    ("accounts:unlock", "post"),
 ]
 OFFICE_PAGES = [
     ("staff:detail", "get"),

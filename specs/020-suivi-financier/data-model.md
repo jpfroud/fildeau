@@ -15,7 +15,7 @@ Une migration, `worksites/0002`, seulement des ajouts (contrôle `apps/core/migr
 | `created_at` | date et heure | par défaut maintenant |
 | `state` | texte court, choix `to_classify`, `billable`, `not_billable` | par défaut `to_classify` (`db_default`) ; contrainte `worksites_extrawork_state_valid` |
 | `classified_at`, `classified_by` | date et heure, lien vers le compte, facultatifs | tous deux vides si `to_classify`, tous deux remplis sinon (contrainte `worksites_extrawork_classification_complete`) |
-| `after_invoice` | booléen | vrai si noté sur un chantier facturé (D-331) ; par défaut faux (`db_default`) ; jamais montré au terrain ; reste vrai après le classement, écrit au bureau (liste, récapitulatif) |
+| `after_invoice` | booléen | « pas compris dans la facture » (D-673) : vrai si noté ou classé sur un chantier facturé (D-331), faux dès que le bureau le dit « Compris dans la facture » ou qu'une nouvelle facture est notée ; par défaut faux (`db_default`) ; jamais montré au terrain |
 | `removed_at`, `removed_by` | date et heure, lien vers le compte, facultatifs | ensemble ou aucun (`_removal_complete("extrawork")`) |
 
 Libellés des états : « À classer », « À facturer », « Non facturable ».
@@ -23,8 +23,8 @@ Libellés des états : « À classer », « À facturer », « Non facturable »
 Transitions (chantier verrouillé avant la lecture de son état, R8) :
 
 - création : par toute personne qui voit le chantier non annulé ; `after_invoice` = chantier facturé à cet instant ;
-- `to_classify | billable | not_billable` → `billable | not_billable` : Bureau ou Direction, chantier ni annulé ni facturé ; même état : rien n'est écrit ; travail retiré : refusé avec un message ;
-- retrait : l'auteur si `to_classify` (chantier non annulé ; refusé ensuite avec un message sans état, D-330) ; le Bureau ou la Direction si le chantier n'est ni annulé ni facturé ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), chacune retirable seule par son auteur ou le bureau, comme celles d'une observation retirée ; le retrait du travail n'efface aucun fichier (revue technique, R1).
+- `to_classify | billable | not_billable` → `billable | not_billable` : Bureau ou Direction, chantier pas annulé et travail pas figé avec la facture (classé avant elle ; `extras.settled`, D-673) ; sur un chantier facturé, aussi « Compris dans la facture » (`billable`, `after_invoice` faux) ; même état : rien n'est écrit ; travail retiré : refusé avec un message ;
+- retrait : l'auteur si `to_classify` (chantier non annulé ; refusé ensuite avec un message sans état, D-330) ; le Bureau ou la Direction si le chantier n'est pas annulé et que la facture ne l'a pas figé (D-673) ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), chacune retirable seule par son auteur ou le bureau, comme celles d'une observation retirée ; le retrait du travail n'efface aucun fichier (revue technique, R1).
 
 Journal (`object_type="worksite"`, `object_id` = le chantier, `field` = `extra:<id>`, comme les photos et les observations ; revue, constat 1.1) : `worksite.extra_add` (`new_value` : début de la description), `worksite.extra_classify` (`old_value`, `new_value` : libellés des états), `worksite.extra_remove`.
 
@@ -75,10 +75,10 @@ Une étape qui a un travail supplémentaire non retiré ne se retire pas, comme 
 
 ## Vues calculées (rien de stocké)
 
-- **Carte « Suivi financier »** : devis, acomptes non retirés (liste par date, puis par saisie, et total), reste à facturer sur le devis ou ce qui manque, excédent des acomptes, budget et part consommée ou dépassement, nombres de travaux par état et « noté après la facture » ; pour la Direction seulement : main-d'œuvre, rentabilité, part du devis, ou ce qui manque.
-- **Récapitulatif** : chantier terminé ou facturé ; travaux non retirés groupés par état, du plus ancien au plus récent (avec photos), acomptes par date, total, reste à facturer ; jamais la rentabilité.
+- **Carte « Suivi financier »** : devis, acomptes non retirés (liste par date, puis par saisie, et total), reste à facturer sur le devis ou ce qui manque, excédent des acomptes, budget et part consommée ou dépassement, nombres de travaux à décider, à facturer et compris dans la facture (D-673) ; pour la Direction seulement : main-d'œuvre, rentabilité, part du devis, ou ce qui manque.
+- **Récapitulatif** : chantier terminé ou facturé ; travaux non retirés groupés par état, ceux de la facture à part (D-673), du plus ancien au plus récent (avec photos), acomptes par date, total, reste à facturer ; jamais la rentabilité.
 - **Ligne de « À facturer »** : nombres non nuls de travaux « À facturer » et « À classer » du chantier terminé ; la ligne mène à la fiche, le lien vers le récapitulatif la suit (revue, constat 2.3).
-- **Bloc « Notés après la facture »** de « À facturer » : chantiers facturés, non annulés, qui ont un travail noté après la facture encore « À classer », avec leur nombre, chacun menant à sa fiche ; lus dans la même requête groupée, au rendu de la boîte seulement ; le compteur du tableau de bord ne les compte pas (D-331, analyse de cohérence).
+- **Bloc « Travaux pas compris dans la facture »** de « À facturer » : chantiers facturés, non annulés, qui ont un travail « À décider » ou « À facturer » en plus de la facture (D-673), avec leurs nombres, chacun menant à sa fiche ; lus dans la même requête groupée, au rendu de la boîte seulement ; le compteur du tableau de bord ne les compte pas (D-331, analyse de cohérence).
 
 ## Conservation
 

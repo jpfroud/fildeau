@@ -113,13 +113,14 @@ def keep_number(street) -> str:
     return f"{head}\u00a0{last}"
 
 
-# Espaces d'une durée (« 1 h 30 », « 45 min ») et de la ponctuation double : insécables à l'écran.
-_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
+# Espaces d'une durée (« 1 h 30 », « 45 min »), d'une part (« 74 % ») et de la ponctuation double :
+# insécables à l'écran.
+_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b|%)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
 
 
 @register.filter
 def unbroken(text) -> str:
-    """Le même texte, sans coupure au milieu d'une durée ni avant « : » (D-425). À l'écran
+    """Le même texte, sans coupure au milieu d'une durée ni avant « % » ou « : » (D-425). À l'écran
     seulement : les exports et le journal gardent leurs espaces ordinaires."""
     return _UNBROKEN.sub("\u00a0", str(text or ""))
 

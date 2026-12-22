@@ -3165,11 +3165,11 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
    déjà noté ou la journée de la personne se lisent au-dessus du formulaire au téléphone, à sa droite
    dès 1024 px, jamais dessous. L'aide vient d'abord dans la page (lue avant le formulaire). */
 .form-with-aid { display: grid; gap: 1rem 1.5rem; }
-.form-aid { padding: 0.85rem 1.05rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
+.form-aid { padding: 0.85rem 1.05rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
 @media (min-width: 64rem) {
   .form-with-aid:has(> .form-aid) { grid-template-columns: minmax(0, 46rem) minmax(13rem, 20rem); grid-template-areas: "form aid"; align-items: start; }
   .form-with-aid:has(> .form-aid) > form { grid-area: form; }
-  .form-with-aid > .form-aid { grid-area: aid; position: sticky; top: 1rem; }
+  .form-with-aid > .form-aid { grid-area: aid; position: sticky; top: 1rem; border: 1.5px solid transparent; }
 }
 /* Les formulaires de filtres agissent au choix (décision 16, D-399) : avec les scripts, leur bouton
    « Filtrer » est caché à l'écran ; il reste le bouton par défaut (Entrée dans un champ) et
@@ -4965,9 +4965,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-outlook-late { display: flex; align-items: center; gap: 0.45rem; color: var(--danger-text); font-weight: 600; }
 .ws-outlook-late::before { flex: none; width: 1rem; height: 1rem; background-color: #ff4b4b; }
 /* Trois faits du bureau (C-B1) : devis, reste à facturer, heures, comme l'en-tête de s1-14. */
-.ws-key-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.75rem 0 0; background: rgba(4, 16, 25, 0.65); border: 1px solid var(--edge); border-radius: 10px; }
+.ws-key-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.75rem 0 0; background: var(--frame); border: 1px solid transparent; border-radius: 10px; }
 .ws-key-facts > div { min-width: 0; padding: 0.5rem 0.55rem; text-align: center; }
-.ws-key-facts > div + div { border-left: 1px solid var(--edge); }
+.ws-key-facts > div + div { border-left: 1px solid rgba(126, 170, 196, 0.36); }
 .ws-key-facts dt { color: #d4e0e9; font-size: 0.8rem; }
 .ws-key-facts dd { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ws-key-alert { display: flex; justify-content: center; align-items: center; gap: 0.3rem; margin-top: 0.2rem; color: var(--danger-text); font-size: 0.8rem; font-weight: 600; }
@@ -5073,7 +5073,19 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Frise des étapes (s1-10) : une carte par étape, son rond sur le fil ; terminée en vert,
    en cours en bleu (carte cernée), en retard en rouge, à venir en gris ; deux photos et « +n ». */
 .content section.ws-steps-block { padding: 0; background: none; border: 0; box-shadow: none; }
-.ws-steps { list-style: none; display: grid; gap: 0.7rem; margin: 0 0 0.9rem; padding: 0; }
+/* Le fil se cale sur deux mesures : du haut d'une carte à son rond (« --step-top ») et d'une carte à
+   l'autre (« --step-gap »). Il part 2 px sous un rond et finit caché sous le suivant ;
+   « --step-in » : ce qu'il en traverse dans la carte suivante. */
+.ws-steps {
+  --step-top: 0.7rem;
+  --step-gap: 0.7rem;
+  --step-in: calc(var(--step-top) + 1rem);
+  list-style: none;
+  display: grid;
+  gap: var(--step-gap);
+  margin: 0 0 0.9rem;
+  padding: 0;
+}
 /* Le rond, le texte de l'étape et ses photos sur la même ligne ; ses gestes et ses observations
    dessous, sur toute la largeur (le corps de l'étape s'efface de la grille). */
 .ws-step {
@@ -5082,7 +5094,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   grid-template-columns: 1.9rem minmax(0, 1fr) auto;
   grid-auto-rows: min-content;
   column-gap: 0.5rem;
-  padding: 0.7rem 0.6rem 0.75rem 0.4rem;
+  padding: var(--step-top) 0.6rem 0.75rem 0.4rem;
   background: var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
@@ -5092,17 +5104,19 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   content: "";
   position: absolute;
   z-index: 1;
-  top: 2.75rem;
-  bottom: calc(-0.7rem - 2.1rem);
+  top: calc(var(--step-top) + 1.75rem + 2px);
+  bottom: calc(-1 * (var(--step-gap) + var(--step-in)));
   left: calc(0.4rem + 0.95rem - 2px);
   width: 4px;
   background: #aeb3b8;
   border-radius: 2px;
 }
+/* Il change de couleur au bord des cartes, net (s1-10) : vert jusqu'au bas d'une étape terminée,
+   gris clair dans l'intervalle, bleu dès le haut de l'étape en cours ; gris vers une étape à venir. */
 .ws-step--done:not(:last-child)::after { background: #86ee14; box-shadow: 0 0 6px rgba(140, 240, 20, 0.5); }
-/* Entre deux cartes, le fil passe d'une couleur à l'autre. */
-.ws-step--done:has(+ .ws-step--current)::after { background: linear-gradient(180deg, #86ee14 calc(100% - 3.2rem), #cbd5da calc(100% - 2.5rem), #4fe2fa calc(100% - 2rem)); }
-.ws-step--current:not(:last-child)::after { background: linear-gradient(180deg, #02e2fc, #00dcfb calc(100% - 3rem), #aeb3b8 calc(100% - 2.7rem)); }
+.ws-step--done:has(+ .ws-step:not(.ws-step--done))::after { background: linear-gradient(180deg, #86ee14 calc(100% - var(--step-in) - var(--step-gap) - 2px), #aeb3b8 calc(100% - var(--step-in) - var(--step-gap) + 1px)); }
+.ws-step--done:has(+ .ws-step.ws-step--current)::after { background: linear-gradient(180deg, #86ee14 calc(100% - var(--step-in) - var(--step-gap) - 2px), #cbd5da calc(100% - var(--step-in) - var(--step-gap) + 1px), #cbd5da calc(100% - var(--step-in) - 2px), #4fe2fa calc(100% - var(--step-in) + 1px)); }
+.ws-step--current:not(:last-child)::after { background: linear-gradient(180deg, #02e2fc, #00dcfb calc(100% - var(--step-in) - var(--step-gap) - 2px), #aeb3b8 calc(100% - var(--step-in) - var(--step-gap) + 1px)); }
 .ws-step-mark {
   position: relative;
   z-index: 2;
@@ -5161,9 +5175,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    ligne, l'équipe dessous, les gestes ensuite ; petites photos (3,2 rem) à droite. Tous les
    gestes restent (D-276) ; à la souris, des boutons de 36 px (44 px au doigt, décision 17). */
 @media (min-width: 48rem) {
-  .ws-steps--office { gap: 0.5rem; }
-  .ws-steps--office .ws-step { padding: 0.5rem 0.6rem 0.55rem 0.4rem; }
-  .ws-steps--office .ws-step:not(:last-child)::after { top: 2.3rem; bottom: calc(-0.5rem - 1.6rem); }
+  .ws-steps--office { --step-top: 0.5rem; --step-gap: 0.5rem; }
+  .ws-steps--office .ws-step { padding-bottom: 0.55rem; }
   .ws-steps--office .ws-step-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; grid-column: 2; grid-row: 1; min-width: 0; }
   .ws-steps--office .ws-step-body > * { flex: 0 1 auto; margin: 0; }
   .ws-steps--office .ws-step-title { display: flex; flex: 1 1 12rem; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
@@ -5339,7 +5352,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-recap-extra { display: flex; align-items: center; gap: 0.45rem; max-width: 28rem; margin: 0.75rem 0 0; color: var(--amber-text); font-weight: 600; }
 .fin-recap-extra::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 .fin-works { list-style: none; display: grid; gap: 0.6rem; margin: 0; padding: 0; }
-.fin-work { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
+.fin-work { padding: 0.6rem 0.75rem; background: var(--frame); border: 1px solid transparent; border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .fin-work-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
 .fin-work .hint { margin: 0; overflow-wrap: anywhere; }
 .fin-work .status { margin-left: 0.35rem; }
@@ -5366,10 +5379,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-to-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0.6rem 0 0; }
 .fin-to-classify a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
 /* Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant d'un nouvel acompte. */
-.fin-deposit-context { margin: 0; padding: 0.6rem 0.75rem; color: #e3edf4; font-variant-numeric: tabular-nums; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fin-deposit-context { margin: 0 0 1rem; padding: 0.6rem 0.75rem; color: #e3edf4; font-variant-numeric: tabular-nums; background: var(--frame); border: 1px solid transparent; border-radius: var(--radius-sm); }
 .fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
-.fin-add { margin: 0 0 0.75rem; }
+.fin-add { margin: 0.6rem 0 0.75rem; }
 .fin-extra-more { margin: 0.6rem 0 0; color: #ffd479; overflow-wrap: anywhere; }
 .fin-budget-bar {
   display: block;
@@ -5392,7 +5405,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-over, .fin-loss { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--danger-text); font-weight: 700; }
 .fin-over { margin: 0.45rem 0 0; }
 .fin-over::before, .fin-loss::before { width: 1rem; height: 1rem; background-color: #ff4b4b; }
-.fin-profit { margin-top: 1rem; padding: 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--edge-strong); border-radius: var(--radius-sm); }
+.fin-profit { margin-top: 1rem; padding: 0.75rem; background: var(--frame); border: 1px solid transparent; border-radius: var(--radius-sm); }
+.fin-profit > p:last-child { margin-bottom: 0; }
+.fin-profit > p:has(> .fin-rate-link) { margin-top: 0; }
 .fin-profit > .fin-sub { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .fin-profit > .fin-sub::before { width: 1rem; height: 1rem; background-color: currentColor; }
 .fin-profit--loss { border-color: rgba(255, 75, 75, 0.6); }
@@ -5942,8 +5957,8 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   align-items: flex-end;
   gap: 0 0.75rem;
   padding: 0.55rem 0.75rem 0;
-  background: rgba(4, 16, 26, 0.6);
-  border: 1px solid var(--edge);
+  background: var(--frame);
+  border: 1px solid transparent;
   border-radius: 12px;
 }
 .ws-plan-row .field { min-width: 0; margin-bottom: 0.6rem; }
@@ -6583,8 +6598,10 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }
 .doc-card .job-title h2 { min-width: 0; overflow-wrap: anywhere; }
 .doc-card .job-title .doc-head-flags { margin-left: auto; }
-/* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
+/* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom ;
+   titre et bouton sur une ligne, comme la carte « Entretiens », l'un sous l'autre au téléphone. */
 .doc-box { margin-top: 2rem; }
+.doc-box-head { flex-wrap: wrap; }
 .icon-box.doc-box--document {
   color: #ffc7cb;
   background:

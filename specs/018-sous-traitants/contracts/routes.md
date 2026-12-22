@@ -40,6 +40,7 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 | `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur) |
 | `worksites:document_file` | document `document_id` du chantier `number`, parmi les siens, non retiré, montré à l'équipe et sans prix |
 | `worksites:step_announce` | étape `step_id` du chantier `number`, non retirée, dont il est dans l'équipe |
+| `worksites:document_send` | chantier `number` parmi les siens, avec une étape non retirée dont il est dans l'équipe (403 sinon) ; chantier terminé : message, rien n'est ajouté (lot L5, rang 17, D-488) |
 | `chat:groups` | aucun objet (ses groupes) |
 | `chat:conversation`, `poll`, `older`, `send`, `away`, `mute`, `retract`, `members` | groupe `pk` dont il est membre (`members` en lecture seule : la vue refuse ses POST) ; messages et lignes d'information depuis son arrivée dans le groupe (revue technique R5) ; `retract` : son propre message `message_id` de ce groupe (la vue vérifie l'auteur) |
 | `chat:file`, `chat:thumb` | fichier `pk` d'un message envoyé depuis son arrivée dans un groupe dont il est membre (R5) |

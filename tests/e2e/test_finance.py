@@ -166,9 +166,10 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     _add_step(page, step, today, today + timedelta(days=7))
     logout(page)
 
-    # Au terrain : trois tuiles, le travail noté avec deux photos, sans état ni mot du bureau.
+    # Au terrain : quatre tuiles (s1-10 ; « Ajouter un document » pour l'équipe de l'étape
+    # depuis le lot L5, rang 17), le travail noté avec deux photos, sans état ni mot du bureau.
     _login(page, "technicien.demo")
-    assert _tiles(page, sheet) == 3
+    assert _tiles(page, sheet) == 4
     _note_work(page, sheet, work, step, photos=(f"vanne-{token}", f"raccord-{token}"))
     extras = page.locator(".ws-extras")
     expect(extras).to_contain_text(work)

@@ -8,7 +8,7 @@ communes aux pièces jointes (revue du plan, R5), jamais sous /media/.
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
@@ -18,7 +18,14 @@ from apps.interventions.photos import thumbnail_response
 
 from . import files
 from .access import can_remove, closed_to_subcontractors, field_documents
-from .forms import DocumentAddForm, DocumentForm, ObservationForm, PhotoForm
+from .forms import (
+    DocumentAddForm,
+    DocumentForm,
+    ObservationForm,
+    PhotoForm,
+    TeamDocumentForm,
+    team_steps,
+)
 from .models import Observation, Photo
 from .services import FROZEN_FOR_FIELD
 from .views import refused, to_detail, visible_worksite
@@ -235,6 +242,48 @@ def document_add(request, number):
         return _page(request, "worksites/document_form.html", worksite, form)
     messages.success(request, f"« {document.title} » ajouté.")
     return to_detail(worksite, _tab_of(document.kind))
+
+
+@everyone
+@require_http_methods(["GET", "POST"])
+def document_send(request, number):
+    """Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102) : la tuile
+    « Ajouter un document » du terrain (s1-10). Chantier visible (404), une étape à soi
+    (403 sinon), chantier ni annulé, ni facturé, ni terminé pour un sous-traitant ; le service
+    refait chaque contrôle sous le verrou du chantier. Le bureau a son propre formulaire."""
+    worksite = visible_worksite(request, number)
+    if request.user.allows("office"):
+        return redirect("worksites:document_add", number=worksite.number)
+    if _cancelled(request, worksite) or _closed(request, worksite):
+        return to_detail(worksite)
+    if worksite.is_invoiced:
+        # Le message du terrain, sans un mot de la facturation (D-221).
+        messages.error(request, files.TEAM_CLOSED)
+        return to_detail(worksite)
+    steps = list(team_steps(worksite, request.user))
+    if not steps:
+        raise PermissionDenied
+    # Proposée d'abord : la première de ses étapes pas encore terminée.
+    first = next((step for step in steps if step.done_at is None), steps[0])
+    form = TeamDocumentForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
+        worksite=worksite,
+        user=request.user,
+        initial={"step": first.pk},
+    )
+    if request.method != "POST" or not form.is_valid():
+        return _page(request, "worksites/document_send.html", worksite, form)
+    data = form.cleaned_data
+    try:
+        document = files.add_team_document(
+            worksite, data["file"], actor=request.user, step=data["step"], label=data["label"]
+        )
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _page(request, "worksites/document_send.html", worksite, form)
+    messages.success(request, f"« {document.title} » ajouté aux documents du chantier.")
+    return _sent(request, worksite, "documents")
 
 
 def _document(worksite, document_id, user):

@@ -70,7 +70,7 @@ def test_the_contact_is_optional(office):
     site = Worksite.objects.get()
     assert (site.contact_name, site.contact_phone) == ("", "")
     page = office.get(reverse("worksites:create")).content.decode()
-    assert "Contact sur place" in page and "Téléphone du contact" in page
+    assert "Contact sur place" in page and 'name="contact_phone"' in page
 
 
 @pytest.mark.parametrize("phone", ["appelez-moi", "022 000 00 00 ou 079", "<script>"])

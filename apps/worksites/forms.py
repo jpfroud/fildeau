@@ -21,6 +21,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.core.search import containing
 from apps.directory.models import Building
+from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import (
@@ -221,11 +222,12 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         label="Contact sur place",
         required=False,
         max_length=MAX_CONTACT,
-        help_text="Concierge, locataire ou responsable du bâtiment. Toute l'équipe du chantier "
-        "le lit, sous-traitants compris : jamais un prix ni le nom de la régie.",
+        help_text="Concierge, locataire ou responsable du bâtiment. Lu par toute l'équipe, "
+        "sous-traitants compris : ni prix ni nom de régie.",
     )
+    # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
     contact_phone = forms.CharField(
-        label="Téléphone du contact",
+        label="Téléphone",
         required=False,
         max_length=MAX_PHONE,
         widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
@@ -759,16 +761,65 @@ class DocumentForm(forms.Form):
         return cleaned
 
 
+DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+
+
 class DocumentAddForm(DocumentForm):
     file = forms.FileField(
         label="Fichier (PDF ou image)",
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.ClearableFileInput(
-            attrs={"accept": "application/pdf,image/jpeg,image/png,image/webp"}
-        ),
+        widget=forms.ClearableFileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
 
     field_order = ["file", "kind", "label", "has_prices", "team_visible"]
+
+
+def team_steps(worksite, user):
+    """Étapes non retirées de ce chantier dont la personne est dans l'équipe (rang 17)."""
+    return worksite.steps.active().in_order().filter(team=user)
+
+
+class TeamDocumentForm(forms.Form):
+    """Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102) : une de ses
+    étapes, le fichier, un libellé facultatif. Ni classement, ni prix, ni visibilité : le
+    serveur range « Documents », sans prix, montré à l'équipe (``files.add_team_document``)."""
+
+    optional_fields = ("label",)
+
+    step = StepChoiceField(
+        label="Étape",
+        queryset=None,
+        empty_label=None,
+        error_messages={
+            "required": "Choisissez l'étape.",
+            "invalid_choice": "Choisissez une de vos étapes.",
+        },
+    )
+    file = forms.FileField(
+        label="Fichier (PDF ou image)",
+        error_messages={"required": "Choisissez le fichier."},
+        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+    )
+    label = forms.CharField(
+        label="Libellé",
+        required=False,
+        max_length=MAX_LABEL,
+        help_text="À défaut, le nom du fichier.",
+    )
+
+    def __init__(self, *args, worksite, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["step"].queryset = team_steps(worksite, user)
+
+    def clean_file(self):
+        """La chaîne des documents du bureau (20 Mo, type reconnu sur le contenu), refaite
+        par le service : un refus s'écrit sous le champ."""
+        uploaded = self.cleaned_data["file"]
+        attachment_chain.check(uploaded)
+        return uploaded
+
+    def clean_label(self) -> str:
+        return " ".join(self.cleaned_data.get("label", "").split())
 
 
 def team_names(users) -> str:

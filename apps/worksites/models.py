@@ -671,14 +671,26 @@ class DocumentKind(models.TextChoices):
 
 
 class Document(models.Model):
-    """Plan ou document d'un chantier, ajouté par le bureau (FR-030 à FR-033, D-227).
+    """Plan ou document d'un chantier, ajouté par le bureau (FR-030 à FR-033, D-227), ou par
+    l'équipe d'une étape (lot L5, rang 17, D-488) : alors lié à cette étape.
 
-    Visible par l'équipe seulement si le bureau le choisit, et jamais s'il contient des prix
-    (formulaire et contrainte de la base).
+    Visible par l'équipe seulement si le bureau le choisit (toujours pour un envoi de l'équipe,
+    que le bureau peut cacher), et jamais s'il contient des prix (formulaire et contrainte de
+    la base).
     """
 
     worksite = models.ForeignKey(
         Worksite, verbose_name="chantier", on_delete=models.PROTECT, related_name="documents"
+    )
+    # Étape de l'équipe qui l'a envoyé (rang 17) ; vide : ajouté par le bureau. Colonne
+    # facultative, que la version en service ignore (D-071).
+    step = models.ForeignKey(
+        Step,
+        verbose_name="étape",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="documents",
     )
     kind = models.CharField("nature", max_length=10, choices=DocumentKind.choices)
     label = models.CharField("libellé", max_length=MAX_LABEL, blank=True)

@@ -785,6 +785,15 @@ Demandes relevées par la relecture de couverture (rangs 10, 12 et 17) ; décisi
 - Fiche : `route_url` de `apps/interventions/views_field.py` accepte aussi un chantier (son immeuble, sans lieu) ; aucun autre lien d'itinéraire. Le contact est lu par `Sheet.contact_name` et `contact_phone`, pour toute personne qui ouvre la fiche ; « Appeler » est un lien `tel:` sans espaces.
 - Essais : `tests/worksites/test_contact_route.py` (saisie, facultatif, refus d'un numéro avec des lettres, journal, page d'avant la mise en ligne, 403 du terrain, lecture par l'équipe et un sous-traitant d'une étape, sans numéro, sans contact, 404 hors du chantier, itinéraire Google et Apple, intervention inchangée, longueur).
 
+### Document ajouté par l'équipe (US10, FR-086 à FR-089, D-488, TM-102)
+
+- `Document.step` (migration `0006_document_step` : clé facultative vers l'étape, `PROTECT`, que la version en service ignore) : vide pour un ajout du bureau.
+- Route `worksites:document_send` (`/chantiers/<number>/documents/envoyer/`, politique `authenticated`, ouverte au sous-traitant dans sa liste fermée) : chantier par `visible_worksite` (404), bureau mené à `document_add`, chantier annulé, facturé (message `files.TEAM_CLOSED`, sans le mot) ou terminé pour un sous-traitant (`_closed`) : retour à la fiche ; sans étape à soi : 403.
+- `TeamDocumentForm` : l'étape parmi `team_steps(worksite, user)`, le fichier (contrôlé par `attachments.check`, refait par le service), un libellé ; aucun champ de prix ni de visibilité.
+- `files.add_team_document` → `add_document(..., step=...)` : `_check_team` sous le verrou du chantier (`check_step`, chantier facturé, `_check_open_to`, équipe de l'étape), puis « Documents », `team_visible=True`, `has_prices=False` ; journal `worksite.document_add`.
+- Fiche : tuile « Ajouter un document » pour le terrain quand `Sheet.can_send_document` (membre de l'équipe d'une étape, chantier ni annulé ni facturé, sous-traitant : non terminé).
+- Essais : `tests/worksites/test_team_documents.py` (ajout, valeurs ignorées, tuile, 403 sans étape, 404 hors du chantier, étape d'un autre, étape retirée, service, sous-traitant, chantier terminé, facturé, annulé, fichiers refusés, le bureau cache, route du bureau refusée, bureau redirigé), `tests/subcontractors/test_worksite_objects.py` et `test_trapped.py`.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

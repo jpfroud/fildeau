@@ -490,6 +490,9 @@ class Sheet:
     # Contact sur place (lot L5, rang 12, D-487), pour toute l'équipe : ni prix ni régie.
     contact_name: str = ""
     contact_phone: str = ""
+    # Tuile « Ajouter un document » du terrain (lot L5, rang 17, D-488) ; le serveur refait
+    # chaque contrôle (``views_files.document_send``).
+    can_send_document: bool = False
 
 
 # Action du journal sans libellé à elle : jamais sa clé brute à l'écran (planche f7-6) ; chaque
@@ -838,6 +841,15 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
         lines = outlook(step_views, today, active=summary.is_active)
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
     shown_documents = [_document_view(worksite, item, office=office) for item in documents]
+    # Membre de l'équipe d'une étape, chantier ni annulé ni facturé ; pour un sous-traitant,
+    # chantier non terminé (``access.closed_to_subcontractors``).
+    all_done = bool(active) and all(step.done_at is not None for step in active)
+    can_send_document = (
+        not office
+        and not frozen
+        and any(member.pk == user.pk for step in active for member in step.team.all())
+        and not (user.is_subcontractor and all_done)
+    )
     return Sheet(
         card=card(row, today, office=office),
         steps=step_views,
@@ -867,6 +879,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             if not user.is_subcontractor
         ],
         extras_frozen=extra_works.INVOICED if office and worksite.is_invoiced else "",
+        can_send_document=can_send_document,
         contact_name=worksite.contact_name,
         contact_phone=worksite.contact_phone,
     )

@@ -4818,6 +4818,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
   table.row-table.invoice-table td:is(.row-work, .row-bill-to) { grid-column: 1 / -1; }
   table.row-table.invoice-table td.number + td { text-align: right; white-space: nowrap; }
+  /* « Aucune heure » passait sous « Facturer » : la durée va à la ligne, à côté du bouton. */
+  table.row-table.invoice-table td.num { white-space: normal; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

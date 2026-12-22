@@ -146,8 +146,8 @@ TRANSITIONS = {
             "Réactiver",
             (Status.ANNULEE,),
             Status.A_PLANIFIER,
-            help="La demande revient « À planifier », avec son rendez-vous et ses intervenants, "
-            "à revoir dans « Planifier ».",
+            help="L'intervention revient « À planifier », avec son rendez-vous et ses "
+            "intervenants, à revoir dans « Planifier ».",
             title="De nouveau à faire",
         ),
     )

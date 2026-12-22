@@ -402,7 +402,9 @@ def _check_day(current, day) -> None:
         )
     created = timezone.localdate(current.created_at)
     if day < created:
-        raise ValidationError(f"Ce jour est avant la demande, reçue le {created:%d.%m.%Y}.")
+        raise ValidationError(
+            f"Ce jour est avant la réception de l'intervention, le {created:%d.%m.%Y}."
+        )
 
 
 def _locked_workers(current, workers) -> list:

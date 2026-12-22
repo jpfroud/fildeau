@@ -204,7 +204,10 @@ def busy_elsewhere(bureau, technicien):
     ("values", "message"),
     [
         ({"day": date(2026, 12, 17), "duration_minutes": 60}, "pas encore passé"),
-        ({"day": date(2026, 12, 9), "duration_minutes": 60}, "avant la demande"),
+        (
+            {"day": date(2026, 12, 9), "duration_minutes": 60},
+            "avant la réception de l'intervention",
+        ),
         ({"day": MONDAY, "start_time": time(10), "end_time": time(9)}, "La fin doit suivre"),
         ({"day": MONDAY, "start_time": time(8)}, "le début et la fin"),
         ({"day": MONDAY}, "le début et la fin"),

@@ -198,7 +198,7 @@ def test_more_than_24_hours_a_day_is_refused(planned, other, technicien):
     ("day", "expected"),
     [
         (date(2026, 12, 17), "pas encore passé"),
-        (date(2026, 12, 9), "avant la demande"),
+        (date(2026, 12, 9), "avant la réception de l'intervention"),
     ],
 )
 def test_day_must_be_between_the_request_and_today(planned, technicien, day, expected):

@@ -900,6 +900,7 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   intervention, une zone où glisser les bons. « État et facturation » (D-596) : « Si l'intervention
   n'est plus à faire… », « La facturation sera possible quand l'intervention sera terminée. », des
   titres qui ne redisent pas les boutons (« Fin du travail ») ; « Total saisi » dans « Heures ».
+  « Intervention » et « Objet » au lieu de « demande » pour ce qui a un numéro (D-390, n° 15).
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

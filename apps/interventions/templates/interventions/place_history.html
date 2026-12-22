@@ -1,7 +1,7 @@
 {% load intervention_ui %}
 {# Historique des demandes d'un immeuble ou d'un lieu (FR-029, CA-9) dans les rangées de la liste des demandes, une carte par demande au téléphone (lot L5, I-4, C-G8) : les 20 plus récentes, puis « Voir toutes » vers le suivi filtré sur ce lieu ou cet immeuble. #}
 <section class="history" aria-labelledby="history-title">
-  <h2 id="history-title">Historique des demandes ({{ total }})</h2>
+  <h2 id="history-title">Interventions ({{ total }})</h2>
   {% if interventions %}
     {% if more %}<p class="hint">Les {{ shown }} plus récentes.</p>{% endif %}
     <div class="table-wrap">
@@ -10,7 +10,7 @@
           <tr>
             <th scope="col">Numéro</th>
             {% if show_place %}<th scope="col">Lieu</th>{% endif %}
-            <th scope="col">Demande</th>
+            <th scope="col">Objet</th>
             <th scope="col">État</th>
           </tr>
         </thead>
@@ -27,8 +27,8 @@
         </tbody>
       </table>
     </div>
-    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} demandes {{ of_place }}</span></a>{% endif %}
+    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} interventions {{ of_place }}</span></a>{% endif %}
   {% else %}
-    <p class="hint">Aucune demande pour ce lieu.</p>
+    <p class="hint">Aucune intervention pour ce lieu.</p>
   {% endif %}
 </section>

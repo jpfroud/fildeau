@@ -3835,10 +3835,12 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 /* Rapport d'intervention (F1, D-194) : la ligne d'issue du récapitulatif suit l'issue choisie,
    le motif n'apparaît que pour « À poursuivre », le nom et la zone pour la signature, la
    remarque pour les deux mentions ; sans `:has`, tout reste visible et la ligne le dit. */
-.outcome-line { margin: 0.45rem 0 0; color: var(--sky-text); font-weight: 700; }
+/* Ligne d'issue du récapitulatif : rien tant qu'aucune issue n'est choisie (D-404) ; sans `:has`,
+   jamais montrée. */
+.outcome-line { display: none; margin: 0.45rem 0 0; color: var(--sky-text); font-weight: 700; }
 .outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre { display: none; }
 @supports selector(:has(*)) {
-  .visit-page:has(input[name="outcome"]:checked) .outcome-line > .outcome-none { display: none; }
+  .visit-page:has(input[name="outcome"]:checked) .outcome-line { display: block; }
   .visit-page:has(input[name="outcome"][value="terminee"]:checked) .outcome-line > .outcome-terminee,
   .visit-page:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre { display: inline; }
   .visit-form:not(:has(input[name="outcome"][value="a_poursuivre"]:checked)) .continue-fields { display: none; }
@@ -3853,8 +3855,6 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .hour-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; font-size: 0.9375rem; }
 .hour-rows > li { padding: 0.45rem 0.75rem; background: rgba(1, 10, 18, 0.45); border-radius: 10px; }
 .hour-rows.visit-totals { margin-top: 0.4rem; }
-/* Issue pas encore choisie : discrète, la ligne s'allume avec le choix (T026). */
-.outcome-line > .outcome-none { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 /* Issue et preuve : pas de marge sous le dernier champ visible de la carte (T026). */
 .visit-outcome > .field, .visit-outcome > .field > fieldset, .proof-signature > .field:last-child, .visit-proof > .proof-remark { margin-bottom: 0; }
 .visit-outcome .continue-fields { margin-top: 1rem; }
@@ -3864,7 +3864,9 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
    `:has`, rien n'est masqué. */
 @supports selector(:has(*)) {
   body:has(input[name="proof"][value="signature"]:checked) :is(.menu-button, .site-nav, .topbar, .tabbar, .field-head .back, .report-edit, .visit-hours .see-all, .thumb-remove) { visibility: hidden; }
-  body:has(input[name="proof"][value="signature"]:checked) .media-tiles > li:has(> .media-tile--add) { display: none; }
+  /* « Ajouter une photo » invisible mais à sa place : rien ne bouge sous le doigt au premier trait
+     (Safari d'iPhone ne compense pas un bloc qui disparaît au-dessus, D-404). */
+  body:has(input[name="proof"][value="signature"]:checked) .media-tiles > li:has(> .media-tile--add) { visibility: hidden; }
   body:has(input[name="proof"][value="signature"]:checked) :is(.brand, .report-plain .row-link, .duration-add) { pointer-events: none; }
 }
 .visit-proof > legend.card-title { display: flex; align-items: center; gap: 0.6rem; }

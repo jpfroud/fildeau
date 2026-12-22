@@ -96,10 +96,10 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 - [X] T025 [P] Compléter TM-015, TM-016 et TM-017 dans docs/security/threat-model.md : corps lu, analyse HTML en un passage et correctifs de Python, ce qui reste après l'effacement (objet, nom du fichier) (R14, R18 ; T11)
 - [X] T026 [P] Mettre à jour docs/plans/current.md (section L4a : rang 2, état, suites)
 - [X] T027 ruff, essais `tests/intake/` et contrôle des migrations dans les conteneurs jetables du lot
-- [ ] T028 QA au navigateur (conteneur de QA du lot) : bon PDF fictif et ligne « aucune pièce jointe » fictive ; captures avant/après à 390, 820, 1180, 1280, 1440 px dans le dossier de notes, jamais dans Git
-- [ ] T029 E2E tests/e2e/test_intake.py à 390 et 1280 px dans la police de la CI
+- [X] T028 QA au navigateur (conteneur de QA du lot) : bon PDF fictif et ligne « aucune pièce jointe » fictive ; captures avant/après à 390, 820, 1180, 1280, 1440 px dans le dossier de notes, jamais dans Git
+- [X] T029 E2E tests/e2e/test_intake.py à 390 et 1280 px dans la police de la CI
 - [X] T030 Revue GStack du diff (/gstack-review) et corrections
-- [ ] T031 Gitleaks sur un clone nu ; aucun nom de client, hôte, adresse ni nom tiré des maquettes dans les lignes ajoutées
+- [X] T031 Gitleaks sur un clone nu ; aucun nom de client, hôte, adresse ni nom tiré des maquettes dans les lignes ajoutées
 - [ ] T032 Envoi dans la PR 77 (brouillon, sans fusion automatique) ; une lecture de la CI ; une analyse CodeQL complète lancée sur la branche et lue une fois (R10 ; T10)
 
 ## Dependencies & Execution Order
@@ -188,3 +188,6 @@ Choix faits en codant, sans question (consigne d'autonomie de JP du 18.12.2026) 
 - « Déjà une intervention ? » est montré pour toute ligne sans fichier à traiter qui a un immeuble ou une régie proposés (une relance HEIC aussi) ; le groupe « Autres interventions » de « Rattacher » n'y est jamais.
 - Le texte de l'e-mail au-dessus du formulaire défile dans sa partie repliable : la zone peut recevoir le focus (`tabindex="0"`, `role="region"`), pour le clavier.
 - Revue GStack du diff (T030, `bffd734..6764ad6`) : deux constats informatifs, corrigés avec un essai chacun. I1 : la description préremplie est coupée pour tenir dans ses 5 000 caractères une fois envoyée (le navigateur envoie chaque saut de ligne en CR LF). I2 : une formule de politesse suivie d'un court message transféré ne le coupe plus (`_FORWARDED`).
+- QA au navigateur (T028, serveur jetable, données fictives) : fiche et « Créer l'intervention » d'un bon PDF et d'une ligne « aucune pièce jointe », à 390 (WebKit, iPhone simulé), 820, 1180, 1280 et 1440 px, avant (`bffd734`) et après : aucun défilement de côté, aucune cible de moins de 44 px ; avant, « Créer » d'une ligne sans fichier renvoyait à sa fiche. Captures dans le dossier de notes, hors de Git.
+- Gitleaks (T031) sur un clone nu : 49 commits, aucune fuite ; aucun nom de client, chemin local, hôte ni adresse IP dans les lignes ajoutées.
+- E2E (T029) `tests/e2e/test_intake.py` dans la police de la CI, base neuve et données de démonstration : 4 réussis (390 et 1280 px).

@@ -11,9 +11,10 @@ class StaffConfig(AppConfig):
         # Le planning (002) lit les jours fermés et protège l'absence d'un congé accepté sans
         # importer cette app (tests/test_boundaries.py) : elle s'y inscrit au démarrage.
         from apps.core import search
-        from apps.interventions import absences, closures, schedules
+        from apps.interventions import absences, closures, extensions, schedules
 
         from . import signals  # noqa: F401  (une fiche pour chaque compte créé)
+        from .getting_started import home_box
         from .holidays import closed_days
         from .leave import absence_labels, removal_guard
         from .schedules import half_days
@@ -27,6 +28,8 @@ class StaffConfig(AppConfig):
         schedules.register(half_days)
         # Groupe « Employés » de la recherche globale (lot F8, R6).
         search.register("employes", EmployeeSearch())
+        # « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532).
+        extensions.register_home_box(home_box)
 
     def purge_expired(self) -> str:
         """Conservation (D-075, D-186) : appelée chaque nuit par la commande purge_expired.

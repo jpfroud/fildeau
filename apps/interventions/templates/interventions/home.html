@@ -7,6 +7,7 @@
     <div class="home-desk">
     <h1>Tableau de bord</h1>
     <p class="page-date">{{ today|long_day|capfirst }}</p>
+    {% for box in home_boxes %}{% include box.template with box=box place="desk" %}{% endfor %}
     <div class="dashboard">
       <section class="dash-tiles" aria-labelledby="resume">
         <h2 id="resume" class="visually-hidden">Résumé</h2>

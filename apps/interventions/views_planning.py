@@ -68,6 +68,8 @@ def home(request):
         context["today_lines"] = planning.today_interventions(visible, today=today)
         # Au téléphone, l'accueil du bureau (D-119, FR-041) : ses dernières activités.
         context["activities"] = activities.latest(visible)
+        # En haut, les encadrés des apps du dessus (« À faire pour démarrer », V16, D-532).
+        context["home_boxes"] = extensions.home_boxes(request)
     if user.allows("field"):
         _field_home(request, user, today, context)
         # Urgences qui attendent sa réponse, propositions comprises (spec 004, FR-026).

@@ -3787,6 +3787,15 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
    ligne, l'icône cyan au-dessus du nom ; une pastille rouge pour les bons à traiter. */
 .quick-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
 .quick-grid > li { display: flex; }
+/* Répertoire parcouru sans recherche (V15, R-9, D-533) : « Voir tout » et pages d'une sorte. */
+.dir-more { margin: 0.4rem 0 1rem; }
+.dir-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.6rem 0; }
+/* « À faire pour démarrer » (V16, D-532) : une carte en haut du tableau de bord de la Direction,
+   une ligne et un lien chacun. */
+.start-card { margin: 0 0 1rem; }
+.start-card .hint { margin: 0 0 0.5rem; }
+.start-list { display: grid; gap: 0.4rem; margin: 0; padding-left: 1.4rem; }
+.start-list a { font-weight: 600; }
 /* Relecture iOS du groupe 2 (R-19, D-539) : moins de quatre tuiles (sous-traitant) se partagent
    toute la largeur, plutôt que de laisser la moitié droite vide. */
 .mini-tiles--fit, .quick-grid--fit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

@@ -25,15 +25,23 @@
           </form>
         </div>
       {% elif decide and row.leave.status == "accepted" and row.leave.end_date >= today %}
-        <form method="post" action="{% url 'staff:leave_withdraw' row.leave.pk %}">
-          {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
-          <button type="submit" class="secondary">Retirer le congé<span class="visually-hidden"> de {{ row.leave.employee.display_name }}, {{ row.leave|leave_when }}</span></button>
-        </form>
+        <details class="remove">
+          <summary class="button secondary">Retirer le congé<span class="visually-hidden"> de {{ row.leave.employee.display_name }}, {{ row.leave|leave_when }}</span></summary>
+          <form method="post" action="{% url 'staff:leave_withdraw' row.leave.pk %}">
+            {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
+            <p>Retirer le congé de {{ row.leave.employee.display_name }}, {{ row.leave|leave_when }} ? Il quitte le planning et la personne est prévenue.</p>
+            <div class="actions"><button type="submit" class="danger">Retirer le congé<span class="visually-hidden"> de {{ row.leave.employee.display_name }}, {{ row.leave|leave_when }}</span></button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
       {% elif own and row.leave.status == "pending" %}
-        <form method="post" action="{% url 'staff:my_leave_cancel' row.leave.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="secondary">Annuler la demande<span class="visually-hidden"> {{ row.leave|leave_when }}</span></button>
-        </form>
+        <details class="remove">
+          <summary class="button secondary">Annuler la demande<span class="visually-hidden"> {{ row.leave|leave_when }}</span></summary>
+          <form method="post" action="{% url 'staff:my_leave_cancel' row.leave.pk %}">
+            {% csrf_token %}
+            <p>Annuler votre demande de congé, {{ row.leave|leave_when }} ? Elle serait à refaire.</p>
+            <div class="actions"><button type="submit" class="danger">Annuler la demande<span class="visually-hidden"> {{ row.leave|leave_when }}</span></button>{% include "core/_cancel.html" with cancel_label="Garder la demande" %}</div>
+          </form>
+        </details>
       {% endif %}
     </li>
   {% endfor %}

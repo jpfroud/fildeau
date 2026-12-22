@@ -11,7 +11,7 @@
   <h4 class="fin-sub">Acomptes ({{ card.deposits|length }})</h4>
   {% if card.deposits %}
     <ul class="fin-deposits">
-      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <form method="post" action="{{ line.remove_url }}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></button></form>{% endif %}</li>{% endfor %}
+      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <details class="remove"><summary class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></summary><form method="post" action="{{ line.remove_url }}">{% csrf_token %}<p>Retirer l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}{% if line.reference %}, réf. {{ line.reference }}{% endif %} ? Il sort des totaux ; il serait à ressaisir.</p><div class="actions"><button type="submit" class="danger">Retirer l'acompte</button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}</li>{% endfor %}
     </ul>
   {% else %}
     <p class="hint">Aucun acompte.</p>

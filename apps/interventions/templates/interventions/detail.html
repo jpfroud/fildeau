@@ -66,11 +66,15 @@
     {% if timer %}
       <div class="notice ts-timer">
         <p>Chronomètre démarré par {{ timer.worker.display_name }} {{ timer.label }}.</p>
-        <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
-          {% csrf_token %}
-          <input type="hidden" name="timer" value="{{ timer.reference }}">
-          <button type="submit" class="button secondary">Arrêter le chronomètre sans enregistrer</button>
-        </form>
+        <details class="remove">
+          <summary class="button secondary">Arrêter le chronomètre sans enregistrer</summary>
+          <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
+            {% csrf_token %}
+            <input type="hidden" name="timer" value="{{ timer.reference }}">
+            <p>Arrêter le chronomètre de {{ timer.worker.display_name }} sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
+            <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
       </div>
     {% endif %}
     {# Durée comptée, heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020). #}

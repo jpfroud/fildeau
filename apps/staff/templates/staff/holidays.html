@@ -35,10 +35,14 @@
         {% for closure in closures %}
           <li>
             <p><strong>{{ closure.label }}</strong> · {% if closure.start_date == closure.end_date %}le {{ closure.start_date|date:"d.m.Y" }}{% else %}du {{ closure.start_date|date:"d.m.Y" }} au {{ closure.end_date|date:"d.m.Y" }}{% endif %}</p>
-            <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">
-              {% csrf_token %}
-              <button type="submit" class="secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></button>
-            </form>
+            <details class="remove">
+              <summary class="button secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></summary>
+              <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">
+                {% csrf_token %}
+                <p>Retirer la fermeture « {{ closure.label }} » ? Ces jours redeviennent des jours de travail.</p>
+                <div class="actions"><button type="submit" class="danger">Retirer la fermeture<span class="visually-hidden"> « {{ closure.label }} »</span></button>{% include "core/_cancel.html" %}</div>
+              </form>
+            </details>
           </li>
         {% endfor %}
       </ul>

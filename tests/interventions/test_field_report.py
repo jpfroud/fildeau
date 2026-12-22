@@ -216,7 +216,7 @@ def test_edits_opened_from_the_report_come_back_to_it(field, mine):
 
 def test_dictation_goes_through_the_phone_keyboard(field, mine):
     page = _page(field, _url("report", mine))
-    assert "Pour dicter, touchez le micro du clavier du téléphone." in page
+    assert "Pour dicter, touchez le micro du clavier." in page  # TAB-F9 : aussi la tablette
 
 
 # Jamais de facturation au téléphone ---------------------------------------------------------

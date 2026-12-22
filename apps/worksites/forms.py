@@ -461,7 +461,7 @@ class ObservationForm(PhotosMixin, forms.Form):
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Écrivez l'observation."},
-        help_text="Le micro du clavier du téléphone permet de la dicter.",
+        help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo (facultatif)")
     gallery = _gallery("Choisir des photos (facultatif)")
@@ -492,7 +492,7 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Décrivez le travail."},
-        help_text="Le micro du clavier du téléphone permet de la dicter.",
+        help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo (facultatif)")
     gallery = _gallery("Choisir des photos (facultatif)")

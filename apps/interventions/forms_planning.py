@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from . import extensions
-from .absences import NOT_A_WORKER
+from .absences import CONGE_NOT_COUNTED, NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
 from .models import ABSENCE_PERIODS, AbsenceReason
@@ -165,7 +165,10 @@ class AbsenceForm(forms.Form):
     )
     reason = forms.ChoiceField(
         label="Motif",
-        choices=AbsenceReason.choices,
+        choices=[
+            (value, CONGE_NOT_COUNTED if value == AbsenceReason.CONGE else label)
+            for value, label in AbsenceReason.choices
+        ],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         help_text="Jamais de motif de santé : « Autre » suffit.",
         error_messages={

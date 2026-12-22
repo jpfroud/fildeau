@@ -333,7 +333,7 @@ class ReportForm(FieldForm):
         widget=forms.Textarea(attrs={"rows": 10}),
         help_text=(
             "Commun aux intervenants de cette intervention. "
-            "Pour dicter, touchez le micro du clavier du téléphone."
+            "Pour dicter, touchez le micro du clavier."
         ),
     )
     base = forms.CharField(

@@ -281,9 +281,12 @@ def test_the_form_offers_active_field_workers_only(office, technicien, make_user
     page = office.get(reverse("planning:absences")).content.decode()
     assert "Tom Terrain" in page
     assert "Parti Ailleurs" not in page and "Assis Bureau" not in page
-    for reason in ("Congé", "Formation", "Autre"):
+    for reason in ("Congé (pas déduit des vacances)", "Formation", "Autre"):
         assert reason in page
     assert "maladie" not in page.lower() and "santé" in page  # le rappel, jamais un motif
+    # E-B1 (D-394) : le Bureau ne saisit pas de congé ; il sait à qui le demander.
+    assert "Des vacances ? Demandez à la Direction de les saisir dans « Congés / Vacances »" in page
+    assert reverse("staff:leave") not in page
 
 
 def test_the_day_is_prefilled(office, technicien):

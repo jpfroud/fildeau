@@ -124,6 +124,11 @@ EXACT = {
     "intake:mailbox": "settings",
     "accounts:profile": "profile",
     "accounts:password_change": "profile",
+    # E-G15 (D-394) : la double authentification de son compte est dans son profil ; la remise à
+    # zéro de celle d'un autre compte reste dans « Employés » (préfixe « accounts: »).
+    "accounts:two_factor": "profile",
+    "accounts:two_factor_replace": "profile",
+    "accounts:two_factor_recovery_codes": "profile",
     "field:planning": "planning",
     "field:week": "planning",
     # Lot F4 (spec 010) : « Mes congés » est dans « Profil », les jours fériés dans Paramètres.

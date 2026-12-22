@@ -128,7 +128,7 @@ def _set_rate(page: Page, amount: str) -> None:
     section_tab(page, "Paramètres", "Coût horaire", heading="Paramètres")
     page.get_by_label(_label("Coût horaire moyen (CHF de l'heure)")).fill(amount)
     page.get_by_role("button", name="Enregistrer").click()
-    expect(page.locator(".fin-cost-now")).to_contain_text("de l'heure")
+    expect(page.locator(".fin-cost-changes")).to_contain_text("de l'heure")
 
 
 def _finish(page: Page, sheet: str, rank: int) -> None:

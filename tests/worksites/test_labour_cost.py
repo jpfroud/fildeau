@@ -55,9 +55,10 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
     response = client.post(URL, {"hourly_rate": "65,50"}, follow=True)
     page = response.content.decode()
     assert escape("Coût horaire enregistré : CHF 65.50 de l'heure.") in page
-    assert "<strong>CHF 65.50 de l'heure</strong>" in page
-    assert "Premier réglage : CHF 65.50 de l&#x27;heure" in page
-    assert direction.display_name in page
+    # E-F9 (D-394) : le montant une seule fois, dans le champ ; « modifié le … par … ».
+    assert "fin-cost-now" not in page and page.count("65.50") == 3  # message, champ, historique
+    assert "Premier montant : CHF 65.50 de l&#x27;heure" in page
+    assert f"par {direction.display_name}" in page and "modifié le " in page
     assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
     page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()
     assert escape("Le coût horaire n'a pas changé.") in page

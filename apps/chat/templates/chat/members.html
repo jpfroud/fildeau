@@ -19,12 +19,16 @@
         </span>
         {% if manager and not item.user.is_subcontractor %}
           {# Un sous-traitant quitte le groupe par les étapes de ses chantiers (lot F11, FR-028). #}
-          <form method="post" class="chat-member-remove">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="remove">
-            <input type="hidden" name="user" value="{{ item.user.pk }}">
-            <button type="submit" class="secondary">{% if item.user.pk == user.pk %}Quitter le groupe{% else %}Retirer<span class="visually-hidden"> {{ item.user.display_name }}</span>{% endif %}</button>
-          </form>
+          <details class="remove chat-member-remove">
+            <summary class="button secondary">{% if item.user.pk == user.pk %}Quitter le groupe{% else %}Retirer<span class="visually-hidden"> {{ item.user.display_name }}</span>{% endif %}</summary>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="user" value="{{ item.user.pk }}">
+              <p>{% if item.user.pk == user.pk %}Quitter le groupe ? Vous ne verrez plus ses messages.{% else %}Retirer {{ item.user.display_name }} du groupe ? Cette personne ne verra plus ses messages.{% endif %}</p>
+              <div class="actions"><button type="submit" class="danger">{% if item.user.pk == user.pk %}Quitter le groupe{% else %}Retirer<span class="visually-hidden"> {{ item.user.display_name }}</span> du groupe{% endif %}</button>{% include "core/_cancel.html" %}</div>
+            </form>
+          </details>
         {% endif %}
       </li>
     {% endfor %}

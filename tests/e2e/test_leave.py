@@ -138,6 +138,7 @@ def test_leave_request_decision_and_planning(page: Page, screen: str):
     # La Direction retire le congé : il quitte le planning.
     page.goto(f"{BASE_URL}/conges/")
     accepted = page.locator(".emp-leave", has_text=when).filter(has_text=WORKER)
+    accepted.locator("summary", has_text="Retirer le congé").click()  # encadré (D-392)
     accepted.get_by_role("button", name=re.compile("^Retirer le congé")).click()
     expect(page.get_by_text("Congé retiré : il a quitté le planning.")).to_be_visible()
     page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")
@@ -177,6 +178,7 @@ def test_a_closure_is_closed_in_the_planning(page: Page, screen: str):
     _checked(page)
 
     page.goto(f"{BASE_URL}/reglages/jours-feries/?annee={day.year}")
+    page.locator("summary", has_text=f"la fermeture « {label} »").click()  # encadré (D-392)
     page.get_by_role("button", name=f"Retirer la fermeture « {label} »").click()
     expect(page.get_by_text("Fermeture retirée.")).to_be_visible()
     page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")

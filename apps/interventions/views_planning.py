@@ -179,7 +179,8 @@ def absence_list(request):
         form = AbsenceForm(initial=initial)
     context = {
         "form": form,
-        "absences": absences.recent(today),
+        "absences": absences.with_reasons(absences.recent(today)),
+        "can_enter_leave": request.user.allows("direction"),
         "tab": "absences",
         "tab_day": today,
     }

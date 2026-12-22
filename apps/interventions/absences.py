@@ -43,6 +43,37 @@ def register_removal_guard(guard: RemovalGuard) -> RemovalGuard:
     return guard
 
 
+# Vacances et absences (E-B1, décision 21, D-394) : seules les vacances acceptées sont déduites du
+# solde (D-184, D-202) ; l'écran le dit. Un « Congé » noté ici n'est pas déduit ; l'absence d'un
+# congé accepté se lit « Vacances » ou « Congé spécial », mot donné par l'app des employés.
+CONGE_NOT_COUNTED = "Congé (pas déduit des vacances)"
+LeaveLabels = Callable[[list], dict]
+_leave_labels: list[LeaveLabels] = []
+
+
+def register_leave_labels(reader: LeaveLabels) -> LeaveLabels:
+    """Appelée au démarrage par l'app des employés (une seule fois par fonction)."""
+    if reader not in _leave_labels:
+        _leave_labels.append(reader)
+    return reader
+
+
+def with_reasons(rows) -> list[Absence]:
+    """Absences de la page « Absences », chacune avec ``reason_label`` et ``from_leave``."""
+    rows = list(rows)
+    from_leave: dict[int, str] = {}
+    for reader in _leave_labels:
+        from_leave.update(reader(rows))
+    for absence in rows:
+        absence.from_leave = absence.pk in from_leave
+        absence.reason_label = from_leave.get(absence.pk) or (
+            CONGE_NOT_COUNTED
+            if absence.reason == AbsenceReason.CONGE
+            else absence.get_reason_display()
+        )
+    return rows
+
+
 def describe(absence: Absence) -> str:
     """Valeur du journal : identifiants et codes, aucun nom."""
     return (

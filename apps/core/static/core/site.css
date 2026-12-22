@@ -4278,8 +4278,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-rate-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
 .fin-rate-link::before { width: 1rem; height: 1rem; background-color: currentColor; }
 /* Onglet « Coût horaire » de Paramètres (FR-017). */
-.fin-cost-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0; }
-.fin-cost-now strong { font-size: 1.3rem; color: var(--green-text); }
 .fin-cost-changes { margin-top: 1rem; }
 @media print {
   .fin-print, .fin-recap-back { display: none; }
@@ -5667,14 +5665,47 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tel { white-space: nowrap; }
 
 /* Double authentification (D-379) : au téléphone, « Ajouter à mon application » d'abord, la clé
-   à copier, puis le code QR replié ; à l'ordinateur (pointeur fin), le code QR d'abord. */
+   à copier, puis le code QR replié ; à l'ordinateur (pointeur fin) et sur une tablette (dès 768 px,
+   TAB-F9), le code QR d'abord, ouvert. */
 .tf-step { display: flex; flex-direction: column; }
 .tf-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .tf-qr > summary { cursor: pointer; color: var(--cyan); }
-@media (pointer: fine) {
+@media (pointer: fine), (min-width: 768px) and (min-height: 600px) {
   .tf-step > :first-child { order: -2; }
   .tf-step .tf-qr { order: -1; }
   .tf-phone-only { display: none; }
 }
 /* Profil : l'échéance de la double authentification sous son nom, en pastille d'état. */
 .row-state { display: block; margin-top: 0.35rem; }
+
+/* Encadré de confirmation (D-392) : le geste ouvre l'encadré, qui dit ce qui va disparaître ; le
+   rouge est sur la confirmation seulement et « Annuler » le referme (core/shell.js). Le geste garde
+   l'allure du bouton ou du mot souligné qu'il remplace (classes de son summary). */
+details.remove > summary { list-style: none; }
+details.remove > summary::-webkit-details-marker { display: none; }
+details.remove > summary.link-button {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+details.remove[open] { flex-basis: 100%; }
+details.remove > form {
+  max-width: 36rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--danger-text);
+  border-radius: 12px;
+  background: var(--danger-soft);
+}
+details.remove > form > p { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
+details.remove > form .actions { margin: 0; }
+.chat-member-remove > summary { min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; white-space: nowrap; }
+.chat-retract .actions { margin: 0; }
+.thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }
+.thumb-remove .button.secondary { width: 100%; min-height: 44px; margin-top: 0.35rem; padding: 0 0.4rem; font-size: 0.85rem; }

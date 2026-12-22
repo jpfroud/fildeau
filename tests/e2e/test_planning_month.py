@@ -173,11 +173,18 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     _tab(page, "Semaine")
     expect(page.locator("table.planning")).to_contain_text(WORKER)
     _tab(page, "Absences")
-    page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}")).click()
+    # Encadré de confirmation (D-392) : « Annuler » le referme sans rien retirer, puis on confirme.
+    remove = page.locator("summary", has_text=f"l'absence de {WORKER}")
+    confirm = page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}"))
+    remove.click()
+    expect(page.locator("details.remove[open] p")).to_contain_text(f"Retirer l'absence de {WORKER}")
+    page.locator("details.remove[open]").get_by_role("link", name="Annuler").click()
+    expect(page.locator("details.remove[open]")).to_have_count(0)
+    expect(remove).to_be_focused()  # refermé par le script, sans recharger la page
+    remove.click()
+    confirm.click()
     expect(page.get_by_text("Absence retirée.")).to_be_visible()
-    expect(
-        page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}"))
-    ).to_have_count(0)
+    expect(remove).to_have_count(0)
 
     # « 4G lente » : le mois et le jour en moins de 2 secondes, avec 10 intervenants (SC-002).
     cdp = page.context.new_cdp_session(page)

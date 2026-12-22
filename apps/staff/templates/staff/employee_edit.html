@@ -42,10 +42,14 @@
       <div class="actions"><button type="submit">{% if photo_url %}Remplacer la photo{% else %}Ajouter la photo{% endif %}</button></div>
     </form>
     {% if photo_url %}
-      <form method="post" action="{% url 'staff:photo_remove' person.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="secondary">Retirer la photo</button>
-      </form>
+      <details class="remove">
+        <summary class="button secondary">Retirer la photo</summary>
+        <form method="post" action="{% url 'staff:photo_remove' person.pk %}">
+          {% csrf_token %}
+          <p>Retirer la photo de {{ person.display_name }} ? Elle sera effacée pour de bon.</p>
+          <div class="actions"><button type="submit" class="danger">Retirer la photo</button>{% include "core/_cancel.html" %}</div>
+        </form>
+      </details>
     {% endif %}
   </section>
 {% endblock %}

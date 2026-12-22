@@ -31,19 +31,27 @@
   {% endif %}
   <div class="actions">
     <a class="button secondary" href="{% url 'accounts:password_reset' account.pk %}">Réinitialiser le mot de passe</a>
-    <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="secondary">Fermer toutes les sessions</button>
-    </form>
+    <details class="remove">
+      <summary class="button secondary">Déconnecter tous ses appareils</summary>
+      <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
+        {% csrf_token %}
+        <p>Déconnecter ce compte de tous les appareils où il est ouvert ? Il faudra se reconnecter avec le mot de passe.</p>
+        <div class="actions"><button type="submit" class="danger">Déconnecter tous ses appareils</button>{% include "core/_cancel.html" %}</div>
+      </form>
+    </details>
     {% if account.pk != user.pk and two_factor_state.kind != "optional" and two_factor_state.kind != "not_asked" %}
       <a class="button secondary" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
     {% endif %}
     {% if account.pk != user.pk %}
       {% if account.is_active %}
-        <form method="post" action="{% url 'accounts:deactivate' account.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="danger">Désactiver le compte</button>
-        </form>
+        <details class="remove">
+          <summary class="button secondary">Désactiver le compte</summary>
+          <form method="post" action="{% url 'accounts:deactivate' account.pk %}">
+            {% csrf_token %}
+            <p>Désactiver le compte ? La personne ne pourra plus se connecter et sa photo sera effacée cette nuit.</p>
+            <div class="actions"><button type="submit" class="danger">Désactiver le compte</button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
       {% else %}
         <form method="post" action="{% url 'accounts:reactivate' account.pk %}">
           {% csrf_token %}

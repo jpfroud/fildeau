@@ -33,7 +33,6 @@ class SiteSettingsForm(forms.Form):
     company_name = forms.CharField(
         label="Nom de l'entreprise",
         max_length=100,
-        help_text="Affiché en tête des pages, après la connexion.",
     )
     logo = forms.FileField(
         label="Logo",

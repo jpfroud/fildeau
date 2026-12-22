@@ -323,6 +323,24 @@ def test_my_leave_request_waits_for_the_direction(login_client, technicien, dire
     assert response.url == reverse("staff:employee_leave", args=[technicien.pk])
 
 
+def test_the_direction_enters_its_own_leave_accepted_at_once(login_client, direction, monday):
+    """E-F9 (D-394) : la Direction ne s'envoie pas une demande à elle-même ; son congé est
+    accepté tout de suite, comme sur la fiche d'un employé (FR-009)."""
+    client = login_client(direction)
+    assert "Saisir un congé" in client.get(reverse("staff:my_leave")).content.decode()
+    form = client.get(reverse("staff:my_leave_new")).content.decode()
+    assert "<h1>Saisir un congé</h1>" in form and "Enregistrer le congé" in form
+    assert "La Direction accepte ou refuse" not in form
+    response = client.post(
+        reverse("staff:my_leave_new"),
+        {"kind": "vacances", "start_date": monday.isoformat(), "end_date": "", "period": "journee"},
+        follow=True,
+    )
+    assert "Congé enregistré et accepté." in response.content.decode()
+    item = LeaveRequest.objects.get()
+    assert (item.employee, item.status, item.decided_by) == (direction, "accepted", direction)
+
+
 def test_a_past_day_is_explained_under_its_field(login_client, technicien):
     yesterday = date.today() - timedelta(days=2)
     response = login_client(technicien).post(

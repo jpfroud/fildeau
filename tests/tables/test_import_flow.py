@@ -15,7 +15,7 @@ from apps.directory import services
 from apps.interventions.models import Intervention
 from apps.stock import services as stock
 from apps.stock.models import Article, Family, Movement
-from apps.tables.imports import articles, flow, interventions, reading
+from apps.tables.imports import articles, flow, interventions, reading, templates
 from tests.tables import files
 
 pytestmark = pytest.mark.django_db
@@ -243,3 +243,36 @@ def test_interventions_without_an_order_are_imported_all_or_nothing(direction):
         flow.verify(interventions.KIND, "i.csv", right, direction).token,
     )
     assert again.summary == "0 interventions créées, 2 déjà présentes"
+
+
+def test_a_thousand_interventions_in_under_30_seconds(direction):
+    """SC-004 pour la sorte la plus lourde (revue de t1, R1) : chaque ligne crée un immeuble, son
+    lieu et une intervention close sous le compteur de l'année ; vérification puis import."""
+    services.find_or_create_requester(kind="regie", name="Régie Exemple SA", actor=direction)
+    rows = [
+        ("Régie", "Régie Exemple SA", f"Rue d'essai {index}", "1200", "Genève", f"Travail {index}.")
+        + ("04.03.2025", "")
+        for index in range(1000)
+    ]
+    content = files.csv_bytes([JOB_HEAD, *rows])
+    started = time.perf_counter()
+    token = flow.verify(interventions.KIND, "i.csv", content, direction).token
+    done = flow.run(interventions.KIND, "i.csv", content, direction, token)
+    assert done.created == 1000 and time.perf_counter() - started < 30
+
+
+def test_a_file_too_long_for_its_kind_says_how_to_split_it(direction):
+    """D-646 : « Interventions sans bon » prend 2 000 lignes au plus ; au-delà, une seule phrase dit
+    en combien de fichiers le partager, sans rien créer ; le modèle le dit aussi."""
+    rows = [_job(f"Travail {index}.") for index in range(2_001)]
+    content = files.csv_bytes([JOB_HEAD, *rows])
+    preview = flow.verify(interventions.KIND, "i.csv", content, direction)
+    assert preview.file_error == (
+        "Ce fichier a 2\u202f001 lignes ; « Interventions sans bon » en prend 2\u202f000 au plus "
+        "par fichier : partagez-le en deux fichiers, puis importez-les l'un après l'autre."
+    )
+    assert not preview.ok and not Intervention.objects.exists()
+    assert "Au plus 2\u202f000 lignes et 5 Mo, un fichier Excel ou CSV." in templates.instructions(
+        interventions.KIND
+    )
+    assert templates.limits(articles.KIND) == templates.LIMITS

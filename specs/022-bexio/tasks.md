@@ -417,11 +417,12 @@
   - revue de sécurité dédiée et indépendante (agent `enterprise-security-reviewer`, en lecture seule) : autorisation et retour, jetons, adresses fixes, droits, journaux et messages (constitution, « Cycle de développement » : droits, secrets, exposition réseau) ;
   - QA au kit (port 8807) et sur l'iPhone simulé (`quickstart.md`, « Dans le navigateur »).
   - fait le 22.12.2026 : revue GStack propre ; revue de sécurité dédiée, constats C1 à C8 corrigés et H1 devenu H-13 (`plan.md`, « Revue de sécurité dédiée ») ; revue GStack de ces corrections, constats R1 et R2 corrigés ; QA au kit ; iPhone simulé fait (T050). Revue GStack du correctif de CI : 1 constat critique corrigé (réponse en UTF-16 ou UTF-32, que `json.loads` reconnaît : un guillemet échappé décalait le compte de l'imbrication ; le JSON de bexio se lit désormais en UTF-8 seulement, marque d'ordre admise, essais ajoutés).
-- [ ] T054 Livraison D-078 :
+- [X] T054 Livraison D-078 :
   - fusion de `origin/main` par un commit de fusion, puis Gitleaks ;
   - envoi, PR, `gh workflow run ci.yml --ref f13-bexio`, CodeQL lu et corrigé, puis `gh pr merge --auto --merge` ;
   - compte rendu avec « Pour JP » ;
   - signaler à la session principale que les fichiers du serveur demandent une étape sur le serveur.
+  - fait le 22.12.2026 : `main` fusionnée (`15ddc06`), Gitleaks à chaque envoi ; PR 76, CI complète (run 50974830492) et CodeQL lus, échecs corrigés (`70bbbc8`, revue GStack `e027b23`) ; fusion automatique armée (commit de fusion), en attente de `CI Success`, rouge sur le seul contrôle de Pillow tant que JP n'a pas répondu.
 
 ---
 

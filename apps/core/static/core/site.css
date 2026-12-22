@@ -2598,6 +2598,16 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 }
 .filter-links a:hover { color: #e8f1f8; border-bottom-color: var(--edge-strong); }
 .filter-links a[aria-current] { color: var(--cyan); border-bottom-color: var(--cyan); }
+/* Formulaire et ce qui aide à décider (décision 14, D-368) : le solde, le reste à facturer, ce qui est
+   déjà noté ou la journée de la personne se lisent au-dessus du formulaire au téléphone, à sa droite
+   dès 1024 px, jamais dessous. L'aide vient d'abord dans la page (lue avant le formulaire). */
+.form-with-aid { display: grid; gap: 1rem 1.5rem; }
+.form-aid { padding: 0.85rem 1.05rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
+@media (min-width: 64rem) {
+  .form-with-aid:has(> .form-aid) { grid-template-columns: minmax(0, 46rem) minmax(13rem, 20rem); grid-template-areas: "form aid"; align-items: start; }
+  .form-with-aid:has(> .form-aid) > form { grid-area: form; }
+  .form-with-aid > .form-aid { grid-area: aid; position: sticky; top: 1rem; }
+}
 /* Les formulaires de filtres agissent au choix (décision 16, D-399) : avec les scripts, leur bouton
    « Filtrer » est caché à l'écran ; il reste le bouton par défaut (Entrée dans un champ) et
    réapparaît quand on y arrive au clavier. Sans script, il reste affiché. */
@@ -5656,7 +5666,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
 .stock-actions form { margin: 0; }
 .stock-actions .button, .stock-actions button { min-height: 44px; }
-.stock-form-current { margin: 0 0 1rem; }
+.stock-form-current { margin: 0; }
 .stock-move-list { display: grid; gap: 0; margin: 0 0 0.6rem; padding: 0; list-style: none; }
 .stock-move {
   display: grid;

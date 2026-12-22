@@ -180,6 +180,14 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
     _accessible(page)
 
     page.get_by_role("link", name="Entrée", exact=True).click()
+    # Décision 14 (D-368) : le stock actuel à droite du formulaire dès 1024 px, au-dessus sinon.
+    aid = page.locator(".form-aid").bounding_box()
+    form = page.locator("form.stock-form").bounding_box()
+    assert aid and form
+    if page.viewport_size["width"] >= 1024:
+        assert aid["x"] >= form["x"] + form["width"], (aid, form)
+    else:
+        assert aid["y"] + aid["height"] <= form["y"], (aid, form)
     page.get_by_label(_label("Quantité livrée (pce)")).fill("5")
     _accessible(page)
     page.get_by_role("button", name="Enregistrer l'entrée").click()

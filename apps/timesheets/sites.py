@@ -4,8 +4,10 @@ lecture groupée du lot F15, research.md R2).
 ``SiteHours.many`` porte seule la règle, pour un ou plusieurs chantiers à la fois :
 
 1. Étapes gardées des chantiers et leurs équipes (une requête). Jours qu'elles occupent (D-271 :
-   jours d'ouverture moins jours fermés), de leur début au plus petit de leur fin et
-   d'aujourd'hui ; pour un chantier annulé, avant le jour de son annulation.
+   jours d'ouverture moins jours fermés), de leur début au plus petit de leur dernier jour et
+   d'aujourd'hui ; une étape terminée plus tôt ne compte plus de jour après celui où elle a été
+   terminée (``models.step_last_day``, D-672) ; pour un chantier annulé, avant le jour de son
+   annulation.
 2. Pour chaque personne et chaque jour, ses chantiers de ce jour : les étapes gardées de
    chantiers non annulés ce jour-là qui l'ont dans leur équipe (une requête sur la période).
 3. Ses journées comptées (``days.read``, lecture groupée) ; un jour d'une semaine validée se lit
@@ -42,7 +44,7 @@ from django.utils import timezone
 from apps.interventions import planning
 from apps.interventions.appointments import StepMoment
 from apps.worksites.hours import WorksiteHours
-from apps.worksites.models import Step
+from apps.worksites.models import Step, step_last_day
 
 from . import days, rules
 from .models import Overtime
@@ -81,18 +83,20 @@ def _periods(steps: dict[int, list], by_id: dict, today: date) -> dict[int, Peri
     return found
 
 
+def _team_days(**lookup):
+    """Membres des équipes des étapes gardées, avec le dernier jour qui compte de chacune
+    (``until`` : ``Step.last_day``, D-672)."""
+    links = Step.team.through.objects.annotate(until=step_last_day("step__"))
+    return links.filter(step__removed_at__isnull=True, **lookup)
+
+
 def _sharing(people: set[int], first: date, last: date, opened) -> dict[TeamDay, dict[int, list]]:
     """Pour chaque (personne, jour) : ses chantiers non annulés ce jour-là dont une étape gardée
     la compte (D-271), chacun une fois, avec le moment de chacune de ces étapes (spec 024)."""
-    rows = Step.team.through.objects.filter(
-        user_id__in=people,
-        step__removed_at__isnull=True,
-        step__start_date__lte=last,
-        step__end_date__gte=first,
-    ).values_list(
+    rows = _team_days(user_id__in=people, step__start_date__lte=last, until__gte=first).values_list(
         "step__worksite_id",
         "step__start_date",
-        "step__end_date",
+        "until",
         "user_id",
         "step__worksite__cancelled_at",
         "step__slot",
@@ -159,11 +163,9 @@ class SiteHours:
             return {}
         now = timezone.localtime(now)
         steps: dict[int, list] = defaultdict(list)
-        for site_id, start, end, user_id in Step.team.through.objects.filter(
-            step__worksite_id__in=by_id,
-            step__removed_at__isnull=True,
-            step__start_date__lte=now.date(),
-        ).values_list("step__worksite_id", "step__start_date", "step__end_date", "user_id"):
+        for site_id, start, end, user_id in _team_days(
+            step__worksite_id__in=by_id, step__start_date__lte=now.date()
+        ).values_list("step__worksite_id", "step__start_date", "until", "user_id"):
             steps[site_id].append((start, end, user_id))
         periods = _periods(steps, by_id, now.date())
         team_days: dict[int, set[TeamDay]] = {}

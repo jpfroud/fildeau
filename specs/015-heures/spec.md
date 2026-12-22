@@ -262,7 +262,7 @@ Le bureau télécharge le mois d'une personne en tableur Excel et en CSV, pour l
 
 **Heures d'un chantier (US7)**
 
-- **FR-032**: La fiche d'un chantier DOIT montrer au bureau, jamais au terrain, le total de ses heures jusqu'à l'instant : chaque jour, chaque membre de l'équipe d'une étape gardée qui occupe ce jour (D-271) lui donne sa journée de base (écoulée) moins ses heures d'intervention pendant ses plages (une durée sans heures non marquée y compte), partagée à parts égales entre ses chantiers de ce jour ; s'y ajoutent les heures supplémentaires notées pour ce chantier. Un chantier annulé compte jusqu'à son annulation ; ce total n'est pas plafonné à 16 h par jour.
+- **FR-032**: La fiche d'un chantier DOIT montrer au bureau, jamais au terrain, le total de ses heures jusqu'à l'instant : chaque jour, chaque membre de l'équipe d'une étape gardée qui occupe ce jour (D-271) lui donne sa journée de base (écoulée) moins ses heures d'intervention pendant ses plages (une durée sans heures non marquée y compte), partagée à parts égales entre ses chantiers de ce jour ; s'y ajoutent les heures supplémentaires notées pour ce chantier. Un chantier annulé compte jusqu'à son annulation ; une étape terminée avant sa date ne compte plus aucun jour après celui où elle a été terminée, et reprend ses dates si elle est rouverte *(D-672, 22.12.2026)* ; ce total n'est pas plafonné à 16 h par jour.
 
 **Export (US8)**
 

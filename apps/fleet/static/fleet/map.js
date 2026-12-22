@@ -37,6 +37,8 @@
     maxZoom: Number(area.dataset.maxZoom),
     maxNativeZoom: Number(area.dataset.maxNativeZoom),
     referrerPolicy: "no-referrer",
+    // Écran fin (A-G20) : tuiles de résolution double, lettres nettes.
+    detectRetina: true,
     className: "day-map-tiles"
   });
   var group = L.layerGroup().addTo(map);
@@ -48,6 +50,26 @@
     failed.hidden = !(broken > 0 && loaded === 0);
   });
   tiles.addTo(map);
+
+  // R-110 : le cadre peut changer de taille après la création de la carte (feuille de style
+  // arrivée tard, tablette tournée) : Leaflet recalcule alors la sienne, une fois par image.
+  var resizing = false;
+  function resized() {
+    if (resizing) {
+      return;
+    }
+    resizing = true;
+    window.requestAnimationFrame(function () {
+      resizing = false;
+      map.invalidateSize();
+    });
+  }
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(resized).observe(area);
+  } else {
+    window.addEventListener("resize", resized);
+  }
+  window.addEventListener("load", resized);
 
   function text(row, selector) {
     var found = row.querySelector(selector);
@@ -76,9 +98,9 @@
     return box;
   }
 
-  function icon(count) {
+  function icon(count, kind) {
     var mark = document.createElement("span");
-    mark.className = "day-map-pin";
+    mark.className = "day-map-pin day-map-pin--" + (kind === "step" ? "step" : "job");
     if (count > 1) {
       mark.textContent = String(count);
     }
@@ -151,8 +173,10 @@
       if (!ids.length || !isFinite(point[0]) || !isFinite(point[1])) {
         return;
       }
+      // Repère bleu pour une intervention, vert pour une étape de chantier (G5).
+      var steps = ids.every(function (id) { return document.getElementById(id).dataset.kind === "step"; });
       var marker = L.marker(point, {
-        icon: icon(ids.length),
+        icon: icon(ids.length, steps ? "step" : "job"),
         title: text(document.getElementById(ids[0]), ".day-place-address"),
         keyboard: true
       });
@@ -161,11 +185,15 @@
       ids.forEach(function (id) { markerOf[id] = marker; });
       bounds.push(point);
     });
-    document.querySelectorAll(".day-place").forEach(function (row) {
+    var rows = document.querySelectorAll(".day-place");
+    var shown = 0;
+    rows.forEach(function (row) {
       var placed = Boolean(markerOf[row.id]);
+      shown += placed ? 1 : 0;
       row.querySelector(".day-place-unplaced").hidden = placed;
       row.querySelector(".day-place-show").hidden = !placed;
     });
+    legend(shown, rows.length - shown, bounds.length, data.waiting > 0);
     if (bounds.length) {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
     }
@@ -173,6 +201,28 @@
     if (data.waiting > 0 && !retried) {
       retried = true;
       window.setTimeout(ask, RETRY_MS);
+    }
+  }
+
+  // « 6 lieux sur la carte, 19 sans position » (G5) ; aucun repère, la recherche finie :
+  // une phrase à la place de la carte (A-G20).
+  function legend(shown, missing, marks, waiting) {
+    var count = document.querySelector("[data-map-count]");
+    var none = document.querySelector("[data-map-none]");
+    var parts = [];
+    if (shown) {
+      parts.push(shown + (shown > 1 ? " lieux sur la carte" : " lieu sur la carte"));
+    }
+    if (missing) {
+      parts.push(missing + " sans position");
+    }
+    if (count) {
+      count.textContent = parts.length ? parts.join(", ") : "";
+    }
+    if (none) {
+      var empty = !marks && !waiting;
+      none.hidden = !empty;
+      area.hidden = empty;
     }
   }
 

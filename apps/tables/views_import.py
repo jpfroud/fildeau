@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.core.policies import access_policy, refuse_head
 
 from . import exporting
-from .imports import flow, templates, uploads
+from .imports import flow, templates, uploads, worksites
 from .imports.uploads import memory_upload
 
 direction = access_policy("direction")
@@ -30,9 +30,12 @@ class ImportForm(forms.Form):
         label="Sorte de fichier", choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()]
     )
     fichier = forms.FileField(
-        label="Fichier (.xlsx ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
+        label="Fichier (Excel ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
     )
     jeton = forms.CharField(required=False, widget=forms.HiddenInput)
+
+
+FORMAT_NAMES = {"xlsx": "Excel", "csv": "CSV"}
 
 
 def _cards() -> list[dict]:
@@ -40,8 +43,13 @@ def _cards() -> list[dict]:
         {
             "kind": kind,
             "notes": [*kind.notes, f"Colonnes obligatoires : {', '.join(kind.required)}."],
+            # F15 : « Excel » plutôt que « XLSX ».
             "links": [
-                (fmt, reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}))
+                (
+                    fmt,
+                    reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}),
+                    FORMAT_NAMES.get(fmt, fmt.upper()),
+                )
                 for fmt in templates.FORMATS
             ],
         }
@@ -49,8 +57,10 @@ def _cards() -> list[dict]:
     ]
 
 
-def _render(request, form, *, preview=None, error=""):
+def _render(request, form, *, preview=None, error="", waiting=0):
     context = {
+        "waiting": waiting,
+        "waiting_text": worksites.waiting_text(waiting) if waiting else "",
         "title": "Import",
         "form": form,
         "preview": preview,
@@ -78,8 +88,10 @@ def _received(request):
 @direction
 @require_GET
 def page(request):
-    """Page d'import : les trois sortes, leurs modèles et les limites."""
-    return _render(request, ImportForm())
+    """Page d'import : chaque sorte (``flow.KINDS``), ses modèles et les limites ; après un
+    import de chantiers, combien attendent leurs étapes (cahier de recette V13)."""
+    after_worksites = request.GET.get("importe") == worksites.Worksites.slug
+    return _render(request, ImportForm(), waiting=worksites.waiting() if after_worksites else 0)
 
 
 @direction
@@ -104,6 +116,8 @@ def run(request):
     result = flow.run(kind, name, content, request.user, form.cleaned_data["jeton"])
     if isinstance(result, flow.Done):
         messages.success(request, result.summary)
+        if kind.slug == worksites.Worksites.slug:
+            return redirect(f"{reverse('tables:import')}?importe={kind.slug}")
         return redirect("tables:import")
     return _render(request, form, preview=result)
 

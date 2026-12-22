@@ -5,7 +5,9 @@ Mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7) : ét
 budget d'heures et heures du registre du lot F6 (lecture groupée ``hours.many``) ; travaux
 supplémentaires classés « À facturer ». Un chantier facturé n'a plus de reste à facturer
 (spec, cas limites). La rentabilité (``finance.profitability``) n'est calculée que pour la
-Direction : pour le Bureau, ni le coût horaire ni la rentabilité ne sont lus (TM-085).
+Direction : pour le Bureau, ni le coût horaire ni la rentabilité ne sont lus (TM-085). Elle
+n'est montrée que pour un chantier terminé ou facturé, sinon « — », comme les statistiques ;
+une perte s'écrit « Perte de CHF … » (décision 20 du plan bureau, D-430).
 Requêtes en nombre fixe, quel que soit le nombre de chantiers (tests/tables/test_queries.py).
 """
 
@@ -23,9 +25,9 @@ from apps.worksites import finance, hours, states
 from apps.worksites.access import worksites_visible_to
 from apps.worksites.forms import search_filter
 from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Worksite
-from apps.worksites.sheets import place_of
+from apps.worksites.sheets import STATE_TONES, place_of
 
-from ..columns import Column, Link, Note, Table
+from ..columns import Column, Link, Note, Pill, Table, steps_text
 from ..forms import FilterForm, choice
 
 NOUN = ("chantier", "chantiers")
@@ -33,32 +35,28 @@ TABLE = Table(
     slug="chantiers",
     title="Chantiers",
     columns=(
-        Column("number", "Numéro", "link"),
-        Column("name", "Nom", "link"),
+        # Le nom d'abord (G8, défaut G10) : c'est par lui qu'on reconnaît un chantier, et la
+        # première colonne reste en vue quand le tableau défile de côté.
+        Column("name", "Nom", "link", wide=True),
+        Column("number", "Numéro", "link", nowrap=True),
         Column("client", "Client"),
-        Column("place", "Lieu"),
+        Column("place", "Lieu", wide=True),
         Column("manager", "Responsable"),
         Column("state", "État"),
-        Column("progress", "Avancement"),
+        Column("progress", "Avancement", nowrap=True),  # « 2 étapes sur 4 » jamais coupé
         Column("due", "Échéance", "date"),
-        Column("late", "Retard", "days"),
+        Column("late", "Retard", "days", tone="late"),
         Column("quote", "Devis", "money"),
         Column("deposits", "Acomptes", "money"),
         Column("remaining", "Reste à facturer", "money"),
         Column("budget", "Budget d'heures", "minutes"),
         Column("hours", "Heures du chantier", "minutes"),
         Column("works", "Travaux à facturer", "int"),
-        Column(
-            "profit",
-            "Rentabilité",
-            "money",
-            roles="direction",
-            losses=True,
-            note=finance.PROFIT_RESERVE,
-        ),
+        Column("profit", "Rentabilité", "profit", roles="direction", note=finance.PROFIT_RESERVE),
     ),
     sort="number",
     empty="Aucun chantier ne correspond à ces filtres.",
+    nothing="Aucun chantier pour l'instant.",
 )
 HOURS_MISSING = Note("Heures pas disponibles")
 ZERO = Decimal("0.00")
@@ -150,8 +148,10 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             "client": worksite.requester.name,
             "place": place_of(worksite.building),
             "manager": worksite.manager.display_name if worksite.manager else "",
-            "state": summary.office_label,
-            "progress": f"{summary.steps_done} / {summary.steps_total}",
+            "state": Pill(
+                summary.office_label, "late" if summary.late else STATE_TONES[summary.state]
+            ),
+            "progress": steps_text(summary.steps_done, summary.steps_total),
             "due": summary.next_end if summary.is_active else None,
             "late": (today - summary.next_end).days if summary.late else None,
             "quote": worksite.quote_amount,
@@ -165,3 +165,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             line["profit"] = _profit(worksite, summary.state, minutes, rate)
         lines.append(line)
     return lines
+
+
+def anything(user, today: date) -> bool:
+    """Un chantier que ce compte voit, quels que soient les filtres."""
+    return worksites_visible_to(user).exists()

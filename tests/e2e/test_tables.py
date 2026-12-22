@@ -7,6 +7,10 @@
   tri, page, export), ouvre « Sans bon reçu », change de mois dans « Heures par mois », ouvre
   « À facturer » et « Entretiens à venir » ; ni les statistiques ni l'import.
 - Un technicien n'a pas la rubrique : rien au menu, 403 sur chaque adresse.
+- La Direction importe des interventions sans bon (scénario 5, lot L7), au bureau et au
+  téléphone : une date à venir et un client absent nommés, puis corrigés ; 8 annoncées pour
+  « À facturer » ; 12 closes au lieu non précisé, « Sans bon reçu » sans les facturées puis
+  avec « Toutes » ; le même fichier renvoyé est tout déjà présent.
 - Chaque écran passe axe-core au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone,
   le tableau défile dans son cadre, jamais la page ; aucun défilement horizontal à 320 px avec le
   pire cas fixe (« W » puis 29 « m ») dans un nom de chantier, un nom de client et une raison
@@ -21,6 +25,7 @@ import io
 import re
 import secrets
 import string
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -44,6 +49,9 @@ VIEWPORTS = [
     pytest.param(
         "telephone", marks=pytest.mark.browser_context_args(viewport={"width": 375, "height": 812})
     ),
+    pytest.param(
+        "tablette", marks=pytest.mark.browser_context_args(viewport={"width": 820, "height": 1180})
+    ),
     pytest.param("bureau", marks=pytest.mark.browser_context_args(viewport=DESK)),
 ]
 OFFICE_TABS = ["Chantiers", "Sans bon reçu", "Heures par mois", "À facturer", "Entretiens à venir"]
@@ -55,6 +63,13 @@ OFFICE_PATHS = [
     "/tableaux/entretiens/",
 ]
 DIRECTION_PATHS = ["/tableaux/statistiques/", "/tableaux/import/"]
+# Haut du texte du numéro (un lien) et de la date d'une rangée : sur la même ligne (G6).
+TEXT_TOPS = """row => [row.querySelector('td a'), row.querySelector('td:nth-child(2)')]
+  .map((cell) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return Math.round(range.getBoundingClientRect().top);
+})"""
 DIRECTORY = ("Type de client", "Nom du client", "Rue", "Numéro", "NPA", "Localité")
 WORKSITES = (
     "Nom du chantier",
@@ -65,9 +80,18 @@ WORKSITES = (
     "NPA",
     "Localité",
 )
+INTERVENTIONS = (*DIRECTORY, "Travail", "Date d'intervention", "N° de facture")
 DONE = re.compile(r"créée?, 0 déjà présente?s")
 FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return !!f && "
 FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
+# R-16 (vrai Safari d'iPhone) : au téléphone, une carte par ligne, le tableau ne défile plus de
+# côté ; chaque valeur porte le titre de sa colonne. Au bureau, il défile dans son cadre (F10).
+ROWS_ARE_CARDS = "(() => { const r = document.querySelector('.tbl-cards tbody tr'); return !!r "
+ROWS_ARE_CARDS += "&& getComputedStyle(r).display === 'flex' "
+ROWS_ARE_CARDS += "&& !!r.querySelector('td[data-label]'); })()"
+# « Heures par mois », un tableau de chiffres : sa première colonne reste en vue (R-113).
+FIRST_COLUMN_FIXED = "(() => { const c = document.querySelector('.tbl tbody td'); return !!c "
+FIRST_COLUMN_FIXED += "&& getComputedStyle(c).position === 'sticky'; })()"
 
 
 def _tab(page: Page, name: str):
@@ -88,7 +112,7 @@ def _csv(*rows) -> bytes:
 def _check(page: Page, kind: str, content: bytes) -> None:
     """« Vérifier » : la sorte, le fichier, puis l'aperçu dans sa zone (HTMX)."""
     page.get_by_label(_label("Sorte de fichier")).select_option(kind)
-    files = page.get_by_label(_label("Fichier (.xlsx ou CSV)"))
+    files = page.get_by_label(_label("Fichier (Excel ou CSV)"))
     files.set_input_files({"name": f"{kind}.csv", "mimeType": "text/csv", "buffer": content})
     with page.expect_response(re.compile(r"/tableaux/import/verifier/$")):
         page.get_by_role("button", name="Vérifier").click()
@@ -104,7 +128,8 @@ def _import(page: Page, kind: str, content: bytes) -> None:
     _check(page, kind, content)
     expect(page.locator(".tbl-import-errors")).to_have_count(0)
     page.get_by_role("button", name="Importer").click()
-    expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
+    # V13 : après des chantiers, la page dit combien attendent leurs étapes (?importe=chantiers).
+    expect(page).to_have_url(re.compile(r"/tableaux/import/(\?importe=chantiers)?$"))
     expect(page.get_by_text(DONE)).to_be_visible()
 
 
@@ -158,8 +183,9 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     page.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
     row = page.locator(".tbl tbody tr", has_text=token)
     expect(row).to_contain_text(client)
+    assert page.evaluate(FRAME_SCROLLS)  # au bureau, le tableau défile dans son cadre (F10)
     page.set_viewport_size({"width": 375, "height": 812})
-    assert page.evaluate(FRAME_SCROLLS)
+    assert page.evaluate(ROWS_ARE_CARDS)  # au téléphone, une carte par ligne (R-16)
     _fits(page, DESK)
     page.get_by_label(_label("En retard")).check()
     expect(page).to_have_url(re.compile("retard=on"))
@@ -170,7 +196,7 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     expect(page.locator("th[aria-sort]")).to_have_count(1)
     assert page.goto(f"{page.url}&page=2").status == 200
     with page.expect_download() as download:
-        page.get_by_role("link", name="Exporter en tableur (.xlsx)").click()
+        page.get_by_role("link", name="Exporter vers Excel").click()
     assert download.value.suggested_filename.endswith(".xlsx")
 
     for tab in OFFICE_TABS[1:]:
@@ -194,14 +220,109 @@ def test_a_technician_has_no_tables(page: Page):
         expect(page.locator(".tbl")).to_have_count(0)
 
 
+def _day(days: int) -> str:
+    return (date.today() + timedelta(days=days)).strftime("%d.%m.%Y")
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_direction_imports_interventions_without_an_order(page: Page, screen):
+    """Scénario 5 (lot L7, D-472 à D-479) : deux lignes nommées, corrigées, puis 12
+    interventions closes, 4 facturées avec leur numéro et 8 dans « Sans bon reçu »."""
+    errors: list[str] = []
+    page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+    token, back = _token(), page.viewport_size
+    client, street = f"Régie {token} {WIDE}", f"Rue {token}"
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/tableaux/import/")
+    _import(page, "repertoire", _csv(DIRECTORY, ("Régie", client, street, "1", "1200", "Genève")))
+    rows = [
+        (
+            "Régie",
+            client,
+            street,
+            str(1 + n % 3),
+            "1200",
+            "Genève",
+            f"Travail {n} {token}",
+            _day(-30 - n),
+            f"F-{token}-{n}" if n < 4 else "",
+        )
+        for n in range(12)
+    ]
+    wrong = list(rows)
+    wrong[2] = (*rows[2][:7], _day(30), rows[2][8])  # ligne 4 : date à venir
+    wrong[7] = (rows[7][0], f"Inconnue {token}", *rows[7][2:])  # ligne 9 : client absent
+    _check(page, "interventions", _csv(INTERVENTIONS, *wrong))
+    found = page.locator(".tbl-import-errors")
+    expect(found.locator("tbody th")).to_have_count(2)
+    assert sorted(found.locator("tbody th").all_inner_texts(), key=int) == ["4", "9"]
+    expect(found).to_contain_text("Date d'intervention")
+    expect(found).to_contain_text("Nom du client")
+    expect(page.get_by_role("button", name="Importer")).to_have_count(0)
+    _fits(page, back)
+    content = _csv(INTERVENTIONS, *rows)
+    _check(page, "interventions", content)
+    expect(page.locator("#apercu")).to_contain_text(
+        "8 interventions sans numéro de facture entreront dans « À facturer »."
+    )
+    page.get_by_role("button", name="Importer").click()
+    expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
+    expect(page.get_by_text("12 interventions créées, 0 déjà présentes")).to_be_visible()
+    _check(page, "interventions", content)
+    expect(page.locator(".tbl-import-counts")).to_contain_text("À créer : 0")
+    expect(page.locator(".tbl-import-counts")).to_contain_text("Déjà présentes : 12")
+
+    page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}")
+    found = page.locator(".tbl tbody tr", has_text=token)
+    expect(found).to_have_count(8)
+    expect(found.filter(has_text="Terminée")).to_have_count(8)
+    # G10 : l'état dans sa pastille, de la couleur de la fiche (vert pour « Terminée »).
+    expect(found.first.locator(".status.status--ok")).to_have_text("Terminée")
+    expect(found.first).to_contain_text("Lieu non précisé")
+    if screen == "bureau":  # un tableau dès 1024 px ; en dessous, des cartes (R-113)
+        # G6 : au bureau, le numéro (un lien) est sur la ligne du reste de la rangée.
+        tops = found.first.evaluate(TEXT_TOPS)
+        assert abs(tops[0] - tops[1]) <= 4, tops
+    page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}&etat=toutes")
+    expect(found).to_have_count(12)
+    billed = found.filter(has_text="Facturée")
+    expect(billed).to_have_count(4)
+    for n in range(4):
+        expect(billed.filter(has_text=f"F-{token}-{n}")).to_have_count(1)
+    if screen == "telephone":
+        assert page.evaluate(ROWS_ARE_CARDS)
+        expect(found.first.locator('td[data-label="État"]')).to_have_text("Terminée")
+    _fits(page, back)
+    assert errors == []
+
+
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_tables_screens_are_accessible_and_fit(page: Page, screen):
     _login(page, "bureau.demo")
     for path in OFFICE_PATHS:
         _screen_ok(page, path, screen)
-        if screen == "telephone" and page.locator(".tbl-frame").count():
-            assert page.evaluate(FRAME_SCROLLS), path
+        # Décision 13 et R-113 : jusqu'à 1023 px, une liste en cartes, les filtres derrière
+        # « Filtrer » ; dès 1024 px, le tableau et les filtres ouverts. Les exports sous la liste.
+        folded = screen != "bureau"
+        expect(page.locator(".filters-fold > summary")).to_be_visible(visible=folded)
+        expect(page.locator("form.tbl-filters")).to_be_visible(visible=not folded)
+        if not page.locator(".tbl tbody tr").count():
+            continue
+        if path == "/tableaux/heures/":
+            assert not page.locator(".tbl-cards").count(), path
+            assert page.evaluate(FIRST_COLUMN_FIXED), path
+        elif folded:
+            assert page.evaluate(ROWS_ARE_CARDS), path
+        table = page.locator(".tbl-frame").bounding_box()
+        exports = page.locator(".list-exports").bounding_box()
+        assert table and exports and exports["y"] >= table["y"] + table["height"], path
     logout(page)
     _login(page, "direction.demo")
     for path in DIRECTION_PATHS:
         _screen_ok(page, path, screen)
+        if path == "/tableaux/statistiques/":
+            # Quatre tuiles : deux par rangée, ou quatre sur une, jamais trois puis une (820 px).
+            tops = page.locator(".tbl-tiles > li").evaluate_all(
+                "items => items.map(i => Math.round(i.getBoundingClientRect().top))"
+            )
+            assert len(tops) == 4 and len(set(tops)) == (1 if screen == "bureau" else 2), tops

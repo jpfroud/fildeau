@@ -30,7 +30,7 @@ class Articles(Kind):
         Column("Emplacement", "location", limit=MAX_LOCATION, example="Étagère A2"),
     )
     notes = (
-        "Une ligne par article ; un article déjà présent dans sa famille n'est pas repris.",
+        "Une ligne par article ; un article déjà présent dans sa famille est laissé de côté.",
         "Une famille absente est créée.",
         "Aucun prix ni montant : les techniciens lisent ces textes.",
     )

@@ -7,6 +7,8 @@ règle, à deux longueurs.
 
 import re
 
+from django.core.exceptions import ValidationError
+
 TITLE_CHARS = 80
 
 # Fin de la première phrase (D-146, D-190) : « . », « ! » ou « ? » (espace française admise), puis
@@ -51,3 +53,27 @@ def used_label(label: str, quantity: str, unit: str) -> str:
 def squeeze(value) -> str:
     """Espaces réduits à un seul, aux bords retirés ; une valeur faite d'espaces devient vide."""
     return " ".join(str(value or "").split())
+
+
+# Numéro de la facture faite dans bexio (D-045) : règle de la saisie au bureau, reprise par
+# l'import des interventions sans bon (lot L7, D-478).
+MAX_REFERENCE = 40
+# Lettres et chiffres (accents compris), espaces et - / . _ # ; d'abord une lettre ou un chiffre :
+# jamais = + - @ en tête, qu'un tableur lirait comme une formule (export de L5, D-045).
+REFERENCE = re.compile(r"[^\W_][\w \-/.#]*")
+REFERENCE_FORMAT = (
+    "Référence : lettres, chiffres, espaces et - / . _ #, en commençant par une lettre ou un "
+    "chiffre."
+)
+
+
+def clean_reference(text) -> str:
+    """Référence de la facture bexio : espaces en trop retirés, casse gardée (D-045)."""
+    reference = " ".join(str(text).split())
+    if not reference:
+        raise ValidationError("Indiquez la référence de la facture bexio.")
+    if len(reference) > MAX_REFERENCE:
+        raise ValidationError(f"La référence fait {MAX_REFERENCE} caractères au plus.")
+    if not REFERENCE.fullmatch(reference):
+        raise ValidationError(REFERENCE_FORMAT)
+    return reference

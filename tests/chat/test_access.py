@@ -24,6 +24,7 @@ MEMBER_ONLY = {
     "away": "post",
     "mute": "post",
     "retract": "post",
+    "thumbs_up": "post",
     "file": "get",
     "thumb": "get",
 }
@@ -46,8 +47,8 @@ def photo(group, technicien):
 def _url(name, group_id, photo, *, file_id=None) -> str:
     if name in ("file", "thumb"):
         return reverse(f"chat:{name}", args=[file_id or photo.pk])
-    if name == "retract":
-        return reverse("chat:retract", args=[group_id, photo.message_id])
+    if name in ("retract", "thumbs_up"):
+        return reverse(f"chat:{name}", args=[group_id, photo.message_id])
     return reverse(f"chat:{name}", args=[group_id])
 
 

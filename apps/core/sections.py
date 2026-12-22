@@ -107,6 +107,12 @@ TABS = {
         Tab("tables:stats", "Statistiques", policy="direction"),
         Tab("tables:import", "Import", policy="direction"),
     ),
+    # F11 de la relecture du bureau (D-439) : « Mes groupes » dit quelle liste on lit ; « Tous les
+    # groupes » pour la Direction seulement (FR-002a).
+    "discussions": (
+        Tab("chat:groups", "Mes groupes"),
+        Tab("chat:all", "Tous les groupes", policy="direction"),
+    ),
     # Lot F11 (D-304) : les sous-traitants dans la rubrique « Chantiers », menu inchangé (D-144).
     "chantiers": (
         Tab("worksites:list", "Chantiers"),
@@ -135,6 +141,7 @@ SECTION_NAMES = {
     "chantiers": "Chantiers",
     "depot": "Dépôt",
     "tables": "Tableaux",
+    "discussions": "Groupes de discussion",
 }
 
 # Rubrique ouverte (aria-current) d'après la vue : d'abord le nom exact, puis le préfixe.

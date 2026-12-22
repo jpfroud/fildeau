@@ -6,25 +6,21 @@ n'est écrit (D-026) ; un échec après l'écriture des fichiers les efface.
 """
 
 import logging
-from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core import video
 from apps.core.audit import record
-from apps.core.uploads import check_file, safe_name, save_upload
+from apps.core.uploads import safe_name, save_upload
 from apps.interventions.access import check_office
 
-from . import spreadsheet, targets, video
+from . import spreadsheet, targets
 from .files import (
-    CONTENT_TYPES,
     DOCUMENT_MAX_SIZE,
     MAX_FILES,
-    MAX_TOTAL_SIZE,
-    MOV,
-    MP4,
     SPREADSHEETS,
     VIDEOS,
     generated_name,
@@ -39,7 +35,12 @@ PRICES_STAY_IN_OFFICE = (
 )
 NO_FILE = "Choisissez au moins un fichier."
 TOO_MANY = f"{MAX_FILES} fichiers au plus par envoi : envoyez le reste ensuite."
-TOO_LARGE = "200 Mo au plus par envoi : envoyez les fichiers en plusieurs fois."
+TOO_LARGE = video.TOO_LARGE
+# Rubrique « Documents » : un type inconnu nomme aussi les tableurs (lot L5, rang 18, D-489).
+UNKNOWN = (
+    "Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "
+    "vidéo MP4 ou MOV, ni un tableur .xlsx ou CSV."
+)
 LABEL_FOR_ONE = (
     "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
@@ -55,30 +56,19 @@ TARGET_GONE = "Ce rattachement n'existe plus : choisissez-en un autre."
 YES, NO = "oui", "non"
 
 logger = logging.getLogger(__name__)
-# Message de la V1 pour un type inconnu (apps/core/uploads.check_file) : la rubrique accepte
-# aussi des vidéos, son message le dit (test : tests/documents/test_services.py).
-_V1_UNKNOWN = "n'est ni un PDF ni une image"
-VIDEO_EXTENSIONS = frozenset(CONTENT_TYPES[MP4].extensions + CONTENT_TYPES[MOV].extensions)
 
 
 def _check(uploaded):
-    """Fichier accepté (``CheckedFile``) ou ValidationError : un tableur par son nom (.xlsx,
-    .csv, et les formats refusés), une vidéo (contenu ou nom de vidéo) par sa structure, sinon
-    un PDF ou une image par la règle de la V1."""
-    name = safe_name(uploaded.name)
-    if spreadsheet.is_spreadsheet_name(name):
+    """Fichier accepté (``CheckedFile``) ou ValidationError : un tableur par son nom (.xlsx, .csv
+    et les formats refusés, ``spreadsheet``, D-489), sinon la règle du socle (vidéo par sa
+    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-518), une image
+    rangée sans le lieu ni les détails du téléphone (D-554) ; un type inconnu nomme aussi les
+    tableurs."""
+    if spreadsheet.is_spreadsheet_name(safe_name(uploaded.name)):
         return spreadsheet.check(uploaded)
-    if video.sniff(uploaded) or PurePosixPath(name.lower()).suffix in VIDEO_EXTENSIONS:
-        return video.check(uploaded)
-    try:
-        return check_file(uploaded, max_size=DOCUMENT_MAX_SIZE, strip_details=True)
-    except ValidationError as error:
-        if _V1_UNKNOWN in error.messages[0]:
-            raise ValidationError(
-                f"Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "
-                "vidéo MP4 ou MOV, ni un tableur .xlsx ou CSV."
-            ) from None
-        raise
+    return video.check_upload(
+        uploaded, max_size=DOCUMENT_MAX_SIZE, unknown=UNKNOWN, strip_details=True
+    )
 
 
 def check_spreadsheet(content_type: str, *, team_visible: bool, is_plan: bool) -> None:
@@ -122,8 +112,7 @@ def add(
         raise ValidationError(NO_FILE)
     if len(files) > MAX_FILES:
         raise ValidationError(TOO_MANY)
-    if sum(uploaded.size or 0 for uploaded in files) > MAX_TOTAL_SIZE:
-        raise ValidationError(TOO_LARGE)
+    video.check_total(files)
     check_visibility(team_visible=team_visible, has_prices=has_prices)
     label = clean_label(label)
     if label and len(files) > 1:

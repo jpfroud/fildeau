@@ -3,16 +3,39 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
+from django.utils.text import Truncator
 
-from apps.interventions.forms import (
-    ACCEPTED_FILES,
-    FILES_HINT,
-    MultipleFileField,
-    MultipleFileInput,
-)
+from apps.core.uploads import MEGABYTE, TOO_LARGE_FILE
+from apps.core.video import EXTENSIONS as VIDEO_TYPES
+from apps.core.video import MAX_TOTAL_SIZE, TOO_LARGE, TOO_LARGE_VIDEO, VIDEO_MAX_SIZE
+from apps.interventions.forms import ACCEPTED_FILES, MultipleFileField, MultipleFileInput
+from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 from .models import MAX_NAME, MAX_TEXT
 from .services import clean_name
+
+# Caractères du nom du groupe dans le champ d'écriture (G2) : deux lignes au plus à 320 px.
+PLACEHOLDER_NAME = 24
+# Fichiers d'un message : ceux de la V1 et les vidéos MP4 et MOV (lot L7, D-510).
+VIDEO_CHOICES = [*VIDEO_TYPES, *(ext for kind in VIDEO_TYPES.values() for ext in kind)]
+ACCEPTED = ",".join([ACCEPTED_FILES, *VIDEO_CHOICES])
+FILES_HINT = "Photo ou PDF (20 Mo au plus), vidéo MP4 ou MOV (50 Mo au plus) ; 200 Mo par envoi."
+
+
+def size_limits() -> dict[str, str]:
+    """Limites et messages des tailles, rendus dans le champ des fichiers : la page refuse avant
+    l'envoi, avec les mots du serveur, qui garde tous ses contrôles (revue R10, D-516)."""
+    return {
+        "data-max-file": str(MAX_ATTACHMENT_SIZE),
+        "data-max-video": str(VIDEO_MAX_SIZE),
+        "data-max-total": str(MAX_TOTAL_SIZE),
+        "data-video-types": ",".join(VIDEO_CHOICES),
+        "data-too-large-file": TOO_LARGE_FILE.format(
+            name="{name}", limit=f"{MAX_ATTACHMENT_SIZE // MEGABYTE} Mo"
+        ),
+        "data-too-large-video": TOO_LARGE_VIDEO,
+        "data-too-large-total": TOO_LARGE,
+    }
 
 
 def active_accounts(*, other_than=()):
@@ -33,6 +56,9 @@ def active_accounts(*, other_than=()):
     )
 
 
+NAME_REQUIRED = "Donnez un nom au groupe."
+
+
 class MembersField(forms.ModelMultipleChoiceField):
     widget = forms.CheckboxSelectMultiple(attrs={"class": "chat-pick"})
 
@@ -46,6 +72,7 @@ class GroupForm(forms.Form):
     name = forms.CharField(
         label="Nom du groupe",
         max_length=MAX_NAME,
+        error_messages={"required": NAME_REQUIRED},
         help_text="60 caractères au plus, par exemple « Chantier Rive » ou « Secrétariat ».",
     )
     members = MembersField(
@@ -64,7 +91,9 @@ class GroupForm(forms.Form):
 
 
 class RenameForm(forms.Form):
-    name = forms.CharField(label="Nouveau nom", max_length=MAX_NAME)
+    name = forms.CharField(
+        label="Nouveau nom", max_length=MAX_NAME, error_messages={"required": NAME_REQUIRED}
+    )
 
     def clean_name(self):
         return clean_name(self.cleaned_data["name"])
@@ -84,8 +113,8 @@ class AddMembersForm(forms.Form):
 
 
 class MessageForm(forms.Form):
-    """Zone d'écriture : texte, fichiers (préparés au téléphone, ``data-reduce``) et jeton
-    d'envoi de la page (research.md R7)."""
+    """Zone d'écriture : texte, fichiers (photos préparées au téléphone, ``data-reduce`` ;
+    tailles contrôlées avant l'envoi, D-516) et jeton d'envoi de la page (research.md R7)."""
 
     text = forms.CharField(
         label="Message",
@@ -99,7 +128,19 @@ class MessageForm(forms.Form):
         label="Joindre",
         required=False,
         help_text=FILES_HINT,
-        widget=MultipleFileInput(attrs={"accept": ACCEPTED_FILES, "data-reduce": ""}),
+        widget=MultipleFileInput(attrs={"accept": ACCEPTED, "data-reduce": "", **size_limits()}),
     )
     token = forms.UUIDField(widget=forms.HiddenInput)
     apres = forms.IntegerField(required=False, min_value=0, widget=forms.HiddenInput)
+
+    def __init__(self, *args, group_name: str = "", **kwargs):
+        super().__init__(*args, **kwargs)
+        if group_name:
+            self.fields["text"].widget.attrs["placeholder"] = write_to(group_name)
+
+
+def write_to(name: str) -> str:
+    """« Écrire à « Équipe Parc »… » : le champ dit à quel groupe part le message (G2, D-433) ;
+    un nom long est coupé, son « … » suffit."""
+    short = Truncator(name).chars(PLACEHOLDER_NAME)
+    return f"Écrire à « {name} »…" if short == name else f"Écrire à « {short} »"

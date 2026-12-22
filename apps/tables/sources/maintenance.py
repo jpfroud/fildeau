@@ -14,7 +14,7 @@ from apps.core.search import fold
 from apps.maintenance import display
 from apps.maintenance.models import MaintenanceRule, State
 
-from ..columns import Column, Link, Table
+from ..columns import Column, Link, Pill, Table
 from ..forms import FilterForm, choice
 from . import intervention_place
 
@@ -26,20 +26,24 @@ TABLE = Table(
     title="Entretiens à venir",
     columns=(
         Column("due", "Échéance", "date"),
+        Column(
+            "state", "État"
+        ),  # G13, décision 27 : « Demande en retard » se voit, comme dans la liste
         Column("subject", "Entretien", "link"),
         Column("created", "Création de la demande", "date"),
-        Column("client", "Client"),
+        Column("client", "Demandeur"),  # F12 : le mot des pages des entretiens
         Column("place", "Lieu"),
         Column("rhythm", "Rythme"),
     ),
     sort="due",
     order="asc",
     empty="Aucune échéance d'entretien dans cette période.",
+    nothing="Aucun entretien actif pour l'instant.",
 )
 
 
 class Filters(FilterForm):
-    search_help = "Objet, client ou lieu."
+    search_help = "Objet, demandeur ou lieu."  # V-F12 : le mot de la colonne
     periode = choice("Période", PERIODS, default=DEFAULT_PERIOD)
 
     def clean_periode(self) -> str:
@@ -65,6 +69,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         lines.append(
             {
                 "due": row.next.due,
+                "state": Pill(row.status.label, row.status.tone),
                 "subject": Link(rule.subject, reverse("maintenance:detail", args=[rule.pk])),
                 "created": row.next.created,
                 "client": rule.requester.name,
@@ -73,3 +78,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             }
         )
     return lines
+
+
+def anything(user, today: date) -> bool:
+    """Un entretien actif, quelle que soit la période."""
+    return MaintenanceRule.objects.filter(state=State.ACTIVE).exists()

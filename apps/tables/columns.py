@@ -11,7 +11,7 @@ stable, croissant ou décroissant, valeurs vides toujours en dernier. Une valeur
 import re
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -21,7 +21,7 @@ from django.http import QueryDict
 from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
-KINDS = frozenset({"text", "link", "int", "money", "minutes", "date", "days"})
+KINDS = frozenset({"text", "link", "int", "money", "minutes", "date", "days", "profit"})
 ROLES = frozenset({"office", "direction"})
 ORDERS = ("asc", "desc")
 PAGE_SIZE = 50
@@ -40,11 +40,14 @@ class Column:
     kind: str = "text"
     roles: str = "office"
     sortable: bool = True
-    # Lot L5 (décision 20 du plan du bureau) : un montant négatif s'écrit « Perte de CHF … » à
-    # l'écran (le fichier garde le nombre) ; ``note`` : réserve écrite sous le tableau quand la
-    # colonne est montrée.
-    losses: bool = False
-    note: str = ""
+    note: str = ""  # phrase sous le tableau quand la colonne est montrée (décision 20)
+    tone: str | None = None  # valeur montrée dans une pastille de cette couleur (G10, « Retard »)
+    wide: bool = False  # nom ou lieu : 16 rem au moins, coupé entre les mots (G8)
+    nowrap: bool = False  # numéro : sur une ligne, jamais coupé à ses tirets
+    card_label: str = ""  # titre dans la carte jusqu'à 1023 px, s'il dit plus que la colonne
+    short_label: str = ""  # titre au téléphone, s'il faut plus court (décision 23, « Suppl. »)
+    export_label: str = ""  # titre de l'export, s'il a été décidé autrement (D-470)
+    export_key: str = ""  # valeur de l'export, si elle reste celle d'avant (D-586, D-470)
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -62,6 +65,16 @@ class Link:
 
 
 @dataclass(frozen=True)
+class Pill:
+    """Valeur d'état montrée dans sa pastille, de la couleur de l'état (``ok``, ``warn``,
+    ``live``, ``late``, ``off`` ou vide pour le bleu ciel), comme partout ailleurs (G10) ;
+    son mot seul dans le fichier."""
+
+    text: str
+    tone: str = ""
+
+
+@dataclass(frozen=True)
 class Note:
     """Valeur absente avec sa raison (« Heures pas disponibles ») : écrite à l'écran, cellule
     vide dans le fichier, triée avec les valeurs vides."""
@@ -72,7 +85,7 @@ class Note:
 @dataclass(frozen=True)
 class Table:
     """Un tableau : son nom dans l'adresse de l'export, son titre, ses colonnes, son ordre par
-    défaut et la phrase d'un tableau vide."""
+    défaut et les phrases d'un tableau vide (rien pour ces filtres, rien encore)."""
 
     slug: str
     title: str
@@ -80,6 +93,13 @@ class Table:
     sort: str
     order: str = "asc"
     empty: str = "Aucune ligne ne correspond à ces filtres."
+    # Rien du tout encore, quels que soient les filtres (cahier de recette) ; vide : ``empty``.
+    nothing: str = ""
+    # Page de travail du même nom (G9) : nom d'adresse et texte du lien sous le tableau.
+    related: tuple[str, str] | None = None
+    # Une liste : une carte par ligne jusqu'à 1023 px (R-16, décision 13, R-113). Un tableau de
+    # chiffres (« Heures par mois ») reste un tableau, sa première colonne fixe.
+    cards: bool = True
 
     def __post_init__(self):
         default = next((column for column in self.columns if column.key == self.sort), None)
@@ -128,6 +148,8 @@ def _natural(text: str) -> list:
 
 
 def _sort_value(value):
+    if isinstance(value, Pill):
+        return _natural(_plain(value.text))
     if isinstance(value, Link):
         return _natural(_plain(value.text))
     if isinstance(value, str):
@@ -153,6 +175,15 @@ class Cell:
     kind: str
     text: str
     url: str = ""
+    pill: bool = False
+    tone: str = ""
+    wide: bool = False
+    nowrap: bool = False
+    label: str = ""  # titre de la colonne, écrit devant la valeur au téléphone (R-16)
+
+    @property
+    def absent(self) -> bool:
+        return self.text == ABSENT
 
 
 def money_text(amount: Decimal) -> str:
@@ -161,23 +192,40 @@ def money_text(amount: Decimal) -> str:
 
 
 def profit_text(amount: Decimal) -> str:
-    """« CHF 5'727.50 », ou « Perte de CHF 1'272.50 » (décision 20, comme la fiche)."""
-    if amount < 0:
-        return f"Perte de {money_text(-amount)}"
-    return money_text(amount)
+    """Rentabilité : « CHF 16'504.00 », une perte « Perte de CHF 1'200.50 » (décision 20, D-334,
+    écriture de D-391)."""
+    return f"Perte de {money_text(-amount)}" if amount < 0 else money_text(amount)
 
 
 def minutes_text(minutes: int) -> str:
-    """« 96 h 30 », « 45 min » ou « 0 h » (même écriture que les heures du lot F6)."""
-    return duration_label(minutes) if minutes else "0 h"
+    """« 96 h 30 », « 45 min » ou « 0 h » (même écriture que les heures du lot F6) ; les heures
+    groupées par milliers, « 1'964 h 19 » (R-89)."""
+    if not minutes:
+        return "0 h"
+    hours, rest = divmod(minutes, 60)
+    if hours < 1000:
+        return duration_label(minutes)
+    grouped = f"{hours:,}".replace(",", "'")
+    return f"{grouped} h {rest:02d}" if rest else f"{grouped} h"
 
 
 def days_text(days: int) -> str:
+    """« Aujourd'hui » pour zéro jour (F12), « 1 jour », « 12 jours »."""
+    if days == 0:
+        return "Aujourd'hui"
     return f"{days} jour" if abs(days) == 1 else f"{days} jours"
+
+
+def steps_text(done: int, total: int) -> str:
+    """Avancement d'un chantier en mots (G10) : « 1 étape sur 3 », « Aucune étape »."""
+    if not total:
+        return "Aucune étape"
+    return f"{done} étape{'s' if done > 1 else ''} sur {total}"
 
 
 TEXTS = {
     "money": money_text,
+    "profit": profit_text,
     "minutes": minutes_text,
     "days": days_text,
     "date": lambda day: f"{day:%d.%m.%Y}",
@@ -196,13 +244,24 @@ def cell(column: Column, value) -> Cell:
         return Cell(column.kind, ABSENT)
     if isinstance(value, Link):
         return Cell(column.kind, value.text or ABSENT, value.url)
-    if column.losses:
-        return Cell(column.kind, profit_text(value))
+    if isinstance(value, Pill):
+        return Cell(column.kind, value.text, pill=True, tone=value.tone)
+    if column.tone is not None:
+        return Cell(column.kind, TEXTS[column.kind](value), pill=True, tone=column.tone)
     return Cell(column.kind, TEXTS[column.kind](value))
 
 
 def display_rows(rows: Sequence[dict], columns: Sequence[Column]) -> list[list[Cell]]:
-    return [[cell(column, row.get(column.key)) for column in columns] for row in rows]
+    return [[_shown(column, row.get(column.key)) for column in columns] for row in rows]
+
+
+def _shown(column: Column, value) -> Cell:
+    return replace(
+        cell(column, value),
+        wide=column.wide,
+        nowrap=column.nowrap,
+        label=column.card_label or column.label,
+    )
 
 
 def file_value(column: Column, value) -> str | date | Decimal:
@@ -211,19 +270,22 @@ def file_value(column: Column, value) -> str | date | Decimal:
     valeur absente laisse la cellule vide."""
     if _empty(value):
         return ""
-    if isinstance(value, Link):
+    if isinstance(value, Link | Pill):
         return value.text
     if column.kind == "minutes":
         return (Decimal(value) / 60).quantize(HUNDREDTH, rounding=ROUND_HALF_UP)
     if column.kind in {"int", "days"}:
         return Decimal(value)
-    if column.kind in {"money", "date"}:
+    if column.kind in {"money", "profit", "date"}:
         return value
     return str(value)
 
 
 def file_rows(rows: Sequence[dict], columns: Sequence[Column]) -> list[list]:
-    return [[file_value(column, row.get(column.key)) for column in columns] for row in rows]
+    return [
+        [file_value(column, row.get(column.export_key or column.key)) for column in columns]
+        for row in rows
+    ]
 
 
 @dataclass(frozen=True)

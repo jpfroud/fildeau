@@ -1,38 +1,36 @@
 {% extends "base.html" %}
-{% load chat %}
+{% load chat shell %}
 {% block title %}Tous les groupes{% endblock %}
 {% block content %}
-  {# « Tous les groupes » (Direction, FR-002a) : nom, membres et heure du dernier message ; jamais un message. Lire une conversation demande d'en être membre : « M'ajouter » le dit à tout le groupe (« a rejoint le groupe »). #}
+  {# « Tous les groupes » (Direction, FR-002a) : la rangée de « Mes groupes » (F11, D-439), les membres à la place du dernier message, jamais un message. Groupe rejoint : sa conversation ; sinon ses réglages, où « M'ajouter » le dit à tout le groupe. #}
   <div class="page-head">
-    <a class="back" href="{% url 'chat:groups' %}"><span class="visually-hidden">Retour aux groupes</span></a>
-    <h1 class="page-title i-list">Tous les groupes</h1>
+    <h1 class="page-title i-chat">Groupes de discussion</h1>
+  </div>
+  <div class="list-bar chat-bar">
+    {% section_tabs %}
+    <a class="button i-plus" href="{% url 'chat:create' %}">Nouveau groupe</a>
   </div>
   {% if rows %}
-    <ul class="chat-all">
+    <ul class="chat-list chat-all">
       {% for row in rows %}
-        <li class="chat-all-item{% if not row.group.is_active %} chat-all-item--archived{% endif %}">
-          <span class="chat-avatar" aria-hidden="true">{{ row.group.name|group_initials }}</span>
-          <div class="chat-all-main">
-            <p class="chat-all-name">{{ row.group.name }}{% if not row.group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}</p>
-            <p class="chat-all-members">{{ row.members|length }} membre{{ row.members|length|pluralize }} : {{ row.members|join:", " }}</p>
-            <p class="chat-all-time">Dernière activité : <time datetime="{{ row.last_at|date:'c' }}">{{ row.last_at|date:"d.m.Y à H:i" }}</time></p>
-          </div>
-          <div class="chat-all-actions">
-            {% if row.joined %}
-              <a class="button secondary" href="{% url 'chat:conversation' row.group.pk %}">Ouvrir</a>
-            {% elif row.group.is_active %}
-              <form method="post" action="{% url 'chat:join' row.group.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="button secondary i-plus">M'ajouter</button>
-              </form>
-            {% endif %}
-            <a class="button secondary i-users" href="{% url 'chat:members' row.group.pk %}">Membres</a>
-          </div>
+        <li>
+          <a class="chat-row{% if not row.group.is_active %} chat-row--archived{% endif %}" href="{% if row.joined %}{% url 'chat:conversation' row.group.pk %}{% else %}{% url 'chat:members' row.group.pk %}{% endif %}">
+            <span class="chat-avatar" aria-hidden="true">{{ row.group.name|group_initials }}</span>
+            <span class="chat-row-main">
+              <span class="chat-row-name">{{ row.group.name|group_title }}{% if not row.group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}{% if not row.joined %} <span class="chat-tag">Pas membre</span>{% endif %}</span>
+              {# R-6 (revue GStack) : le numéro du chantier sous son nom, comme dans « Mes groupes » ; deux chantiers du même nom restent distincts. #}
+              {% with number=row.group.name|group_number %}{% if number %}<span class="chat-row-number">{{ number }}</span>{% endif %}{% endwith %}
+              <span class="chat-row-preview">{{ row.members|length }} membre{{ row.members|length|pluralize }} : {{ row.members|join:", " }}</span>
+            </span>
+            <span class="chat-row-side">
+              <time class="chat-row-time" datetime="{{ row.last_at|date:'c' }}">{{ row.last_at|chat_when }}</time>
+            </span>
+          </a>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    {# Écran vide (partie 5.3, D-535) : comment en créer un. #}
-    <p class="hint">Aucun groupe pour l'instant. Créez-en un avec <a href="{% url 'chat:create' %}">Nouveau groupe</a> : choisissez son nom et ses membres. Un chantier a aussi le sien dès qu'il a une équipe.</p>
+    {# Écran vide (partie 5.3, D-535) : une carte avec « Nouveau groupe », comme les autres listes vides (B-F13). #}
+    <div class="card empty-state"><span class="row-icon i-chat" aria-hidden="true"></span><p>Aucun groupe pour l'instant.</p><a class="button secondary" href="{% url 'chat:create' %}">Nouveau groupe</a></div>
   {% endif %}
 {% endblock %}

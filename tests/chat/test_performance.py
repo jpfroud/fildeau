@@ -11,14 +11,15 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.chat.models import Group, Message, MessageFile
+from apps.chat.models import Group, Message, MessageFile, ThumbsUp
 from tests import factories
 
 pytestmark = pytest.mark.django_db
 
 
 def _fill(group, authors, count) -> list[Message]:
-    """``count`` messages, un sur dix avec deux fichiers (un PDF et une photo)."""
+    """``count`` messages, un sur dix avec deux fichiers (un PDF et une photo), un sur cinq
+    avec des pouces."""
     messages = Message.objects.bulk_create(
         Message(
             group=group,
@@ -42,6 +43,13 @@ def _fill(group, authors, count) -> list[Message]:
         for position, (suffix, content_type) in enumerate(
             [(".pdf", "application/pdf"), (".jpg", "image/jpeg")]
         )
+    )
+    # Pouces de deux comptes sur un message sur cinq (lot L7, revue P3) : lus en une fois.
+    ThumbsUp.objects.bulk_create(
+        ThumbsUp(message=message, user=user)
+        for message in messages[::5]
+        for user in authors[:2]
+        if user.pk != message.author_id
     )
     Group.objects.filter(pk=group.pk).update(last_message_at=timezone.now())
     return messages

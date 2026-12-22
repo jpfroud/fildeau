@@ -52,6 +52,15 @@ class Row:
     rhythm: str  # « Tous les 6 mois »
     next: schedule.Next | None  # prochaine échéance sans demande, si l'entretien est actif
     status: Status
+    request_day: str = ""  # « demande prévue le 01.08.2027 » (V-B3, D-432)
+
+
+def request_day(created: date, today: date) -> str:
+    """Jour où la demande arrive dans « À planifier », avec les mots de la fiche : un jour déjà
+    venu n'est jamais écrit comme une date à venir (le prochain passage du serveur la crée)."""
+    if created <= today:
+        return "demande au plus tard demain matin"
+    return f"demande prévue le {created:%d.%m.%Y}"
 
 
 def failed_dues(rules) -> dict[int, set[date]]:
@@ -105,15 +114,14 @@ def rows(rules, *, today: date) -> list[Row]:
             steps = services.upcoming(rule, served[rule.pk], count=1)
             next_ = steps[0] if steps else None
         rhythm = schedule.describe(rule.every, rule.unit)
-        found.append(Row(rule, rhythm, next_, status(rule, next_, failed[rule.pk], today)))
+        day = request_day(next_.created, today) if next_ else ""
+        found.append(Row(rule, rhythm, next_, status(rule, next_, failed[rule.pk], today), day))
     return sorted(found, key=_order)
 
 
-JOURNAL_SHOWN = 100
-
-
-def journal(rule, limit: int = JOURNAL_SHOWN) -> list[dict]:
-    """Entrées du journal de l'entretien, les plus récentes d'abord (FR-015)."""
+def journal(rule, limit: int | None = None) -> list[dict]:
+    """Entrées du journal de l'entretien, les plus récentes d'abord (FR-015) ; ``limit`` : les
+    premières seulement (fiche, décision 9), ``None`` : toutes (« Voir tout »)."""
     entries = (
         AuditEntry.objects.filter(object_type=services.OBJECT_TYPE, object_id=str(rule.pk))
         .select_related("actor")

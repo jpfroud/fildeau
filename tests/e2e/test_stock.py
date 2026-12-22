@@ -132,11 +132,12 @@ def _family(page: Page, name: str) -> None:
 def _article(page: Page, family: str, name: str, *, start: str, threshold: str, place="") -> str:
     """« Nouvel article » en tête de la liste ; renvoie l'adresse de sa fiche."""
     page.goto(f"{BASE_URL}/depot/")
-    page.locator("main").get_by_role("link", name="Nouvel article").click()
+    # Le bouton de la barre de la liste : la carte d'une liste vide le répète (B-F13).
+    page.locator(".list-bar").get_by_role("link", name="Nouvel article").click()
     expect(page.get_by_role("heading", name="Nouvel article")).to_be_visible()
     page.get_by_label(_label("Famille")).select_option(label=family)
     page.get_by_label(_label("Nom")).fill(name)
-    page.get_by_label(_label("Unité")).fill("pce")
+    page.get_by_label(_label("Unité")).select_option("pce")
     page.get_by_label(_label("Stock de départ")).fill(start)
     page.get_by_label(_label("Seuil d'alerte (facultatif)")).fill(threshold)
     page.get_by_label(_label("Emplacement (facultatif)")).fill(place)
@@ -179,7 +180,7 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
     expect(page.locator(".stock-card-number")).to_have_text("10")
     _accessible(page)
 
-    page.get_by_role("link", name="Entrée", exact=True).click()
+    page.get_by_role("link", name="Ajouter du stock", exact=True).click()
     # Décision 14 (D-368) : le stock actuel à droite du formulaire dès 1024 px, au-dessus sinon.
     aid = page.locator(".form-aid").bounding_box()
     form = page.locator("form.stock-form").bounding_box()
@@ -189,14 +190,16 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
     else:
         assert aid["y"] + aid["height"] <= form["y"], (aid, form)
     page.get_by_label(_label("Quantité livrée (pce)")).fill("5")
+    # F8 : le nouveau stock se lit avant d'enregistrer.
+    expect(page.locator(".stock-form-after")).to_have_text("Stock après cet ajout : 15 pce.")
     _accessible(page)
-    page.get_by_role("button", name="Enregistrer l'entrée").click()
-    expect(page.get_by_text("Entrée enregistrée.")).to_be_visible()
+    page.get_by_role("button", name="Ajouter au stock").click()
+    expect(page.get_by_text("Stock ajouté.")).to_be_visible()
     expect(page.locator(".stock-card-number")).to_have_text("15")
 
     # L'inventaire est ouvert ; pendant la saisie, le technicien prend 9 pièces (15 → 6).
     page.goto(f"{BASE_URL}{article}inventaire/")
-    expect(page.get_by_role("heading", name=f"Inventaire : {name}")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"Corriger le stock : {name}")).to_be_visible()
     phone = _other(new_context, PHONE)
     _login(phone, "technicien.demo")
     phone.goto(f"{BASE_URL}/depot/pris/")
@@ -208,12 +211,14 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
     phone.context.close()
 
     page.get_by_label(_label("Quantité comptée (pce)")).fill("15")
-    page.get_by_role("button", name="Enregistrer l'inventaire").click()
+    page.get_by_role("button", name="Corriger le stock").click()
     changed = "Le stock a changé pendant votre saisie : il est maintenant de 6 pce."
     expect(page.get_by_text(re.compile(rf"^{re.escape(changed)}"))).to_be_visible()
     page.get_by_label(_label("Quantité comptée (pce)")).fill("7")
-    page.get_by_role("button", name="Enregistrer l'inventaire").click()
-    expect(page.get_by_text("Inventaire enregistré.")).to_be_visible()
+    after = "Stock après cette correction : 7 pce (1 pce de plus)."
+    expect(page.locator(".stock-form-after")).to_have_text(after)
+    page.get_by_role("button", name="Corriger le stock").click()
+    expect(page.get_by_text("Stock corrigé.")).to_be_visible()
     expect(page.locator(".stock-card-number")).to_have_text("7")
 
     # Sous son seuil : dans le filtre « À racheter », état écrit en toutes lettres.
@@ -340,6 +345,61 @@ def _narrow(page: Page, path: str, wide: list) -> None:
     expect(page.locator("main")).to_be_visible()
     if not _no_horizontal_scroll(page):
         wide.append((path or page.url, _sideways(page)))
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        pytest.param(
+            size, id=str(size["width"]), marks=pytest.mark.browser_context_args(viewport=size)
+        )
+        for size in ({"width": 390, "height": 844}, {"width": 820, "height": 1180}, DESKTOP)
+    ],
+)
+def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
+    """Relecture du 22.12.2026 : jusqu'à 1023 px, une carte par mouvement, l'article en titre et
+    en entier, puis la sorte et la quantité, puis la date et la personne ; les six filtres dans une
+    liste avec « Afficher », qui garde la recherche. Dès 1024 px, le tableau et les liens."""
+    token = _token()
+    family, name = f"Famille {token}", f"Raccord {token} {WIDE}"
+    office = _other(new_context, DESKTOP)
+    _login(office, "bureau.demo")
+    _family(office, family)
+    _article(office, family, name, start="5", threshold="1")
+    office.context.close()
+
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/depot/mouvements/?q={token}")
+    move = page.locator("main tr.stock-move").first
+    expect(move).to_contain_text("Stock de départ")
+    if size["width"] >= 1024:
+        expect(page.locator(".stock-move-table thead")).to_be_visible()
+        expect(page.locator("nav.stock-move-filters")).to_be_visible()
+        expect(page.locator("form.stock-move-type")).to_be_hidden()
+        return
+    expect(page.locator("nav.stock-move-filters")).to_be_hidden()
+    title = move.locator(".stock-move-article > a")
+    kind = move.locator(".stock-move-kind").bounding_box()
+    when = move.locator(".stock-move-when").bounding_box()
+    box = move.locator(".stock-move-article").bounding_box()
+    assert box and kind and when
+    assert box["y"] + box["height"] <= kind["y"] + 1, (box, kind)  # l'article en titre
+    assert kind["y"] + kind["height"] <= when["y"] + 1, (kind, when)  # puis la date
+    expect(move.locator(".stock-move-target")).to_be_hidden()  # sans cible : pas de ligne « — »
+    after = move.locator(".stock-move-after").bounding_box()
+    assert after and after["height"] < 1.8 * 16, after  # « Stock après : 2 pce » sur une ligne
+    # Le nom entier, jamais coupé ni sorti de la carte.
+    assert title.evaluate(
+        "a => a.scrollHeight <= a.clientHeight + 1 && a.innerText.includes(a.title)"
+    )
+    assert _no_horizontal_scroll(page), _sideways(page)
+    _accessible(page)
+    page.get_by_role("combobox", name="Type de mouvement").select_option(
+        label="Stock de départ (1)"
+    )
+    page.get_by_role("button", name="Afficher").click()
+    expect(page).to_have_url(re.compile(rf"\?q={token}&type=depart$"))
+    expect(page.locator("main tr.stock-move")).to_have_count(1)
 
 
 @pytest.mark.browser_context_args(viewport=NARROW)

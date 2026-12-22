@@ -4,14 +4,16 @@
   <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     <div class="field-row">
       <div class="field"><label for="periode">Période</label><select id="periode" name="periode">{% for value, label in periods %}<option value="{{ value }}"{% if value == period.key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {# G7 : la liste à sa largeur, effet au choix ; le bouton reste pour Entrée et sans script. #}
+      <button type="submit" class="filter-submit">Afficher</button>
     </div>
-    <div class="actions"><button type="submit" class="filter-submit">Afficher</button></div>
   </form>
   <div id="tbl-results">
-  <section class="dash-tiles" aria-labelledby="stats-resume">
-    <h2 id="stats-resume" class="visually-hidden">Dernier mois de la période</h2>
-    <ul class="summary">
-      {% for tile in tiles %}<li><span class="tile {{ tile.icon }}"><span class="count">{{ tile.count }}</span> <span class="label">{{ tile.label }}</span></span></li>{% endfor %}
+  <section class="dash-tiles stats-tiles" aria-labelledby="stats-resume">
+    {# Relecture du 22.12.2026 : le dernier mois de la période, écrit une fois au-dessus des tuiles. #}
+    <h2 id="stats-resume" class="tbl-tiles-month">{{ month }}</h2>
+    <ul class="summary tbl-tiles">
+      {% for tile in tiles %}<li><span class="tile {{ tile.icon }}"><span class="count">{{ tile.count }}{% if tile.unit %}{% if tile.count %} {% endif %}<span class="count-unit">{{ tile.unit }}</span>{% endif %}</span> <span class="label">{{ tile.label }}</span></span></li>{% endfor %}
     </ul>
   </section>
   {% for card in cards %}

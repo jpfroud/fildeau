@@ -1,17 +1,17 @@
 {% load l10n %}
 {# Graphique des statistiques (US5, research.md R6, D-347) : géométrie calculée dans apps/tables/charts.py, aucun calcul ici ; lisible sans couleur (valeurs écrites, hachures, axe zéro), puis le tableau de tous ses chiffres pour le lecteur d'écran. #}
 <figure class="tbl-chart">
-  {% localize off %}<svg class="tbl-chart-svg" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="{{ chart.uid }}-titre {{ chart.uid }}-desc" focusable="false"><title id="{{ chart.uid }}-titre">{{ chart.title }}</title><desc id="{{ chart.uid }}-desc">{{ chart.description }}</desc>{% if chart.hatched %}<defs><pattern id="{{ chart.uid }}-hachures" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="tbl-hatch-bg" width="6" height="6"/><line class="tbl-hatch-line" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>{% endif %}
-    {% for bar in chart.bars %}<rect class="{% if bar.hatched %}tbl-bar--hatched{% else %}tbl-bar{% endif %}{% if bar.negative %} tbl-bar--neg{% endif %}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"{% if bar.hatched %} fill="url(#{{ chart.uid }}-hachures)"{% endif %}/><text class="tbl-value" x="{{ bar.text_x }}" y="{{ bar.text_y }}" text-anchor="{{ bar.anchor }}">{{ bar.text }}</text>{% endfor %}
-    {% for tick in chart.ticks %}<text class="tbl-tick" x="{{ tick.x }}" y="{{ tick.y }}" text-anchor="{{ tick.anchor }}">{{ tick.text }}</text>{% endfor %}
-    <line class="tbl-zero" x1="{{ chart.zero.0 }}" y1="{{ chart.zero.1 }}" x2="{{ chart.zero.2 }}" y2="{{ chart.zero.3 }}"/>
-  </svg>
-  {% if chart.legend %}<ul class="tbl-legend">{% for label, hatched in chart.legend %}<li><svg class="tbl-legend-key" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="{% if hatched %}tbl-bar--hatched{% else %}tbl-bar{% endif %}" width="14" height="14"{% if hatched %} fill="url(#{{ chart.uid }}-hachures)"{% endif %}/></svg>{{ label }}{% if hatched %}<span class="visually-hidden"> (hachures)</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endlocalize %}
+  <div class="tbl-chart-wide">{% include "tables/_svg.html" with chart=chart %}</div>
+  {% if chart.phone %}<div class="tbl-chart-phone">{% include "tables/_svg.html" with chart=chart.phone %}</div>{% endif %}
 </figure>
-<div class="table-wrap tbl-frame" role="region" aria-labelledby="{{ chart.uid }}-chiffres" tabindex="0">
-  <table class="tbl tbl-figures">
-    <caption id="{{ chart.uid }}-chiffres">{{ figures.caption }}</caption>
-    <thead><tr>{% for head in figures.headers %}<th scope="col"{% if not forloop.first %} class="tbl-int"{% endif %}>{{ head }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in figures.rows %}<tr>{% for value in row %}{% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td class="tbl-int">{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
-  </table>
-</div>
+{# R-15 : les chiffres repliés sous « Voir les chiffres » ; le tableau reste entier pour le lecteur d'écran. #}
+<details class="tbl-figures-fold">
+  <summary class="button secondary">Voir les chiffres</summary>
+  <div class="table-wrap tbl-frame" role="region" aria-labelledby="{{ chart.uid }}-chiffres" tabindex="0">
+    <table class="tbl tbl-figures">
+      <caption id="{{ chart.uid }}-chiffres">{{ figures.caption }}</caption>
+      <thead><tr>{% for head in figures.headers %}<th scope="col"{% if not forloop.first %} class="tbl-int"{% endif %}>{{ head }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in figures.rows %}<tr>{% for value in row %}{% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td class="tbl-int">{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</details>

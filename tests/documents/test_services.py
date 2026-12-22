@@ -12,10 +12,8 @@ from apps.core.models import AuditEntry
 from apps.core.uploads import MEGABYTE
 from apps.documents import services
 from apps.documents.models import Document, Nature, Target
-from tests import factories
+from tests import factories, videos
 from tests import files as test_files
-
-from . import videos
 
 pytestmark = pytest.mark.django_db
 

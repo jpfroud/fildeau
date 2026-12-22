@@ -23,7 +23,7 @@
     {% elif preview.token %}
       <input type="hidden" name="jeton" value="{{ preview.token }}">
       {% if not request.htmx %}<p>{{ choose_again }}</p>{% endif %}
-      <div class="actions"><button type="submit" formaction="{% url 'tables:import_run' %}">Importer</button></div>
+      <div class="actions"><button type="submit" class="cta i-check" formaction="{% url 'tables:import_run' %}">Importer</button></div>
     {% endif %}
   {% endif %}
 {% endif %}

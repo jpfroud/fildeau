@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.fleet.geocoding import Reply
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -228,7 +228,7 @@ def test_the_direction_sees_the_positions_of_the_day(
     expected = {"id": f"vehicule-{vans.pk}", "time": "09:00", "lat": 46.2044, "lon": 6.1432}
     assert data["vehicles"] == [expected]
     assert "Fourgon" not in json.dumps(data) and "GE 1" not in json.dumps(data)  # CHK018
-    page = client.get(reverse("fleet:map")).content.decode()
+    page = pages.as_read(client.get(reverse("fleet:map")).content.decode())
     assert "Véhicules (positions du jour)" in page
     row = page[page.index(f'<li class="day-vehicle" id="vehicule-{vans.pk}">') :]
     row = row[: row.index("</li>")]

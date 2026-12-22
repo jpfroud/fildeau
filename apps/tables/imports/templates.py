@@ -18,7 +18,7 @@ from .base import Kind
 FORMATS = ("xlsx", "csv")
 EXAMPLE_LINE = "La ligne 2 est un exemple : remplacez-la par vos lignes."
 # Le nombre de lignes vient de la lecture : le texte ne peut pas la contredire.
-LIMITS = f"Au plus {reading.MAX_ROWS:_} lignes et 5 Mo, en .xlsx (Excel) ou en CSV.".replace(
+LIMITS = f"Au plus {reading.MAX_ROWS:_} lignes et 5 Mo, un fichier Excel ou CSV.".replace(
     "_", "\u202f"
 )
 

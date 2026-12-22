@@ -184,6 +184,17 @@ def on_end_announced(sender, *, step, actor, **kwargs) -> None:
 # Groupe de l'entreprise (lot L7, US9) ---------------------------------------------------------
 
 
+def member_reason(group) -> str:
+    """Page des membres (R-67) : pourquoi le sous-traitant entre et sort tout seul. Dans le groupe
+    d'un chantier, il suit les étapes (la fin d'accès n'y change rien) ; dans celui de son
+    entreprise, son compte. Point d'extension de ``apps/chat/links.py``."""
+    if WorksiteGroup.objects.filter(group=group).exists():
+        return "selon ses étapes"
+    if CompanyGroup.objects.filter(group=group).exists():
+        return "avec son compte"
+    return ""
+
+
 def company_accounts(company: Company) -> list:
     """Comptes actifs de l'entreprise : les membres que Fildeau tient dans son groupe."""
     return list(

@@ -181,7 +181,7 @@ Un membre approuve le message d'un collègue d'un pouce, au lieu d'écrire « ok
 - La Direction membre d'aucun groupe, alors que des groupes existent (vrai Safari d'iPhone, R-5, 22.12.2026) : « Vous n'êtes dans aucun groupe pour l'instant. » et le lien « Voir tous les groupes », jamais « Aucun groupe pour l'instant ».
 - Groupe d'un chantier (R-6, R-66) : le nom du chantier d'abord, le numéro en petit dessous, dans la liste, la conversation et les membres ; les initiales sont prises dans le nom, jamais dans le numéro.
 - Groupe envoyé sans nom (vrai iPad, R-120) : le bandeau d'erreur commun « Le groupe n'est pas créé : corrigez les éléments signalés. » et « Donnez un nom au groupe. » sous le champ ; même phrase pour un renommage sans nom.
-- « Ajouter des membres » (R-119) : deux colonnes dès que la place le permet (820 px), une seule au téléphone ; le sous-traitant ajouté par son chantier dit au gestionnaire « il entre et sort tout seul, selon ses étapes et son accès » (R-67, R-68).
+- « Ajouter des membres » (R-119) : deux colonnes dès que la place le permet (820 px), une seule au téléphone ; le sous-traitant dit au gestionnaire « il entre et sort tout seul, selon ses étapes » dans le groupe d'un chantier (la fin d'accès n'y change rien) et « il entre et sort tout seul, avec son compte » dans celui de son entreprise (R-67, R-68 ; D-574).
 
 ## Requirements *(mandatory)*
 

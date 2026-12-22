@@ -15,6 +15,7 @@ class SubcontractorsConfig(AppConfig):
     verbose_name = "Sous-traitants"
 
     def ready(self):
+        from apps.chat import links as chat_links
         from apps.directory import history
         from apps.worksites import signals as worksite_signals
 
@@ -22,6 +23,8 @@ class SubcontractorsConfig(AppConfig):
 
         # Bloc « Sous-traitants » de la fiche d'une entreprise du Répertoire (FR-006).
         history.register_company(boxes.company_subcontractors)
+        # Page des membres d'un groupe (R-67) : pourquoi le sous-traitant y entre et en sort seul.
+        chat_links.register(groups.member_reason)
         # Groupe du chantier (R6, D-308) : il suit les étapes ; la fin annoncée s'y écrit.
         worksite_signals.team_changed.connect(
             groups.on_team_changed, dispatch_uid="subcontractors.groups.team_changed"

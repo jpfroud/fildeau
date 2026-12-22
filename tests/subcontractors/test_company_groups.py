@@ -19,10 +19,11 @@ from apps.core.management.commands.purge_expired import HOOK_FAILED
 from apps.core.models import AuditEntry
 from apps.notifications.models import Notification
 from apps.subcontractors import groups, services
-from apps.subcontractors.models import CompanyGroup
+from apps.subcontractors.models import CompanyGroup, WorksiteGroup
 from tests import factories
 from tests.accounts.test_account_management import PROVISIONAL
 from tests.locks import race
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -220,6 +221,20 @@ def test_a_name_too_long_is_cut_to_60_characters(bureau):
     firm = factories.company(bureau, name="Entreprise " + "très longue " * 8)
     create(bureau, firm, "lou.fontaine.test")
     assert len(link_of(firm).group.name) <= 60
+
+
+def test_the_members_page_says_why_he_comes_and_goes(login_client, bureau, direction, firm):
+    """R-67 et lot L7 : dans le groupe de son entreprise, le sous-traitant suit son compte ; dans
+    celui d'un chantier, ses étapes (la fin d'accès n'y change rien)."""
+    worker = create(bureau, firm, "lou.fontaine.test")
+    client = login_client(bureau)
+    url = reverse("chat:members", args=[link_of(firm).group.pk])
+    assert "il entre et sort tout seul, avec son compte · " in client.get(url).content.decode()
+    site = make.worksite(bureau, name="Villa Deux", manager=direction)
+    make.step(site, bureau, label="Carrelage", team=[worker])
+    group = WorksiteGroup.objects.get(worksite=site).group
+    page = client.get(reverse("chat:members", args=[group.pk])).content.decode()
+    assert "il entre et sort tout seul, selon ses étapes · " in page
 
 
 def test_others_never_get_in(login_client, bureau, technicien, firm):

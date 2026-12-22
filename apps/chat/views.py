@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.interventions.colors import short_name
 
-from . import display, services, unread
+from . import display, links, services, unread
 from .access import can_manage, can_see_members, group_or_404, membership_of
 from .forms import AddMembersForm, GroupForm, RenameForm
 from .models import Group, Membership
@@ -129,6 +129,8 @@ def _members_page(request, group, membership, *, status=200, **forms):
         "membership": membership,
         "memberships": memberships,
         "manager": manager,
+        # R-67 : pourquoi un sous-traitant entre et sort tout seul, dit au gestionnaire seul.
+        "member_reason": links.member_reason(group) if manager else "",
         "rename_form": forms.get("rename_form") or RenameForm(initial={"name": group.name}),
         "add_form": forms.get("add_form") or AddMembersForm(group=group),
     }

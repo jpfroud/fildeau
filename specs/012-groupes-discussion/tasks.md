@@ -129,3 +129,4 @@
 ## Phase 10: Relecture du vrai Safari d'iPhone et du vrai iPad (lot L7, 22.12.2026)
 
 - [x] T046 Liste vide de la Direction (R-5), nom du chantier d'abord et numéro dessous avec ses initiales (R-6, R-66 : filtres `group_title`, `group_number` et `group_initials` de `apps/chat/templatetags/chat.py`), ligne d'un sous-traitant pour un gestionnaire (R-67, R-68), « Ajouter des membres » sur deux colonnes (R-119), bandeau d'erreur et « Donnez un nom au groupe. » (R-120, `apps/chat/forms.py`) ; essais `tests/chat/test_display.py`.
+- [x] T047 Raison d'un sous-traitant dans la page des membres (D-574) : point d'extension `apps/chat/links.py` (« selon ses étapes » pour un chantier, « avec son compte » pour une entreprise, `member_reason` dans `apps/subcontractors/groups.py`, inscrit dans `apps/subcontractors/apps.py`) ; essais `tests/chat/test_display.py` et `tests/subcontractors/test_company_groups.py`

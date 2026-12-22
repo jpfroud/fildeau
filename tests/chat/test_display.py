@@ -85,11 +85,12 @@ def test_a_new_group_without_name_shows_the_common_banner(client, bureau):
 
 
 def test_a_subcontractor_member_says_why_he_has_no_remove_button(client, bureau):
-    """R-67 : il entre et sort tout seul ; un seul titre au-dessus des personnes à ajouter."""
+    """R-67 : il entre et sort tout seul ; un seul titre au-dessus des personnes à ajouter. La
+    raison vient de l'app qui tient le groupe (apps/chat/links.py) : aucune ici."""
     firm = factories.company(bureau)
     worker = factories.subcontractor(firm, first_name="Noa", last_name="Essai")
     group = chat.linked_create(actor=bureau, name=SITE, members=[worker])
     client.force_login(bureau)
     page = client.get(reverse("chat:members", args=[group.pk])).content.decode()
-    assert "il entre et sort tout seul, selon ses étapes et son accès" in page
+    assert "il entre et sort tout seul · ajouté par" in page
     assert 'class="card chat-manage chat-add"' in page

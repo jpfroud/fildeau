@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import SiteSettings, WorkingDay
+from apps.fleet import places
 from apps.interventions import agenda, closures, planning
 from apps.interventions.absences import planning_alerts
 from apps.interventions.appointments import (
@@ -70,7 +71,8 @@ def test_precise_hours_need_both_times(times):
     }
 
 
-@pytest.mark.parametrize("end", [time(10), time(9, 59)])
+# Même minute (10:00:30) : rien de couvert dans la journée, refusé comme une fin égale (revue).
+@pytest.mark.parametrize("end", [time(10), time(9, 59), time(10, 0, 30)])
 def test_the_end_follows_the_start(end):
     assert slot_errors(HEURE, time(10), end, noun="moment") == {
         "end_time": "L'heure de fin doit suivre l'heure de début."
@@ -351,10 +353,33 @@ def test_the_week_page_writes_the_moment_and_keeps_it_whole_in_the_tooltip(
     _step(site, bureau, technicien, HEURE, MONDAY, times=(time(10), time(15, 30)))
     page = login_client(bureau).get(reverse("planning:week")).content.decode()
     assert re.search(r'<li class="bar ws-bar at-1 span-2">', page)
-    assert f'title="Chantier Villa des Essais – Gros œuvre · 10:00–15:30 · {site.number} ·' in (
-        page
-    )
-    assert '<span class="stp-when">10:00–15:30</span>' in page
+    title = "Chantier Villa des Essais – Gros œuvre · Lundi 14.12 · 10:00–15:30"
+    assert f'title="{title} · {site.number} ·' in page
+    # Écrit en tête de la barre, visible sur l'ordinateur aussi ; le jour dit au téléphone quelle
+    # barre est celle de quel jour (revue GStack, design). Des heures précises restent écrites
+    # même dans une barre côte à côte (revue GStack, passe 3).
+    when = '<span class="bar-when"><span class="stp-when">10:00–15:30</span> · </span>'
+    assert f'<span class="bar-kind">Chantier · </span>{when}Villa' in page
+    assert 'Lundi 14.12 · <span class="bar-num">' in page
+
+
+@pytest.mark.django_db
+def test_a_half_bar_says_its_half_by_its_place_and_keeps_precise_hours(
+    login_client, site, bureau, technicien
+):
+    """Revue GStack (passe 3, design) : côte à côte, une demi-barre du matin ou de l'après-midi
+    dit sa moitié par sa place, comme un rendez-vous, et garde la place pour le chantier ; le mot
+    reste dans la page pour les lecteurs d'écran, et le téléphone l'écrit. Des heures dans une
+    moitié restent écrites."""
+    _set_hours()
+    _step(site, bureau, technicien, MATIN, MONDAY)
+    tuesday = MONDAY + timedelta(days=1)
+    _step(site, bureau, technicien, HEURE, tuesday, times=(time(7, 30), time(11)))
+    page = login_client(bureau).get(reverse("planning:week")).content.decode()
+    half = '<span class="bar-when bar-when--half"><span class="stp-when">Matin</span> · </span>'
+    precise = '<span class="bar-when"><span class="stp-when">07:30–11:00</span> · </span>'
+    assert f"{half}Villa" in page
+    assert f"{precise}Villa" in page
 
 
 # Jour, mois et avertissement de D-275 (FR-010, FR-011, FR-024, R6) ---------------------------
@@ -439,3 +464,67 @@ def test_a_whole_day_step_still_warns_for_any_appointment(site, bureau, technici
         f"Attention : Tom Terrain est sur le chantier {site.number} Villa des Essais "
         "(étape « Colonnes ») le mardi 15.12.2026."
     ]
+
+
+# Terrain et carte du jour : les jours qu'occupe le moment (FR-008, revue GStack) -------------
+
+
+def _site_places(day):
+    return [place for place in places.today(day) if place.id.startswith("lieu-s-")]
+
+
+@pytest.mark.django_db
+def test_the_field_week_and_home_skip_a_day_the_moment_does_not_cover(site, bureau, technicien):
+    """Une étape « Après-midi » du vendredi au lundi suivant : le samedi, ouvert le matin
+    seulement, n'est pas occupé, chez le technicien comme au planning du bureau."""
+    _set_hours()
+    friday, next_monday = MONDAY + timedelta(days=4), MONDAY + timedelta(days=7)
+    _step(site, bureau, technicien, APRES_MIDI, friday, next_monday)
+    week = planning.worker_week(technicien, MONDAY, today=MONDAY)
+    assert [day.day for day in week.days if day.sites] == [friday]
+    on_saturday = planning.worker_lists(technicien, today=SATURDAY)
+    assert on_saturday.sites_today == []
+    coming = [item for item in on_saturday.coming if isinstance(item, planning.SiteCard)]
+    assert [card.day for card in coming] == [next_monday]
+
+
+@pytest.mark.django_db
+def test_whole_day_steps_keep_their_order_of_before_on_the_field_pages(site, bureau, technicien):
+    """FR-004 (revue GStack, passe 3) : plusieurs étapes « Toute la journée » le même jour
+    gardent l'ordre d'avant la spec 024 (début, fin, étape), pas celui des numéros de chantier."""
+    later = make.worksite(bureau, name="Villa Suivante", team=[technicien])
+    _step(later, bureau, technicien, JOURNEE, MONDAY - timedelta(days=2), MONDAY, label="Pose")
+    _step(site, bureau, technicien, JOURNEE, MONDAY, label="Dépose")
+    week = planning.worker_week(technicien, MONDAY, today=MONDAY)
+    (monday,) = [day for day in week.days if day.day == MONDAY]
+    assert [card.span.step for card in monday.items] == ["Pose", "Dépose"]
+
+
+@pytest.mark.django_db
+def test_the_day_map_writes_the_moment_and_skips_a_day_it_does_not_cover(site, bureau, technicien):
+    _set_hours()
+    _step(site, bureau, technicien, MATIN, MONDAY)
+    _step(site, bureau, technicien, APRES_MIDI, SATURDAY, label="Finitions")
+    assert [place.when for place in _site_places(MONDAY)] == ["Matin"]
+    assert _site_places(SATURDAY) == []
+
+
+@pytest.mark.django_db
+def test_the_day_map_orders_the_steps_by_their_moment(site, bureau, technicien, technicien_b):
+    """Revue GStack (passe 2) : à la carte du jour, les étapes « Toute la journée » d'abord, puis
+    chaque lieu selon son début et sa fin, un rendez-vous du matin compris."""
+    _set_hours()
+    afternoon = _step(site, bureau, technicien, APRES_MIDI, MONDAY, label="Finitions")
+    precise = _step(
+        site, bureau, technicien, HEURE, MONDAY, times=(time(10), time(11)), label="Essais"
+    )
+    whole = _step(site, bureau, technicien, JOURNEE, MONDAY, label="Dépose")
+    morning = factories.planned(bureau, [technicien_b], MONDAY, "matin")
+    found = places.today(MONDAY)
+    assert [place.id for place in found] == [
+        f"lieu-s-{whole.pk}",
+        f"lieu-i-{morning.number}",
+        f"lieu-s-{precise.pk}",
+        f"lieu-s-{afternoon.pk}",
+    ]
+    assert [place.when for place in found] == ["Journée", "Matin", "10:00–11:00", "Après-midi"]

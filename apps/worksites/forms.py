@@ -374,8 +374,12 @@ class WorksiteForm(DirectoryChoices, forms.Form):
 # Liste des noms proposés au libellé d'une étape (lot L5, D-413).
 SUGGESTIONS_ID = "ws-usual-steps"
 # Aide du libellé d'une étape (spéc. 024, D-095) : gardée quand la liste des étapes habituelles
-# s'y ajoute (lot L5, D-413).
-TEAM_READS = "Lu par l'équipe et dans ses messages : ni nom ni adresse."
+# s'y ajoute (lot L5, D-413). Une phrase avec son sujet, « nom » d'une personne (revue GStack,
+# passe 3).
+TEAM_READS = (
+    "L'équipe lit le nom de l'étape, aussi dans ses messages : n'y mettez ni nom de personne "
+    "ni adresse."
+)
 
 
 class StepForm(forms.Form):
@@ -414,6 +418,7 @@ class StepForm(forms.Form):
         label="Heure de début",
         required=False,
         widget=TIME_INPUT,
+        help_text="Seulement avec « Heures précises ».",
         error_messages={"invalid": "Heure de début invalide."},
     )
     end_time = forms.TimeField(
@@ -609,7 +614,7 @@ class UsualStepsForm(forms.Form):
         label="Étapes habituelles",
         required=False,
         widget=forms.Textarea(attrs={"rows": 6}),
-        help_text="Une étape par ligne, dans l'ordre du chantier : 10 au plus.",
+        help_text=f"Une étape par ligne, dans l'ordre du chantier : 10 au plus. {TEAM_READS}",
     )
 
 

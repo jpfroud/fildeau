@@ -358,7 +358,11 @@ def test_the_office_and_the_direction_add_a_step_with_its_moment(
     assert _checked_slot(page) == ["journee"]
     assert "Il vaut pour chaque jour de l'étape." in page
     assert "Seulement avec « Heures précises »." in page
-    assert "ni nom ni adresse" in page
+    # Heures cachées tant que « Heures précises » n'est pas coché, comme un rendez-vous (revue).
+    assert '<div class="field-row slot-times">' in page
+    # Une phrase avec son sujet, « nom » d'une personne (revue GStack, passe 3, design).
+    assert "L'équipe lit le nom de l'étape" in page
+    assert "ni nom de personne ni adresse" in page
     assert STARTED not in page
 
     data = _step_data(slot="heure", start_time="10:00", end_time="15:30")
@@ -372,7 +376,8 @@ def test_the_office_and_the_direction_add_a_step_with_its_moment(
         "15:30",
     )
     # La frise de la fiche écrit le moment à côté des dates (FR-013).
-    assert "Du 14.12.2026 au 18.12.2026 · 10:00–15:30" in response.content.decode()
+    page = response.content.decode()
+    assert 'Du 14.12.2026 au 18.12.2026 · <span class="stp-when">10:00–15:30</span>' in page
 
 
 @pytest.mark.parametrize(

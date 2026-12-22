@@ -248,6 +248,7 @@ class StepView:
     observations: tuple
     can_act: bool
     team: str = ""  # bureau seulement
+    moment: str = ""  # spec 024 : vide pour « Toute la journée »
     done_by: str = ""  # bureau seulement
     # Début et fin, pour la ligne « En cours : …, jusqu'au … » de la carte (lot L5, C-B1).
     start: date | None = None
@@ -527,12 +528,12 @@ FIELD_NAMES = {
 }
 
 
-def step_when(step: Step) -> str:
-    """Dates de la frise, avec le moment s'il n'est pas « Toute la journée » (spec 024, FR-013) :
-    « 14.12 – 18.12.2026 · Matin », « 14.12.2026 · 10:00–15:30 »."""
-    dates = states.step_dates(step.start_date, step.end_date)
+def step_moment(step: Step) -> str:
+    """Moment écrit à côté des dates de la frise, s'il n'est pas « Toute la journée » (spec 024,
+    FR-013) : « Matin », « 10:00–15:30 ». La frise le met dans son propre bloc, qui ne se coupe
+    pas au téléphone (revue GStack, design)."""
     moment = step.moment
-    return dates if moment.all_day else f"{dates} · {moment.when}"
+    return "" if moment.all_day else moment.when
 
 
 def announced_text(step: Step) -> str:
@@ -831,7 +832,8 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 position=position,
                 total=len(active),
                 label=step.label,
-                dates=step_when(step),
+                dates=states.step_dates(step.start_date, step.end_date),
+                moment=step_moment(step),
                 state=state,
                 state_label=states.STEP_LABELS[state],
                 photos=tuple(shown[:THUMBS_SHOWN]),

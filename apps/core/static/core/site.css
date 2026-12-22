@@ -2721,6 +2721,11 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
   .bar:not(.bar--urgent, .ws-bar--late) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans
+   la journée dit la moitié, comme pour un rendez-vous, et le chantier garde la place du texte ;
+   le mot reste lu par les lecteurs d'écran et dans l'infobulle, et le téléphone, aux barres l'une
+   sous l'autre, l'écrit (spec 024 ; revue GStack, passe 3). Des heures précises restent écrites. */
+.bar-when--half { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -2779,6 +2784,7 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   /* Au téléphone, la barre écrit aussi le numéro, les jours et le créneau, sur deux lignes. */
   a.bar-link { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
   .bar-place { flex: 1 1 0; white-space: normal; }
+  .bar-when--half { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
 }
@@ -4712,6 +4718,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-job .job-kind span { color: #e6ffd6; background: rgba(30, 100, 20, 0.6); border-color: rgba(126, 226, 63, 0.65); }
 .ws-job-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-top: 0.2rem; }
 .ws-job-rank { flex: none; color: #eef5fb; font-size: 0.85rem; font-weight: 700; }
+/* Spec 024 (revue design) : le moment d'une étape ne se coupe pas ; s'il ne tient pas à côté du
+   jour, il passe en entier dessous. */
+.ws-job .job-when { flex-wrap: wrap; row-gap: 0; }
+.ws-job-moment { white-space: nowrap; }
 .ws-segments { display: flex; flex: 1 1 8rem; gap: 0.35rem; max-width: 12rem; }
 .ws-segment { flex: 1 1 0; height: 0.45rem; background: #5b6a75; border-radius: 999px; }
 .ws-segment--done, .ws-segment--current { background: linear-gradient(180deg, #b0ff48, #5fd11c); box-shadow: 0 0 6px rgba(140, 255, 60, 0.5); }
@@ -6064,15 +6074,28 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 .stp-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Spec 024 (T017) : moment de chaque étape proposée par « Nouveau chantier », sur sa propre
-   ligne de la carte : la liste et les deux heures côte à côte quand elles tiennent, l'une sous
-   l'autre sinon (téléphone, deux colonnes du formulaire), jamais à une largeur fixée au pixel. */
+   ligne de la carte : la liste, assez large pour « Toute la journée », puis les deux heures
+   toujours ensemble, côte à côte quand elles tiennent, l'une sous l'autre sinon (téléphone,
+   deux colonnes du formulaire), jamais à une largeur fixée au pixel (revue GStack, design). */
 .stp-plan-moment {
-  display: grid;
+  display: flex;
   flex: 1 1 100%;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 0 0.75rem;
   min-width: 0;
 }
+.stp-plan-slot { flex: 1 1 13rem; }
+.stp-plan-times {
+  display: grid;
+  flex: 2 1 17rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0 0.75rem;
+  min-width: 0;
+}
+/* Les deux heures d'une ligne seulement avec « Heures précises », ou avec une erreur à corriger,
+   comme dans le formulaire d'une étape (D-368 : rien d'inutile ; revue GStack, passe 3). */
+.stp-plan-moment:not(:has(option[value="heure"]:checked)) .stp-plan-times:not(:has(.has-error)) { display: none; }
 
 /* Haut de la fiche d'un chantier au téléphone, rapproché de s1-10 (mesures de la maquette
    ramenées à 390 px, 22.12.2026) : carte de 130 px environ (marges de 12 px, photo de 4 rem de

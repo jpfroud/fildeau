@@ -22,7 +22,7 @@ import logging
 from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from django.db import transaction
@@ -31,6 +31,8 @@ from django.utils import timezone
 from .models import Step
 
 logger = logging.getLogger(__name__)
+# Moment d'une étape revenue à toute la journée, dans le texte d'« Étape déplacée ».
+ALL_DAY = "toute la journée"
 
 # Du plus fort au moins fort (FR-016) : une personne reçoit le type le plus fort.
 KINDS = ("site_cancelled", "site_restored", "crew_removed", "crew_added", "crew_moved")
@@ -67,6 +69,9 @@ class Seen:
     moment: object
     done: bool
     removed: bool
+    # Revenue à « Toute la journée » par ce geste : seul cas où le message l'écrit
+    # (contracts/crew-notify.md ; revue GStack, passe 2).
+    back_to_day: bool = False
 
     @property
     def when(self) -> tuple:
@@ -113,8 +118,10 @@ class _Record:
         for person in old - new:
             self._add(person, worksite, "crew_removed", before)
         if before is not None and after is not None and before.when != after.when:
+            back = after.moment.all_day and not before.moment.all_day
+            moved = replace(after, back_to_day=True) if back else after
             for person in old & new:
-                self._add(person, worksite, "crew_moved", after)
+                self._add(person, worksite, "crew_moved", moved)
 
     def event(self, worksite, kind: str, steps: list[Seen]) -> None:
         """Chantier annulé ou réactivé : l'équipe de chaque étape active."""
@@ -170,6 +177,10 @@ def _step(kind: str, seen: Seen) -> str:
         return text
     text = f"{text}, {_dates(seen.start, seen.end)}"
     sentence = getattr(seen.moment, "in_a_sentence", "")
+    if seen.back_to_day:
+        # Revenue à toute la journée : le dire, sinon l'équipe ne voit pas ce qui a changé ;
+        # une étape restée à toute la journée ne dit que ses dates.
+        sentence = ALL_DAY
     return f"{text}, {sentence}" if sentence else text
 
 
@@ -197,7 +208,11 @@ def _short(ordered: list[str], kinds: dict, worded: bool) -> str:
 def _send(rec: _Record) -> None:
     """Prévient chaque auditeur ; ne lève jamais : l'enregistrement est déjà validé, une erreur
     est journalisée (son type seulement)."""
-    changes = rec.changes()
+    try:
+        changes = rec.changes()
+    except Exception as error:  # l'enregistrement est validé : ne rien propager
+        logger.error("messages d'équipe non composés (%s)", type(error).__name__)
+        return
     if not changes:
         return
     for listener in list(_listeners):
@@ -224,6 +239,20 @@ def record(actor):
     transaction.on_commit(lambda: _send(rec))
 
 
+def _later(action) -> None:
+    """Confie un relevé à ``transaction.on_commit`` : une erreur y est journalisée (son type
+    seulement) sans rien propager, car l'enregistrement est déjà validé ; les relevés suivants
+    et l'envoi groupé passent quand même (revue de sécurité, M3)."""
+
+    def run():
+        try:
+            action()
+        except Exception as error:  # l'enregistrement est validé : ne rien propager
+            logger.error("relevé d'étape perdu (%s)", type(error).__name__)
+
+    transaction.on_commit(run)
+
+
 def _record() -> _Record:
     rec = _current.get()
     if rec is None:  # les services ouvrent le leur : un relevé hors d'eux est une erreur
@@ -242,7 +271,8 @@ def _seen(step: Step, ranks: list[int] | None = None) -> Seen:
         pk=step.pk,
         rank=ranks.index(step.pk) + 1 if step.pk in ranks else len(ranks) + 1,
         label=step.label,
-        team=frozenset(step.team.values_list("pk", flat=True)),
+        # L'équipe lue d'avance quand elle l'est (_event) : une requête pour toutes les étapes.
+        team=frozenset(person.pk for person in step.team.all()),
         start=step.start_date,
         end=step.end_date,
         moment=step.moment,
@@ -260,20 +290,20 @@ def watch(step: Step):
     before = _seen(step)
     yield
     after = _seen(step)
-    transaction.on_commit(lambda: rec.note(worksite, before, after))
+    _later(lambda: rec.note(worksite, before, after))
 
 
 def added(step: Step) -> None:
     """Étape créée avec son équipe."""
     rec, after = _record(), _seen(step)
-    transaction.on_commit(lambda: rec.note(step.worksite, None, after))
+    _later(lambda: rec.note(step.worksite, None, after))
 
 
 def _event(worksite, kind: str) -> None:
     rec, ranks = _record(), _ranks_of(worksite.pk)
-    active = worksite.steps.active().filter(done_at__isnull=True)
+    active = worksite.steps.active().filter(done_at__isnull=True).prefetch_related("team")
     steps = [_seen(step, ranks) for step in active]
-    transaction.on_commit(lambda: rec.event(worksite, kind, steps))
+    _later(lambda: rec.event(worksite, kind, steps))
 
 
 def worksite_cancelled(worksite) -> None:

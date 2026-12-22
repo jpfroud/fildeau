@@ -221,6 +221,42 @@ def test_cancel_and_restore_tell_the_teams_of_the_active_steps(
     )
 
 
+def test_a_past_step_tells_no_one_when_added_or_when_the_worksite_is_cancelled(
+    heard, commit, site, bureau, technicien, technicien_b
+):
+    """FR-017 (revue GStack, passe 3) : une étape finie avant aujourd'hui ne dit rien quand on
+    l'ajoute, ni à l'annulation du chantier ; l'équipe d'une étape à venir est prévenue."""
+    with commit():
+        _step(site, bureau, [technicien], label="Reprise", start=_later(-7), end=_later(-3))
+    assert heard == []
+    _step(site, bureau, [technicien_b], label="Finitions", start=_later(2))
+    with commit():
+        services.cancel(site, actor=bureau)
+    ((changes, _),) = heard
+    assert [(change.person_id, change.kind) for change in changes] == [
+        (technicien_b.pk, "site_cancelled")
+    ]
+
+
+def test_dates_across_new_year_and_three_steps_are_written_whole(
+    heard, commit, site, bureau, technicien
+):
+    """Textes des messages (revue GStack, passe 3) : l'année de chaque date quand l'étape passe
+    le Nouvel An ; trois étapes du chantier annulé : « étapes 1, 2 et 3 »."""
+    with commit():
+        _step(site, bureau, [technicien], start=date(2026, 12, 28), end=date(2027, 1, 5))
+    ((added, _),) = heard
+    assert _summary(added) == [
+        (technicien.pk, "crew_added", "étape 1 « Gros œuvre », du 28.12.2026 au 05.01.2027")
+    ]
+    _step(site, bureau, [technicien], label="Suite", start=_later(1))
+    _step(site, bureau, [technicien], label="Fin", start=_later(2))
+    with commit():
+        services.cancel(site, actor=bureau)
+    (cancelled, _) = heard[-1]
+    assert _summary(cancelled) == [(technicien.pk, "site_cancelled", "étapes 1, 2 et 3")]
+
+
 def test_a_failing_listener_is_logged_by_its_type_and_the_others_still_hear(
     monkeypatch, commit, site, bureau, technicien, caplog
 ):

@@ -34,10 +34,12 @@ Voir [data-model.md](../data-model.md#crewchange-appsworksitesnotifypy-en-mémoi
 |---|---|---|
 | personne ajoutée à l'équipe d'une étape, ou étape créée avec elle | `crew_added` | elle |
 | personne sortie de l'équipe, ou étape retirée | `crew_removed` | elle |
-| début, fin ou moment changé | `crew_moved` | l'équipe restée |
+| début, fin ou moment changé (revenue à « Toute la journée », la cloche écrit « toute la journée ») | `crew_moved` | l'équipe restée |
 | chantier annulé | `site_cancelled` | équipes des étapes actives |
 | chantier réactivé | `site_restored` | équipes des étapes actives |
 | étape terminée au moment du geste ; fin avant aujourd'hui avant et après ; libellé, fin annoncée, terminer, rouvrir, équipe par défaut, responsable | — | personne |
+
+Prévenus retenus : comptes joignables qui vont encore sur le terrain (`is_field_worker`) et sous-traitants à l'accès ouvert ; jamais l'auteur du geste (revue de sécurité, M1). Le rang d'une étape est celui de la fiche ; « Nouveau chantier » crée ses étapes dans cet ordre.
 
 Plusieurs changements pour une personne : type le plus fort (`site_cancelled` > `site_restored` > `crew_removed` > `crew_added` > `crew_moved`) ; la cloche les liste tous.
 
@@ -55,4 +57,4 @@ Jamais : nom du chantier, adresse, nom du client, d'une régie ou d'une personne
 
 ## Erreurs
 
-Un auditeur qui lève est journalisé par le type de l'erreur seulement ; l'enregistrement reste validé ; les autres auditeurs sont appelés.
+Un auditeur qui lève est journalisé par le type de l'erreur seulement ; l'enregistrement reste validé ; les autres auditeurs sont appelés. De même pour la composition des messages et pour chaque relevé confié à `on_commit`. Dans l'auditeur des notifications, une personne en erreur ne prive pas les suivantes, et les envois vers les appareils partent ensemble, en un seul fil (revue de sécurité, M3 et M4).

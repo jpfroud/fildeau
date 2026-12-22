@@ -814,6 +814,39 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 - **Vérifié** : essais hors E2E (7 742) verts après six attentes de dates mises à jour ; captures avant et après, iPhone simulé (WebKit, 390 et 320 px) et bureau (1280 et 1024 px), données fictives : aucun débordement après deux pastilles raccourcies (double authentification au profil : la date seule ; présence : « En intervention » gardée, lot L4b). Le balayage du lot L2 (`bureau-finitions`, `cb53005`) est fusionné dans la branche sur demande de la session principale : la structure (en-tête, champ et bouton communs) vient du balayage, les mots, les dates et les confirmations de L1. Revue GStack : un constat critique corrigé (essai E2E des positions des véhicules), deux informatifs (copie de la clé refusée : un message ; « de Hélène » : laissé). Gitleaks : aucune fuite. Suite complète et E2E : CI de la PR.
 - **Mise en ligne** : PR en brouillon, sans fusion automatique : `affichage-groupe` n'a pas de contrôle obligatoire et la PR 72 doit rester telle quelle. Les autres lots fusionnent le commit de L1 dans leur branche, puis la session principale assemble le groupe ; la fusion attend l'accord de JP pour l'exception Pillow. Aucune migration, aucune étape sur le serveur.
 
+## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — branche en cours
+
+Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche `024-horaires-chantiers`, depuis `l5-chantiers` (lot L5 réuni le 22.12.2026). Deux migrations, compatibles avec la version en service (D-071, contrôlé par la CI) : `worksites.0007_step_moment` (champs du moment et leurs contraintes, ajouts seulement) et `notifications.0009_crew_kinds` (la contrainte des sortes de notification remplacée pour admettre les sortes nouvelles : la table des notifications est relue une fois pendant la migration).
+
+- **Moment d'une étape** (US1, D-492, D-497) : « Toute la journée » (par défaut), « Matin », « Après-midi » ou « Heures précises » ; réglé par la Direction et le Bureau à la création du chantier (étapes proposées comprises) et à la modification d'une étape ; refusé au terrain.
+- **Planning et disponibilité** (US2) : jours occupés selon les horaires de l'entreprise, barres à la demi-journée, heures écrites, « Disponible » pour le reste du jour ; l'avertissement de D-275 suit le moment.
+- **Terrain** (US3) : étapes et dépannages du jour en une seule liste, dans l'ordre de la journée ; le moment écrit sur la carte de l'étape.
+- **Messages d'équipe** (US5, D-494 à D-496, D-499) : un message par personne et par enregistrement, du type le plus fort ; ni nom, ni rue, ni prix ; sous-traitants admis pour ces seules sortes ; rien pour l'auteur ni pour une étape terminée ou passée.
+- **Heures d'un chantier** (US4, D-498) : la journée comptée se répartit selon les plages libres couvertes par le moment des étapes ; « Toute la journée » donne la répartition d'avant.
+- **Retouches demandées pendant le lot** : une étape terminée garde son seul geste sur la rangée de sa pastille (I-15, T047) ; haut de la fiche au téléphone rapproché de s1-10 (T048).
+- **Revue GStack et revue de sécurité** (T045, 22.12.2026) : le terrain et la carte du jour de la flotte suivent maintenant le moment (une étape de l'après-midi ne s'affiche plus un samedi ouvert le matin seulement) ; messages d'équipe réservés aux personnes qui vont encore sur le terrain et aux sous-traitants, erreurs d'un message journalisées sans toucher à l'enregistrement, un seul envoi vers les appareils ; rangs des étapes de « Nouveau chantier » dans l'ordre de la fiche ; « toute la journée » écrit quand une étape y revient ; moment visible sur les barres de la semaine et jour sur chaque demi-barre ; heures précises comparées à la minute.
+- **À trancher par JP** : la répartition des heures d'un chantier facturé suit encore le moment actuel des étapes d'un autre chantier (D-498) ; faut-il la figer à la validation de la semaine ou à la facture ?
+- **Revue GStack, passes 2 et 3** (22.12.2026) :
+  - « toute la journée » n'est écrit que pour une étape qui y revient ;
+  - essais ajoutés : relevé perdu, ordre de la carte du jour, étape passée, Nouvel An, journal des erreurs par leur type ;
+  - sur l'ordinateur, une demi-barre du matin ou de l'après-midi n'écrit plus le mot : sa place dans la journée dit la moitié, comme pour un rendez-vous ; le mot reste pour les lecteurs d'écran et le téléphone l'écrit ;
+  - les heures d'une ligne de « Nouveau chantier » ne paraissent qu'avec « Heures précises » ;
+  - nouvelle aide : « L'équipe lit le nom de l'étape… » ;
+  - « Toute la journée » passe en tête dans la disponibilité ; entre elles, ces étapes gardent sur le terrain l'ordre d'avant (FR-004).
+- **La revue ne converge pas** après 3 cycles : c'est la règle de GStack, qui interdit une 4e passe. Les dernières retouches sont couvertes par les essais, les E2E, la sonde FR-008 et les captures, mais pas par une revue de plus.
+- **Points ouverts de la revue** :
+  - la répartition des heures hors du moment (D-498, ci-dessus) ;
+  - un sous-traitant ajouté à une étape reçoit aussi « Ajout à un groupe », soit deux messages pour un seul geste ;
+  - la cloche se réduit à « 1 étape » quand un libellé dépasse 100 signes environ ;
+  - une erreur d'un message n'est journalisée que par son type, sans compteur ni file d'attente ;
+  - les migrations n'ont pas de `lock_timeout` au déploiement (point antérieur au lot) ;
+  - un champ nouveau se perd pendant le remplacement des versions (noté au runbook).
+- **Reste** :
+  - QA `/gstack-qa` au kit, pas encore lancée (la QA de la revue a rejoué les E2E du lot, la sonde FR-008 et les captures) ;
+  - iPhone simulé (workflow « iOS Safari ») ;
+  - CI et CodeQL de la PR ;
+  - livraison : PR en brouillon sur `l5-chantiers`, sans fusion automatique.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

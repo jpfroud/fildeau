@@ -9,10 +9,14 @@ composées par ``worksites`` (rang, libellé, dates, moment), ou leur nombre qua
 tiennent pas dans la place de la cloche (revue technique, RV6).
 """
 
+import logging
+
 from apps.worksites import notify as crews
 
-from . import services
+from . import push, services
 from .models import KINDS, MAX_TEXT, Kind
+
+logger = logging.getLogger(__name__)
 
 
 def bell_facts(kind: Kind, number: str, facts: str, short: str) -> str:
@@ -23,12 +27,21 @@ def bell_facts(kind: Kind, number: str, facts: str, short: str) -> str:
 
 
 def on_crew_changes(changes, actor) -> None:
-    for change in changes:
-        kind = Kind(change.kind)
-        facts = bell_facts(kind, change.worksite.number, change.facts, change.short)
-        services.notify(
-            [change.person_id], kind, actor=actor, worksite=change.worksite, facts=facts
-        )
+    """Un message par personne ; une erreur pour l'une est journalisée (son type seulement) sans
+    priver les suivantes du leur. Les envois vers les appareils partent ensemble, en un seul fil
+    (revue de sécurité, M3 et M4)."""
+    with push.deferred() as held:
+        for change in changes:
+            try:
+                kind = Kind(change.kind)
+                facts = bell_facts(kind, change.worksite.number, change.facts, change.short)
+                services.notify(
+                    [change.person_id], kind, actor=actor, worksite=change.worksite, facts=facts
+                )
+            except Exception as error:  # l'enregistrement est validé : les suivants passent
+                logger.error("message d'équipe non créé (%s)", type(error).__name__)
+    if held:
+        push.start(held)
 
 
 def register() -> None:

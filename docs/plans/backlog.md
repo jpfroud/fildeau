@@ -165,6 +165,8 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | 19 | T4 Préproduction et mise en production | Essayer avant de mettre en ligne ; passer en production | T3 | tout lot fonctionnel à partir de F2 | Domaine, approbations, coûts éventuels |
 | 20 | R Recette complète et guide | Tout vérifier de bout en bout ; guide version 2 | tous | — | Comptes du client, partage du guide, vrais téléphones, validation des décisions |
 
+Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6) : spécification 024, moment d'une étape de chantier (matin, après-midi, heures précises) et ouvriers prévenus des changements de leurs chantiers ; codée le 22.12.2026 sur la branche `024-horaires-chantiers`, livrée par sa PR.
+
 Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage complet, signé, avec urgences). Les lots T3 et T4 tournent à côté sans bloquer.
 
 ## Détail des lots

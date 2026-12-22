@@ -80,7 +80,8 @@ def slot_errors(
     if slot == AppointmentSlot.HEURE:
         if start_time is None or end_time is None:
             return {"start_time": "Indiquez l'heure de début et l'heure de fin."}
-        if end_time <= start_time:
+        # En minutes entières, comme la fenêtre du jour : 10:00:00 à 10:00:30 ne couvre rien.
+        if _minutes(end_time) <= _minutes(start_time):
             return {"end_time": "L'heure de fin doit suivre l'heure de début."}
         return {}
     if start_time is not None or end_time is not None:

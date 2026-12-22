@@ -10,6 +10,7 @@ sous celle qui manque, et rien n'est créé. Données fictives, horloge figée.
 
 import re
 from datetime import UTC, date, datetime, time
+from html import unescape
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -17,7 +18,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
+from apps.notifications.models import CREW_KINDS, Notification
 from apps.worksites import services, usual
+from apps.worksites.forms import TEAM_READS
 from apps.worksites.models import Step, UsualSteps, Worksite
 from tests import factories
 from tests.worksites import make
@@ -65,6 +68,7 @@ def test_the_office_edits_the_list_in_the_settings(login_client, make_user, role
     client = login_client(make_user(f"{role}.etapes", role=role))
     page = client.get(SETTINGS).content.decode()
     assert "Dépose\nColonnes et dérivations\nAppareillage" in page
+    assert TEAM_READS in unescape(page)  # revue de sécurité, M2
     response = client.post(SETTINGS, {"labels": " Dépose \n\nColonnes  et attentes\nPose\n"})
     assert response.status_code == 302 and response["Location"] == SETTINGS
     assert usual.labels() == ["Dépose", "Colonnes et attentes", "Pose"]
@@ -140,6 +144,10 @@ def test_new_worksite_offers_the_usual_steps_as_rows(office):
         assert re.search(rf'name="etapes-{index}-end_date"(?![^>]*value=)', page)
     hint = "Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche."
     assert hint in page
+    # Les libellés sont lus par l'équipe, ici comme sur la page d'une étape (revue de sécurité,
+    # M2) ; une seule fois pour toutes les lignes (revue GStack, passe 3).
+    assert f"proposées sur la fiche. {TEAM_READS}</p>" in unescape(page)
+    assert unescape(page).count(TEAM_READS) == 1
     assert f'href="{SETTINGS}"' in page
 
 
@@ -168,6 +176,28 @@ def test_new_worksite_creates_the_dated_steps_with_the_default_team(
     assert f"Chantier {site.number} créé avec 2 étapes." in page
     assert "Du 11.01.2027 au 22.01.2027" in page
     assert AuditEntry.objects.filter(action="worksite.step_add").count() == 2
+
+
+def test_new_worksite_tells_each_person_once_in_the_order_of_the_sheet(
+    office, technicien, django_capture_on_commit_callbacks
+):
+    """Spec 024, FR-016 (revue GStack) : un seul message par personne pour le chantier et ses
+    étapes, au rang qu'elles ont sur la fiche, même saisies dans un autre ordre."""
+    data = _create_data(
+        factories.requester(),
+        factories.building(),
+        ("Appareillage", "2027-01-18", "2027-01-22"),
+        ("Dépose des appareils", "2027-01-11", "2027-01-12"),
+        team=[technicien],
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        assert office.post(reverse("worksites:create"), data).status_code == 302
+    site = Worksite.objects.get()
+    (note,) = Notification.objects.filter(recipient=technicien, kind__in=CREW_KINDS)
+    assert note.text == (
+        f"Ajout à une étape, chantier n° {site.number} : étape 1 « Dépose des appareils », "
+        "du 11.01 au 12.01.2027 ; étape 2 « Appareillage », du 18.01 au 22.01.2027"
+    )
 
 
 def test_steps_without_dates_leave_the_worksite_saved(office):
@@ -310,7 +340,11 @@ def test_new_worksite_offers_a_moment_per_row_a_whole_day_first(office):
         assert f'aria-label="Moment de l&#x27;étape {index + 1}"' in select.group(0)
         assert f'name="etapes-{index}-start_time"' in page
         assert f'name="etapes-{index}-end_time"' in page
-    assert "Les heures servent seulement avec « Heures précises »." in page
+    # Les heures d'une ligne, dans leur bloc, cachées hors « Heures précises » par la feuille de
+    # style, comme dans le formulaire d'une étape : plus de phrase pour le dire (revue GStack,
+    # passe 3, design).
+    assert page.count('<div class="stp-plan-times">') == len(DEFAULTS)
+    assert "Les heures servent seulement" not in page
 
 
 def test_each_dated_row_is_created_with_its_moment(office):

@@ -259,9 +259,13 @@ def day_order(item) -> tuple:
     numéro) pour une étape comme pour un dépannage ; une étape « Toute la journée » en tête ; à
     clé égale, l'étape avant le dépannage."""
     if isinstance(item, SiteCard):
-        moment = item.span.moment
-        start, end = (-1, -1) if moment.all_day else moment.minutes()
-        return (start, end, 0, item.span.number, item.span.position)
+        span = item.span
+        if span.moment.all_day:
+            # Entre elles, dans l'ordre d'avant la spec 024, celui du registre : début, fin, étape
+            # (FR-004 ; revue GStack, passe 3).
+            return (-1, -1, 0, span.start, span.end, span.key)
+        start, end = span.moment.minutes()
+        return (start, end, 0, span.number, span.position)
     start, end, number = item.order
     return (start, end, 1, number, 0)
 
@@ -320,6 +324,9 @@ class Bar:
     place: str = ""  # la rue et le numéro
     # Étape de chantier (lot F5, D-225) : barre verte, sans intervention.
     site: sites.SiteSpan | None = None
+    # Spec 024 (revue GStack, design) : le jour d'une barre d'une partie du jour, une par jour
+    # occupé ; écrit pour qu'au téléphone, où les barres sont l'une sous l'autre, elles diffèrent.
+    day: date | None = None
 
     @property
     def kind(self) -> str:
@@ -401,7 +408,7 @@ def _bars(
         end = 2 * last + (0 if finish <= NOON and not after else 1)
         place = entry.intervention.location.building.street_line
         label = f"{entry.intervention.kind_label} – {place}"
-        placed.append((entry, None, start, end, before, after, label, True))
+        placed.append((entry, None, start, end, before, after, label, True, None))
     for span in spans:
         days = [
             day for day in occupied.site_days(span.start, span.end, span.moment) if day in columns
@@ -412,7 +419,7 @@ def _bars(
         before, after = span.start < shown[0], span.end > shown[-1]
         if span.moment.all_day:
             start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
-            placed.append((None, span, start, end, before, after, span.title, True))
+            placed.append((None, span, start, end, before, after, span.title, True, None))
             continue
         last = len(days) - 1
         for index, day in enumerate(days):
@@ -422,15 +429,15 @@ def _bars(
             start = 2 * columns[day] + (1 if begin >= middle else 0)
             end = 2 * columns[day] + (0 if finish <= middle else 1)
             first_bar, last_bar = before and index == 0, after and index == last
-            placed.append((None, span, start, end, first_bar, last_bar, span.title, False))
-    starts = [start for _, _, start, _, _, _, _, _ in placed]
+            placed.append((None, span, start, end, first_bar, last_bar, span.title, False, day))
+    starts = [start for _, _, start, *_ in placed]
     bars = []
-    for entry, span, start, end, before, after, label, stretch in placed:
+    for entry, span, start, end, before, after, label, stretch, day in placed:
         room = min((other for other in starts if other > end), default=halves) - start
         wanted = label_halves(label, len(shown), lane_px) if stretch else 0
         width = max(end - start + 1, min(wanted, room))
         place = entry.intervention.location.building.street_line if entry else span.place
-        bars.append(Bar(entry, start + 1, width, before, after, place, site=span))
+        bars.append(Bar(entry, start + 1, width, before, after, place, site=span, day=day))
     return sorted(bars, key=lambda bar: (bar.start, bar.order))
 
 
@@ -639,14 +646,14 @@ def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWee
     ]
     sunday = monday + timedelta(days=6)
     spans = sites.provider().spans(monday, sunday, worker=worker, today=today or _current_day())
-    occupied = open_days(monday, sunday) if spans else frozenset()
+    # Jours qu'occupe chaque étape selon son moment, ceux du bureau (spec 024, FR-008, R4).
+    occupied = opening(monday, sunday) if spans else Opening(frozenset())
+    taken = [(span, set(occupied.site_days(span.start, span.end, span.moment))) for span in spans]
     days = []
     for offset in range(7):
         day = monday + timedelta(days=offset)
         entries = [_entry(i) for i in interventions if Appointment.of(i).covers(day)]
-        cards = [
-            SiteCard(span) for span in spans if day in occupied and span.start <= day <= span.end
-        ]
+        cards = [SiteCard(span) for span, its_days in taken if day in its_days]
         if entries or cards:
             days.append(Day(day=day, entries=sorted(entries, key=_order), sites=cards))
     return WorkerWeek(monday=monday, days=days)
@@ -737,10 +744,10 @@ def _with_sites(lists: WorkerLists, found: sites.FieldSites, day: date) -> None:
     lists.sites_late = [SiteCard(span) for span in found.late]
     if not found.ahead:
         return
-    occupied = open_days(day, day + sites.AHEAD)
+    occupied = opening(day, day + sites.AHEAD)
     coming = []
     for span in found.ahead:
-        days = site_days(span.start, span.end, occupied)
+        days = occupied.site_days(span.start, span.end, span.moment)
         if not days:
             continue  # posée sur des jours fermés : fiche, liste et échéances seulement
         if days[0] == day:
@@ -942,7 +949,12 @@ def team_day(day: date, *, today: date | None = None) -> TeamDay:
     ).select_related("worker", "intervention__location__building")
     found = tuple(assignments)
     spans = sites.provider().spans(day, day, today=today or _current_day())
-    if not spans or not working_day(day):
+    if not spans:
+        return TeamDay(day, found, ())
+    # Moment des étapes (spec 024, FR-008) : un jour sans la moitié qu'il couvre n'est pas occupé.
+    occupied = opening(day, day)
+    spans = [span for span in spans if occupied.site_days(day, day, span.moment)]
+    if not spans:
         return TeamDay(day, found, ())
     shown = _shown_workers(monday_of(day))
     return TeamDay(day, found, tuple(span for span in spans if span.worker_id in shown))

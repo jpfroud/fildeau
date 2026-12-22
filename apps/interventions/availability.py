@@ -180,6 +180,14 @@ def _site_line(site: DaySite) -> Line:
     return Line(SITE, f"{head} : {site.title}", site.number, site.url)
 
 
+def _site_key(site: DaySite) -> tuple[int, int, int]:
+    """Début, l'étape avant l'intervention à début égal, puis fin ; « Toute la journée » en
+    tête, même devant une étape du matin (revue GStack, passe 3)."""
+    if site.moment.all_day:
+        return (-1, 0, -1)
+    return (site.start, 0, site.end)
+
+
 def lines_for(
     *,
     absences: list[DayAbsence],
@@ -202,8 +210,9 @@ def lines_for(
     works = sorted(works, key=lambda work: (work.start, work.end, work.number))
     lines = [_absence_line(absence) for absence in absences]
     # Ordre de la journée (spec 024, FR-011) : étapes et interventions mêlées par leur début ;
-    # à début égal, l'étape d'abord. Une étape « Toute la journée » commence à minuit.
-    day = [((site.start, 0, site.end, site.number, site.title), _site_line(site)) for site in sites]
+    # à début égal, l'étape d'abord. Une étape « Toute la journée » en tête, comme à l'accueil du
+    # terrain et sur la carte du jour (revue GStack, passe 3).
+    day = [((*_site_key(site), site.number, site.title), _site_line(site)) for site in sites]
     day += [((work.start, 1, work.end, work.number, ""), _work_line(work)) for work in works]
     lines += [line for _key, line in sorted(day, key=lambda item: item[0])]
     # Retour anticipé (FR-021) : seule une étape « Toute la journée » occupe tout le jour ; une

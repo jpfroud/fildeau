@@ -162,11 +162,11 @@ description: "Tâches de la spécification 024 : moment des étapes de chantier 
 
 ## Phase 8: Polish & Cross-Cutting Concerns (finitions)
 
-- [ ] T039 [P] Écrire le parcours E2E `tests/e2e/test_step_moment.py` (bureau règle « Matin » → semaine → jour « Disponible » → accueil du technicien → cloche) et adapter les libellés de `tests/e2e/test_worksites.py`
+- [X] T039 [P] Écrire le parcours E2E `tests/e2e/test_step_moment.py` (bureau règle « Matin » → semaine → jour « Disponible » → accueil du technicien → cloche) et adapter les libellés de `tests/e2e/test_worksites.py` — Fait : `test_a_morning_step_from_the_office_to_the_technician` (horaires et canton fixés, remis après).
 - [X] T040 Relancer les essais à nombre de requêtes fixe sans changer les nombres : `tests/worksites/test_provider.py`, `tests/timesheets/test_days.py`, `tests/interventions/test_team_day.py`, `test_field_actions.py`, `test_search.py`, `test_colors.py` — Fait : 104 essais verts (avec `tests/subcontractors/test_notifications.py`), nombres inchangés.
 - [ ] T041 Look au kit (port réservé en T001) : planches du formulaire d'étape, de la semaine, du jour, de l'accueil du technicien et de la cloche, à côté des maquettes s1-07 et s1-13 ; iPhone simulé (workflow « iOS Safari ») à 390 px
-- [ ] T042 Pire cas à 320 px dans les polices de la CI, puis 390, 820, 1180, 1280 et 1440 px (SC-006) : correction par la mise en page seulement, jamais au pixel
-- [ ] T043 Documentation : statut de D-497 à D-499 dans `docs/project/decisions.md`, TM-104 dans `docs/security/threat-model.md`, contrôles dans `docs/security/controls.md`, porte `WORKSITE_DOORS` dans `docs/architecture/overview.md`, rangs 4 et 5 dans `docs/plans/backlog.md`, état réel dans `docs/plans/current.md`
+- [X] T042 Pire cas à 320 px dans les polices de la CI, puis 390, 820, 1180, 1280 et 1440 px (SC-006) : correction par la mise en page seulement, jamais au pixel
+- [X] T043 Documentation : statut de D-497 à D-499 dans `docs/project/decisions.md`, TM-104 dans `docs/security/threat-model.md`, contrôles dans `docs/security/controls.md`, porte `WORKSITE_DOORS` dans `docs/architecture/overview.md`, rangs 4 et 5 dans `docs/plans/backlog.md`, état réel dans `docs/plans/current.md` — Fait, complété après la revue GStack (deux migrations, TM-104 et TM-071, contrôles M1, M3, M4 et FR-008).
 - [ ] T044 `/speckit-converge`, ruff, Bandit, `makemigrations --check`, essais touchés de quickstart.md, Gitleaks
 - [ ] T045 Revue GStack (`/gstack-review`), revue de sécurité dédiée (droits du terrain, messages vers le terrain, migration : TM-104 ; constitution, « Cycle de développement ») et QA (`/gstack-qa`) au kit
 - [ ] T046 CI de la PR (suite complète), CodeQL complet sur la branche (`gh workflow run ci.yml --ref 024-horaires-chantiers`), puis livraison D-078 : branche à jour avec `main`, `gh pr merge --auto --merge`

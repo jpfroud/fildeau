@@ -10,7 +10,7 @@ Phase 0 du plan ([plan.md](plan.md)). Aucune inconnue technique ne restait aprè
 
 ## R2. Une seule validation pour le créneau et le moment
 
-- **Decision** : la partie « créneau et heures » de `Appointment.validate` (lignes du choix et des heures) devient `appointments.slot_errors(slot, start_time, end_time, missing=...)`, qui rend les erreurs par champ ; `Appointment.validate` l'appelle (messages inchangés) ; le formulaire d'étape, la ligne d'étape proposée et `Step.clean` l'appellent avec « Choisissez un moment. ».
+- **Decision** : la partie « créneau et heures » de `Appointment.validate` (lignes du choix et des heures) devient `appointments.slot_errors(slot, start_time, end_time, noun=...)`, qui rend les erreurs par champ ; `Appointment.validate` l'appelle (messages inchangés) ; le formulaire d'étape, la ligne d'étape proposée et `Step.clean` l'appellent avec « Choisissez un moment. ».
 - **Rationale** : mêmes règles et mêmes messages (« Indiquez l'heure de début et l'heure de fin. », « L'heure de fin doit suivre l'heure de début. », heures refusées hors « Heures précises ») ; la limite de 31 jours d'un rendez-vous ne s'applique pas à une étape (elle reste dans `validate`).
 - **Alternatives considered** : copier les règles dans `worksites` (deux textes qui divergent) ; construire un `Appointment` pour une étape (refuserait les étapes de plus de 31 jours).
 

@@ -16,7 +16,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db import connection, transaction
-from django.db.models import IntegerField, Subquery
+from django.db.models import IntegerField, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
@@ -78,8 +78,9 @@ def name_of(user) -> str:
     return short_name(user)
 
 
-# Les seules sortes qu'un sous-traitant reçoit : celles des groupes de ses chantiers (lot F11,
-# FR-022) ; jamais un dépannage, un entretien, un congé, un bon reçu ni la facturation.
+# Les sortes des groupes de ses chantiers (lot F11, FR-022) : avec celles des équipes des étapes
+# (``CREW_KINDS``, spec 024, FR-015, TM-104), les seules qu'un sous-traitant reçoit ; jamais un
+# dépannage, un entretien, un congé, un bon reçu ni la facturation.
 GROUP_KINDS = frozenset({Kind.CHAT_MESSAGE, Kind.CHAT_ADDED})
 
 
@@ -110,7 +111,11 @@ def notify(
         number = worksite.number if worksite is not None else ""
     text = KINDS[kind].bell.format(number=number, facts=facts)[:MAX_TEXT]
     users = get_user_model().objects.reachable(timezone.localdate()).filter(pk__in=ids)
-    if kind not in GROUP_KINDS | CREW_KINDS:
+    if kind in CREW_KINDS:
+        # Une étape n'est lue que par ceux qui interviennent encore sur le terrain (spec 024,
+        # FR-015) : un employé à qui la Direction a retiré le terrain ne voit plus aucun chantier.
+        users = users.filter(Q(is_field_worker=True) | Q(role=Role.SOUS_TRAITANT))
+    elif kind not in GROUP_KINDS:
         users = users.staff()
     users = users.order_by("pk")
     with transaction.atomic():

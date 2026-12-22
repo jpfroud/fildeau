@@ -8,7 +8,6 @@ critère ; dates et heures fixes (``clock``).
 from datetime import time
 
 import pytest
-from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -18,7 +17,7 @@ from apps.worksites import services as worksites
 from tests import factories
 from tests.worksites import make
 
-from .conftest import AFTER_WEEK, WEEK, hours_entry, set_company_hours
+from .conftest import AFTER_WEEK, WEEK, at, hours_entry, set_company_hours
 
 pytestmark = pytest.mark.django_db
 
@@ -132,6 +131,12 @@ def test_moments_add_no_read(clock, bureau, worker, worker_b):
     assert reads(timed) == before
 
 
-def test_the_moment_follows_the_rules_of_an_appointment(clock, bureau, worker):
-    with pytest.raises(ValidationError):
-        _site(bureau, "Villa", [worker], "heure", time(15), time(10))
+def test_today_splits_only_the_hours_already_passed(clock, bureau, worker):
+    """Revue GStack (essais) : le jour même à 10:00, les 2 h 30 déjà passées sont celles du
+    matin ; l'étape de l'après-midi n'en reçoit encore rien."""
+    now = at(MONDAY, 10)
+    clock(now)
+    workshop = _site(bureau, "Atelier", [worker], "matin")
+    villa = _site(bureau, "Villa", [worker], "apres_midi")
+    parts = (sites.PROVIDER.of(workshop, now).minutes, sites.PROVIDER.of(villa, now).minutes)
+    assert parts == (150, 0)

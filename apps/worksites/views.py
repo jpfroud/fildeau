@@ -23,6 +23,7 @@ from apps.interventions.views_field import route_url
 from . import boxes, files, notify, services, sheets, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
+    TEAM_READS,
     AnnounceForm,
     InvoiceForm,
     StepForm,
@@ -180,6 +181,8 @@ def _form_page(request, form, *, worksite=None, title, plan=None):
             "number": worksite and worksite.number,
             "title": title,
             "plan": plan,
+            # Les libellés des étapes sont lus par l'équipe (spec 024, FR-015, revue M2).
+            "team_reads": TEAM_READS,
         },
     )
 
@@ -264,7 +267,10 @@ def create(request):
             hours_budget=data["hours_budget"],
             manager=data["manager"],
         )
-        rows = plan.dated() if plan.is_bound else []
+        # Dans l'ordre de la fiche (dates, puis page) : le rang écrit dans les messages de l'équipe
+        # est celui de l'étape une fois toutes créées (revue GStack, cas limites).
+        dated = plan.dated() if plan.is_bound else []
+        rows = sorted(dated, key=lambda row: (row["start_date"], row["end_date"]))
         for row in rows:
             services.add_step(
                 worksite,

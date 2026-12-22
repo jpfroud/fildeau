@@ -318,6 +318,18 @@ def test_precise_hours_leave_the_time_around_them():
     ]
 
 
+def test_a_whole_day_step_comes_first_like_on_the_field_home():
+    """Revue GStack (passe 3, cas limites) : « Toute la journée » en tête, comme l'accueil du
+    terrain et la carte du jour, puis l'étape du matin."""
+    lines = lines_for(
+        absences=[], works=[], hours=MONDAY, tracked=True, sites=[site("matin"), site("journee")]
+    )
+    assert line_texts(lines) == [
+        f"Sur chantier : {SITE_TITLE}",
+        f"Sur chantier le matin : {SITE_TITLE}",
+    ]
+
+
 def test_steps_and_interventions_follow_the_order_of_the_day():
     lines = lines_for(
         absences=[],

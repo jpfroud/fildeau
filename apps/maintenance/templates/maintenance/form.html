@@ -4,7 +4,8 @@
 {% block content %}
   <div class="page-head">
     {% if rule %}<a class="back" href="{% url 'maintenance:detail' rule.pk %}"><span class="visually-hidden">Retour à l'entretien {{ rule.subject }}</span></a>{% else %}<a class="back" href="{% url 'maintenance:list' %}"><span class="visually-hidden">Retour aux entretiens</span></a>{% endif %}
-    <h1 class="page-title i-refresh">{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}</h1>
+    {# V-F10 : le calendrier des entretiens, comme la liste et la fiche. #}
+    <h1 class="page-title i-calendar">{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}</h1>
   </div>
   {% if location is None and not new_place %}
     {# D'abord le lieu, un lieu connu du répertoire (FR-001, T014) : la même recherche que les propositions de la saisie d'une demande ; sinon « Ajouter cette adresse », avec les champs de « Nouvelle demande » (D-431). #}

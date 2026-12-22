@@ -119,11 +119,9 @@ def rows(rules, *, today: date) -> list[Row]:
     return sorted(found, key=_order)
 
 
-JOURNAL_SHOWN = 100
-
-
-def journal(rule, limit: int = JOURNAL_SHOWN) -> list[dict]:
-    """Entrées du journal de l'entretien, les plus récentes d'abord (FR-015)."""
+def journal(rule, limit: int | None = None) -> list[dict]:
+    """Entrées du journal de l'entretien, les plus récentes d'abord (FR-015) ; ``limit`` : les
+    premières seulement (fiche, décision 9), ``None`` : toutes (« Voir tout »)."""
     entries = (
         AuditEntry.objects.filter(object_type=services.OBJECT_TYPE, object_id=str(rule.pk))
         .select_related("actor")

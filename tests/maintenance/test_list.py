@@ -106,9 +106,18 @@ def test_a_rule_saved_today_is_not_late_before_the_next_pass(
 
 
 def test_an_empty_list_says_so(login_client, bureau, today):
+    """B-F13 : une carte, le calendrier des entretiens, une phrase, puis l'action suivante."""
     office = login_client(bureau)
-    assert "Aucun entretien. Ajoutez-en un" in _list(office)
-    assert "Aucun entretien arrêté." in _list(office, etat="arretes")
+    card = '<div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true">'
+    empty = _list(office)
+    assert card + "</span><p>Aucun entretien. Ajoutez-en un" in empty
+    create = reverse("maintenance:create")
+    assert f'<a class="button secondary" href="{create}">Nouvel entretien</a></div>' in empty
+    actives = f'<a class="button secondary" href="{reverse("maintenance:list")}">'
+    for key, said in (("suspendus", "suspendu"), ("arretes", "arrêté")):
+        html = _list(office, etat=key)
+        assert f"{card}</span><p>Aucun entretien {said}.</p>{actives}" in html
+        assert "Voir les entretiens actifs</a></div>" in html
 
 
 def test_the_list_reads_a_fixed_number_of_times(login_client, bureau, today):

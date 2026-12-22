@@ -20,11 +20,10 @@
     <ul class="staff-list rule-list">
       {% for row in rows %}<li>{% include "maintenance/_row.html" %}</li>{% endfor %}
     </ul>
+  {# Liste vide (B-F13) : une carte, le calendrier des entretiens, une phrase, puis l'action suivante. #}
   {% elif state == "actifs" %}
-    <p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p>
-  {% elif state == "suspendus" %}
-    <p>Aucun entretien suspendu.</p>
+    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p><a class="button secondary" href="{% url 'maintenance:create' %}">Nouvel entretien</a></div>
   {% else %}
-    <p>Aucun entretien arrêté.</p>
+    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>{% if state == "suspendus" %}Aucun entretien suspendu.{% else %}Aucun entretien arrêté.{% endif %}</p><a class="button secondary" href="{% url 'maintenance:list' %}">Voir les entretiens actifs</a></div>
   {% endif %}
 {% endblock %}

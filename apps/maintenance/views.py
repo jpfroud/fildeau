@@ -6,6 +6,7 @@ avec sa version : une page périmée est refusée sans rien écraser.
 """
 
 import re
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -36,8 +37,9 @@ PLACES_SHOWN = 8
 # Un numéro seul est lu, pas l'adresse entière : pas de retour en arrière quadratique
 # (CodeQL, py/polynomial-redos).
 HOUSE_NUMBER = re.compile(r"\d+\s?[A-Za-z]?")
-# Fiche : les demandes créées les plus récentes (un entretien hebdomadaire en crée 52 par an).
-REQUESTS_SHOWN = 50
+# Fiche (décision 9) : les dix demandes créées et les dix lignes du journal les plus récentes,
+# puis « Voir tout », sur la même page (un entretien hebdomadaire crée 52 demandes par an).
+SHEET_LINES = 10
 
 
 def _rules():
@@ -222,6 +224,12 @@ def preview(request):
     return render(request, "maintenance/_preview.html", context)
 
 
+def _see_all(every: set, anchor: str) -> str:
+    """Adresse de « Voir tout » d'une carte de la fiche, l'autre carte gardée ouverte."""
+    query = urlencode([(name, "tout") for name in ("demandes", "journal") if name in every])
+    return "?" + query + "#" + anchor
+
+
 @office
 @require_GET
 def detail(request, pk):
@@ -230,20 +238,28 @@ def detail(request, pk):
     served = services.served_dates(rule)
     row = display.rows([rule], today=today)[0]
     steps = services.upcoming(rule, served) if rule.state == State.ACTIVE else []
+    # « Voir tout » d'une carte garde l'autre ouverte. Sinon, une ligne de plus que celles
+    # écrites dit s'il faut le lien.
+    every = {name for name in ("demandes", "journal") if request.GET.get(name) == "tout"}
+    requests_all, journal_all = "demandes" in every, "journal" in every
     occurrences = list(
         Occurrence.objects.filter(rule=rule)
         .select_related("intervention")
-        .order_by("-due_date", "-pk")[: REQUESTS_SHOWN + 1]
+        .order_by("-due_date", "-pk")[: None if requests_all else SHEET_LINES + 1]
     )
+    lines = display.journal(rule, limit=None if journal_all else SHEET_LINES + 1)
     context = {
         "rule": rule,
         "row": row,
         "steps": steps,
         "today": today,
-        "occurrences": occurrences[:REQUESTS_SHOWN],
-        "more_occurrences": len(occurrences) > REQUESTS_SHOWN,
+        "occurrences": occurrences if requests_all else occurrences[:SHEET_LINES],
+        "more_occurrences": not requests_all and len(occurrences) > SHEET_LINES,
+        "all_requests_url": _see_all(every | {"demandes"}, "demandes-creees"),
         "workers": rule.usual_workers.order_by("last_name", "first_name", "username"),
-        "journal": display.journal(rule),
+        "journal": lines if journal_all else lines[:SHEET_LINES],
+        "more_journal": not journal_all and len(lines) > SHEET_LINES,
+        "all_journal_url": _see_all(every | {"journal"}, "journal-entretien"),
     }
     return render(request, "maintenance/detail.html", context)
 

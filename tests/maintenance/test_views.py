@@ -454,5 +454,13 @@ def test_the_rule_sheet_reads_once_and_marks_the_final_gesture(login_client, bur
     assert '<h2 id="entretien-details" class="card-title">Entretien</h2>' in page
     assert 'class="button danger-outline"' in page and ">Arrêter définitivement</a>" in page
     assert 'class="page-title i-calendar rule-heading"' in page
+    # V-F10 : le même calendrier sur la saisie, la modification et l'arrêt, jamais « recharger ».
+    for url in (
+        reverse("maintenance:create"),
+        reverse("maintenance:edit", args=[rule.pk]),
+        reverse("maintenance:stop", args=[rule.pk]),
+    ):
+        form = office.get(url).content.decode()
+        assert 'class="page-title i-calendar"' in form and "i-refresh" not in form, url
     status = page[page.index('<p class="detail-status">') :]
     assert "<dt>Rythme</dt>" in page and "· enregistré le" in status.split("</p>")[0]

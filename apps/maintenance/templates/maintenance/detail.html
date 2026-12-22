@@ -68,7 +68,8 @@
       <ul class="rule-requests">
         {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Intervention {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|billing_status_class }}">{{ occurrence.intervention|billing_status_label }}</span></li>{% endfor %}
       </ul>
-      {% if more_occurrences %}<p class="hint">Les {{ occurrences|length }} dernières seulement.</p>{% endif %}
+      {# Décision 9 : les dix dernières, puis « Voir tout ». #}
+      {% if more_occurrences %}<p class="rule-more"><a class="see-all" href="{{ all_requests_url }}">Voir tout<span class="visually-hidden"> : les demandes créées</span></a></p>{% endif %}
     {% else %}
       <p class="hint">Aucune demande pour le moment : la première arrive dans « À planifier » le jour prévu.</p>
     {% endif %}
@@ -79,5 +80,6 @@
     <ul class="rule-journal">
       {% for entry in journal %}<li><span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}</span> · {{ entry.what }}{% if entry.detail %} : {{ entry.detail }}{% endif %}{% if entry.actor %} · {{ entry.actor.display_name }}{% else %} · Système{% endif %}</li>{% endfor %}
     </ul>
+    {% if more_journal %}<p class="rule-more"><a class="see-all" href="{{ all_journal_url }}">Voir tout<span class="visually-hidden"> : le journal de l'entretien</span></a></p>{% endif %}
   </section>
 {% endblock %}

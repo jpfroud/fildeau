@@ -2922,7 +2922,7 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 :is(.hint-more, .tf-qr) > summary::before { width: 0.8rem; height: 0.8rem; }
 :is(.hint-more, .tf-qr)[open] > summary::before { transform: rotate(90deg); }
 @media (pointer: coarse) {
-  .emp-holidays label { min-height: 44px; padding-block: 10px; }
+  .emp-holidays label { min-height: var(--touch); padding-block: 0.625rem; }
   .hint-more > summary { padding-block: 0.7rem; }
 }
 .phrase-card { max-width: var(--form-width); }
@@ -5467,7 +5467,7 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   html:has(.attach-actions) { scroll-padding-bottom: calc(18rem + env(safe-area-inset-bottom)); }
 }
 /* Le contact du bon, à ajouter à l'intervention choisie (R06-3) : une case, sur sa hauteur de doigt. */
-.attach-contact label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; }
+.attach-contact label { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); cursor: pointer; }
 .attach-contact input { flex: none; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--cyan); }
 .contact-question fieldset { margin: 0; }
 .contact-question .radios { flex-direction: column; gap: 0; }
@@ -7855,7 +7855,7 @@ p > .fin-recap-link { padding-inline: 0; }
 .picked-name { grid-area: 1 / 1; align-self: end; max-height: 2.6em; margin: 0.4rem; overflow: hidden; color: var(--muted); font-size: 0.75rem; line-height: 1.3; overflow-wrap: anywhere; }
 .picked-item--drawn .picked-name { display: none; }
 /* 44 px pour le doigt, dans le coin ; à l'œil, un petit rond sombre qui laisse voir la photo. */
-button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 13.5px, transparent 14.5px); border: 0; border-radius: 0; box-shadow: none; }
+button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 0.84375rem, transparent 0.90625rem); border: 0; border-radius: 0; box-shadow: none; }
 .picked-remove::before { width: 1.15rem; height: 1.15rem; background-color: #ffffff; }
 .picked-item--refused { border: 2px solid var(--danger-text); }
 .picked-item--refused .picked-name { align-self: center; margin-top: 1.6rem; }

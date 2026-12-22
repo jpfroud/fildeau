@@ -111,6 +111,9 @@ def test_fifty_rows_a_page_with_neighbours(office, bureau):
     first = page(office, q="piece")
     assert first.count('class="person stock-row') == queries.LIST_SIZE
     assert "Page 1 sur 2" in first and 'href="/depot/?q=piece&amp;page=2"' in first
+    # Décision 9 : le même changement de page aussi au-dessus de la liste.
+    top = first.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    assert top < first.index('class="person stock-row') < first.index('aria-label="Pages">')
     second = page(office, q="piece", page="2")
     assert second.count('class="person stock-row') == 1 and "Pièce d&#x27;essai 050" in second
     assert "Page 2 sur 2" in page(office, q="piece", page="99")
@@ -133,8 +136,43 @@ def test_the_list_reads_the_same_with_few_or_many_articles(office, bureau, shelf
     assert len(many) == len(few)
 
 
+CARD = '<div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span>'
+
+
 def test_an_empty_shelf_invites_to_add_the_first_article(office):
-    assert "ajoutez le premier avec « Nouvel article »" in page(office).replace("&#x27;", "'")
+    """B-F13 : une carte, l'icône du dépôt, une phrase, puis l'action suivante."""
+    html = page(office)
+    new = reverse("stock:article_new")
+    assert (
+        f'{CARD}<p>Aucun article pour l\'instant.</p><a class="button secondary" '
+        f'href="{new}">Nouvel article</a></div>'
+    ) in html
+    assert 'class="pagination"' not in html
+
+
+@pytest.mark.parametrize(
+    ("key", "said"),
+    [
+        ("a-racheter", "Aucun article à racheter."),
+        ("negatif", "Aucun article en stock négatif."),
+        ("archives", "Aucun article archivé."),
+    ],
+)
+def test_an_empty_filter_says_what_and_shows_all(office, item, key, said):
+    html = page(office, filtre=key)
+    assert f'{CARD}<p>{said}</p><a class="button secondary" href="/depot/">' in html
+    assert "Voir tous les articles</a></div>" in html
+
+
+def test_an_empty_search_offers_to_clear_it_and_keeps_the_filter(office, shelf):
+    html = page(office, q="robinet", filtre="archives")
+    assert '<a class="button secondary" href="/depot/?filtre=archives">Effacer la recherche' in html
+
+
+def test_an_empty_family_says_so(office, bureau, item):
+    family = factories.family(bureau, name="Famille vide")
+    html = page(office, famille=str(family.pk))
+    assert f"{CARD}<p>Aucun article dans la famille « Famille vide ».</p>" in html
 
 
 def test_the_take_button_is_for_an_office_person_who_goes_to_the_field(

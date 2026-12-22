@@ -222,8 +222,25 @@ def office_list(
     return Page(rows, total, number, pages, counts)
 
 
+# Fiche d'un article (décision 9) : les dix derniers mouvements, les autres derrière « Voir tout ».
+LATEST = 10
+
+
+def latest_article_movements(article: Article) -> Page:
+    """Les dix derniers mouvements d'un article et leur nombre (fiche, décision 9) ; le même
+    nombre de lectures quel que soit l'historique."""
+    found = Movement.objects.filter(article=article)
+    rows = list(
+        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
+            :LATEST
+        ]
+    )
+    return Page(rows, found.count())
+
+
 def article_movements(article: Article, number: int = 1) -> Page:
-    """Mouvements d'un article, du plus récent au plus ancien, par pages (fiche, FR-020)."""
+    """Mouvements d'un article, du plus récent au plus ancien, par pages (« Voir tout » de la
+    fiche, FR-020)."""
     found = Movement.objects.filter(article=article)
     total = found.count()
     number, pages = _bounds(total, number)

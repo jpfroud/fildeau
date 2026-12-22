@@ -117,6 +117,9 @@ def index(request):
         "search": search,
         "family": shown,
         "all_families_url": _url("stock:index", q=search, filtre=chosen),
+        # Liste vide (B-F13) : l'action suivante de la carte.
+        "clear_search_url": _url("stock:index", famille=kept, filtre=chosen),
+        "all_filters_url": _url("stock:index", q=search, famille=kept),
         "field": request.user.allows("field"),
         **_page_urls("stock:index", page, q=search, famille=kept, filtre=chosen),
     }
@@ -176,15 +179,22 @@ def article_new(request):
 @office
 @require_GET
 def article(request, pk):
-    """Fiche : carte de l'article, gestes, mouvements par pages de 50 (FR-020)."""
+    """Fiche : carte de l'article, gestes, les dix derniers mouvements puis « Voir tout »
+    (décision 9) : tous, par pages de 50, le changement de page en haut et en bas (FR-020)."""
     item = get_object_or_404(Article.objects.select_related("family", "archived_by"), pk=pk)
-    page = queries.article_movements(item, _number(request.GET.get("page")))
-    base = reverse("stock:article", args=[item.pk])
+    everything = request.GET.get("mouvements") == "tout"
+    base = reverse("stock:article", args=[item.pk]) + "?mouvements=tout"
+    if everything:
+        page = queries.article_movements(item, _number(request.GET.get("page")))
+    else:
+        page = queries.latest_article_movements(item)
     context = {
         "article": item,
         "page": page,
-        "previous_url": f"{base}?page={page.number - 1}" if page.has_previous else "",
-        "next_url": f"{base}?page={page.number + 1}" if page.has_next else "",
+        "everything": everything,
+        "all_url": base + "#stock-moves-title",
+        "previous_url": f"{base}&page={page.number - 1}" if page.has_previous else "",
+        "next_url": f"{base}&page={page.number + 1}" if page.has_next else "",
     }
     return render(request, "stock/article.html", context)
 
@@ -444,6 +454,7 @@ def movements(request):
         "search": text,
         "keep": [(name, value) for name, value in (("type", key), ("chantier", chosen)) if value],
         "clear_url": _url("stock:movements", type=key or None, chantier=chosen),
+        "all_types_url": filters[0][3],  # liste vide d'un type : tous les mouvements (B-F13)
         "all_url": _url("stock:movements", type=key or None, q=searched),
         **_page_urls("stock:movements", page, type=key or None, chantier=chosen, q=searched),
     }

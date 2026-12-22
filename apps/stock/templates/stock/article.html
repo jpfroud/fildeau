@@ -3,7 +3,7 @@
 {% block title %}{{ article.name }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Fiche d'un article (FR-020) : carte (nom, famille, emplacement, stock en grand, unité, seuil, état), gestes, mouvements par pages de 50. Aucun prix (FR-027). #}
+  {# Fiche d'un article (FR-020) : carte (nom, famille, emplacement, stock en grand, unité, seuil, état), gestes, les dix derniers mouvements puis « Voir tout » (décision 9) : tous, par pages de 50. Aucun prix (FR-027). #}
   <div class="page-head">
     <a class="back" href="{% url 'stock:index' %}"><span class="visually-hidden">Retour au dépôt</span></a>
     <h1 id="stock-article-name" class="page-title i-box">{{ article.name }}</h1>
@@ -32,8 +32,9 @@
   <section class="stock-moves" aria-labelledby="stock-moves-title">
     <h2 id="stock-moves-title">Mouvements ({{ page.total }})</h2>
     {% if page.rows %}
+      {% if everything %}{% include "stock/_pages.html" with at_top=True %}{% endif %}
       {% include "stock/_movement_table.html" with show_target=True labelled_by="stock-moves-title" %}
-      {% include "stock/_pages.html" %}
+      {% if everything %}{% include "stock/_pages.html" %}{% elif page.total > page.rows|length %}<p class="stock-moves-more"><a class="see-all" href="{{ all_url }}">Voir tout<span class="visually-hidden"> : les {{ page.total }} mouvements de l'article</span></a></p>{% endif %}
     {% else %}
       <p class="hint">Aucun mouvement.</p>
     {% endif %}

@@ -72,9 +72,14 @@ def test_the_worksite_filter_shows_only_its_takes(office, technicien, item, site
     _take(technicien, item, "3", worksite=site)
     _take(technicien, item, "4", intervention=job)
     html = page(office, type="prises", chantier=site.number)
-    # G14 : le retour vers le chantier, et son nom n'est pas répété à chaque ligne.
+    # G14 : le retour vers le chantier, et son nom n'est pas répété à chaque ligne ; décision 3 :
+    # le bouton carré « ‹ » à gauche du titre, aucun lien « ← … ».
     back = reverse("worksites:detail", args=[site.number])
-    assert f'<a class="stock-move-back" href="{back}">← {site.number}</a>' in html
+    assert (
+        f'<a class="back" href="{back}"><span class="visually-hidden">Retour au chantier '
+        f"{site.number}</span></a>"
+    ) in html
+    assert f"Mouvements du chantier {site.number} · " in html and "←" not in html
     assert "Chantier ou intervention</th>" not in html
     assert "\u22123 pce" in html and "\u22124 pce" not in html
 
@@ -126,6 +131,32 @@ def test_the_article_search_keeps_the_type_and_the_worksite(office, technicien, 
     assert "Aucun mouvement pour « rien »." in page(office, q="rien")
 
 
+def test_an_empty_list_is_a_card_with_its_next_step(office, technicien, item, site):
+    """B-F13 : une carte, l'icône du dépôt, une phrase, puis l'action suivante."""
+    card = '<div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span>'
+    searched = page(office, type="prises", q="rien")
+    assert card + "<p>Aucun mouvement pour « rien ».</p>" in searched
+    assert '<a class="button secondary" href="/depot/mouvements/?type=prises">' in searched
+    _take(technicien, item, "1")
+    typed = page(office, type="entrees", chantier=site.number)
+    assert card + "<p>Aucun mouvement de ce type pour ce chantier.</p>" in typed
+    all_types = f'href="/depot/mouvements/?chantier={site.number}">Voir tous les mouvements</a>'
+    assert all_types in typed
+    assert card + "<p>Aucun mouvement pour ce chantier.</p></div>" in page(
+        office, chantier=site.number
+    )
+
+
+def test_more_than_one_page_has_its_page_links_above_too(office, bureau, item):
+    """Décision 9 : le même changement de page au-dessus de la liste ; seul sur une page."""
+    for _ in range(queries.LIST_SIZE):
+        services.entry(item, actor=bureau, quantity=Decimal("1"), unit="pce")
+    html = page(office)
+    top = html.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    assert top < html.index('class="stock-move-table"') < html.index('aria-label="Pages">')
+    assert 'class="pagination"' not in page(office, type="prises")
+
+
 def test_an_inventory_shows_its_gap_and_the_counted_stock_after(office, bureau, item):
     """G14 : la quantité d'un inventaire est son écart ; le compté est le « Stock après »."""
     seen = services.last_movement(item)
@@ -175,3 +206,43 @@ def test_a_card_without_a_target_has_no_empty_line(office, technicien, item, job
     assert '<td class="stock-move-target stock-move-target--none">—</td>' in html
     html = page(office, type="prises")
     assert '<td class="stock-move-target">' in html and "stock-move-target--none" not in html
+
+
+# Fiche d'un article (décision 9) ------------------------------------------------------------
+
+
+def test_the_sheet_shows_the_ten_latest_movements_then_see_all(office, bureau, item):
+    for number in range(1, 12):
+        note = f"Livraison {number:02d}"
+        services.entry(item, actor=bureau, quantity=Decimal(number), unit="pce", note=note)
+    url = reverse("stock:article", args=[item.pk])
+    html = office.get(url).content.decode()
+    assert "Mouvements (12)" in html  # le stock de départ compris
+    assert html.count('<tr class="stock-move">') == queries.LATEST
+    assert "Livraison 11" in html and "Livraison 02" in html and "Livraison 01" not in html
+    assert 'class="pagination"' not in html
+    see_all = f'<a class="see-all" href="{url}?mouvements=tout#stock-moves-title">Voir tout'
+    assert see_all in html
+    everything = office.get(url, {"mouvements": "tout"}).content.decode()
+    assert everything.count('<tr class="stock-move">') == 12
+    assert "Livraison 01" in everything and "Voir tout" not in everything
+
+
+def test_ten_movements_or_fewer_need_no_see_all(office, bureau, item):
+    for _ in range(queries.LATEST - 1):
+        services.entry(item, actor=bureau, quantity=Decimal("1"), unit="pce")
+    html = office.get(reverse("stock:article", args=[item.pk])).content.decode()
+    assert html.count('<tr class="stock-move">') == queries.LATEST and "Voir tout" not in html
+
+
+def test_see_all_pages_by_fifty_with_page_links_above_and_below(office, bureau, item):
+    for _ in range(queries.LIST_SIZE):
+        services.entry(item, actor=bureau, quantity=Decimal("1"), unit="pce")
+    url = reverse("stock:article", args=[item.pk])
+    first = office.get(url, {"mouvements": "tout"}).content.decode()
+    assert first.count('<tr class="stock-move">') == queries.LIST_SIZE
+    top = first.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    assert top < first.index('class="stock-move-table"') < first.index('aria-label="Pages">')
+    assert f'href="{url}?mouvements=tout&amp;page=2"' in first
+    second = office.get(url, {"mouvements": "tout", "page": "2"}).content.decode()
+    assert second.count('<tr class="stock-move">') == 1 and "Page 2 sur 2" in second

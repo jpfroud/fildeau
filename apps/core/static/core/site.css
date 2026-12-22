@@ -6566,7 +6566,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content 9.2rem; padding-right: 3rem; }
 .stock-icon { color: #9fe6ff; }
 .stock-icon::before { width: 1.45rem; height: 1.45rem; }
-.stock-qty { justify-self: end; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Quantité et seuil calés à droite de la rangée, leur texte aussi : les quantités finissent
+   toutes au même bord, même sous un seuil plus long (captures relues le 22.12.2026). */
+.stock-qty { justify-self: end; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .stock-qty.is-negative, .take-stock.is-negative, .stock-card-qty.is-negative { color: var(--danger-text); }
 .stock-row .status { grid-column: 4; }
 /* Seuil d'alerte sous la quantité (G3) : « seuil 15 m ». */
@@ -6635,7 +6637,6 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-move-number { white-space: nowrap; }
 .stock-move-note { display: block; color: var(--muted); font-size: 0.875rem; font-style: italic; overflow-wrap: break-word; }
 .stock-move-scope { margin: 0 0 0.75rem; }
-.stock-move-back { margin-right: 0.5rem; font-weight: 700; }
 /* Téléphone et tablette, jusqu'à 1023 px (relecture du 22.12.2026 ; même limite que les listes
    en cartes, décision 13 et R-113) : une carte par mouvement au lieu d'un tableau qui défile dans
    son cadre et coupe l'article. L'article en titre, en entier ; puis la sorte, la quantité et le
@@ -6683,7 +6684,8 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-bottom: 0.6rem; }
 .stock-box-head h2 { display: flex; align-items: center; gap: 0.55rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .stock-box-head h2::before { width: 1.4rem; height: 1.4rem; background-color: var(--cyan); }
-.stock-box-head .button { min-height: 44px; }
+.stock-box-actions { margin: 0.75rem 0 0; }
+.stock-box-actions .button { min-height: 44px; }
 .stock-box-list { margin: 0 0 0.5rem; padding: 0; list-style: none; }
 .stock-box-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
 .stock-box-list li:last-child { border-bottom: 0; }
@@ -6799,7 +6801,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 @media (max-width: 48rem) {
   .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
   .stock-row .stock-qty, .stock-row .status { grid-column: 2; justify-self: start; }
-  .stock-row .stock-threshold { text-align: left; }
+  .stock-row .stock-qty, .stock-row .stock-threshold { text-align: left; }
   .stock-row .person-title, .stock-row .person-role { white-space: normal; overflow-wrap: anywhere; }
   .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 0.8rem; }
   .stock-family-row .person-title { white-space: normal; overflow-wrap: anywhere; }

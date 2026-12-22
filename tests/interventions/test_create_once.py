@@ -477,9 +477,9 @@ def test_a_page_opened_before_the_update_still_saves(office):
 def test_a_damaged_token_is_refused_without_saving(office):
     response = _post(office, token="pas-un-jeton")
     assert response.status_code == 200
-    assert "Ce formulaire est incomplet : rechargez la page, puis recommencez." in (
-        response.content.decode()
-    )
+    page = response.content.decode()
+    assert "Ce formulaire est incomplet : recommencez depuis sa dernière version." in page
+    assert '<a href="">Ouvrir la dernière version</a>' in page
     assert not Intervention.objects.filter(description=PHONE_CALL["description"]).exists()
 
 
@@ -496,9 +496,8 @@ def test_a_page_sent_by_another_account_is_refused(login_client, bureau, directi
     login_client(bureau).post(URL, {**PHONE_CALL, "token": token})
     response = login_client(direction).post(URL, {**PHONE_CALL, "token": token})
     assert response.status_code == 200
-    assert "Ce formulaire a déjà servi : rechargez la page, puis recommencez." in (
-        response.content.decode().replace("&#x27;", "'")
-    )
+    assert creation.FORM_USED in response.content.decode()
+    assert creation.FORM_USED.endswith('<a href="">Ouvrir la dernière version</a>')
 
 
 # Préremplissage depuis l'adresse (US4, T025, FR-013, contrat avec le lot L4b) ---------------

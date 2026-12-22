@@ -55,8 +55,12 @@ class OtherDocumentsForm(AttachmentForm):
         del self.fields["work_order_file"]
 
 
+KEEP, REPLACE = "garder", "remplacer"
+
+
 class AttachForm(forms.Form):
-    """« Rattacher à une demande » (FR-017) : la demande choisie et la référence du bon."""
+    """« Rattacher à une demande » (FR-017) : la demande choisie et la référence du bon ; le contact
+    lu sur le bon, si le bureau le veut (recette du 22.12.2026, R06-3, D-747)."""
 
     optional_fields = ("work_order_ref",)
 
@@ -69,6 +73,18 @@ class AttachForm(forms.Form):
         max_length=100,
         help_text="Remplace la référence actuelle de l'intervention si vous en saisissez une.",
     )
+    # Coché d'avance ; la page ne le montre que si le bon nomme quelqu'un.
+    add_contact = forms.BooleanField(required=False, initial=True)
+    # L'intervention a déjà un autre contact : la question, pour cette intervention seulement.
+    contact_choice = forms.ChoiceField(
+        required=False, choices=[(KEEP, "Garder"), (REPLACE, "Remplacer")]
+    )
+    contact_for = forms.CharField(required=False, max_length=20)
+
+    def contact_answer(self, number: str) -> str:
+        """Réponse donnée pour cette intervention ; vide : la question reste à poser."""
+        data = self.cleaned_data
+        return data["contact_choice"] if data["contact_for"] == number else ""
 
 
 class DismissForm(forms.Form):

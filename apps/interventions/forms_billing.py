@@ -8,6 +8,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from apps.core.durations import DurationField
+from apps.core.seen import reopen
 
 from . import billing
 from .access import worker_note
@@ -15,7 +16,7 @@ from .counted import parse_counted
 from .fieldwork import MAX_REPORT
 from .forms_field import HoursForm, MaterialFields
 
-INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
+INCOMPLETE = reopen("Ce formulaire est incomplet : recommencez depuis sa dernière version.")
 
 
 class VersionForm(forms.Form):

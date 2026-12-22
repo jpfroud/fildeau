@@ -233,7 +233,7 @@ WEEK_DAYS_PROBE = r"""() => {
 URGENT_SEND_PROBE = r"""() => {
   const send = document.querySelector('.urg-form .urg-send').getBoundingClientRect();
   const tabbar = document.querySelector('.tabbar');
-  const shown = tabbar && getComputedStyle(tabbar).display !== 'none';
+  const shown = tabbar && tabbar.checkVisibility({visibilityProperty: true});
   return {
     top: send.top,
     bottom: send.bottom,

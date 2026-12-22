@@ -1,8 +1,9 @@
 {% load texts %}
 {% with p=picker.prefix %}
-<div id="picker-{{ p }}"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
+<div id="picker-{{ p }}"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}" data-kept-choose="{{ picker.choose_url }}">
   {% if picker.selected %}
-    <input type="hidden" name="{{ p }}_id" value="{{ picker.selected.pk }}">
+    {# data-* : ce que « C'est le demandeur » écrit et coche (D-735). #}
+    <input type="hidden" name="{{ p }}_id" value="{{ picker.selected.pk }}" data-name="{{ picker.selected.name }}" data-phone="{{ picker.selected.phone }}" data-kind="{{ picker.selected.kind }}">
     <p class="chosen-item"><strong>{{ picker.selected.name }}</strong><span class="hint">{% dot %}{{ picker.selected.get_kind_display }}{% if picker.selected.phone %}{% dot %}{{ picker.selected.phone|phone_link }}{% endif %}</span></p>
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
     <button type="button" class="secondary" hx-get="{% url 'directory:choose' 'demandeurs' %}?prefixe={{ p }}" hx-target="#picker-{{ p }}" hx-swap="outerHTML">Changer<span class="visually-hidden">{% if p == "invoice" %} de destinataire de la facture{% else %} de demandeur{% endif %}</span></button>

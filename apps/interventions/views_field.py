@@ -24,6 +24,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
+from apps.core.seen import sentences
 from apps.core.submissions import ALREADY, ARRIVED, already
 
 from . import attachments, extensions, fieldwork, phrases, planning, visits
@@ -301,7 +302,7 @@ def start(request, number):
     intervention = _intervention(request, number)
     form = StartForm(request.POST)
     if not form.is_valid():
-        messages.error(request, " ".join(form.errors["token"]))
+        messages.error(request, sentences(form.errors["token"]))
         return _back(request, intervention)
     try:
         outcome = fieldwork.start(intervention, actor=request.user, token=_token(form))
@@ -309,7 +310,7 @@ def start(request, number):
         messages.info(request, error.message)
         return _back(request, intervention)
     except ValidationError as error:
-        messages.error(request, " ".join(error.messages))
+        messages.error(request, sentences(error.messages))
         return _back(request, intervention)
     if outcome.replayed:
         messages.info(request, ARRIVED)  # rien à saisir : rien n'a pu changer
@@ -535,7 +536,7 @@ def _removal(request, intervention, remove, message):
         messages.error(request, error.message)
     except ValidationError as error:
         # Semaine validée (lot F6, FR-014) : le refus et son message, jamais une erreur 500.
-        messages.error(request, " ".join(error.messages))
+        messages.error(request, sentences(error.messages))
     else:
         if removed:
             messages.success(request, message)

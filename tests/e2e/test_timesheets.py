@@ -401,7 +401,7 @@ def _ensure_company_hours(page: Page) -> None:
     saturday.get_by_label(_label("Fin du matin")).fill("12:00")
     page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
     page.get_by_role("button", name="Enregistrer").click()
-    expect(page.get_by_text(re.compile("^Horaires enregistrés\\.$"))).to_be_visible()
+    expect(page.get_by_text(re.compile("^Horaires enregistrés\\s: .+\\.$"))).to_be_visible()
 
 
 def _ensure_canton(page: Page) -> None:

@@ -1,0 +1,16 @@
+{% comment %}
+Même référence, ou même fichier, qu'une intervention pas annulée ou qu'un autre bon à traiter
+(recette du 22.12.2026, R07-2, D-749) : dit sur la fiche du bon et en haut de « Créer
+l'intervention » (``creating``), jamais bloquant ; « Rattacher » d'abord.
+{% endcomment %}{% if already %}
+<div class="notice already" role="note">
+  {% if already.first %}
+    <p><strong>{% if already.interventions|length > 1 %}Des interventions existent déjà pour {{ already.what }} :{% else %}Une intervention existe déjà pour {{ already.what }} :{% endif %}</strong>
+      {% for intervention in already.interventions %}<a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>, {{ intervention.when }}{% if not forloop.last %} ; {% else %}.{% endif %}{% endfor %}{% if creating %} Rattachez-y le bon, ou créez quand même une autre intervention ci-dessous.{% elif not order.has_file %} Si c'est la même demande, classez cet e-mail sans suite.{% endif %}</p>
+    {% if order.has_file %}<p><a class="button{% if creating %} secondary{% endif %}" href="{% url 'intake:attach' order.pk %}?demande={{ already.first.number }}">Rattacher à {{ already.first.number }}</a></p>{% endif %}
+  {% else %}
+    <p><strong>{{ already.what }} est aussi la référence d'un autre bon à traiter :</strong>
+      {% for other in already.orders %}<a href="{% url 'intake:detail' other.pk %}">{{ other.title }}</a>, reçu le {{ other.received_at|date:"d.m.Y à H:i" }}{% if not forloop.last %} ; {% else %}.{% endif %}{% endfor %}</p>
+  {% endif %}
+</div>
+{% endif %}

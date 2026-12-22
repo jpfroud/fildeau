@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 from django.db.models import Count, Exists, OuterRef, Q, Window
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import Company
 from apps.core.search import SHOWN, Group, Hit, full_text, matching
@@ -85,20 +86,22 @@ def buildings(typed: str, *, number: str = "", postal_code: str = ""):
 
 
 def persons(typed: str, *, location=None):
-    """Personnes de ce nom ; les occupants du lieu d'abord."""
+    """Personnes de ce nom ; l'occupant du jour du lieu d'abord, jamais un ancien (R09-22)."""
     words = normalize.tokens(typed)
     if not enough(words):
         return Person.objects.none()
     found = Person.objects.filter(starting_with("name_key", words))
     if location is None:
         return found.order_by("name_key", "pk")
-    lives_here = Occupancy.objects.filter(person=OuterRef("pk"), location=location)
+    today = Occupancy.objects.on(timezone.localdate())
+    lives_here = today.filter(person=OuterRef("pk"), location=location)
     return found.annotate(lives_here=Exists(lives_here)).order_by("-lives_here", "name_key", "pk")
 
 
 def locations(building, *, floor: str = "", designation: str = ""):
-    """Lieux d'un immeuble, filtrés par l'étage et la désignation tapés."""
-    found = Location.objects.filter(building=building)
+    """Lieux d'un immeuble, filtrés par l'étage et la désignation tapés ; jamais l'adresse seule,
+    qui n'a rien à montrer (D-737)."""
+    found = Location.objects.named().filter(building=building)
     if floor_key := normalize.floor_key(floor):
         found = found.filter(floor_key__startswith=floor_key)
     if words := normalize.designation_key(designation).split():
@@ -109,7 +112,8 @@ def locations(building, *, floor: str = "", designation: str = ""):
 def current_places(people) -> dict[int, Location]:
     """Logement actuel de chaque personne, pour distinguer les homonymes."""
     current = (
-        Occupancy.objects.filter(person__in=people, end_date__isnull=True)
+        Occupancy.objects.on(timezone.localdate())
+        .filter(person__in=people)
         .select_related("location__building")
         .order_by("-start_date")
     )

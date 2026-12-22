@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
 
+from apps.directory import addresses
+
 from . import reading, values
 
 NEW, PRESENT = "new", "present"
@@ -37,6 +39,14 @@ def line_numbers(numbers: list[int]) -> str:
     if rest:
         return f"{', '.join(shown)} et {rest} autre{'s' if rest > 1 else ''}"
     return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} et {shown[-1]}"
+
+
+def address_text(row: dict) -> str:
+    """L'adresse d'une ligne sur une seule ligne d'écran ; « » sans adresse."""
+    if not row.get("street"):
+        return ""
+    keys = ("street", "number", "postal_code", "city")
+    return addresses.written(**{key: row[key] for key in keys}).replace("\n", ", ")
 
 
 def same(text: str) -> str:
@@ -83,6 +93,13 @@ class Kind:
     feminine = False  # accord du résumé : « créées », « déjà présentes »
     columns: tuple[Column, ...] = ()
     notes: tuple[str, ...] = ()
+    shown: tuple[str, ...] = ()  # titres des lignes montrées à l'aperçu (R56-6, D-733)
+    # Après l'import : le lien vers la liste de ce qu'il a créé, ou seulement complété, sa route et
+    # les filtres qui la montrent en entier.
+    created_link = ""
+    completed_link = ""
+    list_route = ""
+    list_filters = ""
     # Lignes au plus dans un fichier ; une sorte lourde en prend moins, pour que la vérification
     # et l'import restent loin des 60 s du serveur (D-646).
     max_rows = reading.MAX_ROWS
@@ -127,6 +144,11 @@ class Kind:
         """Ce que l'aperçu annonce en plus des lignes (par exemple les familles à créer) ;
         ``lines`` : celles qui seront écrites, ``present`` : celles laissées de côté."""
         return []
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        """La ligne telle qu'elle sera enregistrée : un texte par titre de ``shown``, « » si rien
+        n'est à écrire là."""
+        raise NotImplementedError
 
     def create(self, row: dict, *, actor) -> None:
         raise NotImplementedError

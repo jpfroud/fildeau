@@ -118,6 +118,13 @@ def phone(value) -> str:
     return f"{written[: places[0]]}0{written[places[0] :]}"
 
 
+def same_number(first: str, second: str) -> bool:
+    """Deux écritures du même téléphone : « 079 … », « +41 79 … » et « 0041 79 … » ont les mêmes
+    neuf derniers chiffres."""
+    ends = ["".join(filter(_DIGITS.__contains__, text))[-9:] for text in (first, second)]
+    return ends[0] == ends[1]
+
+
 def designation_key(value) -> str:
     """« App. 12 », « N° 12 » et « 12 » donnent « 12 » ; « 12 A » donne « 12a »."""
     words = tokens(value)

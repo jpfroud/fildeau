@@ -8,6 +8,9 @@ coupées par page de 25. Une seule fonction construit les branches depuis une se
 colonnes, toutes en annotations nommées, du même type et dans le même ordre : PostgreSQL
 refuserait une réunion mal alignée et intervertirait sans bruit deux colonnes du même type.
 Le nombre total est la somme des comptages des branches, avec les mêmes filtres.
+
+Toucher une rangée ouvre le fichier lui-même, par sa fiche (``sheets``, D-696) : ``one`` lit alors
+la rangée de ce seul fichier, par la même branche et donc avec les mêmes droits que la liste.
 """
 
 from dataclasses import dataclass, field
@@ -71,6 +74,7 @@ COLUMNS = (
     "row_id",
     "row_title",
     "row_name",
+    "row_size",
     "row_type",
     "row_nature",
     "row_at",
@@ -290,6 +294,7 @@ def _documents_aligned(found, *, place: bool = False):
         row_id=F("pk"),
         row_title=_title(with_label=True),
         row_name=F("original_name"),
+        row_size=F("size"),
         row_type=F("content_type"),
         row_nature=Case(
             When(content_type__in=sorted(VIDEOS), then=Value(Nature.VIDEO.value)),
@@ -348,6 +353,7 @@ def _attachments_aligned(found, *, place: bool = False):
         row_id=F("pk"),
         row_title=_title(with_label=False),
         row_name=F("original_name"),
+        row_size=F("size"),
         row_type=F("content_type"),
         row_nature=Case(
             When(kind=AttachmentKind.BON, then=Value(Nature.BON.value)),
@@ -409,6 +415,7 @@ def _worksite_documents_aligned(found, *, place: bool = False):
         row_id=F("pk"),
         row_title=_title(with_label=True),
         row_name=F("original_name"),
+        row_size=F("size"),
         row_type=F("content_type"),
         row_nature=Case(
             When(kind=WorksiteKind.PLAN, then=Value(Nature.PLAN.value)),
@@ -463,6 +470,7 @@ def _worksite_photos_aligned(found, *, place: bool = False):
         row_id=F("pk"),
         row_title=_photo_title(),
         row_name=F("original_name"),
+        row_size=F("size"),
         # Une photo de chantier est une image ; son type n'est pas enregistré.
         row_type=Value("image/*", output_field=CharField()),
         row_nature=Value(Nature.PHOTO.value, output_field=CharField()),
@@ -480,12 +488,19 @@ def _worksite_photos_aligned(found, *, place: bool = False):
     )
 
 
-BRANCHES = (
-    (_documents, _documents_aligned),
-    (_attachments, _attachments_aligned),
-    (_worksite_documents, _worksite_documents_aligned),
-    (_worksite_photos, _worksite_photos_aligned),
-)
+BRANCHES = {
+    DOC: (_documents, _documents_aligned),
+    ATT: (_attachments, _attachments_aligned),
+    WSDOC: (_worksite_documents, _worksite_documents_aligned),
+    WSPHOTO: (_worksite_photos, _worksite_photos_aligned),
+}
+# Fiche ouverte par une rangée, une page par sorte (R52-5, D-696).
+SHEETS = {
+    DOC: "documents:detail",
+    ATT: "documents:attachment",
+    WSDOC: "documents:worksite_document",
+    WSPHOTO: "documents:worksite_photo",
+}
 
 
 def visibility(*, team_visible: bool, has_prices: bool) -> tuple[str, str]:
@@ -512,10 +527,29 @@ class Row:
     place: str = ""  # le chantier ou la rue (dernières rangées seulement)
     # Vignette d'une photo (R-7, D-538) : celle du chantier ou de la pièce jointe.
     thumb_url: str = ""
+    # Rue de l'intervention ou du chantier : on voit pourquoi une recherche l'a trouvé (R52-5).
+    street: str = ""
+    original_name: str = ""
+    size: int = 0
+    # Ce à quoi il est rattaché : intervention, lieu, immeuble, chantier, ou rien (l'entreprise).
+    target: object = None
 
     @property
     def on_worksite(self) -> bool:
         return self.source in (WSDOC, WSPHOTO)
+
+    @property
+    def is_video(self) -> bool:
+        return self.content_type in VIDEOS
+
+    @property
+    def is_image(self) -> bool:
+        # « image/* » : une photo de chantier, dont le type n'est pas enregistré.
+        return self.content_type.startswith("image/")
+
+    @property
+    def is_spreadsheet(self) -> bool:
+        return self.content_type in SPREADSHEETS
 
     @property
     def icon(self) -> str:
@@ -582,7 +616,7 @@ def _branches(user, filters: Filters):
     # compris, même si une route s'ouvrait par erreur (lot F11, R10).
     if not user.allows("office_or_field"):
         return
-    for select, align in BRANCHES:
+    for select, align in BRANCHES.values():
         found = select(user, filters)
         if found is not None:
             yield found, align
@@ -624,44 +658,60 @@ def page(user, filters: Filters, number: int = 1, *, size: int = PAGE_SIZE) -> P
     return Page(rows=rows(user, found), total=total, number=number, pages=pages)
 
 
+def one(user, source: str, pk: int) -> Row | None:
+    """La rangée d'un seul fichier, pour sa fiche : celle que cette personne trouve dans « Tous les
+    fichiers », par la même branche et donc avec les mêmes droits ; ``None`` sinon (D-280)."""
+    if not user.allows("office_or_field"):
+        return None
+    select, align = BRANCHES[source]
+    found = list(align(select(user, Filters(view=VIEW_ALL)).filter(pk=pk)))
+    return rows(user, found)[0] if found else None
+
+
 def rows(user, found: list[dict]) -> list[Row]:
     """Rangées affichables ; les objets liés sont lus par sorte, une requête chacune."""
     interventions = _by_id(
         Intervention.objects.select_related("location__building"),
         {item["row_intervention"] for item in found},
     )
-    worksites = _by_id(Worksite.objects.all(), {item["row_worksite"] for item in found})
+    worksites = _by_id(
+        Worksite.objects.select_related("building"), {item["row_worksite"] for item in found}
+    )
     buildings = _by_id(Building.objects.all(), {item["row_building"] for item in found})
     locations = _by_id(
         Location.objects.select_related("building"), {item["row_location"] for item in found}
     )
     authors = _by_id(get_user_model().objects.all(), {item["row_author"] for item in found})
-    office = user.allows("office")
     result = []
     for item in found:
-        intervention = interventions.get(item["row_intervention"])
-        worksite = worksites.get(item["row_worksite"])
-        target = intervention or locations.get(item["row_location"])
-        target = target or buildings.get(item["row_building"])
-        author = authors.get(item["row_author"])
-        row = Row(
-            source=item["row_source"],
-            id=item["row_id"],
-            title=item["row_title"],
-            nature=item["row_nature"],
-            at=item["row_at"],
-            url="",
-            target_label=targets.label(target),
-            author=author.display_name if author else "",
-            team_visible=item["row_team"],
-            has_prices=item["row_prices"],
-            content_type=item["row_type"],
+        target = (
+            interventions.get(item["row_intervention"])
+            or worksites.get(item["row_worksite"])
+            or locations.get(item["row_location"])
+            or buildings.get(item["row_building"])
         )
-        if worksite is not None:
-            row.target_label = f"Chantier {worksite.number} · {worksite.name}"
-        row.url = _url(row.source, row.id, row.nature, item["row_number"], office=office)
-        row.thumb_url = _thumb_url(row.source, row.id, row.nature, item["row_number"])
-        result.append(row)
+        author = authors.get(item["row_author"])
+        source, pk, nature = item["row_source"], item["row_id"], item["row_nature"]
+        result.append(
+            Row(
+                source=source,
+                id=pk,
+                title=item["row_title"],
+                nature=nature,
+                at=item["row_at"],
+                url=reverse(SHEETS[source], args=[pk]),
+                target_label=targets.label(target),
+                author=author.display_name if author else "",
+                team_visible=item["row_team"],
+                has_prices=item["row_prices"],
+                content_type=item["row_type"],
+                thumb_url=_thumb_url(source, pk, nature, item["row_number"]),
+                street=targets.street(target),
+                original_name=item["row_name"],
+                size=item["row_size"],
+                target=target,
+            )
+        )
     return result
 
 
@@ -674,7 +724,6 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
         return []
     aligned = [align(found, place=True) for found, align in branches]
     combined = aligned[0].union(*aligned[1:], all=True) if len(aligned) > 1 else aligned[0]
-    office = user.allows("office")
     return [
         Row(
             source=item["row_source"],
@@ -682,13 +731,7 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
             title=item["row_title"],
             nature=item["row_nature"],
             at=item["row_at"],
-            url=_url(
-                item["row_source"],
-                item["row_id"],
-                item["row_nature"],
-                item["row_number"],
-                office=office,
-            ),
+            url=reverse(SHEETS[item["row_source"]], args=[item["row_id"]]),
             target_label="",
             content_type=item["row_type"],
             place=item["row_place"],
@@ -710,17 +753,3 @@ def _thumb_url(source: str, pk: int, nature: str, number: str) -> str:
     if source == ATT and nature == Nature.PHOTO:
         return reverse("attachments:thumb", args=[pk])
     return ""
-
-
-def _url(source: str, pk: int, nature: str, number: str, *, office: bool) -> str:
-    """Chaque rangée mène à sa place (D-281) : la fiche du document, les pièces jointes de
-    l'intervention, ou l'onglet du chantier ; ``number`` (colonne ``row_number``) : le numéro
-    de l'intervention ou du chantier, lu avec la rangée."""
-    if source == DOC:
-        return reverse("documents:detail", args=[pk])
-    if source == ATT:
-        if office:
-            return reverse("interventions:detail", args=[number]) + "#pieces-jointes"
-        return reverse("field:detail", args=[number]) + "#documents"
-    tab = "photos" if source == WSPHOTO else nature + "s"
-    return reverse("worksites:detail", args=[number]) + f"?onglet={tab}"

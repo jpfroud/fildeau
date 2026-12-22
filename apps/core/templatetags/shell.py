@@ -6,6 +6,7 @@ from django import template
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.html import format_html, format_html_join
 
 from apps.core.initials import own_initials
@@ -71,6 +72,15 @@ def section_tabs(context) -> dict:
         "folded": len(tabs) > MAX_TABS_IN_VIEW,
         "counted": COUNTED_AS.get(section, "pages"),
     }
+
+
+@register.filter
+def account_mark(user) -> str:
+    """Marque opaque du compte, la même à chaque connexion : une saisie gardée à la fin d'une
+    session ne revient qu'à ce compte (core/send_check.js ; liste C2, R58-5, D-662)."""
+    if not getattr(user, "is_authenticated", False):
+        return ""
+    return salted_hmac("apps.core.kept", str(user.pk), algorithm="sha256").hexdigest()[:16]
 
 
 @register.filter

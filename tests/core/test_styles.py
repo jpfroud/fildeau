@@ -76,7 +76,11 @@ def test_an_opening_arrow_has_one_size(sheet):
 
 
 # Mots écrits par la feuille de style qui ne servent qu'à l'écran.
-SCREEN_WORDS = (".tbl-export-more > summary::after", ".tbl-filters .tbl-check::before")
+SCREEN_WORDS = (
+    ".tbl-export-more > summary::after",
+    ".tbl-filters .tbl-check::before",
+    ".picked-item--refused::after",  # une photo refusée, avant l'envoi (D-682)
+)
 
 
 def test_the_paper_drops_the_icons_and_keeps_the_words():
@@ -90,7 +94,7 @@ def test_the_paper_drops_the_icons_and_keeps_the_words():
     kept = [name.strip() for name in kept.split(",")]
     lost = []
     for selectors, body in re.findall(r"([^{}]+){([^{}]*)}", css):
-        written = re.search(r"(?<![-\w])content:\s*([^;]+)", body)
+        written = re.search(r"(?<![-\w])content:\s*([^;!]+)", body)
         if not written or written.group(1).strip() in ('""', "none", "normal"):
             continue
         for selector in " ".join(selectors.split()).split(", "):

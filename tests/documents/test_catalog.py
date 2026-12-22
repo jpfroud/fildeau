@@ -106,8 +106,11 @@ def test_one_row_per_kind_with_its_fields(bureau, mine, site, kinds):
 
     att = rows[_key(kinds["att"])]
     assert (att.title, att.nature) == ("schema-colonne.pdf", "document")
-    assert att.target_label == f"Intervention {mine.number}"
-    assert att.url == reverse("interventions:detail", args=[mine.number]) + "#pieces-jointes"
+    assert (att.target_label, att.street) == (
+        f"Intervention {mine.number}",
+        mine.location.building.street_line,
+    )
+    assert att.url == reverse("documents:attachment", args=[kinds["att"].pk])
     bon = rows[_key(kinds["bon"])]
     assert (bon.nature, bon.nature_label, bon.visibility[0]) == (
         "bon",
@@ -118,8 +121,12 @@ def test_one_row_per_kind_with_its_fields(bureau, mine, site, kinds):
 
     wsdoc = rows[_key(kinds["wsdoc"])]
     assert (wsdoc.title, wsdoc.nature) == ("Plan d'exécution", "plan")
-    assert wsdoc.target_label == f"Chantier {site.number} · {site.name}"
-    assert wsdoc.url == reverse("worksites:detail", args=[site.number]) + "?onglet=plans"
+    assert (wsdoc.target_label, wsdoc.street) == (
+        f"Chantier {site.number} · {site.name}",
+        site.building.street_line,
+    )
+    # Toucher un document l'ouvre (R52-5, D-696), lui et pas un onglet du chantier.
+    assert wsdoc.url == reverse("documents:worksite_document", args=[kinds["wsdoc"].pk])
     wsphoto = rows[_key(kinds["wsphoto"])]
     # Relecture iOS du groupe 2, R-7 (D-538) : un titre clair, l'étape ou le chantier, jamais
     # le nom du fichier ; sa vignette ; la recherche trouve encore la photo par son nom.
@@ -131,7 +138,7 @@ def test_one_row_per_kind_with_its_fields(bureau, mine, site, kinds):
         "attachments:thumb", args=[kinds["att_photo"].pk]
     )
     assert rows[_key(kinds["att"])].thumb_url == ""
-    assert wsphoto.url == reverse("worksites:detail", args=[site.number]) + "?onglet=photos"
+    assert wsphoto.url == reverse("documents:worksite_photo", args=[kinds["wsphoto"].pk])
 
 
 def test_the_documents_view_keeps_only_filed_documents(bureau, kinds):
@@ -323,10 +330,10 @@ def test_the_worker_sees_per_kind_only_what_is_shown_to_him(bureau, technicien, 
     assert seen.isdisjoint({_key(item) for item in hidden})
     assert _key(kinds["bon"]) not in seen
     assert catalog.count(technicien, ALL) == len(expected)
-    rows = {(row.source, row.id): row for row in catalog.page(technicien, ALL).rows}
-    assert (
-        rows[_key(kinds["att"])].url == reverse("field:detail", args=[mine.number]) + "#documents"
-    )
+    # La fiche n'ouvre que ce que montre la liste (``catalog.one``), pour chaque sorte.
+    for item in kinds.values():
+        assert (catalog.one(technicien, *_key(item)) is not None) == (_key(item) in seen)
+    assert not any(catalog.one(technicien, *_key(item)) for item in hidden)
 
 
 def test_a_worker_with_nothing_shown_sees_an_empty_list(technicien_b, kinds):

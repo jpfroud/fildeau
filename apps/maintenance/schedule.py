@@ -88,6 +88,56 @@ def due(rhythm: Rhythm, k: int) -> date | None:
     return add_months(rhythm.first_due, k * _months(rhythm))
 
 
+@dataclass(frozen=True)
+class Restart:
+    """Prochaine échéance d'un rythme changé, et la dernière échéance servie d'où elle vient."""
+
+    due: date
+    last: date
+    steps: int  # rythmes entre les deux : un seul, sauf si les suivantes sont déjà passées
+    every: int
+    unit: str
+
+    @property
+    def note(self) -> str:
+        """« 3 mois après celle du 10.01.2027 » (aperçu et message d'enregistrement)."""
+        if self.steps == 1:
+            return f"{duration(self.every, self.unit)} après celle du {self.last:%d.%m.%Y}"
+        rhythm = describe(self.every, self.unit).lower()
+        return f"comptée {rhythm} depuis celle du {self.last:%d.%m.%Y}"
+
+
+def _month_end(day: date) -> int:
+    return calendar.monthrange(day.year, day.month)[1]
+
+
+def restart(rhythm: Rhythm, every: int, unit: str, last: date, today: date) -> Restart | None:
+    """Rythme changé : l'échéance suivante se compte depuis la dernière servie, ``last``, jamais
+    avant aujourd'hui (constat R08-2, D-776) :
+
+        tous les 12 mois    ● 10.01.2027 (servie) ──────────────────▶ ○ 10.01.2028
+        tous les 3 mois     ● 10.01.2027 (servie) ──▶ ○ 10.04.2027, puis 10.07, 10.10…
+
+    « Le 31 » reste le 31 : une échéance ramenée au 28.02 est suivie du 31.05. ``None`` : plus
+    d'échéance possible."""
+    changed = Rhythm(every, unit, last)
+    rank = first_rank(changed, today)
+    if rank is None:
+        return None
+    by_month = unit in (Unit.MONTH, Unit.YEAR)
+    kept = rhythm.first_due.day if by_month and last.day == _month_end(last) else 0
+    # Le jour gardé (le 31) peut rendre encore à venir l'échéance d'un rang plus tôt.
+    for k in range(max(1, rank - 1), max(1, rank) + 1):
+        found = due(changed, k)
+        if found is None:
+            return None
+        if kept > found.day:
+            found = found.replace(day=min(kept, _month_end(found)))
+        if found >= today:
+            return Restart(found, last, k, every, unit)
+    return None
+
+
 def _created(rhythm: Rhythm, current: date, previous: date | None) -> date:
     """Jour de création : le délai avant l'échéance, jamais avant l'échéance précédente."""
     lead = min(rhythm.lead_days, (current - date.min).days)
@@ -170,6 +220,19 @@ _WORDS = {
     Unit.MONTH: ("Tous les mois", "Tous les {n} mois"),
     Unit.YEAR: ("Tous les ans", "Tous les {n} ans"),
 }
+
+
+_DURATIONS = {
+    Unit.DAY: ("jour", "jours"),
+    Unit.WEEK: ("semaine", "semaines"),
+    Unit.MONTH: ("mois", "mois"),
+    Unit.YEAR: ("an", "ans"),
+}
+
+
+def duration(every: int, unit: str) -> str:
+    """La durée d'un rythme : « 3 mois », « 1 an », « 2 semaines »."""
+    return f"{every} {_DURATIONS[Unit(unit)][every > 1]}"
 
 
 def describe(every: int, unit: str) -> str:

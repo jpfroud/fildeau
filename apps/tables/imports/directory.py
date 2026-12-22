@@ -24,7 +24,17 @@ from apps.directory.forms import clean_postal_code
 from apps.directory.models import Building, Requester, RequesterKind
 
 from . import values
-from .base import FILLED, NEW, PRESENT, Column, Kind, Line, Problem, line_numbers
+from .base import (
+    FILLED,
+    NEW,
+    PRESENT,
+    Column,
+    Kind,
+    Line,
+    Problem,
+    address_text,
+    line_numbers,
+)
 
 LABELS = [label for _value, label in RequesterKind.choices]
 KINDS = {values.heading(label): value for value, label in RequesterKind.choices}
@@ -46,7 +56,10 @@ FILLED_SOME = (
     "{count} clients déjà présents n'ont pas d'adresse sur leur fiche : celle du fichier y est "
     "ajoutée (lignes {lines})."
 )
+# Marques : la fiche du client est déjà là, ou naît d'une ligne du dessus.
+KNOWN, AGAIN = "known", "again"
 ZERO = "zero"  # marque : la fiche créée reçoit un téléphone complété par un 0
+SAME = " · même client que plus haut"
 ZERO_ONE = "1 téléphone complété par un 0."
 ZERO_SOME = "{count} téléphones complétés par un 0."
 PLACE = ("Rue", "Numéro", "NPA", "Localité")
@@ -128,6 +141,10 @@ class Directory(Kind):
         "fiche, si elle n'en a pas encore.",
         "Un client ou un immeuble déjà présent n'est ni repris ni changé.",
     )
+    shown = ("Client", "Type", "Téléphone", "E-mail", "Adresse")
+    created_link = "Voir les fiches créées"
+    completed_link = "Voir les fiches complétées"
+    list_route = "directory:index"
 
     def rules(self, line: Line) -> None:
         given = [title for title in PLACE if values.text(line.cells.get(title))]
@@ -161,7 +178,9 @@ class Directory(Kind):
             if len(there) > 1:
                 found.append(Problem("Nom du client", NAMESAKES))
                 continue
-            if not there:
+            if there:
+                line.marks.add(KNOWN)
+            else:
                 self._details(first.setdefault(client, line), line)
             address = sheet_address(line.values)
             before = written.setdefault(client, there[0].strip() if there else "")
@@ -176,6 +195,8 @@ class Directory(Kind):
 
     def _details(self, sheet: Line, line: Line) -> None:
         """Le téléphone et l'e-mail de la fiche à créer : les premiers écrits sur ses lignes."""
+        if sheet is not line:
+            line.marks.add(AGAIN)
         phone = line.values["phone"]
         if phone and (sheet is line or not sheet.values["phone"]):
             sheet.values["phone"] = phone
@@ -196,6 +217,15 @@ class Directory(Kind):
                 text = some if numbers[1:] else one
                 said.append(text.format(count=len(numbers), lines=line_numbers(numbers)))
         return said
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        row, name = line.values, line.values["name"]
+        phone, email = row["phone"], row["email"]
+        if line.marks & {KNOWN, AGAIN}:
+            # Sa fiche n'est pas changée : son téléphone et son e-mail ne sont pas écrits.
+            phone = email = ""
+            name += " · client déjà présent" if KNOWN in line.marks else SAME
+        return name, RequesterKind(row["kind"]).label, phone, email, address_text(row)
 
     def create(self, row: dict, *, actor) -> None:
         known = Requester.objects.filter(

@@ -53,9 +53,9 @@
           {% for photo, removable in photos %}
             <li class="thumb-item">
               {% if photo.has_thumbnail %}
-                <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
+                <a class="media-tile media-thumb" href="{% url 'attachments:photo_open' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
               {% else %}
-                <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
+                <a class="media-tile i-image" href="{% url 'attachments:photo_open' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
               {% endif %}
               {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
             </li>

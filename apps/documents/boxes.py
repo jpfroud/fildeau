@@ -29,8 +29,10 @@ BUILDING_ADD_LABEL = "Ajouter à l'immeuble"
 RECENT_SHOWN = 3
 
 
-def _rows(documents) -> list[catalog.Row]:
-    """Rangées de la rubrique (``documents/_row.html``) pour ces documents de la rubrique."""
+def _rows(documents, *, opened_from: str = "") -> list[catalog.Row]:
+    """Rangées de la rubrique (``documents/_row.html``) pour ces documents de la rubrique ;
+    ``opened_from`` : la fiche où ils sont, où « ‹ » ramène (« chantier=CH-2026-001 »)."""
+    query = f"?{opened_from}" if opened_from else ""
     return [
         catalog.Row(
             source=catalog.DOC,
@@ -38,7 +40,7 @@ def _rows(documents) -> list[catalog.Row]:
             title=document.title,
             nature=document.nature,
             at=document.uploaded_at,
-            url=reverse("documents:detail", args=[document.pk]),
+            url=reverse("documents:detail", args=[document.pk]) + query,
             target_label=targets.label(document.target),
             author=document.uploaded_by.display_name,
             team_visible=document.team_visible,
@@ -49,7 +51,14 @@ def _rows(documents) -> list[catalog.Row]:
 
 
 def _box(
-    request, found, *, title: str, empty: str, add_query: str, add_label: str = ADD_LABEL
+    request,
+    found,
+    *,
+    title: str,
+    empty: str,
+    add_query: str,
+    add_label: str = ADD_LABEL,
+    opened_from: str = "",
 ) -> SafeString:
     """Bloc de rangées de la rubrique (``documents/_box.html``) : les plus récents d'abord."""
     found = found.select_related(
@@ -60,7 +69,7 @@ def _box(
     context = {
         "title": title,
         "empty": empty,
-        "rows": _rows(found[:SHOWN_ON_PLACES]),
+        "rows": _rows(found[:SHOWN_ON_PLACES], opened_from=opened_from),
         "total": total,
         "shown": min(total, SHOWN_ON_PLACES),
         "office": office,
@@ -95,6 +104,7 @@ def worksite_documents(request, worksite) -> SafeString:
         title="Documents de l'immeuble",
         empty="Aucun document rangé sur l'immeuble.",
         add_query=f"chantier={worksite.number}",
+        opened_from=f"chantier={worksite.number}",
         # Relecture iOS du groupe 2, R-4 (D-538) : à côté de « Ajouter un document » du chantier.
         add_label=BUILDING_ADD_LABEL,
     )
@@ -116,11 +126,13 @@ def intervention_tiles(request, intervention, *, for_field: bool = False) -> lis
         )
         .order_by("-uploaded_at", "-pk")
     )
+    opened_from = f"?intervention={intervention.number}"
     tiles = [
         Tile(
             title=document.title,
             nature=catalog.LABELS[document.nature],
-            url=reverse("documents:detail", args=[document.pk]),
+            # « ‹ » de la fiche du document ramène à cette intervention (R52-5).
+            url=f"{reverse('documents:detail', args=[document.pk])}{opened_from}",
             icon=catalog.ICONS[document.nature],
         )
         for document in found

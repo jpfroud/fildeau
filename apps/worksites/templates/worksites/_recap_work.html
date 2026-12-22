@@ -4,7 +4,7 @@
   <p class="hint">{{ work.author }}{% dot %}{{ work.at|date:"d.m.Y" }}{% if work.step_label %}{% dot %}étape «&nbsp;{{ work.step_label }}&nbsp;»{% endif %}{% if work.note %} <span class="status status--late">{{ work.note }}</span>{% endif %}</p>
   {% if work.photos %}
     <ul class="ws-note-photos">
-      {% for photo in work.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" decoding="async"></a></li>{% endfor %}
+      {% for photo in work.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}?dans=travail"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" decoding="async"></a></li>{% endfor %}
     </ul>
   {% endif %}
 </li>

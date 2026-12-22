@@ -125,8 +125,10 @@ class DayCount:
     # Semaine validée : sa validation, et le calcul du moment pour l'écart (``days``).
     validation: object = field(default=None, compare=False, repr=False)
     live: DayCount | None = field(default=None, compare=False, repr=False)
-    # Plages de base du jour (arrêtées à l'instant pour aujourd'hui) moins les heures
-    # d'intervention saisies, en minutes : la répartition entre chantiers (spec 024, R8).
+    # Plages de base du jour (arrêtées à l'instant pour aujourd'hui), puis les mêmes moins les
+    # heures d'intervention saisies, en minutes : la répartition entre chantiers (spec 024, R8) et
+    # ce que les interventions leur retirent (R17-1, D-683).
+    ranges: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
     free: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
 
     @property
@@ -293,7 +295,8 @@ def count_day(facts: DayFacts) -> DayCount:
     covered = _merged(covered)
     timed = _merged((item.start, item.end) for item in facts.entries if item.start is not None)
     inside = _overlap(timed, planned)
-    free = () if facts.future else tuple(_without(_clipped(planned, facts.now), timed))
+    ranges = () if facts.future else tuple(_clipped(planned, facts.now))
+    free = tuple(_without(ranges, timed))
     outside = _length(timed) - _overlap(timed, covered)
     for item in facts.entries:
         if item.start is not None:
@@ -315,6 +318,7 @@ def count_day(facts: DayFacts) -> DayCount:
         total=total,
         surplus=raw - total,
         items=_items(facts),
+        ranges=ranges,
         free=free,
     )
 

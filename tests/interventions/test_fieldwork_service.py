@@ -585,7 +585,7 @@ def test_a_resent_form_records_nothing_twice(planned, technicien):
 def test_a_token_from_another_form_is_refused(planned, other, technicien):
     token = _token()
     fieldwork.start(other, actor=technicien, token=token)
-    with pytest.raises(ValidationError, match="Rechargez"):
+    with pytest.raises(ValidationError, match="recommencez depuis sa dernière version"):
         fieldwork.start(planned, actor=technicien, token=token)
     assert _status(planned) == Status.PLANIFIEE
 

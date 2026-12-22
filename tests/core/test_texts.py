@@ -15,6 +15,7 @@ from apps.core.templatetags.texts import (
     chf_text,
     de,
     dotted,
+    file_size,
     keep_number,
     long_date,
     mail_link,
@@ -67,6 +68,26 @@ def test_a_number_in_a_title_is_never_cut(title, shown):
     texte, toujours échappé."""
     page = Template("{% load texts %}{{ title|whole_numbers }}").render(Context({"title": title}))
     assert page == shown.replace("[", '<span class="nobr">').replace("]", "</span>")
+
+
+@pytest.mark.parametrize(
+    ("size", "shown"),
+    [
+        (0, "1 Ko"),
+        (812, "1 Ko"),
+        (41_472, "41 Ko"),
+        (1_023_487, "999 Ko"),
+        (1_023_488, "1 Mo"),
+        (2_516_582, "2,4 Mo"),
+        (40 * 1024 * 1024, "40 Mo"),
+        (50 * 1024 * 1024, "50 Mo"),
+        (None, ""),
+    ],
+)
+def test_a_file_size_is_written_in_ko_and_mo(size, shown):
+    """R52-7, D-697 : « 40,5 Kio », « 40,0 Mio » ne disent rien à personne ; un petit fichier n'a
+    jamais une taille nulle."""
+    assert file_size(size) == shown.replace(" ", "\u00a0")
 
 
 def test_the_separator_is_drawn_on_a_space():

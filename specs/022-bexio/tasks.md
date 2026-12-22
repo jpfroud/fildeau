@@ -236,13 +236,13 @@
 
 ### Tests for User Story 4
 
-- [ ] T032 [P] [US4] Essais d'abord de `invoice_by_system` pour une intervention (`tests/interventions/`) : seulement depuis « Terminée », journal « Système », référence gardée, références en double rendues comme par `apply` (`Outcome.duplicates`, FR-031) ; la saisie à la main reste inchangée (RV7).
-- [ ] T033 [P] [US4] Essais d'abord de `worksites.services.invoice_by_system(worksite, reference, *, prepared_by)` dans `tests/worksites/` (tâche T2 de la revue, RV2) :
+- [X] T032 [P] [US4] Essais d'abord de `invoice_by_system` pour une intervention (`tests/interventions/`) : seulement depuis « Terminée », journal « Système », référence gardée, références en double rendues comme par `apply` (`Outcome.duplicates`, FR-031) ; la saisie à la main reste inchangée (RV7).
+- [X] T033 [P] [US4] Essais d'abord de `worksites.services.invoice_by_system(worksite, reference, *, prepared_by)` dans `tests/worksites/` (tâche T2 de la revue, RV2) :
   - chantier terminé facturé avec `invoiced_by` = `prepared_by` ;
   - chantier annulé ou non terminé refusé ;
   - référence saisie à la main gardée ; journal « Système » ;
   - `set_invoice` inchangé.
-- [ ] T034 [P] [US4] Essais dans `tests/bexio/test_sync.py` :
+- [X] T034 [P] [US4] Essais dans `tests/bexio/test_sync.py` :
   - 8, 9, 16 et 31 → « Facturée » avec le numéro (journal « Facturée d'après bexio ») ; 7 ne change rien ;
   - 19 et 404 signalés (`Draft.problem`), nouvel essai possible (`Draft.attempt` + 1) ;
   - référence à la main jamais écrasée (`reference_differs`) ; remise en brouillon signalée (`reverted`) ;
@@ -254,19 +254,19 @@
 
 ### Implementation for User Story 4
 
-- [ ] T035 [US4] Fonctions système (RV2), appelées seulement par `apps/bexio/sync.py` (frontière, T014) :
+- [X] T035 [US4] Fonctions système (RV2), appelées seulement par `apps/bexio/sync.py` (frontière, T014) :
   - `invoice_by_system(intervention, reference)` dans `apps/interventions/billing.py` ;
   - `invoice_by_system(worksite, reference, *, prepared_by)` dans `apps/worksites/services.py`.
-- [ ] T036 [US4] Passe de relecture dans `apps/bexio/sync.py` (research.md R9 ; D-382, D-388) :
+- [X] T036 [US4] Passe de relecture dans `apps/bexio/sync.py` (research.md R9 ; D-382, D-388) :
   - passe bornée commune à la nuit et au bouton, du plus anciennement lu au plus récent ;
   - champs tenus à jour : `Draft.read_at`, `Draft.bexio_status`, `Draft.invoiced_at`, `Draft.problem` (valeurs et sens : data-model.md, « Problèmes »), `Draft.state`, `Connection.last_sync_at` ;
   - une transaction courte par ligne ; reprise des lignes abandonnées (RV3) ;
   - 429 → pause commune et arrêt ; 401 → un renouvellement puis un seul nouvel essai.
-- [ ] T037 [US4] Commande `apps/bexio/management/commands/bexio_sync.py` et bouton ([contracts/routes.md](contracts/routes.md), « Commande et serveur ») :
+- [X] T037 [US4] Commande `apps/bexio/management/commands/bexio_sync.py` et bouton ([contracts/routes.md](contracts/routes.md), « Commande et serveur ») :
   - dernière ligne `RESULT bexio off` (sans activation, ou aucun compte relié), `renew`, `paused` ou `read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas ;
   - vue `bexio:refresh` (« Relire bexio maintenant ») et en-tête d'« À facturer » avec la dernière relecture ;
   - essais.
-- [ ] T038 [US4] Serveur (tâches T7 et T8 de la revue, RV5 et A3) :
+- [X] T038 [US4] Serveur (tâches T7 et T8 de la revue, RV5 et A3) :
   - `deploy/bin/fildeau.py` : sous-commande `bexio-sync` dans `PRODUCTION_ONLY`, qui lance la commande dans un conteneur jetable de la version en service et lit la seule ligne `RESULT` (sans elle, code d'erreur) ;
   - `deploy/systemd/fildeau-bexio.service` (`TimeoutStartSec=20min`) et `deploy/systemd/fildeau-bexio.timer` (05:30) avec `Persistent=true` comme `fildeau-backup.timer` (rattrapage après un arrêt du serveur, checklist CHK046), installés par `deploy/server/bootstrap.sh` ;
   - essais `tests/ops/` : classement des commandes, ligne `RESULT`, minuteur.

@@ -24,7 +24,7 @@ from apps.directory.models import Requester
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.models import duration_label
 
-from . import client, contacts, drafts
+from . import client, contacts, drafts, sync
 from . import connection as bexio_connection
 from .client import BexioError
 from .forms import ContactCreateForm
@@ -373,3 +373,40 @@ def intervention_draft(request, number):
         text += " Il ne contient que la ligne de rappel : sans heure ni matériel saisis."
     messages.success(request, text)
     return back
+
+
+# --- Relecture au bouton (US4, R9) --------------------------------------------------------------
+
+
+def _count(number: int, one: str, many: str, none: str) -> str:
+    if not number:
+        return none
+    return f"1 {one}" if number == 1 else f"{number} {many}"
+
+
+@bexio_view("office")
+@require_POST
+def refresh(request):
+    """« Relire bexio maintenant » : la passe de nuit, bornée à 15 s et 30 lectures."""
+    result = sync.run(sync.BUTTON)
+    if result.state == "off":
+        messages.error(request, "Aucun compte bexio n'est relié : rien à relire.")
+    elif result.state == "renew":
+        messages.error(request, client.MESSAGES[Problem.RENEW])
+    elif result.state in ("paused", "stopped"):
+        messages.error(request, f"Relecture interrompue. {result.message}")
+    else:
+        parts = (
+            _count(result.read, "brouillon relu", "brouillons relus", "aucun brouillon à relire"),
+            _count(
+                result.invoiced,
+                "facture passée « Facturée »",
+                "factures passées « Facturée »",
+                "aucune facture passée « Facturée »",
+            ),
+            _count(
+                result.problems, "point à vérifier", "points à vérifier", "aucun point à vérifier"
+            ),
+        )
+        messages.success(request, f"Relecture de bexio faite : {', '.join(parts)}.")
+    return redirect("billing:to_invoice")

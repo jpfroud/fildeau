@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from django.utils.html import format_html_join
 from django.utils.safestring import SafeString
 
 from .appointments import Appointment
@@ -242,8 +243,9 @@ def register_invoice_notes(maker: NoteMaker) -> NoteMaker:
 
 
 def invoice_notes(request, intervention) -> SafeString:
-    return SafeString(
-        "".join(maker(request, intervention=intervention) for maker in _invoice_notes)
+    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription."""
+    return format_html_join(
+        "", "{}", ((maker(request, intervention=intervention),) for maker in _invoice_notes)
     )
 
 
@@ -254,7 +256,7 @@ def register_invoice_header(maker: NoteMaker) -> NoteMaker:
 
 
 def invoice_header(request) -> SafeString:
-    return SafeString("".join(maker(request) for maker in _invoice_headers))
+    return format_html_join("", "{}", ((maker(request),) for maker in _invoice_headers))
 
 
 def register_material_listener(listener: MaterialListener) -> MaterialListener:

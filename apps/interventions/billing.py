@@ -312,3 +312,38 @@ def invoice_rows(interventions) -> list[InvoiceRow]:
         )
         for intervention in interventions
     ]
+
+
+# « Facturée » d'après bexio (spec 022, FR-030, FR-031 ; revue RV2) : la relecture de bexio est
+# seule à l'appeler (frontière, tests/test_boundaries.py) ; la saisie à la main reste ``apply``.
+
+
+@transaction.atomic
+def invoice_by_system(intervention, reference) -> Outcome:
+    """Passe une intervention « Terminée » à « Facturée » avec le numéro de la facture bexio.
+
+    Mêmes règles que la saisie à la main (D-045) : seulement depuis « Terminée », référence
+    nettoyée et vérifiée de la même façon, doublons rendus comme par ``apply`` ; journal
+    « Système » (sans auteur). Une intervention qui n'est plus « Terminée » ne change pas, et
+    une référence déjà saisie n'est jamais remplacée : ``changed`` est faux.
+    """
+    reference = clean_reference(reference)
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    if current.status != Status.TERMINEE:
+        return Outcome(changed=False, duplicates=())
+    before = current.status
+    current.status = Status.FACTUREE
+    current.invoice_ref = reference
+    current.version += 1
+    current.save(update_fields=["status", "invoice_ref", "version", "updated_at"])
+    _journal(current, None, "bexio.invoiced", "status", Status(before).label, Status.FACTUREE.label)
+    _journal(current, None, "intervention.update", "invoice_ref", "", reference)
+    workers = frozenset(current.assignments.values_list("worker_id", flat=True))
+    appointment = Appointment.of(current)
+    extensions.planning_changed(
+        current,
+        extensions.PlanningSnapshot(before, appointment, workers),
+        extensions.PlanningSnapshot(current.status, appointment, workers),
+        None,
+    )
+    return Outcome(duplicates=duplicates_of(reference, current))

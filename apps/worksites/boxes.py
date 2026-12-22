@@ -13,6 +13,7 @@ Un sous-traitant (lot F11, revue R3) ne reçoit que les encadrés inscrits avec
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 
+from django.utils.html import format_html_join
 from django.utils.safestring import SafeString
 
 Maker = Callable[..., SafeString]
@@ -84,7 +85,8 @@ def register_invoice_notes(maker: Maker) -> Maker:
 
 
 def invoice_notes(request, number: str) -> SafeString:
-    return SafeString("".join(maker(request, number=number) for maker in _invoice_notes))
+    notes = ((maker(request, number=number),) for maker in _invoice_notes)
+    return format_html_join("", "{}", notes)
 
 
 def register_deposit_notes(maker: Maker) -> Maker:
@@ -94,7 +96,9 @@ def register_deposit_notes(maker: Maker) -> Maker:
 
 
 def deposit_notes(request, deposit_pk: int) -> SafeString:
-    return SafeString("".join(maker(request, deposit_pk=deposit_pk) for maker in _deposit_notes))
+    return format_html_join(
+        "", "{}", ((maker(request, deposit_pk=deposit_pk),) for maker in _deposit_notes)
+    )
 
 
 def register_creation_block(maker: Maker) -> Maker:

@@ -384,9 +384,11 @@ install_files() {
     fi
     # Relève des bons (spec 009) : le minuteur tourne, mais rien ne se lance sans
     # config/intake.env (fildeau intake-setup). Notifications (spec 004) : passe chaque minute.
-    # Entretiens périodiques (lot F14) : passage chaque jour à 07:00.
+    # Entretiens périodiques (lot F14) : passage chaque jour à 07:00. bexio (lot F13) : relecture
+    # chaque jour à 05:30, sans effet tant que config/bexio.env n'est pas posé.
     systemctl enable --now --quiet fildeau-backup.timer fildeau-restore-test.timer \
-        fildeau-intake.timer fildeau-notifications.timer fildeau-recurring.timer
+        fildeau-intake.timer fildeau-notifications.timer fildeau-recurring.timer \
+        fildeau-bexio.timer
     # Surveillance (FR-054) : relancée pour prendre la nouvelle commande fildeau.
     systemctl enable --quiet fildeau-watch.service
     systemctl restart fildeau-watch.service

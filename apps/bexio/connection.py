@@ -37,6 +37,8 @@ SCOPES = (
 )
 RENEW_MARGIN = timedelta(seconds=60)
 REVOKE_SECONDS = 5  # révocation essayée, jamais attendue plus (H-08)
+REVOKE_HINT = "refresh_token"  # sorte de jeton révoquée (RFC 7009), jamais un jeton
+ERASED = ""  # valeur d'un jeton effacé
 SUCCESS_EVERY = timedelta(seconds=60)
 SYSTEM = "Système"
 _UNSET = object()
@@ -164,7 +166,7 @@ def disconnect(actor) -> None:
             deadline=Deadline(REVOKE_SECONDS),
             form={
                 "token": refresh,
-                "token_type_hint": "refresh_token",
+                "token_type_hint": REVOKE_HINT,
                 "client_id": settings.BEXIO_CLIENT_ID,
                 "client_secret": settings.BEXIO_CLIENT_SECRET,
             },
@@ -377,8 +379,8 @@ def _mark_renew(pk: int) -> None:
     with transaction.atomic():
         changed = Connection.objects.filter(pk=pk, state=ConnectionState.CONNECTED).update(
             state=ConnectionState.RENEW,
-            access_token="",
-            refresh_token="",
+            access_token=ERASED,
+            refresh_token=ERASED,
             access_expires_at=None,
             last_problem_at=timezone.now(),
             last_problem=Problem.RENEW,

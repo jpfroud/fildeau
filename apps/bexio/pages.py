@@ -17,7 +17,7 @@ from django.utils.safestring import SafeString
 from apps.interventions.models import MaterialLine, Status
 
 from . import connection as bexio_connection
-from . import contacts, drafts
+from . import contacts, drafts, sync
 from .models import Draft, DraftProblem, DraftState
 
 NOTHING = SafeString("")
@@ -103,6 +103,8 @@ def invoice_header(request):
         "connection": connection,
         "usable": bexio_connection.usable(connection),
         "problems": _board(request).problems,
+        "old": sync.last_sync_is_old(connection),
+        "csrf_token": get_token(request),
     }
     return render_to_string("bexio/_invoice_header.html", context)
 

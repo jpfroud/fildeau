@@ -789,4 +789,4 @@ def test_only_the_bexio_sync_marks_invoices_by_system():
         for name in _bexio_files_matching(r"\binvoice_by_system\(")
         if name not in ("interventions/billing.py", "worksites/services.py")
     ]
-    assert callers in ([], ["bexio/sync.py"]), callers
+    assert callers == ["bexio/sync.py"], callers

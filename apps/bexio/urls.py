@@ -24,4 +24,5 @@ urlpatterns = [
         views.intervention_draft,
         name="intervention_draft",
     ),
+    path("bexio/relire/", views.refresh, name="refresh"),
 ]

@@ -127,7 +127,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
 
     # Numéro d'intervention : seulement pour un document rattaché à une intervention (D-368).
     number = page.get_by_label(re.compile(r"^Numéro de l'intervention"))
-    expect(page.get_by_label("Entreprise", exact=True)).to_be_checked()
+    expect(page.get_by_label("Notre entreprise", exact=True)).to_be_checked()
     expect(number).to_be_hidden()
     page.get_by_label("Intervention (n°)", exact=True).check()
     expect(number).to_be_visible()

@@ -39,7 +39,8 @@ FILES_HINT = (
 
 def rubric_choices() -> list:
     """Depuis la rubrique : l'entreprise, ou une intervention par son numéro."""
-    return [(targets.COMPANY, "Entreprise"), (targets.NUMBER, "Intervention (n°)")]
+    # « Notre entreprise » (C-G12, décision 23) : ailleurs, « Entreprise » est une autre société.
+    return [(targets.COMPANY, "Notre entreprise"), (targets.NUMBER, "Intervention (n°)")]
 
 
 class DocumentForm(forms.Form):

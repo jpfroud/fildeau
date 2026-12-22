@@ -101,6 +101,17 @@ def test_the_pages_are_also_above_the_list(office, bureau):
     assert "en haut de la liste" not in one and "Page 1 sur" not in one
 
 
+def test_our_company_is_named_as_ours(office, bureau):
+    """C-G12, décision 23, point 9 de f4 dans « décidé contre fait » : dans « Documents »,
+    « Entreprise » voulait dire « chez nous » alors que le Répertoire et les sous-traitants
+    l'emploient pour une autre société ; on écrit « Notre entreprise »."""
+    factories.document(bureau, name="charte-fictive.pdf")
+    listed = office.get(URL).content.decode()
+    assert ">Notre entreprise<" in listed and ">Entreprise<" not in listed
+    form = office.get(reverse("documents:add")).content.decode()
+    assert "Notre entreprise</label>" in form
+
+
 def test_each_row_leads_to_its_place(office, bureau, mine):
     attachment = add_attachment(
         mine, test_files.pdf("schema.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau

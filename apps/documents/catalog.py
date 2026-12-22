@@ -58,7 +58,7 @@ NATURES = {
     Nature.BON: "Bons de travail",
 }
 TARGETS = {
-    "entreprise": "Entreprise",
+    "entreprise": "Notre entreprise",  # C-G12, décision 23
     "immeubles": "Immeubles et lieux",
     "chantiers": "Chantiers",
     "interventions": "Interventions",

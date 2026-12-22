@@ -350,3 +350,29 @@ def test_a_step_finished_early_frees_the_next_days(hours, login_client, directio
     [row] = [row for row in week.rows if row.worker == technicien]
     [bar] = [bar for bar in row.bars if bar.site]
     assert (bar.site.end, bar.site.done) == (friday, False)
+
+
+# Les chantiers du jour dans la liste du jour (recette R25-2) ---------------------------------
+
+
+def test_the_day_list_shows_the_steps_of_the_day_in_green(
+    hours, login_client, direction, bureau, technicien
+):
+    """La liste du jour montre tout le travail du jour, chantiers compris, comme la semaine : une
+    rangée verte par étape, à son moment (« Matin » avant « Journée », R-32), avec son équipe ;
+    « Qui est disponible » les dit toujours sous le nom de chacun."""
+    site = make.worksite(direction, name="Villa des Essais", team=[technicien])
+    team = [technicien]
+    make.step(site, direction, label="Gros œuvre", start=MONDAY, end=WEDNESDAY, team=team)
+    morning = make.step(site, direction, label="Sanitaire", start=TUESDAY, team=team)
+    Step.objects.filter(pk=morning.pk).update(slot="matin")
+    view = agenda.day(TUESDAY, today=MONDAY)
+    shown = [
+        (visit.when, visit.site.step, [m.worker for m in visit.people]) for visit in view.visits
+    ]
+    assert shown == [("Matin", "Sanitaire", [technicien]), ("Journée", "Gros œuvre", [technicien])]
+    page = login_client(bureau).get(reverse("planning:day"), {"jour": TUESDAY.isoformat()})
+    page = unescape(page.content.decode())
+    assert page.count('<span class="bar visit-bar ws-bar">') == 2
+    assert "Villa des Essais – Gros œuvre" in page and "Étape 1 sur 2" in page
+    assert "Aucun rendez-vous ce jour." not in page

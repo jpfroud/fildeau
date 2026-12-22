@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core.policies import access_policy
@@ -21,7 +22,7 @@ from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .forms_planning import NewAppointmentForm, prefill
-from .models import ContactRole, duration_label
+from .models import ContactRole, Status, duration_label
 from .planning import name_order
 from .services import PLANNABLE
 
@@ -104,7 +105,12 @@ def create(request):
                 )
             )
             _report_created(request, created, len(added))
-            return redirect("interventions:detail", number=created.intervention.number)
+            target = reverse("interventions:detail", kwargs={"number": created.intervention.number})
+            # Travail déjà fait : ses heures ne sont pas créées (D-461) ; la fiche propose de les
+            # ajouter (cahier de recette, V3).
+            if created.outcome == creation.DONE:
+                target += "?fait=1"
+            return redirect(target)
     return request_form_page(
         request,
         form,
@@ -175,6 +181,23 @@ def with_attachments(count: int) -> str:
     return f", avec {count} pièce{'s' if count > 1 else ''} jointe{'s' if count > 1 else ''}"
 
 
+def _hours_prompt(request, intervention):
+    """Après « Travail déjà fait » (D-461), aucune heure n'est créée au nom des intervenants :
+    la fiche le dit et propose de les ajouter, tant qu'aucune n'est saisie (cahier de recette,
+    V3). ``?fait=1`` vient de l'enregistrement."""
+    if request.GET.get("fait") != "1" or intervention.status != Status.TERMINEE:
+        return None
+    if intervention.time_entries.filter(removed_at__isnull=True).exists():
+        return None
+    workers = sorted(
+        (a.worker for a in intervention.assignments.select_related("worker")), key=name_order
+    )
+    if not workers:
+        return None
+    names = _and_list([worker.display_name for worker in workers])
+    return {"names": names, "several": len(workers) > 1}
+
+
 def detail_page(request, intervention, *, add_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
     location, contact = intervention.location, intervention.onsite_contact
@@ -199,6 +222,7 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        "hours_prompt": _hours_prompt(request, intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».

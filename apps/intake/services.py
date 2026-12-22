@@ -24,7 +24,8 @@ from apps.interventions import services as interventions
 from apps.interventions.models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
 
 from . import notify, proposals, reading
-from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
+from .body import clean
+from .models import FOLDER, OrderStatus, Problem, Reading, ReceivedOrder, SenderMemory, Source
 
 RETENTION = timedelta(days=90)
 # Fichier écrit sans ligne (processus tué entre les deux) : effacé après ce délai (R5).
@@ -32,6 +33,10 @@ ORPHAN_AGE = timedelta(days=2)
 OBJECT_TYPE = "received_order"
 PROCESSED = "processed"
 NO_FILE = "no_file"
+# Bon sans fichier (D-449) : une ligne « aucune pièce jointe » devient une intervention, une
+# ligne dont la pièce a été écartée (le vrai bon) ne peut être que classée sans suite.
+NO_FILE_MESSAGE = "Ce bon n'a pas de fichier : créez l'intervention ou classez-le sans suite."
+ONLY_DISMISS_MESSAGE = "Ce bon n'a pas de fichier : il ne peut être que classé sans suite."
 ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
 NOT_ATTACHED = "not_attached"
 NOT_ATTACHED_MESSAGE = "Ce bon n'est plus joint à une intervention : rien n'a été changé."
@@ -99,8 +104,8 @@ def prepare(
     return Prepared(photo.as_file(), photo.checked, checked.sha256)
 
 
-def _create(item: Prepared, name: str, *, source, actor, envelope) -> ReceivedOrder:
-    proposal = proposals.propose(item.text, envelope.sender)
+def _create(item: Prepared, name: str, *, source, actor, envelope, body="") -> ReceivedOrder:
+    proposal = proposals.propose(item.text, envelope.sender, body=body)
     order = ReceivedOrder.objects.create(
         source=source,
         file=name,
@@ -134,20 +139,23 @@ def announce(orders: list[ReceivedOrder], actor=None) -> None:
 
 
 def store(
-    prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE
+    prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE, body=""
 ) -> list[ReceivedOrder]:
     """Fichiers écrits sous un nom tiré au hasard, puis lignes et journal en une transaction.
 
     Un échec (dont un e-mail déjà reçu : contrainte unique, FR-006) efface les fichiers écrits.
     La réception (le dépôt, ou toute la relève) prévient le bureau ensuite : ``announce``.
+    ``body`` : corps de l'e-mail, pour les propositions d'un bon seul (D-447) ; jamais gardé.
     """
+    if body and len(prepared) != 1:
+        raise ValueError("Le corps d'un e-mail ne sert qu'à un e-mail qui n'apporte qu'un bon.")
     written: list[str] = []
     try:
         for item in prepared:
             written.append(save_upload(generated_name(FOLDER, item.checked), item.content))
         with transaction.atomic():
             return [
-                _create(item, name, source=source, actor=actor, envelope=envelope)
+                _create(item, name, source=source, actor=actor, envelope=envelope, body=body)
                 for item, name in zip(prepared, written, strict=True)
             ]
     except BaseException:
@@ -156,14 +164,23 @@ def store(
         raise
 
 
-def store_problem(problem: str, *, envelope: Envelope) -> ReceivedOrder:
-    """E-mail sans pièce jointe utilisable : une ligne à traiter sans fichier (FR-005)."""
+def store_problem(problem: str, *, envelope: Envelope, body: str = "") -> ReceivedOrder:
+    """E-mail sans pièce jointe utilisable : une ligne à traiter sans fichier (FR-005).
+
+    Pour un e-mail sans aucune pièce jointe (D-445, D-449), ``body`` est son corps : le texte
+    gardé pour le bureau (nettoyé, 5 000 caractères au plus) et ses propositions, lues dans ce
+    texte gardé, que le bureau voit. Une autre raison n'a jamais de texte."""
+    if body and problem != Problem.NO_ATTACHMENT:
+        raise ValueError("Seul un e-mail sans pièce jointe garde son texte (D-449).")
+    text, cut = clean(body) if body else ("", False)
     with transaction.atomic():
         order = ReceivedOrder.objects.create(
             source=Source.EMAIL,
             problem=problem,
+            message_text=text,
+            message_cut=cut,
             **envelope.fields(),
-            **proposals.propose("", envelope.sender).fields(),
+            **proposals.propose("", envelope.sender, body=text).fields(),
         )
         record(
             "bon.receive",
@@ -185,22 +202,38 @@ def _locked(order: ReceivedOrder, *expected: str) -> ReceivedOrder:
     return current
 
 
+def no_file_message(order: ReceivedOrder) -> str:
+    """Refus d'une action qui demande un fichier, selon ce que la ligne permet encore."""
+    return NO_FILE_MESSAGE if order.can_create else ONLY_DISMISS_MESSAGE
+
+
 def _require_file(order: ReceivedOrder) -> None:
+    """« Rattacher » demande un fichier : il devient la pièce jointe « Bon de travail »."""
     if not order.has_file:
-        raise ValidationError(
-            "Ce bon n'a pas de fichier : il ne peut être que classé sans suite.", code=NO_FILE
-        )
+        raise ValidationError(no_file_message(order), code=NO_FILE)
+
+
+def _require_creatable(order: ReceivedOrder) -> None:
+    """« Créer l'intervention » : un fichier, ou une ligne « aucune pièce jointe » (D-449)."""
+    if not order.can_create:
+        raise ValidationError(ONLY_DISMISS_MESSAGE, code=NO_FILE)
 
 
 def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reason="") -> None:
+    """Bon traité. Devenu une intervention ou rattaché, il perd le texte de l'e-mail et les
+    propositions qui nomment une personne (D-446, R3) : l'intervention les porte désormais.
+    Classé sans suite, il les garde jusqu'à la purge (« Remettre à traiter »)."""
     order.status = status
     order.processed_at = timezone.now()
     order.processed_by = actor
     order.intervention = intervention
     order.dismiss_reason = reason
-    order.save(
-        update_fields=["status", "processed_at", "processed_by", "intervention", "dismiss_reason"]
-    )
+    fields = ["status", "processed_at", "processed_by", "intervention", "dismiss_reason"]
+    if status in (OrderStatus.DEMANDE, OrderStatus.RATTACHE):
+        for name, value in ReceivedOrder.erased().items():
+            setattr(order, name, value)
+        fields += ReceivedOrder.PERSONAL_FIELDS
+    order.save(update_fields=fields)
 
 
 def remember_sender(order: ReceivedOrder, requester) -> None:
@@ -265,9 +298,10 @@ def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> li
 def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
     """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes.
 
-    Retourne la demande et les pièces jointes ajoutées (le bon d'abord)."""
+    Retourne la demande et les pièces jointes ajoutées (le bon d'abord, s'il a un fichier ; une
+    ligne « aucune pièce jointe » n'en a pas, D-449)."""
     order = _locked(order, OrderStatus.A_TRAITER)
-    _require_file(order)
+    _require_creatable(order)
     intervention = interventions.submit_request(data, actor=actor)
     _close(order, OrderStatus.DEMANDE, actor=actor, intervention=intervention)
     remember_sender(order, intervention.requester)
@@ -278,6 +312,8 @@ def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
         object_id=order.pk,
         new_value=intervention.number,
     )
+    if not order.has_file:
+        return intervention, attachments.add_all(intervention, documents, actor=actor)
     return intervention, _move_file(order, intervention, actor=actor, documents=documents)
 
 
@@ -413,9 +449,21 @@ def _orphans(now: datetime) -> list[str]:
     return [path for path in candidates if path not in named]
 
 
+def _empty_processed() -> int:
+    """Bons traités qui gardent un texte ou une proposition personnelle (traités par la
+    version d'avant pendant une mise en ligne, D-071) : vidés ; seul leur nombre est dit."""
+    erased = ReceivedOrder.erased()
+    return (
+        ReceivedOrder.objects.filter(status__in=(OrderStatus.DEMANDE, OrderStatus.RATTACHE))
+        .exclude(**erased)
+        .update(**erased)
+    )
+
+
 def purge(now: datetime | None = None) -> str:
     """Purge de nuit (D-177) : bons sans suite classés depuis plus de 90 jours (ligne, puis
-    fichier après la transaction) et fichiers restés sans ligne."""
+    fichier après la transaction), fichiers restés sans ligne, et texte et propositions
+    personnelles restés sur un bon traité (spéc. 026, R3)."""
     now = now or timezone.now()
     with transaction.atomic():
         rows = list(
@@ -428,12 +476,14 @@ def purge(now: datetime | None = None) -> str:
         if count:
             record("bon.purge", object_type=OBJECT_TYPE, new_value=count)
             transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
+        emptied = _empty_processed()
     orphans = _orphans(now)
     for path in orphans:
         default_storage.delete(path)
-    if not count and not orphans:
+    if not count and not orphans and not emptied:
         return ""
     return (
         f"Bons reçus : {count} bon(s) sans suite de plus de 90 jours effacé(s) ; "
-        f"{len(orphans)} fichier(s) sans ligne effacé(s)."
+        f"{len(orphans)} fichier(s) sans ligne effacé(s) ; "
+        f"{emptied} bon(s) traité(s) vidé(s) de leur texte et de leurs propositions."
     )

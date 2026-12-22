@@ -358,3 +358,13 @@ def test_a_building_gone_shows_no_list(office, bureau, value):
     assert "corrigez le filtre signalé" in page
     assert f"<p>{escape(tracking.PLACE_GONE)}</p>" in page
     assert ROW_NUMBER.findall(page) == []
+
+
+def test_an_empty_list_says_whether_filters_hide_it(office):
+    # Cahier de recette : sans filtre, rien n'est à traiter ; avec un filtre, rien n'y correspond.
+    page = office.get(URL).content.decode()
+    assert "Aucune intervention à traiter pour l'instant." in page
+    assert "ne correspond à ces filtres" not in page
+    page = office.get(URL, {"q": "introuvable"}).content.decode()
+    assert "Aucune intervention ne correspond à ces filtres." in page
+    assert "à traiter pour l'instant" not in page

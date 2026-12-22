@@ -28,7 +28,7 @@ Toutes les colonnes ajoutées ont un `db_default` : une ligne écrite par la ver
 
 | État du bon | Texte du message | Nom, rôle, téléphone, problème | Étage, régie, référence, adresse |
 |---|---|---|---|
-| À traiter (reçu) | gardé (bon sans fichier) | gardés | gardés |
+| À traiter (reçu) | gardé (ligne « aucune pièce jointe », D-449) | gardés | gardés |
 | Sans suite (« Classer sans suite ») | gardé | gardés | gardés |
 | Remis à traiter (« Remettre à traiter ») | gardé | gardés | gardés |
 | Demande créée (« Créer l'intervention ») | effacé | effacés | gardés |
@@ -44,7 +44,7 @@ Effacement : `services.create_request` et `services.attach`, dans leur transacti
 - Jamais copiés dans le journal (`AuditEntry`), les notifications, les exports ou les messages d'erreur ; jamais servis à un technicien (vues `@office`, 403).
 - `message_text` n'est affiché qu'échappé, en texte (`white-space: pre-wrap`) : aucun lien actif, aucune image, aucun HTML.
 
-## Formulaire préremplie (`intake.views.initial_for`)
+## Formulaire prérempli (`intake.views.initial_for`)
 
 | Champ du formulaire (`RequestForm`) | Source |
 |---|---|

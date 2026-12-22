@@ -93,7 +93,6 @@ NEXT_LOTS = {
     "fleet/reception.html",
     "fleet/vehicle.html",
     "fleet/vehicles.html",
-    "intake/create_request.html",
     "interventions/planning/_week.html",
     "interventions/planning/day.html",
     "interventions/planning/month.html",

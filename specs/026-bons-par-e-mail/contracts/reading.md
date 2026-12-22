@@ -23,7 +23,7 @@ Contrat des fonctions pures que les essais exercent directement. Règles détail
 
 ## Relève (`apps/intake/mailbox.py`)
 
-- `Fetcher.process` tire le corps (`body.body_of`) d'un e-mail lu ; `Fetcher.store` le passe à `services.store` et `services.store_problem` seulement si l'e-mail donne un seul bon (un fichier sans ligne, ou une ligne sans fichier) ; sinon le corps est oublié.
+- `Fetcher.handle` tire le corps (`body.body_of`) d'un e-mail lu ; `Fetcher.store` le passe à `services.store` et `services.store_problem` seulement si l'e-mail donne un seul bon (un bon avec fichier, ou une ligne « aucune pièce jointe », D-449 ; `Received.reads_body`) (un fichier sans ligne, ou une ligne sans fichier) ; sinon le corps est oublié.
 - `services.store_problem(problem, envelope=…, body="")` garde `body.clean(body)` dans `message_text` et `message_cut` et calcule les propositions sur le corps seul.
 - Le corps ne passe jamais dans un message de journal, une exception remontée ou une notification.
 

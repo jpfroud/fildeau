@@ -89,7 +89,7 @@ Le texte d'un e-mail gardé avec un bon sans fichier contient des données perso
 - Un problème très long : proposé coupé à la longueur de la description (5 000 caractères), la coupure dite.
 - Un e-mail en HTML seul : son texte est tiré de la mise en page (tableaux compris), sans jamais exécuter ni charger quoi que ce soit ; ce qui ne se lit pas comme du texte est ignoré.
 - Une réponse qui cite l'ancien message (« > ») ou une signature : le texte cité n'est pas repris dans la description proposée.
-- Un e-mail avec des pièces jointes utilisables : son corps sert aux propositions de chacun de ses bons, mais il n'est pas gardé.
+- Un e-mail avec une seule pièce jointe utilisable : son corps complète les propositions de ce bon, après le texte du PDF, mais il n'est pas gardé (avec plusieurs bons, voir plus bas : aucune proposition tirée du corps, D-447).
 - Un ancien bon sans fichier, reçu avant ce changement : il n'a pas de texte ; « Créer l'intervention » s'ouvre sans description, comme un formulaire vide.
 - Un bon sans fichier « Rattacher à une intervention » : non proposé (il n'y a pas de fichier à joindre) ; « Classer sans suite » reste possible.
 - Un e-mail qui apporte plusieurs bons : son corps ne donne aucune proposition ; chaque bon garde celles de son propre PDF (D-447).
@@ -112,7 +112,7 @@ Le texte d'un e-mail gardé avec un bon sans fichier contient des données perso
 - **FR-006**: Une photo ou un PDF sans texte NE DOIT jamais être lu (aucune reconnaissance de texte, D-097) ; seul le corps de l'e-mail peut alors donner des propositions, si l'e-mail ne donne que ce bon (D-447) : plusieurs photos font plusieurs bons, et le corps ne sert alors pas.
 - **FR-007**: La fiche d'un bon DOIT montrer ces propositions avec leur provenance (« lu dans le PDF » ou « lu dans l'e-mail ») ; « Créer l'intervention » DOIT les reprendre dans le formulaire (nom, téléphone et rôle du contact sur place, étage du lieu, description), toutes modifiables avant l'enregistrement.
 
-#### E-mail sans pièce jointe utilisable
+#### E-mail sans pièce jointe
 
 - **FR-008** (D-445, D-449): Un e-mail sans aucune pièce jointe (raison « aucune pièce jointe » de 009/FR-005 ; les petites images de signature ne comptent pas) DOIT donner un bon à traiter qui garde le texte du message : texte seul, au plus 5 000 caractères (coupure dite), sans mise en page, images ni pièces, avec la raison déjà gardée. Une ligne dont une pièce a été écartée (type non lu, trop grande, photo HEIC, plus de 10 pièces) ou dont l'e-mail n'a pu être lu reste comme dans la spéc. 009 : la raison et son conseil, « Classer sans suite » seulement, sans texte gardé ni proposition tirée du corps ; le vrai bon est dans la boîte et se dépose une fois converti (D-449).
 - **FR-009**: La fiche de ce bon DOIT montrer ce texte tel qu'il a été écrit (retours à la ligne gardés), sans rien interpréter : aucun lien actif, aucune image chargée, aucun contenu exécuté.

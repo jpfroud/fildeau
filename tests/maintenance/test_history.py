@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.audit import record
-from apps.interventions.models import Intervention, Kind
+from apps.interventions.models import Intervention, Kind, Status
 from apps.maintenance import generate, services
 from tests import factories
 
@@ -105,3 +105,21 @@ def test_the_request_box_links_back_to_the_rule(login_client, bureau, served, to
     content = page.content.decode()
     assert "Entretien périodique" in content and "Échéance le 15.07.2027." in content
     assert reverse("maintenance:detail", args=[served.pk]) in content
+
+
+def test_a_finished_request_reads_to_bill_and_a_billed_one_has_a_check(
+    login_client, bureau, served, today
+):
+    """Rang 21 (précise la décision 19 du plan du bureau) : « À facturer » en vert-jaune pour une
+    demande terminée, « Facturée » en vert avec une coche."""
+    job = Intervention.objects.get(kind=Kind.ENTRETIEN)
+    later = factories.occurrence(served, D(2028, 1, 15)).intervention
+    Intervention.objects.filter(pk=job.pk).update(status=Status.TERMINEE)
+    Intervention.objects.filter(pk=later.pk).update(
+        status=Status.FACTUREE, invoice_ref="F-2028-001"
+    )
+    page = (
+        login_client(bureau).get(reverse("maintenance:detail", args=[served.pk])).content.decode()
+    )
+    assert '<span class="status status--due">À facturer</span>' in page
+    assert '<span class="status status--ok status--check">Facturée</span>' in page

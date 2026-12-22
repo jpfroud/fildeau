@@ -9,10 +9,13 @@
   <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
+  {# Une ligne « aucune pièce jointe » devient une intervention ; sans fichier, rien à rattacher (spéc. 026, D-449). #}
   {% if order.is_open %}
     <div class="actions">
-      {% if order.has_file %}
+      {% if order.can_create %}
         <a class="button" href="{% url 'intake:create_request' order.pk %}">Créer l'intervention</a>
+      {% endif %}
+      {% if order.has_file %}
         <a class="button secondary" href="{% url 'intake:attach' order.pk %}">Rattacher à une intervention</a>
       {% endif %}
       <a class="button secondary" href="{% url 'intake:dismiss' order.pk %}">Classer sans suite</a>
@@ -46,7 +49,8 @@
         {% elif order.problem == "too_many" %}Les 10 premières sont des bons à traiter ; déposez les suivantes à la main.
         {% elif order.problem == "unreadable_message" %}Lisez cet e-mail dans la boîte des bons et déposez son bon à la main.
         {% elif order.problem == "unsupported" %}Fildeau lit les PDF et les photos JPEG, PNG ou WebP : déposez le bon à la main dans l'un de ces formats.
-        {% else %}Si l'expéditeur voulait envoyer un bon, demandez-le lui à nouveau.{% endif %}
+        {% elif order.message_text %}Créez l'intervention d'après le texte de l'e-mail, ou classez-le sans suite.
+        {% else %}Lisez cet e-mail dans la boîte des bons : créez l'intervention, ou classez-le sans suite.{% endif %}
       </p>
     </div>
   {% endif %}
@@ -60,6 +64,27 @@
     </div>
   {% elif order.attachment %}
     <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de l'intervention {{ order.intervention.number }}.</p>
+  {% endif %}
+
+  {# Texte d'un e-mail sans pièce jointe, pour le bureau seul, jusqu'au traitement du bon (D-445) : tel qu'écrit, jamais interprété. #}
+  {% if order.message_text %}
+    <section class="card intake-file" aria-labelledby="message-title">
+      <h2 id="message-title">Texte de l'e-mail</h2>
+      <div class="message-text">{{ order.message_text }}</div>
+      {% if order.message_cut %}<p class="hint">Texte coupé à 5 000 caractères : la suite est dans la boîte des bons.</p>{% endif %}
+    </section>
+  {% endif %}
+  {# Une relance sans pièce jointe n'a pas d'empreinte : les interventions proches la signalent (R13, D-449). #}
+  {% if nearby %}
+    <section class="card intake-file" aria-labelledby="nearby-title">
+      <h2 id="nearby-title">Déjà une intervention ?</h2>
+      <p class="hint">Même immeuble ou même régie : si ce message concerne l'une d'elles, classez-le sans suite.</p>
+      <ul class="plain-list">
+        {% for intervention in nearby %}
+          <li><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% dot %}{{ intervention.location.building.street_line }}{% dot %}{{ intervention.get_status_display|lower }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
   {% endif %}
 
   <dl class="details intake-facts">
@@ -77,11 +102,20 @@
     {% endif %}
     {% if order.is_open %}
       <dt>Régie proposée</dt>
-      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a><span class="hint">{% dot %}{{ order.get_proposed_from_display }}</span>{% else %}Aucune{% endif %}</dd>
+      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a>{% if order.proposed_from %}<span class="hint">{% dot %}{{ order.get_proposed_from_display }}</span>{% endif %}{% else %}Aucune{% endif %}</dd>
       <dt>Adresse proposée</dt>
       <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a><span class="hint">{% dot %}immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }}<span class="hint">{% dot %}nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
       <dt>Référence du bon</dt>
       <dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
+      {# Lus dans le PDF ou dans l'e-mail (spéc. 026, D-444) : de simples propositions. #}
+      <dt>Contact sur place</dt>
+      <dd>{% if order.proposed_contact_name %}{{ order.proposed_contact_name }}{% if order.proposed_contact_role %}<span class="hint">{% dot %}{{ order.get_proposed_contact_role_display|lower }}</span>{% endif %}{% if order.contact_read_from %}<span class="hint">{% dot %}{{ order.get_contact_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
+      <dt>Téléphone du contact</dt>
+      <dd>{% if order.proposed_contact_phone %}{{ order.proposed_contact_phone }}{% if order.phone_read_from %}<span class="hint">{% dot %}{{ order.get_phone_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
+      <dt>Étage</dt>
+      <dd>{% if order.proposed_floor %}{{ order.proposed_floor }}{% if order.floor_read_from %}<span class="hint">{% dot %}{{ order.get_floor_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
+      <dt>Problème</dt>
+      <dd>{% if order.proposed_problem %}<span class="message-text">{{ order.proposed_problem }}</span>{% if order.problem_read_from %}<span class="hint">{% dot %}{{ order.get_problem_read_from_display }}</span>{% endif %}{% elif order.message_text %}Aucun : la description reprendra le texte de l'e-mail{% else %}Aucun{% endif %}</dd>
     {% endif %}
     {% if order.status == "sans_suite" %}
       <dt>Motif</dt>

@@ -76,7 +76,7 @@
       </div>
       {% include "interventions/billing/_pages.html" %}
     {% else %}
-      <p>Aucune intervention ne correspond à ces filtres.</p>
+      <p>{% if tracking.active %}Aucune intervention ne correspond à ces filtres.{% else %}Aucune intervention à traiter pour l'instant.{% endif %}</p>
     {% endif %}
   {% endif %}
   </div>

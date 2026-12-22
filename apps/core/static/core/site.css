@@ -1964,6 +1964,10 @@ table.row-table.invoice-table th.num { white-space: normal; }
   table.row-table.invoice-table .row-icon { display: none; }
   table.row-table.invoice-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
 }
+/* « Facturer » : 44 px au toucher, du téléphone à la tablette couchée (mesuré à 40 px). */
+@media (max-width: 79.99rem) {
+  table.row-table.invoice-table td.row-action .button { min-height: 44px; }
+}
 /* Écran de moins de 1280 px : l'état et le chevron restent toujours visibles (D-149). La date
    sous l'état passe à la ligne ; sous 1152 px, la colonne secondaire marquée (le demandeur des
    « Demandes ») s'efface : elle reste sur la fiche. Au téléphone, les rangées sont des cartes. */
@@ -2790,14 +2794,26 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 .status--overdue { --glow: 150, 70, 8; --status-fill: #1f0d03; --status-top: #ffa24a; --status-low: #d06a12; color: #ffc48a; }
 .status--overdue::before { background: #ff9a3c; }
 .status--off { --glow: 104, 118, 126; --status-fill: #1d2326; --status-top: #a4afb4; --status-low: #89959a; color: #eef3f6; box-shadow: none; }
+/* Rang 21 (décision 19 précisée) : « À facturer » en vert-jaune, celui du bord de la tuile « À
+   facturer » ; « Facturée » en vert, une coche à la place du point (jamais la couleur seule). */
+.status--due { --glow: 84, 104, 4; --status-fill: #141a02; --status-top: #e4f91c; --status-low: #a8c60c; color: #ecfb86; }
+.status--due::before { background: #d8f614; }
 .status--off::before { box-shadow: none; }
 /* « En cours » : bleu vif, icône cyan et texte blanc (s1-10 ; D-087). */
 .status--live { --glow: 0, 124, 186; --status-fill: #002033; --status-top: #c6f8fd; --status-low: #14e4fb; color: #ffffff; }
 .status--live::before { background: #1fe0ff; }
 /* Au bureau (s1-16), le vert est dans le point et le bord ; le texte est presque blanc. */
 @media (min-width: 64rem) {
-  .status--ok, .urg-state--ok { color: #f4fbe0; }
+  .status--ok, .urg-state--ok, .status--due { color: #f4fbe0; }
   .status--ok::before, .urg-state--ok::before { background: #12ec18; box-shadow: 0 0 6px #12ec18; }
+}
+.status--check::before {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask: var(--i-check) center / contain no-repeat;
+  mask: var(--i-check) center / contain no-repeat;
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -2973,11 +2989,16 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
   .field-row.aligned.compact { display: block; }
   .field-row.aligned.compact > .field + .field { margin-top: 1.1rem; }
 }
-/* Un nom et son téléphone : le téléphone garde 11,5 rem (« +41 79 123 45 67 ») ; sur un écran
-   plus étroit qu'un téléphone courant, il passe sous le nom (D-468). */
-.field-row.pair:has(> .field.tel) { flex-wrap: wrap; }
-.field-row.pair:has(> .field.tel) > .field.grow { flex: 1 1 7rem; }
-.field-row.pair > .field.tel { flex: 0 0 11.5rem; }
+/* Un nom et son téléphone : le nom en prend un peu plus (1,4 pour 1), le téléphone garde la place de
+   « 079 123 45 67 » ; sur un écran plus étroit qu'un téléphone courant, il passe sous le nom (D-468,
+   retouche du 22.12.2026 : à 390 px, le nom était coupé). Un numéro déjà écrit « +41 … », ou deux
+   numéros, gardent la place qu'il leur faut, au besoin sous le nom eux aussi. */
+.field-row.pair:has(> .field.tel) { flex-wrap: wrap; column-gap: 0.6rem; }
+.field-row.pair:has(> .field.tel) > .field.grow { flex: 1.4 1 0; min-width: 10.5rem; }
+.field-row.pair > .field.tel { flex: 1 1 0; min-width: 8.4rem; max-width: 11.5rem; }
+.field-row.pair > .field.tel:has(> input[value^="+"]) { min-width: 9.75rem; }
+.field-row.pair > .field.tel:has(> input[value*="/"]) { min-width: 100%; max-width: none; }
+.field-row.pair:has(> .field.tel) > .field > input { padding-right: 0.5rem; }
 /* Libellé de la désignation qui suit la nature du lieu choisie (D-468) : « N° ou nom du
    logement » ou « Emplacement », sans script. */
 .picker:has(input[name="location_kind"][value="partie_commune"]:checked) .for-lodging,
@@ -4362,6 +4383,34 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-steps li { margin: 0 0 0.6rem; padding-left: 0.2rem; }
 .intake-steps li::marker { color: var(--cyan); font-weight: 700; }
 .intake-steps code { overflow-wrap: anywhere; }
+/* Texte d'un e-mail gardé (spéc. 026) : tel qu'écrit, coupé dans sa carte ; au-dessus du
+   formulaire de « Créer l'intervention », il défile au-delà de 16 rem. */
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
+/* « Envoyer le rapport » (rang 9, D-469) : le bouton n'apparaît qu'avec son script ; la ligne
+   d'état, vide, ne prend pas de place. */
+.actions [data-send-report][hidden] { display: none; }
+.send-report-status:empty { margin: 0; }
+.phone-report > .actions:has(+ .send-report-status:empty) { margin-bottom: 0; }
+/* Boutons de la fiche du bureau au téléphone (relecture de la PR 77 : cinq boutons sur quatre
+   rangées avant le contenu). En haut, « Statut et facturation » et « Modifier » côte à côte, à
+   largeur égale, l'un sous l'autre s'ils ne tiennent pas ; « Planifier » ou « Reprogrammer »,
+   quand il y est, au-dessus sur toute la largeur. Le journal, le rapport et son envoi vont dans la
+   carte « Rapport », sous le compte rendu : « Envoyer le rapport » sur toute la largeur, puis
+   « Rapport PDF » et « Journal » côte à côte. Sur ordinateur et tablette, la rangée du haut reste
+   entière et la carte est cachée. */
+@media (max-width: 47.99rem) {
+  .sheet-actions > .button { flex: 1 1 8.5rem; }
+  /* Libellés plus courts, dans une carte plus étroite (sa marge) : côte à côte dès 320 px. */
+  .phone-report .actions > .button { flex: 1 1 7rem; }
+  /* « sheet-plan », pas « sheet-main » : ce nom est pris par les colonnes de la fiche du
+     technicien, effacées au téléphone (display: contents). */
+  .sheet-actions > .sheet-plan, .phone-report .actions > [data-send-report] { flex-basis: 100%; }
+  .sheet-actions > .desk-report, .send-report-status.desk-report { display: none; }
+}
+@media (min-width: 48rem) {
+  .phone-report { display: none; }
+}
 /* Choix de la demande : toute la case du numéro est une cible de 44 px au moins ; elle déborde dans
    la marge de la rangée, la date reste donc juste sous le numéro, comme dans les listes. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
@@ -6364,15 +6413,22 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
 }
 /* Cartes d'« À facturer » au téléphone (retouche du 22.12.2026) : la date à droite du numéro,
-   « Facturer » à droite de la durée ; deux rangées de moins par carte. À 320 px, la durée passe
-   sous son mot, d'un bloc, au lieu d'être coupée par le bouton. */
+   « Facturer » à droite de la durée ; deux rangées de moins par carte. Quand la durée ne lui
+   laisse pas la place (« Aucune heure » sous 390 px, que le bouton couvrait), « Facturer » passe à
+   la ligne, à droite (relecture de la PR 77) : une rangée flexible coupe là où le texte entier
+   ne tient plus, ce qu'une grille ne sait pas faire. */
 @media (max-width: 48rem) {
-  table.row-table.invoice-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  table.row-table.invoice-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
   table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
-  table.row-table.invoice-table td:is(.row-work, .row-bill-to) { grid-column: 1 / -1; }
-  table.row-table.invoice-table td.number + td { text-align: right; white-space: nowrap; }
+  table.row-table.invoice-table td.number { flex: 1 1 0; }
+  table.row-table.invoice-table td.number + td { flex: none; text-align: right; white-space: nowrap; }
+  table.row-table.invoice-table td:is(.row-work, .row-bill-to) { flex: 1 1 100%; }
+  table.row-table.invoice-table td.num { flex: 1 1 auto; padding-right: 0.4rem; white-space: normal; }
+  table.row-table.invoice-table td.row-action { flex: none; margin-left: auto; padding-left: 0; }
+  /* La durée d'un bloc, sous son libellé s'il le faut ; ce qui dépasse, sur sa propre ligne, sans
+     élargir la case (« width: 0 »), donc sans chasser le bouton. */
   table.row-table.invoice-table tbody td.ts-labelled { display: flex; flex-wrap: wrap; column-gap: 0.3em; }
-  table.row-table.invoice-table td.ts-labelled > .hint { flex: 1 0 100%; }
+  table.row-table.invoice-table td.ts-labelled > .hint { flex: none; width: 0; min-width: 100%; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -7139,7 +7195,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 /* Semaine d'une personne : sept lignes et leur total. Au téléphone, le jour et son total, puis sa
    nature, sa journée de base et ses heures supplémentaires, puis ce qu'il contient. */
 .ts-days { margin: 0; }
-.ts-day { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 0.4rem; padding: 0.5rem 0; border-top: 1px solid var(--edge); scroll-margin-top: 5rem; }
+.ts-day { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 0.28rem; padding: 0.5rem 0; border-top: 1px solid var(--edge); scroll-margin-top: 5rem; }
 .ts-days > tbody > .ts-day:first-child { border-top: 0; }
 .ts-days .ts-day-name { grid-column: 1 / 3; font-weight: 700; overflow-wrap: anywhere; }
 .ts-day-name .hint { font-weight: 400; }

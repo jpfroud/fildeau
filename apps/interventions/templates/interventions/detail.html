@@ -3,7 +3,8 @@
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>
+    {# Retour à la page d'où l'on vient, filtres compris (N-G10) : une liste, la recherche, le planning, l'accueil ou le répertoire. #}
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
     {# Le travail en titre, le numéro en petit à droite, comme la fiche du technicien (décision 29, G7) : l'objet, sinon le début de la description (F1, FR-002). Le numéro est lu avec le titre. #}
     <h1 class="i-wrench sheet-title"><span>{{ intervention.title }}</span><span class="visually-hidden">, intervention {{ intervention.number }}</span>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>

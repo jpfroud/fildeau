@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.core import sections
+from apps.core import back, sections
 from apps.core.policies import access_policy
 
 from . import (
@@ -39,6 +39,7 @@ office = access_policy("office")
 
 @access_policy("authenticated")
 @require_GET
+@back.remembered("Retour à l'accueil")
 def home(request):
     user = request.user
     today = planning.today()
@@ -101,6 +102,7 @@ def _field_home(request, user, today, context) -> None:
 
 @office
 @require_GET
+@back.remembered("Retour au planning")
 def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
     today = planning.today()
@@ -116,6 +118,7 @@ def week(request):
 
 @office
 @require_GET
+@back.remembered("Retour au planning")
 def month(request):
     """Le mois (US1) : qui travaille chaque jour ; toucher un jour ouvre ce jour."""
     current = agenda.month(agenda.month_from(request.GET.get("mois")))
@@ -132,6 +135,7 @@ def month(request):
 
 @office
 @require_GET
+@back.remembered("Retour au planning")
 def day(request):
     """Le jour (US2, US4) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant."""
     view = agenda.day(agenda.day_from(request.GET.get("jour")))

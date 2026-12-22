@@ -373,7 +373,7 @@ def attach(request, pk):
         number = form.cleaned_data["demande"]
         intervention = interventions_visible_to(request.user).filter(number=number).first()
         if intervention is None:
-            form.add_error("demande", "Choisissez une demande de la liste.")
+            form.add_error("demande", "Choisissez une intervention de la liste.")
         else:
             try:
                 services.attach(
@@ -384,10 +384,14 @@ def attach(request, pk):
             messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
             return redirect("interventions:detail", number=intervention.number)
     groups, search = _candidates(request, order)
+    # Le bouton dit le numéro choisi (N-B2), s'il est dans la liste montrée.
+    shown = {intervention.number for _title, rows in groups for intervention in rows}
+    chosen = form["demande"].value()
     context = {
         "order": order,
         "form": form,
         "groups": groups,
+        "chosen": chosen if chosen in shown else "",
         **tracking.search_context(search),
     }
     return render(request, "intake/attach.html", context)

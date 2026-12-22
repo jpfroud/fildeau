@@ -1683,6 +1683,9 @@ table.row-table.invoice-table th.num { white-space: normal; }
      là où le navigateur sait éviter un dernier mot isolé. */
   table.row-table td.row-place { min-width: 11.5rem; text-wrap-style: pretty; }
   .intake-pick table.row-table td.row-place { min-width: auto; }
+  /* « Travail » de « Rattacher » (N-B2) : deux lignes au plus, sans le minimum d'« À facturer »,
+     pour que l'état reste dans le cadre du choix. */
+  .intake-pick table.row-table td.row-work { min-width: auto; }
 }
 /* Dès 1280 px, la place ne manque plus : une rue ordinaire reste sur une ligne, comme avant, et
    seule une rue de plus de 14 rem se plie, sans élargir la colonne ; les autres colonnes n'ont plus
@@ -3570,6 +3573,12 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .order-box-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
 .order-box-row p { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .intake-pick > legend + .pick-group, .intake-pick > .errors + .pick-group { margin-top: 0.25rem; }
+/* « Rattacher à … » et la référence du bon, collés en bas de la fenêtre (N-B2) : le champ prend la
+   place, le bouton reste à sa droite quand elle suffit, dessous sinon. */
+.attach-actions { flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 1rem; }
+.attach-actions > .field { flex: 1 1 14rem; min-width: 0; margin: 0; }
+/* Son aide est dite en tête de page : la barre reste basse au téléphone (lue par le lecteur d'écran). */
+.attach-actions > .field .helptext { display: none; }
 @media (min-width: 80rem) {
   .attach-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); }
   .attach-order { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; align-self: start; }

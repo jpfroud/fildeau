@@ -879,6 +879,13 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   fois terminée ; « Annuler l'intervention », plus discret, tant qu'elle n'est pas finie), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
   carte vide en une ligne avec « Ajouter » (D-047) ; « Retour sans enregistrer » pour quitter « Modifier »
   et « Classer sans suite » (D-046).
+- Liste t1 de la recette finale, même branche `l4a-ios` (22.12.2026, commits locaux) : « Rattacher »
+  montre le travail de chaque intervention, la référence du bon et « Rattacher à 2026-0312 » restent
+  collés en bas (D-441) ; « ‹ » de la fiche et de « Nouvelle intervention » revient à la page d'où l'on
+  vient, filtres compris (D-591) ; le lieu s'écrit « App. 21, étage 2 » partout (D-592) ; l'état d'une
+  urgence ouverte (« Sans réponse ») suit l'état dans les listes et la recherche (D-217). Essais de la
+  CI : « Nouvelle intervention » mesurée à dix intervenants (la CI en affichait douze : `hidden` ne
+  cachait pas une case en flex), titre caché de « Compte rendu » sur la carte vide.
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

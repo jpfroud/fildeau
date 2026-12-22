@@ -491,11 +491,32 @@ def test_attach_proposes_the_same_building_first(office, deposit, bureau):
     assert same.attachments.filter(kind=AttachmentKind.BON).count() == 1
 
 
+def test_attach_shows_the_work_and_names_the_chosen_number(office, deposit, bureau):
+    """N-B2 (décision 27) : la colonne « Travail », lue avec le choix ; la référence du bon et le
+    bouton toujours visibles, le bouton dit le numéro choisi."""
+    order = deposit()
+    job = factories.intervention(bureau, subject="Robinet qui goutte")
+    url = reverse("intake:attach", args=[order.pk])
+    page = office.get(url).content.decode()
+    assert '<th scope="col">Travail</th>' in page
+    assert '<span class="clamp-2" id="travail-1-1">Robinet qui goutte</span>' in page
+    assert 'aria-describedby="travail-1-1"' in page
+    assert '<div class="actions request-actions attach-actions">' in page
+    assert ">Rattacher le bon</button>" in page
+    assert "intake/attach.js" in page
+    # Envoi refusé (référence trop longue) : le choix reste, et le bouton dit son numéro.
+    refused = office.post(url, {"demande": job.number, "work_order_ref": "x" * 101})
+    assert f">Rattacher à {job.number}</button>" in refused.content.decode()
+    # Un numéro hors de la liste n'est jamais nommé.
+    unknown = office.post(url, {"demande": "2099-9999"}).content.decode()
+    assert ">Rattacher le bon</button>" in unknown
+
+
 def test_attach_refuses_an_unknown_request(office, deposit, bureau):
     order = deposit()
     factories.intervention(bureau)
     response = office.post(reverse("intake:attach", args=[order.pk]), {"demande": "2099-9999"})
-    assert "Choisissez une demande de la liste." in response.content.decode()
+    assert "Choisissez une intervention de la liste." in response.content.decode()
     order.refresh_from_db()
     assert order.status == OrderStatus.A_TRAITER
 

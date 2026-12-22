@@ -105,7 +105,9 @@ def test_nothing_found_gives_no_group(bureau, boiler):
 
 
 def test_one_query_for_the_group(bureau, boiler, django_assert_num_queries):
-    with django_assert_num_queries(1):
+    """Les interventions en une requête ; l'état de leurs urgences ouvertes, à côté de l'état
+    de chaque carte (N-G10), en une autre, toujours une seule (T023)."""
+    with django_assert_num_queries(2):
         _group(bureau, "chauffe")
 
 

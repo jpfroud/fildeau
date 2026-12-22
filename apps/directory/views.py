@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.models import Company
+from apps.core import back
 from apps.core.policies import access_policy
 
 from . import history, pickers, search, services
@@ -89,6 +90,7 @@ def index(request):
 
 @office
 @require_GET
+@back.remembered("Retour au client ou à la régie")
 def requester(request, pk):
     """Fiche en cartes (lot L5, C-G7) : type, coordonnées, puis ses interventions et ses
     chantiers (blocs des apps du dessus, D-490) et ses immeubles ; la correction a sa page."""
@@ -113,6 +115,7 @@ def requester_update(request, pk):
 
 @office
 @require_GET
+@back.remembered("Retour à l'immeuble")
 def building(request, pk):
     building = get_object_or_404(Building.objects.select_related("managing_agency"), pk=pk)
     context = {
@@ -135,6 +138,7 @@ def building_update(request, pk):
 
 @office
 @require_GET
+@back.remembered("Retour au lieu")
 def location(request, pk):
     location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
     context = {

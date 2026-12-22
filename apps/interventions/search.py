@@ -2,7 +2,8 @@
 
 Même prédicat, mêmes droits et même ordre que le suivi dans tous les états, vers lequel mène
 « Voir tout » : le nombre du groupe est celui de la liste (revue technique, R5). Le nombre et
-les dix premières interventions sont lus en une requête.
+les dix premières interventions sont lus en une requête ; l'état de leurs urgences ouvertes
+(N-G10), en une autre, toujours une seule (T023).
 """
 
 from urllib.parse import urlencode
@@ -12,7 +13,7 @@ from django.urls import reverse
 
 from apps.core.search import SHOWN, Group, Hit
 
-from . import tracking
+from . import extensions, tracking
 from .access import interventions_visible_to
 
 
@@ -26,6 +27,11 @@ class InterventionSearch:
         rows = list(found.annotate(found_total=Window(Count("pk")))[:SHOWN])
         if not rows:
             return None
+        # Urgence ouverte à côté de l'état, comme dans les listes (N-G10) : lue une fois, gardée
+        # sur chaque intervention pour sa carte.
+        states = extensions.urgent_states(rows)
+        for intervention in rows:
+            intervention.urgent_states = states
         hits = [
             Hit(
                 title=f"{intervention.number} · {intervention.title}",

@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.core import back
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
@@ -44,6 +45,9 @@ def visible_intervention(request, number):
     return get_object_or_404(queryset, number=number)
 
 
+TO_PLAN = "Retour à « À planifier »"
+
+
 def request_form_page(request, form, *, template="interventions/request_form.html", **context):
     """Formulaire d'une demande (FR-021) ; aussi celui d'un bon reçu, prérempli (spec 009, R3).
 
@@ -64,6 +68,7 @@ def with_workers(queryset):
 
 @office
 @require_GET
+@back.remembered("Retour à « À planifier »")
 def intervention_list(request):
     """Onglet « À planifier » de « Bons régie / Demandes » (décision 27, D-144) : les
     interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes (FR-030,
@@ -77,7 +82,12 @@ def intervention_list(request):
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    context = {"page": page, **tracking.search_context(text)}
+    context = {
+        "page": page,
+        # Urgence ouverte à côté de l'état (N-G10) : lue une fois pour la page.
+        "urgent_states": extensions.urgent_states(page.object_list),
+        **tracking.search_context(text),
+    }
     return render(request, "interventions/list.html", context)
 
 
@@ -124,12 +134,15 @@ def create(request):
             if created.outcome == creation.DONE:
                 target += "?fait=1"
             return redirect(target)
+    back_url, back_label = back.back_to(request, reverse("interventions:list"), TO_PLAN)
     return request_form_page(
         request,
         form,
         attachment_form=files,
         appointment_form=meeting,
         title="Nouvelle intervention",
+        back_url=back_url,
+        back_label=back_label,
     )
 
 
@@ -244,6 +257,10 @@ def detail_page(request, intervention, *, add_form=None):
         **fieldwork_summary(intervention),
         **visits_section(intervention),
     }
+    # « ‹ » : la page d'où l'on vient, filtres compris (N-G10).
+    context["back_url"], context["back_label"] = back.back_to(
+        request, reverse("interventions:list"), TO_PLAN
+    )
     return render(request, "interventions/detail.html", context)
 
 

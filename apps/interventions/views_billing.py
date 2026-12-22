@@ -15,10 +15,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import back
 from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
 
-from . import billing, corrections, fieldwork, services, sites, tracking
+from . import billing, corrections, extensions, fieldwork, services, sites, tracking
 from .access import interventions_visible_to
 from .counted import billable
 from .forms_billing import (
@@ -52,6 +53,7 @@ def _page(request, queryset, size):
 
 @office
 @require_GET
+@back.remembered("Retour à « À facturer »")
 def to_invoice(request):
     """Exactement les « Terminée » : urgentes d'abord, puis les plus anciennes (D-049) ; lignes
     partagées avec le tableau « À facturer » (lot F15, ``billing.ready_to_invoice``)."""
@@ -69,6 +71,7 @@ def to_invoice(request):
 
 @office
 @require_GET
+@back.remembered("Retour à « À reprogrammer »")
 def to_reschedule(request):
     """Exactement les « À poursuivre » : urgentes d'abord, puis les plus anciennes (D-049)."""
     interventions = with_workers(
@@ -80,12 +83,17 @@ def to_reschedule(request):
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
-    context = {"page": page, **tracking.search_context(text)}
+    context = {
+        "page": page,
+        "urgent_states": extensions.urgent_states(page.object_list),
+        **tracking.search_context(text),
+    }
     return render(request, "interventions/billing/to_reschedule.html", context)
 
 
 @office
 @require_GET
+@back.remembered("Retour au suivi")
 def tracking_page(request):
     """Vue de suivi filtrable (US5-7, D-050) ; aucune liste si un filtre est invalide."""
     result = tracking.tracked(request.GET, queryset=interventions_visible_to(request.user))
@@ -102,6 +110,8 @@ def tracking_page(request):
         "rows": rows,
         "columns": tracking.COLUMNS,
         "query": params.urlencode(),
+        # Urgence ouverte à côté de l'état (N-G10) : lue une fois pour la page.
+        "urgent_states": extensions.urgent_states(page.object_list if page else []),
     }
     return render(request, "interventions/billing/tracking.html", context)
 

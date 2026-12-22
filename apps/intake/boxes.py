@@ -20,7 +20,8 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     if for_field or not getattr(request.user, "is_office", False):
         return []
     orders = list(
-        ReceivedOrder.objects.filter(
+        ReceivedOrder.objects.orders()
+        .filter(
             intervention=intervention,
             status__in=(OrderStatus.RATTACHE, OrderStatus.DEMANDE),
             attachment__removed_at__isnull=True,

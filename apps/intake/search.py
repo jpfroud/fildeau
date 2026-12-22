@@ -46,7 +46,7 @@ class ReceivedOrderSearch:
     def search(self, user, text: str) -> Group | None:
         if not user.allows("office"):
             return None
-        found = searched(ReceivedOrder.objects.all(), text).order_by("-received_at", "-pk")
+        found = searched(ReceivedOrder.objects.orders(), text).order_by("-received_at", "-pk")
         rows = list(found.annotate(found_total=Window(Count("pk")))[:SHOWN])
         if not rows:
             return None
@@ -56,7 +56,7 @@ class ReceivedOrderSearch:
                 f"Reçu le {timezone.localtime(order.received_at):%d.%m.%Y} · "
                 f"{order.get_status_display()}",
                 reverse("intake:detail", args=[order.pk]),
-                "i-image" if order.is_photo else "i-file",
+                order.icon,
             )
             for order in rows
         ]

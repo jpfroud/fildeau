@@ -104,18 +104,40 @@ _TRAILING = re.compile(
 _SEPARATOR = re.compile(r"[,;:()\x00]+| - ")
 
 
-class Screen:
-    """Ce que la description ne dit jamais : l'argent, et ce qui désigne la régie."""
+def _written(name: str) -> re.Pattern | None:
+    """Le nom de celui qui a écrit, ses mots séparés, liés ou à la suite (« regie-exemple » trouve
+    « Régie Exemple ») ; rien pour un nom trop court ou un mot du métier (« chauffage »)."""
+    plain = fold(name)
+    letters = re.sub(r"[^a-z0-9]", "", plain)[:60]
+    if len(letters) < 4 or _speaks_of_it(plain):
+        return None
+    return re.compile(r"(?<![a-z0-9])" + r"[^a-z0-9]{0,2}".join(letters) + r"(?![a-z0-9])")
 
-    def __init__(self, names=(), phone: str = "", address: str = "") -> None:
+
+class Screen:
+    """Ce que la description et le titre ne disent jamais : l'argent, et ce qui désigne la régie ;
+    ``writer`` : les noms de celui qui a écrit l'e-mail, cherchés avec une majuscule."""
+
+    def __init__(self, names=(), phone: str = "", address: str = "", writer=()) -> None:
         self.names = [pattern for name in names if (pattern := name_pattern(name))]
         self.phone = digits_of(phone) if phone else ""
         self.streets = own_streets(address)
+        self.writer = [pattern for name in writer if (pattern := _written(name))]
+
+    @classmethod
+    def of(cls, requester, writer=()) -> Screen:
+        """Avec ce que le répertoire sait de la régie."""
+        if requester is None:
+            return cls(writer=writer)
+        return cls([requester.name], requester.phone, requester.address, writer)
 
     def refuses(self, line: str, folded: str) -> bool:
         """Vrai si ce morceau de phrase porte un montant, une facture ou la régie."""
         if any(pattern.search(folded) for pattern in (_AMOUNT, _MONEY, _WEB, *self.names)):
             return True
+        for pattern in self.writer:
+            if any(not line[slice(*m.span())].islower() for m in pattern.finditer(folded)):
+                return True
         if not line.isupper() and _COMPANY.search(line):
             return True
         for match in _REGIE_WORD.finditer(folded):
@@ -153,6 +175,13 @@ class Screen:
             if head and not self.refuses(head, folded[: match.start()]):
                 return head if len(head) > 3 else ""
         return ""
+
+
+def screened(problem: str, screen: Screen) -> str:
+    """Un problème déjà lu, relu avec ce qu'on sait maintenant de la régie : sans les phrases qui
+    portent un montant ou son nom (R01-2). Sans effet sur un texte déjà propre."""
+    lines = (screen.kept(line)[0] for line in problem.splitlines())
+    return "\n".join(line for line in lines if line)
 
 
 def problem_in(text: Lines, screen: Screen) -> str:
@@ -293,9 +322,14 @@ def _speaks_of_it(folded: str) -> bool:
     return bool(_TRADE.search(folded) or _FAULT.search(folded))
 
 
+def is_floor(plain: str) -> bool:
+    """Seulement un étage ou un logement (« 3e étage gauche »)."""
+    return bool(_FLOOR_ONLY.fullmatch(plain))
+
+
 def _is_real(plain: str) -> bool:
     """Ni vide, ni seulement un étage ou une personne."""
-    if not re.search(r"[a-z]{2}", plain) or _FLOOR_ONLY.fullmatch(plain):
+    if not re.search(r"[a-z]{2}", plain) or is_floor(plain):
         return False
     return not re.fullmatch(rf"{CIVILITY}[a-z' .-]{{1,60}}", plain) or _speaks_of_it(plain)
 

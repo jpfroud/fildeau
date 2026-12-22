@@ -23,12 +23,11 @@ from apps.core.policies import access_policy
 from apps.interventions import tracking
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.forms import RequestForm
-from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.views import request_form_page
 
-from . import second, services
-from .already import already, known_references
-from .body import KEPT, message_part
+from . import rows, second, services, titles
+from .already import already
+from .body import KEPT
 from .candidates import candidates, nearby
 from .forms import REPLACE, AttachForm, DismissForm, OtherDocumentsForm, UploadForm
 from .models import (
@@ -39,7 +38,6 @@ from .models import (
     OrderStatus,
     ReceivedOrder,
     Source,
-    without_reference,
 )
 from .people import same_name
 from .search import ALL, searched
@@ -80,7 +78,8 @@ STOPPED = (
 
 
 def _orders():
-    return ReceivedOrder.objects.select_related(
+    """Les bons ; une photo reçue avec l'un d'eux n'a pas de page à elle (R03-2)."""
+    return ReceivedOrder.objects.orders().select_related(
         "proposed_requester", "proposed_building", "intervention", "uploaded_by", "processed_by"
     )
 
@@ -107,9 +106,8 @@ def inbox(request):
     state = request.GET.get("etat") or TO_PROCESS
     if state not in STATES and state != ALL:
         state = TO_PROCESS
-    # La liste ne montre ni le texte de l'e-mail ni le problème proposé : ils restent en base
-    # (revue technique R3).
-    listed = _orders().defer("message_text", "proposed_problem")
+    # La liste ne montre pas le texte de l'e-mail : il reste en base (revue technique R3).
+    listed = _orders().defer("message_text")
     if state == ALL:
         # Tous les bons, les plus récents d'abord : la liste du « Voir tout » de la recherche
         # globale (lot F8), sans onglet à elle.
@@ -124,10 +122,8 @@ def inbox(request):
     search = (request.GET.get("q") or "").strip()[:100]
     orders = searched(orders, search)
     page = Paginator(orders, PAGE_SIZE).get_page(request.GET.get("page"))
-    known = known_references(page.object_list)
-    for order in page.object_list:
-        order.known = order.pk in known
-    counts = ReceivedOrder.objects.aggregate(
+    page.object_list = rows.prepared(list(page.object_list))
+    counts = ReceivedOrder.objects.orders().aggregate(
         **{
             key.replace("-", "_"): Count("pk", filter=Q(status__in=statuses))
             for key, (_, statuses) in STATES.items()
@@ -194,6 +190,7 @@ def detail(request, pk):
         "joined": joined,
         "effects": services.detach_effects(order) if joined else [],
         "nearby": nearby(request.user, order),
+        "together": order.from_same_email(),
     }
     return render(request, "intake/detail.html", context)
 
@@ -226,7 +223,7 @@ def _open_order(request, pk, *, need_file: bool):
     """Bon encore à traiter, et que l'action accepte ; sinon un message et la fiche (FR-019).
 
     ``need_file`` : « Rattacher » demande un fichier ; « Créer l'intervention » accepte aussi
-    une ligne « aucune pièce jointe » (D-449, ``ReceivedOrder.can_create``)."""
+    un e-mail qui n'a que son texte (D-746, ``ReceivedOrder.can_create``)."""
     order = get_object_or_404(_orders(), pk=pk)
     if not order.is_open:
         status = order.get_status_display().lower()
@@ -274,32 +271,11 @@ def created_message(number: str, others: int, with_bon: bool = True) -> str:
     )
 
 
-# Préfixes d'une réponse ou d'un transfert, en tête de l'objet d'un e-mail.
-REPLY_PREFIXES = {"re", "tr", "fw", "fwd", "aw", "wg"}
-# Bords laissés quand l'objet est coupé.
-EDGES = " -–—:/|,;."
-
-
-def subject_for(order: ReceivedOrder) -> str:
-    """« Objet » de l'intervention d'après celui de l'e-mail (N-G13, liste t1 n° 7) : sans la
-    référence du bon (écrite à part) ni « RE : », « TR : » ou « Fwd : », coupé entre deux mots
-    sous 80 caractères. Vide pour un bon déposé à la main."""
-    text = " ".join(order.subject.split())
-    head, sep, rest = text.partition(":")
-    while sep and head.strip().lower() in REPLY_PREFIXES:
-        text = rest.strip()
-        head, sep, rest = text.partition(":")
-    text = without_reference(text, order.proposed_reference)
-    if len(text) > MAX_SUBJECT:
-        cut = text[: MAX_SUBJECT + 1].rsplit(" ", 1)[0]
-        text = cut if cut != text[: MAX_SUBJECT + 1] else text[:MAX_SUBJECT]
-    return text.strip(EDGES)
-
-
 def initial_for(order: ReceivedOrder) -> dict:
-    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; objet de
-    l'e-mail ; contact sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone,
-    l'étage et la description (spéc. 026, data-model.md « Formulaire prérempli »)."""
+    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; titre ;
+    contact sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone, l'étage et la
+    description (spéc. 026, data-model.md « Formulaire prérempli »). Le technicien lit le titre et
+    la description : le problème seul, jamais le texte brut de l'e-mail (R04-2, D-743)."""
     initial = dict(RequestForm.INITIAL)
     if order.proposed_requester_id:
         initial["requester_id"] = order.proposed_requester_id
@@ -314,15 +290,12 @@ def initial_for(order: ReceivedOrder) -> dict:
         }
     if order.proposed_reference:
         initial["work_order_ref"] = order.proposed_reference
-    description = order.proposed_problem
-    if not description and not order.has_file and order.message_text:
-        description = message_part(order.message_text)
     # Chaque saut de ligne part en CR LF (deux caractères) : la description préremplie tient
     # dans ses 5 000 caractères une fois envoyée (revue GStack, I1).
-    description = description[:KEPT]
+    description = titles.told_problem(order)[:KEPT]
     description = description[: KEPT - description.count("\n")]
     for name, value in (
-        ("subject", subject_for(order)),
+        ("subject", titles.proposed_title(order)),
         ("contact_name", order.proposed_contact_name),
         ("contact_role", order.proposed_contact_role),
         ("contact_phone", order.proposed_contact_phone),
@@ -341,7 +314,7 @@ def initial_for(order: ReceivedOrder) -> dict:
 @require_http_methods(["GET", "POST"])
 def create_request(request, pk):
     """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001) ; d'un bon avec
-    fichier, ou d'une ligne « aucune pièce jointe » d'après le texte de l'e-mail (D-449)."""
+    fichier, ou d'après le texte de l'e-mail (D-746)."""
     if request.method == "POST" and services.is_processed(pk):
         return _already_done(request, pk)
     order, refused = _open_order(request, pk, need_file=False)
@@ -473,7 +446,7 @@ def dismiss(request, pk):
 @require_POST
 def restore(request, pk):
     """« Remettre à traiter » un bon classé sans suite (FR-018)."""
-    order = get_object_or_404(ReceivedOrder, pk=pk)
+    order = get_object_or_404(_orders(), pk=pk)
     try:
         services.restore(order, actor=request.user)
     except ValidationError as error:
@@ -487,7 +460,7 @@ def restore(request, pk):
 def detach(request, pk):
     """« Détacher ce bon » (décision 25 du plan commun, D-442) : depuis sa page ou la fiche de
     l'intervention ; le bon revient « À traiter » avec son fichier, prêt à être rattaché."""
-    order = get_object_or_404(ReceivedOrder.objects.select_related("intervention"), pk=pk)
+    order = get_object_or_404(_orders(), pk=pk)
     number = order.intervention.number if order.intervention else ""
     effects = services.detach_effects(order) if order.intervention else []
     try:
@@ -511,9 +484,8 @@ def mailbox(request):
     context = {"state": state, "status": status}
     if status != MAILBOX_OFF:
         context["received"] = (
-            ReceivedOrder.objects.filter(
-                source=Source.EMAIL, received_at__gte=now - timedelta(days=30)
-            )
+            ReceivedOrder.objects.orders()
+            .filter(source=Source.EMAIL, received_at__gte=now - timedelta(days=30))
             .exclude(sha256="")
             .count()
         )

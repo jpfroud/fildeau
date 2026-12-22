@@ -2024,7 +2024,10 @@ table.journal td:nth-child(5):not(:empty) + td:not(:empty)::before { content: "�
 table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vide)"; content: "→ (vide)" / ""; color: var(--muted); }
 /* Empreintes d'un passage repliées sous « Empreintes » (liste t1, V10) ; un mot coupé s'il dépasse. */
 .journal-prints { margin-top: 0.15rem; color: var(--muted); font-size: 0.85rem; }
-.journal-prints > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
+.journal-prints > summary { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; cursor: pointer; list-style: none; }
+.journal-prints > summary::-webkit-details-marker { display: none; }
+.journal-prints > summary::after { content: ""; flex: none; width: 1rem; height: 1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
+.journal-prints[open] > summary::after { transform: rotate(180deg); }
 .journal-prints ul { margin: 0; padding: 0; list-style: none; }
 .journal-prints li { overflow-wrap: anywhere; }
 @media (max-width: 63.99rem) {

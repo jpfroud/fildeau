@@ -171,7 +171,10 @@ def edit(request, pk):
         "fin_acces": person.access_ends_on,
     }
     form = SubcontractorForm(
-        request.POST or None, initial=initial, current_end=person.access_ends_on
+        request.POST or None,
+        initial=initial,
+        current_end=person.access_ends_on,
+        username=person.username,
     )
     if request.method == "POST" and form.is_valid():
         changed = services.update_subcontractor(

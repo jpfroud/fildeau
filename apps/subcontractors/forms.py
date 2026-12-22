@@ -8,7 +8,13 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.utils import timezone
 
-from apps.accounts.forms import ProvisionalPasswordForm
+from apps.accounts.forms import (
+    NAME_ATTRS,
+    NAME_IS_USERNAME,
+    USERNAME_ATTRS,
+    ProvisionalPasswordForm,
+    is_username,
+)
 from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
 from apps.core.normalize import name_key
 
@@ -30,8 +36,12 @@ def access_rule(today) -> str:
 class SubcontractorForm(forms.Form):
     """Noms, coordonnées, entreprise et fin d'accès (ajout et modification)."""
 
-    prenom = forms.CharField(label="Prénom", max_length=150)
-    nom = forms.CharField(label="Nom", max_length=150)
+    prenom = forms.CharField(
+        label="Prénom", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
+    )
+    nom = forms.CharField(
+        label="Nom de famille", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
+    )
     telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne du compte (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
@@ -56,8 +66,9 @@ class SubcontractorForm(forms.Form):
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
 
-    def __init__(self, *args, current_end=None, **kwargs):
+    def __init__(self, *args, current_end=None, username=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.username = username
         # Une fin d'accès inchangée reste permise, même passée : seule une date saisie suit
         # la règle (FR-004).
         self.current_end = current_end
@@ -82,8 +93,13 @@ class SubcontractorForm(forms.Form):
             raise forms.ValidationError(access_rule(self.today))
         return value
 
+    def _username(self) -> str | None:
+        return self.username
+
     def clean(self):
         cleaned = super().clean()
+        if is_username(cleaned.get("nom"), self._username()):
+            self.add_error("nom", NAME_IS_USERNAME)
         chosen, typed = cleaned.get("entreprise"), cleaned.get("nouvelle_entreprise", "")
         if "entreprise" in self.errors:
             return cleaned
@@ -116,6 +132,7 @@ class SubcontractorCreateForm(SubcontractorForm):
         max_length=150,
         validators=[User.username_validator],
         help_text="En minuscules, sans espace (par exemple prenom.nom).",
+        widget=forms.TextInput(attrs=USERNAME_ATTRS),
     )
     mot_de_passe1 = ProvisionalPasswordForm.base_fields["password1"]
     mot_de_passe2 = ProvisionalPasswordForm.base_fields["password2"]
@@ -133,6 +150,9 @@ class SubcontractorCreateForm(SubcontractorForm):
         "mot_de_passe1",
         "mot_de_passe2",
     ]
+
+    def _username(self) -> str | None:
+        return self.cleaned_data.get("identifiant")
 
     def clean_identifiant(self):
         username = normalize_username(self.cleaned_data.get("identifiant"))

@@ -1095,7 +1095,8 @@ form.request-form { max-width: 46rem; }
 .field .helptext, .field div[id$="_helptext"] { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
 
 input[type="text"], input[type="password"], input[type="email"], input[type="tel"],
-input[type="search"], input[type="date"], input[type="time"], input[type="number"], select,
+input[type="search"], input[type="date"], input[type="time"], input[type="month"],
+input[type="week"], input[type="datetime-local"], input[type="number"], select,
 textarea {
   width: 100%;
   min-height: 48px;
@@ -1112,6 +1113,63 @@ input:focus, select:focus, textarea:focus { border-color: var(--cyan); box-shado
 textarea { line-height: 1.5; }
 input[type="checkbox"], input[type="radio"] { accent-color: #1a86ff; }
 .has-error input, .has-error select, .has-error textarea { border-color: var(--danger-text); }
+
+/* Champs de date et d'heure (D-370) : sans apparence native. Sur iPhone, le moteur de Safari
+   impose sinon `box-sizing: content-box` et une largeur minimale (RenderThemeIOS) : le champ
+   dépassait son cadre de 29 px (marge intérieure et bordure), deux champs côte à côte se
+   chevauchaient. Valeur à gauche ; même hauteur que les autres champs, même vide. */
+input[type="date"], input[type="time"], input[type="month"], input[type="week"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input::-webkit-date-and-time-value { min-height: 1.5em; margin: 0; text-align: left; }
+/* Un champ vide n'affiche rien sur iPhone : icône du calendrier ou de l'horloge, réservée à iOS
+   (Chromium garde son propre bouton, sans doublon). */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="time"], input[type="month"], input[type="week"],
+  input[type="datetime-local"] {
+    padding-right: 2.6rem;
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 1.15rem;
+  }
+  input[type="date"], input[type="month"], input[type="week"], input[type="datetime-local"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M8 15.5h3'/%3E%3C/svg%3E");
+  }
+  input[type="time"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  }
+}
+/* Menus déroulants (D-371) : sans apparence native, avec la flèche des icônes du site. Sur
+   iPhone, le menu natif remplaçait notre hauteur minimale (42 px mesurés au lieu de 48, sous
+   les 44 px tactiles). Ailleurs, seule la flèche change. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+}
+select:not([multiple]):not([size]) {
+  padding-right: 2.6rem;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4'%3E%3Cpath d='m5.5 9.5 6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1.1rem;
+}
+/* Couleurs forcées (contraste élevé de Windows) : les contrôles natifs, qui suivent le thème. */
+@media (forced-colors: active) {
+  input[type="date"], input[type="time"], input[type="month"], input[type="week"],
+  input[type="datetime-local"], select {
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+  select:not([multiple]):not([size]) { padding-right: 0.85rem; background-image: none; }
+}
 
 input[type="file"] { min-height: 44px; max-width: 100%; color: var(--muted); }
 input[type="file"]::file-selector-button {

@@ -11,6 +11,7 @@ inscrit une garde (``register_removal_guard``) qui refuse le retrait direct, san
 l'importe (tests/test_boundaries.py).
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -31,6 +32,7 @@ from .models import Absence, AbsenceReason, Assignment
 # Liste du planning : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015) ;
 # les plus anciennes, sur la page « Absences » de la personne, où elles se retirent aussi (D-429).
 RECENT_DAYS = 30
+logger = logging.getLogger(__name__)
 NOT_A_WORKER = "Choisissez un intervenant."
 
 # Garde de retrait : lève ValidationError (message pour la personne) pour refuser le retrait.
@@ -58,6 +60,34 @@ def register_leave_labels(reader: LeaveLabels) -> LeaveLabels:
     if reader not in _leave_labels:
         _leave_labels.append(reader)
     return reader
+
+
+# Absence notée ou retirée au planning (constat R28-11, D-642) : l'app des notifications inscrit
+# son auditeur ``(absence, événement, auteur)`` au démarrage, sans que ce module l'importe. Seules
+# les saisies du planning préviennent (``tell``) : l'absence d'un congé a déjà l'alerte du congé.
+AbsenceListener = Callable[[Absence, str, object], None]
+_absence_listeners: list[AbsenceListener] = []
+
+
+def register_absence_listener(listener: AbsenceListener) -> AbsenceListener:
+    """Appelée au démarrage par l'app des notifications (une seule fois par fonction)."""
+    if listener not in _absence_listeners:
+        _absence_listeners.append(listener)
+    return listener
+
+
+def _tell(absence: Absence, event: str, actor) -> None:
+    """Après la validation ; ne lève jamais : l'absence est enregistrée, une erreur est
+    journalisée (son type seulement)."""
+
+    def run():
+        for listener in list(_absence_listeners):
+            try:
+                listener(absence, event, actor)
+            except Exception as error:  # l'absence est enregistrée : ne rien propager
+                logger.error("alerte d'absence non créée (%s)", type(error).__name__)
+
+    transaction.on_commit(run)
 
 
 def with_reasons(rows) -> list[Absence]:
@@ -139,8 +169,9 @@ class Added:
 
 
 @transaction.atomic
-def add_absence(*, worker, start_date, end_date, period, reason, actor) -> Added:
-    """Enregistre une absence ; refusée si une autre du même intervenant la chevauche.
+def add_absence(*, worker, start_date, end_date, period, reason, actor, tell=False) -> Added:
+    """Enregistre une absence ; refusée si une autre du même intervenant la chevauche. ``tell`` :
+    la personne est prévenue après la validation (saisie du planning, D-642).
 
     La ligne du compte de l'intervenant est verrouillée : deux saisies simultanées qui se
     chevauchent ne passent jamais toutes les deux (FR-013).
@@ -172,6 +203,8 @@ def add_absence(*, worker, start_date, end_date, period, reason, actor) -> Added
         object_id=absence.pk,
         new_value=describe(absence),
     )
+    if tell:
+        _tell(absence, "add", actor)
     return Added(absence, _work_alerts(absence))
 
 
@@ -208,8 +241,9 @@ def _work_alerts(absence: Absence) -> list[str]:
 
 
 @transaction.atomic
-def remove_absence(absence_id: int, *, actor) -> bool:
-    """Marque l'absence retirée (qui, quand) ; faux si elle l'était déjà (rien n'est écrit).
+def remove_absence(absence_id: int, *, actor, tell=False) -> bool:
+    """Marque l'absence retirée (qui, quand) ; faux si elle l'était déjà (rien n'est écrit) ;
+    ``tell`` : la personne est prévenue après la validation (retrait du planning, D-642).
 
     L'absence est relue sous verrou : deux retraits simultanés ne laissent qu'une ligne de
     journal (R7). Absence.DoesNotExist si elle n'existe pas ; ValidationError si une garde
@@ -231,6 +265,8 @@ def remove_absence(absence_id: int, *, actor) -> bool:
         object_id=absence.pk,
         old_value=describe(absence),
     )
+    if tell:
+        _tell(absence, "remove", actor)
     return True
 
 

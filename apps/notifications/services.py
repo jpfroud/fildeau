@@ -475,6 +475,12 @@ def link(
     if target == TO_LEAVE_REVIEW and user.allows("direction"):
         return reverse("staff:leave")
     if target == TO_MY_LEAVE:
+        # Une absence notée au planning : la semaine de ce jour, pour qui intervient encore
+        # (constat R28-11, D-642).
+        if note.hours_day and not note.leave_id:
+            if not user.allows("field"):
+                return ""
+            return f"{reverse('field:week')}?semaine={monday_of(note.hours_day):%Y-%m-%d}"
         # L'année du congé : un congé de janvier saisi en décembre (constat R44-2).
         year = f"?annee={note.leave.start_date.year}" if note.leave_id else ""
         return f"{reverse('staff:my_leave')}{year}"

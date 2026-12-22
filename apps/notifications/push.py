@@ -91,6 +91,9 @@ def push_text(kind: str, number: str) -> str:
 LEAVE_DEVICE = (
     ("Congé ajouté", "Un congé vous a été ajouté"),
     ("Congé retiré", "Votre congé a été retiré"),
+    # Absence notée au planning (constat R28-11, D-642) : jamais le motif ni les jours.
+    ("Absence ajoutée", "Absence ajoutée"),
+    ("Absence retirée", "Absence retirée"),
 )
 
 

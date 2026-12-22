@@ -98,7 +98,7 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 - [X] T027 ruff, essais `tests/intake/` et contrôle des migrations dans les conteneurs jetables du lot
 - [ ] T028 QA au navigateur (conteneur de QA du lot) : bon PDF fictif et ligne « aucune pièce jointe » fictive ; captures avant/après à 390, 820, 1180, 1280, 1440 px dans le dossier de notes, jamais dans Git
 - [ ] T029 E2E tests/e2e/test_intake.py à 390 et 1280 px dans la police de la CI
-- [ ] T030 Revue GStack du diff (/gstack-review) et corrections
+- [X] T030 Revue GStack du diff (/gstack-review) et corrections
 - [ ] T031 Gitleaks sur un clone nu ; aucun nom de client, hôte, adresse ni nom tiré des maquettes dans les lignes ajoutées
 - [ ] T032 Envoi dans la PR 77 (brouillon, sans fusion automatique) ; une lecture de la CI ; une analyse CodeQL complète lancée sur la branche et lue une fois (R10 ; T10)
 
@@ -187,3 +187,4 @@ Choix faits en codant, sans question (consigne d'autonomie de JP du 18.12.2026) 
 - Le conseil d'une ligne « aucune pièce jointe » reçue avant ce changement (sans texte gardé) renvoie à la boîte des bons : « Lisez cet e-mail dans la boîte des bons : créez l'intervention, ou classez-le sans suite. »
 - « Déjà une intervention ? » est montré pour toute ligne sans fichier à traiter qui a un immeuble ou une régie proposés (une relance HEIC aussi) ; le groupe « Autres interventions » de « Rattacher » n'y est jamais.
 - Le texte de l'e-mail au-dessus du formulaire défile dans sa partie repliable : la zone peut recevoir le focus (`tabindex="0"`, `role="region"`), pour le clavier.
+- Revue GStack du diff (T030, `bffd734..6764ad6`) : deux constats informatifs, corrigés avec un essai chacun. I1 : la description préremplie est coupée pour tenir dans ses 5 000 caractères une fois envoyée (le navigateur envoie chaque saut de ligne en CR LF). I2 : une formule de politesse suivie d'un court message transféré ne le coupe plus (`_FORWARDED`).

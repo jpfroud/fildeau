@@ -264,7 +264,11 @@ def initial_for(order: ReceivedOrder) -> dict:
         initial["work_order_ref"] = order.proposed_reference
     description = order.proposed_problem
     if not description and not order.has_file and order.message_text:
-        description = message_part(order.message_text)[:KEPT]
+        description = message_part(order.message_text)
+    # Chaque saut de ligne part en CR LF (deux caractères) : la description préremplie tient
+    # dans ses 5 000 caractères une fois envoyée (revue GStack, I1).
+    description = description[:KEPT]
+    description = description[: KEPT - description.count("\n")]
     for name, value in (
         ("contact_name", order.proposed_contact_name),
         ("contact_role", order.proposed_contact_role),

@@ -182,8 +182,11 @@ def message_part(text: str) -> str:
     plains = [_plain(line) for line in lines]
     for index in range(len(lines) - 1, -1, -1):
         if _is_politeness(plains[index]):
-            after = sum(1 for plain in plains[index + 1 :] if plain)
-            if after <= SIGNATURE_LINES:
+            rest = plains[index + 1 :]
+            after = sum(1 for plain in rest if plain)
+            # Un court message transféré n'est pas une signature (revue GStack, I2).
+            forwarded = any(marker in plain for plain in rest for marker in _FORWARDED)
+            if after <= SIGNATURE_LINES and not forwarded:
                 lines = lines[:index]
             break
     return "\n".join(lines).strip("\n")

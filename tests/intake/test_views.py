@@ -599,3 +599,13 @@ def test_the_empty_inbox_names_the_mailbox_only_when_it_runs(office):
     _state()
     page = office.get(reverse("intake:inbox")).content.decode()
     assert "Les bons envoyés à la boîte des bons arrivent ici" in page
+
+
+def test_a_long_text_fits_the_description_once_sent():
+    """Revue GStack (I1) : le navigateur envoie chaque saut de ligne en CR LF ; la description
+    préremplie tient dans ses 5 000 caractères une fois envoyée."""
+    text = "\n".join(f"Ligne fictive {n:03d} du message de la gérance." for n in range(140))
+    line = _line(key="w", body="", message_text=text[:5000])
+    description = initial_for(line)["description"]
+    assert len(description.replace("\n", "\r\n")) <= 5000
+    assert text.startswith(description)

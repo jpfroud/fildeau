@@ -153,6 +153,17 @@ def test_forwarded_message_is_not_cut():
     assert body.message_part(text) == text
 
 
+def test_a_short_forwarded_message_is_not_taken_for_a_signature():
+    """Revue GStack (I2) : une formule de politesse suivie d'un court message transféré ne le
+    coupe pas (le téléphone et le problème du locataire y sont)."""
+    text = (
+        "Bonjour,\nMerci d'intervenir.\nCordialement\nGérance Fictive\n\n"
+        "---------- Forwarded message ---------\nDe : Mme Exemple\nObjet : fuite\n"
+        "Fuite sous l'évier, tél. 079 000 00 01"
+    )
+    assert body.message_part(text) == text
+
+
 # HTML (R4, R14) --------------------------------------------------------------------------------
 
 

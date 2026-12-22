@@ -9894,3 +9894,8 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 .card > dl.details.facts:not(:last-child) { margin-bottom: 1rem; }
 /* Une question posée sur sa page : sa première phrase suit des champs cachés, sans vide au-dessus. */
 form.card > input[type="hidden"] + p { margin-top: 0; }
+/* Connexion bloquée (D-713) : l'état, sa raison et « Débloquer », en tête de la carte des accès. */
+.login-blocked { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.5rem; margin: 0 0 1rem; }
+.login-blocked p { margin: 0; }
+.login-blocked .status { max-width: 100%; padding-block: 0.2rem; line-height: 1.25; white-space: normal; }
+.info-body > .login-blocked { margin-block: 0.4rem 0.75rem; }

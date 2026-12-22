@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from apps.core.audit import record
 from apps.core.policies import access_policy
 
-from . import open_work, roles, two_factor
+from . import lockout, open_work, roles, two_factor
 from .forms import AccountUpdateForm, ProvisionalPasswordForm
 from .models import OFFICE_ROLES, User
 
@@ -95,6 +95,8 @@ def account_detail(request, pk):
             "form": form,
             "two_factor_state": two_factor.state(account),
             "two_factor_reset": two_factor.last_reset(account),
+            # Trop de mots de passe faux (D-713) ; un compte désactivé n'entre pas, bloqué ou non.
+            "blocked_until": lockout.of_account(account.username) if account.is_active else None,
             # Départ (D-540) : ce qui est encore à son nom, dans la confirmation, puis sur la page
             # d'un compte désactivé ; ses groupes de discussion, à côté de ses autres accès (D-549).
             # Son propre compte ne se désactive pas : rien à lire.
@@ -174,6 +176,19 @@ def account_reactivate(request, pk):
             "account.reactivate", actor=request.user, object_type="account", object_id=account.pk
         )
         messages.success(request, "Compte réactivé.")
+    return redirect("accounts:detail", pk=account.pk)
+
+
+@direction_only
+@require_POST
+def account_unlock(request, pk):
+    """« Débloquer » (D-713) : après trop de mots de passe faux, la personne réessaie tout de suite
+    avec le sien."""
+    account = _account(pk)
+    if lockout.release(account, actor=request.user, action="account.unlock"):
+        messages.success(request, lockout.RELEASED)
+    else:
+        messages.info(request, lockout.NOT_BLOCKED)
     return redirect("accounts:detail", pk=account.pk)
 
 

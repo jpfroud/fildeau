@@ -249,14 +249,16 @@ SILENCED_SYSTEM_CHECKS = [
     "security.W021",  # preload volontairement absent
 ]
 
-# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes
-# après le dernier échec.
+# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes.
+# Un essai pendant ce temps est refusé sans rien vérifier et ne le prolonge pas (D-712).
 AXES_ENABLED = True
+AXES_HANDLER = "apps.accounts.limits.LoginHandler"
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True
-AXES_LOCKOUT_TEMPLATE = "accounts/lockout.html"
+AXES_LOCKOUT_CALLABLE = "apps.accounts.views.locked_out"
 # Une adresse IPv6 compte pour son bloc /64 (apps.core.http.client_network).
 AXES_CLIENT_IP_CALLABLE = "apps.core.http.client_network"
 AXES_USERNAME_CALLABLE = "apps.accounts.auth.axes_username"
@@ -267,8 +269,8 @@ AXES_ENABLE_ACCESS_FAILURE_LOG = False
 AXES_VERBOSE = False
 
 # Limites plus larges, comptées sur les mêmes tentatives (apps.accounts.limits, T111) :
-# au-delà, connexion refusée jusqu'à 15 minutes après le dernier échec, sauf depuis un
-# navigateur où le compte s'est déjà connecté (cookie d'appareil, valable 90 jours).
+# au-delà, connexion refusée 15 minutes au plus, sauf depuis un navigateur où le compte s'est
+# déjà connecté (cookie d'appareil, valable 90 jours).
 LOGIN_FAILURES_PER_ACCOUNT = 10
 LOGIN_FAILURES_PER_ADDRESS = 30
 LOGIN_DEVICE_AGE = timedelta(days=90)

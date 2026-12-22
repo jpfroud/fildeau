@@ -1,15 +1,16 @@
 """Limites de connexion au-delà du couple compte + adresse (T111, revue de sécurité M1).
 
-django-axes refuse déjà un compte depuis une adresse après 5 échecs, jusqu'à 15 minutes
-après le dernier. Deux limites plus larges s'y ajoutent, comptées sur les mêmes tentatives
-(table d'axes, échecs des 15 dernières minutes) :
+django-axes refuse déjà un compte depuis une adresse après 5 échecs, pendant 15 minutes.
+Deux limites plus larges s'y ajoutent, comptées sur les mêmes tentatives (table d'axes,
+échecs des 15 dernières minutes) :
 
 - par compte, toutes adresses confondues : attaque répartie sur de nombreuses adresses ;
 - par adresse, tous comptes confondus, avec un seuil élevé : le bureau partage sans doute
   une seule adresse publique.
 
-Au-delà, la connexion est refusée sans vérifier le mot de passe, jusqu'à 15 minutes après
-le dernier échec : un ralentissement, jamais un blocage définitif. Un navigateur où le
+Au-delà, la connexion est refusée sans vérifier le mot de passe, pendant 15 minutes au plus
+(``lockout``) : un ralentissement, jamais un blocage définitif. Un essai refusé, par l'une des
+trois limites, n'est pas compté comme un échec de plus (D-712). Un navigateur où le
 compte s'est déjà connecté (cookie d'appareil signé) échappe à ces deux limites : un
 attaquant ne peut pas empêcher la personne de se connecter depuis ses appareils habituels.
 Ce cookie ne vaut plus après une fermeture des sessions ou une réinitialisation du mot de
@@ -24,17 +25,17 @@ essais simultanés peuvent dépasser un seuil d'autant de requêtes que le serve
 
 from datetime import UTC, datetime, timedelta
 
-from axes.models import AccessAttempt
+from axes.handlers.database import AxesDatabaseHandler
 from axes.signals import user_locked_out
 from django.conf import settings
 from django.core import signing
 from django.core.exceptions import PermissionDenied
-from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.http import client_network
 
+from . import lockout
 from .models import User, normalize_username
 
 DEVICE_COOKIE = "fildeau_appareil"
@@ -123,48 +124,35 @@ def remember_device(request, response, user) -> None:
     )
 
 
-def _recent_failures(**criteria) -> int:
-    since = timezone.now() - settings.AXES_COOLOFF_TIME
-    total = AccessAttempt.objects.filter(attempt_time__gt=since, **criteria).aggregate(
-        total=Sum("failures_since_start")
-    )["total"]
-    return total or 0
+def blocked_until(request, username: str) -> datetime | None:
+    """Fin du blocage de ce compte pour cette requête, de la plus tardive des trois limites ;
+    ``None`` sans blocage. Un compte qui n'existe pas suit les mêmes règles."""
+    user = User.objects.filter(username=username, is_active=True).first()
+    known = user is not None and is_known_device(request, user)
+    return lockout.of_attempt(username, client_network(request), known_device=known)
 
 
-def exceeded_limit(request, username: str) -> str:
-    """Limite atteinte (« compte » ou « adresse »), sinon une chaîne vide."""
-    if _recent_failures(username=username) >= settings.LOGIN_FAILURES_PER_ACCOUNT:
-        return "compte"
-    address = client_network(request)
-    if address and _recent_failures(ip_address=address) >= settings.LOGIN_FAILURES_PER_ADDRESS:
-        return "adresse"
-    return ""
-
-
-def was_limited(request) -> bool:
-    """L'essai de connexion de cette requête a été refusé par une des deux limites."""
-    return bool(getattr(request, _LIMITED, ""))
+def limited_until(request) -> datetime | None:
+    """Fin du blocage quand une des deux limites a refusé l'essai de cette requête."""
+    return getattr(request, _LIMITED, None)
 
 
 class LoginLimitsBackend:
     """Placé entre django-axes et ModelBackend : refuse avant toute vérification du mot de passe.
 
     Sans ``get_user`` : ce module n'authentifie jamais lui-même, aucune session n'en dépend.
-    Le refus passe par le signal d'échec de Django : django-axes le compte comme un échec et
-    le journal de sécurité le note, comme un blocage d'axes.
+    Le refus passe par le signal d'échec de Django : le journal de sécurité le note, comme un
+    blocage d'axes, et ``LoginHandler`` ne le compte pas.
     """
 
     def authenticate(self, request, username=None, password=None, **kwargs):
         if request is None or not username:
             return None
         username = normalize_username(username)
-        user = User.objects.filter(username=username, is_active=True).first()
-        if user is not None and is_known_device(request, user):
+        until = blocked_until(request, username)
+        if until is None:
             return None
-        limit = exceeded_limit(request, username)
-        if not limit:
-            return None
-        setattr(request, _LIMITED, limit)
+        setattr(request, _LIMITED, until)
         user_locked_out.send(
             sender=__name__,
             request=request,
@@ -172,3 +160,12 @@ class LoginLimitsBackend:
             ip_address=client_network(request),
         )
         raise PermissionDenied
+
+
+class LoginHandler(AxesDatabaseHandler):
+    """django-axes, sauf qu'un essai refusé par une des deux limites n'est pas un échec de plus
+    (D-712) ; pour la sienne, ``AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT`` le dit déjà."""
+
+    def user_login_failed(self, sender, credentials, request=None, **kwargs):
+        if request is None or limited_until(request) is None:
+            super().user_login_failed(sender, credentials, request, **kwargs)

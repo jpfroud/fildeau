@@ -412,6 +412,7 @@
   - revue GStack du diff (`/gstack-review`) et corrections ;
   - revue de sécurité dédiée et indépendante (agent `enterprise-security-reviewer`, en lecture seule) : autorisation et retour, jetons, adresses fixes, droits, journaux et messages (constitution, « Cycle de développement » : droits, secrets, exposition réseau) ;
   - QA au kit (port 8807) et sur l'iPhone simulé (`quickstart.md`, « Dans le navigateur »).
+  - fait le 22.12.2026 : revue GStack propre ; revue de sécurité dédiée, constats C1 à C8 corrigés et H1 devenu H-13 (`plan.md`, « Revue de sécurité dédiée ») ; QA au kit ; reste l'iPhone simulé.
 - [ ] T054 Livraison D-078 :
   - fusion de `origin/main` par un commit de fusion, puis Gitleaks ;
   - envoi, PR, `gh workflow run ci.yml --ref f13-bexio`, CodeQL lu et corrigé, puis `gh pr merge --auto --merge` ;

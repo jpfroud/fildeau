@@ -146,3 +146,29 @@ def test_without_a_usable_connection_no_quote_is_asked(bexio_on, bexio_fake, log
     assert f'hx-get="{QUOTES}"' not in text(office.get(CREATE))
     assert text(office.get(QUOTES)).strip() == ""
     assert not bexio_fake.seen("/2.0/kb_offer/search", "POST")
+
+
+@pytest.mark.parametrize(
+    ("total", "contact"),
+    [
+        ("1e999", None),
+        ("123456789012345.00", None),
+        ("NaN", None),
+        ("-5", None),
+        ("12500.00", float("inf")),
+    ],
+    ids=["exposant", "trop-grand", "non-nombre", "negatif", "client-infini"],
+)
+def test_odd_quote_values_never_break_the_list(
+    linked, bexio_fake, login_client, bureau, total, contact
+):
+    """Total ou client d'une autre forme (trop grand, non fini, négatif, infini) : le devis reste
+    proposé sans montant ni client imposé, jamais une erreur (revue de sécurité du lot F13, C6)."""
+    row = offer(bexio_fake, "Devis étrange", contact_id=contact_ids(bexio_fake)[0], total=total)
+    if contact is not None:
+        row["contact_id"] = contact
+    response = login_client(bureau).get(QUOTES)
+    assert response.status_code == 200
+    page = text(response)
+    assert "Devis étrange" in page
+    assert "1234567890123" not in page and "e999" not in page

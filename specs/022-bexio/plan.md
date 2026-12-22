@@ -752,6 +752,22 @@ Plan d'essai GStack : `~/.gstack/projects/jpfroud-fildeau/jpfro-f13-bexio-eng-re
 
 Suppressed findings: none.
 
+## Revue de sécurité dédiée (22.12.2026)
+
+Agent `enterprise-security-reviewer`, en lecture seule, sur la branche `f13-bexio` (`227398b`). Aucun constat critique ni élevé. Chaque constat a été vérifié dans le code, puis corrigé, essais d'abord : les 23 essais ajoutés échouent sur le code d'avant les corrections.
+
+| Constat | Correction |
+|---|---|
+| C1 (moyen) : une sauvegarde réunissait la base, la clé Django et le secret de l'application bexio ; la prémisse de TM-090 (« la clé reste hors des sauvegardes ») était fausse | `config/bexio.env` exclu de chaque instantané ; TM-090 corrigée, à accepter de nouveau par JP ; runbook : jamais sauvegardé, reposé après une restauration |
+| C2 (moyen) : pas d'échéance de bout en bout ; un bexio qui répond goutte à goutte gardait un fil des minutes, et le verrou du renouvellement avec lui | échéance absolue sur la demande et la réponse (`client._Bounded`) ; le verrou du renouvellement reste (une seule rotation du jeton à la fois), désormais borné |
+| C3 (à vérifier) : `config/bexio.env` posé à `root` alors que Compose le lit avec les droits de `deploy` | runbook : `deploy:deploy` ; chaque commande `fildeau` refuse clairement un fichier de secrets facultatif illisible (`push.env`, `trackers.env`, `bexio.env`) ; le runbook du lot F12 posait `trackers.env` à `root` : corrigé de même |
+| C4 (faible) : `state` non ASCII, erreur 500 | comparaison en octets |
+| C5 (faible) : jeton reçu avec un retour à la ligne, erreur de `http.client` qui portait le jeton | jetons contrôlés à la réception ; erreur sans texte ni cause ; `sensitive_variables` sur les appels |
+| C6 (faible) : réponses d'une autre forme, erreurs 500 | JSON trop imbriqué illisible ; identifiants et montants bornés (`read_id`, `read_amount`) ; champs des contacts en texte borné ; valeurs du journal bornées |
+| C7 (faible) : révocation incomplète | second retour refusé avant l'échange du code ; jetons reçus révoqués après tout échec ; déconnexion sous verrou, révocation ensuite |
+| C8 (faible) : expression quadratique sur l'adresse | adresse découpée seulement sous 300 caractères |
+| H1 (hypothèse) : HTML dans les textes envoyés | hypothèse H-13 (`research.md`), contrôlée à l'activation (runbook, étapes 3 et 8) |
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

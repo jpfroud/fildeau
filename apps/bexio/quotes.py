@@ -7,7 +7,7 @@ chantier (casse et espaces ignorés) : aucune table de plus. « Utiliser ce devi
 """
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.db.models.functions import Lower
@@ -16,6 +16,7 @@ from django.urls import reverse
 from apps.worksites.finance import chf
 from apps.worksites.models import MAX_NAME, MAX_REFERENCE, Worksite
 
+from .client import read_amount, read_id
 from .connection import Api
 from .models import ContactLink
 
@@ -37,18 +38,14 @@ def _reference(value) -> str:
 
 
 def _amount(value) -> Decimal | None:
-    try:
-        amount = Decimal(str(value))
-    except InvalidOperation, ValueError:
-        return None
-    return amount if amount.is_finite() and amount >= 0 else None
+    """Total d'un devis : au centime, positif, dans la colonne du montant (sécurité, C6)."""
+    amount = read_amount(value)
+    return amount if amount is not None and amount >= 0 else None
 
 
 def _int(value) -> int | None:
-    try:
-        return int(value)
-    except TypeError, ValueError:
-        return None
+    """Identifiant lu dans bexio (devis, contact) : entier positif borné, jamais une erreur."""
+    return read_id({"id": value})
 
 
 def _clients(connection, contact_ids) -> dict:

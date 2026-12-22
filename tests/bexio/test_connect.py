@@ -6,6 +6,7 @@ import pytest
 
 from apps.bexio.models import Connection
 from apps.core.models import AuditEntry
+from tests.bexio_fake import TOKEN
 from tests.core.test_security_headers import LITERAL_POLICY
 
 pytestmark = pytest.mark.django_db
@@ -64,7 +65,7 @@ def test_connect_then_callback_links_the_account(bexio_on, bexio_fake, login_cli
 
 @pytest.mark.parametrize(
     "forged",
-    [{"state": "etat-forge"}, {"state": ""}],
+    [{"state": "etat-forge"}, {"state": ""}, {"state": "é"}, {"state": "\u00e9" * 40}],
 )
 def test_forged_state_links_nothing(bexio_on, bexio_fake, login_client, direction, forged):
     client = login_client(direction)
@@ -165,3 +166,45 @@ def test_tokens_never_appear_in_the_tab(bexio_on, bexio_fake, login_client, dire
     page = client.get(SETTINGS).content.decode()
     for token in bexio_fake.access | bexio_fake.refresh:
         assert token not in page
+
+
+def test_a_second_callback_while_linked_exchanges_nothing(
+    bexio_on, bexio_fake, login_client, direction, make_user
+):
+    """Deux comptes de la Direction lancent « Relier bexio » avant tout retour : le second
+    retour ne remplace pas la connexion et n'échange pas son code, donc aucun jeton n'est
+    abandonné chez bexio (revue de sécurité, C7)."""
+    first = login_client(direction)
+    first_params = start(first)
+    other = login_client(make_user("direction.autre", role="direction"))
+    other_params = start(other)
+    finish(first, bexio_fake, first_params)
+    exchanges = len(bexio_fake.seen(TOKEN))
+    finish(other, bexio_fake, other_params)
+    assert len(bexio_fake.seen(TOKEN)) == exchanges
+    assert Connection.objects.get().connected_by == direction
+    assert "déjà relié" in other.get(SETTINGS).content.decode()
+
+
+def test_missing_rights_revoke_the_tokens_just_received(
+    bexio_on, bexio_fake, login_client, direction
+):
+    """Droits incomplets : rien n'est relié et les jetons reçus sont révoqués (C7)."""
+    bexio_fake.scope = bexio_fake.scope.replace(" kb_offer_show", "")
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    assert not Connection.objects.exists()
+    assert len(bexio_fake.revoked) == 1
+    assert bexio_fake.refresh == set()
+
+
+def test_a_failure_after_the_exchange_revokes_the_tokens(
+    bexio_on, bexio_fake, login_client, direction
+):
+    """Utilisateur bexio illisible après l'échange du code : rien de relié, jetons révoqués."""
+    bexio_fake.user_id = "pas-un-identifiant"
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    assert not Connection.objects.exists()
+    assert len(bexio_fake.revoked) == 1
+    assert bexio_fake.refresh == set()

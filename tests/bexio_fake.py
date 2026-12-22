@@ -61,6 +61,7 @@ class FakeBexio:
         self.retry_after = "120"
         self.lose_next_create = False
         self.give_refresh = True
+        self.bad_access = None  # jeton d'accès malformé rendu à la place du vrai (sécurité, C5)
         self.expires_in = 3600
         self.scope = (
             "openid offline_access company_profile contact_edit kb_invoice_edit kb_offer_show "
@@ -262,6 +263,8 @@ class FakeBexio:
             "token_type": "Bearer",
             "scope": self.scope,
         }
+        if self.bad_access is not None:
+            answer["access_token"] = self.bad_access
         if grant == "authorization_code" or self.give_refresh:
             refresh = "faux-renouvellement-" + secrets.token_urlsafe(12)
             self.refresh.add(refresh)

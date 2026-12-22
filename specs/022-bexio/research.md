@@ -40,6 +40,7 @@ Ce que la documentation publique ne dit pas, ou pas clairement. Chaque hypothès
 | H-10 | Le champ `total` d'un devis est le montant final du devis | pré-remplit le montant du devis avec `total` ; le bureau le relit avant d'enregistrer (R10) | premier chantier créé depuis un devis |
 | H-11 | Un texte de ligne accepte au moins 1 000 caractères | coupe les textes à 1 000 caractères, avec « … » | premier brouillon |
 | H-12 | Joindre un fichier à l'envoi d'une facture n'est pas possible par l'API | aucun dépôt de fichier, aucun droit `file` (D-380) | si bexio le permet, une PR pourra l'ajouter |
+| H-13 | Les textes envoyés (titre, lignes de texte, texte d'une ligne d'article) sont du texte simple pour bexio : un « < » ou un « & » s'y affiche tel quel, sans HTML interprété (pages lues le 22.12.2026 : rien ne le dit ; constat H1 de la revue de sécurité dédiée) | envoie les textes du bureau et du rapport tels quels, sans les échapper (les échapper à l'aveugle doublerait les « &amp; » si bexio n'interprète rien) | activation, étape 3 : lire la description du champ `text` des positions dans la référence de l'API ; si elle parle de HTML, ne pas préparer de brouillon et l'écrire : une PR échappera les textes avant l'envoi ; étape 8 : le brouillon relu montre les textes tels qu'ils ont été saisis |
 
 ## R1 — Une app `bexio` en haut des couches (D-385)
 

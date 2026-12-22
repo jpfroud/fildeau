@@ -12,6 +12,7 @@ from tests.ops.fakes import (
     MANIFEST,
     assert_in_order,
     changed,
+    fildeau,
     files_changed,
     result_line,
     run,
@@ -247,3 +248,28 @@ def test_successful_restore_test_sends_no_backup_signal(in_service, server_root)
     set_monitor(server_root, MONITOR)
     assert run("restore-test", server=in_service) == 0
     assert in_service.notified == []
+
+
+def test_the_bexio_secret_never_goes_into_a_backup(in_service, server_root):
+    """config/ est sauvegardé sauf le secret du client bexio : une copie volée (base et clé
+    Django, TM-013) ne suffit pas à renouveler un jeton (revue de sécurité du lot F13, C1)."""
+    assert run("backup", server=in_service) == 0
+    backup = in_service.call_for("restic-backup")
+    assert f"--exclude={server_root / 'config' / 'bexio.env'}" in backup
+    assert str(server_root / "config") in backup
+
+
+@pytest.mark.parametrize("name", ["bexio.env", "trackers.env", "push.env"])
+def test_an_unreadable_secret_file_is_refused_clearly(in_service, server_root, monkeypatch, name):
+    """Fichier de secrets posé illisible pour deploy (root:root) : refus clair avant tout geste,
+    au lieu d'une erreur de Compose peu claire (revue de sécurité du lot F13, C3)."""
+    (server_root / "config" / name).write_text("SECRET_FACTICE=1\n", encoding="utf-8")
+    monkeypatch.setattr(fildeau, "readable", lambda path: path.name != name)
+    assert run("backup", server=in_service) == 2
+    assert "restic-backup" not in in_service.ops
+    assert any(f"config/{name} est illisible pour deploy" in line for line in in_service.logs)
+
+
+def test_a_readable_secret_file_changes_nothing(in_service, server_root):
+    (server_root / "config" / "bexio.env").write_text("SECRET_FACTICE=1\n", encoding="utf-8")
+    assert run("backup", server=in_service) == 0

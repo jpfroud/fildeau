@@ -9,7 +9,9 @@
 """
 
 import base64
+import contextlib
 import hashlib
+import re
 import secrets
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -39,6 +41,7 @@ SCOPES = (
 RENEW_MARGIN = timedelta(seconds=60)
 REVOKE_SECONDS = 5  # révocation essayée, jamais attendue plus (H-08)
 REVOKE_HINT = "refresh_token"  # sorte de jeton révoquée (RFC 7009), jamais un jeton
+TOKEN_SHAPE = re.compile(r"[\x21-\x7e]{1,8192}")
 ERASED = ""  # valeur d'un jeton effacé
 SUCCESS_EVERY = timedelta(seconds=60)
 SYSTEM = "Système"
@@ -93,9 +96,16 @@ class MissingScopes(Exception):
     """bexio n'a pas accordé tous les droits demandés."""
 
 
+class AlreadyConnected(Exception):
+    """Un autre retour de bexio a relié le compte entre-temps."""
+
+
 @sensitive_variables()
 def connect(actor, *, code: str, verifier: str, redirect_uri: str) -> Connection:
-    """Échange le code contre les jetons, lit l'utilisateur et l'entreprise, enregistre."""
+    """Échange le code contre les jetons, lit l'utilisateur et l'entreprise, enregistre.
+
+    Si quoi que ce soit échoue après l'échange, les jetons reçus sont révoqués chez bexio : aucun
+    jeton valable n'y reste sans que Fildeau le garde (revue de sécurité du lot F13, C7)."""
     deadline = Deadline()
     answer = client.request(
         "POST",
@@ -110,6 +120,15 @@ def connect(actor, *, code: str, verifier: str, redirect_uri: str) -> Connection
             "code_verifier": verifier,
         },
     ).data
+    try:
+        return _keep(actor, answer, deadline)
+    except Exception:
+        _revoke_answer(answer)
+        raise
+
+
+@sensitive_variables()
+def _keep(actor, answer, deadline: Deadline) -> Connection:
     access, refresh = _tokens(answer)
     if not refresh:
         raise BexioError(Problem.UNREADABLE)
@@ -126,6 +145,10 @@ def connect(actor, *, code: str, verifier: str, redirect_uri: str) -> Connection
     user_id, company_id = client.bexio_id(user), client.bexio_id(company)
     now = timezone.now()
     with transaction.atomic():
+        # Sous verrou : deux retours en même temps ne remplacent pas une connexion valable.
+        # Une connexion à renouveler n'a plus de jeton (_mark_renew) : rien à révoquer.
+        if any(usable(row) for row in Connection.objects.select_for_update()):
+            raise AlreadyConnected
         Connection.objects.all().delete()
         connection = Connection.objects.create(
             state=ConnectionState.CONNECTED,
@@ -152,27 +175,16 @@ def connect(actor, *, code: str, verifier: str, redirect_uri: str) -> Connection
 
 @sensitive_variables()
 def disconnect(actor) -> None:
-    """Efface la connexion et ses jetons, même si la révocation chez bexio échoue (FR-005)."""
-    connection = load()
-    if connection is None:
-        return
-    try:
-        refresh, _stale = sealing.unseal(TOKEN_LABEL, connection.refresh_token)
-        client.request(
-            "POST",
-            client.auth_origin() + client.REVOKE_PATH,
-            deadline=Deadline(REVOKE_SECONDS),
-            form={
-                "token": refresh,
-                "token_type_hint": REVOKE_HINT,
-                "client_id": settings.BEXIO_CLIENT_ID,
-                "client_secret": settings.BEXIO_CLIENT_SECRET,
-            },
-        )
-    except BexioError, sealing.Unreadable:
-        pass
+    """Efface la connexion et ses jetons, même si la révocation chez bexio échoue (FR-005).
+
+    Le jeton est lu sous verrou, puis la ligne effacée : un renouvellement en cours finit d'abord,
+    et c'est le jeton qui en sort qui est révoqué (revue de sécurité du lot F13, C7)."""
     with transaction.atomic():
-        Connection.objects.filter(pk=connection.pk).delete()
+        connection = Connection.objects.select_for_update().first()
+        if connection is None:
+            return
+        sealed = connection.refresh_token
+        connection.delete()
         record(
             "bexio.disconnect",
             actor=actor,
@@ -180,6 +192,43 @@ def disconnect(actor) -> None:
             object_id=connection.company_id,
             old_value=connection.company_name,
         )
+    try:
+        refresh, _stale = sealing.unseal(TOKEN_LABEL, sealed)
+    except sealing.Unreadable:
+        return
+    _revoke(refresh)
+
+
+@sensitive_variables()
+def _revoke(token: str, hint: str = REVOKE_HINT) -> None:
+    """Révocation essayée chez bexio (H-08), 5 secondes au plus, échec sans suite."""
+    if not token:
+        return
+    with contextlib.suppress(BexioError):
+        client.request(
+            "POST",
+            client.auth_origin() + client.REVOKE_PATH,
+            deadline=Deadline(REVOKE_SECONDS),
+            form={
+                "token": token,
+                "token_type_hint": hint,
+                "client_id": settings.BEXIO_CLIENT_ID,
+                "client_secret": settings.BEXIO_CLIENT_SECRET,
+            },
+        )
+
+
+@sensitive_variables()
+def _revoke_answer(answer) -> None:
+    """Jetons reçus mais pas gardés : le jeton de rafraîchissement s'il est bien formé (il emporte
+    la session chez bexio), sinon le jeton d'accès."""
+    if not isinstance(answer, dict):
+        return
+    refresh, access = (_token_text(answer.get(name)) for name in ("refresh_token", "access_token"))
+    if refresh:
+        _revoke(refresh)
+    elif access:
+        _revoke(access, "access_token")
 
 
 def set_article(actor, connection: Connection, article: dict) -> None:
@@ -195,7 +244,7 @@ def set_article(actor, connection: Connection, article: dict) -> None:
         object_type="bexio",
         object_id=connection.company_id,
         old_value=connection.labour_article_code,
-        new_value=str(article.get("intern_code", "")),
+        new_value=str(article.get("intern_code", ""))[:100],
     )
 
 
@@ -219,6 +268,7 @@ class Api:
     def post(self, path: str, body, *, expect: type | None = None):
         return self.call("POST", path, json_body=body, expect=expect)
 
+    @sensitive_variables()
     def call(self, method: str, path: str, *, json_body=None, expect: type | None = None):
         if not usable(self.connection):
             raise BexioError(Problem.RENEW)
@@ -244,6 +294,7 @@ class Api:
             raise error
         return answer.data
 
+    @sensitive_variables()
     def _send(self, method, path, token, json_body):
         try:
             answer = client.request(
@@ -367,10 +418,23 @@ class Api:
         return None
 
 
+def _token_text(value) -> str | None:
+    """Un jeton tel qu'il peut partir dans un en-tête : texte ASCII imprimable, sans espace ni
+    retour à la ligne, 8 Kio au plus (revue de sécurité du lot F13, C5)."""
+    return value if isinstance(value, str) and TOKEN_SHAPE.fullmatch(value) else None
+
+
+@sensitive_variables()
 def _tokens(answer) -> tuple[str, str]:
-    if not isinstance(answer, dict) or not answer.get("access_token"):
+    """Jetons reçus de bexio ; une autre forme rend la réponse illisible, sans jamais écrire le
+    texte reçu (ni dans une erreur, ni dans le journal)."""
+    if not isinstance(answer, dict):
         raise BexioError(Problem.UNREADABLE)
-    return str(answer["access_token"]), str(answer.get("refresh_token") or "")
+    access = _token_text(answer.get("access_token"))
+    refresh = answer.get("refresh_token") or ""
+    if access is None or (refresh and _token_text(refresh) is None):
+        raise BexioError(Problem.UNREADABLE)
+    return access, refresh
 
 
 def _expires_in(answer: dict) -> int:

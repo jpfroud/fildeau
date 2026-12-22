@@ -207,9 +207,10 @@ SHORT = [
     ),
 ]
 # La mesure se fait à dix intervenants (SC-008) : les cases suivantes, ajoutées par d'autres
-# parcours de la même base, sont masquées le temps de la mesure.
+# parcours de la même base, sont retirées le temps de la mesure (« hidden » ne les cacherait
+# pas : la liste affiche ses cases en flex).
 TEN_WORKERS = """() => [...document.querySelectorAll("#workers-day .pick-list > label")]
-  .slice(10).forEach((label) => { label.hidden = true; })"""
+  .slice(10).forEach((label) => { label.remove(); })"""
 # Le champ qui a le focus est entier, au-dessus du bouton collé en bas de la fenêtre.
 CLEAR_OF_BUTTON = """() => {
   const field = document.activeElement.getBoundingClientRect();

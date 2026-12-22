@@ -702,3 +702,47 @@
   }
   schedule();
 })();
+
+/* Une photo s'ouvre en grand à la place de la conversation (D-679) : le message commencé attend dans
+   cet onglet et revient avec elle. Des fichiers déjà joints ne se gardent pas d'une page à l'autre :
+   la photo s'ouvre alors à côté. */
+(function () {
+  "use strict";
+
+  var root = document.querySelector("[data-chat]");
+  var text = document.querySelector("[data-compose] textarea");
+  if (!root || !text) {
+    return;
+  }
+  var name = "fildeau-message-" + root.getAttribute("data-draft");
+
+  function stored(action) {
+    try {
+      return action(window.sessionStorage);
+    } catch (error) {
+      return null; // stockage refusé : comme avant
+    }
+  }
+
+  var draft = stored(function (storage) {
+    var value = storage.getItem(name);
+    storage.removeItem(name);
+    return value;
+  });
+  if (draft && !text.value) {
+    text.value = draft;
+  }
+
+  root.addEventListener("click", function (event) {
+    var photo = event.target.closest && event.target.closest("a.chat-photo");
+    if (!photo) {
+      return;
+    }
+    var files = document.querySelector("[data-compose] input[type=file]");
+    if (files && files.files && files.files.length) {
+      photo.target = "_blank";
+    } else if (text.value.trim()) {
+      stored(function (storage) { storage.setItem(name, text.value); });
+    }
+  });
+})();

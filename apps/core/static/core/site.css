@@ -475,6 +475,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .i-search { --icon: var(--i-search); }
 .i-chevron-left { --icon: var(--i-chevron-left); }
 .i-chevron-right { --icon: var(--i-chevron-right); }
+.i-x { --icon: var(--i-x); }
 .i-helmet { --icon: var(--i-helmet); }
 .i-chat { --icon: var(--i-chat); }
 .i-bell { --icon: var(--i-bell); }
@@ -7512,7 +7513,6 @@ p > .fin-recap-link { padding-inline: 0; }
 /* Date et auteur sous le texte, sur leur propre ligne (B-G9) : alignés d'un changement à l'autre. */
 .ws-history-when { display: block; }
 .ws-history-more { margin: 0.6rem 0 0; }
-.ws-reminder { flex-wrap: wrap; }
 
 /* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier
    (photo, nom et numéro, lieu, dates, avancement, état). */
@@ -7750,6 +7750,96 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-settled dd { min-width: 0; margin: 0 0 0 auto; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .fin-settled-note { display: flex; align-items: flex-start; gap: 0.45rem; }
 .fin-settled-note::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.15rem; background-color: currentColor; }
+/* Onglet « Photos » : une étape après l'autre, son nom en titre (R33-4). */
+.ws-gallery-title { overflow-wrap: anywhere; }
+.ws-gallery-title:first-of-type { margin-top: 0.25rem; }
+.ws-gallery-count { color: var(--muted); font-weight: 600; }
+
+/* Photos choisies, avant l'envoi (R33-1, R33-7, D-682) : en petit sous les deux tuiles, chacune avec
+   sa croix ; refusée par le serveur, cadre rouge et mot « Refusée ». Le nombre se lit une fois : le
+   texte des tuiles se cache. Un message prend toute la largeur, sous les deux tuiles. */
+.picked:not(:has(.picked-item)) { margin: 0; }
+.picked-count { margin: 0 0 0.45rem; font-weight: 600; }
+.picked-count:empty { margin: 0; }
+.picked-count--full { color: var(--amber-text); }
+.picked-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: 0.55rem; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.picked-list:empty { margin: 0; }
+.file-pair:has(.errorlist) + .picked { margin-top: 0.6rem; }
+.picked-item { position: relative; display: grid; aspect-ratio: 1 / 1; overflow: hidden; background: var(--frame); border: 1px solid var(--edge); border-radius: 12px; }
+.picked-photo { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; color: transparent; object-fit: cover; }
+.picked-item:not(.picked-item--drawn) .picked-photo { visibility: hidden; }
+.picked-name { grid-area: 1 / 1; align-self: end; max-height: 2.6em; margin: 0.4rem; overflow: hidden; color: var(--muted); font-size: 0.75rem; line-height: 1.3; overflow-wrap: anywhere; }
+.picked-item--drawn .picked-name { display: none; }
+/* 44 px pour le doigt, dans le coin ; à l'œil, un petit rond sombre qui laisse voir la photo. */
+button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 13.5px, transparent 14.5px); border: 0; border-radius: 0; box-shadow: none; }
+.picked-remove::before { width: 1.15rem; height: 1.15rem; background-color: #ffffff; }
+.picked-item--refused { border: 2px solid var(--danger-text); }
+.picked-item--refused .picked-name { align-self: center; margin-top: 1.6rem; }
+.picked-item--refused::after { content: "Refusée"; position: absolute; right: 0; bottom: 0; left: 0; padding: 0.1rem 0.25rem; color: #ffffff; font-size: 0.8rem; font-weight: 700; text-align: center; background: rgba(120, 12, 12, 0.92); }
+.file-pair:has(+ .picked .picked-item) .file-tile-status { display: none; }
+.file-pair:has(+ .picked .picked-item) .file-tile { min-height: 5rem; }
+.file-pair > .field:not(.touch-only):has(> .errorlist) { display: contents; }
+.file-pair > .field:has(> .errorlist) > .file-tile { align-self: start; }
+.file-pair > .field > .errorlist { grid-column: 1 / -1; }
+/* « Étape sans photo » (R33-6) : une carte, deux boutons sur toute la largeur, l'un sous l'autre. */
+.ws-reminder { max-width: 34rem; }
+.ws-reminder > p { margin-top: 0; }
+.ws-reminder-actions { display: grid; gap: 0.75rem; }
+.ws-reminder-actions :is(.button, button) { width: 100%; }
+
+/* Une photo en grand (R33-2, D-679) : fond noir, tout l'écran pour elle ; chantiers, interventions et
+   groupes. La page ne défile pas ; la photo garde ses proportions, entière. */
+html:has(> .viewer) { background: #000000; }
+.viewer { min-height: 0; padding: 0; background: #000000; }
+.viewer-main {
+  position: relative;
+  display: grid;
+  grid-template: "close rank" auto "photo photo" minmax(0, 1fr) "text text" auto "nav nav" auto / minmax(0, 1fr) auto;
+  gap: 0.35rem 0.75rem;
+  height: 100vh;
+  height: 100dvh;
+  padding: max(0.35rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+}
+.viewer-close { grid-area: close; justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.6rem 0 0; color: #ffffff; font-weight: 700; text-decoration: none; }
+.viewer-close::before { width: 1.4rem; height: 1.4rem; }
+.viewer-rank { grid-area: rank; align-self: center; margin: 0; color: #d6e0e8; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.viewer-photo { grid-area: photo; width: 100%; height: 100%; min-height: 0; color: #ffffff; object-fit: contain; }
+.viewer-text { grid-area: text; min-width: 0; max-height: 7.5rem; overflow-y: auto; text-align: center; }
+.viewer-text h1 { display: block; min-width: 0; margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.viewer-text p { margin: 0; color: #c3d0da; font-size: 0.9rem; overflow-wrap: anywhere; }
+.viewer-nav { grid-area: nav; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; min-width: 0; }
+.viewer-strip { grid-column: 1 / -1; grid-row: 1; display: flex; justify-content: center; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.viewer-strip li { flex: 0 1 3.5rem; min-width: 44px; }
+.viewer-strip a { display: block; overflow: hidden; border: 2px solid transparent; border-radius: 9px; opacity: 0.6; }
+.viewer-strip a[aria-current] { border-color: var(--cyan); opacity: 1; }
+.viewer-strip img { display: block; width: 100%; aspect-ratio: 1 / 1; border-radius: 7px; object-fit: cover; }
+/* Chaque bouton garde son côté, même seul : le doigt reste au même endroit d'une photo à l'autre. */
+.viewer-go { grid-row: 2; padding-inline: 0.6rem; }
+.viewer-go--back { grid-column: 1; }
+.viewer-go--on { grid-column: 2; flex-direction: row-reverse; }
+/* Écran large, ou téléphone couché : les deux boutons de part et d'autre de la photo. */
+@media (min-width: 64rem), (orientation: landscape) and (max-height: 30rem) {
+  .viewer-photo { padding-inline: 10rem; }
+  .viewer-nav { display: block; }
+  /* Au milieu de la rangée de la photo, quels que soient le texte et les vignettes dessous. */
+  .viewer-go { position: absolute; grid-area: 2 / auto / 3 / auto; top: 50%; width: 9rem; transform: translateY(-50%); }
+  .viewer-go--back { left: max(0.75rem, env(safe-area-inset-left)); }
+  .viewer-go--on { right: max(0.75rem, env(safe-area-inset-right)); }
+}
+@media (orientation: landscape) and (max-height: 30rem) {
+  .viewer-main { row-gap: 0; }
+  .viewer-strip { display: none; }
+  .viewer-text { max-height: 2.8rem; }
+}
+@media (hover: hover) {
+  .viewer-close:hover { color: var(--cyan); }
+  .viewer-strip a:hover { opacity: 1; }
+}
+@media print {
+  .viewer-close, .viewer-rank, .viewer-nav { display: none; }
+  .viewer-main { height: auto; }
+  .viewer-photo { height: auto; max-height: 20cm; padding: 0; }
+}
 
 /* ------------------------------------------------------------------ */
 
@@ -7913,8 +8003,10 @@ p > .fin-recap-link { padding-inline: 0; }
     box-shadow: none !important;
   }
   .page.signed-in { display: block; }
+  body, .page.signed-in, .signed-in .main-col { min-height: 0; } /* sinon, une feuille blanche à la fin */
   .site-nav, .site-nav[popover], .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
+  .signed-in .brand { height: auto; min-height: 0; }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
   /* Les icônes sont des fonds, que le papier n'a pas : leur place part avec elles, et les titres comme
@@ -7929,6 +8021,18 @@ p > .fin-recap-link { padding-inline: 0; }
      se lit encore. Des filtres d'une liste, celui qui est choisi : il dit ce que montre la feuille. */
   .content :is(button, .button, .link-button, .sheet-cancel, form[role="search"]):not(a[href^="tel:"], a[href^="mailto:"]) { display: none; }
   .filter-links a:not([aria-current]), .ws-actions, .ws-more, .ws-history-more, .content form:has(.file-tile), #ajouter-un-fichier, #ajouter-un-fichier + .hint { display: none; }
+  /* La semaine au mur (P44-2) : un nom entier, jamais coupé ; une personne ne se partage pas entre deux
+     feuilles ; un rendez-vous dont le texte dépasse sa durée garde le cadre de celle-ci, ouvert à
+     droite : aucun trait ne traverse le texte. */
+  table.planning tbody tr { break-inside: avoid; }
+  table.planning thead th:is(th, .today) { border: 1px solid; border-left-width: 0; border-radius: 0; }
+  table.planning thead th:first-child { border-left-width: 1px; }
+  table.planning th[scope="row"] .chip { width: auto; min-width: 1.8rem; padding: 0 0.3rem; }
+  table.planning a.bar-link { column-gap: 0; }
+  .lane .bars > .bar.bar--extended::before { content: "" !important; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+}
+@media print and (min-width: 48rem) and (max-width: 63.99rem) {
+  table.planning:not(.planning--compact) th:first-child { width: 7.25rem; }
 }
 /* Le logo de l'entreprise est fait pour un fond noir, lettres claires sur fond transparent : sur le
    papier, ou sur un thème clair à fort contraste, il sortait blanc sur blanc. Ses clairs et ses sombres
@@ -8889,6 +8993,11 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-site-people > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; min-width: 0; }
 .ts-site-name { min-width: 0; overflow-wrap: anywhere; }
 .ts-site-value { font-weight: 700; white-space: nowrap; }
+/* « Voir les jours » (R17-1, D-683) : le jour, ses heures, et dessous ce qui les explique. */
+.ts-site-more { flex: 1 0 100%; min-width: 0; }
+.ts-site-days { display: grid; gap: 0.3rem; margin: 0.15rem 0 0.6rem; padding: 0 0 0 0.75rem; border-left: 2px solid var(--edge); list-style: none; }
+.ts-site-days > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; font-variant-numeric: tabular-nums; }
+.ts-site-days .hint { grid-column: 1 / -1; margin: 0; }
 
 /* Demandes de correction (US5) : une carte par demande, l'état écrit dans sa pastille. */
 .ts-request-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }

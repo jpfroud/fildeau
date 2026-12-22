@@ -34,6 +34,7 @@ OPEN_TO_SUBCONTRACTORS = frozenset(
         "worksites:photo_add",
         "worksites:observation_add",
         "worksites:photo",
+        "worksites:photo_open",  # la même, en grand (D-679)
         "worksites:photo_thumb",
         "worksites:photo_remove",
         "worksites:observation_remove",
@@ -53,6 +54,7 @@ OPEN_TO_SUBCONTRACTORS = frozenset(
         "chat:thumbs_up",  # pouce (lot L7, D-511)
         "chat:members",
         "chat:file",
+        "chat:photo_open",  # une photo du groupe, en grand (D-679)
         "chat:thumb",
         # Sa cloche et ses appareils.
         "notifications:list",

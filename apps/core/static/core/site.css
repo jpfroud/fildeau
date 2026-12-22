@@ -4999,26 +4999,27 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .chat-head h1.chat-title { display: -webkit-box; margin: 0; overflow: hidden; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .chat-subtitle { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .chat-subtitle a { color: var(--sky-text); font-weight: 600; }
+/* Notifications du groupe : un bouton écrit après « N membres », de l'allure de ce lien (G16,
+   D-433) ; cible agrandie en hauteur sans changer la ligne. */
 .chat-mute { margin: 0; }
-.chat-tool, button.chat-tool {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  color: var(--cyan);
-  background: linear-gradient(180deg, #13212b, #0b151c);
-  border: 1px solid var(--edge-strong);
-  border-radius: 12px;
-  box-shadow: inset 0 1px 0 var(--sheen);
+.chat-subtitle .chat-mute-button {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  margin: -0.3rem 0;
+  padding: 0.3rem 0;
+  color: var(--sky-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
-.chat-tool::before, button.chat-tool::before { width: 1.35rem; height: 1.35rem; }
-.chat-tool:hover, button.chat-tool:hover { border-color: rgba(34, 211, 245, 0.6); box-shadow: inset 0 1px 0 var(--sheen); }
-.chat-tool--muted, button.chat-tool--muted { color: var(--muted); }
+.chat-subtitle .chat-mute-button:hover { color: #9fe0ff; text-decoration-thickness: 2px; }
 .chat-muted-hint { margin: 0 0 0.6rem; font-size: 0.875rem; }
 .chat-notice {
   margin: 0 0 0.75rem;
@@ -5204,9 +5205,21 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .chat-group-name strong { overflow-wrap: anywhere; }
 @media (max-width: 63.99rem) {
   html:has(.chat-compose) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+  /* I-7 (Safari d'iPhone) : une conversation courte remplit l'écran, de la page à la colonne des
+     messages, et le champ d'écriture se pose sur les onglets au lieu de suivre le dernier
+     message. Hauteur de l'écran visible (dvh) : 100vh y compte la barre de Safari repliée, la
+     page dépassait d'autant et l'ouverture la faisait défiler (haut coupé). */
+  body:has(.chat-compose) { min-height: 100vh; min-height: 100dvh; }
+  .page.signed-in:has(.chat-compose) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  .page.signed-in:has(.chat-compose) > .main-col { display: flex; flex: 1 0 auto; flex-direction: column; }
+  .main-col > .content:has(.chat-compose) { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; }
+  .content > .chat:has(> .chat-compose) { flex: 1 0 auto; }
 }
 @media (min-width: 64rem) {
-  .chat-head { margin: 0 0 1rem; padding: 0.6rem 0.8rem; }
+  /* G2 : en lisant, l'en-tête du groupe reste en haut, opaque comme la zone d'écriture ; un lien
+     vers un message s'arrête sous lui. */
+  .chat-head { position: sticky; z-index: 6; top: 0.5rem; margin: 0 0 1rem; padding: 0.6rem 0.8rem; background: linear-gradient(180deg, #0c1822, #08121b); }
+  html:has(.chat-head) { scroll-padding-top: 6rem; }
   /* Au bureau, carte flottante en bas de la colonne. */
   .chat-compose { bottom: 0.75rem; margin: 1rem 0 0.75rem; padding: 0.6rem; border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
   .chat-msg { max-width: min(80%, 34rem); }
@@ -5224,7 +5237,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-badge, .chat-bubble, .chat-row, .chat-tag { border: 1px solid CanvasText; }
 }
 @media print {
-  .chat-compose, .chat-head .chat-tool, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
+  .chat-compose, .chat-mute-sep, .chat-mute-button, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
   .chat-bubble, .chat-msg--mine .chat-bubble { color: #000000; background: #ffffff; border: 1px solid #9aa3ad; box-shadow: none; }
 }
 

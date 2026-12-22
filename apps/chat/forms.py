@@ -3,6 +3,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
+from django.utils.text import Truncator
 
 from apps.interventions.forms import (
     ACCEPTED_FILES,
@@ -13,6 +14,9 @@ from apps.interventions.forms import (
 
 from .models import MAX_NAME, MAX_TEXT
 from .services import clean_name
+
+# Caractères du nom du groupe dans le champ d'écriture (G2) : deux lignes au plus à 320 px.
+PLACEHOLDER_NAME = 24
 
 
 def active_accounts(*, other_than=()):
@@ -103,3 +107,15 @@ class MessageForm(forms.Form):
     )
     token = forms.UUIDField(widget=forms.HiddenInput)
     apres = forms.IntegerField(required=False, min_value=0, widget=forms.HiddenInput)
+
+    def __init__(self, *args, group_name: str = "", **kwargs):
+        super().__init__(*args, **kwargs)
+        if group_name:
+            self.fields["text"].widget.attrs["placeholder"] = write_to(group_name)
+
+
+def write_to(name: str) -> str:
+    """« Écrire à « Équipe Parc »… » : le champ dit à quel groupe part le message (G2, D-433) ;
+    un nom long est coupé, son « … » suffit."""
+    short = Truncator(name).chars(PLACEHOLDER_NAME)
+    return f"Écrire à « {name} »…" if short == name else f"Écrire à « {short} »"

@@ -6,18 +6,17 @@
   {# Conversation d'un groupe (spec 012, FR-007 à FR-012) : en-tête (retour, nom, membres, notifications), bulles (les siennes à droite), séparateurs de jour, zone d'écriture collée en bas. Sans script : formulaires et liens classiques ; avec chat.js : envoi sans rechargement et rafraîchissement d'environ 15 s (D-236). #}
   <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}"{% endif %}>
     <div class="chat-head" data-page-head>
-      <a class="back" href="{% url 'chat:groups' %}"><span class="visually-hidden">Retour aux groupes</span></a>
+      <a class="back" href="{% url 'chat:groups' %}" title="Retour aux groupes"><span class="visually-hidden">Retour aux groupes</span></a>
       <span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span>
       <div class="chat-head-main">
         <h1 class="chat-title">{{ group.name }}</h1>
-        <p class="chat-subtitle"><a href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>{% if not group.is_active %} · <span class="chat-tag">Archivé</span>{% endif %}</p>
+        {# Un seul accès aux membres ; les notifications du groupe se coupent par un bouton écrit, loin de la cloche générale, qui se lisait comme elle (G16, D-433). Le bouton envoie le formulaire d'à côté (attribut form) : un formulaire ne va pas dans un paragraphe. #}
+        <p class="chat-subtitle"><a href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>{% if not group.is_active %} · <span class="chat-tag">Archivé</span>{% endif %}<span class="chat-mute-sep"> · </span><button type="submit" form="chat-mute" class="chat-mute-button">{% if membership.muted %}Rétablir les notifications{% else %}Couper les notifications{% endif %}<span class="visually-hidden"> de ce groupe</span></button></p>
+        <form method="post" action="{% url 'chat:mute' group.pk %}" id="chat-mute" class="chat-mute">
+          {% csrf_token %}
+          <input type="hidden" name="muted" value="{{ membership.muted|yesno:'0,1' }}">
+        </form>
       </div>
-      <form method="post" action="{% url 'chat:mute' group.pk %}" class="chat-mute">
-        {% csrf_token %}
-        <input type="hidden" name="muted" value="{{ membership.muted|yesno:'0,1' }}">
-        <button type="submit" class="chat-tool {% if membership.muted %}chat-tool--muted i-bell-off{% else %}i-bell{% endif %}"><span class="visually-hidden">{% if membership.muted %}Rétablir les notifications de ce groupe{% else %}Couper les notifications de ce groupe{% endif %}</span></button>
-      </form>
-      <a class="chat-tool i-users" href="{% url 'chat:members' group.pk %}"><span class="visually-hidden">{% if manager %}Gérer les membres{% else %}Voir les membres{% endif %}</span></a>
     </div>
     {% if membership.muted %}<p class="hint chat-muted-hint">Notifications coupées pour ce groupe : les nouveaux messages comptent quand même dans les non-lus.</p>{% endif %}
     {% if not group.is_active %}<p class="chat-notice" data-notice>Ce groupe est archivé : vous pouvez le lire, mais plus y écrire.</p>{% endif %}

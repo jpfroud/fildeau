@@ -50,6 +50,20 @@ WATCH_PREPARATION = """() => {
     }).observe(status, {attributes: true, attributeFilter: ["hidden"]});
 }"""
 
+# Le champ d'écriture et les onglets du téléphone (I-7) : écart entre le bas du champ et le haut
+# des onglets, défilement de la page, bas du dernier message et haut du champ.
+GEOMETRY = """() => {
+    const field = document.querySelector("[data-compose]").getBoundingClientRect();
+    const tabs = document.querySelector(".tabbar").getBoundingClientRect();
+    const newest = document.querySelector("[data-messages]").lastElementChild;
+    return {
+        gap: tabs.top - field.bottom,
+        scroll: window.scrollY,
+        newest: newest.getBoundingClientRect().bottom,
+        field: field.top,
+    };
+}"""
+
 pytestmark = pytest.mark.e2e
 
 
@@ -337,6 +351,54 @@ def test_an_ended_session_stops_the_refresh_and_says_so(page: Page):
     expect(_compose(page)).to_have_value("Texte à garder")
     expect(_compose(page)).to_be_disabled()
     expect(page.get_by_label(_label("Mot de passe"))).to_have_count(0)
+
+
+@PHONE
+def test_a_short_conversation_rests_the_field_on_the_tabs_without_scrolling(page: Page):
+    """I-7 (Safari d'iPhone, sous-traitant) : dans une conversation courte, le champ d'écriture
+    se pose sur les onglets et l'ouverture ne fait rien défiler, l'en-tête reste à l'écran ; une
+    conversation plus haute que l'écran s'ouvre toujours sur son dernier message."""
+    page.add_init_script(WATCH_CSP)
+    _login(page, "bureau.demo")
+    name = f"Court {_token()}"
+    url = _create_group(page, name, TECHNICIAN)
+    _send(page, "Un seul message.")
+    page.goto(url)
+    expect(page.get_by_role("heading", name=name, exact=True)).to_be_in_viewport()
+    geometry = page.evaluate(GEOMETRY)
+    assert geometry["scroll"] == 0, geometry
+    assert abs(geometry["gap"]) <= 1, geometry
+    for index in range(1, 6):
+        _send(page, f"Message {index} d'une conversation plus haute que l'écran.")
+    page.set_viewport_size({"width": 390, "height": 520})
+    page.goto(url)
+    geometry = page.evaluate(GEOMETRY)
+    assert geometry["scroll"] > 0, geometry
+    assert geometry["newest"] <= geometry["field"] + 1, geometry
+    assert abs(geometry["gap"]) <= 1, geometry
+    _no_csp_violation(page)
+
+
+def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
+    """G2 et G16 (D-433) : au bureau, l'en-tête du groupe reste en haut quand on lit les
+    messages, le champ dit à quel groupe part le message, et les notifications du groupe se
+    coupent par un bouton écrit."""
+    with _browser(browser, "bureau.demo", viewport={"width": 1280, "height": 600}) as page:
+        name = f"Lecture {_token()}"
+        url = _create_group(page, name, TECHNICIAN)
+        for index in range(1, 9):
+            _send(page, f"Message {index} pour remplir la page.")
+        page.goto(url)
+        expect(_compose(page)).to_have_attribute("placeholder", f"Écrire à « {name} »…")
+        assert page.evaluate("window.scrollY") > 0
+        expect(page.get_by_role("heading", name=name, exact=True)).to_be_in_viewport()
+        page.get_by_role("button", name="Couper les notifications de ce groupe").click()
+        expect(page.get_by_text("Notifications coupées pour ce groupe")).to_be_visible()
+        page.get_by_role("button", name="Rétablir les notifications de ce groupe").click()
+        expect(
+            page.get_by_role("button", name="Couper les notifications de ce groupe")
+        ).to_be_visible()
+        _no_csp_violation(page)
 
 
 def test_group_screens_fit_from_320_to_1440_px_and_pass_axe(browser: Browser):

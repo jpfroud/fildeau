@@ -65,7 +65,10 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
     people = _people(group)
     form = None
     if group.is_active:
-        form = MessageForm(initial={"text": text, "token": uuid.uuid4(), "apres": reading.last})
+        form = MessageForm(
+            initial={"text": text, "token": uuid.uuid4(), "apres": reading.last},
+            group_name=group.name,
+        )
     context = {
         "group": group,
         "membership": membership,

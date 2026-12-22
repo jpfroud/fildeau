@@ -65,6 +65,17 @@
     window.scrollTo(0, document.documentElement.scrollHeight);
   }
 
+  // I-7 : à l'ouverture, descendre seulement si le dernier message est caché (sous le champ
+  // d'écriture ou sous le bas de l'écran) ; une conversation courte garde son en-tête à l'écran.
+  function newestHidden() {
+    var newest = list ? list.lastElementChild : null;
+    if (!newest) {
+      return false;
+    }
+    var limit = compose ? compose.getBoundingClientRect().top : window.innerHeight;
+    return newest.getBoundingClientRect().bottom > limit + 1;
+  }
+
   function request(url, options) {
     var settings = options || {};
     settings.credentials = "same-origin";
@@ -490,7 +501,7 @@
     });
   }
 
-  if (!window.location.hash) {
+  if (!window.location.hash && newestHidden()) {
     toEnd();
   }
   schedule();

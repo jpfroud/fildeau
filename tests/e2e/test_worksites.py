@@ -123,6 +123,21 @@ def _accessible(page: Page) -> None:
     assert not serious, results.generate_report()
 
 
+def _one_gesture_beside_its_state(page: Page, rank: int) -> None:
+    """I-15 (s1-10) : au téléphone, « Rouvrir » d'une étape terminée est sur la rangée de sa
+    pastille, à droite, cible de 44 px ; la carte s'arrête sous cette rangée."""
+    step = page.locator(".ws-step").nth(rank - 1)
+    state = step.locator(".ws-step-state .status").bounding_box()
+    button = step.get_by_role("button", name=f"Rouvrir l'étape {rank}").bounding_box()
+    card = step.bounding_box()
+    padding = step.evaluate("(el) => parseFloat(getComputedStyle(el).paddingBottom)")
+    assert button["height"] >= 44
+    assert button["y"] <= state["y"] + state["height"] / 2 <= button["y"] + button["height"]
+    assert button["x"] >= state["x"] + state["width"]
+    # Sous la rangée : la marge et le bord de la carte, aucune rangée de plus.
+    assert card["y"] + card["height"] - (button["y"] + button["height"]) <= padding + 2
+
+
 def _fits_narrow(page: Page) -> None:
     """Aucun défilement horizontal sur le plus petit téléphone (320 px), puis retour à 390."""
     page.set_viewport_size(NARROW)
@@ -310,6 +325,8 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
             _accessible(page)
         page.get_by_role("button", name="Terminer quand même").click()
         expect(page.get_by_text(f"Étape « {label} » terminée.")).to_be_visible()
+        if rank == 1 and screen == "telephone":
+            _one_gesture_beside_its_state(page, 1)
     expect(page.locator(".ws-head")).to_contain_text("Terminé")
     if screen == "telephone":
         _fits_narrow(page)

@@ -4329,6 +4329,23 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: none;
 }
 .ws-inline-form .link-button:hover { color: #9fe0ff; background: none; }
+/* I-15 (s1-10), au téléphone, vue du terrain : le seul geste d'une étape terminée ou à venir
+   (« Rouvrir », « Terminer ») passe sur la rangée de sa pastille, à droite (sous les photos), avec
+   sa cible de 44 px ; l'étape en cours garde sa rangée de gestes. Une étape sans geste visible
+   perd la marge restée sous sa pastille. Le haut de la carte ne bouge pas : le trait entre les
+   marques en dépend. */
+@media (max-width: 47.99rem) {
+  .ws-steps:not(.ws-steps--office) .ws-step-state { display: contents; }
+  .ws-steps:not(.ws-steps--office) .ws-step-state > :is(.status, .ws-inline-form) { align-self: center; margin-top: 0.3rem; }
+  .ws-steps:not(.ws-steps--office) .ws-step-state > .status { grid-column: 2; justify-self: start; }
+  .ws-steps:not(.ws-steps--office) .ws-step-state > .ws-inline-form { grid-column: 3; justify-self: end; }
+  .ws-steps:not(.ws-steps--office) .ws-step:not(:has(.ws-step-actions, .ws-inline-form)) { padding-bottom: 0.45rem; }
+}
+/* Les photos laissent la rangée de la pastille au geste ; à 368 px et moins, elles passent
+   déjà sous le texte (règle plus haut). */
+@media (min-width: 23.01rem) and (max-width: 47.99rem) {
+  .ws-steps:not(.ws-steps--office) .ws-step:has(.ws-inline-form) .ws-step-photos { grid-row: 1 / span 2; }
+}
 .ws-add-step { margin: 0 0 0.9rem; }
 
 /* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et

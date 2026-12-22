@@ -245,3 +245,7 @@ Task: "Frontière WORKSITE_DOORS dans tests/test_boundaries.py"
 - Chaque tâche cite son exigence ou sa décision (FR, SC, R, RV) ; les champs contraints citent data-model.md.
 - Données fictives seulement ; aucun nom du client ni détail du serveur.
 - Cocher chaque tâche faite ; commit local à chaque tranche.
+
+## Retouche demandée pendant le lot
+
+- [X] T047 I-15 (s1-10) : au téléphone, vue du terrain, le seul geste d'une étape terminée ou à venir (« Rouvrir », « Terminer ») passe sur la rangée de sa pastille, à droite, cible de 44 px ; l'étape en cours garde sa rangée de gestes ; marge du bas resserrée pour une étape sans geste visible (`apps/core/static/core/site.css`, grille de l'étape, sans largeur au pixel) ; essai E2E `_one_gesture_beside_its_state` dans le parcours du chantier au téléphone (`tests/e2e/test_worksites.py`). Mesure à 390 × 844 (parcours du kit, page rechargée) : les étapes commencent à 603 px, la barre du bas à 770 px, une étape terminée sans photo fait 161 px ; la deuxième étape n'est donc pas visible à l'arrivée. Pour y arriver, il faut réduire le haut de la page (bandeau, en-tête, carte du chantier, onglets) : à décider au look.

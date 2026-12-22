@@ -2706,6 +2706,9 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 .emp-after { color: #d4e0e9; }
 .emp-after strong { display: inline-block; color: var(--cyan); }
 .emp-after--short, .emp-after--short strong { color: var(--amber-text); font-weight: 600; }
+/* Recette R46-4 (D-649) : le travail déjà prévu pendant un congé, un lien par travail. */
+.emp-busy { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+.emp-busy li { overflow-wrap: anywhere; }
 .emp-wide { width: 100%; margin-top: 0.75rem; justify-content: center; }
 .emp-balance + .emp-wide { margin-top: 0.25rem; }
 /* « Saisir le droit annuel » (R-78, D-548) : à 16 px de ce qui l'entoure. */
@@ -3604,6 +3607,7 @@ dl.details dd { margin: 0; }
      année. */
   .emp-after > a { display: inline-flex; align-items: center; min-height: 44px; }
   .emp-leave .emp-after:has(> a) { margin-block: -8px; }
+  .emp-busy a { display: inline-flex; align-items: center; min-height: 44px; }
   .emp-aid .emp-after:has(> a) { margin-block: calc(0.2rem - 10px); }
   .emp-leave .emp-after:has(> a) + .emp-after:has(> a) { margin-top: 8px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que

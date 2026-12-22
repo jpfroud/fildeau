@@ -27,8 +27,9 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.audit import record
 from apps.core.policies import access_policy
 from apps.core.templatetags.texts import de
-from apps.interventions import colors
+from apps.interventions import colors, planned
 from apps.interventions.absences import with_reasons
+from apps.interventions.appointments import Appointment
 from apps.interventions.models import Absence, AppointmentSlot, PlanningColor, WorkerColor
 
 from . import balance, documents, holidays, hours, leave, photos, presence, purge, schedules
@@ -151,7 +152,9 @@ def employee_detail(request, pk):
             "state": presence.presence(user, today, at=timezone.localtime()),
             "direction": _is_direction(request),
             "balance": balance.balance(user.pk, today.year),
-            "pending_rows": _rows(pending.select_related("employee").order_by("start_date", "pk")),
+            "pending_rows": _rows(
+                pending.select_related("employee").order_by("start_date", "pk"), office=True
+            ),
             "today": today,
             # Lot F6 (s1-14, FR-036) : carte « Heures – <mois> » et adresse de la fiche des
             # heures, rendues par l'app des heures (aucune sans elle).
@@ -355,18 +358,21 @@ def my_document_file(request, document_id):
 
 @dataclass(frozen=True)
 class LeaveRow:
-    """Un congé : ses jours comptés et, tant qu'il attend, ce qu'il restera après (E-G2)."""
+    """Un congé : ses jours comptés, tant qu'il attend ce qu'il restera après (E-G2), et le
+    travail déjà prévu ces jours-là, avant d'accepter et tant qu'il reste à redonner (recette
+    R46-4, D-649)."""
 
     leave: LeaveRequest
     days: object
     after: tuple[balance.YearAfter, ...] = ()
+    busy: tuple[planned.Work, ...] = ()
 
     @property
     def counts(self) -> bool:
         return self.leave.kind == LeaveKind.VACANCES
 
 
-def _rows(requests) -> list[LeaveRow]:
+def _rows(requests, *, office: bool = False) -> list[LeaveRow]:
     """Demandes et leurs jours comptés ; pour des vacances en attente, le solde avant et après
     (D-426). Jours fermés, jours de travail, droits et congés lus une fois pour toute la liste."""
     requests = list(requests)
@@ -385,6 +391,8 @@ def _rows(requests) -> list[LeaveRow]:
         year for item in waiting.values() for year in (item.start_date.year, item.end_date.year)
     ]
     found = balance.balances_by_year({item.employee_id for item in waiting.values()}, years)
+    # Le travail prévu mène à des pages du bureau : jamais sur « Mes congés » (R46-4).
+    busy = _busy(requests) if office else {}
     return [
         LeaveRow(
             item,
@@ -392,9 +400,40 @@ def _rows(requests) -> list[LeaveRow]:
                 item.start_date, item.end_date, item.period, closed, worked.works(item.employee_id)
             ),
             tuple(_after(found, item, closed, worked)) if item.pk in waiting else (),
+            busy.get(item.pk, ()),
         )
         for item in requests
     ]
+
+
+def _busy(requests) -> dict[int, tuple[planned.Work, ...]]:
+    """Travail déjà prévu pendant chaque demande en attente et chaque congé accepté pas encore
+    fini (recette R46-4, D-649) : interventions, rendez-vous et étapes de chantier, lus une fois
+    pour toute la liste, à la demi-journée près."""
+    today = _today()
+    shown = [
+        item
+        for item in requests
+        if item.status == LeaveStatus.PENDING
+        or (item.status == LeaveStatus.ACCEPTED and item.end_date >= today)
+    ]
+    if not shown:
+        return {}
+    found = planned.planned_work(
+        {item.employee_id for item in shown},
+        min(item.start_date for item in shown),
+        max(item.end_date for item in shown),
+    )
+    busy = {}
+    for item in shown:
+        span = Appointment(item.start_date, item.end_date, item.period)
+        works = sorted(
+            (work for entry in found.get(item.employee_id, ()) if (work := entry.during(span))),
+            key=lambda work: work.days[0],
+        )
+        if works:
+            busy[item.pk] = tuple(works)
+    return busy
 
 
 def _after(found, item, closed, worked) -> list[balance.YearAfter]:
@@ -483,7 +522,7 @@ def _employee_leave_page(request, user, year: int, *, form=None, status=200):
             "person": user,
             "year": year,
             "balance": balance.balance(user.pk, year),
-            "rows": _rows(requests),
+            "rows": _rows(requests, office=True),
             "direction": direction,
             "entitlement_form": form or (_entitlement_form(user, year) if direction else None),
             "part_time": PART_TIME_RIGHT,
@@ -662,8 +701,8 @@ def leave_overview(request):
             "direction": direction,
             "year": year,
             "whole_year": whole_year,
-            "pending": _rows(pending),
-            "upcoming": _rows(upcoming),
+            "pending": _rows(pending, office=True),
+            "upcoming": _rows(upcoming, office=True),
             "balances": [(person, balances[person.pk]) for person in people],
             "holidays_known": closed.known,
             "today": today,

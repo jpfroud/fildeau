@@ -16,13 +16,13 @@
         {% if office and work.choices or work.can_remove %}
           <div class="ws-extra-actions">
             {% if office %}{% for choice in work.choices %}
-              <form method="post" action="{{ work.classify_url }}">{% csrf_token %}<input type="hidden" name="state" value="{{ choice.value }}"><button type="submit" class="secondary fin-classify"><span class="visually-hidden">Classer « </span>{{ choice.label }}<span class="visually-hidden"> » : {{ work.excerpt }}</span></button></form>
+              <form method="post" action="{{ work.classify_url }}">{% csrf_token %}<input type="hidden" name="seen" value="{{ work.seen }}"><input type="hidden" name="state" value="{{ choice.value }}"><button type="submit" class="secondary fin-classify"><span class="visually-hidden">Classer « </span>{{ choice.label }}<span class="visually-hidden"> » : {{ work.excerpt }}</span></button></form>
             {% endfor %}{% endif %}
             {% if work.can_remove %}
               <details class="remove">
                 <summary class="link-button">Retirer<span class="visually-hidden"> le travail du {{ work.at|date:"d.m.Y à H:i" }}</span></summary>
                 <form method="post" action="{{ work.remove_url }}">
-                  {% csrf_token %}
+                  {% csrf_token %}{% if office %}<input type="hidden" name="seen" value="{{ work.seen }}">{% endif %}
                   <p>Retirer le travail supplémentaire du {{ work.at|date:"d.m.Y à H:i" }} ? Ses photos restent sur le chantier ; le travail serait à ressaisir.</p>
                   <div class="actions"><button type="submit" class="danger">Retirer le travail</button>{% include "core/_cancel.html" %}</div>
                 </form>

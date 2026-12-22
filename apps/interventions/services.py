@@ -325,9 +325,7 @@ def plan_intervention(
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
         raise StaleVersionError(STALE_PLANNING)
-    return _plan_locked(
-        current, appointment=appointment, workers=workers, actor=actor, cause=cause
-    )
+    return _plan_locked(current, appointment=appointment, workers=workers, actor=actor, cause=cause)
 
 
 def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:

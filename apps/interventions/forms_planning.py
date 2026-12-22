@@ -29,7 +29,23 @@ def _time_input():
     return forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
 
 
-class PlanForm(forms.Form):
+def field_workers(assigned=()):
+    """Les intervenants actifs du terrain, plus ceux déjà affectés (même désactivés).
+
+    Une seule liste pour « Planifier », la partie « Rendez-vous » de « Nouvelle intervention » et
+    la journée de chacun (spéc. 023, D-464, revue technique R4).
+    """
+    users = get_user_model().objects.filter(
+        Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)
+    )
+    return users.order_by("last_name", "first_name", "username")
+
+
+class AppointmentFields(forms.Form):
+    """Jours, créneau, heures et intervenants d'un rendez-vous, avec les contrôles de
+    « Planifier » : communs à « Planifier » et à la partie « Rendez-vous » de « Nouvelle
+    intervention » (spéc. 023, FR-002)."""
+
     start_date = forms.DateField(
         label="Premier jour",
         required=False,
@@ -57,6 +73,35 @@ class PlanForm(forms.Form):
         queryset=get_user_model().objects.none(),
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
+
+    def __init__(self, *args, assigned=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["workers"].queryset = field_workers(assigned)
+
+    def clean(self):
+        cleaned = super().clean()
+        if any(name in self.errors for name in APPOINTMENT_FIELDS):
+            return cleaned
+        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        times = (cleaned.get("start_time"), cleaned.get("end_time"))
+        if start is None and end is None and times == (None, None):
+            # Premier jour effacé : le rendez-vous est retiré, le créneau choisi ne compte pas.
+            cleaned["appointment"] = Appointment()
+            return cleaned
+        appointment = Appointment(start, end or start, cleaned.get("slot", ""), *times)
+        try:
+            appointment.validate()
+        except ValidationError as error:
+            self.add_error(None, error)
+        else:
+            cleaned["appointment"] = appointment
+        return cleaned
+
+    def chosen_workers(self) -> list:
+        return sorted(self.cleaned_data["workers"], key=name_order)
+
+
+class PlanForm(AppointmentFields):
     version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
     def __init__(self, *args, intervention, **kwargs):
@@ -89,34 +134,7 @@ class PlanForm(forms.Form):
                 "version": intervention.version,
             },
         )
-        super().__init__(*args, **kwargs)
-        # Les intervenants actifs du terrain, plus ceux déjà affectés (même désactivés).
-        users = get_user_model().objects.filter(
-            Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)
-        )
-        self.fields["workers"].queryset = users.order_by("last_name", "first_name", "username")
-
-    def clean(self):
-        cleaned = super().clean()
-        if any(name in self.errors for name in APPOINTMENT_FIELDS):
-            return cleaned
-        start, end = cleaned.get("start_date"), cleaned.get("end_date")
-        times = (cleaned.get("start_time"), cleaned.get("end_time"))
-        if start is None and end is None and times == (None, None):
-            # Premier jour effacé : le rendez-vous est retiré, le créneau choisi ne compte pas.
-            cleaned["appointment"] = Appointment()
-            return cleaned
-        appointment = Appointment(start, end or start, cleaned.get("slot", ""), *times)
-        try:
-            appointment.validate()
-        except ValidationError as error:
-            self.add_error(None, error)
-        else:
-            cleaned["appointment"] = appointment
-        return cleaned
-
-    def chosen_workers(self) -> list:
-        return sorted(self.cleaned_data["workers"], key=name_order)
+        super().__init__(*args, assigned=assigned, **kwargs)
 
 
 # Une absence couvre 366 jours au plus : au-delà, on saisit la suite à part (FR-012).

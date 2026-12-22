@@ -42,17 +42,24 @@ def month_from(value, *, today: date | None = None) -> date:
     return first
 
 
+def parse_day(value) -> date | None:
+    """Jour écrit ``AAAA-MM-JJ`` dans les années du planning ; None s'il est faux ou absent.
+
+    Commun à la vue du jour et à la partie « Rendez-vous » (spéc. 023) : une valeur fausse est
+    ignorée, jamais une erreur (R6).
+    """
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return day if day.year in planning.YEARS else None
+
+
 def day_from(value, *, today: date | None = None) -> date:
     """Jour demandé (``?jour=AAAA-MM-JJ``), sinon aujourd'hui (FR-024)."""
-    day = None
-    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        try:
-            day = date.fromisoformat(value)
-        except ValueError:
-            day = None
-    if day is None or day.year not in planning.YEARS:
-        day = today or planning.today()
-    return day
+    return parse_day(value) or today or planning.today()
 
 
 def _shift_month(first: date, months: int) -> date | None:

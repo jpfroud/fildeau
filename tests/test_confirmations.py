@@ -29,7 +29,7 @@ CANCEL_LINK = re.compile(r"<a\b[^>]*>\s*Annuler\s*</a>")
 
 # Gestes qui se défont en un clic, ou qui relèvent d'un autre lot : leur raison est écrite.
 EXEMPT = {
-    ("interventions/phrases/list.html", "Désactiver"): "« Réactiver » rend la phrase en un clic.",
+    ("interventions/phrases/update.html", "Désactiver"): "« Réactiver » rend la phrase en un clic.",
     ("stock/_today.html", "Annuler"): (
         "c'est le retour de la prise qu'on vient de noter ; la prise se refait aussitôt."
     ),

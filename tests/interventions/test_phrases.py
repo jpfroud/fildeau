@@ -105,7 +105,9 @@ def test_change_move_deactivate_and_reactivate_are_journalised(boss, direction):
     boss.post(reverse("phrases:deactivate", args=[one.pk]))
     assert _texts(active_only=True) == ["Trois", "Deux bis"]
     page = boss.get(LIST).content.decode()
-    assert "Désactivée" in page and "Réactiver" in page
+    assert page.count("Désactivée") == 1 and "Réactiver" not in page
+    page = boss.get(reverse("phrases:update", args=[one.pk])).content.decode()
+    assert "Réactiver la phrase" in page and "Désactiver la phrase" not in page
     boss.post(reverse("phrases:reactivate", args=[one.pk]))
     assert _texts(active_only=True) == ["Une", "Trois", "Deux bis"]
     actions = list(
@@ -119,6 +121,26 @@ def test_change_move_deactivate_and_reactivate_are_journalised(boss, direction):
         ("phrase.deactivate", "", ""),
         ("phrase.reactivate", "", ""),
     ]
+
+
+def test_a_phrase_is_one_line_with_its_two_arrows(boss, direction):
+    """B-G18 (D-428) : la phrase ouvre sa page, où elle se désactive ; deux flèches la déplacent,
+    et l'on revient à elle dans la liste."""
+    one, two = _add("Une", "Deux", actor=direction)
+    page = boss.get(LIST).content.decode()
+    for phrase in (one, two):
+        link = f'<a class="phrase-open" href="{reverse("phrases:update", args=[phrase.pk])}">'
+        assert page.count(link) == 1
+    assert "Désactiver" not in page
+    # La première ne monte pas, la dernière ne descend pas.
+    assert "Descendre : Une" in page and "Monter : Deux" in page
+    assert "Monter : Une" not in page and "Descendre : Deux" not in page
+    move = reverse("phrases:move", args=[one.pk])
+    assert boss.post(move, {"direction": "down"}).url == f"{LIST}#phrase-{one.pk}"
+    assert f'<li id="phrase-{one.pk}">' in boss.get(LIST).content.decode()
+    page = boss.get(reverse("phrases:update", args=[one.pk])).content.decode()
+    assert f'action="{reverse("phrases:deactivate", args=[one.pk])}"' in page
+    assert "Désactiver la phrase" in page
 
 
 def test_ranks_stay_distinct_after_moves(direction):

@@ -2001,10 +2001,33 @@ a.emp-line-name:hover { color: var(--cyan); }
 .emp-day { font-variant-numeric: tabular-nums; }
 .emp-holiday--weekend { color: var(--muted); }
 .emp-short-form { max-width: 46rem; }
+.emp-short-form > :first-child { margin-top: 0; }
 @media (pointer: coarse) {
   .emp-holidays label { min-height: 44px; }
   .hint-more > summary { padding-block: 0.7rem; }
 }
+/* Horaires de l'entreprise (E-F5, D-428) : à droite de chaque jour, ce qu'il suit. */
+.other-days summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; list-style: none; }
+.other-days summary::-webkit-details-marker { display: none; }
+.other-days summary::before { width: 0.8rem; height: 0.8rem; }
+.other-days details[open] > summary::before { transform: rotate(90deg); }
+.other-days summary .hours { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Phrases types (B-G18, D-428) : une ligne chacune. La phrase ouvre sa page ; ses deux flèches de
+   44 px restent à la même place, même quand la première ou la dernière n'en a qu'une. */
+.phrase-list { margin: 0; padding: 0; list-style: none; }
+.phrase-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); scroll-margin-top: 1rem; }
+.phrase-list > li:last-child { border-bottom: 0; }
+.phrase-open { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: 44px; color: var(--text); text-decoration: none; }
+.phrase-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.is-inactive .phrase-text { color: var(--muted); }
+.phrase-edit { color: var(--cyan); font-size: 0.9375rem; font-weight: 600; }
+.phrase-open:hover .phrase-edit { text-decoration: underline; }
+.phrase-moves { display: grid; grid-template-columns: 44px 44px; gap: 0.4rem; }
+.phrase-moves form { margin: 0; }
+.phrase-down { grid-column: 2; }
+button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.phrase-move::before { width: 1rem; height: 1rem; transform: rotate(-90deg); }
+.phrase-move--down::before { transform: rotate(90deg); }
 /* « ‹ Soldes 2026 › » en titre de carte : ses flèches de 44 px ne décalent pas le titre de celui de
    la carte voisine. */
 .content section > .emp-year-head { justify-content: space-between; margin: -0.55rem 0 0.2rem -0.45rem; }
@@ -3657,13 +3680,6 @@ form.htmx-request .sending { display: block; }
 .visit-signature img { display: block; width: 100%; max-width: 20rem; height: auto; border-radius: 0.5rem; background: #ffffff; }
 .visit-summary summary { min-height: 44px; cursor: pointer; font-weight: 600; }
 .badge.after-visit { font-size: 0.8rem; }
-/* Phrases types (F1, Paramètres) : une ligne par phrase, ses actions à la suite. */
-.phrase-list { margin: 0; padding: 0; list-style: none; }
-.phrase-list > li { display: grid; gap: 0.4rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
-.phrase-list > li.is-inactive .phrase-text { color: var(--muted); }
-.phrase-text { margin: 0; overflow-wrap: anywhere; }
-.phrase-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.phrase-actions form { margin: 0; }
 /* Compte rendu au téléphone (F1) : rappel de la dictée, phrases en un toucher. */
 .dictation { margin: 0.25rem 0 0.75rem; }
 .dictation label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; color: var(--sky-text); font-weight: 600; cursor: text; }

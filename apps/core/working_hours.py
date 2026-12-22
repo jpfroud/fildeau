@@ -36,6 +36,9 @@ CLOSED_DAY = "Ce jour n'est pas coché : cochez-le dans « Jours ouverts », ou 
 END_AFTER_START = "La fin doit suivre le début."
 AFTERNOON_AFTER_MORNING = "L'après-midi commence après la fin du matin."
 NOT_SET = "non renseignés"
+# À droite de chaque jour (E-F5, D-428) : ce qu'il suit quand il n'a pas ses propres horaires.
+USUAL_DAY = "Horaires habituels"
+DAY_OFF = "Fermé"
 YES_NO = {True: "oui", False: "non"}
 
 
@@ -142,21 +145,26 @@ class WorkingHoursForm(forms.Form):
         return [self[part] for part in PARTS]
 
     def other_days(self) -> list[dict]:
-        """Pour le gabarit : chaque jour, ses quatre champs et ses horaires s'il en a d'autres.
+        """Pour le gabarit : chaque jour, ses quatre champs et ce qu'il suit : ses horaires s'il
+        en a d'autres, sinon « Horaires habituels » ou « Fermé » (rien avant le premier choix).
 
         Un jour s'affiche déplié s'il a d'autres horaires ou une erreur ; replié sinon, pour
         que la page reste courte au téléphone.
         """
+        opened = {str(value) for value in self["days"].value() or ()}
         rows = []
         for weekday, name in enumerate(DAYS):
             fields = [self[f"{weekday}-{part}"] for part in PARTS]
             shown = [_shown(field) for field in fields]
             pairs = ((shown[0], shown[1]), (shown[2], shown[3]))
+            state = ", ".join(f"{start}–{end}" for start, end in pairs if start and end)
+            if opened and not any(shown):
+                state = USUAL_DAY if str(weekday) in opened else DAY_OFF
             rows.append(
                 {
                     "name": name,
                     "fields": fields,
-                    "hours": ", ".join(f"{start}–{end}" for start, end in pairs if start and end),
+                    "state": state,
                     "open": any(shown) or any(field.errors for field in fields),
                 }
             )

@@ -87,8 +87,8 @@ def test_planning_on_two_workers_from_the_form(office, bureau, technicien, techn
     # Un seul jour quand le dernier jour est laissé vide.
     assert request_.appointment_end_date == MONDAY
     page = office.get(detail).content.decode()
-    assert f"Demande {request_.number} planifiée" in page
-    assert "lundi 14.12.2026, le matin" in page
+    assert f"Intervention {request_.number} planifiée" in page
+    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
     assert "Tom Terrain" in page
     assert "Lou Lavabo" in page
 
@@ -159,7 +159,7 @@ def test_rescheduling_a_one_day_appointment_to_a_later_day(office, bureau, techn
     intervention = factories.planned(bureau, [technicien], MONDAY)
     factories.force_status(intervention, Status.A_POURSUIVRE)
     page = office.get(_plan_url(intervention)).content.decode()
-    assert "Reprogrammer la demande" in page
+    assert "Reprogrammer l'intervention" in page  # texte du gabarit, non échappé
     assert 'name="start_date" value="2026-12-14"' in page
     assert 'name="end_date" value=' not in page
     later = MONDAY + timedelta(days=7)
@@ -188,7 +188,7 @@ def test_partial_planning_says_what_is_missing(office, bureau):
     request_ = factories.intervention(bureau)
     response = _post(office, request_)
     page = office.get(response.url).content.decode()
-    assert f"Demande {request_.number} enregistrée : elle reste à planifier" in page
+    assert f"Intervention {request_.number} enregistrée : elle reste à planifier" in page
     assert "il manque un intervenant" in page
 
 
@@ -262,7 +262,7 @@ def test_overlap_is_a_warning_after_saving(office, bureau, technicien):
     response = _post(office, request_, slot="journee", workers=[technicien.pk])
     assert response.status_code == 302
     page = office.get(response.url).content.decode()
-    assert f"Attention : Tom Terrain a déjà la demande {first.number}" in page
+    assert f"Attention : Tom Terrain a déjà l&#x27;intervention {first.number}" in page
     assert 'class="message warning"' in page
     request_.refresh_from_db()
     assert request_.status == Status.PLANIFIEE
@@ -290,7 +290,7 @@ def test_detail_shows_the_appointment_workers_and_plan_button(office, bureau, te
     planned = factories.planned(bureau, [technicien], MONDAY)
     unplanned = factories.intervention(bureau)
     page = office.get(reverse("interventions:detail", args=[planned.number])).content.decode()
-    assert "lundi 14.12.2026, le matin" in page
+    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
     assert "Tom Terrain" in page
     assert _plan_url(planned) in page
     page = office.get(reverse("interventions:detail", args=[unplanned.number])).content.decode()
@@ -327,7 +327,7 @@ def test_to_plan_shows_partial_planning(office, bureau, technicien):
         worker_only, appointment=Appointment(), workers=[technicien], version=1, actor=bureau
     )
     page = office.get(reverse("planning:to_plan")).content.decode()
-    assert "lundi 14.12.2026, le matin" in page
+    assert "Lundi 14.12.2026, le matin" in page  # en début de ligne (D-393)
     assert "Sans intervenant" in page
     assert "Tom Terrain" in page
     assert "Sans date" in page

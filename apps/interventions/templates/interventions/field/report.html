@@ -17,8 +17,8 @@
     {% if not conflict %}{% include "interventions/field/_errors.html" %}{% endif %}
     {{ form.token }}{{ form.base }}
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
-    {# Dictée (F1, FR-021) : le micro du clavier du téléphone ; l'application n'écoute rien. Le libellé place le curseur dans le texte. #}
-    <p class="dictation"><label for="{{ form.text.id_for_label }}" class="i-mic">Dicter : touchez ici, puis le micro du clavier du téléphone.</label></p>
+    {# Dictée (F1, FR-021) : le micro du clavier (TAB-F9 : téléphone ou tablette) ; l'application n'écoute rien. Le libellé place le curseur dans le texte. #}
+    <p class="dictation"><label for="{{ form.text.id_for_label }}" class="i-mic">Dicter : touchez ici, puis le micro du clavier.</label></p>
     {% if phrases %}
       {# Phrases types (F1, FR-020) : un toucher ajoute la phrase à la fin, sur une nouvelle ligne, et enregistre. #}
       <fieldset class="section phrase-buttons">

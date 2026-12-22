@@ -154,8 +154,8 @@ def test_direction_reads_the_profitability_on_screen_and_in_both_files(boss, bur
     make.hourly_rate(bureau)
     page = boss.get(WORKSITES).content.decode()
     assert ">Rentabilité</a></th>" in page
-    assert "CHF 16\xa0504,00" in page  # chantier terminé (décision 20, D-430)
-    assert "CHF 46\xa0534,50" not in page  # chantier en cours : « — »
+    assert "CHF 16&#x27;504.00" in page  # chantier terminé (décision 20, D-430)
+    assert "CHF 46&#x27;534.50" not in page  # chantier en cours : « — »
     for extension, text in _files(boss):
         assert "Rentabilité" in text, extension
         assert "16504" in text, extension

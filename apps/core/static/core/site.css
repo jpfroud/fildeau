@@ -1127,13 +1127,13 @@ div.errors p { margin: 0.25rem 0; }
 /* ---------------------------------------------------------------------------------------- */
 
 /* Largeur d'un formulaire d'une seule partie, carte comprise : 46 rem partout (décision 14 du plan
-   du bureau, D-368), celle de « Nouvelle demande ». Champs courts pour une date, une heure, une
+   du bureau, D-368), celle de « Nouvelle intervention ». Champs courts pour une date, une heure, une
    durée, un nombre ou un code : leur valeur tient dans 13 rem. */
 form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
 .field :is(input[type="date"], input[type="time"], input[type="month"], input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { max-width: 13rem; }
 /* Formulaire de plusieurs parties (décision 14, D-368 ; N-G8) : dès 1280 px, ses cartes se rangent
    sur deux colonnes de même hauteur, dans l'ordre de lecture (la première colonne d'abord : qui et
-   où à gauche, quoi et quand à droite pour une demande) ; erreurs, avis et boutons sur toute la
+   où à gauche, quoi et quand à droite pour une intervention) ; erreurs, avis et boutons sur toute la
    largeur. Le bouton d'enregistrement remonte d'autant. */
 @media (min-width: 80rem) {
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) {
@@ -1412,6 +1412,11 @@ form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-nu
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 .actions form { margin: 0; }
+/* Au téléphone, le bouton principal prend toute la largeur (D-366) ; « Annuler », dessous, aussi,
+   au lieu de rester à gauche (passage final du lot L2). */
+@media (max-width: 47.99rem) {
+  .actions:has(> .cta) > .button.secondary { flex: 1 1 100%; }
+}
 
 /* Téléphone et itinéraire : boutons reconnaissables (vert pour appeler). */
 .details a.button { --icon: var(--i-pin); }
@@ -1628,17 +1633,19 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0 0 1.1rem; }
 .list-bar .tabs, .list-bar .filter-links { margin: 0; }
 @media (min-width: 64rem) {
-  /* Au bureau, une seule ligne (la recherche rétrécit) ; onglets de la hauteur de la
-     recherche et du bouton (40 px), à la marge intérieure du sélecteur « Semaine / Mois /
-     Aujourd'hui » de la maquette s1-13 (0,64 em) : la recherche garde la place de son texte
-     d'aide (D-200). */
-  .list-bar { flex-wrap: nowrap; }
+  /* Au bureau, une seule ligne tant que tout tient : la recherche rétrécit d'abord (10 rem au
+     plus étroit, son texte d'aide finit alors par des points de suspension, D-200), puis ce qui
+     ne tient plus passe à la ligne ; la page ne défile jamais de côté, quelle que soit la police
+     (« Nouvelle intervention », D-390). Onglets de la hauteur de la recherche et du bouton
+     (40 px), à la marge intérieure du sélecteur « Semaine / Mois / Aujourd'hui » de la maquette
+     s1-13 (0,64 em). */
   .list-bar .tabs { flex: none; }
   /* Les filtres rétrécissent et passent à la ligne plutôt que de pousser la recherche hors
      du cadre quand leurs nombres s'allongent (décision 16). */
   .list-bar .filter-links { flex: 0 1 auto; min-width: 0; }
   .list-bar .tabs a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
+  .list-bar > .list-search--bar { flex: 1 1 10rem; max-width: 24rem; }
 }
 .list-bar .search { flex: 1 1 22rem; max-width: 40rem; margin: 0; }
 .list-bar > .button { flex: none; margin-left: auto; }
@@ -1669,6 +1676,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 @media (max-width: 47.99rem) {
   .list-search--bar input[type="search"] { min-height: 44px; font-size: 1rem; }
   .list-search-clear { min-height: 44px; }
+  /* Une ligne à elle, jusqu'au bord droit des cartes (I-10 : elle s'arrêtait à 24 rem, avant le
+     bord, sur Documents et Chantiers). */
+  .list-search--bar { flex: 1 1 100%; }
 }
 @media (min-width: 64rem) {
   .list-bar > .button { min-height: 2.5rem; padding: 0.35rem 1.05rem; font-size: 0.9375rem; font-weight: 600; border-color: #5cc4ff; border-radius: 10px; box-shadow: 0 0 18px rgba(0, 140, 255, 0.85), 0 0 4px rgba(120, 205, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
@@ -2026,6 +2036,14 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Champ court (heure, durée, nombre) seul sur sa ligne : la même largeur que dans une rangée de
    champs, jamais toute la carte (N-F7, D-368). */
 .field.narrow { max-width: 13rem; }
+/* Aide d'un champ court (passage final du lot L2 : « Durée » des heures supplémentaires, « Durée
+   comptée ») : le champ reste court, son aide prend la largeur de la carte, ou ce qui reste de la
+   rangée quand il la termine (au moins 16 rem, sinon il passe dessous), au lieu de se plier en
+   trois ou quatre lignes à la largeur du champ. Les filtres gardent leurs champs. */
+form:not(.filters) .field.narrow:has(> .helptext) { max-width: none; }
+form:not(.filters) .field.narrow:has(> .helptext) > :is(input, select) { max-width: 13rem; }
+form:not(.filters) .field-row > .field.narrow:last-child:has(> .helptext) { flex: 1 1 16rem; }
+form:not(.filters) .field-row > .field.narrow:last-child:has(> .helptext) > :is(input:not([type="date"]), select) { max-width: 8rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 /* Filtres du suivi : une carte compacte, libellés alignés par le haut (une aide sous un champ ne
@@ -3541,9 +3559,10 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
    tableau de bord de la maquette (s1-13), seul et inchangé. Le technicien n'a que le premier. */
 .home-phone { display: none; }
 @media (max-width: 63.99rem) {
-  /* Le message d'un enregistrement (mot de passe changé, rappel) suit le titre du tableau de bord
-     (D-365) : il reste lu au téléphone, seul de ce bloc (revue du lot L2). */
-  .home-desk > :not([role="status"]) { display: none; }
+  /* Le message d'un enregistrement (mot de passe changé, rappel) suit le titre de chaque accueil
+     (D-365) : au téléphone, celui de l'accueil du téléphone, sous « Bonjour » et la date (passage
+     final du lot L2, messages_place.PHONE_HEAD). */
+  .home-desk { display: none; }
   .home-phone { display: block; }
 }
 /* Tuiles du bureau : des liens, comme celles du tableau de bord ; « dont N urgentes » en rouge. */
@@ -4473,8 +4492,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-rate-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
 .fin-rate-link::before { width: 1rem; height: 1rem; background-color: currentColor; }
 /* Onglet « Coût horaire » de Paramètres (FR-017). */
-.fin-cost-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0; }
-.fin-cost-now strong { font-size: 1.3rem; color: var(--green-text); }
 .fin-cost-changes { margin-top: 1rem; }
 @media print {
   .fin-print, .fin-recap-back { display: none; }
@@ -5288,7 +5305,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-schedule-text { min-width: 0; overflow-wrap: anywhere; }
 
 /* Semaine de tous (s1-16) : la rangée-lien des employés, puis les sept jours et les gestes. */
-.ts-validate-all { flex: none; }
+/* « Valider la semaine pour tous » : après la liste, puis une page de confirmation (D-377). */
+.ts-validate-all { margin: 0.9rem 0 0; }
 .ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
 .ts-differs { overflow-wrap: anywhere; }
 .ts-people { display: grid; gap: 0.75rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
@@ -5526,6 +5544,10 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filter select { min-height: 44px; width: auto; max-width: 100%; }
 .doc-filters button { min-height: 44px; }
 .doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
+.filters-fold > .doc-filters { margin-bottom: 0; }
+.doc-filters-fold { margin-bottom: 0.9rem; }
+/* Zones de la recherche remises à jour après un choix de filtre (D-399) : sans boîte à elles. */
+#doc-search-keep, #doc-search-clear { display: contents; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
 .doc-row {
@@ -5577,6 +5599,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row .status { grid-column: 2; justify-self: start; }
   .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
+  /* Un nom de fichier long s'arrête à deux lignes (passage final du lot L2). */
+  .doc-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }
@@ -5901,3 +5925,63 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    seconde série a donc sa propre classe, sans fill, pour que ses hachures s'affichent, et un
    contour qui la dessine sur le fond sombre. */
 .tbl-bar--hatched { stroke: var(--accent); stroke-width: 1.5; }
+
+/* Lot L1 (relecture de l'iPhone) : un numéro de téléphone est un vrai lien « tel: » (D-378), jamais coupé. */
+.tel { white-space: nowrap; }
+
+/* Double authentification (D-379) : au téléphone, « Ajouter à mon application » d'abord, la clé
+   à copier, puis le code QR replié ; à l'ordinateur (pointeur fin) et sur une tablette (dès 768 px,
+   TAB-F9), le code QR d'abord, ouvert. */
+.tf-step { display: flex; flex-direction: column; }
+.tf-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.tf-qr > summary { cursor: pointer; color: var(--cyan); }
+@media (pointer: fine), (min-width: 768px) and (min-height: 600px) {
+  .tf-step > :first-child { order: -2; }
+  .tf-step .tf-qr { order: -1; }
+  .tf-phone-only { display: none; }
+}
+/* Profil : l'échéance de la double authentification sous son nom, en pastille d'état. */
+.row-state { display: block; margin-top: 0.35rem; }
+/* Une pastille d'état longue (« À activer avant le 28.12.2026 ») passe à la ligne dans la carte
+   du profil au lieu de pousser la page de côté au plus petit téléphone (320 px, D-206) ; ses
+   coins suivent alors deux lignes. */
+.row-state .status { max-width: 100%; white-space: normal; border-radius: 1rem; }
+.row-link--state .row-label { min-width: 0; }
+
+/* Encadré de confirmation (D-392) : le geste ouvre l'encadré, qui dit ce qui va disparaître ; le
+   rouge est sur la confirmation seulement et « Annuler » le referme (core/shell.js). Le geste garde
+   l'allure du bouton ou du mot souligné qu'il remplace (classes de son summary). */
+details.remove > summary { list-style: none; }
+details.remove > summary::-webkit-details-marker { display: none; }
+details.remove > summary.link-button {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+details.remove[open] { flex-basis: 100%; }
+details.remove > form {
+  max-width: 36rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--danger-text);
+  border-radius: 12px;
+  background: var(--danger-soft);
+}
+details.remove > form > p { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
+details.remove > form .actions { margin: 0; }
+.chat-member-remove > summary { min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; white-space: nowrap; }
+.chat-retract .actions { margin: 0; }
+.thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }
+.thumb-remove .button.secondary { width: 100%; min-height: 44px; margin-top: 0.35rem; padding: 0 0.4rem; font-size: 0.85rem; }
+
+/* B-G11 (D-394) : une demi-journée où l'entreprise est fermée se lit « Fermé ». */
+.ts-half-closed { color: var(--muted); font-size: 0.85rem; text-align: center; }
+/* A-F21 (D-394) : les cas particuliers d'une règle, repliés sous elle. */
+details.hint-more { margin: 0 0 0.75rem; }
+details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }

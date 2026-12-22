@@ -104,7 +104,8 @@ TRANSITIONS = {
             (Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE),
             Status.TERMINEE,
             help="Le travail est fini, ou le reste n'est plus à faire : l'intervention va dans "
-            "« À facturer ». Les démarrages en cours sont effacés.",
+            "« À facturer ». Un chronomètre lancé s'arrête sur le téléphone de l'intervenant, "
+            "sans enregistrer le temps compté.",
         ),
         Transition(
             REOPEN,
@@ -116,11 +117,11 @@ TRANSITIONS = {
         ),
         Transition(
             CANCEL,
-            "Annuler la demande",
+            "Annuler l'intervention",
             (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE),
             Status.ANNULEE,
             REASON_NEEDED,
-            "La demande n'est plus à faire : indiquez pourquoi. Rien n'est supprimé ; "
+            "L'intervention n'est plus à faire : indiquez pourquoi. Rien n'est supprimé ; "
             "l'intervenant ne la voit plus.",
         ),
         Transition(

@@ -7,7 +7,7 @@ from apps.worksites import finance
 
 
 def test_sc001_case():
-    """Devis CHF 12 000,00, 96 h 30, CHF 65,00 de l'heure ; acomptes 3 000,00 et 2 500,00."""
+    """Devis CHF 12'000.00, 96 h 30, CHF 65.00 de l'heure ; acomptes 3'000.00 et 2'500.00."""
     profit = finance.profitability(Decimal("12000.00"), 96 * 60 + 30, Decimal("65.00"))
     assert profit.labour == Decimal("6272.50")
     assert profit.amount == Decimal("5727.50")
@@ -93,6 +93,6 @@ def test_budget_without_budget_or_without_hours():
 def test_amounts_written_like_the_quote():
     """« CHF » suivi de ``floatformat:"2g"`` (R4) : virgule décimale, milliers séparés par une
     espace insécable, comme le devis du lot F5."""
-    assert finance.chf(Decimal("12000")) == "CHF 12\xa0000,00"
-    assert finance.chf(Decimal("3000.5")) == "CHF 3\xa0000,50"
-    assert finance.chf(Decimal("-300.00")) == "CHF -300,00"
+    assert finance.chf(Decimal("12000")) == "CHF 12'000.00"
+    assert finance.chf(Decimal("3000.5")) == "CHF 3'000.50"
+    assert finance.chf(Decimal("-300.00")) == "CHF -300.00"

@@ -63,7 +63,7 @@ def test_deposits_add_up_and_a_removed_one_leaves_the_totals(site, bureau):
     assert finance.remove_deposit(first, actor=bureau) is True
     assert [line.amount for line in finance.deposit_lines(site)] == [Decimal("2500.00")]
     assert finance.remove_deposit(first, actor=bureau) is False  # rien ne change
-    text = f"CHF 3\xa0000,00 du {day:%d.%m.%Y}, réf. AC-1"
+    text = f"CHF 3'000.00 du {day:%d.%m.%Y}, réf. AC-1"
     assert _journal(site, first) == [
         ("worksite.deposit_add", "", text),
         ("worksite.deposit_remove", text, ""),
@@ -96,7 +96,7 @@ def test_the_office_adds_a_deposit_written_the_swiss_way(office, site):
     deposit = Deposit.objects.get(worksite=site)
     assert (deposit.amount, deposit.date, deposit.reference) == (Decimal("3000.50"), day, "AC-1")
     page = office.get(response["Location"]).content.decode()
-    assert escape("Acompte de CHF 3\xa0000,50 enregistré.") in page
+    assert escape("Acompte de CHF 3'000.50 enregistré.") in page
 
 
 @pytest.mark.parametrize(
@@ -159,7 +159,7 @@ def test_a_cancelled_or_invoiced_site_refuses_deposits(office, site, bureau):
 def test_a_removed_deposit_answers_once_then_says_so(office, site, bureau):
     deposit = finance.add_deposit(site, actor=bureau, amount=Decimal("10.00"), day=make.today())
     first = office.post(_remove_url(site, deposit), follow=True).content.decode()
-    assert escape("Acompte de CHF 10,00 retiré.") in first
+    assert escape("Acompte de CHF 10.00 retiré.") in first
     again = office.post(_remove_url(site, deposit), follow=True).content.decode()
     assert escape(finance.DEPOSIT_GONE) in again
     assert [action for action, _, _ in _journal(site, deposit)] == [

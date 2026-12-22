@@ -28,8 +28,9 @@ RANDOM_VALUES = (
     re.compile(r'\bnonce="([A-Za-z0-9+/=_-]{16,})"'),
     # Jeton d'envoi tiré au sort (UUID) des formulaires du terrain et des groupes.
     re.compile(r'name="[\w-]*token" value="([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"'),
-    # Clé de la double authentification : texte de la page et adresse otpauth://.
-    re.compile(r'<code class="secret-key">([A-Z2-7]{16,})</code>'),
+    # Clé de la double authentification : texte de la page (d'un bloc ou par groupes de 4, avec
+    # ou sans autre attribut, D-379) et adresse otpauth://.
+    re.compile(r'<code class="secret-key"[^>]*>([A-Z2-7]{4}(?: ?[A-Z2-7]{4}){3,})</code>'),
     re.compile(r"\bsecret=([A-Z2-7]{16,})"),
     # Clé publique des notifications (VAPID), tirée au sort par les tests.
     re.compile(r'id="ntf-activate" data-key="([A-Za-z0-9_-]{16,})"'),

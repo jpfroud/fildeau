@@ -2,8 +2,8 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    {# Retour à la fiche, ou à la liste des demandes pour une nouvelle ; un gabarit qui étend celui-ci (bon reçu) donne le sien. #}
-    {% block back_link %}{% if intervention %}<a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à la demande {{ intervention.number }}</span></a>{% else %}<a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>{% endif %}{% endblock %}
+    {# Retour à la fiche, ou à la liste des demandes pour une nouvelle intervention ; un gabarit qui étend celui-ci (bon reçu) donne le sien. #}
+    {% block back_link %}{% if intervention %}<a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>{% else %}<a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>{% endif %}{% endblock %}
     <h1 class="{% if intervention %}i-wrench{% else %}i-clipboard{% endif %}">{{ title }}</h1>
   </div>
   {# Blocs neutres : un gabarit qui étend celui-ci (bon reçu, spec 009) y ajoute son contenu. #}
@@ -13,7 +13,7 @@
     {% if form.non_field_errors or attachment_form.non_field_errors %}
       <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% for error in attachment_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
     {% elif form.errors or attachment_form.errors %}
-      <div class="errors" role="alert"><p>La demande n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+      <div class="errors" role="alert"><p>L'intervention n'est pas enregistrée : corrigez les éléments signalés.</p></div>
     {% endif %}
     {% if attachment_form.sent_files %}
       <p class="notice">Joignez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
@@ -48,7 +48,7 @@
     {% if attachment_form %}
       <fieldset class="section">
         <legend>Pièces jointes</legend>
-        <p class="hint">Facultatives : elles peuvent aussi être ajoutées plus tard, sur la fiche de la demande.</p>
+        <p class="hint">Facultatives : elles peuvent aussi être ajoutées plus tard, sur la fiche de l'intervention.</p>
         {% block work_order_field %}<div class="field{% if attachment_form.work_order_file.errors %} has-error{% endif %}">{{ attachment_form.work_order_file.as_field_group }}</div>{% endblock %}
         <div class="field{% if attachment_form.documents.errors %} has-error{% endif %}">{{ attachment_form.documents.as_field_group }}</div>
       </fieldset>
@@ -62,7 +62,7 @@
 
     <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
     <div class="actions">
-      <button type="submit" class="cta i-check">Enregistrer la demande</button>
+      <button type="submit" class="cta i-check">Enregistrer l'intervention</button>
       {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% endif %}
     </div>
   </form>

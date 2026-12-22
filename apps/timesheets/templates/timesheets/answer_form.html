@@ -15,7 +15,7 @@
       {% csrf_token %}
       {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est envoyé : corrigez les éléments signalés.</p></div>{% endif %}
       <div class="field{% if form.answer.errors %} has-error{% endif %}">{{ form.answer.as_field_group }}</div>
-      <p class="hint">Corrigez d'abord ses heures si besoin (rouvrez la semaine si elle est validée). La demande passe à « Traitée » et {{ row.person }} est notifié.</p>
+      <p class="hint">Corrigez d'abord ses heures si besoin (rouvrez la semaine si elle est validée). La demande passe à « Traitée » et {{ row.person }} recevra une notification.</p>
       <div class="actions"><button type="submit" class="cta i-send">Envoyer la réponse</button></div>
     </form>
   </section>

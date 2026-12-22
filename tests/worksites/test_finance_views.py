@@ -1,5 +1,5 @@
 """Carte « Suivi financier » du panneau du bureau (spec 020 ; US4, US5, US6 ; FR-014, FR-016,
-FR-018 ; tâches T022, T026, T028). Écriture exacte des montants (« CHF 12 000,00 »), chaque cas
+FR-018 ; tâches T022, T026, T028). Écriture exacte des montants (« CHF 12'000.00 »), chaque cas
 du reste, du budget et de la rentabilité, nombre de requêtes de la fiche. Données fictives."""
 
 from datetime import timedelta
@@ -19,7 +19,7 @@ from tests.worksites import make
 pytestmark = pytest.mark.django_db
 
 BILLABLE, NOT_BILLABLE = ExtraWorkState.BILLABLE, ExtraWorkState.NOT_BILLABLE
-# SC-001 : devis CHF 12 000,00, 96 h 30, CHF 65,00 de l'heure.
+# SC-001 : devis CHF 12'000.00, 96 h 30, CHF 65.00 de l'heure.
 SC_MINUTES = 96 * 60 + 30
 
 
@@ -74,12 +74,12 @@ def test_the_card_writes_the_quote_the_deposits_and_the_rest(office, site, burea
     early = _deposit(site, bureau, "3000", days=14, reference="AC-1")
     _deposit(site, bureau, "2500")
     card = _card(office, site)
-    assert "<dt>Devis</dt><dd>CHF 12\xa0000,00</dd>" in card
+    assert "<dt>Devis</dt><dd>CHF 12&#x27;000.00</dd>" in card
     assert "Acomptes (2)" in card
-    assert "CHF 3\xa0000,00" in card and "réf. AC-1" in card and "CHF 2\xa0500,00" in card
-    assert card.index("CHF 3\xa0000,00") < card.index("CHF 2\xa0500,00")  # par date
-    assert "<dt>Total des acomptes</dt><dd>CHF 5\xa0500,00</dd>" in card
-    assert "<dt>Reste à facturer sur le devis</dt><dd>CHF 6\xa0500,00</dd>" in card
+    assert "CHF 3&#x27;000.00" in card and "réf. AC-1" in card and "CHF 2&#x27;500.00" in card
+    assert card.index("CHF 3&#x27;000.00") < card.index("CHF 2&#x27;500.00")  # par date
+    assert "<dt>Total des acomptes</dt><dd>CHF 5&#x27;500.00</dd>" in card
+    assert "<dt>Reste à facturer sur le devis</dt><dd>CHF 6&#x27;500.00</dd>" in card
     assert f'href="{reverse("worksites:deposit_add", args=[site.number])}"' in card
     assert f'action="{reverse("worksites:deposit_remove", args=[site.number, early.pk])}"' in card
     assert card.count("Retirer<span") == 2
@@ -90,8 +90,8 @@ def test_deposits_beyond_the_quote_are_written_in_words(office, bureau):
     site = make.worksite(bureau, name="Villa Dépassée", quote_amount=Decimal("1000"))
     _deposit(site, bureau, "1500")
     card = _card(office, site)
-    assert "<dt>Reste à facturer sur le devis</dt><dd>CHF 0,00</dd>" in card
-    assert "Acomptes au-delà du devis de CHF 500,00" in card
+    assert "<dt>Reste à facturer sur le devis</dt><dd>CHF 0.00</dd>" in card
+    assert "Acomptes au-delà du devis de CHF 500.00" in card
     assert 'class="fin-excess"' in card and 'class="i-alert"' in card  # pas la couleur seule
 
 
@@ -101,13 +101,13 @@ def test_without_a_quote_the_card_says_what_is_missing(office, bureau):
     card = _card(office, site)
     assert "Montant du devis non saisi" in card
     assert "Saisissez le montant du devis pour le calculer." in card
-    assert "<dt>Total des acomptes</dt><dd>CHF 100,00</dd>" in card
+    assert "<dt>Total des acomptes</dt><dd>CHF 100.00</dd>" in card
 
 
 def test_a_site_without_deposits_says_so(office, site):
     card = _card(office, site)
     assert "Acomptes (0)" in card and "Aucun acompte." in card
-    assert "<dt>Reste à facturer sur le devis</dt><dd>CHF 12\xa0000,00</dd>" in card
+    assert "<dt>Reste à facturer sur le devis</dt><dd>CHF 12&#x27;000.00</dd>" in card
 
 
 def test_the_card_counts_works_by_state_and_the_late_ones(office, site, bureau, technicien):
@@ -148,7 +148,7 @@ def test_a_cancelled_site_keeps_its_card_frozen(office, site, bureau):
     services.cancel(site, actor=bureau)
     card = _card(office, site)
     assert finance.CARD_FROZEN["cancelled"] in card
-    assert "Ajouter un acompte" not in card and "CHF 100,00" in card
+    assert "Ajouter un acompte" not in card and "CHF 100.00" in card
 
 
 # Budget d'heures (US5, T026) ---------------------------------------------------------------------
@@ -197,8 +197,8 @@ def test_the_direction_reads_the_exact_profitability(login_client, site, directi
     with site_hours.use(FixedHours(SC_MINUTES)):
         card = _card(login_client(direction), site)
     assert "<dt>Heures jusqu'à maintenant</dt><dd>96 h 30</dd>" in card
-    assert "Main-d'œuvre à CHF 65,00 de l'heure</dt><dd>CHF 6\xa0272,50</dd>" in card
-    assert "<dt>Rentabilité</dt><dd>CHF 5\xa0727,50" in card
+    assert "Main-d'œuvre à CHF 65.00 de l'heure</dt><dd>CHF 6&#x27;272.50</dd>" in card
+    assert "<dt>Rentabilité</dt><dd>CHF 5&#x27;727.50" in card
     assert "· 47,7&nbsp;% du devis" in card
     assert "semaines pas encore validées y sont comprises" in card
     assert "Perte" not in card
@@ -209,7 +209,7 @@ def test_a_loss_is_written_in_words_and_colour(login_client, bureau, direction):
     finance.set_rate(Decimal("65"), actor=direction)
     with site_hours.use(FixedHours(SC_MINUTES)):
         card = _card(login_client(direction), site)
-    assert '<span class="fin-loss i-alert">Perte de CHF 1\xa0272,50</span>' in card
+    assert '<span class="fin-loss i-alert">Perte de CHF 1&#x27;272.50</span>' in card
     assert "· -25,5&nbsp;% du devis" in card and "fin-profit--loss" in card
 
 
@@ -235,7 +235,7 @@ def test_a_quote_at_zero_gives_no_share(login_client, bureau, direction):
     finance.set_rate(Decimal("65"), actor=direction)
     with site_hours.use(FixedHours(60)):
         card = _card(login_client(direction), site)
-    assert "Perte de CHF 65,00" in card and "% du devis" not in card
+    assert "Perte de CHF 65.00" in card and "% du devis" not in card
 
 
 def test_the_office_card_has_no_profitability_and_reads_no_rate(office, site, direction):

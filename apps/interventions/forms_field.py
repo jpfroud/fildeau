@@ -99,7 +99,10 @@ class HoursForm(forms.Form):
     outside_hours = forms.BooleanField(
         label="En dehors des heures de travail",
         required=False,
-        help_text="Avec une durée seule, par exemple une urgence de nuit, au jour de son début.",
+        help_text=(
+            "Si vous notez seulement une durée (par exemple une urgence de nuit), choisissez le "
+            "jour où le travail a commencé."
+        ),
     )
 
     def clean_duration(self) -> int | None:
@@ -234,7 +237,7 @@ class MaterialFields(forms.Form):
     la pièce."""
 
     label = forms.CharField(
-        label="Libellé",
+        label="Article",
         max_length=200,
         widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
     )
@@ -338,7 +341,7 @@ class ReportForm(FieldForm):
         widget=forms.Textarea(attrs={"rows": 10}),
         help_text=(
             "Commun aux intervenants de cette intervention. "
-            "Pour dicter, touchez le micro du clavier du téléphone."
+            "Pour dicter, touchez le micro du clavier."
         ),
     )
     base = forms.CharField(
@@ -369,7 +372,7 @@ class VisitForm(FieldForm):
     optional_fields = ("photo", "remark")
 
     outcome = forms.ChoiceField(
-        label="Issue",
+        label="Résultat",
         choices=VisitOutcome.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},

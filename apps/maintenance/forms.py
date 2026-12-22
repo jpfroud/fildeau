@@ -142,7 +142,7 @@ class RuleForm(DirectoryChoices, forms.Form):
         required=False,
         queryset=get_user_model().objects.none(),
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
-        help_text="Cochés d'avance quand le bureau planifie la demande.",
+        help_text="Cochés d'avance quand le bureau planifie l'intervention.",
         error_messages={"invalid_choice": "Choisissez des intervenants actifs du terrain."},
     )
     version = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)

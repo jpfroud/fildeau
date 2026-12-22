@@ -29,6 +29,7 @@ HIDDEN = (
     "Non facturable",
     "Référence du bon",
     "Nouvelle demande",
+    "Nouvelle intervention",
     "Répertoire",
 )
 

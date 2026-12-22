@@ -17,8 +17,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.paginator import Page, Paginator
 from django.http import QueryDict
-from django.template.defaultfilters import floatformat
 
+from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
 KINDS = frozenset({"text", "link", "int", "money", "minutes", "date", "days", "profit"})
@@ -152,12 +152,13 @@ class Cell:
 
 
 def money_text(amount: Decimal) -> str:
-    """« CHF 48 763,20 » : même écriture que le devis et le suivi financier (lots F5 et F7)."""
-    return f"CHF {floatformat(amount, '2g')}"
+    """« CHF 48'763.20 » : même écriture que le devis et le suivi financier (D-391)."""
+    return chf_text(amount)
 
 
 def profit_text(amount: Decimal) -> str:
-    """Rentabilité : « CHF 16 504,00 », une perte « Perte de CHF 1 200,50 » (décision 20, D-334)."""
+    """Rentabilité : « CHF 16'504.00 », une perte « Perte de CHF 1'200.50 » (décision 20, D-334,
+    écriture de D-391)."""
     return f"Perte de {money_text(-amount)}" if amount < 0 else money_text(amount)
 
 

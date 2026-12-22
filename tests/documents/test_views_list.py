@@ -109,3 +109,40 @@ def test_empty_states(office, field):
     assert "Aucun document ne vous est montré" in field.get(URL).content.decode()
     filtered = office.get(URL, {"nature": "video"}).content.decode()
     assert "Aucun fichier ne correspond à ces filtres." in filtered
+
+
+def test_the_lists_fold_behind_filter_with_their_count(office, bureau):
+    """Passage final du lot L2 : au téléphone, les trois listes et « Tout afficher » sont rangés
+    sous « Filtrer (n) », n listes choisies (le pli est caché au bureau par site.css) ; un choix
+    met aussi à jour le nombre (hx-select-oob)."""
+    page = office.get(URL).content.decode()
+    fold = page.index('<details class="filters-fold doc-filters-fold">')
+    form = page.index('<form method="get" class="doc-filters"', fold)
+    assert fold < page.index('<summary class="button secondary">Filtrer', fold) < form
+    assert form < page.index('<span id="doc-clear">', form) < page.index("</details>", form)
+    assert '<span id="filters-active"></span>' in page
+    oob = "#doc-clear,#filters-active,#doc-views,#doc-search-keep,#doc-search-clear"
+    assert f'hx-select-oob="{oob}"' in page
+    chosen = office.get(URL, {"nature": "plan", "periode": "7j", "q": "plan"}).content.decode()
+    assert '<span aria-hidden="true"> (2)</span>' in chosen
+    assert "2 filtres choisis" in chosen
+
+
+def test_the_search_and_the_views_keep_the_chosen_lists(office, bureau):
+    """Revue GStack du passage final de L2 : un choix fait sans rechargement (D-399) remet aussi à
+    jour les champs gardés par la recherche, son « Effacer » et les onglets de vue ; sinon,
+    chercher après avoir choisi « Plan » perdait le filtre."""
+    page = office.get(URL, {"nature": "plan", "periode": "7j", "q": "plan"}).content.decode()
+    keep = page[page.index('<span id="doc-search-keep">') :]
+    keep = keep[: keep.index("</span>")]
+    assert '<input type="hidden" name="nature" value="plan">' in keep
+    assert '<input type="hidden" name="periode" value="7j">' in keep
+    assert 'name="q"' not in keep
+    views = page[page.index('<nav class="tabs doc-views" id="doc-views"') :]
+    views = views[: views.index("</nav>")]
+    assert 'href="?vue=tous&amp;nature=plan&amp;periode=7j&amp;q=plan"' in views
+    clear = page[page.index('<span id="doc-search-clear">') :]
+    assert clear.index('href="?nature=plan&amp;periode=7j"') < clear.index("</a>")
+    bare = office.get(URL).content.decode()
+    assert '<span id="doc-search-keep"></span>' in bare
+    assert '<span id="doc-search-clear"></span>' in bare

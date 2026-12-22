@@ -9,21 +9,22 @@
   </div>
   {# Rubrique « Documents » au style de la liste de référence (s1-16, D-281) : vues en onglets, recherche à loupe et « Ajouter un document » (bureau) en tête ; filtres en listes déroulantes ; une rangée par fichier (icône de sa nature, titre, rattachement, date et auteur, pastille de visibilité au bureau, chevron) ; pages « Précédent / Suivant ». Le terrain n'y trouve que ce qu'on lui montre (R3). #}
   <div class="list-bar doc-list-bar">
-    <nav class="tabs doc-views" aria-label="Vue de la liste">
+    <nav class="tabs doc-views" id="doc-views" aria-label="Vue de la liste">
       {% for view in views %}<a href="{{ view.url }}"{% if view.selected %} aria-current="page"{% endif %}>{{ view.label }}</a>{% endfor %}
     </nav>
     <form method="get" role="search" class="list-search list-search--bar i-search">
-      {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
-      {% if filters.nature %}<input type="hidden" name="nature" value="{{ filters.nature }}">{% endif %}
-      {% if filters.target %}<input type="hidden" name="rattachement" value="{{ filters.target }}">{% endif %}
-      {% if filters.period %}<input type="hidden" name="periode" value="{{ filters.period }}">{% endif %}
+      {# Les choix des listes, gardés par la recherche ; remis à jour avec les onglets et « Effacer » à chaque choix fait sans rechargement (hx-select-oob du formulaire des filtres). #}
+      <span id="doc-search-keep">{% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}{% if filters.nature %}<input type="hidden" name="nature" value="{{ filters.nature }}">{% endif %}{% if filters.target %}<input type="hidden" name="rattachement" value="{{ filters.target }}">{% endif %}{% if filters.period %}<input type="hidden" name="periode" value="{{ filters.period }}">{% endif %}</span>
       <label class="visually-hidden" for="id_q">Rechercher un document</label>
       <input type="search" id="id_q" name="q" value="{{ filters.text }}" maxlength="100" placeholder="Rechercher un document…">
-      {% if filters.text %}<a class="list-search-clear" href="{{ clear_search_url }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
+      <span id="doc-search-clear">{% if filters.text %}<a class="list-search-clear" href="{{ clear_search_url }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}</span>
     </form>
     {% if office %}<a class="button i-plus" href="{% url 'documents:add' %}">Ajouter un document</a>{% endif %}
   </div>
-  <form method="get" class="doc-filters" aria-label="Filtres de la liste" hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#doc-results" hx-select="#doc-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#doc-clear">
+  {# Téléphone (passage final du lot L2, comme « Suivi », D-354) : les trois listes repliées derrière « Filtrer (n) », n listes choisies ; le premier document reste à l'écran. Au bureau, toujours affichées (site.css). #}
+  <details class="filters-fold doc-filters-fold">
+  <summary class="button secondary">Filtrer<span id="filters-active">{% if filters.active %}<span aria-hidden="true"> ({{ filters.active }})</span><span class="visually-hidden"> : {{ filters.active }} filtre{{ filters.active|pluralize }} choisi{{ filters.active|pluralize }}</span>{% endif %}</span></summary>
+  <form method="get" class="doc-filters" aria-label="Filtres de la liste" hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#doc-results" hx-select="#doc-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#doc-clear,#filters-active,#doc-views,#doc-search-keep,#doc-search-clear">
     {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
     {% if filters.text %}<input type="hidden" name="q" value="{{ filters.text }}">{% endif %}
     <div class="doc-filter">
@@ -50,6 +51,7 @@
     <button type="submit" class="secondary filter-submit">Filtrer</button>
     <span id="doc-clear">{% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}</span>
   </form>
+  </details>
   {# Décision 16 (D-399) : un choix met à jour cette région et le lien « Tout afficher ». #}
   <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Corriger des heures · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Corriger des heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'interventions:hours' intervention.number %}"><span class="visually-hidden">Retour aux heures de la demande {{ intervention.number }}</span></a>
+    <a class="back" href="{% url 'interventions:hours' intervention.number %}"><span class="visually-hidden">Retour aux heures de l'intervention {{ intervention.number }}</span></a>
     <h1 class="i-wrench">Corriger des heures</h1>
     {% include "interventions/_head_context.html" %}
   </div>

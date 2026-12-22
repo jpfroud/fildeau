@@ -11,7 +11,6 @@ from decimal import Decimal
 
 import pytest
 from django.http import QueryDict
-from django.template.defaultfilters import floatformat
 
 from apps.tables import columns
 from apps.tables.columns import Column, Link, Ordering, Table
@@ -149,8 +148,8 @@ def test_cells_write_each_kind_and_an_absent_value_as_a_dash():
     def text(column, value):
         return columns.cell(column, value).text
 
-    assert text(QUOTE, Decimal("48763.20")) == f"CHF {floatformat(Decimal('48763.20'), '2g')}"
-    assert text(QUOTE, Decimal("-120.50")) == f"CHF {floatformat(Decimal('-120.50'), '2g')}"
+    assert text(QUOTE, Decimal("48763.20")) == "CHF 48'763.20"  # D-391
+    assert text(QUOTE, Decimal("-120.50")) == "CHF -120.50"
     assert text(HOURS, 5790) == "96 h 30"
     assert text(HOURS, 0) == "0 h"
     assert text(DUE, date(2026, 12, 5)) == "05.12.2026"
@@ -231,7 +230,7 @@ def test_a_loss_is_written_as_a_loss_and_stays_a_number_in_the_file():
     """Décision 20 du plan bureau (D-430) : « Perte de CHF … » à l'écran, nombre négatif dans le
     fichier ; colonne alignée à droite comme un montant."""
     profit = Column("profit", "Rentabilité", "profit", roles="direction")
-    assert columns.cell(profit, Decimal("-1200.50")).text == "Perte de CHF 1\xa0200,50"
-    assert columns.cell(profit, Decimal("16504")).text == "CHF 16\xa0504,00"
+    assert columns.cell(profit, Decimal("-1200.50")).text == "Perte de CHF 1'200.50"
+    assert columns.cell(profit, Decimal("16504")).text == "CHF 16'504.00"
     assert columns.cell(profit, None).text == columns.ABSENT
     assert columns.file_value(profit, Decimal("-1200.50")) == Decimal("-1200.50")

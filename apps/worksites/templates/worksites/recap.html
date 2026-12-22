@@ -63,4 +63,6 @@
     {% if recap.billable %}<p class="fin-recap-extra i-alert">En plus du devis : {% if recap.billable|length == 1 %}1 travail supplémentaire à facturer, listé plus haut.{% else %}{{ recap.billable|length }} travaux supplémentaires à facturer, listés plus haut.{% endif %}</p>{% endif %}
   </section>
   <p class="hint fin-recap-date">Récapitulatif établi le {{ today|date:"d.m.Y" }}.</p>
+  {# La suite (C-G14) : la référence de la facture, comme sur la fiche ; jamais imprimée. #}
+  {% include "worksites/_invoice_card.html" with extra_class="fin-recap-invoice" %}
 {% endblock %}

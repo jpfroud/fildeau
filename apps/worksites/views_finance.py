@@ -16,7 +16,7 @@ from django_htmx.http import HttpResponseClientRedirect
 from apps.core.policies import access_policy
 
 from . import extras, files, finance, sheets, states
-from .forms import DepositForm, ExtraWorkForm, LabourCostForm
+from .forms import DepositForm, ExtraWorkForm, InvoiceForm, LabourCostForm
 from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Worksite
 from .views import refused, to_detail, visible_worksite
 from .views_files import _cancelled, _chosen_step, _page, _sent
@@ -122,6 +122,11 @@ def recap(request, number):
         "invoice_reference": worksite.invoice_reference,
         "recap": finance.recap(worksite),
         "today": today,
+        # La suite (C-G14) : la référence de la facture à la fin, comme sur la fiche (FR-061).
+        "number": worksite.number,
+        "invoice_form": InvoiceForm(initial={"invoice_reference": worksite.invoice_reference}),
+        "is_invoiced": worksite.is_invoiced,
+        "invoiced": sheets.invoiced_text(worksite),
     }
     return render(request, "worksites/recap.html", context)
 

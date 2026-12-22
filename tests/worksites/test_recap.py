@@ -191,3 +191,20 @@ def test_print_sits_beside_the_name_and_the_extra_work_is_recalled(
 def test_without_extra_work_to_invoice_nothing_is_recalled(office, site, step, bureau):
     make.finish(step, bureau)
     assert "fin-recap-extra" not in office.get(_recap_url(site)).content.decode()
+
+
+def test_the_invoice_reference_ends_the_recap(office, site, step, bureau):
+    """C-G14, point 5 de f4 dans « décidé contre fait » : la page ne disait pas quoi faire
+    ensuite. Le champ « Référence de la facture » la termine, comme sur la fiche (FR-061) ;
+    l'enregistrer sort le chantier de « À facturer ». Il ne s'imprime pas."""
+    make.finish(step, bureau)
+    page = office.get(_recap_url(site)).content.decode()
+    assert page.index("Récapitulatif établi le") < page.index('id="ws-invoice-title"')
+    card = page[page.index('id="ws-invoice-title"') :]
+    assert f'action="{reverse("worksites:invoice", args=[site.number])}"' in card
+    assert 'name="invoice_reference"' in card and ">Enregistrer<" in card
+    assert 'class="card ws-invoice-card fin-recap-invoice"' in page
+    url = reverse("worksites:invoice", args=[site.number])
+    office.post(url, {"invoice_reference": "FA-2026-0042"})
+    page = office.get(_recap_url(site)).content.decode()
+    assert 'value="FA-2026-0042"' in page and "Facturé le " in page

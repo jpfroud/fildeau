@@ -691,6 +691,11 @@ def _when(at, who) -> str:
     return f"le {timezone.localtime(at):%d.%m.%Y à %H:%M} par {name}"
 
 
+def invoiced_text(worksite: Worksite) -> str:
+    """« le 22.12.2026 à 10:00 par … » : la facture d'un chantier ; vide tant qu'il n'y en a pas."""
+    return _when(worksite.invoiced_at, worksite.invoiced_by)
+
+
 def office_panel(
     worksite: Worksite,
     steps: dict,
@@ -724,7 +729,7 @@ def office_panel(
         manager=person_name(worksite.manager) if worksite.manager else "",
         team=team_names(worksite.team.all()),
         invoice_reference=worksite.invoice_reference,
-        invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),
+        invoiced=invoiced_text(worksite),
         cancelled=_when(worksite.cancelled_at, worksite.cancelled_by),
         history=lines[:HISTORY_LINES] if not history_all else lines,
         history_more=not history_all and len(lines) > HISTORY_LINES,

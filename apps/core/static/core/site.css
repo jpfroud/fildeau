@@ -4876,7 +4876,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Onglet « Coût horaire » de Paramètres (FR-017). */
 .fin-cost-changes { margin-top: 1rem; }
 @media print {
-  .fin-print, .fin-recap-back { display: none; }
+  .fin-print, .fin-recap-back, .fin-recap-invoice { display: none; }
   .fin-recap-card { break-inside: avoid-page; border: 1px solid #9aa3ad; box-shadow: none; }
   .fin-work { break-inside: avoid; background: #ffffff; border-color: #9aa3ad; }
   .fin-excess dt, .fin-excess dd { color: #7a5200; }

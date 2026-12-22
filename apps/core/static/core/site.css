@@ -98,8 +98,10 @@
   --danger-text: #ff8a85;
   --danger-soft: rgba(255, 70, 70, 0.13);
   --focus: #ffbf47;
-  --radius: 14px;
-  --radius-sm: 10px;
+  --radius: 0.875rem;
+  --radius-sm: 0.625rem;
+  /* Cible à toucher (FR-051) : 44 px au moins, plus grande quand la page grandit (D-726). */
+  --touch: max(44px, 2.75rem);
   /* Largeur d'une carte de formulaire ou de lecture : 46 rem au bureau (D-368) ; toute la page sous
      1024 px, comme l'en-tête et les listes (I-24). */
   --form-width: 46rem;
@@ -315,6 +317,16 @@
 * { box-sizing: border-box; }
 
 html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+/* Grand écran (D-726) : l'application grandit avec lui, comme une maquette qu'on agrandit ; à taille
+   fixe, elle paraissait petite sur 1920 px. En continu, de 100 % (1440 px de large ou 720 px de
+   haut) à 120 % (1920 × 950), jamais plus ; le plus petit des deux gagne, pour que le menu tienne
+   toujours en entier. Ce qui porte un texte ou une icône s'écrit donc en rem ; les traits, les bords
+   et les ombres restent en pixels. Un pourcentage de la taille choisie dans le navigateur : elle et
+   le zoom comptent toujours. Rien ne change jusqu'à 1440 px, ni sur le papier. Un rem garde la
+   taille du navigateur dans une règle @media ; il grandit avec la page dans une règle @container. */
+@media screen and (min-width: 90rem) {
+  html { font-size: clamp(100%, min(100% + (100vw - 90rem) / 150, 100% + (100vh - 45rem) / 71), 120%); }
+}
 
 body {
   margin: 0;
@@ -344,6 +356,9 @@ body {
       radial-gradient(18rem 4rem at 88% 100%, rgba(14, 52, 86, 0.2), transparent 74%),
       linear-gradient(180deg, var(--bg) 0, var(--bg) calc(100% - 3.5rem), var(--bg-low) 100%);
   }
+  /* Le navigateur remet ces blancs à zéro dans ses boutons et ses champs : « Ajouter laphrase »
+     (R57-8). Ils reprennent ceux de la page. */
+  button, input, select, textarea { word-spacing: inherit; }
 }
 
 a { color: var(--accent); text-underline-offset: 0.18em; }
@@ -771,13 +786,14 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   box-shadow: var(--card-shadow), 0 18px 40px rgba(0, 0, 0, 0.6);
 }
 .account-panel .who { margin: 0 0 0.25rem; padding: 0 0.25rem; color: var(--muted); font-size: 0.875rem; }
+.account-panel .who-org { margin-top: -0.5rem; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
 .account-panel form { margin: 0.25rem 0 0; }
 .account-panel .logout { width: 100%; }
 .account-link {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 0.5rem;
   color: var(--text);
   font-weight: 600;
@@ -933,7 +949,7 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     flex-direction: column;
     gap: 0.35rem;
     width: 11.3rem;
-    height: clamp(4.4rem, calc(25.7vh - 78px), 6.7rem);
+    height: clamp(4.4rem, calc(25.7vh - 4.875rem), 6.7rem);
     text-align: center;
   }
   .signed-in .brand-logo { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; }
@@ -954,19 +970,19 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
      plus larges) ; le texte à 72 px du bord de l'écran. */
   .nav-link {
     gap: 1.3rem;
-    min-height: 38px;
+    min-height: 2.375rem;
     padding: 0 0.2rem 0 1rem;
     font-size: 0.875rem;
     line-height: 1.15;
-    border-radius: 11px;
+    border-radius: 0.6875rem;
   }
   .nav-link::before { width: 1.6rem; height: 1.6rem; }
   .nav-link.i-users::before { width: 1.95rem; height: 1.95rem; margin: 0 -0.175rem; }
   /* Rubrique ouverte (s1-13, mesures du lot L8) : bleu nuit au centre, éclairée par ses bords,
      cernée d'un cyan qui passe au blanc par éclats ; un peu plus haute que le pas du menu (41 px). */
   .nav-link[aria-current="page"] {
-    min-height: 42px;
-    margin: -2px 0;
+    min-height: 2.625rem;
+    margin: -0.125rem 0;
     background:
       radial-gradient(1.5rem 1.1rem at 0 0, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
       radial-gradient(1.5rem 1.1rem at 100% 0, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
@@ -981,14 +997,14 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
       radial-gradient(14% 0.7rem at 50% 100%, #eaffff, rgba(234, 255, 255, 0)) border-box,
       linear-gradient(90deg, #06f2ff, #00c4ff 28%, #04e6ff 66%, #02f4ff) border-box;
     border: 1.6px solid transparent;
-    border-radius: 12px;
+    border-radius: 0.75rem;
     box-shadow:
       -8px -2px 13px -4px rgba(0, 104, 255, 1), 7px -1px 11px -4px rgba(0, 110, 255, 0.85), 0 0 4px rgba(0, 124, 220, 0.4),
       inset 0 0 0 1px rgba(0, 192, 255, 0.55), inset 0 0 6px rgba(0, 156, 255, 0.75), inset 0 0 14px rgba(0, 106, 240, 0.55);
   }
   /* « Bons régie / Demandes » sur deux lignes, comme la maquette (D-144). */
-  .nav-link--two { min-height: 44px; padding-top: 0.25rem; padding-bottom: 0.25rem; }
-  .nav-link--two[aria-current="page"] { min-height: 48px; }
+  .nav-link--two { min-height: 2.75rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
+  .nav-link--two[aria-current="page"] { min-height: 3rem; }
   .nav-link .nav-text { min-width: 0; }
   /* Pastille rouge de 27 px, chiffre blanc bien lisible (M4) : rouge pur éclairé par le haut
      (s1-13, L8), assez sombre derrière le chiffre (contraste 4,5:1). */
@@ -1007,17 +1023,17 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   @media (max-height: 44rem) {
     .signed-in .site-header { gap: 0.9rem; padding-bottom: 0.6rem; }
     .side-streak { flex-basis: 4.4rem; min-height: 2.5rem; width: 11rem; margin-top: -0.5rem; }
-    .nav-link { min-height: 37px; line-height: 1.05; }
-    .nav-link[aria-current="page"] { min-height: 41px; }
-    .nav-link--two { min-height: 43px; padding-top: 0; padding-bottom: 0; }
-    .nav-link--two[aria-current="page"] { min-height: 47px; }
+    .nav-link { min-height: 2.3125rem; line-height: 1.05; }
+    .nav-link[aria-current="page"] { min-height: 2.5625rem; }
+    .nav-link--two { min-height: 2.6875rem; padding-top: 0; padding-bottom: 0; }
+    .nav-link--two[aria-current="page"] { min-height: 2.9375rem; }
     /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
        maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
        entier sous « Paramètres » (D-209, tests/e2e/test_shell_overlaps.py). */
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { min-height: 34px; }
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 38px; }
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { min-height: 40px; }
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two[aria-current="page"] { min-height: 44px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { min-height: 2.125rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 2.375rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { min-height: 2.5rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two[aria-current="page"] { min-height: 2.75rem; }
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
@@ -1099,8 +1115,8 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   .top-search { display: block; width: 13rem; }
   .top-search::before { left: 0.7rem; width: 1.15rem; height: 1.15rem; margin-top: -0.575rem; }
   .top-search input[type="search"] {
-    min-height: 32px;
-    height: 32px;
+    min-height: 2rem;
+    height: 2rem;
     padding: 0 0.75rem 0 2.35rem;
     font-size: 0.8875rem;
     font-weight: 450;
@@ -1109,7 +1125,7 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     color: #ffffff;
     background: var(--bar-light);
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 0.5rem;
     box-shadow: none;
   }
   .top-search input[type="search"]::placeholder { color: #ffffff; opacity: 1; }
@@ -1118,28 +1134,28 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 37px;
+    width: 2.375rem;
+    height: 2.3125rem;
     color: #ffffff;
     text-decoration: none;
     background: var(--bar-light);
     border: 1px solid transparent;
-    border-radius: 9px;
+    border-radius: 0.5625rem;
   }
   .bell::before { width: 1.35rem; height: 1.35rem; }
   @media (hover: hover) { .bell:hover, .account-chip:hover { border-color: rgba(34, 211, 245, 0.6); } }
   .account-chip {
     gap: 0.55rem;
-    min-height: 38px;
-    height: 38px;
+    min-height: 2.375rem;
+    height: 2.375rem;
     padding: 0 0.6rem 0 0.25rem;
     background: var(--bar-light);
     border: 1px solid transparent;
-    border-radius: 9px;
+    border-radius: 0.5625rem;
   }
   .account-chip .avatar {
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
     font-size: 1.03rem;
     font-weight: 600;
     letter-spacing: -0.02em;
@@ -1157,16 +1173,21 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
 }
 /* Très grand écran (D-F1 du bureau, D-607) : au-delà de 1920 px, l'en-tête et le contenu gardent
    ensemble la largeur qu'ils ont à 1920 px, contre le menu : l'état d'une rangée reste près du nom.
-   Le planning et la carte prennent toute la place (décision 14). */
-@media (min-width: 120.01rem) {
-  .signed-in .main-col:not(:has(> .content > :is(.planning-bar, [class="week-head"], .day-map))) { max-width: 106rem; }
+   Le planning et la carte prennent toute la place (décision 14). Cette largeur : 1920 px moins le
+   menu, dont le rem grandit avec l'écran (D-726). */
+@media (min-width: 1920.01px) {
+  .signed-in .main-col:not(:has(> .content > :is(.planning-bar, [class="week-head"], .day-map))) { max-width: calc(1920px - 14rem); }
 }
 /* Grand écran : la recherche s'élargit jusqu'à la largeur de la maquette (344 px à 1280 px). */
 @media (min-width: 72rem) {
   .top-search { width: 17rem; }
 }
+/* Le nom de l'entreprise en entier dans le bouton du compte, comme s1-13 : une trentaine de lettres
+   (R57-10, D-727). Pas plus : « Groupes de discussion » passerait sur deux lignes à 1280 px. Un nom
+   plus long finit par des points de suspension, le menu ouvert le donne en entier. */
 @media (min-width: 80rem) {
   .top-search { width: 21.5rem; }
+  .account-text { max-width: 11rem; }
 }
 
 /* Téléphone et tablette : la cloche en haut à droite, dans son carré gris, comme les maquettes de
@@ -1325,7 +1346,7 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 .head-context-line { min-width: 0; }
 .head-context-line > span:not(.dot, .status) { display: inline-block; max-width: 100%; }
 .head-context-line > .status { margin: 0.1rem 0 0.1rem 0.25rem; vertical-align: middle; }
-.page-head > .back ~ .head-context { padding-left: calc(44px + 0.75rem); }
+.page-head > .back ~ .head-context { padding-left: calc(var(--touch) + 0.75rem); }
 /* Ligne de titre avec bouton retour carré (M1, M2). */
 /* Téléphone et tablette : un titre seul à la même place qu'à côté du bouton « ‹ » (même ligne de
    44 px, même écart dessous, D-365) ; le titre ne saute plus d'une page à l'autre. */
@@ -1343,8 +1364,8 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: var(--touch);
+  height: var(--touch);
   color: var(--text);
   text-decoration: none;
   background:
@@ -1470,7 +1491,7 @@ div.section {
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
 .card-head h2 { margin: 0; }
-.see-all { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 44px; color: var(--cyan); font-weight: 600; text-decoration: none; }
+.see-all { display: inline-flex; align-items: center; gap: 0.2rem; min-height: var(--touch); color: var(--cyan); font-weight: 600; text-decoration: none; }
 /* Un lien « Voir tout » ne grandit pas l'en-tête de sa carte (TAB-F13) : sa cible de 44 px
    déborde dans la marge, et deux cartes côte à côte, avec ou sans lien, gardent leur titre à la
    même hauteur. Le téléphone, où les cartes s'empilent, et l'accueil, qui a ses propres liens,
@@ -1635,7 +1656,7 @@ fieldset:has(> .errorlist) > legend { color: var(--danger-text); }
 :is(.field > fieldset, fieldset.choices) > .errorlist { margin: 0.1rem 0 0.4rem; }
 /* Case à cocher : à gauche de son texte, sur une rangée de 44 px que tout le texte coche, comme
    les autres commandes tactiles (FR-025, D-208) ; l'aide et l'erreur alignées sur le texte. */
-.check-line { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; }
+.check-line { display: flex; align-items: center; gap: 0.7rem; min-height: var(--touch); }
 .check-line > input[type="checkbox"] { flex: none; margin: 0; }
 /* Le libellé remplit la rangée de 44 px : tout le texte coche, au doigt (FR-025, D-208). */
 .field .check-line > label { align-self: stretch; display: flex; align-items: center; min-width: 0; margin: 0; }
@@ -1646,7 +1667,7 @@ input[type="search"], input[type="date"], input[type="time"], input[type="month"
 input[type="week"], input[type="datetime-local"], input[type="number"], select,
 textarea {
   width: 100%;
-  min-height: 48px;
+  min-height: max(44px, 3rem);
   padding: 0.6rem 0.85rem;
   font: inherit;
   color: var(--text);
@@ -1729,9 +1750,9 @@ select:not([multiple]):not([size]) {
   select:not([multiple]):not([size]) { padding-right: 0.85rem; background-image: none; }
 }
 
-input[type="file"] { min-height: 44px; max-width: 100%; color: var(--muted); }
+input[type="file"] { min-height: var(--touch); max-width: 100%; color: var(--muted); }
 input[type="file"]::file-selector-button {
-  min-height: 44px;
+  min-height: var(--touch);
   margin-right: 0.75rem;
   padding: 0.5rem 1rem;
   font: inherit;
@@ -1764,8 +1785,8 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  min-height: 46px;
-  min-width: 44px;
+  min-height: max(44px, 2.875rem);
+  min-width: var(--touch);
   padding: 0.55rem 1.15rem;
   font: inherit;
   font-weight: 700;
@@ -1791,18 +1812,18 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
    « html » devant chaque sélecteur : la règle passe avant celles des rubriques, plus bas dans la
    feuille. Liens et flèches : D-357, plus bas. */
 @media (pointer: coarse) {
-  html :is(.top-search, .list-search) input[type="search"] { min-height: 44px; font-size: 1rem; }
-  html .top-search input[type="search"] { height: 44px; }
-  html .list-search-clear, html :is(.list-bar, .chat-bar, .chat-all-actions) :is(.button, button) { min-height: 44px; }
-  html .bell, html .account-chip { min-width: 44px; min-height: 44px; height: 44px; }
+  html :is(.top-search, .list-search) input[type="search"] { min-height: var(--touch); font-size: 1rem; }
+  html .top-search input[type="search"] { height: var(--touch); }
+  html .list-search-clear, html :is(.list-bar, .chat-bar, .chat-all-actions) :is(.button, button) { min-height: var(--touch); }
+  html .bell, html .account-chip { min-width: var(--touch); min-height: var(--touch); height: var(--touch); }
   html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented, .filter-links) a,
   html :is(.today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
   html .dash-planning .week-nav a.week-step,
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link,
-  html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 44px; }
-  html .dash-planning .week-nav a.week-step { min-width: 44px; }
-  html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: 44px; }
-  html .dash-rows .dash-row { min-height: 44px; }
+  html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: var(--touch); }
+  html .dash-planning .week-nav a.week-step { min-width: var(--touch); }
+  html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  html .dash-rows .dash-row { min-height: var(--touch); }
 }
 /* Tablette : la flèche d'une rangée, large de 44 px au doigt (I-23), tient dans sa marge ; à sa place
    ordinaire, elle couvrirait la fin du texte. */
@@ -1874,7 +1895,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
    haut, halo large (D-455). Une seule lumière à toutes les tailles. */
 .button.cta, button.cta {
   width: 100%;
-  min-height: 52px;
+  min-height: max(44px, 3.25rem);
   font-size: 1.15rem;
   background:
     radial-gradient(34% 33% at 68% 0, rgba(0, 236, 255, 0.42), rgba(0, 236, 255, 0)) padding-box,
@@ -1993,7 +2014,7 @@ thead th {
 }
 tbody tr:last-child > * { border-bottom: 0; }
 @media (hover: hover) { tbody tr:hover > * { background: rgba(120, 180, 230, 0.04); } }
-td a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
+td a { display: inline-flex; min-height: var(--touch); align-items: center; font-weight: 600; }
 table.totals { max-width: 24rem; margin-top: 0.75rem; }
 table.totals caption { text-align: left; font-weight: 700; padding: 0.25rem 0; }
 /* Heures saisies d'une intervention au téléphone (liste t1, V1) : une carte par saisie (personne et
@@ -2035,7 +2056,7 @@ table.journal td:nth-child(5):not(:empty) + td:not(:empty)::before { content: "�
 table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vide)"; content: "→ (vide)" / ""; color: var(--muted); }
 /* Empreintes d'un passage repliées sous « Empreintes » (liste t1, V10) ; un mot coupé s'il dépasse. */
 .journal-prints { margin-top: 0.15rem; color: var(--muted); font-size: 0.85rem; }
-.journal-prints > summary { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; cursor: pointer; list-style: none; }
+.journal-prints > summary { display: inline-flex; align-items: center; gap: 0.3rem; min-height: var(--touch); cursor: pointer; list-style: none; }
 .journal-prints > summary::-webkit-details-marker { display: none; }
 .journal-prints > summary::after { content: ""; flex: none; width: 1rem; height: 1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
 .journal-prints[open] > summary::after { transform: rotate(180deg); }
@@ -2102,7 +2123,7 @@ table.row-table td.row-who { min-width: 9.5rem; }
 @media (min-width: 64rem) {
   /* Rangées basses comme celles de la maquette « Employés » (D-140) : lien du numéro de 24 px
      (cible minimale du bureau, WCAG 2.5.8), pastille de 25 px pour garder la date dessous. */
-  table.row-table td.number a, table.row-table .row-name a { min-height: 24px; }
+  table.row-table td.number a, table.row-table .row-name a { min-height: max(24px, 1.5rem); }
   table.row-table .status { min-height: 1.55rem; font-size: 0.85rem; }
   table.row-table .row-name .hint { font-size: 0.85rem; }
 }
@@ -2309,7 +2330,7 @@ a.row-card::after {
      (40 px), à la marge intérieure du sélecteur « Semaine / Mois / Aujourd'hui » de la maquette
      s1-13 (0,75 em). */
   .list-bar .tabs { flex: none; }
-  .list-bar .tabs a { min-height: 32px; padding: 0 0.7rem; font-size: 0.9375rem; }
+  .list-bar .tabs a { min-height: 2rem; padding: 0 0.7rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
   .list-bar > .list-search--bar { flex: 1 1 10rem; max-width: 24rem; }
 }
@@ -2650,7 +2671,7 @@ table.planning th[scope="row"] .hint,
 /* « Annuler la demande », plus long, laisse d'abord au texte sa largeur. */
 .emp-leave:has(> .emp-leave-do:not(.emp-leave-short)) > .emp-leave-text { flex-basis: 22rem; }
 /* L'encadré ouvert : « Retirer » reste à sa place, à droite du texte ; l'encadré vient dessous. */
-.emp-leave:has(> .emp-leave-short[open]) > .emp-leave-text { flex: 0 1 calc(100% - 6.25rem); display: grid; align-content: end; min-height: calc(44px + 0.35rem); }
+.emp-leave:has(> .emp-leave-short[open]) > .emp-leave-text { flex: 0 1 calc(100% - 6.25rem); display: grid; align-content: end; min-height: calc(var(--touch) + 0.35rem); }
 .emp-leave-short[open] { position: relative; margin-top: 0.6rem; }
 .emp-leave-short[open] > summary { position: absolute; right: 0; bottom: calc(100% + 0.6rem); margin: 0; }
 /* « Accepter » et « Refuser », le vert et le rouge des demandes de s1-14 (avec les boutons, plus
@@ -2660,7 +2681,7 @@ table.planning th[scope="row"] .hint,
 .emp-decide > form { z-index: 1; grid-area: 1 / 1; align-self: start; }
 .emp-decide > details.remove { grid-area: 1 / 1 / auto / -1; }
 .emp-decide > details.remove > summary { display: flex; justify-content: center; width: calc(50% - 0.3rem); margin-left: auto; }
-.emp-accept { width: 100%; min-height: 44px; padding-block: 0; }
+.emp-accept { width: 100%; min-height: var(--touch); padding-block: 0; }
 .emp-cell-label { display: none; }
 /* Planning : jour férié ou fermeture en tête de colonne de la semaine (« Fermé », nom au survol
    et pour le lecteur d'écran), et nom du jour férié coupé proprement dans le mois. */
@@ -2835,7 +2856,7 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-line > details.remove[open] { grid-column: 1 / -1; justify-self: stretch; }
 /* L'encadré ouvert : « Retirer » reste à sa place, à droite de la ligne ; l'encadré vient dessous. */
 .emp-line:has(> details.remove[open]) { position: relative; grid-template-columns: minmax(0, 1fr) 5.5rem; row-gap: 0.6rem; }
-.emp-line:has(> details.remove[open]) > .emp-line-text { min-height: 44px; align-content: center; }
+.emp-line:has(> details.remove[open]) > .emp-line-text { min-height: var(--touch); align-content: center; }
 .emp-line > details.remove[open]:not(:only-child) > summary { position: absolute; top: 0.6rem; right: 0.9rem; margin: 0; }
 .emp-line > .button.emp-line-act { padding-inline: 0.7rem; font-size: 0.9375rem; white-space: nowrap; }
 @container (min-width: 40rem) {
@@ -2911,15 +2932,15 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .phrase-list { margin: 0; padding: 0; list-style: none; }
 .phrase-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); scroll-margin-top: 1rem; }
 .phrase-list > li:last-child { border-bottom: 0; }
-.phrase-open { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: 44px; color: var(--text); text-decoration: none; }
+.phrase-open { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: var(--touch); color: var(--text); text-decoration: none; }
 .phrase-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 .is-inactive .phrase-text { color: var(--muted); }
 .phrase-edit { color: var(--cyan); font-size: 0.9375rem; font-weight: 600; }
 @media (hover: hover) { .phrase-open:hover .phrase-edit { text-decoration: underline; } }
-.phrase-moves { display: grid; grid-template-columns: 44px 44px; gap: 0.4rem; }
+.phrase-moves { display: grid; grid-template-columns: var(--touch) var(--touch); gap: 0.4rem; }
 .phrase-moves form { margin: 0; }
 .phrase-down { grid-column: 2; }
-button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: var(--touch); padding: 0; justify-content: center; }
 .phrase-move::before { width: 1rem; height: 1rem; transform: rotate(-90deg); }
 .phrase-move--down::before { transform: rotate(90deg); }
 /* « ‹ Soldes 2026 › » en titre de carte : ses flèches de 44 px ne décalent pas le titre de celui de
@@ -3044,7 +3065,7 @@ table.row-table td.iv-cell { display: none; }
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.iv-title { grid-area: title; display: flex; align-items: center; min-width: 0; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
+.iv-title { grid-area: title; display: flex; align-items: center; min-width: 0; min-height: var(--touch); color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
 @media (hover: hover) { .iv-title:hover { color: var(--cyan); text-decoration: underline; } }
 .iv-state { grid-area: state; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; align-self: center; }
 .iv-state .status { white-space: nowrap; }
@@ -3057,7 +3078,7 @@ table.row-table td.iv-cell { display: none; }
 .iv-extra { grid-area: extra; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; font-size: 0.85rem; }
 /* « Voir la photo » du motif (À reprogrammer) : 44 px au doigt (D-357), la ligne grandit seulement
    quand la photo est là. */
-.iv-extra a { display: inline-flex; align-items: center; min-height: 44px; }
+.iv-extra a { display: inline-flex; align-items: center; min-height: var(--touch); }
 .iv-value { white-space: nowrap; }
 .iv-card a.row-go { right: 0; }
 .iv-card--alone { padding: 0.55rem 3.4rem 0.55rem 0.9rem; background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96)); border: 1px solid var(--edge); border-radius: 12px; }
@@ -3223,7 +3244,7 @@ details.fold {
   box-shadow: var(--card-shadow);
 }
 details.fold[open] { padding-bottom: 1rem; }
-details.fold > summary { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-weight: 700; font-size: 1.1rem; list-style: none; cursor: pointer; }
+details.fold > summary { display: flex; align-items: center; gap: 0.4rem; min-height: var(--touch); font-weight: 700; font-size: 1.1rem; list-style: none; cursor: pointer; }
 details.fold > summary::-webkit-details-marker { display: none; }
 /* Le chevron dit que la carte s'ouvre ; il se retourne quand elle est ouverte. */
 details.fold > summary::after {
@@ -3251,7 +3272,7 @@ fieldset.choices { margin-bottom: 1rem; }
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: var(--touch);
   /* Sans effet sur un choix d'une ligne ; sur deux lignes, l'air qui le sépare du suivant. */
   padding-block: 0.4rem;
   font-weight: 400;
@@ -3294,7 +3315,7 @@ div.choice-row label {
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  min-height: 44px;
+  min-height: var(--touch);
   margin: 0;
   padding: 0.3rem 0.25rem;
   color: var(--text);
@@ -3529,7 +3550,7 @@ details.list-exports > summary::-webkit-details-marker { display: none; }
 .list-top > * { grid-area: 1 / 1; }
 .list-top > .filters-fold { text-align: right; }
 .list-top > .filters-fold > form { text-align: left; }
-.list-top > .list-count { display: flex; align-items: center; justify-self: start; min-height: 44px; margin: 0; pointer-events: none; }
+.list-top > .list-count { display: flex; align-items: center; justify-self: start; min-height: var(--touch); margin: 0; pointer-events: none; }
 .list-top > .list-count:empty { display: none; }
 @media (min-width: 64rem) {
   @supports selector(::details-content) {
@@ -3609,7 +3630,7 @@ dl.details dd { margin: 0; }
    et chaque rappel mènent à leur carte ou à leur page, des cibles de 44 px ; la carte visée
    ne se cache pas sous l'en-tête. */
 .errors a.error-link { color: inherit; }
-:is(.errors a.error-link, .end-reminders .plain-list a) { display: inline-flex; align-items: center; min-height: 44px; }
+:is(.errors a.error-link, .end-reminders .plain-list a) { display: inline-flex; align-items: center; min-height: var(--touch); }
 .visit-form :is(.visit-outcome, .visit-proof) { scroll-margin-top: 5.5rem; }
 .end-reminders-title { margin: 0.25rem 0; font-weight: 700; }
 .plain-list .removed { color: var(--muted); }
@@ -3697,7 +3718,7 @@ dl.details dd { margin: 0; }
 .pagination a, .week-nav a, .tabs a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 1rem;
   color: var(--text);
   font-weight: 600;
@@ -3966,13 +3987,15 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
    droite, où la colonne suit la hauteur du planning (55rem : quatre urgentes et cinq échéances y
    tiennent), puis en bas, où le planning leur cède la place (61rem ; 6.25rem de moins pour lui :
    deux chantiers en cours de plus, la plus haute des trois cartes du bas). Au téléphone, à la
-   tablette et sur un écran bas, elles restent cachées ; « Voir tout » mène à toutes. */
+   tablette et sur un écran bas, elles restent cachées ; « Voir tout » mène à toutes. Au-delà de
+   1440 px de large, la page grandit (D-726) et ses rangées avec : la hauteur demandée aussi, de
+   10 % jusqu'à 1680 px, de 20 % ensuite. */
 .dash-more { display: none; }
-@media (min-width: 64rem) and (min-height: 55rem) {
+@media (min-width: 64rem) and (max-width: 90rem) and (min-height: 55rem), (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 60.5rem), (min-width: 105.01rem) and (min-height: 66rem) {
   .dash-side .dash-more { display: block; }
   .dash-side .see-all.dash-short-only { display: none; }
 }
-@media (min-width: 64rem) and (min-height: 61rem) {
+@media (min-width: 64rem) and (max-width: 90rem) and (min-height: 61rem), (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 67.1rem), (min-width: 105.01rem) and (min-height: 73.2rem) {
   .dash-bottom .dash-more { display: block; }
   /* Une hauteur au moins, comme au-dessus (D-454) : une hauteur fixe cédait à la règle de 64rem,
      et la page défilait de 102 px (réunion des lots). */
@@ -3999,12 +4022,12 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 @media (min-width: 64rem) {
   .dash-planning .week-nav .week-title { white-space: nowrap; }
   .dash-planning .week-nav a.week-step {
-    width: 24px;
-    min-width: 24px;
-    min-height: 24px;
+    width: max(24px, 1.5rem);
+    min-width: max(24px, 1.5rem);
+    min-height: max(24px, 1.5rem);
     background: linear-gradient(180deg, #263f4b, #172832 70%, #1a2b38);
     border: 1px solid rgba(96, 134, 152, 0.55);
-    border-radius: 10px;
+    border-radius: 0.625rem;
   }
   @media (hover: hover) { .dash-planning .week-nav a.week-step:hover { background: #13324a; border-color: var(--cyan); } }
   .dash-planning .week-nav a.week-step::before { width: 0.85rem; height: 0.85rem; }
@@ -4016,9 +4039,9 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
     border-radius: 8px;
   }
   .dash-planning .segmented { padding: 0; }
-  .dash-planning .segmented a, .dash-planning .today-link { min-height: 24px; padding: 0 0.65rem; white-space: nowrap; }
+  .dash-planning .segmented a, .dash-planning .today-link { min-height: max(24px, 1.5rem); padding: 0 0.65rem; white-space: nowrap; }
   .dash-planning .segmented a { min-width: 3.4rem; border-radius: 8px; }
-  .dash-planning .today-link { min-height: 26px; padding: 0 0.45rem; }
+  .dash-planning .today-link { min-height: max(26px, 1.625rem); padding: 0 0.45rem; }
   /* La vue choisie (s1-13, mesures du lot L8) : éclairée par ses bords, cernée de cyan vif ; elle
      recouvre le bord du cadre. */
   .dash-planning .segmented a[aria-current] {
@@ -4241,16 +4264,16 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .week-nav .week-title, .week-nav strong { font-size: 1rem; font-weight: 600; color: #e8f1f8; }
 .week-nav a.week-step {
   justify-content: center;
-  width: 44px;
-  min-width: 44px;
+  width: var(--touch);
+  min-width: var(--touch);
   padding: 0;
   color: #e8f1f8;
   border: 0;
   border-radius: 999px;
-  background: radial-gradient(circle, #0f212e 0 14px, rgba(150, 190, 215, 0.55) 14.5px 15.5px, transparent 16px);
+  background: radial-gradient(circle, #0f212e 0 0.875rem, rgba(150, 190, 215, 0.55) calc(0.875rem + 0.5px) calc(0.875rem + 1.5px), transparent calc(0.875rem + 2px));
 }
 .week-nav a.week-step::before { width: 1.05rem; height: 1.05rem; }
-@media (hover: hover) { .week-nav a.week-step:hover { background: radial-gradient(circle, #13324a 0 14px, var(--cyan) 14.5px 15.5px, transparent 16px); } }
+@media (hover: hover) { .week-nav a.week-step:hover { background: radial-gradient(circle, #13324a 0 0.875rem, var(--cyan) calc(0.875rem + 0.5px) calc(0.875rem + 1.5px), transparent calc(0.875rem + 2px)); } }
 .segmented {
   display: inline-flex;
   padding: 3px;
@@ -4262,7 +4285,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .segmented a, .today-link {
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 2.375rem;
   padding: 0 0.9rem;
   color: #e8f1f8;
   font-size: 0.95rem;
@@ -4277,7 +4300,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
   border-color: var(--active-edge);
   box-shadow: 0 0 10px rgba(0, 150, 255, 0.5), inset 0 0 8px rgba(0, 140, 255, 0.25);
 }
-.today-link { min-height: 44px; background: rgba(1, 12, 21, 0.7); border-color: var(--edge-strong); border-radius: 12px; }
+.today-link { min-height: var(--touch); background: rgba(1, 12, 21, 0.7); border-color: var(--edge-strong); border-radius: 12px; }
 @media (hover: hover) { .segmented a:hover, .today-link:hover { border-color: rgba(34, 211, 245, 0.6); } }
 /* Téléphone : choix segmentés de 44 px au doigt (D-357), après la règle de base de 38 px. */
 @media (max-width: 47.99rem) {
@@ -4290,7 +4313,7 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .filter-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 0.55rem;
   color: var(--muted);
   font-size: 0.95rem;
@@ -4853,7 +4876,7 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
    toute l'équipe, touché sur 44 px à toutes les tailles. */
 .planning-person { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: -0.35rem 0 0.75rem; }
 .planning-person::before { flex: none; width: 1.15rem; height: 1.15rem; background-color: var(--cyan); }
-.planning-person a { display: inline-flex; align-items: center; min-height: 44px; }
+.planning-person a { display: inline-flex; align-items: center; min-height: var(--touch); }
 .tabs {
   display: inline-flex;
   flex-wrap: wrap;
@@ -4864,7 +4887,7 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   border: 1px solid var(--edge-strong);
   border-radius: 12px;
 }
-.tabs a { min-height: 40px; padding: 0 1.05rem; font-weight: 600; background: none; border-color: transparent; border-radius: 9px; box-shadow: none; }
+.tabs a { min-height: 2.5rem; padding: 0 1.05rem; font-weight: 600; background: none; border-color: transparent; border-radius: 9px; box-shadow: none; }
 .tabs a[aria-current="page"] {
   color: var(--cyan);
   background: linear-gradient(180deg, #0b3f78, #062a52);
@@ -4905,9 +4928,9 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
    groupe de 40 px (liens de 32 px dans le cadre de 3 px), les vues du planning et les
    sélecteurs aussi. Après les règles de base, qu'elle remplace à cette largeur. */
 @media (min-width: 64rem) {
-  .tabs a, .segmented a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
-  .filter-links a { min-height: 32px; }
-  .today-link { min-height: 40px; }
+  .tabs a, .segmented a { min-height: 2rem; padding: 0 0.6rem; font-size: 0.9375rem; }
+  .filter-links a { min-height: 2rem; }
+  .today-link { min-height: 2.5rem; }
 }
 .planning-card { padding-top: 0.85rem; }
 .planning-card .table-wrap { margin: 0 -0.35rem; border: 0; background: none; box-shadow: none; }
@@ -5131,7 +5154,7 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 .appointments > li > .clash-line { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.35rem; margin: 0; color: #ff8a92; font-size: 0.875rem; font-weight: 700; }
 .clash-line::before { width: 1rem; height: 1rem; background-color: #ff5a64; }
 .appointments .visit-bar { height: auto; margin: 0; }
-.appointments .visit-bar a.bar-link { min-height: 44px; }
+.appointments .visit-bar a.bar-link { min-height: var(--touch); }
 .visit-num { flex: none; margin-left: auto; color: #d7e9ff; font-weight: 400; white-space: nowrap; }
 /* I-21 : sous 64rem, la barre d'un rendez-vous du jour écrit l'adresse en entier, à la taille
    du texte, et passe à la ligne entre deux mots ; au téléphone, la nature et le numéro sur la
@@ -5228,7 +5251,7 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   align-items: center;
   justify-content: center;
   min-width: 2.75rem;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 0.45rem;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -5248,7 +5271,7 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   .day-chip input:checked + label { border-width: 3px; text-decoration: underline; }
 }
 .other-days details { border-top: 1px solid rgba(126, 170, 196, 0.16); }
-.other-days summary { min-height: 44px; padding: 0.7rem 0.25rem; font-weight: 700; cursor: pointer; }
+.other-days summary { min-height: var(--touch); padding: 0.7rem 0.25rem; font-weight: 700; cursor: pointer; }
 .other-days summary .hours { font-weight: 400; color: var(--muted); }
 .other-days fieldset { min-width: 0; margin: 0; padding: 0 0 0.5rem; border: 0; }
 
@@ -5367,7 +5390,7 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 .sheet-actions > .sheet-cancel {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch);
   margin-left: auto;
   padding: 0 0.25rem;
   color: var(--accent);
@@ -5381,7 +5404,7 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 /* Choix de la demande : toute la case du numéro est une cible de 44 px au moins ; elle déborde dans
    la marge de la rangée, la date reste donc juste sous le numéro, comme dans les listes. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
-.intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; margin-block: -0.6rem; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+.intake-pick .row-name label { display: inline-flex; align-items: center; min-height: var(--touch); margin-block: -0.6rem; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
 .intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
 /* Le cadre du choix ne s'élargit plus au tableau des demandes (D-361) : il garde la largeur de
    la page, et le tableau défile au besoin dans son cadre, jamais la page. */
@@ -5412,7 +5435,7 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 }
 .field-actions form { margin: 0; }
 /* 52 px, la hauteur des grands boutons du document de style (T-E14) ; la lumière vient de « .cta ». */
-.field-actions .button, .field-actions button { width: 100%; min-height: 52px; font-size: 1.2rem; }
+.field-actions .button, .field-actions button { width: 100%; min-height: max(44px, 3.25rem); font-size: 1.2rem; }
 .field-actions .button::before, .field-actions button::before { width: 1.45rem; height: 1.45rem; }
 .field-actions .sending, .field-actions .send-error { margin: 0 0 0.6rem; }
 @media (min-width: 64rem) {
@@ -5432,7 +5455,7 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
   padding: 0.75rem 0.9rem 0.5rem;
   background: linear-gradient(180deg, transparent, var(--bg) 0.75rem);
 }
-.request-actions > .cta { flex: 1 1 12rem; min-height: 48px; }
+.request-actions > .cta { flex: 1 1 12rem; min-height: max(44px, 3rem); }
 /* Dans cette barre collée, « Annuler » reste à droite du bouton même au téléphone : une deuxième
    rangée cacherait un champ de plus (R-70). Sous 438 px, « Enregistrer » seul : la suite du
    libellé passerait à la ligne ; elle reste pour les lecteurs d'écran. */
@@ -5565,7 +5588,7 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 .info-body { flex: 1 1 auto; min-width: 0; }
 .info-body p { margin: 0.1rem 0 0; font-size: 0.9375rem; line-height: 1.3; }
 .content h2.info-label { margin: 0; color: var(--label); font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
-.info-card .button.call { flex: none; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
+.info-card .button.call { flex: none; min-height: var(--touch); padding: 0.3rem 1rem; font-size: 0.95rem; }
 .info-card .button.call::before { width: 1.15rem; height: 1.15rem; }
 /* Au doigt (D-357) : le lien seul d'une carte, sous son libellé (la régie d'un immeuble, l'immeuble
    d'un logement), touché sur 44 px par sa marge intérieure ; la carte ne grandit pas. */
@@ -5614,7 +5637,7 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .info-card--line .info-value { color: var(--text); font-weight: 400; }
 .content section.media-card--line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-block: 0.55rem; }
 .media-card--line h2#documents { margin: 0; }
-.media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-block: calc((44px - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+.media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
 .media-add::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
@@ -5664,7 +5687,7 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 details.remove summary {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 0.9rem;
   border: 1px solid var(--danger-text);
   border-radius: 12px;
@@ -5741,7 +5764,7 @@ form.htmx-request .sending { display: block; }
   background: url("art/faucet.svg") no-repeat right 0.5rem bottom / auto 4.6rem;
   pointer-events: none;
 }
-.field-list > li.job.has-action::before { bottom: calc(43px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem auto; }
+.field-list > li.job.has-action::before { bottom: calc(var(--touch) - 1px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem auto; }
 @media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; } }
 .job-link { position: relative; display: grid; gap: 0.1rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.35rem -2.4rem -0.4rem -0.9rem; }
@@ -5821,7 +5844,7 @@ form.htmx-request .sending { display: block; }
    (contraste 4,5:1, WCAG AA). */
 .job-start .go {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--touch);
   color: #ffffff;
   font-size: 1rem;
   font-weight: 600;
@@ -5842,7 +5865,7 @@ form.htmx-request .sending { display: block; }
 .visit-head { margin: 0 0 0.4rem; }
 .visit-signature { margin: 0.5rem 0; }
 .visit-signature img { display: block; width: 100%; max-width: 20rem; height: auto; border-radius: 0.5rem; background: #ffffff; }
-.visit-summary summary { min-height: 44px; cursor: pointer; font-weight: 600; }
+.visit-summary summary { min-height: var(--touch); cursor: pointer; font-weight: 600; }
 /* La flèche de l'application, pas le triangle du navigateur (A-F18, liste t1 n° 24) : vers le bas
    fermé, vers le haut ouvert. */
 .visit-summary > summary { display: flex; align-items: center; gap: 0.4rem; list-style: none; }
@@ -5871,23 +5894,23 @@ form.htmx-request .sending { display: block; }
     z-index: 6;
     bottom: calc(5.1rem + env(safe-area-inset-bottom));
     width: max-content;
-    min-height: 52px;
-    margin: calc(-52px - 0.5rem) 0 0.5rem min(100% - 6.5rem, 36.75rem);
+    min-height: max(44px, 3.25rem);
+    margin: calc(-1 * max(44px, 3.25rem) - 0.5rem) 0 0.5rem min(100% - 6.5rem, 36.75rem);
     align-items: center;
   }
 }
 @media (min-width: 64rem) {
-  .field-actions + .field-leave { bottom: 1rem; margin-top: calc(-52px - 1rem); margin-bottom: 1rem; }
+  .field-actions + .field-leave { bottom: 1rem; margin-top: calc(-1 * max(44px, 3.25rem) - 1rem); margin-bottom: 1rem; }
 }
 .dictation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.25rem 0 0.75rem; }
 .dictation .button { cursor: pointer; }
 .dictation .hint { margin: 0; }
 .report-text > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .phrase-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+button.phrase-choice { min-height: var(--touch); white-space: normal; text-align: left; overflow-wrap: anywhere; }
 /* Étiquette d'une photo (F1) : liste et bouton sur une ligne, qui passe à la ligne au besoin. */
 .photo-label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
-.photo-label select { min-height: 44px; width: auto; }
+.photo-label select { min-height: var(--touch); width: auto; }
 /* 12 px entre le nom du jour et sa carte (T-A17, look-c n° 17). */
 h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
 /* « Aujourd'hui » ou « À venir » de l'accueil du téléphone (s1-07), « Jour » ou « Semaine » du
@@ -5904,7 +5927,7 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
   border: 1px solid transparent;
   border-radius: 999px;
 }
-.switch-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; margin: -1px; color: #eef5fb; font-size: 1.05rem; font-weight: 500; text-decoration: none; border-radius: 999px; }
+.switch-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: var(--touch); margin: -1px; color: #eef5fb; font-size: 1.05rem; font-weight: 500; text-decoration: none; border-radius: 999px; }
 .switch-link::before { width: 1.25rem; height: 1.25rem; }
 .switch-link[aria-current] {
   color: #ffffff;
@@ -6219,8 +6242,8 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--touch);
+  height: var(--touch);
   background:
     linear-gradient(180deg, #122f42 0, #0c1f2d 22%, #06192a 55%, #02213a 100%) padding-box,
     linear-gradient(180deg, #2fb4d8, #0a96bc 50%, #12a6d6) border-box;
@@ -6235,13 +6258,13 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .thumb-item { position: relative; }
 .thumb-remove > summary {
   position: absolute;
-  top: calc(5.25rem - 44px);
+  top: calc(5.25rem - var(--touch));
   right: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--touch);
+  height: var(--touch);
   padding: 0.4rem;
   list-style: none;
   cursor: pointer;
@@ -6252,12 +6275,12 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .thumb-remove > summary::before { width: 1.05rem; height: 1.05rem; background-color: var(--text); }
 .thumb-remove[open] > summary { background-color: #6b1420; }
 .thumb-remove form { margin: 0.35rem 0 0; }
-.thumb-remove button.danger { width: 100%; min-height: 44px; padding: 0 0.4rem; font-size: 0.85rem; }
+.thumb-remove button.danger { width: 100%; min-height: var(--touch); padding: 0 0.4rem; font-size: 0.85rem; }
 /* Matériel et signature : titre et cadre posés sur le fond, sans carte (s1-09). */
 .content section.report-plain { margin: 0.85rem 0 0.65rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
 .report-plain .rows { gap: 0.4rem; margin: 0; }
-.report-plain .rows > li { min-height: 44px; background: var(--frame); border: 1px solid transparent; border-radius: 10px; box-shadow: none; }
-.report-plain .row-link { min-height: 44px; padding: 0 2.6rem 0 0.9rem; font-size: 0.9375rem; font-weight: 400; }
+.report-plain .rows > li { min-height: var(--touch); background: var(--frame); border: 1px solid transparent; border-radius: 10px; box-shadow: none; }
+.report-plain .row-link { min-height: var(--touch); padding: 0 2.6rem 0 0.9rem; font-size: 0.9375rem; font-weight: 400; }
 
 /* Rapport d'intervention (F1, D-194) : la ligne d'issue du récapitulatif suit l'issue choisie,
    le motif n'apparaît que pour « À poursuivre », le nom et la zone pour la signature, la
@@ -6328,8 +6351,8 @@ button.signature-clear {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
-  min-height: 44px;
-  width: 44px;
+  min-height: var(--touch);
+  width: var(--touch);
   padding: 0;
   color: var(--text);
   background: linear-gradient(180deg, #0f2333, #0a1a26);
@@ -6337,7 +6360,7 @@ button.signature-clear {
   box-shadow: inset 0 1px 0 var(--sheen);
 }
 /* Le grand bouton du rapport, comme la maquette (s1-09). */
-.visit-form button.cta { max-width: 36rem; min-height: 52px; margin-top: 0.5rem; font-size: 1.1rem; }
+.visit-form button.cta { max-width: 36rem; min-height: max(44px, 3.25rem); margin-top: 0.5rem; font-size: 1.1rem; }
 /* Rapport sur tablette, dès 768 px (TAB-G15, D-400) : le récapitulatif à gauche ; l'issue, la
    signature et le bouton à droite, visibles ensemble : le client voit ce qu'il signe. Au
    téléphone, une colonne, dans l'ordre de s1-09. */
@@ -6398,8 +6421,8 @@ button.signature-clear {
 .bell { position: relative; }
 .bell-dot {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 0.1875rem;
+  right: 0.1875rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -6425,7 +6448,7 @@ button.signature-clear {
    (B-F14, T-A27, look-c n° 18), plus un bouton ; cible de 44 px. */
 .ntf-read-all { display: flex; justify-content: flex-end; margin: -0.35rem 0 0; }
 .ntf-read-all .link-button {
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 0.25rem;
   color: var(--accent);
   font-size: 0.875rem;
@@ -6630,7 +6653,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-switch { max-width: 34rem; margin: 0 0 0.6rem; }
 .urg-switch-item { position: relative; display: flex; }
 .urg-switch-item input, .urg-person > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
+.urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: var(--touch); padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
 .urg-switch-item input:checked + label { margin: calc(-0.15rem - 1px); color: #ffffff; background: var(--choice); border: 1px solid transparent; box-shadow: 0 0 10px rgba(0, 130, 230, 0.5); }
 @media (hover: hover) { .urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); } }
 .urg-switch-item input:focus-visible + label, .urg-person > input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -6689,7 +6712,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .urg-columns .person--pick { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 3.4rem 0.55rem 1rem; }
   .urg-columns .person--pick .status { grid-column: 2; }
 }
-.urg-tel a { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; font-size: 0.9375rem; }
+.urg-tel a { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 0.35rem; min-height: var(--touch); font-size: 0.9375rem; }
 .urg-tel a::before { flex: none; width: 1rem; height: 1rem; background-color: var(--cyan); }
 
 @media (forced-colors: active) {
@@ -6773,7 +6796,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
 .ws-contact-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ws-reach-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.ws-reach-actions .button { flex: 0 1 auto; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
+.ws-reach-actions .button { flex: 0 1 auto; min-height: var(--touch); padding: 0.3rem 1rem; font-size: 0.95rem; }
 .ws-reach-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Libellé puis barre sur une ligne ; la barre passe dessous quand la place manque : à 320 px, avec
    des polices larges (celles de la CI), la barre et son pourcentage ne tenaient plus à côté. */
@@ -6993,7 +7016,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
 .ws-step-body > .hint { margin: 0.35rem 0 0; }
 .ws-step-actions form { margin: 0; }
-.ws-step-actions :is(.button, button) { min-height: 44px; padding: 0 0.65rem; font-size: 0.85rem; }
+.ws-step-actions :is(.button, button) { min-height: var(--touch); padding: 0 0.65rem; font-size: 0.85rem; }
 /* Gestes secondaires de l'étape : le mot seul, pour tenir sur une ligne au téléphone. */
 .ws-step-actions .secondary::before { display: none; }
 /* Au téléphone, une rangée ou deux rangées pleines, jamais un bouton seul à la ligne (D-610) :
@@ -7067,7 +7090,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-inline-form { display: inline; margin: 0; }
 /* « Retirer » d'une photo ou d'une observation : un mot souligné, cible de 44 px. */
 .ws-inline-form .link-button {
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0;
   color: var(--accent);
   font-weight: 600;
@@ -7325,7 +7348,7 @@ p > .fin-recap-link { padding-inline: 0; }
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.65rem;
-  min-height: 44px;
+  min-height: var(--touch);
   color: var(--text);
   text-decoration: none;
 }
@@ -7484,7 +7507,7 @@ p > .fin-recap-link { padding-inline: 0; }
 /* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
    de droite du tableau de bord (D-207). Il n'y prend que 24 px à côté du titre : le reste de la
    cible couvre la fin du titre, qui n'est pas un lien. */
-.ws-see-all { justify-content: flex-end; min-width: 44px; }
+.ws-see-all { justify-content: flex-end; min-width: var(--touch); }
 .dash-side .ws-see-all { flex: none; margin-left: -1.25rem; }
 .dash-side .ws-deadlines .card-head { gap: 0.25rem; }
 .ws-deadline--late .ws-deadline-icon::before { background-color: #ff4b4b; }
@@ -7585,7 +7608,7 @@ p > .fin-recap-link { padding-inline: 0; }
    côté. Dès 768 px, la même barre d'onglets que partout : dix y tiennent sur deux rangées, une seule
    à 1280 px. Un navigateur qui ne sait pas ouvrir « details » par le style garde la ligne. */
 .section-menu { flex: 1 1 100%; min-width: 0; background: rgba(1, 12, 21, 0.7); border: 1px solid var(--edge-strong); border-radius: 12px; }
-.section-menu > summary { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; padding: 0.3rem 0.9rem 0.3rem calc(0.8rem + 4px); color: var(--cyan); font-size: 1.0625rem; font-weight: 700; line-height: 1.2; list-style: none; cursor: pointer; }
+.section-menu > summary { display: flex; align-items: center; gap: 0.6rem; min-height: max(44px, 3rem); padding: 0.3rem 0.9rem 0.3rem calc(0.8rem + 4px); color: var(--cyan); font-size: 1.0625rem; font-weight: 700; line-height: 1.2; list-style: none; cursor: pointer; }
 .section-menu > summary::-webkit-details-marker { display: none; }
 .section-menu > summary::after {
   content: "";
@@ -7813,7 +7836,7 @@ p > .fin-recap-link { padding-inline: 0; }
 .chat-muted { display: inline-block; margin-left: 0.25rem; vertical-align: -0.12rem; }
 .chat-muted::before { width: 1rem; height: 1rem; background-color: var(--muted); }
 .chat-archived { margin: 1.25rem 0 0; }
-.chat-archived > summary { min-height: 44px; padding: 0.6rem 0 0.4rem; color: var(--muted); font-weight: 700; cursor: pointer; }
+.chat-archived > summary { min-height: var(--touch); padding: 0.6rem 0 0.4rem; color: var(--muted); font-weight: 700; cursor: pointer; }
 .chat-archived > .hint { margin-top: 0; }
 .chat-tag {
   display: inline-flex;
@@ -7922,7 +7945,7 @@ div:is(.chat-pick, .pick-list) label {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  min-height: 44px;
+  min-height: var(--touch);
   margin: 0;
   padding: 0.35rem 0.75rem;
   color: var(--text);
@@ -8011,7 +8034,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 /* « Nouvelle étape » : un bouton par étape habituelle, sous le nom et son aide (relecture iOS
    R-139, D-539) ; ils passent à la ligne, un nom long revient à la ligne dans son bouton (320 px). */
 .ws-step-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
-.ws-step-pick { min-height: 44px; max-width: 100%; padding: 0.3rem 0.9rem; font-size: 0.9375rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.ws-step-pick { min-height: var(--touch); max-width: 100%; padding: 0.3rem 0.9rem; font-size: 0.9375rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
 /* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
    bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */
@@ -8074,7 +8097,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .chat-jump a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0 1.1rem;
   color: var(--sky-text);
   font-weight: 600;
@@ -8143,7 +8166,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   align-items: center;
   gap: 0.45rem;
   max-width: 100%;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0.3rem 0.75rem;
   color: var(--text);
   text-decoration: none;
@@ -8206,7 +8229,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .chat-actions[open] > summary { float: right; }
 .chat-retract { clear: both; margin: 0.35rem 0 0.15rem; padding: 0.55rem 0.65rem; color: var(--text); background: rgba(2, 14, 24, 0.9); border: 1px solid var(--edge-strong); border-radius: 10px; }
 .chat-retract p { margin: 0 0 0.5rem; font-size: 0.875rem; }
-.chat-retract button { min-height: 44px; }
+.chat-retract button { min-height: var(--touch); }
 
 /* Zone d'écriture : trombone, message qui grandit avec le texte, « Envoyer » rond ; au
    téléphone, juste au-dessus des onglets, comme les grandes actions de la fiche (M1). */
@@ -8229,14 +8252,14 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .chat-compose textarea {
   flex: 1 1 10rem;
   min-width: 0;
-  min-height: 48px;
+  min-height: max(44px, 3rem);
   max-height: 10rem;
   padding: 0.7rem 1rem;
   line-height: 1.35;
   resize: none;
   field-sizing: content;
   background: rgba(4, 16, 26, 0.94);
-  border-radius: 24px;
+  border-radius: 1.5rem;
 }
 /* Le champ des fichiers reste atteignable au clavier ; son bouton (le trombone) montre le focus. */
 .chat-compose input[type="file"] { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; opacity: 0; clip-path: inset(50%); }
@@ -8246,10 +8269,10 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  min-height: 48px;
+  width: max(44px, 3rem);
+  min-width: max(44px, 3rem);
+  height: max(44px, 3rem);
+  min-height: max(44px, 3rem);
   padding: 0;
   border-radius: 999px;
   cursor: pointer;
@@ -8408,12 +8431,12 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-person .person-title { white-space: normal; overflow-wrap: anywhere; }
 .ts-person .person-role { white-space: normal; overflow-wrap: anywhere; }
 @media (hover: hover) { .ts-person:hover .person-title { color: var(--cyan); text-decoration: underline; } }
-.ts-asks { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 -0.35rem 3.75rem; text-decoration: none; }
+.ts-asks { display: inline-flex; align-items: center; min-height: var(--touch); margin: 0 0 -0.35rem 3.75rem; text-decoration: none; }
 @media (hover: hover) { .ts-asks:hover .badge { border-color: var(--amber-text); text-decoration: underline; } }
 .ts-row :is(.ts-state, .ts-do) { grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; justify-self: end; align-self: start; min-height: 3.05rem; }
 .ts-row--waits .ts-state, .ts-row:not(.ts-row--waits) .ts-do, :is(.ts-total, .ts-extra) { display: none; }
 .ts-do form { margin: 0; }
-.ts-do .button { min-height: 44px; padding: 0 0.95rem; white-space: nowrap; }
+.ts-do .button { min-height: var(--touch); padding: 0 0.95rem; white-space: nowrap; }
 .ts-row .ts-strip-day { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.35rem 0 0; color: var(--muted); font-size: 0.8125rem; border-top: 1px solid var(--edge); }
 .ts-row .ts-strip-day.has-hours { color: var(--text); }
 .ts-row .ts-strip-day.is-today { border-top-color: var(--active-edge); }
@@ -8490,7 +8513,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 @media (pointer: fine) {
   .ts-week-state .button { min-height: 2.5rem; }
   .ts-do .button { min-height: 2.25rem; }
-  .ts-asks { min-height: 24px; margin: 0.1rem 0 0.25rem 3.75rem; }
+  .ts-asks { min-height: max(24px, 1.5rem); margin: 0.1rem 0 0.25rem 3.75rem; }
 }
 @container (min-width: 60rem) {
   /* La demande reste sous le nom, pas sous le portrait, comme sur les autres tailles. */
@@ -8648,7 +8671,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-halves-table th, .ts-halves-table td { padding: 0.35rem 0.5rem; text-align: center; border-bottom: 1px solid var(--edge); }
 .ts-halves-table th[scope="row"] { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
 .ts-halves-table thead th { color: var(--label); font-size: 0.85rem; }
-.ts-half { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.ts-half { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch); min-height: var(--touch); cursor: pointer; }
 .ts-half input[type="checkbox"] { width: 1.5rem; height: 1.5rem; margin: 0; }
 .ts-schedule-history { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
 .ts-schedule-history > li { min-width: 0; overflow-wrap: anywhere; }
@@ -8767,7 +8790,7 @@ table.row-table td.number .hint.due-hint { white-space: normal; }
 /* Choix du lieu : les immeubles trouvés, puis leurs lieux connus en liens. */
 .place-list { display: grid; gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .place-building { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
-a.suggestion { display: flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+a.suggestion { display: flex; align-items: center; min-height: var(--touch); padding: 0.4rem 0.9rem; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 @media (hover: hover) { a.suggestion:hover { background: var(--accent-soft); } }
 a.suggestion:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 /* Aperçu du rythme pendant la saisie, et échéances de la fiche. */
@@ -8857,9 +8880,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 0.9rem; margin: 0 0 0.9rem; }
 .doc-filter { display: flex; flex-direction: column; gap: 0.25rem; }
 .doc-filter label { color: var(--label); font-size: 0.8125rem; font-weight: 600; }
-.doc-filter select { min-height: 44px; width: auto; max-width: 100%; }
-.doc-filters button { min-height: 44px; }
-.doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
+.doc-filter select { min-height: var(--touch); width: auto; max-width: 100%; }
+.doc-filters button { min-height: var(--touch); }
+.doc-filters-clear { display: inline-flex; align-items: center; min-height: var(--touch); font-size: 0.9375rem; font-weight: 600; }
 .filters-fold > .doc-filters { margin-bottom: 0; }
 /* Au téléphone (A-F17, point 15 de f4) : les trois listes de même largeur, en colonnes égales
    qui passent l'une sous l'autre quand la place manque. */
@@ -8966,7 +8989,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-video, .doc-image { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #02070c; border: 1px solid var(--edge); border-radius: 10px; }
 .doc-image-link { display: block; }
 .doc-preview-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
-.doc-preview-actions .button { min-height: 44px; }
+.doc-preview-actions .button { min-height: var(--touch); }
 /* Gestes dans la grande carte du document (C-G13) : sous le titre, avant la carte des faits. */
 .doc-card > .doc-preview-actions { margin-top: 0.9rem; }
 .doc-card > .doc-card-hint { margin: 0.6rem 0 0; }
@@ -9078,7 +9101,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 @media (hover: hover) { .stock-family-row .person-title a:hover { text-decoration-color: currentColor; } }
 .stock-family-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .stock-family-actions form { margin: 0; }
-.stock-family-actions .button, .stock-family-actions button { min-height: 44px; }
+.stock-family-actions .button, .stock-family-actions button { min-height: var(--touch); }
 /* Fiche d'un article : carte d'en-tête, stock en grand (jamais la couleur seule : « Stock
    négatif » est écrit), gestes ; mouvements en rangées. */
 /* Titres qui portent un nom saisi (article, chantier) : un mot très long passe à la ligne
@@ -9095,7 +9118,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-card-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .stock-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
 .stock-actions form { margin: 0; }
-.stock-actions .button, .stock-actions button { min-height: 44px; }
+.stock-actions .button, .stock-actions button { min-height: var(--touch); }
 .stock-form-current { margin: 0; }
 /* Mouvements en tableau (G14) : des lignes d'environ 45 px, le type en pastille, les nombres
    alignés à droite ; le tableau défile dans son cadre sur un petit écran. */
@@ -9167,13 +9190,13 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-box-head h2 { display: flex; align-items: center; gap: 0.55rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .stock-box-head h2::before { width: 1.4rem; height: 1.4rem; background-color: var(--cyan); }
 .stock-box-actions { margin: 0.75rem 0 0; }
-.stock-box-actions .button { min-height: 44px; }
+.stock-box-actions .button { min-height: var(--touch); }
 .stock-box-list { margin: 0 0 0.5rem; padding: 0; list-style: none; }
 .stock-box-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
 .stock-box-list li:last-child { border-bottom: 0; }
 .stock-box-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .stock-box-meta { color: var(--muted); font-size: 0.875rem; }
-.stock-box-more { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.stock-box-more { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; }
 
 /* « J'ai pris au dépôt » au téléphone (s1-07, s1-08) : recherche, articles en cartes de 44 px
    au moins, familles en boutons, carte de l'article choisi, choix « Pour » en rangées comme
@@ -9181,8 +9204,8 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .take-search { margin: 0 0 0.6rem; }
 .take-search label { display: block; margin: 0 0 0.35rem; font-weight: 600; }
 .take-search-row { display: flex; gap: 0.5rem; }
-.take-search-row input[type="search"] { flex: 1 1 auto; min-width: 0; min-height: 44px; }
-.take-search-row button { flex: none; min-height: 44px; }
+.take-search-row input[type="search"] { flex: 1 1 auto; min-width: 0; min-height: var(--touch); }
+.take-search-row button { flex: none; min-height: var(--touch); }
 .take-hint { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.875rem; }
 .take-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .take-count:empty { display: none; }
@@ -9192,7 +9215,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.1rem 0.8rem;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0.6rem 0.9rem;
   color: var(--text);
   text-decoration: none;
@@ -9223,7 +9246,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0.4rem 0.8rem;
   color: var(--text);
   font-weight: 600;
@@ -9240,7 +9263,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .take-chosen .take-name { margin: 0; font-size: 1.375rem; line-height: 1.2; overflow-wrap: anywhere; }
 .take-chosen .take-meta { margin: 0.6rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .take-chosen .take-stock { margin: 0.45rem 0 0.2rem; font-size: 1.1rem; font-weight: 700; }
-.take-change { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.take-change { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; }
 .take-unit { color: var(--muted); font-weight: 400; }
 fieldset.take-for { margin: 0; padding: 0; border: 0; }
 fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
@@ -9248,7 +9271,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 44px;
+  min-height: var(--touch);
   margin: 0 0 0.45rem;
   padding: 0.55rem 0.85rem;
   background: var(--list);
@@ -9277,7 +9300,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .take-what { grid-column: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .take-target { grid-column: 1; min-width: 0; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 .take-cancel { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-.take-cancel button { min-height: 44px; }
+.take-cancel button { min-height: var(--touch); }
 .take-note { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; }
 .take-empty { margin: 0; color: var(--muted); }
 .stock-settings { max-width: var(--form-width); }
@@ -9340,12 +9363,12 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 }
 /* F13 : « Autre format » ouvre un petit menu sous lui, par-dessus la liste. */
 .tbl-export-more { position: relative; }
-.tbl-export-more > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; color: var(--text); font-weight: 700; border: 1px solid var(--edge-strong); border-radius: 12px; cursor: pointer; list-style: none; }
+.tbl-export-more > summary { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 1rem; color: var(--text); font-weight: 700; border: 1px solid var(--edge-strong); border-radius: 12px; cursor: pointer; list-style: none; }
 .tbl-export-more > summary::-webkit-details-marker { display: none; }
 .tbl-export-more > summary::after { content: "▾" / ""; margin-left: 0.5rem; font-size: 0.8em; }
 .tbl-export-more > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tbl-export-menu { position: absolute; z-index: 6; top: calc(100% + 0.35rem); right: 0; min-width: 15rem; padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
-.tbl-export-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 0.6rem; border-radius: 8px; }
+.tbl-export-menu a { display: flex; align-items: center; min-height: var(--touch); padding: 0 0.6rem; border-radius: 8px; }
 .tbl-export-menu a:focus-visible { background: rgba(126, 170, 196, 0.14); }
 @media (hover: hover) { .tbl-export-menu a:hover { background: rgba(126, 170, 196, 0.14); } }
 .tbl td.tbl-money, .tbl td.tbl-profit, .tbl td.tbl-int, .tbl td.tbl-minutes, .tbl td.tbl-days { text-align: right; white-space: nowrap; }
@@ -9381,7 +9404,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
   .tbl-cards td:not(:first-child).tbl-money, .tbl-cards td:not(:first-child).tbl-profit { font-weight: 700; }
   .tbl-cards .tbl-total { border-color: var(--edge-strong); }
 }
-.tbl a.tbl-sort { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; color: inherit; text-decoration: none; }
+.tbl a.tbl-sort { display: inline-flex; align-items: center; gap: 0.3rem; min-height: var(--touch); color: inherit; text-decoration: none; }
 .tbl a.tbl-sort:focus-visible { color: var(--text); text-decoration: underline; }
 @media (hover: hover) { .tbl a.tbl-sort:hover { color: var(--text); text-decoration: underline; } }
 /* La flèche se voit ; le sens du tri est lu par aria-sort. */
@@ -9404,7 +9427,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-filters .field-row > .field:not(.grow) > select { width: auto; max-width: 16rem; }
 .tbl-filters .field-row > .field.grow { flex: 1 1 16rem; max-width: 30rem; }
 .tbl-filters .tbl-check { display: flex; flex-direction: column; flex: 0 1 auto; }
-.tbl-filters .tbl-check > .check-line { min-height: 48px; }
+.tbl-filters .tbl-check > .check-line { min-height: max(44px, 3rem); }
 /* Sans script, « Filtrer » ou « Afficher » se voit : en bas de la rangée, sur la ligne des champs. */
 .tbl-filters .field-row > .filter-submit { align-self: flex-end; margin-bottom: 0.55rem; }
 .tbl-empty { color: var(--muted); }
@@ -9569,7 +9592,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 details.remove > summary { list-style: none; }
 details.remove > summary::-webkit-details-marker { display: none; }
 details.remove > summary.link-button {
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0;
   color: var(--accent);
   font-weight: 600;
@@ -9593,7 +9616,7 @@ details.remove > form .actions { margin: 0; }
 .chat-member-remove > summary { min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; white-space: nowrap; }
 .chat-retract .actions { margin: 0; }
 .thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }
-.thumb-remove .button.secondary { width: 100%; min-height: 44px; margin-top: 0.35rem; padding: 0 0.4rem; font-size: 0.85rem; }
+.thumb-remove .button.secondary { width: 100%; min-height: var(--touch); margin-top: 0.35rem; padding: 0 0.4rem; font-size: 0.85rem; }
 
 /* B-G11 (D-394) : une demi-journée où l'entreprise est fermée se lit « Fermé ». */
 .ts-half-closed { color: var(--muted); font-size: 0.85rem; text-align: center; }
@@ -9652,7 +9675,7 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 }
 /* Vue du jour : les offres à rendre avant les rendez-vous, une rangée de 44 px chacune. */
 .meeting-offers { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
-a.meeting-offer-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 44px; padding: 0.35rem 0.8rem; color: var(--text); text-decoration: none; background: rgba(8, 24, 36, 0.75); border: 1px solid rgba(111, 240, 222, 0.55); border-radius: var(--radius-sm); }
+a.meeting-offer-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: var(--touch); padding: 0.35rem 0.8rem; color: var(--text); text-decoration: none; background: rgba(8, 24, 36, 0.75); border: 1px solid rgba(111, 240, 222, 0.55); border-radius: var(--radius-sm); }
 a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: var(--meeting-edge); }
 @media (hover: hover) { a.meeting-offer-link:hover { border-color: var(--meeting-edge); } }
 .meeting-offer-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -9669,7 +9692,7 @@ a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: 
    colonne de droite (retouche 3 de look-c, plus haut). */
 .my-meetings { margin: 0 0 1rem; }
 .my-meetings-list { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
-a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.75rem; min-height: 44px; padding: 0.3rem 0.6rem; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
+a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.75rem; min-height: var(--touch); padding: 0.3rem 0.6rem; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
 @media (hover: hover) { a.my-meeting:hover { background: var(--accent-soft); } }
 /* Le moment se plie à la largeur de la carte, jamais au-delà : à 320 px, « Mercredi 23 décembre ·
    10:00–11:30 » faisait défiler la page de côté (FR-021 ; relecture de f4 n° 15). */

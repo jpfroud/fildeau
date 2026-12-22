@@ -46,6 +46,8 @@
     }
     navigator.clipboard.writeText(source.textContent.replace(/\s+/g, "")).then(function () {
       button.textContent = "Clé copiée";
+    }, function () {
+      button.textContent = "Copie impossible : recopiez la clé";
     });
   });
 

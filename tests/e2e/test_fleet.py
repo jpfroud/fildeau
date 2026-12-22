@@ -560,7 +560,7 @@ def test_a_test_position_is_received_shown_then_refused_after_the_cut(
         _open_vehicles(page)
         page.get_by_role("link", name="Positions des véhicules").click()
         expect(page.get_by_role("heading", name="Positions des véhicules")).to_be_visible()
-        expect(page.locator(".reception-details")).to_contain_text("posé sur le serveur")
+        expect(page.locator(".reception-details dd").first).to_have_text("en place")
         expect(page.locator(".detail-status")).to_contain_text("Réception coupée")
         _accessible(page)
         page.get_by_label(_label("Employés informés par écrit le")).fill(date.today().isoformat())

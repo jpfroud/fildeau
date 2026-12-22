@@ -433,4 +433,3 @@ def test_the_places_show_while_typing_the_address(page: Page):
     page.get_by_label("Adresse de l'immeuble").press_sequentially(f"Rue {token}")
     expect(page.locator("#lieux a.suggestion").first).to_be_visible()
     assert "adresse=" not in page.url
-

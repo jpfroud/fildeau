@@ -8284,6 +8284,8 @@ button.chat-head-action { box-shadow: none; }
   background: rgba(4, 16, 26, 0.94);
   border-radius: 24px;
 }
+/* R40-1 (D-705) : « Écrire à … » sur une seule ligne, coupé par « … ». */
+.chat-compose textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Le champ des fichiers reste atteignable au clavier ; son bouton (le trombone) montre le focus. */
 .chat-compose input[type="file"] { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; opacity: 0; clip-path: inset(50%); }
 .chat-compose input[type="file"]:focus-visible + .chat-attach { outline: 3px solid var(--cyan); outline-offset: 2px; }

@@ -213,7 +213,7 @@ def test_the_head_has_one_way_to_the_members_and_a_written_mute_button(
     assert 'Couper les notifications<span class="visually-hidden"> de ce groupe</span>' in page
     assert "chat-tool" not in page  # plus de cloche du groupe comme la cloche générale
     assert f'placeholder="{escape(write_to(group.name))}"' in page
-    assert "Écrire à « Secrétariat »…" in page
+    assert 'placeholder="Écrire à Secrétariat"' in page
 
 
 def test_icons_say_their_name_on_hover_and_the_body_follows_the_head(
@@ -238,7 +238,9 @@ def test_icons_say_their_name_on_hover_and_the_body_follows_the_head(
     assert head < body < page.index('class="chat-thread"') < page.index("data-compose")
 
 
-def test_a_long_group_name_is_cut_in_the_field():
-    assert write_to("Équipe Parc") == "Écrire à « Équipe Parc »…"
+def test_the_field_names_the_group_without_the_worksite_number():
+    """R40-1 : « Écrire à « CH-2026-003 · Résidence… » » prenait deux lignes et ne disait que la
+    moitié du nom ; le nom entier part à la page, le style le coupe sur une ligne."""
+    assert write_to("CH-2026-003 · Résidence du Préau") == "Écrire à Résidence du Préau"
     name = "Ancien chantier Parc des Eaux-Vives, étape 2"
-    assert write_to(name) == "Écrire à « Ancien chantier Parc de… »"
+    assert write_to(name) == f"Écrire à {name}"

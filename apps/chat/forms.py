@@ -3,7 +3,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
-from django.utils.text import Truncator
 
 from apps.core.uploads import MEGABYTE, TOO_LARGE_FILE
 from apps.core.video import EXTENSIONS as VIDEO_TYPES
@@ -13,9 +12,8 @@ from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 from .models import MAX_NAME, MAX_TEXT
 from .services import clean_name
+from .templatetags.chat import group_title
 
-# Caractères du nom du groupe dans le champ d'écriture (G2) : deux lignes au plus à 320 px.
-PLACEHOLDER_NAME = 24
 # Fichiers d'un message : ceux de la V1 et les vidéos MP4 et MOV (lot L7, D-510).
 VIDEO_CHOICES = [*VIDEO_TYPES, *(ext for kind in VIDEO_TYPES.values() for ext in kind)]
 ACCEPTED = ",".join([ACCEPTED_FILES, *VIDEO_CHOICES])
@@ -140,7 +138,6 @@ class MessageForm(forms.Form):
 
 
 def write_to(name: str) -> str:
-    """« Écrire à « Équipe Parc »… » : le champ dit à quel groupe part le message (G2, D-433) ;
-    un nom long est coupé, son « … » suffit."""
-    short = Truncator(name).chars(PLACEHOLDER_NAME)
-    return f"Écrire à « {name} »…" if short == name else f"Écrire à « {short} »"
+    """« Écrire à Résidence du Préau » : le champ dit à quel groupe part le message (G2, D-433),
+    sans le numéro d'un chantier (R40-1, D-705) ; trop long pour une ligne, le style le coupe."""
+    return f"Écrire à {group_title(name)}"

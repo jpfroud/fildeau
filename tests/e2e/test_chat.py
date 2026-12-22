@@ -464,7 +464,7 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
         for index in range(1, 9):
             _send(page, f"Message {index} pour remplir la page.")
         page.goto(url)
-        expect(_compose(page)).to_have_attribute("placeholder", f"Écrire à « {name} »…")
+        expect(_compose(page)).to_have_attribute("placeholder", f"Écrire à {name}")
         assert page.evaluate("window.scrollY") > 0
         # TAB-G16 (D-587) : ouverte sur son dernier message, le champ collé à 0,75 rem du bas.
         seen = page.evaluate(DESK_FIELD)

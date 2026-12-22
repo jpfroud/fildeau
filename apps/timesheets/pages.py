@@ -17,7 +17,7 @@ from apps.core.working_hours import CHIPS
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.appointments import MONTHS, WEEKDAYS, long_date
 from apps.interventions.availability import DayHours
-from apps.interventions.models import duration_label
+from apps.interventions.models import Intervention, duration_label
 from apps.interventions.planning import TITLE_LEAD, week_title
 from apps.staff import schedules as staff_schedules
 
@@ -28,6 +28,8 @@ from .models import CorrectionRequest, RequestStatus
 FUTURE = ("À venir", "off")
 ONGOING = ("En cours", "live")
 TO_VALIDATE = ("À valider", "warn")
+# « Mes heures » dit qui valide (liste t1 n° 23, T-A18) ; le bureau garde « À valider ».
+TO_VALIDATE_MINE = ("À valider par la Direction", "warn")
 VALIDATED = ("Validée", "ok")
 HALVES = {
     (True, True): "matin et après-midi",
@@ -50,8 +52,9 @@ class WeekState:
     detail: str = ""
 
 
-def week_state(monday: date, today: date, validation) -> WeekState:
-    """« En cours », « À valider », « Validée le 21.12.2026 à 08:15 par … », ou « À venir »."""
+def week_state(monday: date, today: date, validation, *, mine: bool = False) -> WeekState:
+    """« En cours », « À valider », « Validée le 21.12.2026 à 08:15 par … », ou « À venir » ;
+    ``mine`` : la semaine de qui la lit, « À valider par la Direction »."""
     if validation is not None:
         when = timezone.localtime(validation.validated_at)
         detail = (
@@ -62,16 +65,18 @@ def week_state(monday: date, today: date, validation) -> WeekState:
         return WeekState(*FUTURE)
     if monday + timedelta(days=6) >= today:
         return WeekState(*ONGOING)
-    return WeekState(*TO_VALIDATE)
+    return WeekState(*(TO_VALIDATE_MINE if mine else TO_VALIDATE))
 
 
 @dataclass(frozen=True)
 class ItemView:
-    """Une intervention d'un jour (son numéro mène à ses heures) ou des heures notées."""
+    """Une intervention d'un jour (son numéro mène à ses heures, son travail à côté) ou des
+    heures notées."""
 
     number: str
     text: str
     url: str = ""
+    work: str = ""
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,7 @@ class DayView:
     today: bool
     future: bool
     links: dict[str, str] = field(default_factory=dict)
+    works: dict[str, str] = field(default_factory=dict)
 
     @property
     def day(self) -> date:
@@ -90,7 +96,12 @@ class DayView:
     @property
     def items(self) -> list[ItemView]:
         return [
-            ItemView(item.number, item.text, self.links.get(item.number, ""))
+            ItemView(
+                item.number,
+                item.text,
+                self.links.get(item.number, ""),
+                self.works.get(item.number, ""),
+            )
             for item in self.count.items
         ]
 
@@ -263,6 +274,22 @@ def item_links(viewer, people, start: date, end: date) -> dict[str, str]:
     return {number: reverse(name, args=[number]) for number in numbers}
 
 
+def item_works(people, start: date, end: date) -> dict[str, str]:
+    """Le travail de chaque intervention de ces journées, à côté de son numéro (liste t1 n° 23,
+    T-A18) : celles où ces personnes ont des heures, même quand la fiche n'est plus à elles."""
+    found = (
+        Intervention.objects.filter(
+            time_entries__worker__in=people,
+            time_entries__day__gte=start,
+            time_entries__day__lte=end,
+            time_entries__removed_at__isnull=True,
+        )
+        .only("number", "subject", "description")
+        .distinct()
+    )
+    return {intervention.number: intervention.title for intervention in found}
+
+
 def person_week(
     person, monday: date, *, viewer, now: datetime, month: date | None = None
 ) -> PersonWeek:
@@ -276,13 +303,16 @@ def person_week(
     week = sheet.week(person.pk, monday)
     validation = sheet.validation(person.pk, monday)
     links = item_links(viewer, [person], monday, sunday)
+    works = item_works([person], monday, sunday)
     return PersonWeek(
         person=person,
         monday=monday,
         today=today,
-        days=tuple(DayView(count, count.day == today, count.day > today, links) for count in week),
+        days=tuple(
+            DayView(count, count.day == today, count.day > today, links, works) for count in week
+        ),
         totals=rules.totals(week),
-        state=week_state(monday, today, validation),
+        state=week_state(monday, today, validation, mine=viewer.pk == person.pk),
         validation=validation,
         month=MonthView(first, rules.totals(sheet.span(person.pk, first, last))),
         schedule=schedule(person.pk, today, days.company_hours_by_weekday()),
@@ -357,9 +387,10 @@ def request_days(items, *, viewer, now: datetime) -> dict[tuple[int, date], DayV
     first, last = min(item.day for item in waiting), max(item.day for item in waiting)
     sheet = days.read(people.values(), first, last, now=now)
     links = item_links(viewer, list(people), first, last)
+    works = item_works(list(people), first, last)
     return {
         (item.worker_id, item.day): DayView(
-            sheet.day(item.worker_id, item.day), item.day == sheet.today, False, links
+            sheet.day(item.worker_id, item.day), item.day == sheet.today, False, links, works
         )
         for item in waiting
     }
@@ -368,8 +399,8 @@ def request_days(items, *, viewer, now: datetime) -> dict[tuple[int, date], DayV
 def day_view(person, day: date, *, viewer, now: datetime) -> DayView:
     """La journée d'une personne, à côté d'un formulaire de ses heures (décision 14)."""
     sheet = days.read([person], day, day, now=now)
-    links = item_links(viewer, [person], day, day)
-    return DayView(sheet.day(person.pk, day), day == sheet.today, day > sheet.today, links)
+    links, works = item_links(viewer, [person], day, day), item_works([person], day, day)
+    return DayView(sheet.day(person.pk, day), day == sheet.today, day > sheet.today, links, works)
 
 
 def request_row(

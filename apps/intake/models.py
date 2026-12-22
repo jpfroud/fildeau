@@ -38,7 +38,7 @@ class Problem(models.TextChoices):
     NO_ATTACHMENT = "no_attachment", "E-mail sans pièce jointe"
     UNSUPPORTED = "unsupported", "Pièce jointe d'un type que Fildeau ne lit pas"
     TOO_LARGE = "too_large", "Pièce jointe de plus de 20 Mo"
-    HEIC = "heic", "Photo HEIC (iPhone), que Fildeau ne lit pas"
+    HEIC = "heic", "Photo illisible : demandez un PDF ou un JPEG à la régie"
     TOO_MANY = "too_many", "Plus de 10 pièces jointes : les suivantes ne sont pas reprises"
     MESSAGE_TOO_LARGE = "message_too_large", "E-mail de plus de 30 Mo, non relevé"
     UNREADABLE_MESSAGE = "unreadable_message", "E-mail illisible pour Fildeau"

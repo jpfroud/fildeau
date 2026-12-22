@@ -870,6 +870,88 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
+- Relecture du vrai Safari d'iPhone et d'iPad (groupe 2, `6527134`), écrans de L4a : branche `l4a-ios` (copie
+  `fildeau-l4a-ios`) depuis `affichage-groupe-2` (`db43d97`), PR en brouillon vers `affichage-groupe-2`, sans
+  fusion automatique. Faits : R-97 (le bandeau d'un rapport refusé nomme ce qui manque, avec un lien vers la
+  carte), R-31 et R-101 (rappels « À compléter avant d'envoyer » en liens vers la page qui les règle), R-99 et
+  R-100 (fiche du technicien : contact absent et fichiers vides sur une ligne, tuiles de même hauteur), R-106
+  (« Nouvelle intervention n° … : mardi 22.12, … » ; le numéro reste, FR-003 de la spécification 004), R-20 à
+  R-28, R-102, R-103. Non fait : R-30 (deux colonnes du technicien sur tablette, D-400). La saisie d'une durée
+  (R-96) reste à L6. Fusion d'essai avec `l4a-interventions` (PR 77) : 12 conflits dans 11 fichiers, dont deux
+  nouveaux : `forms_planning.py` (garder « Moment » et les deux colonnes de D-468) et `billing/status.html`
+  (garder la page sans la carte « Statut » et l'échéance `_overdue.html` sous l'en-tête) ; les autres
+  étaient déjà là entre les deux groupes. Garder les deux côtés.
+- Relecture du vrai iPad du bureau (820 px), même branche `l4a-ios` (22.12.2026) : R-113, de 768 à 1023 px, les
+  listes du bureau en rangées sont des cartes, comme au téléphone, et leurs filtres restent derrière « Filtrer »
+  (limite commune relevée de 48 à 64 rem, décision 13 du plan du bureau, D-361 et D-354 précisées) ; les deux
+  exports du Suivi et leurs phrases d'aide passent sous la liste. R-115, fiche d'une demande dès 768 px :
+  « Heures », « Matériel » et « Compte rendu » côte à côte, de même largeur (« Heures » sur toute la rangée avec
+  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116
+  (« Statut » dans les listes et les filtres) est revenu sur « État » le même jour (bulle suivante). Fusion : le bloc « À facturer » de
+  `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
+  fiche se place après la `</div>` de `sheet-trio`.
+- Relecture du bureau sur un vrai iPhone, même branche `l4a-ios` (22.12.2026) : R-131 et R-132, une seule
+  carte d'intervention (`interventions/_card.html`) dans les sept listes d'interventions et la recherche,
+  deux lignes de 768 à 1023 px (D-132 précisée) ; « Suivi » aujourd'hui d'abord, puis les jours suivants,
+  puis les plus anciennes, avec le nombre et « Filtrer » sur une seule ligne au téléphone (D-050) ;
+  « Demandes » limitée à ce qui n'est pas encore planifié (D-144), puis un seul onglet « À planifier » à sa
+  place et à celle de l'ancienne page, qui y renvoie (décision 27, D-144 précisée) ; un seul mot, « État », bouton « État
+  et facturation » compris (décision 27 du plan du bureau) ; R-136, « Interventions terminées (n) » au-dessus
+  des interventions de « À facturer » (D-049). `l4a-interventions` (lot L4a) est réunie dans `l4a-ios` :
+  conflits réglés en gardant les deux côtés ; « Date passée » (D-440) aussi dans la carte ; carte de
+  « À facturer » dite comme la colonne du bureau (D-443) ; « À facturer » vert-jaune aussi dans les travaux
+  supplémentaires d'un chantier (rang 21, qui précise la décision 19). R-133 et décision 29, fiche d'une
+  intervention : le travail en titre, le numéro en petit ; les faits d'abord, puis les boutons (« Changer
+  le rendez-vous » quand il y en a un ; « Marquer « Terminée » » une fois planifiée, « Facturer » une
+  fois terminée ; « Annuler l'intervention », plus discret, tant qu'elle n'est pas finie), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
+  carte vide en une ligne avec « Ajouter » (D-047) ; « Retour sans enregistrer » pour quitter « Modifier »
+  et « Classer sans suite » (D-046).
+- Liste t1 de la recette finale, même branche `l4a-ios` (22.12.2026, commits locaux) : « Rattacher »
+  montre le travail de chaque intervention, la référence du bon et « Rattacher à 2026-0312 » restent
+  collés en bas (D-441) ; « ‹ » de la fiche et de « Nouvelle intervention » revient à la page d'où l'on
+  vient, filtres compris (D-591) ; le lieu s'écrit « App. 21, étage 2 » partout (D-592) ; l'état d'une
+  urgence ouverte (« Sans réponse ») suit l'état dans les listes et la recherche (D-217). Essais de la
+  CI : « Nouvelle intervention » mesurée à dix intervenants (la CI en affichait douze : `hidden` ne
+  cachait pas une case en flex), titre caché de « Compte rendu » sur la carte vide. « Suivi » (D-593) :
+  une ligne de filtres au bureau et « Plus de filtres », « État » avec « Priorité » et « Du » avec
+  « Au » au téléphone, une seule recherche, « Nouvelle intervention » en tête, « En cours et à venir »,
+  « Intervenant » à la place de la référence de facture (gardée dans les fichiers, D-053), la date dit
+  « Rendez-vous » ou « Réception », un seul « Exporter » replié. « Créer l'intervention » d'un bon
+  (D-594) : le PDF à droite des champs dès 1280 px (le seul fichier du bon accepte d'être montré par
+  Fildeau : « frame-ancestors 'self' »), « Objet » prérempli par l'objet de l'e-mail. « À
+  reprogrammer » au bureau : une colonne « Travail ». Plus d'une page : les pages aussi au-dessus de
+  la liste (« Pages, en haut de la liste »), dans les six listes du bureau et des bons, dès 1024 px
+  (au téléphone et à la tablette, une seule ligne reste entre les onglets et la première carte). Bon reçu
+  (D-595) : le bon à droite de sa fiche dès 1280 px, sans poids ni « Texte lu », « Photo illisible :
+  demandez un PDF ou un JPEG à la régie », « Lu dans le PDF » dans la liste, le travail de chaque
+  intervention, une zone où glisser les bons. « État et facturation » (D-596) : « Si l'intervention
+  n'est plus à faire… », « La facturation sera possible quand l'intervention sera terminée. », des
+  titres qui ne redisent pas les boutons (« Fin du travail ») ; « Total saisi » dans « Heures ».
+  « Intervention » et « Objet » au lieu de « demande » pour ce qui a un numéro (D-390, n° 15).
+  Recherche (D-283, n° 16) : bouton « Rechercher », « Clients et régies », résultats entiers.
+  « Pas encore fixé » (fiche et PDF), « Enregistrer le rendez-vous » (N-F12, n° 17) ; « Planifier » :
+  la description sur trois lignes au plus (N-G1, n° 19) ; « Date passée » dans l'historique d'un
+  client ou d'une régie au bureau (D-440, n° 21).
+  « À reprogrammer » et « À facturer » vides : la carte de l'écran vide (icône, phrase de D-535,
+  « Ouvrir le planning » ou « Voir le suivi » ; style de la branche du look, B-F13, n° 18).
+  Journal : un changement par ligne, « avant → après », à toutes les largeurs (au bureau, la date
+  et la personne alignées en tête ; N-F8, n° 20).
+  Fiche : le résumé des passages s'ouvre avec la flèche de l'application (A-F18, n° 24).
+  Fiche (relecture du 22.12.2026, D-046) : un titre long reste à côté de « ‹ », le numéro sous le
+  début du titre au téléphone ; au bureau, les boutons principaux, puis le rapport, son envoi et le
+  journal plus discrets, d'un bloc, « Annuler l'intervention » en dernier, à part.
+  « Nouvelle intervention » sur la fiche d'une régie, d'un immeuble ou d'un lieu : la page de saisie
+  reçoit la régie ou l'adresse (C-G7, D-597 ; f4 n° 3).
+- Réunion avec `affichage-groupe-3` (`2f894182` : livraison, L6, L8 et la police ; sans 024, L7 ni
+  025), même branche `l4a-ios`, commit local (22.12.2026). Règle des heurts du groupe : structure du
+  lot L8 pour l'affichage, comportement des deux côtés, documents des deux côtés, par numéro.
+  Tranché : « Annuler » sur chaque formulaire, y compris « Modifier », « Classer sans suite »,
+  « Planifier » et « Rattacher » (« Retour sans enregistrer » disparaît, D-046, D-409), et « Garder cet
+  état » sur la page de l'état ; « · » par `{% dot %}` et `|dotted` sur mes écrans ; titre de la fiche
+  en `.title-line` et `|whole_numbers` ; listes vides en carte (`.card.empty-state`), aussi pour
+  « Bons reçus » et le « Suivi » sans filtre ; pages au-dessus d'une liste par `at_top` : dès 1024 px
+  dès qu'il y a plus d'une page, au téléphone et à la tablette à partir de la page 2 (D-606) ; note
+  bexio sous sa rangée dès 1024 px, comme les rangées ; cartes du terrain du lot L8.
 
 ## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — PR 81 en brouillon
 

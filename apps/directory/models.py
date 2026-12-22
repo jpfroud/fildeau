@@ -4,6 +4,8 @@ Aucune suppression : un élément du répertoire peut être lié à des interven
 normalisées (D-023) sont recalculées à chaque enregistrement.
 """
 
+import re
+
 from django.db import models
 from django.db.models import F, Q
 
@@ -199,11 +201,25 @@ class Location(models.Model):
         return self.kind == LocationKind.LOGEMENT
 
     @property
+    def floor_label(self) -> str:
+        """L'étage tel qu'on le dit (décision 31) : « étage 2 » pour « 2 », « 2e » ou « 2ème
+        étage » ; un étage écrit en lettres reste tel quel (« rez », « sous-sol »)."""
+        floor = self.floor.strip()
+        key = normalize.floor_key(floor)
+        return f"étage {key}" if re.fullmatch(r"-?\d+", key) else floor
+
+    @property
     def place(self) -> str:
-        """Le lieu dans l'immeuble : « Logement App. 21, étage 2e », « Partie commune : Cave »."""
-        floor = f"étage {self.floor}" if self.floor else ""
-        details = ", ".join(part for part in (self.designation, floor) if part)
-        return f"Logement {details}" if self.is_logement else f"Partie commune : {details}"
+        """Le lieu dans l'immeuble, écrit pareil sur toutes les pages (décision 31) : « App. 21,
+        étage 2 », « Logement Studio B, étage 2 », « App. 3, rez », « Partie commune : Cave ».
+        « Logement » ne précède que ce qui ne commence pas par « App »."""
+        designation = self.designation.strip()
+        details = ", ".join(part for part in (designation, self.floor_label) if part)
+        if not self.is_logement:
+            return f"Partie commune : {details}"
+        if designation.lower().startswith("app"):
+            return details
+        return f"Logement {details}"
 
 
 class Person(models.Model):

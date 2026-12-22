@@ -3,264 +3,307 @@
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>
-    <h1 class="i-wrench"><span class="title-line"><span>Intervention <span class="nobr">{{ intervention.number }}</span></span>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</span></h1>
+    {# Retour à la page d'où l'on vient, filtres compris (N-G10) : une liste, la recherche, le planning, l'accueil ou le répertoire. #}
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
+    {# Le travail en titre, le numéro en petit à droite, comme la fiche du technicien (décision 29, G7) : l'objet, sinon le début de la description (F1, FR-002). Le numéro est lu avec le titre. #}
+    <h1 class="i-wrench sheet-title"><span class="title-line"><span>{{ intervention.title|whole_numbers }}</span>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</span><span class="visually-hidden">, intervention {{ intervention.number }}</span></h1>
+    <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
-  {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
-  <p class="detail-title">{{ intervention.title }}</p>
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %}{% dot %}facture {{ intervention.invoice_ref }}{% endif %}{% dot %}reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
-  {# Au téléphone, seuls « Statut et facturation » et « Modifier » restent en haut, côte à côte (« Planifier » ou « Reprogrammer » au-dessus) ; le journal, le rapport et son envoi passent dans la carte « Rapport », sous le compte rendu (relecture de la PR 77). Sur ordinateur, la rangée reste entière et la carte est cachée. #}
-  <div class="actions sheet-actions">
-    {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
-    <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">Statut et facturation</a>
-    <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
-    <a class="button secondary desk-report" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
-    <a class="button secondary desk-report" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
-    {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
-    {% report_share intervention as share %}{% csrf_token %}
-    {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
-  </div>
-  <p class="hint send-report-status desk-report" id="envoi-rapport-haut" role="status" data-send-report-status></p>
-  <script src="{% static 'exports/send_report.js' %}" defer></script>
-  {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici. #}
-  {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
-
-  {% if other_occupant %}
-    <div class="notice" role="note">
-      <p>{{ intervention.onsite_contact.name }} n'est pas l'occupant enregistré de ce logement ({{ occupancy.person.name }}, depuis le {{ occupancy.start_date|date:"d.m.Y" }}).
-        S'il y a emménagé, enregistrez-le : <a href="{% url 'directory:occupant' intervention.location.pk %}?personne={{ intervention.onsite_contact.pk }}">Nouvel occupant</a>.</p>
-    </div>
-  {% endif %}
-
-  {% if hours_prompt %}
-    <div class="notice" role="status">
-      <p>Travail déjà fait : les heures de {{ hours_prompt.names }} ne sont pas ajoutées à {{ hours_prompt.several|yesno:"leur,sa" }} semaine.</p>
-      <a class="button" href="{% url 'interventions:hours' intervention.number %}">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
-    </div>
-  {% endif %}
-
-  <dl class="details">
-    <dt>Rendez-vous</dt>
-    <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore planifiée" }}</dd>
-    <dt>Intervenants</dt>
-    <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
-    {% if intervention.invoice_ref %}
-      <dt>Référence de facture</dt>
-      <dd>{{ intervention.invoice_ref }}</dd>
-    {% endif %}
-    {% if intervention.closing_reason %}
-      <dt>{% if intervention.status == "annulee" %}Motif de l'annulation{% else %}Motif de « Non facturable »{% endif %}</dt>
-      <dd>{{ intervention.closing_reason|linebreaksbr }}</dd>
-    {% endif %}
-    {% if intervention.continue_reason_kind %}
-      <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
-      <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>
-    {% endif %}
-    <dt>Demandeur</dt>
-    <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a><span class="hint">{% dot %}{{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %}{% dot %}{{ intervention.requester.phone|phone_link }}{% endif %}</span></dd>
-    <dt>Lieu</dt>
-    <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
-      <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
-    <dt>Contact sur place</dt>
-    <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
-    <dt>Description</dt>
-    <dd>{{ intervention.description|linebreaksbr }}</dd>
-    <dt>Priorité</dt>
-    <dd>{{ intervention.get_priority_display }}</dd>
-    <dt>Référence du bon</dt>
-    <dd>{{ intervention.work_order_ref|default:"Pas encore reçue" }}</dd>
-    <dt>Facture à</dt>
-    <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a><span class="hint">{% dot %}{{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
-  </dl>
-
-  {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). #}
-  <section aria-labelledby="heures">
-    <h2 id="heures">Heures</h2>
-    <p><a href="{% url 'interventions:hours' intervention.number %}">Corriger les heures et la durée comptée</a></p>
-    {# Chronomètre commun (lot F6, FR-024) : qui l'a démarré, depuis quand ; arrêt sans heures. #}
-    {% if timer %}
-      <div class="notice ts-timer">
-        <p>Chronomètre démarré par {{ timer.worker.display_name }} {{ timer.label }}.</p>
-        <details class="remove">
-          <summary class="button secondary">Arrêter le chronomètre sans enregistrer</summary>
-          <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
-            {% csrf_token %}
-            <input type="hidden" name="timer" value="{{ timer.reference }}">
-            <p>Arrêter le chronomètre {{ timer.worker.display_name|de }} sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
-            <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
-          </form>
-        </details>
-      </div>
-    {% endif %}
-    {# Durée comptée, durée à facturer et ce qui dépasse : au bureau seulement (lot F6, FR-019, FR-020 ; mots de G17, D-443). #}
-    <dl class="ts-billable">
-      <div><dt>Durée comptée</dt><dd>{{ billable.counted_text|default:"Pas fixée" }}</dd></div>
-      <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
+  {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait et les pièces jointes ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
+  <div class="sheet-grid">
+    <div class="sheet-facts">
+    <dl class="details">
+      <dt>Rendez-vous</dt>
+      <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore fixé" }}</dd>
+      <dt>Intervenants</dt>
+      <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+      <dt>Lieu</dt>
+      <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
+        <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
+      <dt>Contact sur place</dt>
+      <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+      {% if intervention.continue_reason_kind %}
+        <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
+        <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>
+      {% endif %}
+      <dt>Description</dt>
+      <dd>{{ intervention.description|linebreaksbr }}</dd>
+      <dt>Demandeur</dt>
+      <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a><span class="hint">{% dot %}{{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %}{% dot %}{{ intervention.requester.phone|phone_link }}{% endif %}</span></dd>
+      <dt>Facture à</dt>
+      <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a><span class="hint">{% dot %}{{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
+      <dt>Priorité</dt>
+      <dd>{{ intervention.get_priority_display }}</dd>
+      <dt>Référence du bon</dt>
+      <dd>{{ intervention.work_order_ref|default:"Pas encore reçue" }}</dd>
+      {% if intervention.invoice_ref %}
+        <dt>Référence de facture</dt>
+        <dd>{{ intervention.invoice_ref }}</dd>
+      {% endif %}
+      {% if intervention.closing_reason %}
+        <dt>{% if intervention.status == "annulee" %}Motif de l'annulation{% else %}Motif de « Non facturable »{% endif %}</dt>
+        <dd>{{ intervention.closing_reason|linebreaksbr }}</dd>
+      {% endif %}
     </dl>
-    {% if hours %}
-      {# Au téléphone, le tableau défile : la zone se prend au clavier, comme celle du journal (SC-006 du lot F6). #}
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Heures saisies, défilement horizontal">
-        <table>
-          <caption class="visually-hidden">Heures saisies sur le terrain</caption>
-          <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th></tr></thead>
-          <tbody>
-            {% for entry in hours %}
-              <tr><td>{{ entry.worker.display_name }}</td><td>{{ entry.day|date:"d.m.Y" }}</td><td>{{ entry.hours_label }}{% if has_visits and not entry.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td>{{ entry.entered_by.display_name }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+
+    {% if other_occupant %}
+      <div class="notice" role="note">
+        <p>{{ intervention.onsite_contact.name }} n'est pas l'occupant enregistré de ce logement ({{ occupancy.person.name }}, depuis le {{ occupancy.start_date|date:"d.m.Y" }}).
+          S'il y a emménagé, enregistrez-le : <a href="{% url 'directory:occupant' intervention.location.pk %}?personne={{ intervention.onsite_contact.pk }}">Nouvel occupant</a>.</p>
       </div>
-      <div class="table-wrap">
-        <table class="totals">
-          <caption>Total par intervenant</caption>
-          <tbody>
-            {% for worker, total in hour_totals %}
-              <tr><th scope="row">{{ worker.display_name }}</th><td>{{ total }}</td></tr>
-            {% endfor %}
-            <tr><th scope="row">Total</th><td>{{ hours_total }}</td></tr>
-          </tbody>
-        </table>
+    {% endif %}
+
+    {% if hours_prompt %}
+      <div class="notice" role="status">
+        <p>Travail déjà fait : les heures de {{ hours_prompt.names }} ne sont pas ajoutées à {{ hours_prompt.several|yesno:"leur,sa" }} semaine.</p>
+        <a class="button" href="{% url 'interventions:hours' intervention.number %}">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
       </div>
-    {% else %}
-      <p>Aucune heure saisie.</p>
     {% endif %}
-  </section>
-
-  <section aria-labelledby="materiel">
-    <h2 id="materiel">Matériel</h2>
-    <p><a href="{% url 'interventions:material' intervention.number %}">Corriger le matériel</a></p>
-    {% if material %}
-      <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}<span class="hint">{% dot %}noté par {{ line.added_by.display_name }}</span>{% if has_visits and not line.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</li>{% endfor %}</ul>
-    {% else %}
-      <p>Aucun matériel noté.</p>
-    {% endif %}
-  </section>
-
-  <section aria-labelledby="compte-rendu">
-    <h2 id="compte-rendu">Compte rendu</h2>
-    <p><a href="{% url 'interventions:report' intervention.number %}">Corriger le compte rendu</a></p>
-    {% if intervention.report %}
-      <p>{{ intervention.report|linebreaksbr }}</p>
-      {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
-    {% else %}
-      <p>Pas encore de compte rendu.</p>
-    {% endif %}
-    {# Texte changé après le dernier passage (F1, FR-016) : la copie signée reste dans le passage. #}
-    {% if report_changed_after %}<p class="hint">Modifié après le dernier passage : le texte vu par le client reste dans le récapitulatif de ce passage (« Passages et signatures »).</p>{% endif %}
-  </section>
-
-  <section class="phone-report" aria-labelledby="rapport-actions">
-    <h2 id="rapport-actions" class="card-title i-file">Rapport</h2>
-    <div class="actions">
-      {% csrf_token %}
-      {% include "interventions/_send_report_button.html" with status="envoi-rapport-carte" extra="" %}
-      <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
-      <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
     </div>
-    <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>
-  </section>
-
-  {% if visit_rows %}
-    {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}
-    <section aria-labelledby="passages">
-      <h2 id="passages">Passages et signatures</h2>
-      <ol class="visit-list">
-        {% for row in visit_rows %}
-          {% with visit=row.visit summary=row.summary %}
-            <li class="visit-item">
-              <p class="visit-head"><strong>{{ visit.recorded_at|date:"d.m.Y à H:i" }}</strong>{% dot %}{{ visit.get_outcome_display }}{% dot %}enregistré par {{ visit.recorded_by.display_name }}</p>
-              {% if visit.continue_reason_kind %}<p>Motif de « À poursuivre » : {{ visit.continue_reason_display }}</p>{% endif %}
-              {% if visit.is_signed %}
-                <figure class="visit-signature">
-                  <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature {{ visit.signer_name|de }}" width="500" height="200">
-                  <figcaption>Signé par {{ visit.signer_name }}</figcaption>
-                </figure>
-              {% else %}
-                <p>{{ visit.get_proof_display }}{% if visit.remark %} : {{ visit.remark }}{% endif %}</p>
-              {% endif %}
-              {% if row.correction %}<p class="notice">Corrigé par le bureau après la signature, le {{ row.correction.at|date:"d.m.Y à H:i" }}{% if row.correction.by %} par {{ row.correction.by.display_name }}{% endif %}.</p>{% endif %}
-              {% if summary %}
-                <details class="visit-summary">
-                  <summary>Récapitulatif montré au client</summary>
-                  <dl class="details">
-                    <dt>Heures</dt>
-                    <dd>{% for hour in summary.hours %}{{ hour.worker }}{% dot %}{{ hour.label }}<br>{% empty %}Aucune<br>{% endfor %}Durée : {{ summary.total }}</dd>
-                    <dt>Matériel</dt>
-                    <dd>{% for line in summary.material %}{{ line|dotted }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
-                    <dt>Photos</dt>
-                    <dd>{{ summary.photos }}</dd>
-                    <dt>Travaux effectués</dt>
-                    <dd>{{ summary.report|default:"Vide"|linebreaksbr }}</dd>
-                  </dl>
-                </details>
-              {% else %}
-                <p class="notice">Récapitulatif d'une version inconnue : il ne peut pas être affiché.</p>
-              {% endif %}
-            </li>
-          {% endwith %}
-        {% endfor %}
-      </ol>
+    {# Les boutons après les faits (R-133) ; dès 1280 px, au-dessus des deux colonnes. Au téléphone, « Planifier », « Changer le rendez-vous » ou « Reprogrammer » sur toute la largeur, puis « Marquer « Terminée » », « Facturer » ou « État et facturation » et « Modifier » côte à côte ; « Annuler l'intervention », plus discret, au bout de la rangée (sa ligne au téléphone), tant que l'intervention n'est pas finie ; le journal, le rapport et son envoi passent dans la carte « Rapport », sous le compte rendu (relecture de la PR 77). Sur ordinateur et tablette, la carte est cachée : d'abord les boutons principaux, puis, plus discrets et d'un bloc, « Rapport PDF », « Envoyer le rapport » et « Journal », enfin « Annuler l'intervention », à part (relecture du 22.12.2026). #}
+    <div class="sheet-buttons">
+    <div class="actions sheet-actions">
+      {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">{% if intervention.appointment %}Changer le rendez-vous{% else %}Planifier{% endif %}</a>{% endif %}
+      {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer « Terminée »</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
+      <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
+      <span class="sheet-tools desk-report">
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
+        {% report_share intervention as share %}{% csrf_token %}
+        {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
+        <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
+      </span>
+      {% if plannable %}<a class="sheet-cancel" href="{% url 'interventions:status' intervention.number %}#action-cancel">Annuler l'intervention</a>{% endif %}
+    </div>
+    <p class="hint send-report-status desk-report" id="envoi-rapport-haut" role="status" data-send-report-status></p>
+    <script src="{% static 'exports/send_report.js' %}" defer></script>
+    </div>
+    {% if detail_boxes %}<div class="sheet-urgency">
+      {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici ; après les faits et les boutons (R-133). #}
+      {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
+    </div>{% endif %}
+    <div class="sheet-work">
+    {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). Dès 768 px, côte à côte (R-115, site.css). #}
+    <div class="sheet-trio">
+    {% if hours or timer or billable.counted is not None %}
+    <section aria-labelledby="heures">
+      <h2 id="heures">Heures</h2>
+      <p><a href="{% url 'interventions:hours' intervention.number %}">Corriger les heures et la durée comptée</a></p>
+      {# Chronomètre commun (lot F6, FR-024) : qui l'a démarré, depuis quand ; arrêt sans heures. #}
+      {% if timer %}
+        <div class="notice ts-timer">
+          <p>Chronomètre démarré par {{ timer.worker.display_name }} {{ timer.label }}.</p>
+          <details class="remove">
+            <summary class="button secondary">Arrêter le chronomètre sans enregistrer</summary>
+            <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
+              {% csrf_token %}
+              <input type="hidden" name="timer" value="{{ timer.reference }}">
+              <p>Arrêter le chronomètre {{ timer.worker.display_name|de }} sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
+              <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
+            </form>
+          </details>
+        </div>
+      {% endif %}
+      {# Durée comptée, durée à facturer et ce qui dépasse : au bureau seulement (lot F6, FR-019, FR-020 ; mots de G17, D-443). #}
+      <dl class="ts-billable">
+        <div><dt>Durée comptée</dt><dd>{{ billable.counted_text|default:"Pas fixée" }}</dd></div>
+        <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
+      </dl>
+      {% if hours %}
+        {# Au téléphone, le tableau défile : la zone se prend au clavier, comme celle du journal (SC-006 du lot F6). #}
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Heures saisies, défilement horizontal">
+          <table>
+            <caption class="visually-hidden">Heures saisies sur le terrain</caption>
+            <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th></tr></thead>
+            <tbody>
+              {% for entry in hours %}
+                <tr><td>{{ entry.worker.display_name }}</td><td>{{ entry.day|date:"d.m.Y" }}</td><td>{{ entry.hours_label }}{% if has_visits and not entry.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td>{{ entry.entered_by.display_name }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="totals">
+            <caption>Total par intervenant</caption>
+            <tbody>
+              {% for worker, total in hour_totals %}
+                <tr><th scope="row">{{ worker.display_name }}</th><td>{{ total }}</td></tr>
+              {% endfor %}
+              <tr><th scope="row">Total</th><td>{{ hours_total }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>Aucune heure saisie.</p>
+      {% endif %}
     </section>
-  {% endif %}
-
-  <section aria-labelledby="pieces-jointes">
-    <h2 id="pieces-jointes">Pièces jointes</h2>
-    <p class="hint">Rapport PDF : seules les photos visibles par le technicien y figurent.</p>
-    {% if attachments %}
-      <ul class="attachments">
-        {% for attachment in attachments %}
-          {% if attachment.is_removed %}
-            <li class="removed">
-              <span class="name">{{ attachment.original_name }}</span>
-              <span class="hint">Retirée le {{ attachment.removed_at|date:"d.m.Y à H:i" }} par {{ attachment.removed_by.display_name }}</span>
-            </li>
-          {% else %}
-            <li>
-              <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
-              <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
-              {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
-              <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
-                {% csrf_token %}
-                <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">
-                <button type="submit" class="secondary">{% if attachment.visible_to_field %}Masquer au technicien{% else %}Montrer au technicien{% endif %}<span class="visually-hidden"> : {{ attachment.original_name }}</span></button>
-              </form>
-              <a class="button secondary" href="{% url 'attachments:remove' attachment.pk %}">Retirer<span class="visually-hidden"> {{ attachment.original_name }}</span></a>
-            </li>
-          {% endif %}
-        {% endfor %}
-      </ul>
     {% else %}
-      <p>Aucune pièce jointe.</p>
+      <section class="sheet-empty" aria-labelledby="heures">
+        <h2 id="heures" class="visually-hidden">Heures</h2>
+        <p>Aucune heure</p>
+        <a class="button secondary" href="{% url 'interventions:hours' intervention.number %}#ajouter">Ajouter<span class="visually-hidden"> des heures</span></a>
+      </section>
     {% endif %}
 
-    {% if filed_shown %}
-      {# Documents rangés (lot F8) : ceux de l'intervention, de son lieu et de son immeuble ; l'ajout part avec l'intervention déjà choisie (revue, R4). #}
-      <h3>Documents rangés</h3>
-      {% if filed_tiles %}
-        <ul class="attachments filed-documents">
-          {% for tile in filed_tiles %}<li><a class="name" href="{{ tile.url }}">{{ tile.title }}</a> <span class="hint">{{ tile.nature }}</span></li>{% endfor %}
+    {% if material %}
+    <section aria-labelledby="materiel">
+      <h2 id="materiel">Matériel</h2>
+      <p><a href="{% url 'interventions:material' intervention.number %}">Corriger le matériel</a></p>
+      {% if material %}
+        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}<span class="hint">{% dot %}noté par {{ line.added_by.display_name }}</span>{% if has_visits and not line.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</li>{% endfor %}</ul>
+      {% else %}
+        <p>Aucun matériel noté.</p>
+      {% endif %}
+    </section>
+    {% else %}
+      <section class="sheet-empty" aria-labelledby="materiel">
+        <h2 id="materiel" class="visually-hidden">Matériel</h2>
+        <p>Aucun matériel</p>
+        <a class="button secondary" href="{% url 'interventions:material' intervention.number %}#ajouter">Ajouter<span class="visually-hidden"> du matériel</span></a>
+      </section>
+    {% endif %}
+
+    {% if intervention.report or report_changed_after %}
+    <section aria-labelledby="compte-rendu">
+      <h2 id="compte-rendu">Compte rendu</h2>
+      <p><a href="{% url 'interventions:report' intervention.number %}">Corriger le compte rendu</a></p>
+      {% if intervention.report %}
+        <p>{{ intervention.report|linebreaksbr }}</p>
+        {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
+      {% else %}
+        <p>Pas encore de compte rendu.</p>
+      {% endif %}
+      {# Texte changé après le dernier passage (F1, FR-016) : la copie signée reste dans le passage. #}
+      {% if report_changed_after %}<p class="hint">Modifié après le dernier passage : le texte vu par le client reste dans le récapitulatif de ce passage (« Passages et signatures »).</p>{% endif %}
+    </section>
+    {% else %}
+      <section class="sheet-empty" aria-labelledby="compte-rendu">
+        <h2 id="compte-rendu" class="visually-hidden">Compte rendu</h2>
+        <p>Aucun compte rendu</p>
+        <a class="button secondary" href="{% url 'interventions:report' intervention.number %}">Ajouter<span class="visually-hidden"> un compte rendu</span></a>
+      </section>
+    {% endif %}
+    </div>
+
+    <section class="phone-report" aria-labelledby="rapport-actions">
+      <h2 id="rapport-actions" class="card-title i-file">Rapport</h2>
+      <div class="actions">
+        {% csrf_token %}
+        {% include "interventions/_send_report_button.html" with status="envoi-rapport-carte" extra="" %}
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
+      </div>
+      <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>
+    </section>
+
+    {% if visit_rows %}
+      {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}
+      <section aria-labelledby="passages">
+        <h2 id="passages">Passages et signatures</h2>
+        <ol class="visit-list">
+          {% for row in visit_rows %}
+            {% with visit=row.visit summary=row.summary %}
+              <li class="visit-item">
+                <p class="visit-head"><strong>{{ visit.recorded_at|date:"d.m.Y à H:i" }}</strong>{% dot %}{{ visit.get_outcome_display }}{% dot %}enregistré par {{ visit.recorded_by.display_name }}</p>
+                {% if visit.continue_reason_kind %}<p>Motif de « À poursuivre » : {{ visit.continue_reason_display }}</p>{% endif %}
+                {% if visit.is_signed %}
+                  <figure class="visit-signature">
+                    <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature {{ visit.signer_name|de }}" width="500" height="200">
+                    <figcaption>Signé par {{ visit.signer_name }}</figcaption>
+                  </figure>
+                {% else %}
+                  <p>{{ visit.get_proof_display }}{% if visit.remark %} : {{ visit.remark }}{% endif %}</p>
+                {% endif %}
+                {% if row.correction %}<p class="notice">Corrigé par le bureau après la signature, le {{ row.correction.at|date:"d.m.Y à H:i" }}{% if row.correction.by %} par {{ row.correction.by.display_name }}{% endif %}.</p>{% endif %}
+                {% if summary %}
+                  <details class="visit-summary">
+                    <summary>Récapitulatif montré au client</summary>
+                    <dl class="details">
+                      <dt>Heures</dt>
+                      <dd>{% for hour in summary.hours %}{{ hour.worker }}{% dot %}{{ hour.label }}<br>{% empty %}Aucune<br>{% endfor %}Durée : {{ summary.total }}</dd>
+                      <dt>Matériel</dt>
+                      <dd>{% for line in summary.material %}{{ line|dotted }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
+                      <dt>Photos</dt>
+                      <dd>{{ summary.photos }}</dd>
+                      <dt>Travaux effectués</dt>
+                      <dd>{{ summary.report|default:"Vide"|linebreaksbr }}</dd>
+                    </dl>
+                  </details>
+                {% else %}
+                  <p class="notice">Récapitulatif d'une version inconnue : il ne peut pas être affiché.</p>
+                {% endif %}
+              </li>
+            {% endwith %}
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    <section aria-labelledby="pieces-jointes">
+      <h2 id="pieces-jointes">Pièces jointes</h2>
+      <p class="hint">Rapport PDF : seules les photos visibles par le technicien y figurent.</p>
+      {% if attachments %}
+        <ul class="attachments">
+          {% for attachment in attachments %}
+            {% if attachment.is_removed %}
+              <li class="removed">
+                <span class="name">{{ attachment.original_name }}</span>
+                <span class="hint">Retirée le {{ attachment.removed_at|date:"d.m.Y à H:i" }} par {{ attachment.removed_by.display_name }}</span>
+              </li>
+            {% else %}
+              <li>
+                <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
+                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+                {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
+                <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">
+                  <button type="submit" class="secondary">{% if attachment.visible_to_field %}Masquer au technicien{% else %}Montrer au technicien{% endif %}<span class="visually-hidden"> : {{ attachment.original_name }}</span></button>
+                </form>
+                <a class="button secondary" href="{% url 'attachments:remove' attachment.pk %}">Retirer<span class="visually-hidden"> {{ attachment.original_name }}</span></a>
+              </li>
+            {% endif %}
+          {% endfor %}
         </ul>
       {% else %}
-        <p>Aucun document rangé.</p>
+        <p>Aucune pièce jointe.</p>
       {% endif %}
-      {% for tile in filed_actions %}<p><a class="button secondary i-plus" href="{{ tile.url }}">{{ tile.title }}</a></p>{% endfor %}
-    {% endif %}
 
-    <h3>Ajouter des pièces jointes</h3>
-    <form method="post" action="{% url 'interventions:attachments_add' intervention.number %}" enctype="multipart/form-data" class="request-form" novalidate>
-      {% csrf_token %}
-      {% if add_form.non_field_errors %}
-        <div class="errors" role="alert">{% for error in add_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
-      {% elif add_form.errors %}
-        <div class="errors" role="alert"><p>Rien n'est ajouté : corrigez les éléments signalés.</p></div>
+      {% if filed_shown %}
+        {# Documents rangés (lot F8) : ceux de l'intervention, de son lieu et de son immeuble ; en ranger un se fait dans « Ajouter un fichier », dessous (R-25). #}
+        <h3>Documents rangés</h3>
+        {% if filed_tiles %}
+          <ul class="attachments filed-documents">
+            {% for tile in filed_tiles %}<li><a class="name" href="{{ tile.url }}">{{ tile.title }}</a> <span class="hint">{{ tile.nature }}</span></li>{% endfor %}
+          </ul>
+        {% else %}
+          <p>Aucun document rangé.</p>
+        {% endif %}
       {% endif %}
-      {% if add_form.sent_files %}
-        <p class="notice">Joignez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
-      {% endif %}
-      <div class="field{% if add_form.work_order_file.errors %} has-error{% endif %}">{{ add_form.work_order_file.as_field_group }}</div>
-      <div class="field{% if add_form.work_order_ref.errors %} has-error{% endif %}">{{ add_form.work_order_ref.as_field_group }}</div>
-      <div class="field{% if add_form.documents.errors %} has-error{% endif %}">{{ add_form.documents.as_field_group }}</div>
-      <div class="actions"><button type="submit" class="cta i-plus">Ajouter</button></div>
-    </form>
-  </section>
+
+      {# Une seule façon d'ajouter un fichier, qui demande ce que c'est (relecture du Safari d'iPhone, R-25 ; déjà relevé, A-G24) : le bon de travail, un autre document de l'intervention, ou un document à ranger dans « Documents », l'intervention déjà choisie (lot F8, revue R4). #}
+      <h3 id="ajouter-un-fichier">Ajouter un fichier</h3>
+      <p class="hint">Choisissez la tuile de ce que c'est.</p>
+      <form method="post" action="{% url 'interventions:attachments_add' intervention.number %}" enctype="multipart/form-data" class="request-form" novalidate>
+        {% csrf_token %}
+        {% if add_form.non_field_errors %}
+          <div class="errors" role="alert">{% for error in add_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+        {% elif add_form.errors %}
+          <div class="errors" role="alert"><p>Rien n'est ajouté : corrigez les éléments signalés.</p></div>
+        {% endif %}
+        {% if add_form.sent_files %}
+          <p class="notice">Joignez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
+        {% endif %}
+        <div class="file-pair add-file">
+          <div class="field{% if add_form.work_order_file.errors %} has-error{% endif %}">{{ add_form.work_order_file.as_field_group }}</div>
+          <div class="field{% if add_form.documents.errors %} has-error{% endif %}">{{ add_form.documents.as_field_group }}</div>
+          {% for tile in filed_actions %}<div class="field"><a class="file-tile i-folder" href="{{ tile.url }}"><span class="file-tile-label">Document à ranger</span><span class="file-tile-status">plan, notice, contrat…</span></a><div class="helptext">Rangé dans « Documents », avec cette intervention.</div></div>{% endfor %}
+        </div>
+        <div class="field{% if add_form.work_order_ref.errors %} has-error{% endif %}">{{ add_form.work_order_ref.as_field_group }}</div>
+        <div class="actions"><button type="submit" class="cta i-plus">Ajouter</button></div>
+      </form>
+    </section>
+    </div>
+  </div>
 {% endblock %}

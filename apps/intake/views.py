@@ -15,12 +15,15 @@ from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
 from apps.interventions import tracking
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.forms import RequestForm
+from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.views import request_form_page
 
 from . import services
@@ -34,6 +37,7 @@ from .models import (
     OrderStatus,
     ReceivedOrder,
     Source,
+    without_reference,
 )
 from .search import ALL, searched
 
@@ -187,10 +191,16 @@ def detail(request, pk):
     return render(request, "intake/detail.html", context)
 
 
+# Le fichier d'un bon peut s'afficher dans une page de Fildeau, et d'aucun autre site (D-594).
+FILE_POLICY = content_security_policy(frame_ancestors="'self'")
+
+
 @office
 @require_GET
+@xframe_options_sameorigin
 def order_file(request, pk):
-    """Fichier du bon, servi par la vue (jamais sous /media/), au bureau seulement."""
+    """Fichier du bon, servi par la vue (jamais sous /media/), au bureau seulement ; montré à
+    droite des champs dès 1280 px par les pages de Fildeau seules (liste t1 n° 7, D-594)."""
     order = get_object_or_404(ReceivedOrder, pk=pk)
     if not order.file:
         raise Http404
@@ -201,6 +211,7 @@ def order_file(request, pk):
     response = FileResponse(handle, content_type=order.content_type, filename=order.original_name)
     response["Cache-Control"] = "no-store"
     response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = FILE_POLICY
     return response
 
 
@@ -244,10 +255,32 @@ def created_message(number: str, others: int, with_bon: bool = True) -> str:
     )
 
 
+# Préfixes d'une réponse ou d'un transfert, en tête de l'objet d'un e-mail.
+REPLY_PREFIXES = {"re", "tr", "fw", "fwd", "aw", "wg"}
+# Bords laissés quand l'objet est coupé.
+EDGES = " -–—:/|,;."
+
+
+def subject_for(order: ReceivedOrder) -> str:
+    """« Objet » de l'intervention d'après celui de l'e-mail (N-G13, liste t1 n° 7) : sans la
+    référence du bon (écrite à part) ni « RE : », « TR : » ou « Fwd : », coupé entre deux mots
+    sous 80 caractères. Vide pour un bon déposé à la main."""
+    text = " ".join(order.subject.split())
+    head, sep, rest = text.partition(":")
+    while sep and head.strip().lower() in REPLY_PREFIXES:
+        text = rest.strip()
+        head, sep, rest = text.partition(":")
+    text = without_reference(text, order.proposed_reference)
+    if len(text) > MAX_SUBJECT:
+        cut = text[: MAX_SUBJECT + 1].rsplit(" ", 1)[0]
+        text = cut if cut != text[: MAX_SUBJECT + 1] else text[:MAX_SUBJECT]
+    return text.strip(EDGES)
+
+
 def initial_for(order: ReceivedOrder) -> dict:
-    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; contact
-    sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone, l'étage et la
-    description (spéc. 026, data-model.md « Formulaire prérempli »)."""
+    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; objet de
+    l'e-mail ; contact sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone,
+    l'étage et la description (spéc. 026, data-model.md « Formulaire prérempli »)."""
     initial = dict(RequestForm.INITIAL)
     if order.proposed_requester_id:
         initial["requester_id"] = order.proposed_requester_id
@@ -270,6 +303,7 @@ def initial_for(order: ReceivedOrder) -> dict:
     description = description[:KEPT]
     description = description[: KEPT - description.count("\n")]
     for name, value in (
+        ("subject", subject_for(order)),
         ("contact_name", order.proposed_contact_name),
         ("contact_role", order.proposed_contact_role),
         ("contact_phone", order.proposed_contact_phone),
@@ -373,7 +407,7 @@ def attach(request, pk):
         number = form.cleaned_data["demande"]
         intervention = interventions_visible_to(request.user).filter(number=number).first()
         if intervention is None:
-            form.add_error("demande", "Choisissez une demande de la liste.")
+            form.add_error("demande", "Choisissez une intervention de la liste.")
         else:
             try:
                 services.attach(
@@ -384,10 +418,14 @@ def attach(request, pk):
             messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
             return redirect("interventions:detail", number=intervention.number)
     groups, search = _candidates(request, order)
+    # Le bouton dit le numéro choisi (N-B2), s'il est dans la liste montrée.
+    shown = {intervention.number for _title, rows in groups for intervention in rows}
+    chosen = form["demande"].value()
     context = {
         "order": order,
         "form": form,
         "groups": groups,
+        "chosen": chosen if chosen in shown else "",
         **tracking.search_context(search),
     }
     return render(request, "intake/attach.html", context)

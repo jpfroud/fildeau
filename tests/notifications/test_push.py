@@ -80,7 +80,7 @@ def test_what_the_phone_reads_is_the_kind_the_number_and_a_link(
     note = _assigned(technicien, open_request, bureau)[0]
     assert len(push_service.calls) == 1
     assert phone.read(push_service.calls[0]) == {
-        "body": f"Affectation n° {open_request.number}",
+        "body": f"Nouvelle intervention n° {open_request.number}",
         "url": reverse("notifications:open", args=[note.pk]),
         "tag": f"fildeau-{note.pk}",
     }

@@ -59,7 +59,7 @@ def _text(entry: AuditEntry) -> tuple[str, str]:
         parts = entry.new_value.split(" · ")
         proof = next((PROOF_TEXT[part] for part in parts if part in PROOF_TEXT), None)
         return proof or "Passage enregistré", "i-pen"
-    return STATUS_TEXT.get(entry.new_value, ("Changement de statut", "i-refresh"))
+    return STATUS_TEXT.get(entry.new_value, ("Changement d'état", "i-refresh"))
 
 
 def latest(visible, *, size: int = SIZE) -> list[Activity]:

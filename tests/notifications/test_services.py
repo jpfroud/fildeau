@@ -61,7 +61,7 @@ def test_one_notification_per_recipient_never_for_the_author(
         facts=" : lundi matin",
     )
     assert sorted(note.recipient_id for note in created) == [technicien.pk, technicien_b.pk]
-    text = f"Affectation n° {open_request.number} : lundi matin"
+    text = f"Nouvelle intervention n° {open_request.number} : lundi matin"
     assert {note.text for note in created} == {text}
     assert not Notification.objects.filter(recipient=bureau).exists()
 

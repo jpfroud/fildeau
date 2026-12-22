@@ -7,7 +7,9 @@
   </div>
   <p class="hint">Toutes les modifications de l'intervention et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
   {% if rows %}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Journal, défilement horizontal">
+    {% include "interventions/billing/_pages.html" with at_top=True %}
+    {# Un changement par ligne, « avant → après » (N-F8, liste t1 n° 20) : plus de défilement de côté. #}
+    <div class="table-wrap">
       <table class="journal" role="table">
         <thead role="rowgroup">
           <tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Qui</th><th scope="col" role="columnheader">Action</th><th scope="col" role="columnheader">Élément</th><th scope="col" role="columnheader">Avant</th><th scope="col" role="columnheader">Après</th></tr>

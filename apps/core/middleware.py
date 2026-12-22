@@ -4,14 +4,18 @@ from . import unread_body
 
 
 def content_security_policy(
-    img_sources: tuple[str, ...] = (), form_targets: tuple[str, ...] = ()
+    img_sources: tuple[str, ...] = (),
+    form_targets: tuple[str, ...] = (),
+    frame_ancestors: str = "'none'",
 ) -> str:
     """Politique de contenu de Fildeau, élargie pour une seule page par sa vue :
 
     - ``img_sources`` : origines d'images (fond de carte de la carte du jour, lot F12, D-319) ;
     - ``form_targets`` : origines où un formulaire de la page peut mener, redirection comprise
       (départ de l'autorisation bexio, lot F13, revue RV1 : Chrome applique ``form-action`` à
-      la redirection qui suit l'envoi).
+      la redirection qui suit l'envoi) ;
+    - ``frame_ancestors`` : « 'self' » pour le seul fichier d'un bon reçu, montré par Fildeau à
+      droite des champs dès 1280 px (liste t1 n° 7, D-594).
 
     Rien d'autre ne s'élargit."""
     return "; ".join(
@@ -25,7 +29,7 @@ def content_security_policy(
             "object-src 'none'",
             "base-uri 'none'",
             " ".join(["form-action 'self'", *form_targets]),
-            "frame-ancestors 'none'",
+            f"frame-ancestors {frame_ancestors}",
         ]
     )
 

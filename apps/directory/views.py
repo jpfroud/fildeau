@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.models import Company
+from apps.core import back
 from apps.core.policies import access_policy
 
 from . import history, pickers, search, services
@@ -151,6 +152,7 @@ def index(request):
 
 @office
 @require_GET
+@back.remembered("Retour au client ou à la régie")
 def requester(request, pk):
     """Fiche en cartes (lot L5, C-G7) : type, coordonnées, puis ses interventions et ses
     chantiers (blocs des apps du dessus, D-490) et ses immeubles ; la correction a sa page."""
@@ -159,6 +161,7 @@ def requester(request, pk):
         "requester": requester,
         "buildings": list(requester.managed_buildings.order_by("normalized_key")),
         "blocks": history.requester_blocks(request, requester),
+        "new_link": history.new_link(requester=requester),
     }
     return render(request, "directory/requester.html", context)
 
@@ -175,6 +178,7 @@ def requester_update(request, pk):
 
 @office
 @require_GET
+@back.remembered("Retour à l'immeuble")
 def building(request, pk):
     building = get_object_or_404(
         Building.objects.select_related("managing_agency", "concierge"), pk=pk
@@ -183,6 +187,7 @@ def building(request, pk):
         "building": building,
         "locations": search.locations(building),
         "history": history.blocks(request, building=building),
+        "new_link": history.new_link(building=building),
     }
     return render(request, "directory/building.html", context)
 
@@ -215,12 +220,14 @@ def building_update(request, pk):
 
 @office
 @require_GET
+@back.remembered("Retour au lieu")
 def location(request, pk):
     location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
     context = {
         "location": location,
         "occupancies": location.occupancies.select_related("person").order_by("-start_date", "-pk"),
         "history": history.blocks(request, location=location),
+        "new_link": history.new_link(location=location),
     }
     return render(request, "directory/location.html", context)
 

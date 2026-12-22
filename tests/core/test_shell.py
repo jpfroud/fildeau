@@ -204,7 +204,6 @@ def test_current_section_is_marked(login_client, bureau):
             (
                 "intake:inbox",
                 "interventions:list",
-                "planning:to_plan",
                 "maintenance:list",
                 "directory:index",
             ),
@@ -218,7 +217,7 @@ def test_current_section_is_marked(login_client, bureau):
     ],
 )
 def test_the_bottom_tab_of_the_office_follows_its_section(login_client, bureau, names, tab):
-    """R-129 : « Demandes » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
+    """R-129 : « À planifier » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
     sans onglet n'en allume aucun."""
     client = login_client(bureau)
     for name in names:
@@ -305,10 +304,12 @@ def test_office_search_finds_an_invoiced_intervention(login_client, bureau):
     done = factories.intervention(bureau, description="Chauffe-eau d'essai")
     factories.force_status(done, "facturee")
     client = login_client(bureau)
+    row = f'href="{reverse("interventions:detail", args=[done.number])}"'
     found = client.get(reverse("billing:tracking"), {"etat": "toutes", "q": done.number})
-    assert f">{done.number}<" in found.content.decode()
+    assert row in found.content.decode()
+    # Le nombre cherché reste écrit dans les filtres choisis (R-20), sans rangée.
     default = client.get(reverse("billing:tracking"), {"q": done.number})
-    assert f">{done.number}<" not in default.content.decode()
+    assert row not in default.content.decode()
 
 
 @pytest.mark.django_db

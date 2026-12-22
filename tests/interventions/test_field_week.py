@@ -120,10 +120,12 @@ def test_week_bar_of_my_hours_and_day_or_week_switch(field):
     assert f'<a class="switch-link i-calendar" href="{week}">Semaine</a>' in planning_page
     # Le seul accès à la semaine était un bouton en bas de page (T-A8).
     assert "Voir ma semaine" not in planning_page
-    # Une icône par sens (T-A23, look-c n° 14) : le calendrier de l'onglet « Planning » (s1-07)
-    # pour la page, la semaine, l'entrée du menu et la tuile « Mon planning ».
-    assert '<h1 class="i-calendar">Mon planning</h1>' in planning_page
-    assert '<h1 class="i-calendar">Ma semaine</h1>' in page
+    # Deux onglets d'une page : le même titre, sans flèche de retour (R-103) ; une icône par sens
+    # (T-A23, look-c n° 14) : le calendrier de l'onglet « Planning » (s1-07) pour la page, la
+    # semaine, l'entrée du menu et la tuile « Mon planning ».
+    heading = '<h1 class="i-calendar">Mon planning</h1>'
+    assert heading in page and heading in planning_page
+    assert 'class="back"' not in page and "Ma semaine" not in page
     for found in (planning_page, page):
         assert "i-calendar-check" not in found
 

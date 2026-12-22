@@ -106,13 +106,14 @@ def test_the_phone_home_shows_the_pill_and_no_price(login_client, technicien, ma
 def test_to_plan_shows_the_pill_and_the_due_date(login_client, bureau, rule):
     occurrence = factories.occurrence(rule, datetime.date(2027, 8, 31))
     repair = factories.intervention(bureau)
-    page = login_client(bureau).get(reverse("planning:to_plan")).content.decode()
+    page = login_client(bureau).get(reverse("interventions:list")).content.decode()
     # La pastille et la date passent sur deux lignes quand la place manque (1024 px) : la date
     # reste d'un seul tenant.
     assert f'{PILL} <span class="due-date">Échéance le 31.08.2027</span>' in page
     assert '<span class="hint due-hint">' in page
     assert occurrence.intervention.number in page and repair.number in page
-    assert page.count("job-kind--maintenance") == 1
+    # La carte (téléphone, tablette) et la rangée du bureau (R-131) : l'entretien seulement.
+    assert page.count("job-kind--maintenance") == 2
 
 
 def test_the_office_list_and_detail_show_the_pill(login_client, bureau, rule):
@@ -120,7 +121,7 @@ def test_the_office_list_and_detail_show_the_pill(login_client, bureau, rule):
     repair = factories.intervention(bureau)
     office = login_client(bureau)
     listing = office.get(reverse("interventions:list")).content.decode()
-    assert listing.count("job-kind--maintenance") == 1
+    assert listing.count("job-kind--maintenance") == 2  # la carte et la rangée (R-131)
     detail = office.get(
         reverse("interventions:detail", args=[occurrence.intervention.number])
     ).content.decode()

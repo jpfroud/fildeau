@@ -337,6 +337,29 @@ def test_a_refused_send_keeps_what_was_entered(field, planned, data, message):
     assert not Visit.objects.exists() and _status(planned) == Status.PLANIFIEE
 
 
+def test_a_refused_send_names_each_missing_card_with_a_link(field, planned):
+    # Relecture du Safari d'iPhone (R-97, R-31) : le bandeau nomme ce qui manque, avec un lien
+    # vers la carte, qui porte le même nom.
+    sent = _signed(planned, remark="", outcome="", proof="")
+    page = field.post(_url("visit", planned), sent, HTTP_HX_REQUEST="true").content.decode()
+    outcome, proof = escape(fieldwork.OUTCOME_REQUIRED), escape(fieldwork.PROOF_REQUIRED)
+    assert f'<a class="error-link" href="#resultat">{outcome}</a>' in page
+    assert f'<a class="error-link" href="#signature">{proof}</a>' in page
+    assert 'id="resultat"' in page and 'id="signature"' in page
+    assert fieldwork.OUTCOME_REQUIRED.startswith("Choisissez le résultat")
+    assert fieldwork.PROOF_REQUIRED.startswith("Faites signer le client")
+
+
+def test_each_reminder_leads_to_the_page_that_settles_it(field, planned):
+    # Relecture du Safari d'iPhone (R-101) : un titre, et un lien sur chaque ligne.
+    page = field.get(_url("visit", planned)).content.decode()
+    assert "À compléter avant d'envoyer" in page
+    hours, report = _url("hours", planned), _url("report", planned)
+    no_hours = escape("Aucune heure n'est saisie.")
+    assert f'<a href="{hours}?retour=fin">{no_hours}</a>' in page
+    assert f'<a href="{report}?retour=fin">Le compte rendu est vide.</a>' in page
+
+
 def test_a_mention_needs_neither_name_nor_strokes(field, planned):
     data = _signed(planned, proof="refus", signer_name="", strokes="", remark="A refusé")
     assert field.post(_url("visit", planned), data).status_code == 302

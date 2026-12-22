@@ -35,14 +35,15 @@ def menu(page: Page) -> Locator:
 
 
 def requests_list(page: Page) -> None:
-    """La liste des demandes : rubrique « Bons régie / Demandes » du menu au bureau, qui ouvre
-    « Bons reçus », puis son onglet « Demandes » (D-144, spec 009) ; onglet du bas au téléphone."""
+    """La liste des interventions à planifier : rubrique « Bons régie / Demandes » du menu au
+    bureau, qui ouvre « Bons reçus », puis son onglet « À planifier » (D-144, décision 27) ;
+    onglet « Demandes » du bas au téléphone."""
     if _phone(page):
         page.locator(".tabbar").get_by_role("link", name="Demandes", exact=True).click()
         heading = page.get_by_role("heading", name="Bons régie / Demandes", exact=True)
         expect(heading).to_be_visible()
     else:
-        section_tab(page, "Bons régie / Demandes", "Demandes")
+        section_tab(page, "Bons régie / Demandes", "À planifier")
 
 
 def new_request(page: Page) -> None:

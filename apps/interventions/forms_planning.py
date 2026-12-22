@@ -56,7 +56,8 @@ class AppointmentFields(forms.Form):
         label="Premier jour",
         required=False,
         widget=_date_input(),
-        help_text="Vide : la demande n'a pas de rendez-vous.",
+        # Une phrase qui dit quoi faire (relecture du Safari d'iPhone, R-21).
+        help_text="Laissez vide si rien n'est fixé.",
     )
     end_date = forms.DateField(
         label="Dernier jour",
@@ -65,13 +66,15 @@ class AppointmentFields(forms.Form):
         # Une ligne dans la demi-largeur du téléphone (D-468).
         help_text="Vide : un seul jour.",
     )
+    # « Moment », comme pour une absence ou un congé : un seul mot pour la même question
+    # (relecture du Safari d'iPhone, R-22).
     slot = forms.ChoiceField(
-        label="Créneau",
+        label="Moment",
         required=False,
         choices=AppointmentSlot.choices,
         # Deux colonnes au téléphone (spéc. 023, D-468) : quatre choix en deux rangées.
         widget=forms.RadioSelect(attrs={"class": "radios two-columns"}),
-        help_text="Le même créneau chaque jour.",
+        help_text="Le même moment chaque jour.",
     )
     start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())

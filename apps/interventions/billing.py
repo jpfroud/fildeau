@@ -59,7 +59,8 @@ REASON_NEEDED = "reason"
 
 @dataclass(frozen=True)
 class Transition:
-    """Action du bureau : depuis quels statuts, vers lequel, et ce qu'elle demande."""
+    """Action du bureau : depuis quels statuts, vers lequel, et ce qu'elle demande. ``title`` :
+    le titre de sa partie de la page, qui ne redit pas le bouton (N-G15, A-F20, D-596)."""
 
     action: str
     label: str
@@ -67,6 +68,7 @@ class Transition:
     target: Status
     needs: str = ""
     help: str = ""
+    title: str = ""
 
 
 TRANSITIONS = {
@@ -80,6 +82,7 @@ TRANSITIONS = {
             REFERENCE_NEEDED,
             "La facture est faite dans bexio : indiquez son numéro. L'intervention quitte "
             "« À facturer ».",
+            title="Facture faite",
         ),
         Transition(
             CORRECT_REFERENCE,
@@ -88,6 +91,7 @@ TRANSITIONS = {
             Status.FACTUREE,
             REFERENCE_NEEDED,
             "Remplace la référence enregistrée ; le journal garde l'ancienne.",
+            title="Autre référence de facture",
         ),
         Transition(
             NOT_BILLABLE,
@@ -97,6 +101,7 @@ TRANSITIONS = {
             REASON_NEEDED,
             "Rien à facturer (garantie, geste commercial…) : indiquez pourquoi. L'intervention "
             "quitte « À facturer ».",
+            title="Rien à facturer",
         ),
         Transition(
             BACK_TO_COMPLETED,
@@ -105,6 +110,7 @@ TRANSITIONS = {
             Status.TERMINEE,
             help="Efface la référence ou le motif (le journal les garde) : l'intervention "
             "revient « Terminée », dans « À facturer ».",
+            title="De nouveau à facturer",
         ),
         Transition(
             COMPLETE,
@@ -114,6 +120,7 @@ TRANSITIONS = {
             help="Le travail est fini, ou le reste n'est plus à faire : l'intervention va dans "
             "« À facturer ». Un chronomètre lancé s'arrête sur le téléphone de l'intervenant, "
             "sans enregistrer le temps compté.",
+            title="Fin du travail",
         ),
         Transition(
             REOPEN,
@@ -122,6 +129,7 @@ TRANSITIONS = {
             Status.EN_COURS,
             help="L'intervention repasse « En cours » et quitte « À facturer » : l'intervenant "
             "peut de nouveau saisir ses heures et le compte rendu.",
+            title="Travail à reprendre",
         ),
         Transition(
             CANCEL,
@@ -129,16 +137,18 @@ TRANSITIONS = {
             (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE),
             Status.ANNULEE,
             REASON_NEEDED,
-            "L'intervention n'est plus à faire : indiquez pourquoi. Rien n'est supprimé ; "
+            "Si l'intervention n'est plus à faire, indiquez pourquoi. Rien n'est supprimé ; "
             "l'intervenant ne la voit plus.",
+            title="Plus à faire",
         ),
         Transition(
             REACTIVATE,
             "Réactiver",
             (Status.ANNULEE,),
             Status.A_PLANIFIER,
-            help="La demande revient « À planifier », avec son rendez-vous et ses intervenants, "
-            "à revoir dans « Planifier ».",
+            help="L'intervention revient « À planifier », avec son rendez-vous et ses "
+            "intervenants, à revoir dans « Planifier ».",
+            title="De nouveau à faire",
         ),
     )
 }

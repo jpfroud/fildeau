@@ -39,17 +39,20 @@
       <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
     </section>
 
+    {# Sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne chacun, pour que la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont. #}
+    {% if intervention.onsite_contact %}
     <section class="info-card i-user" aria-labelledby="contact">
       <div class="info-body">
         <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
-        {% if intervention.onsite_contact %}
-          <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
-        {% else %}
-          <p>Aucun</p>
-        {% endif %}
+        <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
       </div>
       {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
     </section>
+    {% else %}
+    <section class="info-card info-card--line i-user" aria-labelledby="contact">
+      <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %} : <span class="info-value">aucun</span></h2>
+    </section>
+    {% endif %}
 
     <section class="info-card i-file" aria-labelledby="description">
       <div class="info-body">
@@ -58,9 +61,9 @@
       </div>
     </section>
 
+    {% if files or tiles %}
     <section class="media-card" aria-labelledby="documents">
       <h2 id="documents">Documents / Photos ({{ file_count }})</h2>
-      {% if files or tiles or intervention.is_field_open %}
         <ul class="media-tiles">
           {% for attachment in files %}
             {% if attachment.has_thumbnail %}
@@ -77,10 +80,13 @@
             <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>
           {% endif %}
         </ul>
-      {% else %}
-        <p>Aucun document.</p>
-      {% endif %}
     </section>
+    {% else %}
+    <section class="media-card media-card--line" aria-labelledby="documents">
+      <h2 id="documents">Documents / Photos (0)</h2>
+      {% if intervention.is_field_open %}<a class="media-add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a>{% endif %}
+    </section>
+    {% endif %}
     </div>
     <div class="sheet-side">
     {% if intervention.is_field_open %}

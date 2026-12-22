@@ -136,7 +136,8 @@ class BuildingSearch:
 
 
 class RequesterSearch:
-    title = "Demandeurs"
+    # « Clients et régies », comme le répertoire (décision 23, liste t1 n° 16).
+    title = "Clients et régies"
 
     def search(self, user, text: str) -> Group | None:
         if not user.allows("office"):

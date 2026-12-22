@@ -74,11 +74,10 @@ ACCESS_REQUIRED = "Choisissez pourquoi l'accès est impossible."
 ACCESS_OTHER_REQUIRED = "Précisez pourquoi l'accès est impossible."
 OTHER_REQUIRED = "Précisez le motif."
 # Passage signé (F1, FR-007, FR-013, FR-016).
-OUTCOME_REQUIRED = "Choisissez l'issue : « Intervention terminée » ou « À poursuivre »."
-PROOF_REQUIRED = (
-    "Choisissez la preuve : la signature du client, « Client absent » ou « Refus de signer »."
-)
+OUTCOME_REQUIRED = "Choisissez le résultat : « Intervention terminée » ou « À poursuivre »."
+PROOF_REQUIRED = "Faites signer le client, ou choisissez « Client absent » ou « Refus de signer »."
 NAME_REQUIRED = "Écrivez le nom de la personne qui signe."
+REPORT_EMPTY = "Le compte rendu est vide."
 NAME_TOO_LONG = f"Le nom fait {MAX_SIGNER_NAME} caractères au plus."
 REMARK_TOO_LONG = f"La remarque fait {MAX_REMARK} caractères au plus."
 COVERED_HOURS = "Ces heures font partie d'un passage signé : seul le bureau peut les corriger."
@@ -401,7 +400,9 @@ def _check_day(current, day) -> None:
         )
     created = timezone.localdate(current.created_at)
     if day < created:
-        raise ValidationError(f"Ce jour est avant la demande, reçue le {created:%d.%m.%Y}.")
+        raise ValidationError(
+            f"Ce jour est avant la réception de l'intervention, le {created:%d.%m.%Y}."
+        )
 
 
 def _locked_workers(current, workers) -> list:
@@ -761,6 +762,13 @@ def save_report(intervention, *, actor, token, text, base) -> Outcome:
 
 def end_warnings(intervention, actor) -> list[str]:
     """Avertissements de « Fin de l'intervention » (D-035) : ils n'empêchent rien."""
+    return [warning for warning, _ in end_reminders(intervention, actor)]
+
+
+def end_reminders(intervention, actor) -> list[tuple[str, str]]:
+    """Les avertissements de ``end_warnings``, chacun avec ce qui le règle (relecture du Safari
+    d'iPhone, R-101) : ``finish`` (son propre démarrage, « Terminer » de la fiche), ``hours``
+    ou ``report``."""
     warnings = []
     with_hours = set(
         intervention.time_entries.filter(removed_at__isnull=True).values_list(
@@ -779,18 +787,24 @@ def end_warnings(intervention, actor) -> list[str]:
         at = f"{timezone.localtime(assignment.started_at):%H:%M}"
         if assignment.worker_id == actor.pk:
             warnings.append(
-                f"Vous avez démarré à {at} sans saisir vos heures : "
-                "« Terminer », sur la fiche, les prépare."
+                (
+                    f"Vous avez démarré à {at} sans saisir vos heures : "
+                    "« Terminer », sur la fiche, les prépare.",
+                    "finish",
+                )
             )
         else:
             warnings.append(
-                f"{assignment.worker.display_name} a démarré à {at} sans saisir ses heures : "
-                "saisissez-les avant de terminer, sinon l'heure de démarrage sera perdue."
+                (
+                    f"{assignment.worker.display_name} a démarré à {at} sans saisir ses heures : "
+                    "saisissez-les avant de terminer, sinon l'heure de démarrage sera perdue.",
+                    "hours",
+                )
             )
     if not with_hours:
-        warnings.append("Aucune heure n'est saisie.")
+        warnings.append(("Aucune heure n'est saisie.", "hours"))
     if not intervention.report.strip():
-        warnings.append("Le compte rendu est vide.")
+        warnings.append((REPORT_EMPTY, "report"))
     return warnings
 
 

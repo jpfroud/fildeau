@@ -299,3 +299,23 @@ def test_simultaneous_calls_never_replace_the_occupant_just_recorded(bureau):
 
     assert errors == []
     assert [occupancy.person for occupancy in logement.occupancies.all()] == [first]
+
+
+@pytest.mark.parametrize(
+    ("kind", "designation", "floor", "expected"),
+    [
+        (LocationKind.LOGEMENT, "App. 21", "2e", "App. 21, étage 2"),
+        (LocationKind.LOGEMENT, "App. 21", "2ème étage", "App. 21, étage 2"),
+        (LocationKind.LOGEMENT, "Appartement 4", "3", "Appartement 4, étage 3"),
+        (LocationKind.LOGEMENT, "App. 3", "rez", "App. 3, rez"),
+        (LocationKind.LOGEMENT, "Studio B", "-1", "Logement Studio B, étage -1"),
+        (LocationKind.LOGEMENT, "", "1er", "Logement étage 1"),
+        (LocationKind.PARTIE_COMMUNE, "Cave", "sous-sol", "Partie commune : Cave, sous-sol"),
+        (LocationKind.PARTIE_COMMUNE, "Chaufferie", "", "Partie commune : Chaufferie"),
+    ],
+)
+def test_the_place_is_written_the_same_everywhere(kind, designation, floor, expected):
+    """Décision 31 : « App. 21, étage 2 » ; « Logement » seulement devant ce qui ne commence pas
+    par « App » ; un étage en chiffres devient « étage n », un étage en lettres reste tel quel."""
+    location = Location(kind=kind, designation=designation, floor=floor)
+    assert location.place == expected

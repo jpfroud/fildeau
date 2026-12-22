@@ -74,7 +74,14 @@ def test_the_office_page_lists_the_filed_documents_and_the_add(office, bureau, m
     page = office.get(reverse("interventions:detail", args=[mine.number])).content.decode()
     assert "Documents rangés" in page
     assert reverse("documents:detail", args=[document.pk]) in page
-    assert f"{reverse('documents:add')}?intervention={mine.number}" in page
+    # Relecture du Safari d'iPhone (R-25) : une seule façon d'ajouter un fichier, qui demande ce
+    # que c'est ; « Document à ranger » est une de ses tuiles, plus un bouton à part.
+    add = page[page.index('<h3 id="ajouter-un-fichier">Ajouter un fichier</h3>') :]
+    add_url = f"{reverse('documents:add')}?intervention={mine.number}"
+    tile = f'<a class="file-tile i-folder" href="{add_url}">'
+    assert tile in add and page.count(f"{reverse('documents:add')}?intervention=") == 1
+    assert "Ajouter des pièces jointes" not in page
+    assert add.index('name="work_order_file"') < add.index('name="documents"') < add.index(tile)
 
 
 def test_without_the_rubric_the_intervention_pages_are_unchanged(office, field, bureau, mine):

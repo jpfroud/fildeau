@@ -6,11 +6,13 @@ Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
-from django.db.models import Case, IntegerField, Q, Value, When
+from django.db.models import Case, DateField, F, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
 
 from apps.core import search
 from apps.directory import normalize
@@ -22,12 +24,13 @@ from .models import Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
-# « À traiter » : tout sauf ce qui est clos (D-050) ; la page le signale.
+# « En cours et à venir » (N-G11, ancien « À traiter ») : tout sauf ce qui est clos (D-050) ;
+# la page le signale. La valeur de l'adresse reste « a_traiter » (liens et favoris gardés).
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
 # « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
 _SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
 STATES = [
-    (TO_PROCESS, "À traiter"),
+    (TO_PROCESS, "En cours et à venir"),
     (ALL, "Toutes"),
     *Status.choices[:_SPLIT],
     (overdue.STATE, overdue.LABEL),
@@ -37,6 +40,10 @@ UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 PLACE_GONE = "Cet immeuble ou ce lieu n'existe plus : effacez les filtres."
+
+# Filtres repliés sous « Plus de filtres » au bureau (N-G11) : ouverts dès que l'un a une valeur
+# ou une erreur.
+MORE_FIELDS = ("demandeur", "priorite", "adresse")
 
 # « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
 COLUMNS = (
@@ -48,6 +55,10 @@ COLUMNS = (
     "État",
     "Référence de facture",
 )
+# Colonnes de la page (N-G11) : « Intervenant » à la place de « Référence de facture », qui
+# restait vide tant que les facturées sont masquées. Les exports gardent ``COLUMNS`` et la
+# référence (rapprochement mensuel avec bexio, SC-011, D-053) ; la fiche la montre aussi.
+PAGE_COLUMNS = (*COLUMNS[:-1], "Intervenant")
 
 # Date de l'intervention : premier jour du rendez-vous, sinon jour de réception à Zurich.
 INTERVENTION_DATE = Coalesce("appointment_start_date", TruncDate("created_at"))
@@ -103,12 +114,14 @@ class TrackingForm(forms.Form):
     # de la liste.
     immeuble = forms.ModelChoiceField(
         queryset=Building.objects.all(),
+        label="Immeuble",
         required=False,
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PLACE_GONE},
     )
     lieu = forms.ModelChoiceField(
         queryset=Location.objects.select_related("building"),
+        label="Lieu",
         required=False,
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PLACE_GONE},
@@ -156,8 +169,35 @@ def search_context(text: str) -> dict:
     return {"search": text, "query": urlencode({"q": text}) if text else ""}
 
 
+def today_first(today: date) -> tuple:
+    """Ordre du suivi (décision 27) : les interventions du jour (un rendez-vous de plusieurs jours
+    commencé avant compte aussi pour aujourd'hui), puis les jours suivants, la plus proche
+    d'abord, puis les plus anciennes, la plus récente d'abord ; à date égale, la dernière reçue
+    d'abord. L'écran, l'export et la recherche suivent cet ordre."""
+    period = Case(
+        When(intervention_date=today, then=Value(0)),
+        When(appointment_start_date__lt=today, appointment_end_date__gte=today, then=Value(0)),
+        When(intervention_date__gt=today, then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+    upcoming = Case(
+        When(intervention_date__gt=today, then=F("intervention_date")),
+        default=Value(None),
+        output_field=DateField(),
+    )
+    return (
+        period.asc(),
+        upcoming.asc(nulls_last=True),
+        F("intervention_date").desc(),
+        F("created_at").desc(),
+        F("pk").desc(),
+    )
+
+
 def filter_interventions(queryset, filters: dict):
-    """La liste de la vue de suivi, la plus récente d'abord : une seule fonction (CA-8)."""
+    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) : une seule fonction
+    pour l'écran, l'export et la recherche (CA-8)."""
     state = filters.get("etat") or TO_PROCESS
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
@@ -183,7 +223,7 @@ def filter_interventions(queryset, filters: dict):
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
     return found.select_related("requester", "location__building").order_by(
-        "-intervention_date", "-created_at", "-pk"
+        *today_first(timezone.localdate())
     )
 
 
@@ -202,6 +242,17 @@ def row(intervention) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
+class Shown:
+    """Un filtre choisi, écrit au-dessus de la liste avec « Retirer », qui mène à ``without``,
+    la même page sans lui (relecture du Safari d'iPhone, R-20)."""
+
+    label: str
+    value: str
+    without: str
+    hidden: bool = False  # venu d'une fiche (« Voir toutes »), sans champ dans le formulaire
+
+
+@dataclass(frozen=True)
 class Tracking:
     """Filtres lus, et la liste ; aucune liste si un filtre est invalide (D-050). ``active`` :
     nombre de filtres choisis, sur le bouton « Filtrer » du téléphone (D-354)."""
@@ -210,15 +261,17 @@ class Tracking:
     interventions: object = None
     hides_closed: bool = False
     active: int = 0
-    place: object = None  # immeuble ou lieu choisi par « Voir toutes » d'une fiche (I-4)
-
-    @property
-    def place_label(self) -> str:
-        return "Lieu" if isinstance(self.place, Location) else "Immeuble"
+    # Chaque filtre choisi, sur sa ligne (R-20) ; l'immeuble ou le lieu de « Voir toutes » d'une
+    # fiche (I-4) en est un.
+    shown: tuple = ()
+    # « Plus de filtres » (N-G11) : nombre de ses filtres choisis, et s'il s'ouvre à l'affichage.
+    more: int = 0
+    more_open: bool = False
 
 
 def active_filters(params) -> int:
-    """Filtres remplis dans l'adresse ; l'état par défaut (« À traiter ») ne compte pas."""
+    """Filtres remplis dans l'adresse ; l'état par défaut (« En cours et à venir ») ne compte
+    pas."""
     count = 0
     for name in TrackingForm.base_fields:
         value = (params.get(name) or "").strip()
@@ -227,16 +280,46 @@ def active_filters(params) -> int:
     return count
 
 
+def shown_filters(form: TrackingForm, params) -> list[Shown]:
+    """Chaque filtre choisi d'un formulaire valide, dans son ordre, avec sa valeur en clair
+    (relecture du Safari d'iPhone, R-20) : « Filtrer (2) » ne disait pas lesquels, et le nom
+    d'une régie venue par « Voir toutes » n'était écrit nulle part. L'état par défaut
+    (« En cours et à venir ») n'en est pas un, comme pour ``active_filters``."""
+    shown = []
+    for name, field in form.fields.items():
+        raw = (params.get(name) or "").strip()
+        if not raw or (name == "etat" and raw == TO_PROCESS):
+            continue
+        value = form.cleaned_data.get(name)
+        if isinstance(field, forms.ModelChoiceField):
+            text = str(value)
+        elif isinstance(field, forms.ChoiceField):
+            text = str(dict(field.choices).get(raw, raw))
+        elif isinstance(value, date):
+            text = f"{value:%d.%m.%Y}"
+        else:
+            text = str(value)
+        rest = params.copy()
+        for gone in (name, "page"):
+            rest.pop(gone, None)
+        shown.append(Shown(str(field.label), text, rest.urlencode(), field.widget.is_hidden))
+    return shown
+
+
 def tracked(params, *, queryset) -> Tracking:
     form = TrackingForm(params)
     active = active_filters(params)
+    more = sum(1 for name in MORE_FIELDS if (params.get(name) or "").strip())
     if not form.is_valid():
-        return Tracking(form, active=active)
+        more_open = bool(more) or any(name in form.errors for name in MORE_FIELDS)
+        return Tracking(form, active=active, more=more, more_open=more_open)
     state = form.cleaned_data.get("etat") or TO_PROCESS
     return Tracking(
         form,
         filter_interventions(queryset, form.cleaned_data),
         hides_closed=state == TO_PROCESS,
         active=active,
-        place=form.cleaned_data.get("lieu") or form.cleaned_data.get("immeuble"),
+        shown=tuple(shown_filters(form, params)),
+        more=more,
+        more_open=bool(more),
     )

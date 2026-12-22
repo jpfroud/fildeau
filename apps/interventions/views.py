@@ -4,17 +4,20 @@ Réservés au Bureau et à la Direction (FR-005) ; chaque lecture passe par
 ``interventions_visible_to`` (droits par objet).
 """
 
+import re
 from dataclasses import dataclass
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.core import back
 from apps.core.policies import access_policy
-from apps.directory.models import COMMON_PLACES
+from apps.directory.models import COMMON_PLACES, Building, Location, Requester
 from apps.directory.services import current_occupancy
 
 from . import attachments, creation, extensions, fieldwork, services, tracking, visits
@@ -22,7 +25,7 @@ from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .forms_planning import NewAppointmentForm, prefill
-from .models import ContactRole, Status, duration_label
+from .models import Assignment, ContactRole, Status, duration_label
 from .planning import name_order
 from .services import PLANNABLE
 
@@ -43,6 +46,9 @@ def visible_intervention(request, number):
     return get_object_or_404(queryset, number=number)
 
 
+TO_PLAN = "Retour à « À planifier »"
+
+
 def request_form_page(request, form, *, template="interventions/request_form.html", **context):
     """Formulaire d'une demande (FR-021) ; aussi celui d'un bon reçu, prérempli (spec 009, R3).
 
@@ -53,19 +59,63 @@ def request_form_page(request, form, *, template="interventions/request_form.htm
     return render(request, template, context)
 
 
+def with_workers(queryset):
+    """Intervenants affectés, dans l'ordre alphabétique, lus en une requête."""
+    workers = Assignment.objects.select_related("worker").order_by(
+        "worker__last_name", "worker__first_name", "worker__username"
+    )
+    return queryset.prefetch_related(Prefetch("assignments", queryset=workers))
+
+
 @office
 @require_GET
+@back.remembered("Retour à « À planifier »")
 def intervention_list(request):
-    """Urgentes d'abord, puis les plus anciennes (FR-030, D-021)."""
-    interventions = (
+    """Onglet « À planifier » de « Bons régie / Demandes » (décision 27, D-144) : les
+    interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes (FR-030,
+    D-021, US3-1) ; les autres sont dans « Suivi ». Le contact sur place et ses intervenants
+    sont lus avec la liste."""
+    interventions = with_workers(
         interventions_visible_to(request.user)
-        .select_related("requester", "location__building")
+        .filter(status=Status.A_PLANIFIER)
+        .select_related("requester", "location__building", "onsite_contact")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    context = {"page": page, **tracking.search_context(text)}
+    context = {
+        "page": page,
+        # Urgence ouverte à côté de l'état (N-G10) : lue une fois pour la page.
+        "urgent_states": extensions.urgent_states(page.object_list),
+        **tracking.search_context(text),
+    }
     return render(request, "interventions/list.html", context)
+
+
+# Depuis la fiche d'une régie, d'un immeuble ou d'un logement (C-G7, D-597) : la page de saisie
+# reçoit la régie ou l'adresse. Seul un objet trouvé est repris, comme pour le rendez-vous
+# (TM-097) ; le formulaire contrôle chaque choix à l'envoi.
+SHEET_REQUESTER, SHEET_BUILDING, SHEET_PLACE = "demandeur", "immeuble", "logement"
+
+
+def _sheet_id(query, name: str) -> int | None:
+    value = query.get(name, "")
+    return int(value) if re.fullmatch(r"[0-9]{1,9}", value) else None
+
+
+def from_sheet(query) -> dict:
+    """Régie, immeuble, ou logement et son immeuble, d'après l'adresse de la page."""
+    initial: dict = {}
+    pk = _sheet_id(query, SHEET_REQUESTER)
+    if pk and Requester.objects.filter(pk=pk).exists():
+        initial["requester_id"] = pk
+    if pk := _sheet_id(query, SHEET_PLACE):
+        building = Location.objects.filter(pk=pk).values_list("building_id", flat=True).first()
+        if building:
+            initial |= {"location_id": pk, "building_id": building}
+    elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
+        initial["building_id"] = pk
+    return initial
 
 
 @office
@@ -73,7 +123,8 @@ def intervention_list(request):
 def create(request):
     """Nouvelle intervention, avec son rendez-vous si on le donne (spéc. 023) : un seul envoi,
     toujours par ``creation.create_and_plan`` (revue technique R3)."""
-    form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
+    sheet = from_sheet(request.GET) if request.method == "GET" else {}
+    form = RequestForm(request.POST or None, initial=RequestForm.INITIAL | sheet)
     files = AttachmentForm(request.POST or None, request.FILES or None, formats_above=True)
     # Depuis le planning, l'adresse préremplit la partie « Rendez-vous » (FR-013, lot L4b).
     initial = prefill(request.GET) if request.method == "GET" else {}
@@ -111,12 +162,15 @@ def create(request):
             if created.outcome == creation.DONE:
                 target += "?fait=1"
             return redirect(target)
+    back_url, back_label = back.back_to(request, reverse("interventions:list"), TO_PLAN)
     return request_form_page(
         request,
         form,
         attachment_form=files,
         appointment_form=meeting,
         title="Nouvelle intervention",
+        back_url=back_url,
+        back_label=back_label,
     )
 
 
@@ -231,6 +285,10 @@ def detail_page(request, intervention, *, add_form=None):
         **fieldwork_summary(intervention),
         **visits_section(intervention),
     }
+    # « ‹ » : la page d'où l'on vient, filtres compris (N-G10).
+    context["back_url"], context["back_label"] = back.back_to(
+        request, reverse("interventions:list"), TO_PLAN
+    )
     return render(request, "interventions/detail.html", context)
 
 

@@ -5,11 +5,13 @@ le fichier aura exactement la liste et les colonnes affichées (CA-8).
 """
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 
 from apps.directory.models import Occupancy
@@ -141,6 +143,43 @@ def test_all_states_most_recent_first(office, world):
     ]
 
 
+def test_today_first_then_the_coming_days_then_the_oldest(office, bureau, technicien):
+    """Décision 27 : les interventions du jour, puis les jours suivants (la plus proche d'abord),
+    puis les plus anciennes (la plus récente d'abord) ; l'export suit le même ordre (CA-8)."""
+    today = timezone.localdate()
+    requester = factories.requester("Régie Ordre")
+
+    def planned(days, street):
+        day = today + timedelta(days=days)
+        return _planned(
+            bureau, technicien, day, "planifiee", requester=requester, street=street, number="1"
+        )
+
+    later, yesterday = planned(3, "Rue Plus Tard"), planned(-1, "Rue Hier")
+    tomorrow, now = planned(1, "Rue Demain"), planned(0, "Rue du Jour")
+    received = factories.intervention(
+        bureau,
+        requester_=requester,
+        location_=factories.location(factories.building(street="Rue Reçue", number="2")),
+    )
+    Intervention.objects.filter(pk=received.pk).update(
+        created_at=timezone.now() - timedelta(days=5)
+    )
+    # Un rendez-vous de plusieurs jours commencé hier et fini demain compte pour aujourd'hui.
+    ongoing = planned(-1, "Rue En Cours")
+    Intervention.objects.filter(pk=ongoing.pk).update(
+        appointment_start_date=today - timedelta(days=1),
+        appointment_end_date=today + timedelta(days=1),
+    )
+    expected = [item.number for item in (now, ongoing, tomorrow, later, yesterday, received)]
+
+    assert _found(office) == expected
+    found = tracking.filter_interventions(Intervention.objects.all(), {"etat": tracking.ALL})
+    assert [item.number for item in found] == expected
+    page = office.get(URL).content.decode()
+    assert "Aujourd'hui d'abord, puis les jours suivants" in page
+
+
 @pytest.mark.parametrize(
     ("state", "key"),
     [
@@ -210,8 +249,53 @@ def test_search_by_number(office, world):
 def test_columns(office, world):
     page = office.get(URL, {"etat": "toutes"}).content.decode()
     headers = re.findall(r'<th scope="col">([^<]+)</th>', page)
-    assert headers == list(tracking.COLUMNS)
-    assert "FA-555" in page and "Urgent" in page and "Avenue des Pins 12" in page
+    # N-G11 (liste t1 n° 5) : « Intervenant » à la place de « Référence de facture » à
+    # l'écran ; les exports gardent la référence (SC-011, D-053).
+    assert headers == list(tracking.PAGE_COLUMNS)
+    assert tracking.PAGE_COLUMNS[:-1] == tracking.COLUMNS[:-1]
+    assert tracking.PAGE_COLUMNS[-1] == "Intervenant"
+    assert tracking.COLUMNS[-1] == "Référence de facture"
+    assert "Urgent" in page and "Avenue des Pins 12" in page
+    assert "FA-555" not in page
+
+
+def test_the_page_reads_like_the_plan(office, world):
+    """Liste t1 n° 5 et 10 (N-G11) : « Nouvelle intervention » en tête, une seule recherche
+    (celle des filtres), « En cours et à venir » par défaut, la date dit rendez-vous ou
+    réception, l'intervenant à la place de la référence de facture."""
+    page = office.get(URL, {"etat": "toutes"}).content.decode()
+    assert f'<a class="button i-plus" href="{reverse("interventions:create")}">' in page
+    assert page.count('name="q"') == 1 and 'id="recherche-globale"' not in page
+    assert '<option value="a_traiter">En cours et à venir</option>' in page
+    assert page.count('<span class="hint">Rendez-vous</span></td>') == 4
+    assert '<td class="row-when">21.11.2026<span class="hint">Réception</span></td>' in page
+    assert page.count('<td class="row-end">Tom Terrain<') == 4
+    assert page.count('<td class="row-end"><span class="hint">Aucun</span>') == 1
+
+
+@pytest.mark.parametrize(
+    ("params", "opened", "count"),
+    [
+        ({}, False, ""),
+        ({"etat": "toutes", "q": "Lac"}, False, ""),
+        ({"priorite": "urgent"}, True, "1"),
+        ({"demandeur": "Alpha", "adresse": "Lac"}, True, "2"),
+        ({"priorite": "inconnue"}, True, "1"),  # invalide : ouvert sur son erreur
+    ],
+)
+def test_more_filters_open_when_one_of_theirs_is_chosen(office, world, params, opened, count):
+    """N-G11 : au bureau, la priorité, le demandeur et l'adresse sous « Plus de filtres »,
+    ouverts à l'affichage dès que l'un a une valeur ; le bouton dit combien."""
+    page = office.get(URL, params).content.decode()
+    expanded = "true" if opened else "false"
+    assert f'aria-expanded="{expanded}" aria-controls="more-filters" data-more-filters>' in page
+    region = 'class="more-filters is-open"' if opened else 'class="more-filters"'
+    assert f'<div {region} id="more-filters">' in page
+    button = '>Plus de filtres<span id="more-filters-active">'
+    if count:
+        assert f'{button}<span aria-hidden="true"> ({count})</span>' in page
+    else:
+        assert f"{button}</span></button>" in page
 
 
 @pytest.mark.parametrize(
@@ -279,7 +363,8 @@ def test_one_filter_function_for_the_page_and_the_export(office, world):
     for intervention in found:
         cells = tracking.row(intervention)
         assert len(cells) == len(tracking.COLUMNS)
-        for cell in cells:
+        # La page montre les mêmes valeurs, sauf la référence de facture (« Intervenant »).
+        for cell in cells[:-1]:
             assert escape(str(cell).split("\n")[0]) in page
 
 
@@ -335,8 +420,10 @@ def test_a_building_from_its_sheet_is_an_exact_filter(office, bureau):
     found = _found(office, etat="toutes", immeuble=one.pk)
     assert sorted(found) == sorted([here.number, common.number])
     page = office.get(URL, {"etat": "toutes", "immeuble": one.pk}).content.decode()
-    assert f'<p class="tracking-place">Immeuble : <strong>{escape(str(one))}</strong>' in page
-    assert '<a href="/suivi/?etat=toutes">Retirer ce filtre</a>' in page
+    assert (
+        f'<li class="shown-filter--place"><span>Immeuble : <strong>{escape(str(one))}</strong>'
+        '</span> <a class="button secondary" href="/suivi/?etat=toutes">Retirer'
+    ) in page
     # Gardé quand on change un autre filtre, et dans les fichiers exportés.
     assert f'name="immeuble" value="{one.pk}"' in page
     exported = office.get("/exports/liste.csv", {"etat": "toutes", "immeuble": one.pk})
@@ -348,7 +435,36 @@ def test_a_place_from_its_sheet_is_an_exact_filter(office, bureau):
     _, flat, here, _, _ = _neighbours(bureau)
     assert _found(office, etat="toutes", lieu=flat.pk) == [here.number]
     page = office.get(URL, {"etat": "toutes", "lieu": flat.pk}).content.decode()
-    assert f'<p class="tracking-place">Lieu : <strong>{escape(str(flat))}</strong>' in page
+    assert (
+        f'<li class="shown-filter--place"><span>Lieu : <strong>{escape(str(flat))}</strong>' in page
+    )
+
+
+def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau):
+    """Relecture du Safari d'iPhone (R-20) : « Filtrer (3) » ne disait pas lesquels, et le nom
+    d'une régie venue par « Voir toutes » n'était écrit nulle part. Chaque filtre a sa ligne et
+    son « Retirer », qui garde les autres ; l'état par défaut n'en est pas un."""
+    query = {"etat": "terminee", "demandeur": "Régie Exemple", "du": "01.12.2026", "page": "2"}
+    page = office.get(URL, query).content.decode()
+    shown = re.findall(r'<li><span>(.*?)</span> <a class="button secondary" href="(.*?)">', page)
+    assert shown == [
+        (
+            "État : <strong>Terminée</strong>",
+            "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
+        ),
+        ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),
+        (
+            "Du : <strong>01.12.2026</strong>",
+            "/suivi/?etat=terminee&amp;demandeur=R%C3%A9gie+Exemple",
+        ),
+    ]
+    assert page.count('<span class="visually-hidden"> le filtre ') == 3
+    # « En cours et à venir » est l'état par défaut : aucune ligne, aucun filtre compté.
+    page = office.get(URL, {"etat": "a_traiter"}).content.decode()
+    assert "shown-filters" not in page
+    # Un filtre invalide : la liste n'est pas montrée, ses lignes non plus.
+    page = office.get(URL, {"du": "hier", "demandeur": "Régie Exemple"}).content.decode()
+    assert "corrigez le filtre signalé" in page and "shown-filters" not in page
 
 
 @pytest.mark.parametrize("value", ["999999", "abc"])
@@ -361,10 +477,10 @@ def test_a_building_gone_shows_no_list(office, bureau, value):
 
 
 def test_an_empty_list_says_whether_filters_hide_it(office):
-    # Cahier de recette : sans filtre, rien n'est à traiter ; avec un filtre, rien n'y correspond.
+    # Cahier de recette : sans filtre, rien n'est en cours ; avec un filtre, rien n'y correspond.
     page = office.get(URL).content.decode()
-    assert "Aucune intervention à traiter pour l'instant." in page
+    assert "Aucune intervention en cours ou à venir pour l'instant." in page
     assert "ne correspond à ces filtres" not in page
     page = office.get(URL, {"q": "introuvable"}).content.decode()
     assert "Aucune intervention ne correspond à ces filtres." in page
-    assert "à traiter pour l'instant" not in page
+    assert "en cours ou à venir pour l'instant" not in page

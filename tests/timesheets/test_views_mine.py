@@ -45,6 +45,20 @@ def test_my_week_shows_each_day_its_items_and_the_totals(clock, worker, bureau, 
     assert "?semaine=2026-12-14" in page and "?semaine=2026-12-28" in page
 
 
+def test_each_intervention_shows_its_work_and_who_validates_my_week(
+    clock, worker, bureau, login_client
+):
+    """Liste t1 n° 23 (T-A18) : le travail à côté du numéro ; « Mes heures » dit qui valide, la
+    fiche du bureau garde « À valider »."""
+    job = fictitious_week(worker, bureau)
+    page = _page(login_client(worker).get(URL, {"semaine": "2026-12-23"}))
+    assert f'<span class="ts-item-work">{job.title}</span> · <span class="ts-item-text">' in page
+    assert "À valider par la Direction" in page
+    office = _page(login_client(bureau).get(f"/heures/{worker.pk}/", {"semaine": "2026-12-23"}))
+    assert f'<span class="ts-item-work">{job.title}</span>' in office
+    assert "À valider" in office and "par la Direction" not in office
+
+
 def test_the_week_is_one_table_of_seven_days(clock, worker, bureau, login_client):
     """E-G9, D-425 : la semaine ne se lit qu'une fois, dans un tableau à en-têtes (FR-037) ; un
     jour sans heure porte « — », et « Demander une correction » suit chaque jour passé."""

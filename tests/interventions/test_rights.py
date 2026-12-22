@@ -57,7 +57,6 @@ def _get_routes(sample):
         reverse("planning:month"),
         reverse("planning:day"),
         reverse("planning:absences"),
-        reverse("planning:to_plan"),
         reverse("directory:building", args=[sample["building"].pk]),
         reverse("directory:location", args=[sample["location"].pk]),
         reverse("directory:index"),

@@ -27,34 +27,48 @@ pytestmark = pytest.mark.django_db
 TRACKING = "/suivi/"
 XLSX = "/exports/liste.xlsx"
 CSV = "/exports/liste.csv"
-COUNT = re.compile(r'<p role="status"><strong>(\d+) intervention')
+COUNT = re.compile(r'role="status"><strong>(\d+) intervention')
+
+
+def _card_cell(attrs) -> bool:
+    return "iv-cell" in (dict(attrs).get("class") or "")
+
+
+# Hors des valeurs : le badge « Urgent », l'état d'une urgence ouverte et les mentions grises
+# (« Rendez-vous » ou « Réception » sous la date, « Aucun » intervenant, N-G11).
+SKIPPED = {"badge", "urg-state", "hint"}
+
+
+def _skipped(attrs) -> bool:
+    return bool(SKIPPED & set((dict(attrs).get("class") or "").split()))
 
 
 class _Table(HTMLParser):
-    """Cellules du tableau de la vue de suivi, telles qu'affichées (sans le badge « Urgent »)."""
+    """Cellules du tableau de la vue de suivi, telles qu'affichées (sans ``SKIPPED`` ni la carte
+    des petits écrans, décision 13)."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.rows: list[list[str]] = []
         self._body = False
         self._row = self._cell = None
-        self._badge = 0
+        self._skip = 0  # profondeur dans un élément sauté
 
     def handle_starttag(self, tag, attrs):
         if tag == "tbody":
             self._body = True
         elif self._body and tag == "tr":
             self._row = []
-        elif self._row is not None and tag == "td":
+        elif self._row is not None and tag == "td" and not _card_cell(attrs):
             self._cell = []
         elif self._cell is not None and tag == "br":
             self._cell.append("\n")
-        elif self._cell is not None and tag == "span" and "badge" in dict(attrs).get("class", ""):
-            self._badge += 1
+        elif self._cell is not None and tag == "span" and (self._skip or _skipped(attrs)):
+            self._skip += 1
 
     def handle_endtag(self, tag):
-        if tag == "span" and self._badge:
-            self._badge -= 1
+        if tag == "span" and self._skip:
+            self._skip -= 1
         elif tag == "td" and self._cell is not None:
             self._row.append("".join(self._cell).strip())
             self._cell = None
@@ -65,7 +79,7 @@ class _Table(HTMLParser):
             self._body = False
 
     def handle_data(self, data):
-        if self._cell is not None and not self._badge:
+        if self._cell is not None and not self._skip:
             self._cell.append(data)
 
 
@@ -83,10 +97,16 @@ def _screen(client, params=None) -> list[list[str]]:
     return rows
 
 
-def _expected(screen) -> list[list[str]]:
-    return [list(tracking.COLUMNS)] + [
-        [spreadsheet.neutralize(value) for value in row] for row in screen
+def _same_list(rows, screen) -> None:
+    """Le fichier a la liste de l'écran (CA-8) : mêmes lignes, même ordre, mêmes valeurs. La
+    dernière colonne de l'écran dit l'intervenant ; celle du fichier garde la référence de
+    facture de chaque intervention (N-G11, D-593)."""
+    assert rows[0] == list(tracking.COLUMNS)
+    assert [row[:-1] for row in rows[1:]] == [
+        [spreadsheet.neutralize(value) for value in row[:-1]] for row in screen
     ]
+    refs = dict(Intervention.objects.values_list("number", "invoice_ref"))
+    assert [row[-1] for row in rows[1:]] == [refs[row[0]] for row in rows[1:]]
 
 
 def _xlsx(response) -> list[list[str]]:
@@ -162,7 +182,7 @@ def test_every_page_of_the_screen_list_is_in_the_file(office, many, url, read):
     # La page affichée ne compte pas : le fichier a toute la liste.
     response = office.get(url, {"etat": "toutes", "page": "2"})
     assert response.status_code == 200
-    assert read(response) == _expected(screen)
+    _same_list(read(response), screen)
 
 
 @pytest.mark.parametrize(("url", "read"), [(XLSX, _xlsx), (CSV, _csv)], ids=["xlsx", "csv"])
@@ -170,14 +190,30 @@ def test_the_month_to_invoice_is_the_screen_list(office, world, url, read):
     filters = {"etat": "terminee", "du": "01.12.2026", "au": "31.12.2026"}
     screen = _screen(office, filters)
     assert [row[0] for row in screen] == [world["urgent"], world["done"]]
-    assert read(office.get(url, filters)) == _expected(screen)
+    _same_list(read(office.get(url, filters)), screen)
 
 
 @pytest.mark.parametrize(("url", "read"), [(XLSX, _xlsx), (CSV, _csv)], ids=["xlsx", "csv"])
 def test_without_filters_the_file_follows_the_default_state(office, world, url, read):
     screen = _screen(office)
     assert world["billed"] not in [row[0] for row in screen]
-    assert read(office.get(url)) == _expected(screen)
+    _same_list(read(office.get(url)), screen)
+
+
+def test_the_pages_are_also_above_a_long_list(office, many):
+    """Liste t1 n° 12, D-606 : plus d'une page, les pages aussi au-dessus de la liste, marquées
+    « première page » sur la page 1 (le téléphone et la tablette ne les montrent qu'à partir de la
+    page 2) ; une seule page, aucune."""
+    for number, top in (
+        (1, '<nav class="pagination pagination--top pagination--first" aria-label="Pages, en haut'),
+        (2, '<nav class="pagination pagination--top" aria-label="Pages, en haut de la liste">'),
+    ):
+        page = office.get(TRACKING, {"etat": "toutes", "page": number}).content.decode()
+        assert page.count('<nav class="pagination') == 2
+        assert page.index(top) < page.index("<table")
+        assert page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
+    single = office.get(TRACKING, {"etat": "toutes", "q": "Fictive 07"}).content.decode()
+    assert "<table" in single and '<nav class="pagination' not in single
 
 
 def test_a_formula_typed_in_a_name_or_an_address_stays_text(office, world):
@@ -267,10 +303,13 @@ def test_the_screen_offers_both_exports_with_its_filters(office, world):
     # s'affiche au lieu d'être enregistrée comme un fichier.
     assert '<a class="button secondary" href="/exports/liste.xlsx?demandeur=Alpha">' in page
     assert '<a class="button secondary" href="/exports/liste.csv?demandeur=Alpha">' in page
-    assert "Exporter en tableur (.xlsx)" in page
-    assert "Exporter en CSV" in page
+    assert ">Exporter vers Excel</a>" in page
+    assert ">Exporter en CSV</a>" in page
+    # Un seul « Exporter », replié, sous la liste (N-G11, décision 23).
+    assert '<details class="list-exports">' in page
+    assert '<summary class="button secondary">Exporter</summary>' in page
     # Le CSV est un format brut : Excel peut y lire un numéro comme une date (D-054).
-    assert "Pour Excel, préférez le tableur (.xlsx)" in page
+    assert "le CSV est un format brut" in page
     unfiltered = office.get(TRACKING).content.decode()
     assert 'href="/exports/liste.xlsx"' in unfiltered
 

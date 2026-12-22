@@ -117,7 +117,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     page.get_by_label(_label("Rue")).fill(f"rue {token[:5]}")
     _choose(page, "building", street)
     expect(page.locator("#picker-building")).to_contain_text(f"{street} 5, 1000 Exempleville")
-    _choose(page, "location", "Logement App. 21, étage 2e")
+    _choose(page, "location", "App. 21, étage 2")
     # Logement choisi : son occupant est proposé comme contact.
     expect(page.locator("#picker-contact")).to_contain_text(occupant)
     page.get_by_label(_label("Description de la demande")).fill("Robinet d'essai qui goutte.")
@@ -129,7 +129,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     assert second != first
 
     # Historique du logement : les deux demandes, la plus récente d'abord, et l'occupant.
-    page.get_by_role("link", name="Logement App. 21, étage 2e").click()
+    page.get_by_role("link", name="App. 21, étage 2").click()
     history = page.locator("section.history")
     expect(history).to_contain_text(first)
     expect(history).to_contain_text(second)
@@ -147,7 +147,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     # Liste « Demandes » : la demande urgente porte son badge.
     requests_list(page)
     row = page.get_by_role("row").filter(has_text=first)
-    expect(row.locator(".badge.urgent")).to_have_text("Urgent")
+    expect(row.locator(".badge.urgent:visible")).to_have_text("Urgent")
     assert _no_horizontal_scroll(page)
     _accessible(page)
 

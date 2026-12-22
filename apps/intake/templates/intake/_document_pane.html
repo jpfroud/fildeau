@@ -1,0 +1,7 @@
+{% load static %}{% comment %}
+Le bon à droite des champs ou de sa fiche dès 1280 px (N-G8, N-G13 ; liste t1 n° 7 et 13, D-594) :
+le PDF dans un cadre, ou la photo. document_pane.js ne le charge qu'à cette largeur : rien n'est
+téléchargé au téléphone ni à la tablette ; sans script, le lien « Ouvrir » de la page suffit. Le
+fichier n'accepte d'être montré que par une page de Fildeau (frame-ancestors 'self').
+{% endcomment %}<aside class="document-pane" aria-label="Bon {{ order.title }}" data-document-pane data-src="{% url 'intake:file' order.pk %}" data-kind="{% if order.is_pdf %}pdf{% else %}photo{% endif %}" data-title="Bon {{ order.title }}"></aside>
+<script src="{% static 'intake/document_pane.js' %}" defer></script>

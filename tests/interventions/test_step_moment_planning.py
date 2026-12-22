@@ -89,9 +89,10 @@ def test_hours_are_refused_with_another_moment():
 
 
 def test_the_messages_of_an_appointment_do_not_change():
-    """Le créneau d'un rendez-vous garde mot pour mot ses messages (R2)."""
+    """Le moment d'un rendez-vous garde ses messages (R2), au nom de son champ près : « Moment »
+    partout (R-22)."""
     cases = [
-        (Appointment(MONDAY, MONDAY, ""), {"slot": ["Choisissez un créneau."]}),
+        (Appointment(MONDAY, MONDAY, ""), {"slot": ["Choisissez un moment."]}),
         (
             Appointment(MONDAY, MONDAY, HEURE, time(10), None),
             {"start_time": ["Indiquez l'heure de début et l'heure de fin."]},
@@ -105,7 +106,7 @@ def test_the_messages_of_an_appointment_do_not_change():
             {
                 "start_time": [
                     "Ces heures ne servent qu'avec « Heures précises » : "
-                    "effacez-les ou choisissez ce créneau."
+                    "effacez-les ou choisissez ce moment."
                 ]
             },
         ),

@@ -299,6 +299,26 @@ def test_detail_offers_the_actions_while_open(field, planned):
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
 
 
+def test_an_absent_contact_and_no_file_take_one_line_each(field, planned, bureau):
+    """Relecture du Safari d'iPhone (R-99) : sans contact ni fichier, une ligne chacun, pour que
+    la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont."""
+    document = factories.document(bureau, intervention=planned, team_visible=True)
+    page = _page(field.get(_url("detail", planned)))
+    assert "info-card--line" not in page and "media-card--line" not in page
+    assert "media-tile--add" in page and "Documents / Photos (1)" in page
+    document.delete()
+    Intervention.objects.filter(pk=planned.pk).update(onsite_contact=None, onsite_contact_role="")
+    page = _page(field.get(_url("detail", planned)))
+    assert (
+        '<h2 id="contact" class="info-label">Contact sur place : '
+        '<span class="info-value">aucun</span></h2>'
+    ) in page
+    assert '<section class="media-card media-card--line"' in page
+    assert "media-tile--add" not in page and 'class="media-tiles"' not in page
+    photos = _url("photos", planned)
+    assert f'<a class="media-add i-plus-circle" href="{photos}">Ajouter une photo</a>' in page
+
+
 def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
     """TAB-G5 et G1 (D-400) : le lieu, le contact, la description et les photos dans une colonne ;
     les tuiles et la grande action dans l'autre. Dans la page, l'ordre de s1-08 au téléphone."""

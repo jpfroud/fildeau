@@ -301,7 +301,8 @@ def test_the_page_has_its_own_field_and_not_the_header_one(login_client, bureau,
 @pytest.mark.django_db
 def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
     """Les vrais fournisseurs ensemble : un groupe par rubrique, une lecture chacun (deux pour
-    les personnes, avec leur logement actuel), quel que soit le nombre de résultats (T12).
+    les personnes, avec leur logement actuel ; deux pour les interventions, avec l'état de leurs
+    urgences ouvertes, N-G10), quel que soit le nombre de résultats (T12).
     Les documents, sans résultat ici, lisent leur nombre en une lecture ; avec des résultats,
     leur nombre fixe de lectures est vérifié dans tests/documents/test_search.py."""
     from datetime import date
@@ -334,7 +335,7 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
         "Interventions",
         "Chantiers",
         "Immeubles",
-        "Demandeurs",
+        "Clients et régies",
         "Personnes",
         "Employés",
         "Dépôt",
@@ -342,4 +343,4 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
         "Groupes de discussion",
     ):
         assert f'class="search-group-name">{title}<' in page, title
-    assert len(full) - len(empty) <= len(search.providers()) + 1
+    assert len(full) - len(empty) <= len(search.providers()) + 2

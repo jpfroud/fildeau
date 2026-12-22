@@ -23,7 +23,8 @@
     </div>
   </section>
 
-  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'immeuble</a></div>
+  {# « Nouvelle intervention » à cette adresse, pendant l'appel (C-G7, D-597). #}
+  <div class="actions">{% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}<a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'immeuble</a></div>
 
   <section class="dir-block" aria-labelledby="building-places">
     <h2 id="building-places">Logements et parties communes ({{ locations|length }})</h2>

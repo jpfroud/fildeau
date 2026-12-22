@@ -14,7 +14,7 @@
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
-      <table class="row-table">
+      <table class="row-table reschedule-table">
         <thead>
           <tr>
             <th scope="col">Numéro</th>

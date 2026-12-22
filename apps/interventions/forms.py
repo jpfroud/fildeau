@@ -7,7 +7,7 @@ il est alors repris s'il est déjà connu, ou créé à l'enregistrement (D-023 
 from django import forms
 from django.core.exceptions import ValidationError
 
-from apps.directory import normalize, pickers
+from apps.directory import addresses, normalize, pickers
 from apps.directory import services as directory
 from apps.directory.forms import clean_postal_code
 from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
@@ -256,10 +256,15 @@ class RequestForm(DirectoryChoices, forms.Form):
         location = self._chosen(Location.objects.select_related("building"), "location_id")
         if location and building and location.building_id != building.pk:
             location = None
+        requester = self._requester_picker("requester")
         return {
-            "requester": self._requester_picker("requester"),
+            "requester": requester,
             "invoice": self._requester_picker("invoice"),
             "building": self._building_picker(building),
+            # L'adresse du client, proposée tant qu'aucun immeuble n'est choisi (R56-1, D-731).
+            "own_address": addresses.own_address(
+                requester.selected if building is None else None, place=self._typed_place()
+            ),
             "location": pickers.location_picker(
                 building=building,
                 selected=location,
@@ -294,6 +299,10 @@ class RequestForm(DirectoryChoices, forms.Form):
                 ),
             ),
         }
+
+    def _typed_place(self) -> str:
+        """Clé de l'adresse écrite dans les champs, pour ne pas proposer la même."""
+        return normalize.building_key(*(self._submitted(name) for name in BUILDING_FIELDS))
 
     def _concierge(self, building):
         """Concierge choisi ; à l'ouverture, celui de l'immeuble, sauf si un bon en nomme un

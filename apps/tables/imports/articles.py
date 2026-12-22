@@ -6,6 +6,8 @@ Article déjà présent : même nom, sans majuscules, dans la même famille, arc
 montant dans les textes (règle du dépôt : les techniciens les lisent).
 """
 
+from collections.abc import Sequence
+
 from apps.stock import services as stock
 from apps.stock.models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_UNIT, Article, Family
 
@@ -51,7 +53,7 @@ class Articles(Kind):
         }
         return [PRESENT if self.key(line.values) in found else NEW for line in lines]
 
-    def announce(self, lines: list[Line]) -> list[str]:
+    def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
         known = {same(name) for name in Family.objects.values_list("name", flat=True)}
         wanted = {same(line.values["family"]): line.values["family"] for line in lines}
         new = sorted((name for key, name in wanted.items() if key not in known), key=same)

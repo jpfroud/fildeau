@@ -564,7 +564,7 @@ def test_without_parameters_the_part_is_open_and_empty(office):
 def test_the_page_is_three_groups_with_the_button_last(office):
     page = office.get(URL).content.decode()
     groups = ("request-who", "request-what", "request-more")
-    order = [page.index(f'<div class="{name}">') for name in groups]
+    order = [page.index(f'<div class="{name}"') for name in groups]
     assert order == sorted(order)
     assert page.index('<div class="actions request-actions">') > order[-1]
     assert page.index('<fieldset class="section demand">') < page.index(APPOINTMENT)

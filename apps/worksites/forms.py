@@ -47,7 +47,6 @@ from .models import (
     MAX_PHONE,
     MAX_REFERENCE,
     DocumentKind,
-    ExtraWorkState,
 )
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -875,10 +874,11 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
 
 
 class ExtraStateForm(SeenMixin, forms.Form):
-    """L'état d'un travail tel que le bureau l'a lu sur la fiche (D-671) : classé entre-temps par
-    quelqu'un d'autre, le travail n'est ni reclassé ni retiré sans le dire."""
+    """L'état d'un travail tel que le bureau l'a lu sur la fiche (D-671), « Compris dans la
+    facture » compris (``extras.reading``) : classé entre-temps par quelqu'un d'autre, le travail
+    n'est ni reclassé ni retiré sans le dire. Le geste demandé est contrôlé par la vue."""
 
-    state = forms.ChoiceField(required=False, choices=ExtraWorkState.choices)
+    state = forms.CharField(required=False)
 
 
 class LabourCostForm(SeenMixin, forms.Form):

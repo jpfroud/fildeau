@@ -24,7 +24,7 @@ from apps.interventions import planning
 from apps.worksites import finance, hours, states
 from apps.worksites.access import worksites_visible_to
 from apps.worksites.forms import search_filter
-from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Worksite
+from apps.worksites.models import Deposit, ExtraWork, Worksite
 from apps.worksites.sheets import STATE_TONES, place_of
 
 from ..columns import Column, Link, Note, Pill, Table, steps_text
@@ -124,9 +124,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         .values_list("worksite_id", "total")
     )
     works = dict(
-        ExtraWork.objects.filter(
-            worksite_id__in=ids, removed_at__isnull=True, state=ExtraWorkState.BILLABLE
-        )
+        ExtraWork.objects.left_to_invoice()  # jamais ce que la facture comprend déjà (D-673)
+        .filter(worksite_id__in=ids)
         .values("worksite_id")
         .annotate(count=Count("pk"))
         .values_list("worksite_id", "count")

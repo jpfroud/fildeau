@@ -41,6 +41,8 @@ everyone = access_policy("authenticated")
 announcer = access_policy("subcontractor")
 USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
 CONTACT_FIELDS = ("contact_name", "contact_phone")
+# Champs absents de certaines pages : ce qui n'est pas envoyé reste tel quel.
+SENT_ONLY = (*CONTACT_FIELDS, *services.FROZEN_FIELDS)
 USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
@@ -205,6 +207,10 @@ def _form_page(request, form, *, worksite=None, title, plan=None, blocks=()):
             "form": form,
             "pickers": form.pickers(),
             "number": worksite and worksite.number,
+            # Facturé : son devis et son budget se lisent, avec la phrase qui dit comment les
+            # rouvrir (R38-2, D-674).
+            "settled": worksite if worksite and worksite.is_invoiced else None,
+            "settled_text": services.SHEET_FROZEN,
             "title": title,
             "plan": plan,
             # Les libellés des étapes sont lus par l'équipe (spec 024, FR-015, revue M2).
@@ -374,14 +380,11 @@ def edit(request, number):
             name=data["name"],
             requester=requester,
             building=building,
-            quote_reference=data["quote_reference"],
-            quote_amount=data["quote_amount"],
-            hours_budget=data["hours_budget"],
             manager=data["manager"],
             cover=data.get("cover"),
-            # Fiche ouverte avant la mise en ligne (rang 12, D-071) : sans ces champs, le
-            # contact déjà noté reste.
-            **{name: data[name] for name in CONTACT_FIELDS if name in request.POST},
+            # Le contact manque à une fiche ouverte avant la mise en ligne (rang 12, D-071), le
+            # devis et le budget à celle d'un chantier facturé (D-674) : ils restent.
+            **{name: data[name] for name in SENT_ONLY if name in request.POST},
         )
     except ValidationError as error:
         form.add_error(None, error)

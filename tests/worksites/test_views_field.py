@@ -26,7 +26,15 @@ from tests import pages
 from tests.worksites import make
 
 # Champs de la vue du bureau d'un travail supplémentaire, jamais dans celle du terrain (D-330).
-OFFICE_ONLY_FIELDS = ("state", "state_label", "after_invoice", "choices", "classify_url", "tone")
+OFFICE_ONLY_FIELDS = (
+    "state",
+    "state_label",
+    "reference",
+    "note",
+    "choices",
+    "classify_url",
+    "tone",
+)
 
 pytestmark = pytest.mark.django_db
 SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"

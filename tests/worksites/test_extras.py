@@ -225,15 +225,22 @@ def test_the_author_still_removes_a_work_noted_after_the_invoice(site, step, bur
     assert extras.remove(work, actor=technicien)
 
 
-def test_the_office_removes_until_the_invoice(site, step, bureau, direction, technicien):
+def test_the_office_removes_until_the_invoice_settles_the_work(
+    site, step, bureau, direction, technicien
+):
+    """Classé avant la facture, un travail est figé avec elle ; pas encore classé, il se retire
+    encore (D-673, qui précise D-331)."""
     first = extras.add(site, actor=technicien, text=TEXT)
     extras.classify(first, NOT_BILLABLE, actor=bureau)
     assert extras.remove(first, actor=direction)
-    second = extras.add(site, actor=technicien, text="Second travail fictif")
+    second = extras.add(site, actor=technicien, text="Deuxième travail fictif")
+    extras.classify(second, NOT_BILLABLE, actor=bureau)
+    third = extras.add(site, actor=technicien, text="Troisième travail fictif")
     _invoiced(site, step, bureau)
     with pytest.raises(ValidationError) as refused:
         extras.remove(second, actor=bureau)
     assert refused.value.messages == [extras.INVOICED]
+    assert extras.remove(third, actor=bureau)
 
 
 def test_nothing_is_removed_on_a_cancelled_site(site, bureau, technicien):
@@ -301,20 +308,21 @@ def test_classify_refuses_an_unknown_state(site, bureau, technicien):
             extras.classify(work, state, actor=bureau)
 
 
-def test_classify_is_refused_on_a_cancelled_or_invoiced_site(site, step, bureau, technicien):
+def test_classify_is_refused_on_a_cancelled_site_or_once_settled(site, step, bureau, technicien):
     work = extras.add(site, actor=technicien, text=TEXT)
     services.cancel(site, actor=bureau)
     with pytest.raises(ValidationError) as refused:
         extras.classify(work, BILLABLE, actor=bureau)
     assert refused.value.messages == [extras.CANCELLED]
     services.restore(site, actor=bureau)
+    extras.classify(work, BILLABLE, actor=bureau)
     _invoiced(site, step, bureau)
     with pytest.raises(ValidationError) as refused:
-        extras.classify(work, BILLABLE, actor=bureau)
+        extras.classify(work, NOT_BILLABLE, actor=bureau)
     assert refused.value.messages == [extras.INVOICED]
     assert "Effacez d'abord la référence de facture" in extras.INVOICED
     work.refresh_from_db()
-    assert work.state == TO_CLASSIFY
+    assert work.state == BILLABLE
 
 
 def test_a_removed_work_is_not_classified(site, bureau, technicien):
@@ -412,17 +420,19 @@ def test_two_classifications_at_once_both_in_the_journal(bureau, direction, tech
 
 @pytest.mark.django_db(transaction=True)
 def test_classify_while_the_invoice_reference_is_saved(bureau, direction, technicien):
+    """Les deux gestes passent, l'un après l'autre ; le travail est compris dans la facture
+    seulement s'il a été classé avant elle (D-673)."""
     site, work = _posed(bureau, technicien, finished=True)
     results = _together(
         lambda: services.set_invoice(site, "FA-ESSAI-2", actor=bureau),
         lambda: extras.classify(work, BILLABLE, actor=direction),
     )
+    assert results == [True, True]
     work.refresh_from_db()
-    assert results[0] is True
-    if isinstance(results[1], ValidationError):  # la facture est passée d'abord
-        assert results[1].messages == [extras.INVOICED] and work.state == TO_CLASSIFY
-    else:  # le classement est passé d'abord, avant la facture
-        assert results[1] is True and work.state == BILLABLE
+    site.refresh_from_db()
+    [invoiced], [classified] = _journal("worksite.invoice"), _journal("worksite.extra_classify")
+    first = classified.pk < invoiced.pk
+    assert extras.reading(site, work) == (extras.INCLUDED if first else BILLABLE)
 
 
 @pytest.mark.django_db(transaction=True)

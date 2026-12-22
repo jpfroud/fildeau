@@ -7300,7 +7300,7 @@ p > .fin-recap-link { padding-inline: 0; }
 /* Titre en flex (icône) : un nom fait d'un seul mot très long se coupe au lieu de faire défiler la page à 320 px, comme le titre de la fiche (.ws-card-text h2). */
 .fin-recap-card h2.card-title { overflow-wrap: anywhere; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
-.fin-recap-ref { margin-left: 0.4rem; overflow-wrap: anywhere; }
+.fin-recap-ref { margin-left: 0.4rem; }
 /* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
 .fin-recap-site-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
 .fin-recap-site-head h2.card-title { flex: 1 1 14rem; margin: 0; }
@@ -7650,6 +7650,34 @@ p > .fin-recap-link { padding-inline: 0; }
 .ws-segment--next { background: transparent; box-shadow: inset 0 0 0 2px #7ee23f; }
 .ws-job-steps .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.75rem; }
 
+/* ------------------------------------------------------------------ */
+/* Recette des chantiers, 22.12.2026 (D-671 à D-685) : règles ensemble */
+/* ------------------------------------------------------------------ */
+
+/* Une référence (facture, devis, acompte) ou un numéro passe entier à la ligne ; il ne se coupe que
+   s'il est plus long qu'une ligne (R38-10). */
+.doc-ref { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+/* « Compris dans la facture … » : la pastille passe à la ligne, jamais hors de l'écran (R38-4). */
+.fin-extra-state .status { max-width: 100%; min-width: 0; padding-block: 0.2rem; white-space: normal; }
+.fin-extra-state .status > span { min-width: 0; }
+/* Jours prévus que les heures d'un chantier laissent de côté : un triangle et la phrase, avec la fiche
+   à compléter (R37-1). */
+.fin-left-out { display: grid; gap: 0.35rem; margin: 0.6rem 0; padding: 0; list-style: none; color: var(--amber-text); }
+.fin-left-out > li { display: flex; align-items: flex-start; gap: 0.45rem; }
+.fin-left-out > li::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.2rem; background-color: var(--amber); }
+.fin-left-out > li > span { min-width: 0; overflow-wrap: anywhere; }
+.fin-left-out a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
+/* « Modifier le chantier » d'un chantier facturé : le devis et le budget d'heures se lisent, avec un
+   cadenas et la phrase qui dit comment les rouvrir (R38-2). */
+.fin-settled { display: grid; gap: 0.35rem; margin: 0 0 0.5rem; padding: 0.7rem 0.85rem; background: var(--frame); border: 1px solid var(--edge); border-radius: var(--radius-sm); }
+.fin-settled > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; }
+.fin-settled dt { color: var(--label); font-weight: 600; }
+.fin-settled dd { min-width: 0; margin: 0 0 0 auto; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fin-settled-note { display: flex; align-items: flex-start; gap: 0.45rem; }
+.fin-settled-note::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.15rem; background-color: currentColor; }
+
+/* ------------------------------------------------------------------ */
+
 /* Onglets d'une rubrique : le nombre rouge « À reprogrammer » à côté du mot (D-220). Au téléphone,
    les trois d'« Interventions » tiennent sans défiler, nombres à deux chiffres compris (I-17) : la
    taille des onglets d'abord, resserrée seulement quand l'écran est plus étroit. */
@@ -7710,7 +7738,7 @@ p > .fin-recap-link { padding-inline: 0; }
 @media (min-width: 48rem) and (max-width: 52rem) {
   .section-menu > .tabs a { padding: 0 0.8rem; }
 }
-/* « Chantiers terminés » et « Travaux ajoutés après la facture » au téléphone (retouche du
+/* « Chantiers terminés » et « Travaux pas compris dans la facture » au téléphone (retouche du
    22.12.2026) : le nom entier et sa pastille sur la première rangée, le détail dessous sur toute
    la largeur, au lieu d'un texte serré à côté de la pastille. */
 @media (max-width: 47.99rem) {

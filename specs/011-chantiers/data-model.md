@@ -56,7 +56,7 @@ sinon ────────────────────────�
 
 Transitions : la fin de la dernière étape rend le chantier « Terminé » (il entre dans « À facturer ») ; une réouverture ou une nouvelle étape le rend « En cours » ; la référence de facture le rend « Facturé » ; effacée, il redevient « Terminé » ; l'annulation (refusée s'il est facturé) le sort de tout sauf de la liste « Annulés » ; la réactivation le rend tel qu'il était.
 
-Gestes refusés sur un chantier facturé (D-224) : ajouter, modifier, retirer une étape ; terminer ou rouvrir une étape. Gestes refusés sur un chantier annulé : tous, sauf la réactivation (bureau).
+Gestes refusés sur un chantier facturé (D-224) : ajouter, modifier, retirer une étape ; terminer ou rouvrir une étape ; changer le numéro ou le montant du devis, ou le budget d'heures (D-674). Gestes refusés sur un chantier annulé : tous, sauf la réactivation (bureau).
 
 ## Step (étape)
 

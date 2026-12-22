@@ -11,6 +11,7 @@
       {% for building in buildings %}<li><a href="{% url 'directory:building' building.pk %}">{{ building }}</a></li>{% endfor %}
     </ul>
   {% endif %}
+  {% for block in blocks %}{{ block }}{% endfor %}
 
   <h2>Corriger</h2>
   <form method="post" class="stack" novalidate>

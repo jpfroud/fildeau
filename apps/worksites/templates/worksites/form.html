@@ -4,6 +4,7 @@
   {% if number %}<p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }}</a></p>{% endif %}
   <h1>{{ title }}</h1>
   {# Fiche d'un chantier (FR-002) : client et lieu choisis dans le répertoire ou saisis, comme pour une demande (D-023) ; devis, responsable, équipe par défaut et photo. #}
+  {% for block in blocks %}{{ block }}{% endfor %}
   <form method="post" class="request-form ws-form" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}

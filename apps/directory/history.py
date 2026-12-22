@@ -41,3 +41,22 @@ def register_company(provider: Provider) -> Provider:
 
 def company_blocks(request, company) -> list[SafeString]:
     return [provider(request, company=company) for provider in _company_providers]
+
+
+# Fiche d'un demandeur (lot F13, revue RV7) : le contact bexio vient de l'app bexio, que le
+# répertoire n'importe pas. Sans inscription, ou sans activation, la fiche reste la même.
+_requester_providers: list[Provider] = []
+
+
+def register_requester(provider: Provider) -> Provider:
+    if provider not in _requester_providers:
+        _requester_providers.append(provider)
+    return provider
+
+
+def requester_blocks(request, requester) -> list[SafeString]:
+    return [
+        block
+        for block in (provider(request, requester=requester) for provider in _requester_providers)
+        if block
+    ]

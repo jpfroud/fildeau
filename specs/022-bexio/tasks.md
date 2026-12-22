@@ -97,12 +97,12 @@
   - décorateur : politique déclarée (`access_policy` : Direction pour l'onglet, `office` pour le reste) ; 404 sans activation, après le contrôle du rôle ; vue hors de la transaction de la requête (`non_atomic_requests`) ;
   - `tests/bexio/test_access.py` énumère toutes les adresses `bexio:*` depuis le résolveur : technicien et sous-traitant en 403 partout, activé ou non ; échec si une adresse n'a pas de politique ; ainsi chaque nouvelle adresse est couverte d'office ;
   - `tests/test_access_inventory.py` mis à jour.
-- [ ] T014 [P] Frontières dans `tests/test_boundaries.py` (D-385, research.md R1 ; tâche T10 de la revue, RV0) :
+- [X] T014 [P] Frontières dans `tests/test_boundaries.py` (D-385, research.md R1 ; tâche T10 de la revue, RV0) :
   - `apps/bexio` en haut, aucune app ne l'importe ; liens nommés `BEXIO_LINKS` ;
   - seul `apps/bexio/sync.py` appelle `billing.invoice_by_system` et `worksites.services.invoice_by_system` ;
   - seul `apps/bexio/connection.py` écrit `Connection` ;
   - seul `apps/bexio/client.py` ouvre une connexion réseau.
-- [ ] T015 [P] Registres muets (tâches T3 et T9 de la revue, RV7 et N1), essais d'abord dans `tests/bexio/test_disabled.py` :
+- [X] T015 [P] Registres muets (tâches T3 et T9 de la revue, RV7 et N1), essais d'abord dans `tests/bexio/test_disabled.py` :
   - registres nouveaux dans les apps du dessous :
     - `interventions.extensions` : `register_invoice_notes`, `register_invoice_header` ;
     - `worksites.boxes` : `register_invoice_notes`, `register_deposit_notes`, `register_creation_block` ;
@@ -162,7 +162,7 @@
 
 ### Tests for User Story 3
 
-- [ ] T024 [P] [US3] Essais dans `tests/bexio/test_contacts.py` :
+- [X] T024 [P] [US3] Essais dans `tests/bexio/test_contacts.py` :
   - recherche : zéro, un ou plusieurs résultats, 20 au plus, homonymes signalés ;
   - lien seulement après un choix explicite (contact relu par son identifiant) ;
   - création : formulaire pré-rempli (type d'après la sorte du demandeur), homonymes cherchés d'abord ;
@@ -172,13 +172,13 @@
 
 ### Implementation for User Story 3
 
-- [ ] T025 [US3] `apps/bexio/contacts.py` :
+- [X] T025 [US3] `apps/bexio/contacts.py` :
   - recherche ;
   - lien (`ContactLink.requester`, `ContactLink.company_id`, `ContactLink.contact_id`, `ContactLink.contact_nr`, `ContactLink.contact_name`, `ContactLink.linked_by`, `ContactLink.linked_at`, d'après data-model.md ; journal `bexio.contact_link`) ;
   - création (journal `bexio.contact_create`) ;
   - retrait (journal `bexio.contact_unlink`).
-- [ ] T026 [US3] Vues, formulaires et gabarits `bexio:contact_search`, `bexio:contact_link`, `bexio:contact_unlink` et `bexio:contact_create` (`apps/bexio/views.py`, `apps/bexio/forms.py`, `apps/bexio/templates/bexio/contact_*.html`), avec l'aide et les erreurs sous les champs.
-- [ ] T027 [US3] Encadré « Contact bexio » de la fiche d'un demandeur : `directory.history.register_requester` inscrit depuis `apps/bexio/notes.py` et `BexioConfig.ready` (`apps/bexio/apps.py`) ; rien sans activation ; sans connexion ou « à renouveler », le lien déjà là reste visible, sans « Changer » ni « Défaire le lien » (US1, scénario 4).
+- [X] T026 [US3] Vues, formulaires et gabarits `bexio:contact_search`, `bexio:contact_link`, `bexio:contact_unlink` et `bexio:contact_create` (`apps/bexio/views.py`, `apps/bexio/forms.py`, `apps/bexio/templates/bexio/contact_*.html`), avec l'aide et les erreurs sous les champs.
+- [X] T027 [US3] Encadré « Contact bexio » de la fiche d'un demandeur : `directory.history.register_requester` inscrit depuis `apps/bexio/notes.py` et `BexioConfig.ready` (`apps/bexio/apps.py`) ; rien sans activation ; sans connexion ou « à renouveler », le lien déjà là reste visible, sans « Changer » ni « Défaire le lien » (US1, scénario 4).
 
 **Checkpoint** : US1 et US3 utilisables ; un demandeur peut être relié.
 

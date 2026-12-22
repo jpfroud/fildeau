@@ -13,4 +13,8 @@ urlpatterns = [
     path("reglages/bexio/deconnecter/", views.disconnect, name="disconnect"),
     path("reglages/bexio/articles/", views.articles, name="articles"),
     path("reglages/bexio/article/", views.article, name="article"),
+    path("bexio/demandeurs/<int:pk>/contact/", views.contact_choose, name="contact_search"),
+    path("bexio/demandeurs/<int:pk>/contact/", views.contact_choose, name="contact_link"),
+    path("bexio/demandeurs/<int:pk>/contact/retirer/", views.contact_unlink, name="contact_unlink"),
+    path("bexio/demandeurs/<int:pk>/contact/nouveau/", views.contact_create, name="contact_create"),
 ]

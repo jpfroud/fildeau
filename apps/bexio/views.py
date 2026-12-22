@@ -14,16 +14,18 @@ from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
+from apps.directory.models import Requester
 
-from . import client
+from . import client, contacts
 from . import connection as bexio_connection
 from .client import BexioError
+from .forms import ContactCreateForm
 from .models import Problem
 
 OAUTH_SESSION = "bexio_oauth"
@@ -204,3 +206,109 @@ def article(request):
         f"{found.get('intern_name', '')}.",
     )
     return redirect("bexio:settings")
+
+
+# --- Contacts (US3, FR-010 à FR-014) ----------------------------------------------------------
+
+
+def _usable_or_back(request, requester):
+    connection = bexio_connection.current(request)
+    if bexio_connection.usable(connection):
+        return connection, None
+    messages.error(request, client.MESSAGES[Problem.RENEW])
+    return None, redirect("directory:requester", pk=requester.pk)
+
+
+def _contact_search(request, pk):
+    """Contacts bexio de ce nom (20 au plus), homonymes signalés ; aucun lien sans choix."""
+    requester = get_object_or_404(Requester, pk=pk)
+    connection, back = _usable_or_back(request, requester)
+    if back:
+        return back
+    query = request.GET.get("q", requester.name).strip()[:100]
+    found = None
+    if len(query) >= 2:
+        try:
+            found = contacts.search(connection, query)
+        except BexioError as error:
+            messages.error(request, error.message)
+    context = {
+        "requester": requester,
+        "query": query,
+        "contacts": found,
+        "homonyms": bool(found) and any(item.homonym for item in found),
+    }
+    return render(request, "bexio/contact_search.html", context)
+
+
+def _contact_link(request, pk):
+    """Lien après un choix explicite ; le contact est relu dans bexio par son identifiant."""
+    requester = get_object_or_404(Requester, pk=pk)
+    connection, back = _usable_or_back(request, requester)
+    if back:
+        return back
+    chosen = request.POST.get("contact", "")
+    if not chosen.isdigit():
+        messages.error(request, "Choisissez un contact dans la liste.")
+        return redirect("bexio:contact_search", pk=requester.pk)
+    try:
+        contact = contacts.read(connection, int(chosen))
+    except BexioError as error:
+        if error.kind == Problem.NOT_FOUND:
+            messages.error(request, "Ce contact n'existe plus dans bexio : rien n'a été relié.")
+        else:
+            messages.error(request, error.message)
+        return redirect("directory:requester", pk=requester.pk)
+    contacts.link(requester, contact, connection=connection, actor=request.user)
+    messages.success(request, f"Relié au contact bexio n° {contact.nr} ({contact.name}).")
+    return redirect("directory:requester", pk=requester.pk)
+
+
+@bexio_view("office")
+@require_http_methods(["GET", "POST"])
+def contact_choose(request, pk):
+    """Même adresse (contracts/routes.md) : GET cherche, POST relie le contact choisi."""
+    if request.method == "POST":
+        return _contact_link(request, pk)
+    return _contact_search(request, pk)
+
+
+@bexio_view("office")
+@require_POST
+def contact_unlink(request, pk):
+    requester = get_object_or_404(Requester, pk=pk)
+    if contacts.unlink(requester, actor=request.user):
+        messages.success(
+            request, "Le lien au contact bexio est défait ; rien n'a changé dans bexio."
+        )
+    return redirect("directory:requester", pk=requester.pk)
+
+
+@bexio_view("office")
+@require_http_methods(["GET", "POST"])
+def contact_create(request, pk):
+    """Création à partir de la fiche, relue par le bureau ; les homonymes d'abord (FR-012)."""
+    requester = get_object_or_404(Requester, pk=pk)
+    connection, back = _usable_or_back(request, requester)
+    if back:
+        return back
+    if request.method != "POST":
+        form = ContactCreateForm(initial=contacts.prefill(requester))
+        return render(request, "bexio/contact_create.html", {"requester": requester, "form": form})
+    form = ContactCreateForm(request.POST)
+    homonyms = []
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            if not data["confirm"]:
+                homonyms = contacts.search(connection, data["name"])
+            if not homonyms:
+                link = contacts.create(requester, data, connection=connection, actor=request.user)
+                messages.success(
+                    request, f"Contact créé dans bexio (n° {link.contact_nr}) et relié."
+                )
+                return redirect("directory:requester", pk=requester.pk)
+        except BexioError as error:
+            form.add_error(None, f"Rien n'a été créé. {error.message}")
+    context = {"requester": requester, "form": form, "homonyms": homonyms}
+    return render(request, "bexio/contact_create.html", context)

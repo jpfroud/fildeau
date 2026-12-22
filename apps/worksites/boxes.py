@@ -66,3 +66,42 @@ def use(makers: Iterable[Maker | tuple[Maker, Iterable[str]]] = ()) -> Iterator[
     finally:
         _makers[:] = saved
         _shared[:] = saved_shared
+
+
+# Lot F13 (revue RV7) : notes d'une app du dessus, chacune muette sans inscription.
+# - « Chantiers terminés » de « À facturer » : une note par chantier (numéro) ;
+# - carte « Suivi financier » : une note par acompte ;
+# - « Nouveau chantier » : un bloc au-dessus du formulaire.
+_invoice_notes: list[Maker] = []
+_deposit_notes: list[Maker] = []
+_creation_blocks: list[Maker] = []
+
+
+def register_invoice_notes(maker: Maker) -> Maker:
+    if maker not in _invoice_notes:
+        _invoice_notes.append(maker)
+    return maker
+
+
+def invoice_notes(request, number: str) -> SafeString:
+    return SafeString("".join(maker(request, number=number) for maker in _invoice_notes))
+
+
+def register_deposit_notes(maker: Maker) -> Maker:
+    if maker not in _deposit_notes:
+        _deposit_notes.append(maker)
+    return maker
+
+
+def deposit_notes(request, deposit_pk: int) -> SafeString:
+    return SafeString("".join(maker(request, deposit_pk=deposit_pk) for maker in _deposit_notes))
+
+
+def register_creation_block(maker: Maker) -> Maker:
+    if maker not in _creation_blocks:
+        _creation_blocks.append(maker)
+    return maker
+
+
+def creation_blocks(request) -> list[SafeString]:
+    return [block for block in (maker(request) for maker in _creation_blocks) if block]

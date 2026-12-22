@@ -1,4 +1,5 @@
 {# Carte « Suivi financier » (spec 020, FR-014, FR-016, FR-018 ; D-332 à D-334) dans le panneau du bureau, jamais pour le terrain. La rentabilité n'existe que pour la Direction : pour le Bureau, ``card.profit`` vaut None et aucun coût horaire n'est lu (TM-081). Montants « CHF » + floatformat:"2g" (research.md R4). #}
+{% load worksite_hooks %}
 {% with card=office.finance %}
 <div class="fin-card" id="suivi-financier">
   <h3 class="ws-sub i-receipt">Suivi financier</h3>
@@ -10,7 +11,7 @@
   <h4 class="fin-sub">Acomptes ({{ card.deposits|length }})</h4>
   {% if card.deposits %}
     <ul class="fin-deposits">
-      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <form method="post" action="{{ line.remove_url }}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></button></form>{% endif %}</li>{% endfor %}
+      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <form method="post" action="{{ line.remove_url }}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></button></form>{% endif %}{% worksite_deposit_notes line.pk %}</li>{% endfor %}
     </ul>
   {% else %}
     <p class="hint">Aucun acompte.</p>

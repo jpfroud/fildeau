@@ -148,7 +148,7 @@ def detail(request, number):
     return render(request, "worksites/detail.html", context)
 
 
-def _form_page(request, form, *, worksite=None, title):
+def _form_page(request, form, *, worksite=None, title, blocks=()):
     return render(
         request,
         "worksites/form.html",
@@ -157,6 +157,8 @@ def _form_page(request, form, *, worksite=None, title):
             "pickers": form.pickers(),
             "number": worksite and worksite.number,
             "title": title,
+            # Blocs des apps du dessus sur « Nouveau chantier » (lot F13, devis bexio).
+            "blocks": blocks,
         },
     )
 
@@ -203,7 +205,12 @@ def _save_cover(request, worksite, uploaded) -> bool:
 def create(request):
     """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation »."""
     if request.method != "POST":
-        return _form_page(request, WorksiteForm(), title="Nouveau chantier")
+        return _form_page(
+            request,
+            WorksiteForm(),
+            title="Nouveau chantier",
+            blocks=boxes.creation_blocks(request),
+        )
     form = WorksiteForm(request.POST, request.FILES)
     if not form.is_valid():
         return _form_page(request, form, title="Nouveau chantier")

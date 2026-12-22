@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell intervention_ui %}
 {% block title %}À facturer{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -10,6 +10,7 @@
     {% include "core/_list_search.html" with label="Rechercher une intervention à facturer" placeholder="Rechercher une intervention…" %}
   </div>
   {% if sites.invoice_box %}{% include sites.invoice_box.template with box=sites.invoice_box %}{% endif %}
+  {% invoice_header %}
   <p class="hint">Les interventions terminées, ni facturées ni non facturables. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
   {% if rows %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
@@ -37,7 +38,7 @@
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td class="ts-labelled" data-label="Heures">{{ total|default:"Aucune heure" }}</td>
               <td class="ts-labelled" data-label="Heures facturables">{{ billable.billable_text|default:"—" }}{% if billable.counted is not None %}<span class="hint">durée comptée</span>{% endif %}</td>
-              <td class="row-end ts-labelled" data-label="Dépassement">{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }}</span>{% else %}—{% endif %}{% include "interventions/_row_go.html" %}</td>
+              <td class="row-end ts-labelled" data-label="Dépassement">{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }}</span>{% else %}—{% endif %}{% invoice_notes intervention %}{% include "interventions/_row_go.html" %}</td>
             </tr>
           {% endfor %}
         </tbody>

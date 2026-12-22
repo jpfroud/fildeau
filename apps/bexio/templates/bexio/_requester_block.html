@@ -1,0 +1,22 @@
+{# Encadré « Contact bexio » de la fiche d'un demandeur (spec 022, US3) : sans connexion utilisable, le lien déjà là reste visible, sans action (US1, scénario 4). #}
+<section class="card stack bx-requester" aria-labelledby="bx-requester">
+  <h2 class="card-title i-link" id="bx-requester">Contact bexio</h2>
+  {% if link %}
+    <p><strong>{{ link.contact_name|default:"Contact" }}</strong> <span class="hint">n° {{ link.contact_nr|default:link.contact_id }} · relié le {{ link.linked_at|date:"d.m.Y" }}</span></p>
+    {% if usable %}
+      <div class="actions">
+        <a class="button secondary" href="{% url 'bexio:contact_search' requester.pk %}?q={{ requester.name|urlencode }}">Changer</a>
+        <form method="post" action="{% url 'bexio:contact_unlink' requester.pk %}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Défaire le lien</button></form>
+      </div>
+    {% endif %}
+  {% elif usable %}
+    {% if other_company %}<p class="notice">Le lien noté concerne une autre entreprise bexio : reliez de nouveau ce demandeur.</p>{% endif %}
+    <p class="hint">Pas encore relié : les factures préparées dans bexio ont besoin du contact.</p>
+    <div class="actions">
+      <a class="button secondary" href="{% url 'bexio:contact_search' requester.pk %}?q={{ requester.name|urlencode }}">Relier à un contact bexio</a>
+      <a class="button secondary i-plus" href="{% url 'bexio:contact_create' requester.pk %}">Créer dans bexio</a>
+    </div>
+  {% else %}
+    <p class="hint">Pas relié. La connexion à bexio est à renouveler par la Direction.</p>
+  {% endif %}
+</section>

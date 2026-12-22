@@ -299,7 +299,16 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     if screen == "telephone":
         expect(page.locator("form.doc-filters")).to_be_hidden()
         assert page.locator("a.doc-row").first.bounding_box()["y"] < page.viewport_size["height"]
+        # A-F17 (point 15 de f4) : le lieu en blanc sous le titre, comme au bureau.
+        sub = page.locator("a.doc-row .doc-row-sub").first
+        assert sub.evaluate("e => getComputedStyle(e).color") == "rgb(255, 255, 255)"
         fold.click()
+        # … et les trois listes du pli de même largeur.
+        boxes = [
+            page.locator(f"#id_{name}").bounding_box()
+            for name in ("nature", "rattachement", "periode")
+        ]
+        assert len({round(box["width"]) for box in boxes}) == 1, boxes
     else:
         expect(fold).to_be_hidden()
     # Le choix agit seul (D-399) et garde la recherche ; passer de page garde les deux.

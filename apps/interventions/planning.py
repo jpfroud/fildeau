@@ -229,6 +229,10 @@ class Conflict:
     other: Intervention
     day: date
 
+    def __str__(self) -> str:
+        # Affiché tel quel, il dit sa phrase, jamais le texte du programme (constat R16-1).
+        return self.message()
+
     def message(self) -> str:
         return (
             f"Attention : {self.worker.display_name} a déjà l'intervention {self.other.number} "

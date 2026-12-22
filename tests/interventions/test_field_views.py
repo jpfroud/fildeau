@@ -91,7 +91,7 @@ def test_detail_shows_what_the_worker_needs(field, assigned):
 def test_detail_lists_only_the_visible_attachments(field, bureau, assigned):
     hidden = attachments.add_attachment(assigned, files.pdf("bon.pdf"), kind="bon", actor=bureau)
     shown = attachments.add_attachment(
-        assigned, files.image("plan.png"), kind="document", actor=bureau
+        assigned, files.image("plan.png"), kind="document", actor=bureau, shown=True
     )
     removed = attachments.add_attachment(
         assigned, files.image("ancien.png"), kind="document", actor=bureau

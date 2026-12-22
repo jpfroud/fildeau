@@ -61,6 +61,9 @@ def trapped(geneva, bureau, technicien, firm, subcontractor):
     make.step(site, bureau, label="Démolition", start=day, team=[technicien, first])
     group = WorksiteGroup.objects.get(worksite=site).group
     factories.chat_message(group, bureau, text=f"{BEFORE} : {make.QUOTE_AMOUNT} CHF")
+    # Il arrive après ce message : l'horloge figée avance (un message de l'instant même de
+    # l'arrivée lui serait visible).
+    geneva.set(*MONDAY, 10, 5)
     step = make.step(site, bureau, label="Carrelage", start=day, team=[subcontractor])
     files = {}
     for key, label, prices, team in (

@@ -2100,6 +2100,7 @@ a.emp-line-name:hover { color: var(--cyan); }
   }
 }
 /* Horaires de l'entreprise (E-F5, D-428) : à droite de chaque jour, ce qu'il suit. */
+.other-days > .hint { margin-bottom: 0.75rem; }
 .other-days summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; list-style: none; }
 .other-days summary::-webkit-details-marker { display: none; }
 .other-days summary::before { width: 0.8rem; height: 0.8rem; }

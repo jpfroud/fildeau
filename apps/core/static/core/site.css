@@ -10,12 +10,14 @@
 
 :root {
   color-scheme: dark;
-  --bg: #020e18;
+  /* Bureau : presque noir, mesuré sur la maquette du tableau de bord (s1-13, lot L8) ; le bas de
+     la page s'éclaire un peu. Le téléphone garde ses propres fonds, plus bas. */
+  --bg: #01060b;
   --bg-deep: #010a12;
-  --bg-low: #03182a;
-  --sidebar: #010d17;
-  --surface: #081a26;
-  --surface-2: #0d2333;
+  --bg-low: #051019;
+  --sidebar: #00090f;
+  --surface: #061019;
+  --surface-2: #0a1a26;
   --surface-top: #0d2131;
   --field: #010a12;
   --border: #1d3442;
@@ -36,8 +38,8 @@
   --active-edge: #1e9bff;
   --accent: #5cc8ff;
   --accent-soft: rgba(30, 155, 255, 0.14);
-  --cyan: #22d3f5;
-  --cyan-soft: rgba(34, 211, 245, 0.14);
+  --cyan: #08e2fa;
+  --cyan-soft: rgba(8, 226, 250, 0.14);
   --sky: #2bc8f2;
   --sky-fill: #05304f;
   --sky-text: #62d6ff;
@@ -61,37 +63,57 @@
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
-  --card: linear-gradient(180deg, rgba(13, 33, 49, 0.94), rgba(8, 26, 38, 0.94));
-  --card-shadow: inset 0 1px 0 var(--sheen), 0 10px 26px rgba(0, 0, 0, 0.45);
+  /* Lumière des cartes (s1-13, mesures du lot L8), sans filtre ni animation. Le fond : presque
+     noir, un reflet en haut qui s'éteint en une trentaine de pixels. Le bord : une couche du fond,
+     vue à travers une bordure transparente ; blanc en haut, clair aux coins, éteint au milieu des
+     côtés, un éclat et une pointe de cyan en bas. « --card » réunit les deux. */
+  --card-fill:
+    linear-gradient(180deg, rgba(84, 140, 172, 0.52) 0, rgba(74, 128, 160, 0.32) 0.35rem, rgba(60, 108, 138, 0.15) 0.75rem, rgba(48, 92, 120, 0.05) 1.2rem, rgba(48, 92, 120, 0) 1.9rem) padding-box,
+    linear-gradient(180deg, #07121a 0, #030c14 2.6rem, #020a11 100%) padding-box;
+  --card-light:
+    radial-gradient(62% 0.9rem at 44% 0, #ffffff, rgba(255, 255, 255, 0)) border-box,
+    radial-gradient(30% 1.1rem at 62% 100%, rgba(196, 240, 246, 0.95), rgba(196, 240, 246, 0)) border-box,
+    radial-gradient(16% 1.1rem at 12% 100%, rgba(176, 202, 212, 0.75), rgba(176, 202, 212, 0)) border-box,
+    radial-gradient(24% 34% at 100% 94%, rgba(0, 200, 214, 0.7), rgba(0, 200, 214, 0)) border-box,
+    linear-gradient(180deg, rgba(216, 238, 245, 0.92) 0, rgba(172, 198, 209, 0.74) 1rem, rgba(98, 130, 147, 0.52) 3.4rem, rgba(62, 94, 114, 0.46) 34%, rgba(122, 154, 168, 0.62) 55%, rgba(62, 94, 114, 0.46) 74%, rgba(150, 180, 190, 0.7) calc(100% - 1.4rem), rgba(96, 126, 142, 0.6) 100%) border-box;
+  --card: var(--card-fill), var(--card-light);
+  --card-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 3px 12px rgba(0, 0, 0, 0.7);
+  /* Rangée ou cadre dans une carte : presque noir ; le trait s'éclaire en son milieu et s'éteint aux
+     deux bouts, avec un reflet cyan sur le côté droit. */
+  --row-fill: linear-gradient(180deg, #04131c, #000d15 45%, #010f17) padding-box;
+  --row-line: linear-gradient(90deg, rgba(112, 152, 172, 0.24), rgba(146, 184, 200, 0.56) 28%, rgba(200, 226, 235, 0.82) 52%, rgba(140, 194, 208, 0.56) 74%, rgba(112, 152, 172, 0.26));
+  --row-light: radial-gradient(0.5rem 40% at 100% 58%, rgba(76, 170, 180, 0.6), rgba(76, 170, 180, 0)) border-box, var(--row-line) border-box;
   --blue-box: linear-gradient(180deg, #0a4a8a, #06325f);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* Icônes (24 × 24, trait de 2 px, bouts ronds) : la couleur vient de background-color. */
-  --i-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5 9.5V21h14V9.5'/%3E%3Cpath d='M10 21v-6h4v6'/%3E%3C/svg%3E");
+  /* Icônes (24 × 24, trait de 2 px, bouts ronds) : la couleur vient de background-color. Celles
+     du menu et du tableau de bord remplissent leur carré, dessinées d'après s1-13 (lot L8). Un
+     seul dessin par icône : partout ailleurs, « --icon: var(--i-…) », jamais une copie. */
+  --i-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 11.9 12 2.6l10.2 9.3'/%3E%3Cpath d='M4.4 10.3V21.4h5v-6.6h5.2v6.6h5V10.3'/%3E%3C/svg%3E");
   --i-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
   --i-plus-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
   --i-plus-square: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
-  --i-clipboard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='16' rx='2.5'/%3E%3Cpath d='M9 3.5h6v3H9z'/%3E%3Cpath d='M8.5 11.5h7M8.5 15.5h4.5'/%3E%3C/svg%3E");
+  --i-clipboard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.4' y='3.8' width='17.2' height='18.4' rx='2'/%3E%3Cpath d='M8 1.6v4.2M16 1.6v4.2'/%3E%3Cpath d='M7.6 11h8.8M7.6 16.2h5.4'/%3E%3C/svg%3E");
   --i-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M4.5 6h.01M4.5 12h.01M4.5 18h.01'/%3E%3C/svg%3E");
-  --i-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M8 15.5h3'/%3E%3C/svg%3E");
-  --i-calendar-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M12 13v5M9.5 15.5h5'/%3E%3C/svg%3E");
-  --i-calendar-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='m9 15.5 2 2 4-4'/%3E%3C/svg%3E");
+  --i-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M8 15.8h4.4'/%3E%3C/svg%3E");
+  --i-calendar-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M12 12.6v6M9 15.6h6'/%3E%3C/svg%3E");
+  --i-calendar-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='m8.6 15.7 2.4 2.3 4.6-4.7'/%3E%3C/svg%3E");
   --i-refresh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5'/%3E%3Cpath d='M20.5 3.5v5h-5'/%3E%3C/svg%3E");
   --i-receipt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-3-2-3 2-3-2-3 2z'/%3E%3Cpath d='M9 8h6M9 12h6M9 16h3'/%3E%3C/svg%3E");
-  --i-chart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 20.5h17'/%3E%3Cpath d='M6 17v-3M10 17v-6M14 17V9M18 17V5'/%3E%3C/svg%3E");
+  --i-chart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.4 21.9h21.2'/%3E%3Cpath d='M3.2 21.9v-3.5a1.7 1.7 0 0 1 3.4 0v3.5M9.5 21.9v-7.3a1.7 1.7 0 0 1 3.4 0v7.3M15.9 21.9V11.2a1.7 1.7 0 0 1 3.4 0v10.7'/%3E%3Cpath d='M2.2 13.5c4.2-.5 4.8-4.6 8.6-4.9 3.4-.3 4.2-2.6 7-5.6'/%3E%3Cpath d='M14.5 2.2 18.3 2l.6 3.9'/%3E%3C/svg%3E");
   --i-building: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='1.5'/%3E%3Cpath d='M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2'/%3E%3C/svg%3E");
-  --i-users: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.2'/%3E%3Cpath d='M6 20a6 6 0 0 1 12 0'/%3E%3Cpath d='M5.6 11.2a2.6 2.6 0 1 1 1.5-4.8M18.4 11.2a2.6 2.6 0 1 0-1.5-4.8M2 18a4.6 4.6 0 0 1 3.4-4.4M22 18a4.6 4.6 0 0 0-3.4-4.4'/%3E%3C/svg%3E");
-  --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M19.08 9.84 21.42 10.17 21.42 13.83 19.08 14.16 18.53 15.47 19.96 17.37 17.37 19.96 15.47 18.53 14.16 19.08 13.83 21.42 10.17 21.42 9.84 19.08 8.53 18.53 6.63 19.96 4.04 17.37 5.47 15.47 4.92 14.16 2.58 13.83 2.58 10.17 4.92 9.84 5.47 8.53 4.04 6.63 6.63 4.04 8.53 5.47 9.84 4.92 10.17 2.58 13.83 2.58 14.16 4.92 15.47 5.47 17.37 4.04 19.96 6.63 18.53 8.53z'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E");
+  --i-users: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='8.1' rx='3.7' ry='4.1'/%3E%3Cpath d='M5.4 20.4c0-3.8 2.6-6 6.6-6s6.6 2.2 6.6 6z'/%3E%3Cpath d='M7 4.7a3.4 3.4 0 0 0-1.5 6.6C2.9 12.2 1.2 14.3 1.2 17.6h1.8M17 4.7a3.4 3.4 0 0 1 1.5 6.6c2.6.9 4.3 3 4.3 6.3H21'/%3E%3C/svg%3E");
+  --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M9.95 4.06 10.23 1.45 13.77 1.45 14.05 4.06 16.16 4.93 18.21 3.29 20.71 5.79 19.07 7.84 19.94 9.95 22.55 10.23 22.55 13.77 19.94 14.05 19.07 16.16 20.71 18.21 18.21 20.71 16.16 19.07 14.05 19.94 13.77 22.55 10.23 22.55 9.95 19.94 7.84 19.07 5.79 20.71 3.29 18.21 4.93 16.16 4.06 14.05 1.45 13.77 1.45 10.23 4.06 9.95 4.93 7.84 3.29 5.79 5.79 3.29 7.84 4.93z'/%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3C/svg%3E");
   --i-sliders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'/%3E%3Ccircle cx='15' cy='6' r='2'/%3E%3Ccircle cx='9' cy='12' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E");
   --i-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.5 21a7.5 7.5 0 0 1 15 0'/%3E%3C/svg%3E");
   --i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10.5' rx='2'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
   --i-logout: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='m16 17 5-5-5-5'/%3E%3Cpath d='M21 12H9'/%3E%3C/svg%3E");
   --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
-  --i-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5 12 3l9 4.5-9 4.5z'/%3E%3Cpath d='M3 7.5v9l9 4.5 9-4.5v-9'/%3E%3Cpath d='M12 12v9'/%3E%3C/svg%3E");
+  --i-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 1.8 22.2 6.9 12 12 1.8 6.9z'/%3E%3Cpath d='M3.4 9.9v7.5L12 22.2l8.6-4.8V9.9'/%3E%3Cpath d='M12 12v10.2'/%3E%3Cpath d='M1.8 6.9v2.3l4.8 2.5M22.2 6.9v2.3l-4.8 2.5'/%3E%3C/svg%3E");
   --i-camera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5A1.5 1.5 0 0 1 4.5 7h3L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5V19a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z'/%3E%3Ccircle cx='12' cy='13.5' r='3.5'/%3E%3C/svg%3E");
-  --i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='15' rx='2'/%3E%3Ccircle cx='8.5' cy='9.5' r='1.6'/%3E%3Cpath d='m21 15.5-5-5-9.5 9'/%3E%3C/svg%3E");
-  --i-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M8.5 12.5h7M8.5 16.5h7'/%3E%3C/svg%3E");
-  --i-report: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.5 21h-6A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5v8'/%3E%3Cpath d='M8.5 8h7M8.5 12h5M8.5 16h2'/%3E%3Cpath d='m14.5 18 2 2 4-4.5'/%3E%3C/svg%3E");
+  --i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.9' y='2.5' width='20.2' height='19' rx='2.6'/%3E%3Cg fill='black' stroke-width='1.2'%3E%3Ccircle cx='8.1' cy='8.5' r='1.7'/%3E%3Cpath d='m5 17.6 4.3-5.3 2.9 3 3.3-5.2 3.7 7.5z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.4 1.9H5.8A1.8 1.8 0 0 0 4 3.7v16.6a1.8 1.8 0 0 0 1.8 1.8h12.4a1.8 1.8 0 0 0 1.8-1.8V7.5z'/%3E%3Cpath d='M14.4 1.9v5.6H20'/%3E%3Cpath d='M8.2 8.4h2.4M8.2 12.8h7.6M8.2 17.2h7.6'/%3E%3C/svg%3E");
+  --i-report: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.4 10.4V7.4l-5.5-5.5H4.9a1.8 1.8 0 0 0-1.8 1.8v16.6a1.8 1.8 0 0 0 1.8 1.8h12.7a1.8 1.8 0 0 0 1.8-1.8v-1.3'/%3E%3Cpath d='M13.9 1.9v5.5h5.5'/%3E%3Cpath d='M7 8.4h2.8M7 12.8h6.4M7 17.2h2.4'/%3E%3Cpath d='m12.7 16.7 2.7 2.8 6.6-7.3'/%3E%3C/svg%3E");
   --i-pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13.5 6.5 4 4'/%3E%3C/svg%3E");
   --i-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6'/%3E%3Cpath d='m17 3.5 3.5 3.5-8.5 8.5-4.2.7.7-4.2z'/%3E%3C/svg%3E");
   --i-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13'/%3E%3Cpath d='M10 11v5.5M14 11v5.5'/%3E%3C/svg%3E");
@@ -102,11 +124,11 @@
   --i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M21.4 2.6 2.9 10.1c-.8.3-.8 1.4 0 1.7l6.6 2.4 2.4 6.6c.3.8 1.4.8 1.7 0L21.4 2.6zM10.4 13.6l5.2-5.2'/%3E%3C/svg%3E");
   --i-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7'/%3E%3C/svg%3E");
   --i-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M6.6 3.2h2.6c.5 0 .9.3 1 .8l.8 3.4c.1.4 0 .8-.3 1.1l-1.7 1.6a13.5 13.5 0 0 0 4.9 4.9l1.6-1.7c.3-.3.7-.4 1.1-.3l3.4.8c.5.1.8.5.8 1v2.6c0 1-.8 1.8-1.8 1.8C10.5 21.2 2.8 13.5 2.8 5c0-1 .8-1.8 1.8-1.8z'/%3E%3C/svg%3E");
-  --i-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.1-7-11.2a7 7 0 0 1 14 0C19 14.9 12 21 12 21z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E");
+  --i-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22.3S4 15.7 4 9.7a8 8 0 0 1 16 0c0 6-8 12.6-8 12.6z'/%3E%3Ccircle cx='12' cy='9.7' r='2.5'/%3E%3C/svg%3E");
   --i-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2.5c3.6 4.6 6.5 8.1 6.5 11.5a6.5 6.5 0 0 1-13 0c0-3.4 2.9-6.9 6.5-11.5z'/%3E%3C/svg%3E");
-  --i-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 22 20.5H2z'/%3E%3Cpath d='M12 10v5M12 17.8v.01'/%3E%3C/svg%3E");
+  --i-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4 2 18.2a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9.2v5M12 17.4v.1'/%3E%3C/svg%3E");
   --i-alert-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E");
-  --i-wrench: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 6.4a4.2 4.2 0 0 0-5.5 5.3L3.8 17a1.9 1.9 0 0 0 2.7 2.7l5.3-5.3a4.2 4.2 0 0 0 5.3-5.5L14.4 11.6l-2.2-.4-.4-2.2z'/%3E%3C/svg%3E");
+  --i-wrench: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.9 3.1 15 6a1.2 1.2 0 0 0 0 1.7L16.3 9a1.2 1.2 0 0 0 1.7 0l2.9-2.9.8.2a6.1 6.1 0 0 1-8.27 7.37L4.95 22.15a2.19 2.19 0 0 1-3.1-3.1l8.48-8.48A6.1 6.1 0 0 1 17.7 2.3z'/%3E%3C/svg%3E");
   --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.3-4.3'/%3E%3C/svg%3E");
   --i-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
   --i-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 6.5h16M4 12h16M4 17.5h16'/%3E%3C/svg%3E");
@@ -116,25 +138,27 @@
   --i-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3C/svg%3E");
   /* Rubriques du menu final (M5) et tuiles de la rubrique Employés : casque (chantiers), bulles
      (groupes de discussion), cloche, avion (congés), trousse (absences), dossier (documents). */
-  --i-helmet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 17.5h19'/%3E%3Cpath d='M4.5 17.5V15a7.5 7.5 0 0 1 15 0v2.5'/%3E%3Cpath d='M9.5 8.2V5.5h5v2.7'/%3E%3Cpath d='M12 5.5V12'/%3E%3C/svg%3E");
-  --i-chat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 8.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h.5v3l3.5-3'/%3E%3Cpath d='M10.5 11a2 2 0 0 1 2-2H19a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2h-.5v3L15 17.5h-2.5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
-  --i-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2H4.4z'/%3E%3Cpath d='M10 21a2.2 2.2 0 0 0 4 0'/%3E%3Cpath d='M12 3v2'/%3E%3C/svg%3E");
+  --i-helmet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12.8a9 9.3 0 0 1 18 0'/%3E%3Cpath d='M10.1 4v4.7M13.9 4v4.7'/%3E%3Cpath d='M1.15 12.8h21.7c0 4.1-4.9 7-10.85 7s-10.85-2.9-10.85-7z'/%3E%3Cpath d='M11.7 16h.6'/%3E%3C/svg%3E");
+  --i-chat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.4 7.7V4.9a2.2 2.2 0 0 0-2.2-2.2H3.9a2.2 2.2 0 0 0-2.2 2.2v6.2a2.2 2.2 0 0 0 2.2 2.2h.5v3.3l3.3-3.1'/%3E%3Cpath d='M8.8 10.2A2.2 2.2 0 0 1 11 8h9.1a2.2 2.2 0 0 1 2.2 2.2v5.8a2.2 2.2 0 0 1-2.2 2.2h-.5v3.4l-3.7-3.4H11a2.2 2.2 0 0 1-2.2-2.2z'/%3E%3C/svg%3E");
+  --i-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.9 16.6V11a7.1 7.1 0 0 1 14.2 0v5.6l2.1 2.3H2.8z'/%3E%3Cpath d='M9.8 21.4a2.3 2.3 0 0 0 4.4 0'/%3E%3Cpath d='M12 1.7v2.2'/%3E%3C/svg%3E");
   --i-plane: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15.5 13.5 11V5a1.5 1.5 0 0 0-3 0v6L3 15.5v2l7.5-2.3v3.6L8.5 20.5V22l3.5-1 3.5 1v-1.5l-2-1.7v-3.6l7.5 2.3z'/%3E%3C/svg%3E");
   --i-aid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='18' height='13' rx='2'/%3E%3Cpath d='M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2'/%3E%3Cpath d='M12 10.5v6M9 13.5h6'/%3E%3C/svg%3E");
-  --i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+  --i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.9 5.5a1.7 1.7 0 0 1 1.7-1.7h5.3l2.8 3.7h8.7a1.7 1.7 0 0 1 1.7 1.7v9.9a1.7 1.7 0 0 1-1.7 1.7H3.6a1.7 1.7 0 0 1-1.7-1.7z'/%3E%3Cpath d='M1.9 11.4c.3-2.6 1.7-3.9 4.2-3.9h5.6'/%3E%3C/svg%3E");
   --i-plan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z'/%3E%3Cpath d='M9 4v13.5M15 6.5V20'/%3E%3C/svg%3E");
   --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='13.5' height='12' rx='2'/%3E%3Cpath d='m16 10.5 5.5-3.5v10L16 13.5z'/%3E%3C/svg%3E");
-  --i-calendar-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2.5'/%3E%3Cpath d='M8 3v4M16 3v4M3 10h18'/%3E%3Cpath d='M8 16.5c1.5 0 2-2 3.5-2s2 2 4.5 1.5'/%3E%3C/svg%3E");
+  --i-calendar-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='4' width='19.6' height='17.6' rx='2'/%3E%3Cpath d='M2.2 9.6h19.6M7.3 1.8v4.4M16.7 1.8v4.4'/%3E%3Cpath d='M7.6 17.2c1.7 0 2.2-2.2 3.9-2.2s2.2 2.2 5 1.6'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
   /* Dessin estompé des cartes du terrain (s1-07, D-146) : un robinet au trait, fait maison. */
   --art-faucet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.62' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='136' y='28' width='10' height='44' rx='3'/%3E%3Cpath d='M136 43h-14M136 57h-14'/%3E%3Crect x='99' y='34' width='23' height='30' rx='6'/%3E%3Cpath d='M110.5 34V23l22-8'/%3E%3Ccircle cx='110.5' cy='23' r='3'/%3E%3Cpath d='M99 41H72c-11 0-18 8-18 18v7M99 54H77c-6 0-10 4-10 10v2M51 66h19'/%3E%3Cpath stroke-dasharray='3 5' d='M60 72v22'/%3E%3Cpath d='M60 99c-2.5 3.5-2.5 6 0 7 2.5-1 2.5-3.5 0-7z'/%3E%3Cpath d='M14 108h132'/%3E%3C/svg%3E");
 
-  /* Traînées lumineuses (bleu électrique → cyan → vert néon), effacées aux deux bouts ; le halo
-     est fait de traits superposés de plus en plus larges et transparents (aucun filtre). Dans
-     ces images, les parenthèses de « url(#g) » restent encodées (%28, %29) : sinon l'empreinte
-     des fichiers statiques réécrit la référence et l'image ne s'affiche plus. */
-  --streak-head: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 70' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%230a6cff' stop-opacity='0'/%3E%3Cstop offset='.06' stop-color='%231a86ff'/%3E%3Cstop offset='.24' stop-color='%231fb8ff'/%3E%3Cstop offset='.46' stop-color='%2300b4ff' stop-opacity='.55'/%3E%3Cstop offset='.6' stop-color='%232fe05a' stop-opacity='.85'/%3E%3Cstop offset='.8' stop-color='%236cf02a'/%3E%3Cstop offset='.93' stop-color='%23c9fb20' stop-opacity='.8'/%3E%3Cstop offset='1' stop-color='%23c9fb20' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23e6f7ff' stop-opacity='0'/%3E%3Cstop offset='.12' stop-color='%23e6f7ff' stop-opacity='.75'/%3E%3Cstop offset='.3' stop-color='%23e6f7ff' stop-opacity='.5'/%3E%3Cstop offset='.42' stop-color='%23e6f7ff' stop-opacity='0'/%3E%3Cstop offset='.72' stop-color='%23f4ffd8' stop-opacity='0'/%3E%3Cstop offset='.82' stop-color='%23f4ffd8' stop-opacity='.55'/%3E%3Cstop offset='.95' stop-color='%23f4ffd8' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='none' stroke='url%28%23g%29' stroke-opacity='.12' stroke-width='14' vector-effect='non-scaling-stroke' d='M0 28C90 18 180 20 230 30S380 50 530 54S730 40 830 36S960 31 1000 32'/%3E%3Cpath fill='none' stroke='url%28%23g%29' stroke-opacity='.25' stroke-width='6' vector-effect='non-scaling-stroke' d='M0 28C90 18 180 20 230 30S380 50 530 54S730 40 830 36S960 31 1000 32'/%3E%3Cpath fill='url%28%23g%29' d='M0 27C40 20 90 18 130 19C180 20 200 22 230 24C290 30 380 44 430 49C470 52 500 53 530 52C570 50 600 46 630 44C680 40 700 38 730 36C780 34 800 33 830 32C880 31 900 30 930 30L1000 32C960 33 950 35 930 36C900 37 860 39 830 40C790 42 760 43 730 44C690 46 660 48 630 50C600 52 570 55 530 56C490 57 460 56 430 55C380 52 290 42 230 36C200 33 170 31 130 31C90 31 40 32 0 29Z'/%3E%3Cpath fill='none' stroke='url%28%23c%29' stroke-width='1.3' vector-effect='non-scaling-stroke' d='M0 28C90 18 180 20 230 30S380 50 530 54S730 40 830 36S960 31 1000 32'/%3E%3C/svg%3E");
-  --streak-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 170' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%230a4dff' stop-opacity='.6'/%3E%3Cstop offset='.2' stop-color='%231a8cff'/%3E%3Cstop offset='.36' stop-color='%2322d3f5'/%3E%3Cstop offset='.52' stop-color='%232fe05a'/%3E%3Cstop offset='.75' stop-color='%235af03a'/%3E%3Cstop offset='1' stop-color='%23d4ff3a' stop-opacity='.55'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23e6f7ff' stop-opacity='0'/%3E%3Cstop offset='.3' stop-color='%23e6f7ff' stop-opacity='.7'/%3E%3Cstop offset='.7' stop-color='%23f4ffd8' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23f4ffd8' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='none' stroke='url%28%23g%29' stroke-opacity='.1' stroke-width='34' vector-effect='non-scaling-stroke' d='M0 120C40 100 70 86 103 76S170 52 205 45S270 31 300 27'/%3E%3Cpath fill='none' stroke='url%28%23g%29' stroke-opacity='.18' stroke-width='16' vector-effect='non-scaling-stroke' d='M0 120C40 100 70 86 103 76S170 52 205 45S270 31 300 27'/%3E%3Cpath fill='url%28%23g%29' d='M0 98C40 82 70 72 103 64C140 54 170 44 205 37C240 30 270 24 300 21L300 32C270 36 240 44 205 53C170 62 140 74 103 87C70 100 40 118 0 140Z'/%3E%3Cpath fill='none' stroke='url%28%23c%29' stroke-width='1.4' vector-effect='non-scaling-stroke' d='M0 98C40 82 70 72 103 64C140 54 170 44 205 37C240 30 270 24 300 21'/%3E%3C/svg%3E");
+  /* Traînées lumineuses (bleu électrique → cyan → vert néon), effacées aux deux bouts. Dans ces
+     images, les parenthèses de « url(#g) » restent encodées (%28, %29) : sinon l'empreinte des
+     fichiers statiques réécrit la référence et l'image ne s'affiche plus.
+     Bureau, en-tête et menu (s1-13), relevées point par point sur la maquette (L8, unités : ses
+     pixels) : un ruban, deux fils presque blancs sur ses bords, un halo flou sans marche.
+     Téléphone (« wave ») : traits superposés, de plus en plus larges et transparents. */
+  --streak-head: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 892 110' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M0 40C12 40.1 48 39.4 72 40.4 96 41.4 120 43.6 144 46 168 48.4 192 51.8 216 55 240 58.2 265.3 62.7 288 65.5 310.7 68.3 332 70.2 352 71.8 372 73.4 386.7 75.2 408 75.2 429.3 75.2 456 73.5 480 72 504 70.5 528 68.2 552 66 576 63.8 600 60.9 624 59 648 57.1 672 55.7 696 54.8 720 53.9 744 53.3 768 53.8 792 54.3 819.3 56.1 840 58 860.7 59.9 883.3 63.8 892 65L892 85C883.3 83.7 860.7 79.5 840 77 819.3 74.5 792 71.6 768 70 744 68.4 720 67.6 696 67.6 672 67.6 648 68.8 624 70 600 71.2 576 73.3 552 74.6 528 75.9 504 77 480 77.6 456 78.1 429.3 78.1 408 77.9 386.7 77.7 372 77.5 352 76.4 332 75.4 310.7 73.6 288 71.6 265.3 69.6 240 66.5 216 64.4 192 62.4 168 60.6 144 59.3 120 58 96 56.5 72 56.8 48 57.1 12 60.3 0 61Z'/%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.013' stop-color='%23012450' stop-opacity='0'/%3E%3Cstop offset='.054' stop-color='%23003a81' stop-opacity='.95'/%3E%3Cstop offset='.103' stop-color='%230160e0'/%3E%3Cstop offset='.161' stop-color='%2300b8fe'/%3E%3Cstop offset='.191' stop-color='%2300e4fc'/%3E%3Cstop offset='.242' stop-color='%230084fd'/%3E%3Cstop offset='.296' stop-color='%230054d2'/%3E%3Cstop offset='.43' stop-color='%230178cf'/%3E%3Cstop offset='.484' stop-color='%2301b456'/%3E%3Cstop offset='.565' stop-color='%230cca00'/%3E%3Cstop offset='.619' stop-color='%233cf901'/%3E%3Cstop offset='.686' stop-color='%2392fc01'/%3E%3Cstop offset='.753' stop-color='%2329f700'/%3E%3Cstop offset='.807' stop-color='%23039500'/%3E%3Cstop offset='.861' stop-color='%23014f01'/%3E%3Cstop offset='.989' stop-color='%23002010' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.009' stop-color='%230271cd' stop-opacity='0'/%3E%3Cstop offset='.054' stop-color='%2301b7f7'/%3E%3Cstop offset='.108' stop-color='%2305f4ff'/%3E%3Cstop offset='.17' stop-color='%23d8ffff'/%3E%3Cstop offset='.242' stop-color='%2300f2fb'/%3E%3Cstop offset='.296' stop-color='%23008cf1'/%3E%3Cstop offset='.377' stop-color='%230a78e8'/%3E%3Cstop offset='.457' stop-color='%23018baf'/%3E%3Cstop offset='.552' stop-color='%232fe805'/%3E%3Cstop offset='.619' stop-color='%23b0ff00'/%3E%3Cstop offset='.68' stop-color='%23faffe0'/%3E%3Cstop offset='.753' stop-color='%23bffa07'/%3E%3Cstop offset='.807' stop-color='%2391f403'/%3E%3Cstop offset='.843' stop-color='%231fc002'/%3E%3Cstop offset='.893' stop-color='%230c6712' stop-opacity='.9'/%3E%3Cstop offset='.955' stop-color='%23032611' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' gradientUnits='userSpaceOnUse' x2='892'%3E%3Cstop offset='.03' stop-color='%230060d0' stop-opacity='0'/%3E%3Cstop offset='.103' stop-color='%230064e0' stop-opacity='.5'/%3E%3Cstop offset='.176' stop-color='%230078ff'/%3E%3Cstop offset='.283' stop-color='%23005ad0' stop-opacity='.28'/%3E%3Cstop offset='.484' stop-color='%23008a50' stop-opacity='.1'/%3E%3Cstop offset='.574' stop-color='%230a9a10' stop-opacity='.35'/%3E%3Cstop offset='.686' stop-color='%2324d008' stop-opacity='.85'/%3E%3Cstop offset='.809' stop-color='%230a9a08' stop-opacity='.35'/%3E%3Cstop offset='.899' stop-color='%23067008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='12'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-60' y='-60' width='1012' height='230'%3E%3CfeGaussianBlur stdDeviation='1.6'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' filter='url%28%23l%29' stroke-width='9'/%3E%3Cuse href='%23r' filter='url%28%23m%29' stroke-width='2'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke='url%28%23e%29'%3E%3Cuse href='%23r' filter='url%28%23n%29' stroke-width='3.4' opacity='.85'/%3E%3Cuse href='%23r' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  --streak-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 292 162' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpath id='r' d='M-9 108.6C1.8 104.7 35.3 92.3 56 85.2 76.7 78.1 95.5 71.8 115 65.8 134.5 59.8 153.7 53.8 173 49.4 192.3 45 211.2 42.3 231 39.2 250.8 36.1 281.8 32.4 292 31L292 46C281.8 47.5 250.8 51.3 231 55 211.2 58.7 192.3 62.8 173 68 153.7 73.2 134.5 78.5 115 86 95.5 93.5 76.7 102.3 56 113 35.3 123.7 1.8 143.8 -9 150Z'/%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='0' stop-color='%23001939'/%3E%3Cstop offset='.12' stop-color='%23003067'/%3E%3Cstop offset='.229' stop-color='%23005ed3'/%3E%3Cstop offset='.284' stop-color='%23008bfe'/%3E%3Cstop offset='.339' stop-color='%2301c6fe'/%3E%3Cstop offset='.404' stop-color='%2300e8fd'/%3E%3Cstop offset='.459' stop-color='%2300e0d8'/%3E%3Cstop offset='.514' stop-color='%2301c84a'/%3E%3Cstop offset='.568' stop-color='%2300e312'/%3E%3Cstop offset='.623' stop-color='%233cf604'/%3E%3Cstop offset='.712' stop-color='%2392f600'/%3E%3Cstop offset='.774' stop-color='%232cf600'/%3E%3Cstop offset='.832' stop-color='%2301a200'/%3E%3Cstop offset='.887' stop-color='%23005e03'/%3E%3Cstop offset='.979' stop-color='%23001a08' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='0' stop-color='%23003f8c'/%3E%3Cstop offset='.065' stop-color='%230165c8'/%3E%3Cstop offset='.12' stop-color='%230096f1'/%3E%3Cstop offset='.175' stop-color='%2300b0fe'/%3E%3Cstop offset='.24' stop-color='%2320ecff'/%3E%3Cstop offset='.336' stop-color='%23f4ffff'/%3E%3Cstop offset='.438' stop-color='%2340feff'/%3E%3Cstop offset='.503' stop-color='%2305fed0'/%3E%3Cstop offset='.61' stop-color='%23d8ffb0'/%3E%3Cstop offset='.685' stop-color='%23f8ffb0'/%3E%3Cstop offset='.76' stop-color='%23eaff40'/%3E%3Cstop offset='.815' stop-color='%239cff10'/%3E%3Cstop offset='.863' stop-color='%234cf008'/%3E%3Cstop offset='.911' stop-color='%231e9808' stop-opacity='.8'/%3E%3Cstop offset='.973' stop-color='%230a4008' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' gradientUnits='userSpaceOnUse' x2='292'%3E%3Cstop offset='.103' stop-color='%230058c0' stop-opacity='0'/%3E%3Cstop offset='.212' stop-color='%230070e0' stop-opacity='.45'/%3E%3Cstop offset='.329' stop-color='%230090ff'/%3E%3Cstop offset='.428' stop-color='%230098e8' stop-opacity='.95'/%3E%3Cstop offset='.531' stop-color='%2300b070' stop-opacity='.85'/%3E%3Cstop offset='.685' stop-color='%2318c80c'/%3E%3Cstop offset='.822' stop-color='%230aa008' stop-opacity='.5'/%3E%3Cstop offset='.925' stop-color='%23067008' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='l' filterUnits='userSpaceOnUse' x='-80' y='-80' width='452' height='322'%3E%3CfeGaussianBlur stdDeviation='17'/%3E%3C/filter%3E%3Cfilter id='m' filterUnits='userSpaceOnUse' x='-60' y='-60' width='412' height='282'%3E%3CfeGaussianBlur stdDeviation='6'/%3E%3C/filter%3E%3Cfilter id='n' filterUnits='userSpaceOnUse' x='-60' y='-60' width='412' height='282'%3E%3CfeGaussianBlur stdDeviation='2'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url%28%23h%29' stroke='url%28%23h%29'%3E%3Cuse href='%23r' y='7' filter='url%28%23l%29' stroke-width='10'/%3E%3Cuse href='%23r' filter='url%28%23m%29' stroke-width='2'/%3E%3C/g%3E%3Cuse href='%23r' fill='url%28%23a%29'/%3E%3Cg fill='none' stroke='url%28%23e%29'%3E%3Cuse href='%23r' filter='url%28%23n%29' stroke-width='4.6' opacity='.7'/%3E%3Cuse href='%23r' stroke-width='2.2'/%3E%3C/g%3E%3C/svg%3E");
   --streak-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%231a86ff'/%3E%3Cstop offset='.28' stop-color='%2300b8ff'/%3E%3Cstop offset='.5' stop-color='%23096aa0' stop-opacity='.35'/%3E%3Cstop offset='.72' stop-color='%233fe23a'/%3E%3Cstop offset='1' stop-color='%23b6ff2a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none' stroke='url%28%23g%29' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='22' stroke-opacity='.06' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='10' stroke-opacity='.14' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='4.5' stroke-opacity='.4' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='2.2' d='M0 12C110 30 160 46 210 46S320 34 400 8'/%3E%3C/g%3E%3C/svg%3E");
 }
 
@@ -145,7 +169,13 @@
     --bg-low: #0a1218;
     --surface: #10191f;
     --surface-2: #162229;
+    --cyan: #22d3f5;
+    --cyan-soft: rgba(34, 211, 245, 0.14);
     --card: linear-gradient(180deg, rgba(22, 32, 40, 0.95), rgba(14, 22, 28, 0.95));
+    --card-shadow: inset 0 1px 0 var(--sheen), 0 10px 26px rgba(0, 0, 0, 0.45);
+    --row-fill: linear-gradient(180deg, rgba(16, 38, 54, 0.9), rgba(8, 24, 36, 0.9)) padding-box;
+    --row-line: linear-gradient(rgba(126, 170, 196, 0.2), rgba(126, 170, 196, 0.2));
+    --row-light: var(--row-line) border-box;
   }
 }
 
@@ -167,6 +197,16 @@ body {
     linear-gradient(180deg, var(--bg) 0%, var(--bg-low) 100%);
   background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
+}
+/* Bureau (s1-13) : noir entre les cartes, une lueur bleutée sous l'en-tête et au bas de la page. */
+@media (min-width: 64rem) {
+  body {
+    background-image:
+      radial-gradient(58rem 15rem at 58% -4rem, rgba(0, 62, 104, 0.34), transparent 72%),
+      radial-gradient(32rem 5rem at 40% 100%, rgba(20, 58, 96, 0.24), transparent 74%),
+      radial-gradient(18rem 4rem at 88% 100%, rgba(14, 52, 86, 0.2), transparent 74%),
+      linear-gradient(180deg, var(--bg) 0, var(--bg) calc(100% - 3.5rem), var(--bg-low) 100%);
+  }
 }
 
 a { color: var(--accent); text-underline-offset: 0.18em; }
@@ -223,7 +263,6 @@ a:hover { text-decoration-thickness: 2px; }
    Les classes i-* choisissent l'icône ; l'emplacement et la taille dépendent du composant. */
 [class*=" i-"]::before,
 [class^="i-"]::before,
-.summary .tile::before,
 .field-menu .button::before,
 .field-actions .button::before,
 .field-actions button::before,
@@ -672,9 +711,13 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     padding: 0.5rem 0.5rem 1.95rem;
     overflow-y: auto;
     scrollbar-width: none;
-    background: linear-gradient(180deg, #000d18, #010b14 70%, #010d18);
-    border-right: 1px solid rgba(20, 130, 170, 0.55);
-    box-shadow: 1px 0 0 rgba(0, 0, 0, 0.6), 6px 0 18px rgba(0, 90, 160, 0.12);
+    /* Trait de lumière du bord droit (s1-13) : éteint en haut, cyan vif au milieu, bleu en bas. */
+    background:
+      linear-gradient(180deg, rgba(0, 90, 130, 0.4) 0, rgba(0, 110, 150, 0.6) 17%, #02b4c6 25%, #02bccb 58%, #007a8c 70%, #015a7a 90%, #006a99 100%) right / 1.5px 100% no-repeat,
+      radial-gradient(130% 12rem at 50% 100%, rgba(0, 48, 82, 0.26), transparent),
+      var(--sidebar);
+    border-right: 0;
+    box-shadow: 1px 0 3px rgba(0, 0, 0, 0.9);
   }
   /* Traînée lumineuse en bas du menu latéral (arc bleu → vert, M4) : un élément du menu, après
      sa dernière rubrique, jamais dessus, à toutes les hauteurs d'écran (D-209). En bas de l'écran
@@ -685,12 +728,20 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   .signed-in .site-header::after { content: none; }
   .signed-in .site-nav[popover] { margin-bottom: auto; }
   .side-streak {
+    position: relative;
     display: block;
-    flex: 0 1 7.65rem;
+    flex: 0 1 5.45rem;
     min-height: 3rem;
     margin: -1.2rem -0.5rem 0;
-    background: var(--streak-side) center / 100% 100% no-repeat;
     pointer-events: none;
+  }
+  /* Le ruban tient dans la boîte ; seul son halo en déborde, derrière les rubriques (L8). */
+  .side-streak::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -28% 0 -14%;
+    background: var(--streak-side) center / 100% 100% no-repeat;
   }
   .menu-button, .nav-close { display: none; }
   /* Logo à la place et à la taille de celui de la maquette : un bloc de 181 × 107 px sur un
@@ -720,31 +771,56 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     box-shadow: none;
   }
   .site-nav { gap: 1px; }
+  /* Icônes à la taille de s1-13 (dessins de 23 à 25 px, 31 px pour les personnages, plus larges) ;
+     le texte garde sa place. */
   .nav-link {
-    gap: 1.2rem;
+    gap: 1.05rem;
     min-height: 38px;
-    padding: 0 0.2rem 0 0.95rem;
+    padding: 0 0.2rem 0 0.9rem;
     font-size: 0.875rem;
     line-height: 1.15;
     border-radius: 11px;
   }
-  .nav-link::before { width: 1.4rem; height: 1.4rem; }
-  /* Rubrique ouverte : bleu vif cerné de cyan, halo fort, un peu plus haute que le pas du menu
-     (41 px), comme la maquette. */
+  .nav-link::before { width: 1.6rem; height: 1.6rem; }
+  .nav-link.i-users::before { width: 1.95rem; height: 1.95rem; margin: 0 -0.175rem; }
+  /* Rubrique ouverte (s1-13, mesures du lot L8) : bleu nuit au centre, éclairée par ses bords,
+     cernée d'un cyan qui passe au blanc par éclats ; un peu plus haute que le pas du menu (41 px). */
   .nav-link[aria-current="page"] {
     min-height: 42px;
     margin: -2px 0;
-    background: linear-gradient(180deg, #0a63d6 0%, #0547a8 30%, #02286a 50%, #0547a8 72%, #0a6ce0 100%);
-    border: 2px solid #12b2fd;
+    background:
+      radial-gradient(1.5rem 1.1rem at 0 0, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
+      radial-gradient(1.5rem 1.1rem at 100% 0, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
+      radial-gradient(1.5rem 1.1rem at 0 100%, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
+      radial-gradient(1.5rem 1.1rem at 100% 100%, rgba(0, 210, 255, 0.7), rgba(0, 150, 255, 0.35) 45%, rgba(0, 120, 255, 0)) padding-box,
+      linear-gradient(90deg, rgba(0, 144, 255, 0.95), rgba(0, 108, 255, 0.68) 4%, rgba(0, 86, 238, 0.24) 10%, rgba(0, 80, 230, 0) 18%) padding-box,
+      linear-gradient(270deg, rgba(0, 144, 255, 0.95), rgba(0, 108, 255, 0.68) 4%, rgba(0, 86, 238, 0.24) 10%, rgba(0, 80, 230, 0) 18%) padding-box,
+      radial-gradient(34% 0.8rem at 74% 0, rgba(0, 164, 255, 0.75), rgba(0, 120, 240, 0)) padding-box,
+      linear-gradient(180deg, #00469c 0, #002c6e 30%, #01225a 52%, #01286a 72%, #00499e 100%) padding-box,
+      radial-gradient(12% 0.7rem at 7% 0, #f4ffff, rgba(244, 255, 255, 0)) border-box,
+      radial-gradient(16% 0.7rem at 65% 0, #eaffff, rgba(234, 255, 255, 0)) border-box,
+      radial-gradient(14% 0.7rem at 50% 100%, #eaffff, rgba(234, 255, 255, 0)) border-box,
+      linear-gradient(90deg, #06f2ff, #00c4ff 28%, #04e6ff 66%, #02f4ff) border-box;
+    border: 1.6px solid transparent;
     border-radius: 12px;
-    box-shadow: 0 0 6px rgba(0, 200, 255, 0.95), 0 0 18px rgba(0, 140, 255, 0.75), inset 0 0 10px rgba(40, 190, 255, 0.55);
+    box-shadow:
+      -8px -2px 13px -4px rgba(0, 104, 255, 1), 7px -1px 11px -4px rgba(0, 110, 255, 0.85), 0 0 4px rgba(0, 124, 220, 0.4),
+      inset 0 0 0 1px rgba(0, 192, 255, 0.55), inset 0 0 6px rgba(0, 156, 255, 0.75), inset 0 0 14px rgba(0, 106, 240, 0.55);
   }
   /* « Bons régie / Demandes » sur deux lignes, comme la maquette (D-144). */
   .nav-link--two { min-height: 44px; padding-top: 0.25rem; padding-bottom: 0.25rem; }
   .nav-link--two[aria-current="page"] { min-height: 48px; }
   .nav-link .nav-text { min-width: 0; }
-  /* Pastille rouge de 27 px, chiffre blanc bien lisible (M4). */
-  .nav-badge { min-width: 1.65rem; height: 1.65rem; margin-right: 0.35rem; font-size: 1rem; }
+  /* Pastille rouge de 27 px, chiffre blanc bien lisible (M4) : rouge pur éclairé par le haut
+     (s1-13, L8), assez sombre derrière le chiffre (contraste 4,5:1). */
+  .nav-badge {
+    min-width: 1.65rem;
+    height: 1.65rem;
+    margin-right: 0.35rem;
+    font-size: 1rem;
+    background: linear-gradient(180deg, #ff6a58 0, #f5281f 12%, #e40807 24%, #de0405 64%, #ec0a08 84%, #f8443a);
+    box-shadow: 0 0 0 1px rgba(36, 0, 4, 0.8), 0 0 10px rgba(255, 24, 18, 0.5);
+  }
   /* Écran peu haut (« Employés » : 576 px) : traînée plus petite et plus basse, comme sur sa
      maquette (D-136) ; logo et rubriques serrés comme elle, 0,9 rem sous le logo et rubriques au
      pas de 38 px ; avec une rubrique de plus que la maquette, la traînée rétrécit encore pour
@@ -766,16 +842,17 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
-  /* Traînée lumineuse sous l'en-tête de la page : derrière la fin de la date, jusque sous le
-     compte (M4) ; elle passe sous le texte, jamais dessus. */
+  /* Traînée lumineuse sous l'en-tête de la page : elle part après la date et finit sous le compte
+     (s1-13, L8) ; elle passe sous le texte, jamais dessus. La boîte compte aussi la place du halo :
+     le ruban occupe le tiers du milieu. */
   .signed-in .main-col::before {
     content: "";
     position: absolute;
     z-index: -1;
-    top: 1.9rem;
-    left: 8.5rem;
-    right: 9.65rem;
-    height: 3.35rem;
+    top: 0.95rem;
+    left: 12.25rem;
+    right: 11.1rem;
+    height: 5.27rem;
     background: var(--streak-head) center / 100% 100% no-repeat;
     pointer-events: none;
   }
@@ -1047,7 +1124,8 @@ div.section {
   box-shadow: var(--card-shadow);
 }
 @media (min-width: 64rem) {
-  .card, dl.details, .content section, fieldset.section, div.section { padding: 1.1rem 1.25rem; }
+  /* Bordure transparente : elle laisse voir le bord lumineux, dernière couche de « --card ». */
+  .card, dl.details, .content section, fieldset.section, div.section { padding: 1.1rem 1.25rem; border: 1.5px solid transparent; }
 }
 .content section > :first-child { margin-top: 0; }
 .content section > :last-child { margin-bottom: 0; }
@@ -1759,7 +1837,11 @@ table.planning th[scope="row"] .hint,
 /* Planning : jour férié ou fermeture en tête de colonne de la semaine (« Fermé », nom au survol
    et pour le lecteur d'écran), et nom du jour férié coupé proprement dans le mois. */
 table.planning thead th.emp-closed { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.05) 6px 12px); }
-.emp-closed-label { display: block; color: var(--amber-text); font-size: 0.72rem; font-weight: 700; }
+/* « Fermé » à la suite de la date, sur sa ligne ; dessous seulement si la colonne est trop étroite :
+   les jours restent alors centrés en hauteur (L8). */
+table.planning.planning--compact thead th.emp-closed { white-space: normal; }
+.emp-closed-label { display: inline-block; margin-left: 0.35rem; color: var(--amber-text); font-size: 0.72rem; font-weight: 700; line-height: 1.1; }
+.today > .emp-closed-label { color: #ffffff; }
 .emp-holiday { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 @media (max-width: 48rem) {
   .emp-head { grid-template-columns: auto minmax(0, 1fr); }
@@ -1812,6 +1894,16 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   color: #ffffff;
   background: linear-gradient(180deg, #e3303a, #b9141f);
   box-shadow: 0 0 8px rgba(255, 40, 50, 0.45);
+}
+/* Au bureau (s1-13) : rouge sombre au centre, éclairé par un bord vif. */
+@media (min-width: 64rem) {
+  .badge.urgent {
+    padding-top: 0;
+    padding-bottom: 0;
+    background: linear-gradient(180deg, #cc0402, #a40504 34%, #920505 58%, #a20302 80%, #c40302) padding-box, linear-gradient(180deg, #ff2a1e, #f40a05) border-box;
+    border: 1.6px solid transparent;
+    box-shadow: 0 0 8px rgba(255, 26, 14, 0.4), inset 0 0 5px rgba(255, 20, 8, 0.6);
+  }
 }
 .status {
   color: var(--sky-text);
@@ -2043,14 +2135,23 @@ dl.details dd { margin: 0; }
   padding: 0;
   margin: 0 0 1.25rem;
 }
-/* Tuiles (M4) : bord cyan vif et halo, lueur en bas ; carré d'icône bleu à bord clair, icône
-   cyan ; « À facturer » en vert plein, icône vert lime. */
+/* Tuiles (M4 ; lumière mesurée sur s1-13, lot L8) : presque noires au centre, éclairées par leurs
+   bords. La forme des lueurs et les éclats blancs du bord sont communs ; une tuile ne change que
+   ses couleurs : « --tile-near » et « --tile-far » (r, v, b) pour la lueur contre le bord et plus
+   loin, « --tile-left » pour son coin gauche, « --tile-core » le centre, « --tile-rim » le bord,
+   « --tile-box » et « --tile-mark » (r, v, b) le carré d'icône (::before), « --tile-ink » l'icône
+   (::after), prise au dessin commun. */
 .summary .tile {
   --icon: var(--i-dot);
-  --tile: #1cb6ff;
-  --tile-glow: rgba(0, 165, 255, 0.6);
-  --tile-box: linear-gradient(180deg, #0f78f0 0%, #0a52c0 48%, #07337f 100%);
-  --tile-box-edge: #38c8ff;
+  --tile-icon: 2.05rem;
+  --tile-near: 0, 162, 255;
+  --tile-far: 0, 80, 196;
+  --tile-left: 0, 92, 184;
+  --tile-core: linear-gradient(#00121d, #00121d) padding-box;
+  --tile-rim: linear-gradient(90deg, #0fb0ff, #05d8f6 42%, #05d8f6 82%, #03bfe0) border-box;
+  --tile-ink: linear-gradient(180deg, #14ecff, #00f6fc);
+  --tile-box: linear-gradient(180deg, #007ef9 0, #0052c4 14%, #00347e 32%, #001f52 50%, #001a3e 74%, #003a8a 100%);
+  --tile-mark: 30, 160, 255;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas: "icon label" "icon count";
@@ -2061,52 +2162,75 @@ dl.details dd { margin: 0; }
   padding: 0.45rem 0.85rem 0.45rem 0.8rem;
   color: var(--text);
   text-decoration: none;
-  background: linear-gradient(180deg, rgba(5, 20, 36, 0.97), rgba(2, 12, 24, 0.97));
-  border: 1.5px solid var(--tile);
+  background:
+    radial-gradient(12% 0.3rem at 65% 0, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0)) padding-box,
+    radial-gradient(35% 1.25rem at 65% 0, rgba(var(--tile-near), 1), rgba(var(--tile-near), 0.66) 16%, rgba(var(--tile-near), 0.34) 40%, rgba(var(--tile-near), 0.12) 70%, rgba(var(--tile-near), 0)) padding-box,
+    radial-gradient(12% 0.24rem at 68% 100%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0)) padding-box,
+    radial-gradient(40% 1rem at 73% 100%, rgba(var(--tile-near), 0.9), rgba(var(--tile-near), 0.48) 18%, rgba(var(--tile-near), 0.21) 42%, rgba(var(--tile-near), 0.06) 70%, rgba(var(--tile-near), 0)) padding-box,
+    radial-gradient(18% 1.2rem at 100% 100%, rgba(var(--tile-near), 0.5), rgba(var(--tile-near), 0.15) 50%, rgba(var(--tile-near), 0)) padding-box,
+    radial-gradient(17% 1.4rem at 0 100%, rgba(var(--tile-left), 0.92), rgba(var(--tile-left), 0.28) 50%, rgba(var(--tile-left), 0)) padding-box,
+    linear-gradient(180deg, rgba(var(--tile-far), 0.5) 0, rgba(var(--tile-far), 0.34) 0.4rem, rgba(var(--tile-far), 0.16) 0.85rem, rgba(var(--tile-far), 0) 1.9rem) padding-box,
+    linear-gradient(0deg, rgba(var(--tile-far), 0.24), rgba(var(--tile-far), 0) 0.8rem) padding-box,
+    var(--tile-core),
+    radial-gradient(14% 0.75rem at 65% 0, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0)) border-box,
+    radial-gradient(9% 0.75rem at 3% 0, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0)) border-box,
+    radial-gradient(10% 0.75rem at 18% 100%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0)) border-box,
+    radial-gradient(14% 0.75rem at 68% 100%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)) border-box,
+    var(--tile-rim);
+  border: 1.6px solid transparent;
   border-radius: 12px;
-  box-shadow: 0 0 7px var(--tile-glow), 0 0 20px rgba(0, 120, 255, 0.28), inset 0 -12px 18px -10px var(--tile-glow);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 8px rgba(var(--tile-far), 0.55),
+    inset 0 0 0 1px rgba(var(--tile-near), 0.32), inset 0 0 3px rgba(var(--tile-near), 0.3), inset 0 0 12px rgba(var(--tile-far), 0.75);
   transition: box-shadow 120ms ease;
 }
-.summary .tile::before {
+.summary .tile::before, .summary .tile::after {
+  content: "";
   grid-area: icon;
   box-sizing: border-box;
   width: 2.9rem;
   height: 2.9rem;
-  padding: 0;
-  border-radius: 10px;
-  background-color: transparent;
-  -webkit-mask: none;
-  mask: none;
-  background-image: var(--icon), var(--tile-box);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 1.9rem, 100%;
-  box-shadow: inset 0 0 0 1.5px var(--tile-box-edge), 0 0 10px var(--tile-glow);
 }
-.summary a.tile:hover { box-shadow: 0 0 10px var(--tile-glow), 0 0 28px rgba(0, 120, 255, 0.4), inset 0 -12px 18px -10px var(--tile-glow); }
+.summary .tile::before {
+  border: 1.6px solid transparent;
+  border-radius: 11px;
+  background: var(--tile-box) padding-box, linear-gradient(180deg, rgb(var(--tile-mark)), rgba(var(--tile-mark), 0.5) 80%, rgba(var(--tile-mark), 0.7)) border-box, linear-gradient(#00060e, #00060e) border-box;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 9px rgba(0, 0, 0, 0.75), inset 0 0 7px rgba(var(--tile-mark), 0.42);
+}
+.summary .tile::after {
+  background: var(--tile-ink);
+  -webkit-mask: var(--icon) center / var(--tile-icon) no-repeat;
+  mask: var(--icon) center / var(--tile-icon) no-repeat;
+}
+.summary a.tile:hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 15px rgba(var(--tile-near), 0.6), inset 0 0 20px rgba(var(--tile-far), 0.9); }
 .summary .label { grid-area: label; align-self: end; color: #f2f7fb; font-size: 0.9375rem; font-weight: 400; line-height: 1.2; }
 .summary .count { grid-area: count; align-self: start; display: block; font-size: 1.8rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+/* L'ombre noire derrière les textes de la maquette : le mot reste lisible sur la lueur. */
+.summary .label, .summary .count { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 9px rgba(0, 0, 0, 0.7); }
 @media (max-width: 40rem) {
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
   .summary .tile { grid-template-columns: 1fr; grid-template-areas: "icon" "label" "count"; row-gap: 0.3rem; padding: 0.75rem 0.8rem; }
-  .summary .tile::before { width: 2.5rem; height: 2.5rem; background-size: 1.4rem, 100%; }
+  .summary .tile { --tile-icon: 1.75rem; }
+  .summary .tile::before, .summary .tile::after { width: 2.5rem; height: 2.5rem; }
   .summary .label { font-size: 0.95rem; }
   .summary .count { font-size: 1.55rem; }
 }
-/* Icônes des tuiles : traits cyan (vert lime pour « À facturer ») dessinés en image ; le carré
-   de couleur est le fond. La tuile des chantiers est dans la partie « Chantiers » (lot F5) ;
-   celle des documents attend le lot F8 : « À planifier » prend sa place (D-138, D-220). */
-.summary a[href="/a-planifier/"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M12 13v5M9.5 15.5h5'/%3E%3C/svg%3E"); }
-.summary a[href="/planning/jour/"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 6.4a4.2 4.2 0 0 0-5.5 5.3L3.8 17a1.9 1.9 0 0 0 2.7 2.7l5.3-5.3a4.2 4.2 0 0 0 5.3-5.5L14.4 11.6l-2.2-.4-.4-2.2z'/%3E%3C/svg%3E"); }
-.summary a[href="/a-reprogrammer/"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5'/%3E%3Cpath d='M20.5 3.5v5h-5'/%3E%3C/svg%3E"); }
-/* « À facturer » : tuile verte pleine, comme dans la maquette. */
+/* Icône de chaque tuile : le dessin commun (« --i-… »), jamais une copie. La tuile des chantiers
+   est dans la partie « Chantiers » (lot F5), celle des documents avec le lot F8 (D-138, D-220). */
+.summary a[href="/a-planifier/"] { --icon: var(--i-calendar-plus); }
+.summary a[href="/planning/jour/"] { --icon: var(--i-wrench); --tile-icon: 2.1rem; }
+.summary a[href="/a-reprogrammer/"] { --icon: var(--i-refresh); }
+/* « À facturer » (s1-13) : verte aux bords, sombre au centre ; bord jaune-vert, icône lime. */
 .summary a[href="/a-facturer/"] {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4ff3c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-3-2-3 2-3-2-3 2z'/%3E%3Cpath d='M9 8h6M9 12h6M9 16h3'/%3E%3C/svg%3E");
-  --tile: #74f23c;
-  --tile-glow: rgba(110, 240, 60, 0.55);
-  --tile-box: linear-gradient(180deg, #2f9a22 0%, #1b6e17 50%, #0f4a10 100%);
-  --tile-box-edge: #8dff4a;
-  background: linear-gradient(180deg, #1d7c1b 0%, #145f14 55%, #0e4a10 100%);
+  --icon: var(--i-report);
+  --tile-near: 56, 240, 0;
+  --tile-far: 40, 124, 0;
+  --tile-left: 44, 116, 0;
+  --tile-core: linear-gradient(#012703, #012703) padding-box;
+  --tile-rim: linear-gradient(90deg, #d2e612, #78e20a 22%, #e4f91c 46%, #d8f614 82%, #dcf418) border-box;
+  --tile-ink: linear-gradient(180deg, #8ade00, #b2ff06 60%, #84f800);
+  --tile-box: linear-gradient(180deg, #269201 0, #177000 16%, #083f00 40%, #011d00 70%, #134501 100%);
+  --tile-mark: 96, 210, 4;
 }
 .summary a[href="/a-facturer/"] .label { color: #ffffff; }
 
@@ -2126,12 +2250,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 .dashboard .card-head { gap: 0.5rem; margin-bottom: 0.45rem; }
 .dashboard .card-head h2 { margin: 0; }
 .dashboard .see-all { min-height: 2rem; font-size: 0.875rem; white-space: nowrap; }
-/* Cartes du tableau de bord : bord clair plus marqué et léger halo, comme la maquette. */
-.dashboard .card {
-  border: 1.5px solid rgba(150, 200, 225, 0.5);
-  border-radius: 12px;
-  box-shadow: 0 0 10px rgba(60, 160, 220, 0.22), inset 0 1px 0 rgba(200, 235, 255, 0.14), 0 10px 26px rgba(0, 0, 0, 0.45);
-}
+.dashboard .card { border-radius: 12px; }
 /* Blocs des fonctions à venir : leur cadre, « Bientôt », une phrase vraie, rien d'inventé. */
 .soon-tag {
   flex: none;
@@ -2170,12 +2289,16 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-side { contain: size; }
   .dash-side > .ws-deadlines { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
   .dash-side .ws-deadline-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-  /* « Voir tout » des deux cartes de droite réduit à son chevron, à 24 px de haut (la cible
-     minimale des écrans d'ordinateur, WCAG 2.2) : l'en-tête garde la hauteur de son titre. */
-  .dash-side .see-all { min-height: 1.5rem; }
+  /* « Voir tout » à 24 px de haut (la cible minimale des écrans d'ordinateur, WCAG 2.2), réduit à
+     son chevron dans les deux cartes de droite : l'en-tête garde la hauteur de son titre. */
+  .dashboard .see-all { min-height: 1.5rem; }
   .dash-bottom { grid-area: bottom; grid-template-columns: minmax(0, 340fr) minmax(0, 353fr) minmax(0, 318fr); gap: 0.75rem; }
   .dashboard .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
-  .dashboard .card { padding: 0.55rem 0.7rem 0.7rem; }
+  /* Titre à 20 px du haut de la carte, rangées à 7 px de ses côtés, comme s1-13 (lot L8). */
+  .dashboard .card { padding: 0.35rem 0.45rem 0.55rem; }
+  .dashboard .card-head { min-height: 1.7rem; margin-bottom: 0.25rem; }
+  .dash-bottom .card-head { padding-left: 0.4rem; }
+  .dashboard .card > :is(.hint, .dash-empty) { margin-left: 0.25rem; margin-right: 0.25rem; }
   .dashboard .dash-planning { padding: 0.45rem 0.45rem 0.6rem; }
   /* En-tête du planning sur une ligne (M4) : titre, semaine, vues, « Aujourd'hui ». */
   .dash-planning { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: center; column-gap: 0.75rem; }
@@ -2197,7 +2320,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .dash-planning table.planning thead th { position: sticky; top: 0; z-index: 1; background-color: #081d2d; }
+  .dash-planning table.planning thead th { position: sticky; top: 0; z-index: 1; background-color: #04131c; }
 }
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }
@@ -2215,16 +2338,35 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
     width: 24px;
     min-width: 24px;
     min-height: 24px;
-    background: #0d1f2c;
-    border: 1px solid rgba(150, 190, 215, 0.45);
-    border-radius: 7px;
+    background: linear-gradient(180deg, #263f4b, #172832 70%, #1a2b38);
+    border: 1px solid rgba(96, 134, 152, 0.55);
+    border-radius: 10px;
   }
   .dash-planning .week-nav a.week-step:hover { background: #13324a; border-color: var(--cyan); }
   .dash-planning .week-nav a.week-step::before { width: 0.85rem; height: 0.85rem; }
-  .dash-planning .segmented { padding: 1px; border-radius: 8px; }
+  .dash-planning .segmented, .dash-planning .today-link {
+    background:
+      linear-gradient(180deg, #02080d, #030b11) padding-box,
+      linear-gradient(180deg, rgba(214, 234, 242, 0.72), rgba(120, 160, 178, 0.36) 55%, rgba(170, 206, 218, 0.6)) border-box;
+    border: 1.6px solid transparent;
+    border-radius: 8px;
+  }
+  .dash-planning .segmented { padding: 0; }
   .dash-planning .segmented a, .dash-planning .today-link { min-height: 24px; padding: 0 0.5rem; font-size: 0.78rem; white-space: nowrap; }
-  .dash-planning .segmented a { border-radius: 7px; }
-  .dash-planning .today-link { min-height: 26px; padding: 0 0.45rem; border-radius: 8px; }
+  .dash-planning .segmented a { border-radius: 8px; }
+  .dash-planning .today-link { min-height: 26px; padding: 0 0.45rem; }
+  /* La vue choisie (s1-13, mesures du lot L8) : éclairée par ses bords, cernée de cyan vif ; elle
+     recouvre le bord du cadre. */
+  .dash-planning .segmented a[aria-current] {
+    margin: -1.6px;
+    color: #2df4fe;
+    background:
+      linear-gradient(180deg, #0078e6 0, #0058bc 12%, #003f8c 26%, #001d4a 46%, #00173c 58%, #002f6e 76%, #0056b0 91%, #0070cc 100%) padding-box,
+      linear-gradient(180deg, #4ef6fe, #08b2f2 48%, #02d2f8) border-box;
+    border: 1.6px solid transparent;
+    box-shadow: 0 0 8px rgba(0, 128, 226, 0.7), inset 0 0 7px rgba(0, 122, 234, 0.75);
+  }
+  .dash-planning :is(.segmented a, .today-link):hover { border-color: rgba(8, 226, 250, 0.7); }
 }
 .dash-planning .table-wrap { margin: 0 -0.2rem; }
 /* « Voir tout » des urgentes (D-207) : le chevron seul, à droite du titre ; le mot reste lu. Le
@@ -2250,12 +2392,17 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   color: var(--text);
   font-weight: 400;
   text-decoration: none;
-  background: linear-gradient(180deg, rgba(16, 38, 54, 0.9), rgba(8, 24, 36, 0.9));
-  border: 1px solid rgba(126, 170, 196, 0.2);
+  background: var(--row-mark) left / 4px 100% no-repeat border-box, var(--row-fill), var(--row-light);
+  border: 1px solid transparent;
   border-radius: 10px;
+  /* Trait rouge d'une urgente ou d'un retard : 4 px, droit à l'intérieur, coupé par l'arrondi. */
+  --row-mark: linear-gradient(transparent, transparent);
+}
+@media (min-width: 64rem) {
+  .dash-row { border-width: 1.6px; }
 }
 .dash-row:hover { border-color: rgba(34, 211, 245, 0.55); }
-.dash-row::before { width: 1.25rem; height: 1.25rem; background-color: #e8f1f8; }
+.dash-row::before { width: 1.25rem; height: 1.25rem; background-color: #f4f9fc; }
 .dash-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 /* « position: relative » : le texte caché pour les lecteurs d'écran d'un titre coupé reste dans
    son cadre, sinon il élargit la page (défilement horizontal). */
@@ -2268,12 +2415,11 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: "icon title title" "icon sub badge";
   align-items: center;
-  column-gap: 0.55rem;
+  column-gap: 0.5rem;
   row-gap: 0;
-  min-height: 2.35rem;
-  padding: 0.15rem 1.3rem 0.15rem 0.5rem;
-  border-left: 3px solid #ff3b47;
-  box-shadow: -3px 0 10px rgba(255, 40, 50, 0.25);
+  min-height: 2.6rem;
+  padding: 0.15rem 1.45rem 0.15rem 0.5rem;
+  --row-mark: linear-gradient(90deg, #ff2622, #fa0c0e 45%, #ff1613);
 }
 .dash-row--urgent .dash-row-text { display: contents; }
 .dash-row--urgent::before { grid-area: icon; align-self: start; width: 1.1rem; height: 1.1rem; margin-top: 0.1rem; }
@@ -2281,11 +2427,12 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
    d'écran (et dans l'infobulle). */
 .dash-row--urgent .dash-row-title { grid-area: title; font-size: 0.8125rem; line-height: 1.3; }
 .dash-row--urgent .dash-row-sub { grid-area: sub; min-width: 0; font-size: 0.78rem; line-height: 1.3; }
-.dash-row--urgent .badge { grid-area: badge; padding: 0 0.45rem; font-size: 0.7rem; line-height: 1.25; }
+.dash-row--urgent .badge { grid-area: badge; padding: 0 0.4rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
+/* Le chevron près du bord, à 8 px du badge (s1-13) : ils se touchaient. */
 .dash-row--urgent::after {
   content: "";
   position: absolute;
-  right: 0.6rem;
+  right: 0.1rem;
   top: 50%;
   width: 1.1rem;
   height: 1.1rem;
@@ -2293,25 +2440,50 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   background: var(--chevron) center / contain no-repeat;
 }
 h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color: #ff3b47; }
+/* Titres du tableau de bord (s1-13, lot L8) : icônes à la taille de la maquette ; blanches pour les
+   échéances et les documents, rouge vif pour les urgentes. */
+.dashboard h2.dash-title.i-helmet::before, .dashboard h2.dash-title.i-alert::before { width: 1.7rem; height: 1.7rem; }
+.dashboard h2.dash-title.i-calendar::before, .dashboard h2.dash-title.i-file::before { width: 1.6rem; height: 1.6rem; background-color: #ffffff; }
+.dashboard h2.dash-title.i-alert::before { background-color: #ff1a1a; }
+/* « Voir tout » (s1-13) : bleu très pâle, chevron blanc. */
+.dashboard .see-all { color: #a8f6fd; }
+.dashboard .see-all::after { background-color: #ffffff; }
 /* Interventions du jour (M4) : une liste à traits fins ; lieu, créneau, état en icône (coche,
    horloge, alerte). */
-.dash-rows--today { gap: 0; overflow: hidden; border: 1px solid rgba(126, 170, 196, 0.18); border-radius: 10px; }
-.dash-rows--today .dash-row { gap: 0.55rem; min-height: 1.75rem; padding: 0.1rem 0.55rem; font-size: 0.8125rem; border: 0; border-radius: 0; }
-.dash-rows--today > li + li .dash-row { border-top: 1px solid rgba(126, 170, 196, 0.16); }
+.dash-rows--today { gap: 0; overflow: hidden; background: var(--row-fill), var(--row-light); border: 1.6px solid transparent; border-radius: 10px; }
+.dash-rows--today .dash-row { gap: 0.7rem; min-height: 1.875rem; padding: 0.1rem 0.3rem 0.1rem 0.55rem; font-size: 0.8125rem; background: none; border: 0; border-radius: 0; }
+.dash-rows--today > li + li .dash-row { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
 .dash-rows--today .dash-row:hover { background: rgba(34, 120, 180, 0.18); }
-.dash-rows--today .dash-row::before { width: 1.05rem; height: 1.05rem; }
+.dash-rows--today .dash-row::before { width: 1.06rem; height: 1.06rem; }
 .dash-rows--today .dash-row-title { font-size: 0.8125rem; font-weight: 400; }
-.dash-row-when { flex: none; color: #e8f1f8; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.state-dot { --icon: var(--i-clock); flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; border-radius: 999px; }
-.state-dot::before { content: ""; width: 1.2rem; height: 1.2rem; background-color: #dfe8ef; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
-.state-dot--done { --icon: var(--i-check); background: radial-gradient(circle at 50% 35%, #5cf06a, #1fae31); box-shadow: 0 0 8px rgba(52, 226, 74, 0.6); }
-.state-dot--done::before { width: 0.85rem; height: 0.85rem; background-color: #ffffff; }
-.state-dot--urgent { --icon: var(--i-alert-circle); }
-.state-dot--urgent::before { background-color: #ff4b4b; }
+.dash-row-when { flex: none; color: #ffffff; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+/* États : une pastille de 21 px, cernée comme sur la maquette (horloge dans un anneau gris, coche
+   blanche sur un vert vif à bord citron, alerte rouge sur un fond rouge sombre). */
+.state-dot {
+  --icon: var(--i-clock);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  background: linear-gradient(#060b11, #060b11) padding-box, linear-gradient(180deg, #6a7781, #2b3a45 45%, #27353f) border-box;
+  border: 1.6px solid transparent;
+  border-radius: 999px;
+}
+.state-dot::before { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: #ffffff; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.state-dot--done {
+  --icon: var(--i-check);
+  background: radial-gradient(circle at 50% 50%, #089602, #17ad05 46%, #37d402 86%) padding-box, linear-gradient(180deg, #b6f404, #5ee402 50%, #70ff06) border-box;
+  box-shadow: 0 0 9px rgba(56, 220, 8, 0.6);
+}
+.state-dot--done::before { width: 1rem; height: 1rem; }
+.state-dot--urgent { --icon: var(--i-alert-circle); background: radial-gradient(circle, #64060d, #3a090f 72%); box-shadow: 0 0 9px rgba(255, 34, 26, 0.45); }
+.state-dot--urgent::before { width: 1.55rem; height: 1.55rem; background-color: #ff2d22; }
 .state-dot--live { --icon: var(--i-play); }
-.state-dot--live::before { width: 1.1rem; height: 1.1rem; background-color: var(--accent); }
+.state-dot--live::before { width: 0.7rem; height: 0.7rem; background-color: var(--accent); }
 .state-dot--later { --icon: var(--i-refresh); }
-.state-dot--later::before { background-color: var(--amber); }
+.state-dot--later::before { width: 0.85rem; height: 0.85rem; background-color: var(--amber); }
 
 /* Tuiles d'accès (M5 : Planning, Heures, Congés, Absences) : icône cyan et libellé. */
 .quick-tiles {
@@ -2464,25 +2636,29 @@ table.planning th:first-child { width: 10.5rem; padding-left: 0.6rem; }
 /* La ligne des jours est un bandeau arrondi à bord clair, comme la maquette. */
 table.planning thead th {
   padding: 0.2rem 0.3rem;
+  vertical-align: middle;
   color: #e8f1f8;
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0;
   text-align: center;
   text-transform: none;
-  background: rgba(8, 26, 40, 0.92);
-  border-top: 1px solid rgba(150, 200, 225, 0.28);
-  border-bottom: 1px solid rgba(150, 200, 225, 0.28);
-  border-left: 1px solid rgba(126, 170, 196, 0.14);
+  background: #04131c;
+  border-top: 1px solid rgba(158, 200, 218, 0.46);
+  border-bottom: 1px solid rgba(166, 206, 222, 0.6);
+  border-left: 1px solid rgba(140, 182, 202, 0.42);
 }
-table.planning thead th:first-child { text-align: left; border-left: 1px solid rgba(150, 200, 225, 0.28); border-radius: 10px 0 0 10px; }
-table.planning thead th:last-child { border-right: 1px solid rgba(150, 200, 225, 0.28); border-radius: 0 10px 10px 0; }
+table.planning thead th:first-child { text-align: left; border-left: 1px solid rgba(158, 200, 218, 0.3); border-radius: 10px 0 0 10px; }
+table.planning thead th:last-child { border-right: 1px solid rgba(158, 200, 218, 0.3); border-radius: 0 10px 10px 0; }
+/* Le jour en cours (s1-13) : onglet bleu, plus clair en haut et en bas, cerné de cyan, posé sur un
+   trait presque blanc. */
 table.planning thead th.today {
   color: #ffffff;
-  background: linear-gradient(180deg, #23a0ff, #0a6ae6 55%, #0058d0);
-  border-color: #3fb0ff;
+  background: linear-gradient(180deg, #00a4f8 0, #048cfc 5%, #0078ff 14%, #0064fe 26%, #005af9 45%, #005bfb 62%, #006afe 76%, #0086ff 89%, #00acf4 100%);
+  border-color: #04c4f6;
+  border-bottom-color: #7df8ff;
   border-radius: 10px 10px 0 0;
-  box-shadow: 0 -3px 14px rgba(0, 150, 255, 0.7), inset 0 1px 0 rgba(170, 225, 255, 0.7);
+  box-shadow: 0 0 6px rgba(0, 120, 255, 0.35), inset 0 0 6px rgba(0, 150, 255, 0.5);
 }
 table.planning tbody th[scope="row"] { padding: 0.3rem 0.5rem; font-size: 0.875rem; font-weight: 700; vertical-align: middle; }
 table.planning tbody tr:last-child > * { border-bottom: 0; }
@@ -2500,6 +2676,41 @@ table.planning th[scope="row"] .chip {
   border-radius: 999px;
   font-size: 0.72rem;
   box-shadow: 0 0 0 2px rgba(1, 12, 21, 0.9), 0 0 8px rgba(120, 190, 255, 0.25);
+}
+/* Au bureau (s1-13) : disque noir éclairé par le haut, initiales blanches ; la couleur de la
+   personne (D-073) en fait le tour, en fin anneau. La ligne garde ses 36 px. */
+@media (min-width: 64rem) {
+  table.planning tbody th[scope="row"] { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+  table.planning th[scope="row"] .chip {
+    width: 1.8rem;
+    height: 1.8rem;
+    color: #ffffff;
+    text-shadow: 0 1px 2px #000000;
+    background:
+      radial-gradient(circle at 50% 8%, #3a4853, #1d2932 58%, #111a21) padding-box,
+      linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.2)) border-box,
+      linear-gradient(var(--chip), var(--chip)) border-box;
+    border: 1.6px solid transparent;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 1px 4px rgba(0, 0, 0, 0.8);
+  }
+}
+/* Point vert au bord du disque (s1-13, tableau de bord) : la personne est en poste ou en
+   intervention aujourd'hui (D-181), écrit dans l'infobulle et lu par les lecteurs d'écran. Absente,
+   elle n'a pas de point : jamais la couleur seule. */
+.presence-dot { display: none; }
+@media (min-width: 64rem) {
+  .worker { position: relative; }
+  .presence-dot {
+    position: absolute;
+    left: 1.45rem;
+    top: calc(50% + 0.24rem);
+    display: block;
+    width: 0.57rem;
+    height: 0.57rem;
+    background: #1ff202;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px rgba(0, 12, 4, 0.7), 0 0 5px rgba(40, 240, 0, 0.45);
+  }
 }
 /* Colonnes des jours : traits fins et bande du jour en cours, dessinés sous les barres ; deux
    demi-journées par jour pour placer les barres. */
@@ -2520,8 +2731,14 @@ table.planning th[scope="row"] .chip {
 table.planning td.lane {
   padding: 0.3rem 0;
   background-image:
-    repeating-linear-gradient(90deg, rgba(126, 170, 196, 0.14) 0 1px, transparent 1px calc(100% / var(--days))),
-    linear-gradient(90deg, transparent calc(100% / var(--days) * (var(--today) - 1)), rgba(0, 120, 255, 0.09) calc(100% / var(--days) * (var(--today) - 1)) calc(100% / var(--days) * var(--today)), transparent calc(100% / var(--days) * var(--today)));
+    repeating-linear-gradient(90deg, rgba(132, 172, 192, 0.34) 0 1px, transparent 1px calc(100% / var(--days))),
+    linear-gradient(90deg, transparent calc(100% / var(--days) * (var(--today) - 1)), rgba(0, 120, 255, 0.06) calc(100% / var(--days) * (var(--today) - 1)) calc(100% / var(--days) * var(--today)), transparent calc(100% / var(--days) * var(--today)));
+}
+/* Traits de lumière entre les lignes (s1-13) : clairs par endroits, éteints ailleurs ; le trait
+   passe au clair à la jonction de la colonne des noms et des jours. */
+@media (min-width: 64rem) {
+  table.planning tbody th[scope="row"] { border-image: linear-gradient(90deg, rgba(120, 160, 178, 0.16), rgba(120, 160, 178, 0.3) 55%, rgba(176, 212, 226, 0.66)) 1; }
+  table.planning tbody td.lane { border-image: linear-gradient(90deg, rgba(176, 212, 226, 0.66), rgba(120, 160, 178, 0.24) 20%, rgba(160, 202, 218, 0.62) 44%, rgba(120, 160, 178, 0.24) 68%, rgba(120, 160, 178, 0.36)) 1; }
 }
 /* Les barres d'un intervenant qui se croisent passent l'une sous l'autre (placement « dense »). */
 .bars {
@@ -2534,28 +2751,40 @@ table.planning td.lane {
   padding: 0;
   list-style: none;
 }
-/* Barre « tube » de la maquette : trait bleu vif, reflet en haut et en bas, halo. Toute la
-   barre est le lien : icône, « Dépannage – rue » sur une ligne, jamais coupé au milieu d'un
-   mot ; le numéro et le créneau sont lus par les lecteurs d'écran (et dans l'infobulle). */
+/* Barre de la maquette (s1-13, mesures du lot L8) : du verre sombre au centre, éclairé en haut et
+   en bas, cerné d'un trait vif à deux éclats blancs. Chaque genre ne change que ses couleurs :
+   « --bar-core » le verre, « --bar-rim » le trait, « --bar-near » (r, v, b) la lueur, « --bar-ink »
+   l'icône. Toute la barre est le lien : icône, « Dépannage – rue » sur une ligne, jamais coupé au
+   milieu d'un mot ; le numéro et le créneau sont lus par les lecteurs d'écran (et dans l'infobulle). */
 .bar {
+  --bar-core: linear-gradient(180deg, #0068f8 0, #0058e0 8%, #0044b4 18%, #003690 30%, #002c70 46%, #00286a 62%, #002f7c 78%, #003ea4 90%, #0050c8 100%);
+  --bar-rim: linear-gradient(180deg, #08ccf4, #06a8f6);
+  --bar-near: 0, 112, 255;
+  --bar-ink: #c9f3ff;
   min-width: 0;
   height: 1.5625rem;
   margin: 0 0.2rem;
-  background: linear-gradient(180deg, #0a6ff0 0%, #0a4cc2 22%, #062e84 50%, #0a43b0 78%, #0b62e0 100%);
-  border: 1.5px solid #2a9bff;
+  background:
+    var(--bar-core) padding-box,
+    radial-gradient(5rem 0.5rem at 84% 0, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0)) border-box,
+    radial-gradient(4rem 0.5rem at 80% 100%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0)) border-box,
+    var(--bar-rim) border-box;
+  border: 1.6px solid transparent;
   border-radius: 6px;
-  box-shadow: 0 0 8px rgba(0, 140, 255, 0.7), inset 0 0 6px rgba(80, 180, 255, 0.35);
+  box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
 }
 /* Urgente : barre rouge et icône d'alerte, jamais la couleur seule ; « Urgent » est lu par les
-   lecteurs d'écran et écrit au téléphone. */
-.bar--urgent {
-  background: linear-gradient(180deg, #e02a36 0%, #b3141f 22%, #6e0a12 50%, #a8121d 78%, #d8222e 100%);
-  border-color: #ff5a64;
-  box-shadow: 0 0 8px rgba(255, 40, 50, 0.6), inset 0 0 6px rgba(255, 150, 160, 0.3);
+   lecteurs d'écran et écrit au téléphone. L'étape d'un chantier en retard (« .ws-bar--late »)
+   prend les mêmes couleurs. */
+.bar--urgent, .ws-bar.ws-bar--late {
+  --bar-core: linear-gradient(180deg, #e4202c 0, #c4141f 8%, #960d18 18%, #6c0911 32%, #54060d 50%, #560710 64%, #6e0912 78%, #940d18 90%, #b8131f 100%);
+  --bar-rim: linear-gradient(180deg, #ff7a80, #ff3a46);
+  --bar-near: 255, 40, 50;
+  --bar-ink: #ffdfe1;
 }
 .bar--urgent .bar-meta { color: #ffe1e3; }
 .bar-urgent { font-weight: 700; }
-.bar:hover { border-color: #8cc8ff; box-shadow: 0 0 14px rgba(0, 150, 255, 0.85), inset 0 0 6px rgba(80, 180, 255, 0.35); }
+.bar:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(var(--bar-near), 0.6); }
 a.bar-link {
   display: flex;
   align-items: center;
@@ -2571,7 +2800,11 @@ a.bar-link {
   text-decoration: none;
   border-radius: 5px;
 }
-a.bar-link::before { width: 1.05rem; height: 1.05rem; }
+/* Clé et casque à la taille de la maquette (17 et 22 px de dessin), à la couleur de la barre. */
+a.bar-link::before { width: 1.15rem; height: 1.15rem; background-color: var(--bar-ink); }
+@media (min-width: 64rem) {
+  a.bar-link.i-helmet::before { width: 1.4rem; height: 1.4rem; }
+}
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
@@ -3896,10 +4129,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Chantiers (lot F5, spec 011) : classes propres « ws- », aucune classe partagée renommée.  */
 /* ---------------------------------------------------------------------------------------- */
 
-/* Vert des chantiers (s1-07, s1-13) : tube vert, contour lime, halo ; même dessin que le tube
-   bleu des interventions. Texte blanc sur le vert assombri (contraste 4,5:1 au moins). */
+/* Vert des chantiers (s1-07, s1-13) : verre vert sombre au centre, contour lime, halo ; même dessin
+   que la barre bleue des interventions. Texte blanc sur le vert assombri (contraste 4,5:1 au moins). */
 :root {
-  --ws-tube: linear-gradient(180deg, #3f9f17 0%, #2b7a0e 22%, #154d06 50%, #24700c 78%, #3b9616 100%);
+  --ws-tube: linear-gradient(180deg, #24ac02 0, #1c9a02 7%, #107800 16%, #0a5a00 26%, #064800 38%, #023800 52%, #003200 64%, #003c00 78%, #035200 90%, #086600 100%);
   --ws-edge: #7ee23f;
   --ws-glow: rgba(120, 230, 50, 0.55);
   --ws-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23041019' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E");
@@ -3979,6 +4212,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-progress progress::-webkit-progress-bar { background: #26343e; border-radius: 999px; }
 .ws-progress progress::-webkit-progress-value { background: linear-gradient(180deg, #b0ff48, #5fd11c); border-radius: 999px; }
 .ws-progress progress::-moz-progress-bar { background: linear-gradient(180deg, #b0ff48, #5fd11c); border-radius: 999px; }
+/* Au bureau (s1-13) : vert vif qui tire sur le citron vers la droite, piste ardoise. */
+@media (min-width: 64rem) {
+  .ws-progress progress { background: #324853; }
+  .ws-progress progress::-webkit-progress-bar { background: #324853; }
+  .ws-progress progress::-webkit-progress-value { background: linear-gradient(180deg, rgba(240, 255, 150, 0.35), rgba(240, 255, 150, 0) 24%, rgba(240, 255, 150, 0) 76%, rgba(240, 255, 150, 0.35)), linear-gradient(90deg, #4cee00, #84f902); }
+  .ws-progress progress::-moz-progress-bar { background: linear-gradient(180deg, rgba(240, 255, 150, 0.35), rgba(240, 255, 150, 0) 24%, rgba(240, 255, 150, 0) 76%, rgba(240, 255, 150, 0.35)), linear-gradient(90deg, #4cee00, #84f902); }
+}
 .ws-progress--late progress { color: #ff5a5a; }
 .ws-progress--late progress::-webkit-progress-value { background: linear-gradient(180deg, #ff7a7a, #d81f2a); }
 .ws-progress--late progress::-moz-progress-bar { background: linear-gradient(180deg, #ff7a7a, #d81f2a); }
@@ -4374,29 +4614,43 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Tableau de bord (s1-13) : tuile « Chantiers en cours » au casque vert ; « Chantiers en
    cours (n) » : photo, nom et barre ; « Échéances chantiers » : casque vert, date à droite. */
 .summary a.ws-tile {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4ff3c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18h18'/%3E%3Cpath d='M5 18v-3a7 7 0 0 1 14 0v3'/%3E%3Cpath d='M10 8.5V6h4v2.5'/%3E%3C/svg%3E");
-  --tile-box: linear-gradient(180deg, #2f9a22 0%, #1b6e17 50%, #0f4a10 100%);
-  --tile-box-edge: #8dff4a;
+  --icon: var(--i-helmet);
+  --tile-icon: 2.3rem;
+  --tile-ink: linear-gradient(180deg, #d0f23c, #b0fe0e 42%, #62ee00);
+  --tile-box: linear-gradient(180deg, #1f763a 0, #145c2a 18%, #053b1d 42%, #001c06 70%, #013906 100%);
+  --tile-mark: 70, 176, 88;
+  /* Verte à gauche, bleue ensuite : la lueur, le fond et le bord changent de couleur en chemin. */
+  --tile-far: 0, 78, 134;
+  --tile-left: 30, 156, 8;
+  --tile-core:
+    radial-gradient(16% 1.5rem at 0 0, rgba(60, 96, 116, 0.6), rgba(60, 96, 116, 0)) padding-box,
+    linear-gradient(90deg, rgba(8, 92, 58, 0.5), rgba(8, 92, 58, 0) 24%) padding-box,
+    linear-gradient(#00131c, #00131c) padding-box;
+  --tile-rim:
+    linear-gradient(90deg, rgb(24, 172, 30), rgba(24, 172, 30, 0) 34%) bottom / 100% 0.9rem no-repeat border-box,
+    linear-gradient(180deg, #46b4c6, #08bcb4 38%, #04aa74 64%, #12a024) left / 0.8rem 100% no-repeat border-box,
+    linear-gradient(90deg, #58b4cc, #05cfe6 34%, #05d8f6 82%, #03bfe0) border-box;
 }
 /* Rangées à la taille de s1-13 (D-207) : photo de 64 px de large, nom et pourcentage en 14 px,
    rangée de 46 px ; les trois tiennent dans la rangée du bas du tableau de bord sur 1280 × 720
    (D-138). */
-.ws-running-rows { list-style: none; display: grid; gap: 0.25rem; margin: 0; padding: 0; }
+.ws-running-rows { list-style: none; display: grid; margin: 0; padding: 0; background: var(--row-fill), var(--row-light); border: 1.6px solid transparent; border-radius: 10px; }
 .ws-running-row {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
+  grid-template-columns: 4.25rem minmax(0, 1fr);
   grid-template-areas: "photo name" "photo bar";
   align-items: center;
-  column-gap: 0.75rem;
+  column-gap: 0.85rem;
   row-gap: 0.2rem;
-  min-height: 44px;
-  padding: 0.2rem 0.3rem;
+  min-height: 3.15rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.25rem;
   color: var(--text);
   text-decoration: none;
-  border-radius: var(--radius-sm);
 }
-.ws-running-row:hover { background: rgba(34, 211, 245, 0.06); }
-.ws-running-row .ws-photo { grid-area: photo; aspect-ratio: 16 / 10; border-radius: 6px; }
+/* Un cadre, un trait de lumière entre les lignes (s1-13, lot L8). */
+.ws-running-rows > li + li { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
+.ws-running-row:hover { background: rgba(8, 226, 250, 0.07); }
+.ws-running-row .ws-photo { grid-area: photo; aspect-ratio: 16 / 10; border-radius: 7px; }
 /* Le nom coupé au besoin, jamais « En retard » écrit à sa suite (FR-030). */
 .ws-running-name { grid-area: name; display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
 .ws-running-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4404,12 +4658,16 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-running-row .ws-progress { grid-area: bar; }
 .ws-running-row .ws-percent { font-size: 0.875rem; line-height: 1.3; }
 /* Une ligne serrée par échéance (s1-13) : casque vert, « Chantier nom – étape », date à droite ;
-   en retard : trait et casque rouges, « En retard » écrit devant la date. */
-.ws-deadline-rows { gap: 0.15rem; }
-/* Rangées de 27 px, comme s1-13 (D-207) : trois tiennent sous les urgentes, à côté du planning. */
-.dash-row.ws-deadline { gap: 0.55rem; min-height: 1.7rem; padding: 0 0.6rem; }
+   en retard : trait et casque rouges, « En retard » écrit devant la date. Un seul cadre, un trait
+   de lumière entre les lignes ; 27 px par ligne (D-207 : trois tiennent sous les urgentes, à côté
+   du planning), 32 quand la carte a la place. */
+.ws-deadline-rows { grid-auto-rows: minmax(max-content, 2rem); gap: 0; background: var(--row-fill), var(--row-light); border: 1.6px solid transparent; border-radius: 10px; }
+.dash-row.ws-deadline { gap: 0.5rem; height: 100%; min-height: 1.7rem; padding: 0 0.35rem 0 0.4rem; background: var(--row-mark) left / 4px 100% no-repeat; border: 0; border-radius: 0; }
+.ws-deadline-rows > li + li { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
+.dash-row.ws-deadline:hover { background-color: rgba(34, 120, 180, 0.18); }
 .ws-deadline .dash-row-title { font-size: 0.8125rem; }
-.ws-deadline-icon::before { width: 1.1rem; height: 1.1rem; background-color: var(--lime); }
+.ws-deadline-icon { display: inline-flex; flex: none; }
+.ws-deadline-icon::before { width: 1.45rem; height: 1.45rem; background-color: #96ff0a; }
 /* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
    de droite du tableau de bord (D-207). */
 .ws-see-all { justify-content: flex-end; min-width: 44px; }
@@ -4417,17 +4675,16 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-deadline-end { display: inline-flex; flex: none; align-items: center; gap: 0.35rem; margin-left: auto; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .ws-deadline-end .status { min-height: 0; padding: 0; color: var(--danger-text); font-size: 0.75rem; background: none; border: 0; box-shadow: none; }
 .ws-deadline-end .status::before { display: none; }
-.dash-row.ws-deadline--late { border-left: 3px solid #ff3b47; box-shadow: -3px 0 10px rgba(255, 40, 50, 0.25); }
+.dash-row.ws-deadline--late { --row-mark: linear-gradient(90deg, #ff2622, #fa0c0e 45%, #ff1613); }
 .ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.05; }
 
 /* Planning : barre verte d'une étape (semaine, tableau de bord), rouge si elle est en retard ;
    pastille verte au mois ; « Sur chantier » au jour. */
-.ws-bar { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
-.ws-bar:hover { border-color: #b4ff7a; box-shadow: 0 0 14px rgba(120, 230, 50, 0.8), inset 0 0 6px rgba(170, 255, 120, 0.3); }
-.ws-bar--late {
-  background: linear-gradient(180deg, #e02a36 0%, #b3141f 22%, #6e0a12 50%, #a8121d 78%, #d8222e 100%);
-  border-color: #ff5a64;
-  box-shadow: 0 0 8px rgba(255, 40, 50, 0.6), inset 0 0 6px rgba(255, 150, 160, 0.3);
+.ws-bar {
+  --bar-core: var(--ws-tube);
+  --bar-rim: linear-gradient(180deg, #98f404, #4fd405 42%, #16c400);
+  --bar-near: 60, 200, 0;
+  --bar-ink: #d6f62a;
 }
 @media (min-width: 64rem) {
   table.month .chip.ws-chip { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
@@ -4473,7 +4730,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Lecture en couleurs forcées (Windows) : les icônes prennent la couleur du texte. */
 @media (forced-colors: active) {
-  [class*=" i-"]::before, [class^="i-"]::before, .summary .tile::before, .field-menu .button::before,
+  .summary .tile::before { background: none; }
+  [class*=" i-"]::before, [class^="i-"]::before, .summary .tile::after, .field-menu .button::before,
   .field-actions .button::before, .field-actions button::before, .details a.button::before,
   .logout::before, .brand-mark::before, .menu-icon::before, .nav-close-icon::before, .account-chip::after, .back::before,
   h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, #mon-planning, #recapitulatif, #resume-jour)::before {
@@ -4531,7 +4789,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* ---------------------------------------------------------------------------------------- */
 
 .i-attach { --icon: var(--i-paperclip); }
-.i-bell-off { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2H4.4z'/%3E%3Cpath d='M10 21a2.2 2.2 0 0 0 4 0'/%3E%3Cpath d='M12 3v2'/%3E%3Cpath d='m3 3 18 18'/%3E%3C/svg%3E"); }
+.i-bell-off { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.9 16.6V11a7.1 7.1 0 0 1 14.2 0v5.6l2.1 2.3H2.8z'/%3E%3Cpath d='M9.8 21.4a2.3 2.3 0 0 0 4.4 0'/%3E%3Cpath d='M12 1.7v2.2'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E"); }
 .i-more { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='5' cy='12' r='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='19' cy='12' r='2'/%3E%3C/svg%3E"); }
 
 /* Liste : « Nouveau groupe » (et « Tous les groupes » pour la Direction) à droite, comme
@@ -5175,13 +5433,13 @@ table.row-table td.number .hint.due-hint { white-space: normal; }
 h1 > .job-kind--maintenance { margin-left: 0.6rem; vertical-align: middle; }
 /* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
 .icon-box--maintenance { color: #e6d8ff; background: linear-gradient(180deg, #3b1f70, #26124b); border-color: #a77bff; box-shadow: 0 0 12px rgba(150, 90, 255, 0.45), inset 0 0 10px rgba(186, 148, 255, 0.2); }
-/* Barre du planning et du tableau de bord : tube violet, même dessin que les barres bleues. */
+/* Barre du planning et du tableau de bord : violette, même dessin que les barres bleues. */
 .bar--maintenance {
-  background: linear-gradient(180deg, #8a52f2 0%, #6834c8 22%, #3d1b84 50%, #5c2cb0 78%, #7d47e2 100%);
-  border-color: #b48cff;
-  box-shadow: 0 0 8px rgba(150, 90, 255, 0.65), inset 0 0 6px rgba(200, 170, 255, 0.35);
+  --bar-core: linear-gradient(180deg, #8a4cf4 0, #7038d8 8%, #5828ae 18%, #44208c 32%, #361874 50%, #361874 64%, #44208c 78%, #5a2ab2 90%, #6c34d0 100%);
+  --bar-rim: linear-gradient(180deg, #c4a2ff, #9a66ff);
+  --bar-near: 150, 90, 255;
+  --bar-ink: #eadcff;
 }
-.bar--maintenance:hover { border-color: #d8c4ff; box-shadow: 0 0 14px rgba(150, 90, 255, 0.85), inset 0 0 6px rgba(200, 170, 255, 0.35); }
 /* Rangées de la liste au style « Employés » (s1-16) : pastille d'icône, objet, lieu, rythme et
    prochaine échéance sur deux lignes, état assez large pour « Demande en retard ». */
 .rule-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content; padding-right: 3rem; }
@@ -5360,50 +5618,53 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Tableau de bord (s1-13, lot F8) : tuile « Documents récents » (icône de document sur le carré
    bleu) ; bloc « Documents récents » : icône de la nature sur un carré arrondi (PDF rouge,
    photo bleue), nom, « Ajouté aujourd'hui – 10:14 » ; chaque rangée encadrée, comme la maquette,
-   à sa taille (44 px) : le bloc garde la hauteur des « Interventions du jour » (un écran, D-138). */
-.summary a.docs-tile { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M9 9h2M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
-.doc-recent-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; }
+   à sa taille (48 px) : le bloc garde la hauteur des « Interventions du jour » (un écran, D-138). */
+.summary a.docs-tile { --icon: var(--i-file); }
+.doc-recent-rows { list-style: none; display: grid; gap: 0.25rem; margin: 0; padding: 0; }
 .doc-recent-row {
   display: grid;
   grid-template-columns: 2.1rem minmax(0, 1fr);
   align-items: center;
-  column-gap: 0.75rem;
-  min-height: 44px;
-  padding: 0.2rem 0.75rem 0.2rem 0.5rem;
+  column-gap: 1rem;
+  min-height: 3rem;
+  padding: 0.2rem 0.75rem 0.2rem 1.1rem;
   color: var(--text);
   text-decoration: none;
-  background: linear-gradient(180deg, rgba(10, 26, 42, 0.9), rgba(4, 14, 26, 0.9));
-  border: 1px solid var(--edge);
+  background: var(--row-fill), var(--row-light);
+  border: 1.6px solid transparent;
   border-radius: var(--radius-sm);
 }
 .doc-recent-row:hover { border-color: rgba(34, 211, 245, 0.55); }
 /* Icône par sorte de fichier, comme la maquette : PDF en document rouge à coin plié marqué
-   « PDF », image et vidéo en dessin bleu lumineux, sans fond. */
+   « PDF », éclairé en haut et en bas ; image et vidéo en dessin cyan, halo bleu. */
 .doc-recent-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; }
-.doc-recent-icon::before { width: 1.85rem; height: 1.85rem; background-color: #38d6ff; filter: drop-shadow(0 0 4px rgba(34, 211, 245, 0.6)); }
+.doc-recent-icon::before { flex: none; width: 1.85rem; height: 1.85rem; background-color: #04eefb; }
+/* Le halo est posé sur la boîte, à la taille du cadre dessiné : le masque de l'icône couperait le sien. */
+.doc-recent-icon--image { width: 1.7rem; height: 1.6rem; margin-left: 0.2rem; background: linear-gradient(180deg, #003c78, #003a66); border-radius: 5px; box-shadow: 0 0 9px rgba(0, 112, 255, 0.7); }
 .doc-recent-icon--pdf {
   position: relative;
-  width: 1.6rem;
-  height: 1.95rem;
-  margin-left: 0.25rem;
-  padding-top: 0.35rem;
+  width: 1.7rem;
+  height: 1.8rem;
+  margin-left: 0.2rem;
+  padding-top: 0.3rem;
   color: #fff;
-  font-size: 0.55rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1;
-  background: linear-gradient(180deg, #e8222c, #b80f18);
-  border-radius: 3px;
-  clip-path: polygon(0 0, 66% 0, 100% 27%, 100% 100%, 0 100%);
+  text-shadow: 0 1px 2px rgba(90, 0, 0, 0.8);
+  background: linear-gradient(180deg, #fd4c43 0, #f8241f 28%, #dc0508 42%, #bc0506 66%, #c80202 80%, #fb1412 100%);
+  border-radius: 4px;
+  clip-path: polygon(0 0, 70% 0, 100% 29%, 100% 100%, 0 100%);
 }
 .doc-recent-icon--pdf::after {
   position: absolute;
   top: 0;
   right: 0;
-  width: 34%;
-  height: 27%;
+  width: 30%;
+  height: 29%;
   content: "";
-  background: linear-gradient(225deg, transparent 50%, #ff8f95 50%);
+  background: linear-gradient(225deg, transparent 50%, #ffb4aa 50%);
 }
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
@@ -5644,12 +5905,11 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-hint { color: var(--muted); }
 .tbl-import-counts { margin: 1rem 0; }
 
-/* Tuiles des statistiques (planche T046) : icônes en couleur comme celles du tableau de bord
-   (`docs-tile`), tirées des icônes i-* (trait cyan au lieu du masque noir). */
-.summary .tbl-tile--requested { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='16' rx='2.5'/%3E%3Cpath d='M9 3.5h6v3H9z'/%3E%3Cpath d='M8.5 11.5h7M8.5 15.5h4.5'/%3E%3C/svg%3E"); }
-.summary .tbl-tile--finished { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.5 2.5L16 9.5'/%3E%3C/svg%3E"); }
-.summary .tbl-tile--start { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
-.summary .tbl-tile--end { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='m9 15.5 2 2 4-4'/%3E%3C/svg%3E"); }
+/* Tuiles des statistiques (planche T046) : les dessins communs, comme au tableau de bord. */
+.summary .tbl-tile--requested { --icon: var(--i-clipboard); }
+.summary .tbl-tile--finished { --icon: var(--i-check-circle); }
+.summary .tbl-tile--start { --icon: var(--i-clock); }
+.summary .tbl-tile--end { --icon: var(--i-calendar-check); }
 /* Planche T046 : un en-tête de ligne (numéro de ligne de l'aperçu) s'aligne en haut comme les
    autres cellules ; dans le tableau des erreurs, seule la raison passe à la ligne n'importe où
    (les titres et les noms de colonnes ne se coupent plus au milieu d'un mot ; le tableau
@@ -5661,3 +5921,26 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    seconde série a donc sa propre classe, sans fill, pour que ses hachures s'affichent, et un
    contour qui la dessine sur le fond sombre. */
 .tbl-bar--hatched { stroke: var(--accent); stroke-width: 1.5; }
+
+/* Textes du menu, des tuiles et du tableau de bord au bureau (s1-13, lot L8), en un seul bloc : le
+   retirer rend les textes d'avant. La police du système reste (D-085, D-142), plus large que celle
+   de la maquette ; à largeur égale, les lettres sont donc un peu plus grandes et resserrées, le
+   trait à peine épaissi, le blanc pur et posé sur une ombre noire. */
+@media (min-width: 64rem) {
+  .nav-link, .dashboard { text-shadow: 0 0 3px #000000, 0 1px 2px rgba(0, 0, 0, 0.9); }
+  .nav-link { font-size: 0.9375rem; letter-spacing: -0.025em; }
+  .summary .label { color: #ffffff; font-size: 1rem; letter-spacing: -0.03em; -webkit-text-stroke: 0.3px currentColor; }
+  .summary .count { color: #ffffff; font-size: 1.9rem; line-height: 0.95; }
+  .dashboard .card h2 { color: #ffffff; font-size: 1.06rem; letter-spacing: -0.03em; }
+  .dashboard .dash-planning > h2 { font-size: 1.3rem; letter-spacing: -0.025em; }
+  .dash-planning .week-nav .week-title, .dash-planning .segmented a, .dash-planning .today-link { font-size: 0.8rem; letter-spacing: -0.025em; }
+  .dash-planning table.planning thead th { color: #ffffff; font-size: 0.875rem; letter-spacing: -0.02em; }
+  .dash-planning table.planning tbody th[scope="row"] { font-size: 0.9rem; letter-spacing: -0.02em; }
+  .dash-planning a.bar-link { font-size: 0.8125rem; letter-spacing: -0.03em; line-height: 1.4; }
+  .dashboard .see-all { font-weight: 400; letter-spacing: -0.02em; }
+  .dashboard :is(.dash-row-title, .dash-row-sub, .dash-row-when, .ws-deadline-end) { color: #ffffff; font-size: 0.84rem; letter-spacing: -0.03em; -webkit-text-stroke: 0.2px currentColor; }
+  .dashboard .dash-row-sub { font-size: 0.8125rem; }
+  .dashboard :is(.ws-running-name, .ws-running-row .ws-percent) { font-size: 0.9rem; font-weight: 600; letter-spacing: -0.025em; }
+  .dashboard .doc-recent-title { font-size: 0.97rem; letter-spacing: -0.03em; line-height: 1.35; }
+  .dashboard .doc-recent-when { color: #ffffff; font-size: 0.84rem; letter-spacing: -0.025em; -webkit-text-stroke: 0.2px currentColor; }
+}

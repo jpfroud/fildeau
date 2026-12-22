@@ -17,7 +17,7 @@ from django.utils import timezone
 from apps.core import search
 from apps.directory import normalize
 from apps.directory.models import Building, Location, Occupancy, Person
-from apps.directory.search import starting_with
+from apps.directory.search import phone_matches, starting_with
 
 from . import overdue
 from .models import Priority, Status
@@ -106,8 +106,8 @@ class TrackingForm(forms.Form):
         label="Rechercher",
         required=False,
         max_length=100,
-        help_text="Numéro, adresse, demandeur, occupant, contact sur place, objet, description, "
-        "référence du bon ou de la facture.",
+        help_text="Numéro, adresse, demandeur, occupant, contact sur place, téléphone, objet, "
+        "description, référence du bon ou de la facture.",
     )
     # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu. Filtre exact (le
     # champ « Adresse » prend aussi les numéros voisins), gardé en champ caché et écrit au-dessus
@@ -138,18 +138,22 @@ class TrackingForm(forms.Form):
 def _search(text: str) -> Q:
     """Numéro, références, demandeur, occupant (actuel ou ancien), contact ou adresse ; objet
     et description par début de mot, sans accents (lot F8, R7) : le prédicat des listes et du
-    groupe « Interventions » de la recherche globale (revue technique, R5)."""
+    groupe « Interventions » de la recherche globale (revue technique, R5). Un numéro de
+    téléphone trouve celles des mêmes personnes (D-781)."""
     condition = (
         Q(number__icontains=text)
         | Q(work_order_ref__icontains=text)
         | Q(invoice_ref__icontains=text)
     )
     if words := normalize.tokens(text):
-        people = Person.objects.filter(starting_with("name_key", words))
+        people = Person.objects.filter(
+            starting_with("name_key", words) | phone_matches("phone", text)
+        )
         entered = Occupancy.objects.entered(timezone.localdate())
         lived_there = entered.filter(person__in=people).values("location")
         condition |= (
             starting_with("requester__name_key", words)
+            | phone_matches("requester__phone", text)
             | Q(onsite_contact__in=people)
             | Q(location__in=lived_there)
             | search.matching(search.full_text("subject", "description"), words)

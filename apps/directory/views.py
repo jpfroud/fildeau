@@ -18,7 +18,7 @@ from apps.core import back
 from apps.core.policies import access_policy
 from apps.core.seen import locked
 
-from . import history, pickers, search, services
+from . import history, normalize, pickers, search, services
 from .forms import (
     BuildingForm,
     CompanyForm,
@@ -125,6 +125,8 @@ def index(request):
             "persons": people,
             "persons_total": people_total,
             "places": search.current_places(people),
+            # Un numéro tapé (R09-8) : chaque ligne montre le sien, tel qu'il est enregistré.
+            "by_phone": bool(normalize.phone_parts(query)),
             "companies": companies,
             "companies_total": companies_total,
             # Lot L5 (C-G18) : seuls les groupes trouvés ont leur titre ; les autres tiennent

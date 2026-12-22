@@ -38,7 +38,7 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/pieces-jointes/<id>/` | GET | office (depuis L2 : `office_or_field`, voir L2) | Fichier servi après contrôle ; retiré → 404 (FR-027) |
 | `/pieces-jointes/<id>/visibilite/` | POST | office | Case « visible par le technicien », journalisée (D-020) |
 | `/pieces-jointes/<id>/retirer/` | GET, POST | office | Confirmation, puis retrait journalisé (FR-028) |
-| `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles et personnes |
+| `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles, personnes et entreprises, par un nom, une adresse ou un numéro de téléphone (D-781) |
 | `/repertoire/demandeurs/<id>/` | GET | office | Fiche d'un client ou d'une régie en cartes : coordonnées, interventions, chantiers, immeubles gérés (lot L5, D-490, C-G7) |
 | `/repertoire/demandeurs/<id>/modifier/` | GET, POST | office | Correction d'un client ou d'une régie, journalisée élément par élément (lot L5, C-G7) |
 | `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements et parties communes, historique (FR-029) |

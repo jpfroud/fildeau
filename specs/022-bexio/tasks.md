@@ -334,7 +334,7 @@
 
 ### Tests for User Story 6
 
-- [ ] T043 [P] [US6] Essais dans `tests/bexio/test_quotes.py` et `tests/worksites/` :
+- [X] T043 [P] [US6] Essais dans `tests/bexio/test_quotes.py` et `tests/worksites/` :
   - 20 devis acceptés au plus (état 3), les plus récents d'abord ;
   - un devis dont la référence est déjà celle d'un chantier n'est pas proposé ;
   - en panne, le fragment répond « Devis bexio indisponibles pour le moment » ;
@@ -345,7 +345,7 @@
 
 ### Implementation for User Story 6
 
-- [ ] T044 [US6] Devis proposés :
+- [X] T044 [US6] Devis proposés :
   - `apps/bexio/quotes.py` (research.md R10, H-10) ;
   - vue `bexio:quotes`, fragment chargé après la page ;
   - inscription via `worksites.boxes.register_creation_block` ;

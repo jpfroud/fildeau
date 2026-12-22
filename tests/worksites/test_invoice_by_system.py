@@ -3,6 +3,8 @@
 Mêmes règles que la saisie à la main ; ``invoiced_by`` = la personne qui a préparé le brouillon ;
 journal « Système »."""
 
+from datetime import date
+
 import pytest
 from django.core.exceptions import ValidationError
 
@@ -12,12 +14,13 @@ from apps.worksites.models import Worksite
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
+STEP_DAY = date(2026, 12, 14)  # date fixe : l'essai ne dépend pas du jour où il tourne
 
 
 @pytest.fixture
 def finished(bureau):
     site = make.worksite(bureau, name="Villa Terminée")
-    make.finish(make.step(site, bureau, start=make.today()), bureau)
+    make.finish(make.step(site, bureau, start=STEP_DAY), bureau)
     return site
 
 
@@ -35,7 +38,7 @@ def test_cancelled_or_unfinished_worksites_are_refused(bureau, direction):
     with pytest.raises(ValidationError):
         services.invoice_by_system(unfinished, "RE-1", prepared_by=direction)
     cancelled = make.worksite(bureau, name="Villa Annulée")
-    make.finish(make.step(cancelled, bureau, start=make.today()), bureau)
+    make.finish(make.step(cancelled, bureau, start=STEP_DAY), bureau)
     services.cancel(cancelled, actor=bureau)
     with pytest.raises(ValidationError):
         services.invoice_by_system(cancelled, "RE-1", prepared_by=direction)

@@ -207,7 +207,7 @@ def create(request):
     if request.method != "POST":
         return _form_page(
             request,
-            WorksiteForm(),
+            WorksiteForm(initial=WorksiteForm.start_values(request.GET)),
             title="Nouveau chantier",
             blocks=boxes.creation_blocks(request),
         )

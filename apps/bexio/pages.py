@@ -149,7 +149,10 @@ def deposit_note(request, deposit_pk):
 
 
 def quotes_block(request):
-    return NOTHING
+    """Bloc « Devis acceptés dans bexio » de « Nouveau chantier », chargé après la page (R10)."""
+    if not bexio_connection.usable(bexio_connection.current(request)):
+        return NOTHING
+    return render_to_string("bexio/_quotes_block.html", {})
 
 
 def requester_block(request, requester):

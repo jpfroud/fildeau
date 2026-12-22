@@ -13,7 +13,7 @@ from functools import wraps
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -27,6 +27,7 @@ from apps.worksites.models import Worksite
 
 from . import client, contacts, drafts, sync
 from . import connection as bexio_connection
+from . import quotes as bexio_quotes
 from .client import BexioError
 from .forms import ContactCreateForm
 from .models import ContactLink, Problem
@@ -399,6 +400,23 @@ def _prepare(request, plan, connection, anchor: str, page: str):
         text += f" Il ne contient que la ligne de rappel : {EMPTY[plan.kind]}."
     messages.success(request, text)
     return back
+
+
+# --- Devis acceptés sur « Nouveau chantier » (US6, R10) ----------------------------------------
+
+
+@bexio_view("office")
+@require_GET
+def quotes(request):
+    """Fragment chargé après « Nouveau chantier » : la page n'attend jamais bexio (US6)."""
+    connection = bexio_connection.current(request)
+    if not bexio_connection.usable(connection):
+        return HttpResponse("")
+    try:
+        found = bexio_quotes.accepted(connection)
+    except BexioError as error:
+        return render(request, "bexio/_quotes.html", {"error": error.message})
+    return render(request, "bexio/_quotes.html", {"quotes": found})
 
 
 # --- Relecture au bouton (US4, R9) --------------------------------------------------------------

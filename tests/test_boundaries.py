@@ -402,6 +402,8 @@ WORKSITE_LINKS = {
     "core/templates/base.html": ["worksites:list"],
     # bexio (spec 022) : « À vérifier dans bexio » mène à la fiche d'un chantier sorti de la liste.
     "bexio/templates/bexio/_invoice_header.html": ["worksites:detail"],
+    # « Utiliser ce devis » rouvre « Nouveau chantier » avec ses valeurs de départ (R10).
+    "bexio/quotes.py": ["worksites:create"],
 }
 
 # Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la

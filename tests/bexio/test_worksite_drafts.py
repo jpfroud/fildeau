@@ -1,7 +1,7 @@
 """US5 : la facture d'un chantier terminé (FR-020, FR-022 à FR-025, FR-030 ; R8 ; RV2)."""
 
 import json
-from datetime import timedelta
+from datetime import date
 from decimal import Decimal
 from html import unescape
 
@@ -23,6 +23,9 @@ from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 DEPOSIT_AMOUNT = Decimal("3712.45")
+# Dates fixes : aucun essai ne dépend du jour où il tourne.
+STEP_DAY = date(2026, 12, 14)
+DEPOSIT_DAY = date(2026, 12, 11)
 TO_INVOICE = reverse("billing:to_invoice")
 
 
@@ -35,7 +38,7 @@ def linked(bexio_on, bexio_fake, direction):
 
 def finished_site(actor, *, name="Villa des Essais"):
     site = make.worksite(actor, name=name)
-    make.finish(make.step(site, actor, start=make.today()), actor)
+    make.finish(make.step(site, actor, start=STEP_DAY), actor)
     return Worksite.objects.get(pk=site.pk)
 
 
@@ -53,12 +56,12 @@ def work(site, actor, text, state, *, removed=False):
     )
 
 
-def deposit(site, actor, *, reference="AC-777", days_ago=3, removed=False):
+def deposit(site, actor, *, reference="AC-777", day=DEPOSIT_DAY, removed=False):
     now = timezone.now()
     return Deposit.objects.create(
         worksite=site,
         amount=DEPOSIT_AMOUNT,
-        date=make.today() - timedelta(days=days_ago),
+        date=day,
         reference=reference,
         created_by=actor,
         removed_at=now if removed else None,
@@ -115,12 +118,11 @@ def test_the_worksite_draft_has_the_client_the_works_to_invoice_and_the_deposits
     assert body["title"] == f"Chantier {site.number}"
     lines = [line["text"] for line in body["positions"]]
     assert {line["type"] for line in body["positions"]} == {"KbPositionText"}
-    day = (make.today() - timedelta(days=3)).strftime("%d.%m.%Y")
     assert lines == [
         f"Chantier {site.number} · Villa des Essais · devis {make.QUOTE_REFERENCE}",
         "Travail supplémentaire : Vanne d'arrêt remplacée",
         "Travail supplémentaire : Siphon <laiton> & joint",
-        f"Acompte du {day}, réf. AC-777",
+        "Acompte du 11.12.2026, réf. AC-777",
     ]
     sent = json.dumps(body)
     for amount in ("3712", "3 712", "3'712", *make.QUOTE_AMOUNT_TEXTS):
@@ -158,7 +160,7 @@ def test_finished_worksites_show_prepare_then_the_draft_and_what_changed(
     assert f"Brouillon n° {draft.document_nr} du" in page and f'id="c-{site.number}"' in page
     assert "Modifiée depuis la préparation" not in page
     work(site, bureau, "Robinet ajouté après coup", ExtraWorkState.BILLABLE)
-    deposit(site, bureau, reference="AC-2", days_ago=1)
+    deposit(site, bureau, reference="AC-2", day=date(2026, 12, 18))
     page = text(office.get(TO_INVOICE))
     assert "Modifiée depuis la préparation du brouillon : travaux supplémentaires, acomptes" in page
 

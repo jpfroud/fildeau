@@ -4,6 +4,7 @@ facturation ni le journal."""
 
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -28,6 +29,7 @@ from tests.worksites import make
 OFFICE_ONLY_FIELDS = ("state", "state_label", "after_invoice", "choices", "classify_url", "tone")
 
 pytestmark = pytest.mark.django_db
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 
 
 @pytest.fixture
@@ -521,3 +523,28 @@ def test_the_team_reads_the_moment_beside_the_dates(frozen, field, site, bureau,
     services.update_step(step, actor=bureau, slot="matin")
     page = field.get(_detail(site)).content.decode()
     assert '14.12.2026 · <span class="stp-when">Matin</span>' in page
+
+
+@pytest.mark.parametrize(
+    ("name", "dictated"),
+    [
+        ("worksites:photo_add", False),
+        ("worksites:observation_add", True),
+        ("worksites:extra_add", True),
+    ],
+)
+def test_with_a_mouse_neither_camera_nor_keyboard_microphone(field, site, step, name, dictated):
+    """C-F8, point 19 de f4 dans « décidé contre fait » : sur un ordinateur (pointeur fin qui
+    survole), « Prendre une photo » et « Le micro du clavier permet de la dicter. » ne servent
+    à rien ; la feuille de style les cache, le téléphone les garde."""
+    page = field.get(reverse(name, args=[site.number])).content.decode()
+    camera = re.search(
+        r'<div class="field touch-only[^"]*">(.*?)</div>\s*<div class="field', page, re.S
+    )
+    assert camera and 'capture="environment"' in camera.group(1)
+    if dictated:
+        assert re.search(r'<div class="field dictate[^"]*">.*?Le micro du clavier', page, re.S)
+    css = SITE_CSS.read_text(encoding="utf-8")
+    rule = css.split("@media (hover: hover) and (pointer: fine) {", 1)[1].split("}", 1)[0]
+    assert ".file-pair > .touch-only" in rule and ".dictate > .helptext" in rule
+    assert "display: none" in rule

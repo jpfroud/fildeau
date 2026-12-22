@@ -76,6 +76,9 @@ def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, 
     page.goto(f"{BASE_URL}{sheet}")
     page.locator("a.ws-action--extra").click()
     expect(page.get_by_role("heading", name="Travaux supplémentaires", exact=True)).to_be_visible()
+    # C-F8 (point 19 de f4) : avec une souris, ni « Prendre une photo » ni l'aide du micro.
+    expect(page.get_by_text("Le micro du clavier permet de la dicter.")).to_be_hidden()
+    expect(page.locator(".file-pair > .touch-only")).to_be_hidden()
     page.get_by_label(_label("Description du travail")).fill(text)
     page.get_by_label(_label("Étape")).select_option(label=step)
     if photos:

@@ -2080,6 +2080,12 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Deux tuiles côte à côte : « Prendre une photo » et « Choisir des photos » (D-367). */
 .file-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; }
 .file-pair > .field .file-tile { max-width: none; }
+/* Sur un ordinateur, pointeur fin qui survole (C-F8, point 19 de f4) : ni appareil photo ni
+   micro du clavier ; « Prendre une photo » et l'aide de la dictée se cachent, « Choisir des
+   photos » prend la rangée. Le téléphone et la tablette les gardent. */
+@media (hover: hover) and (pointer: fine) {
+  .file-pair > .touch-only, .dictate > .helptext { display: none; }
+}
 
 .field-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .field-row > .field { flex: 1 1 12rem; }

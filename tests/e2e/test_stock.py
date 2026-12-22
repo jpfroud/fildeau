@@ -217,7 +217,9 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
 
     # Mouvements : la prise du technicien, du plus récent au plus ancien.
     tabs.get_by_role("link", name="Mouvements").click()
-    page.locator("nav.stock-filters").get_by_role("link", name="Prises", exact=True).click()
+    # Chaque filtre dit son nombre (décision 16).
+    takes = re.compile(r"^Prises \(\d+\)$")
+    page.locator("nav.stock-filters").get_by_role("link", name=takes).click()
     move = page.locator("main .stock-move", has_text=name).first
     expect(move).to_contain_text("Prise")
     expect(move).to_contain_text("9 pce")

@@ -11,7 +11,7 @@
     <a class="button i-plus" href="{% url 'stock:article_new' %}">Nouvel article</a>
     {% if field %}<a class="button secondary i-box" href="{% url 'stock:take' %}">J'ai pris</a>{% endif %}
   </div>
-  <nav class="segmented stock-filters" aria-label="Filtrer les articles">
+  <nav class="filter-links stock-filters" aria-label="Filtrer les articles">
     {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if groups %}

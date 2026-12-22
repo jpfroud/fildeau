@@ -1311,7 +1311,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
 @media (pointer: coarse) {
   html .top-search input[type="search"] { min-height: 44px; height: 44px; }
   html .bell, html .account-chip { min-width: 44px; min-height: 44px; height: 44px; }
-  html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented) a,
+  html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented, .filter-links) a,
   html :is(.week-nav .week-other, .today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
   html .dash-planning .week-nav a.week-step,
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link,
@@ -1616,7 +1616,7 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
    rubrique, champ de recherche à loupe de 40 px, action principale à droite (bouton de 40 px au
    bureau, 46 px au téléphone). Mesures de la maquette à son échelle (1 px = 1,633 px d'image). */
 .list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0 0 1.1rem; }
-.list-bar .tabs { margin: 0; }
+.list-bar .tabs, .list-bar .filter-links { margin: 0; }
 @media (min-width: 64rem) {
   /* Au bureau, une seule ligne (la recherche rétrécit) ; onglets de la hauteur de la
      recherche et du bouton (40 px), à la marge intérieure du sélecteur « Semaine / Mois /
@@ -1624,6 +1624,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
      d'aide (D-200). */
   .list-bar { flex-wrap: nowrap; }
   .list-bar .tabs { flex: none; }
+  /* Les filtres rétrécissent et passent à la ligne plutôt que de pousser la recherche hors
+     du cadre quand leurs nombres s'allongent (décision 16). */
+  .list-bar .filter-links { flex: 0 1 auto; min-width: 0; }
   .list-bar .tabs a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
 }
@@ -2576,6 +2579,24 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 }
 .today-link { min-height: 44px; background: rgba(1, 12, 21, 0.7); border-color: var(--edge-strong); border-radius: 12px; }
 .segmented a:hover, .today-link:hover { border-color: rgba(34, 211, 245, 0.6); }
+/* Filtres d'une liste (décision 16, D-399) : plus légers que les onglets, ni cadre, ni fond, ni
+   halo ; le filtre choisi en cyan, souligné ; chaque filtre dit son nombre. 44 px au téléphone
+   et au doigt, 32 px au bureau (D-395, D-397). */
+.filter-links { display: flex; flex-wrap: wrap; gap: 0.15rem 0.35rem; max-width: 100%; margin: 0.25rem 0 1rem; }
+.filter-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.filter-links a:hover { color: #e8f1f8; border-bottom-color: var(--edge-strong); }
+.filter-links a[aria-current] { color: var(--cyan); border-bottom-color: var(--cyan); }
 
 /* Planning des équipes (M4, D-130, D-137) : une ligne serrée par intervenant (repère rond et
    nom), une barre bleue par intervention, d'une ligne, en demi-journées ; le jour en cours en
@@ -2828,6 +2849,7 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
    sélecteurs aussi. Après les règles de base, qu'elle remplace à cette largeur. */
 @media (min-width: 64rem) {
   .tabs a, .segmented a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
+  .filter-links a { min-height: 32px; }
   .today-link { min-height: 40px; }
 }
 .planning-card { padding-top: 0.85rem; }
@@ -3046,7 +3068,6 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 /* Bons reçus (spec 009, F3) : liste en lignes-cartes, pastilles et onglets segmentés des
    autres listes (D-140, D-144) ; seules les mises en page propres aux bons sont ici. */
 .intake-states { flex-wrap: wrap; max-width: 100%; margin: 0.25rem 0 1rem; }
-.intake-states a { min-height: 44px; }
 /* Rubrique « Bons régie / Demandes » : avec l'onglet « Bons reçus », ses quatre onglets, la
    recherche et l'action ne tiennent plus sur une ligne entre 1024 et 1151 px. La recherche
    passe alors dessous ; l'action reste à droite des onglets (aucun défilement horizontal). */

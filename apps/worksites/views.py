@@ -112,7 +112,12 @@ def worksite_list(request):
         "worksites/list.html",
         {
             "cards": shown,
-            "filters": [(name, states.FILTERS[name][0]) for name in names],
+            # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
+            "filters": [
+                (name, label, sum(item.state in wanted_by for item in cards))
+                for name in names
+                for label, wanted_by in [states.FILTERS[name]]
+            ],
             "chosen": chosen,
             "query": query,
             "is_office": is_office,

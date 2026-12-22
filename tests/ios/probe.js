@@ -357,7 +357,7 @@
       out.header = parts;
     }
     // 13. Barres d'onglets : nombre de lignes et écart au bord droit du contenu.
-    for (const nav of visible.filter((el) => el.matches('nav.tabs, nav.segmented, .section-tabs'))) {
+    for (const nav of visible.filter((el) => el.matches('nav.tabs, nav.segmented, nav.filter-links, .section-tabs'))) {
       if (out.tabs.length >= 4) break;
       const links = [...nav.querySelectorAll('a, button')].filter(shown);
       if (links.length < 2) continue;

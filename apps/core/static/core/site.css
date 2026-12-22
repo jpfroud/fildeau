@@ -4452,7 +4452,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Urgences à traiter, en tête de « Mon planning » et de l'accueil du téléphone (FR-026) : un
    titre comme « Mes interventions du jour », puis une carte courte par urgence (trait rouge,
-   « Urgent », ce qu'il faut faire et le numéro, l'objet). */
+   « Urgent » et le travail en titre sur deux lignes au plus, la rue, ce qu'il faut faire et le
+   numéro en petit : décision 7, look-c n° 9). */
 .content section.urg-waiting { margin: 0.9rem 0 1rem; padding: 0; background: none; border: 0; box-shadow: none; }
 .urg-waiting-title { margin: 0 0 0.5rem; font-size: 1.1rem; }
 .urg-waiting-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
@@ -4471,10 +4472,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3);
 }
 .urg-waiting-link:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: #ff4b55; }
-.urg-waiting-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.45rem; font-weight: 700; }
+.urg-waiting-what { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; font-weight: 700; }
 .urg-waiting-what .badge { padding: 0 0.5rem; font-size: 0.75rem; }
-.urg-waiting-number { white-space: nowrap; }
-.urg-waiting-about { overflow: hidden; color: #dfe8ef; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.urg-waiting-work { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.urg-waiting-street { overflow: hidden; color: #dfe8ef; font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+.urg-waiting-number { overflow: hidden; color: #b7c6d2; font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Fiche réduite de l'urgence (FR-026), bâtie comme la fiche du technicien (s1-08, D-203) :
    mêmes cartes (en-tête, contact, description), « Urgent » à la taille de « À réaliser », la

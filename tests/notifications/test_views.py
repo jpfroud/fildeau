@@ -665,6 +665,25 @@ def test_the_field_pages_show_what_waits_for_an_answer(
     assert other.count('class="urg-waiting-link"') == 1
 
 
+def test_a_waiting_card_says_the_work_then_the_street_then_the_number(
+    login_client, bureau, technicien, request_for
+):
+    """Décision 7 (look-c n° 9) : le travail en titre, la rue, le numéro en petit."""
+    designated = request_for(subject="Robinet qui fuit")
+    _send(designated, technicien, bureau)
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    card = page[page.index('class="urg-waiting-link"') :]
+    card = card[: card.index("</a>")]
+    work = card.index('<span class="urg-waiting-work">Robinet qui fuit</span>')
+    street = card.index(
+        f'<span class="urg-waiting-street">{designated.location.building.street_line}</span>'
+    )
+    number = card.index(
+        f'<span class="urg-waiting-number">À confirmer · n° {designated.number}</span>'
+    )
+    assert work < street < number
+
+
 def test_a_technician_never_gets_the_office_box(login_client, bureau, technicien, open_request):
     dispatch = _send(open_request, technicien, bureau)
     page = (

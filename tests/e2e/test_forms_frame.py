@@ -129,12 +129,12 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     assert box and text and box["x"] + box["width"] <= text["x"] + 1
     assert abs((box["y"] + box["height"] / 2) - (text["y"] + text["height"] / 2)) <= 6
 
-    # Numéro d'intervention : seulement pour un document rattaché à une intervention (D-368).
-    number = page.get_by_label(re.compile(r"^Numéro de l'intervention"))
+    # La recherche de « Rattaché à » : seulement avec son rond (D-368, D-692).
+    search = page.get_by_label("Numéro, rue ou nom", exact=True)
     expect(page.get_by_label("Notre entreprise", exact=True)).to_be_checked()
-    expect(number).to_be_hidden()
-    page.get_by_label("Intervention (n°)", exact=True).check()
-    expect(number).to_be_visible()
+    expect(search).to_be_hidden()
+    page.get_by_label("Intervention, chantier ou immeuble", exact=True).check()
+    expect(search).to_be_visible()
 
     # La tuile (D-367) : le champ du navigateur reste dedans, invisible ; elle dit le choix ; son
     # libellé ne porte que le nom du champ, comme celui de tout champ (D-364).

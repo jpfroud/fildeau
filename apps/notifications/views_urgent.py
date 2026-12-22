@@ -14,7 +14,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import Intervention, duration_label
+from apps.interventions.forms_field import StartForm
+from apps.interventions.models import Intervention, Status, duration_label
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
 from apps.interventions.views_field import route_url
 
@@ -235,6 +236,14 @@ def card(request, pk):
             and found.intervention.location.building.concierge_id is not None
         ),
         "answer_form": AnswerForm(),
+        # La suite en grand une fois l'urgence prise, comme sur la fiche (constat R16-5).
+        "start_form": (
+            StartForm()
+            if current
+            and found.state in (State.ACKNOWLEDGED, State.TAKEN)
+            and found.intervention.status == Status.PLANIFIEE
+            else None
+        ),
     }
     return render(request, "notifications/card.html", context)
 

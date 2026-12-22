@@ -206,3 +206,29 @@ def test_cards_space_the_hours_and_coming_uses_a_plain_calendar(field, bureau, t
     assert '<span class="job-time">08:00 – 09:30</span>' in page
     assert '<a class="switch-link i-calendar" href="/?vue=a-venir"' in page
     assert "i-calendar-plus" not in _between(page, '<nav class="switch"', "</nav>")
+
+
+def test_home_blocks_for_the_tablet_columns_keep_the_phone_order(field, bureau, technicien):
+    """TAB-G2 (D-400) : le jour, « Pas encore terminées » et les urgences sont des blocs à part,
+    que la tablette pose en deux colonnes ; dans la page, l'ordre du téléphone ne change pas :
+    « Aujourd'hui / À venir », le jour, « Pas encore terminées », puis « Accès rapide »."""
+    today = _at(bureau, technicien, (8, 0), (9, 0))
+    past = _at(bureau, technicien, (8, 0), (9, 0), day=MONDAY - timedelta(days=3))
+    page = _page(field)
+    marks = [
+        'class="field-home"',
+        '<nav class="switch"',
+        '<div class="field-lists field-home-main">',
+        'id="mes-interventions"',
+        f"/mes-interventions/{today.number}/",
+        '<div class="field-lists field-home-late">',
+        'id="pas-terminees"',
+        f"/mes-interventions/{past.number}/",
+        'id="acces-rapide"',
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+    # « À venir » : sa liste seule à gauche, rien de « Pas encore terminées ».
+    coming = _page(field, vue="a-venir")
+    assert '<div class="field-lists field-home-main">' in coming
+    assert "field-home-late" not in coming

@@ -32,51 +32,61 @@
   </div>
 {% endif %}
 {% if summary %}{% include "interventions/_home_quick.html" %}{% endif %}
-{# Encadrés inscrits par les apps du dessus (spec 004 : urgences qui attendent sa réponse). #}
-{% for box in top_boxes %}{% include box.template with box=box %}{% endfor %}
 {% if field_lists %}
-  <nav class="switch" aria-label="Mes interventions">
-    <a class="switch-link i-calendar" href="{% url 'home' %}"{% if view == "aujourdhui" %} aria-current="true"{% endif %}>Aujourd'hui</a>
-    {# Calendrier simple, comme s1-07 : le « + » veut dire « ajouter » (T-E13). #}
-    <a class="switch-link i-calendar" href="{% url 'home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
-  </nav>
-  <div class="field-lists">
+  {# Tablette, dès 768 px (TAB-G2) : le travail du jour à gauche ; à droite, les urgences et « Pas encore terminées » ; « Accès rapide » dessous. Au téléphone, une colonne, dans l'ordre de s1-07. #}
+  <div class="field-home">
+    {# Encadrés inscrits par les apps du dessus (spec 004 : urgences qui attendent sa réponse). #}
+    {% if top_boxes %}<div class="field-home-boxes">{% for box in top_boxes %}{% include box.template with box=box %}{% endfor %}</div>{% endif %}
+    <nav class="switch" aria-label="Mes interventions">
+      <a class="switch-link i-calendar" href="{% url 'home' %}"{% if view == "aujourdhui" %} aria-current="true"{% endif %}>Aujourd'hui</a>
+      {# Calendrier simple, comme s1-07 : le « + » veut dire « ajouter » (T-E13). #}
+      <a class="switch-link i-calendar" href="{% url 'home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
+    </nav>
     {% if view == "a-venir" %}
-      <h2 id="a-venir">Mes prochaines interventions</h2>
-      {% if field_lists.coming %}
-        <ul class="field-list">
-          {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
-        </ul>
-      {% else %}
-        <p>Rien de prévu pour l'instant.</p>
-      {% endif %}
+      <div class="field-lists field-home-main">
+        <h2 id="a-venir">Mes prochaines interventions</h2>
+        {% if field_lists.coming %}
+          <ul class="field-list">
+            {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
+          </ul>
+        {% else %}
+          <p>Rien de prévu pour l'instant.</p>
+        {% endif %}
+      </div>
     {% else %}
-      <h2 id="mes-interventions">Mes interventions du jour</h2>
-      {% if field_lists.today or field_lists.sites_today %}
-        {# En tête, l'intervention en cours ou la prochaine à démarrer ; puis ses étapes de chantier ; puis le reste par heure (D-359, s1-07). #}
-        <ul class="field-list">
-          {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
-        </ul>
-      {% else %}
-        <p>Rien de prévu aujourd'hui.</p>
-      {% endif %}
+      <div class="field-lists field-home-main">
+        <h2 id="mes-interventions">Mes interventions du jour</h2>
+        {% if field_lists.today or field_lists.sites_today %}
+          {# En tête, l'intervention en cours ou la prochaine à démarrer ; puis ses étapes de chantier ; puis le reste par heure (D-359, s1-07). #}
+          <ul class="field-list">
+            {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+          </ul>
+        {% else %}
+          <p>Rien de prévu aujourd'hui.</p>
+        {% endif %}
+      </div>
       {% if field_lists.late or field_lists.sites_late %}
-        <h2 id="pas-terminees">Pas encore terminées</h2>
-        {% if field_lists.sites_late %}
-          <p class="hint">Étape en retard&nbsp;: terminez-la sur la fiche du chantier, ou prévenez le bureau.</p>
-          <ul class="field-list">
-            {% for card in field_lists.sites_late %}{% include "interventions/field/_site_card.html" %}{% endfor %}
-          </ul>
-        {% endif %}
-        {% if field_lists.late %}
-          <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
-          <ul class="field-list">
-            {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
-          </ul>
-        {% endif %}
+        <div class="field-lists field-home-late">
+          <h2 id="pas-terminees">Pas encore terminées</h2>
+          {% if field_lists.sites_late %}
+            <p class="hint">Étape en retard&nbsp;: terminez-la sur la fiche du chantier, ou prévenez le bureau.</p>
+            <ul class="field-list">
+              {% for card in field_lists.sites_late %}{% include "interventions/field/_site_card.html" %}{% endfor %}
+            </ul>
+          {% endif %}
+          {% if field_lists.late %}
+            <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
+            <ul class="field-list">
+              {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
       {% endif %}
     {% endif %}
   </div>
+{% else %}
+  {# Encadrés inscrits par les apps du dessus (spec 004). #}
+  {% for box in top_boxes %}{% include box.template with box=box %}{% endfor %}
 {% endif %}
 {% if not summary %}{% include "interventions/_home_quick.html" %}{% endif %}
 {% if summary %}

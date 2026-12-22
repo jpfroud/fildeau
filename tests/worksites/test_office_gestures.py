@@ -357,7 +357,7 @@ def test_the_office_and_the_direction_add_a_step_with_its_moment(
     page = unescape(client.get(url).content.decode())
     assert _checked_slot(page) == ["journee"]
     assert "Il vaut pour chaque jour de l'étape." in page
-    assert "Seulement avec « Heures précises »." in page
+    assert "Seulement avec «\u00a0Heures précises\u00a0»." in page
     # Heures cachées tant que « Heures précises » n'est pas coché, comme un rendez-vous (revue).
     assert '<div class="field-row slot-times">' in page
     # Une phrase avec son sujet, « nom » d'une personne (revue GStack, passe 3, design).

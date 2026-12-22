@@ -429,7 +429,8 @@ class StepForm(forms.Form):
         label="Heure de début",
         required=False,
         widget=TIME_INPUT,
-        help_text="Seulement avec « Heures précises ».",
+        # Guillemets insécables : « ne reste jamais seul en fin de ligne sous un champ étroit.
+        help_text="Seulement avec «\u00a0Heures précises\u00a0».",
         error_messages={"invalid": "Heure de début invalide."},
     )
     end_time = forms.TimeField(

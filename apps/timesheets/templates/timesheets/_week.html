@@ -18,7 +18,7 @@
         {% elif week.state.due and not refusal %}
           <form method="post" action="{% url 'timesheets:validate' person.pk %}">
             {% csrf_token %}
-            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}"><input type="hidden" name="total" value="{{ week.totals.total }}">
             <button type="submit" class="button i-check">Valider la semaine</button>
           </form>
         {% endif %}

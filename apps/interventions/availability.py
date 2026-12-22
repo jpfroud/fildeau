@@ -165,11 +165,13 @@ class DaySite:
     moment: StepMoment = StepMoment()
     start: int = 0
     end: int = END_OF_DAY
+    # Tous les jours de l'étape sont fermés (recette R28-2, D-629) : « Fermé », à déplacer.
+    closed: bool = False
 
     @classmethod
-    def of(cls, title, number, url, moment: StepMoment, day_hours=None) -> DaySite:
+    def of(cls, title, number, url, moment: StepMoment, day_hours=None, *, closed=False) -> DaySite:
         start, end = moment.window(day_hours)
-        return cls(title, number, url, moment, start, end)
+        return cls(title, number, url, moment, start, end, closed)
 
     @property
     def all_day(self) -> bool:
@@ -187,8 +189,8 @@ class Line:
     text: str
     number: str = ""  # demande ou chantier concerné
     url: str = ""  # fiche du chantier (ligne « Sur chantier »)
-    # Plages libres de la ligne « Disponible », en minutes : la première règle « Nouvelle
-    # intervention » ouverte depuis le planning du jour (rang 3 du plan des manques, D-481).
+    # Plages libres de la ligne « Disponible », en minutes : chacune règle « Nouvelle
+    # intervention » ouverte depuis son « + » au planning du jour (D-481, recette R24-4).
     free: tuple[tuple[int, int], ...] = ()
 
     @property
@@ -197,12 +199,10 @@ class Line:
         return self.kind in (AVAILABLE, NOTHING)
 
     @property
-    def free_start(self) -> str:
-        return clock(self.free[0][0]) if self.free else ""
-
-    @property
-    def free_end(self) -> str:
-        return clock(self.free[0][1]) if self.free else ""
+    def spans(self) -> list[tuple[str, str]]:
+        """Chaque plage libre en heures (« 13:00 », « 16:30 ») : un « + » par plage, qui ouvre
+        « Nouvelle intervention » sur celle-ci (recette R24-4, D-630)."""
+        return [(clock(start), clock(end)) for start, end in self.free]
 
 
 def _absence_line(absence: DayAbsence) -> Line:
@@ -241,6 +241,9 @@ def _once(lines: list[Line]) -> list[Line]:
 
 
 def _site_line(site: DaySite) -> Line:
+    if site.closed:
+        text = f"{CLOSED_DAY} : chantier {site.title}, à déplacer"
+        return Line(SITE, text, site.number, site.url)
     head = f"{ON_SITE} {site.words}" if site.words else ON_SITE
     return Line(SITE, f"{head} : {site.title}", site.number, site.url)
 
@@ -320,7 +323,9 @@ def _day_lines(*, absences, works, hours, tracked, note, closed_label, sites, of
         return lines or [Line(NOT_WORKING_KIND, NOT_WORKING)]
     if hours.closed:
         return lines or [Line(CLOSED, OUT_OF_HOURS)]
-    if not tracked or not all(work.precise for work in works if not work.meeting):
+    # Une intervention sans heure précise prend son moment entier : « Matin » laisse l'après-midi
+    # libre, et le dit (recette R24-1, D-630).
+    if not tracked:
         return lines or [Line(NOTHING, UNKNOWN)]
     free = free_ranges(hours, absences, works, sites)
     if free:
@@ -359,13 +364,16 @@ def free_ranges(
 ) -> list[tuple[int, int]]:
     """Plages du jour moins les interventions, les rendez-vous, les étapes de chantier
     (fenêtre de leur moment, spec 024, R6) et les absences (règle prudente, R1) ; un
-    rendez-vous sans heure retire sa demi-journée comme une absence (spécification 025, R6)."""
+    rendez-vous ou une intervention sans heure retire sa demi-journée comme une absence
+    (spécification 025, R6 ; recette R24-1, D-630)."""
     blocked = [(work.start, work.end) for work in works]
     blocked += [(site.start, site.end) for site in sites]
     for work in works:
-        if work.meeting and work.slot == AppointmentSlot.MATIN and hours.morning:
+        if work.precise:
+            continue
+        if work.slot == AppointmentSlot.MATIN and hours.morning:
             blocked.append(hours.morning)
-        elif work.meeting and work.slot == AppointmentSlot.APRES_MIDI and hours.afternoon:
+        elif work.slot == AppointmentSlot.APRES_MIDI and hours.afternoon:
             blocked.append(hours.afternoon)
     for absence in absences:
         if absence.period == AppointmentSlot.JOURNEE:

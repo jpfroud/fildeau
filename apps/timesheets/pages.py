@@ -299,6 +299,13 @@ def item_works(people, start: date, end: date) -> dict[str, str]:
     return {intervention.number: intervention.title for intervention in found}
 
 
+def month_shown(monday: date, today: date) -> date:
+    """Un jour du mois de la carte quand ``?mois=`` manque (recette R44-6, D-653) : aujourd'hui
+    pour la semaine en cours, sinon le jeudi de la semaine montrée, le mois qui en a le plus de
+    jours. En janvier, la semaine du 14 au 20 décembre montre et exporte décembre."""
+    return today if monday <= today <= monday + timedelta(days=6) else monday + timedelta(days=3)
+
+
 def person_week(
     person, monday: date, *, viewer, now: datetime, month: date | None = None
 ) -> PersonWeek:

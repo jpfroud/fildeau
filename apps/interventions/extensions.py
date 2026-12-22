@@ -49,11 +49,13 @@ ALREADY_DONE = "already-done"
 
 @dataclass(frozen=True)
 class PlanningSnapshot:
-    """Ce que les notifications comparent : statut, rendez-vous et intervenants affectés."""
+    """Ce que les notifications comparent : statut, rendez-vous et intervenants affectés, et le
+    lieu écrit (``place``) quand la demande en change (constat R27-2, D-622) ; vide sinon."""
 
     status: str
     appointment: Appointment
     workers: frozenset = field(default_factory=frozenset)
+    place: str = ""
 
     @classmethod
     def of(cls, intervention, workers: Iterable[int] | None = None) -> PlanningSnapshot:
@@ -328,11 +330,13 @@ def material_removed(line, actor) -> None:
 @dataclass(frozen=True)
 class MeetingSnapshot:
     """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes et
-    lieu (D-600). Vide avant la création et après le retrait."""
+    lieu (D-600). Vide avant la création et après le retrait. Le titre ne compte pas dans la
+    comparaison : il est gardé pour la cloche de qui est ôté (D-625)."""
 
     span: Appointment = field(default_factory=Appointment)
     people: frozenset = field(default_factory=frozenset)
     place: str = ""
+    title: str = field(default="", compare=False)
 
 
 # (rendez-vous, avant, après, auteur) ; lève pour refuser l'enregistrement.

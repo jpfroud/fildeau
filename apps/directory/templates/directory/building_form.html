@@ -18,6 +18,13 @@
       <div class="field{% if form.city.errors %} has-error{% endif %}">{{ form.city.as_field_group }}</div>
     </div>
     <div class="field{% if form.managing_agency.errors %} has-error{% endif %}">{{ form.managing_agency.as_field_group }}</div>
+    <div class="field">
+      <fieldset>
+        <legend>Concierge <span class="optional">(facultatif)</span></legend>
+        <p class="hint">Laissé vide : l'immeuble n'a pas de concierge.</p>
+        {% include concierge.template with picker=concierge %}
+      </fieldset>
+    </div>
     <div class="actions">
       <button type="submit" class="cta i-check">Enregistrer</button>
       <a class="button secondary" href="{% url 'directory:building' building.pk %}">Annuler</a>

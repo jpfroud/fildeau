@@ -22,8 +22,8 @@ VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
 # Une phrase selon le rattachement possible (R-64) : la rubrique (« Entreprise » ou
 # « Intervention (n°) »), une adresse (immeuble, lieu), une intervention et son adresse.
 WHO_SEES = (
-    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; pour une intervention, ceux "
-    "qui y travaillent."
+    "Montré à l'équipe : pour notre entreprise, tous les techniciens ; pour une intervention, "
+    "ceux qui y travaillent."
 )
 WHO_SEES_PLACE = "Montré à l'équipe : les techniciens qui travaillent à cette adresse."
 WHO_SEES_JOB = (

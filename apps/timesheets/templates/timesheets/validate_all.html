@@ -18,6 +18,8 @@
     <form method="post" action="{% url 'timesheets:validate_all' %}">
       {% csrf_token %}
       <input type="hidden" name="semaine" value="{{ monday|date:'Y-m-d' }}">
+      {# Recette R41-3 (D-651) : le total lu de chaque personne ; changé depuis, sa semaine attend. #}
+      {% for row in week.rows %}{% if row.to_validate %}<input type="hidden" name="total-{{ row.person.pk }}" value="{{ row.totals.total }}">{% endif %}{% endfor %}
       <div class="actions">
         <button type="submit" class="cta i-check">Valider pour {{ week.to_validate }} personne{{ week.to_validate|pluralize }}</button>
         <a class="button secondary" href="{% url 'timesheets:week' %}?semaine={{ monday|date:'Y-m-d' }}">Annuler</a>

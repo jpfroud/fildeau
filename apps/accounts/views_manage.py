@@ -12,6 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.audit import record
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 
 from . import open_work, roles, two_factor
 from .forms import AccountUpdateForm, ProvisionalPasswordForm
@@ -55,7 +56,8 @@ def account_create(request):
 @direction_only
 @require_http_methods(["GET", "POST"])
 def account_detail(request, pk):
-    account = _account(pk)
+    # Verrouillé pour un envoi : un second envoi attend le premier, puis s'y compare (R48-7).
+    account = locked(request, User.objects.staff(), pk=pk)
     before = {name: getattr(account, name) for name in AccountUpdateForm.Meta.fields}
     form = AccountUpdateForm(request.POST or None, instance=account, editor=request.user)
     if request.method == "POST" and form.is_valid():

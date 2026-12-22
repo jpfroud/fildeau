@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from apps.intake import proposals
+from apps.intake import proposals, words
 from apps.intake.models import ProposedFrom, ReadFrom, SenderMemory
 from tests import factories
 
@@ -102,7 +102,7 @@ def test_only_regies_are_proposed():
     ],
 )
 def test_reference(line, reference):
-    assert proposals.reference_in(proposals.lines_of(line)) == reference
+    assert proposals.reference_in(words.lines_of(line)) == reference
 
 
 @pytest.mark.django_db
@@ -307,7 +307,7 @@ def test_fields_keep_each_value_within_its_column():
 
 @pytest.mark.parametrize("text", ["Straße", "İstanbul", "ﬁchier", "Œuvre", "àé😀ß"])
 def test_folding_keeps_one_character_for_one_character(text):
-    assert len(proposals.fold(text)) == len(text)
+    assert len(words.fold(text)) == len(text)
 
 
 @pytest.mark.parametrize(

@@ -3606,6 +3606,10 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Ligne choisie au clavier (constat P43-3, D-740 ; core/suggestions.js) : sa couleur et sa barre. */
+.suggestion.active { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--cyan); }
+/* « Lieux connus de cet immeuble… » part avec sa liste (constat R05-8, D-740). */
+.known-places:not(:has(+ .suggestions:not([hidden]) > ul)) { display: none; }
 /* « C'est le demandeur » (constats R05-5 et R05-6, D-735) : cochée, le contact ne s'écrit pas une
    seconde fois, ses champs se cachent. Sur la fiche, sans contact ni concierge, la phrase en jaune
    et son bouton, sous « Aucun ». */
@@ -9689,13 +9693,13 @@ legend + .take-group { margin-top: 0; }
 /* Modèles à remplir : 44 px au doigt, la ligne ne bouge pas (D-357, lot L7). */
 @media (max-width: 47.99rem), (pointer: coarse) { .tbl-models > a { padding-block: calc((44px - 1.1em) / 2); } }
 .tbl-import-box > form { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+/* « Choisissez un fichier. » s'efface dès qu'un fichier est choisi (constat P43-4). */
+.tbl-import-form .has-error:has(input[type="file"]:valid) .errorlist { display: none; }
+.tbl-import-form .has-error:has(input[type="file"]:valid) .file-tile { border-color: rgba(34, 211, 245, 0.55); }
 .tbl-import-safe { font-weight: 400; }
 .tbl-import-counts { margin: 1rem 0; }
 
 /* Tuiles des statistiques (planche T046) : les dessins communs, comme au tableau de bord. Le mois
-/* « Choisissez un fichier. » s'efface dès qu'un fichier est choisi (constat P43-4). */
-.tbl-import-form .has-error:has(input[type="file"]:valid) .errorlist { display: none; }
-.tbl-import-form .has-error:has(input[type="file"]:valid) .file-tile { border-color: rgba(34, 211, 245, 0.55); }
    au-dessus, une fois ; l'unité d'un délai après son nombre, plus petite (relecture du
    22.12.2026). */
 .tbl-tiles-month { margin: 0 0 0.6rem; font-size: 1.0625rem; }

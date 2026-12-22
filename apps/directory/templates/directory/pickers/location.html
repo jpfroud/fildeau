@@ -8,7 +8,7 @@
     <input type="hidden" name="location_id" value="">
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
     {% if picker.building %}
-      <p class="hint">Lieux connus de cet immeuble : choisissez-en un, ou décrivez-en un nouveau ci-dessous.</p>
+      <p class="hint known-places">Lieux connus de cet immeuble : choisissez-en un, ou décrivez-en un nouveau ci-dessous.</p>
       <div id="suggest-location" class="suggestions" aria-live="polite">{% include "directory/pickers/suggestions.html" with items=picker.options prefix="location" choose_url=picker.choose_url empty="Aucun lieu connu dans cet immeuble." %}</div>
     {% endif %}
     <fieldset class="choices">

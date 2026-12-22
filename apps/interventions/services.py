@@ -19,6 +19,7 @@ from . import absences, extensions, planning
 from .access import check_office
 from .appointments import Appointment
 from .models import (
+    FIELD_OPEN,
     Assignment,
     ContactRole,
     Intervention,
@@ -307,7 +308,28 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
             old_value=_shown(current, name, before[name]),
             new_value=_shown(current, name, getattr(current, name)),
         )
+    if "location" in changed and current.status in FIELD_OPEN:
+        _tell_new_place(current, before["location"], actor)
     return changed
+
+
+def _place_text(location) -> str:
+    return f"{location.building.street_line} ({location.place})"
+
+
+def _tell_new_place(current, old_location, actor) -> None:
+    """Lieu d'une intervention planifiée ou en cours changé : ses intervenants l'apprennent
+    comme un rendez-vous déplacé, avec le nouveau lieu (constat R27-2, même règle que D-600 ;
+    D-622). La description, le contact et la personne à facturer ne préviennent personne."""
+    workers = frozenset(current.assignments.values_list("worker_id", flat=True))
+    appointment = Appointment.of(current)
+    status = current.status
+    extensions.planning_changed(
+        current,
+        extensions.PlanningSnapshot(status, appointment, workers, _place_text(old_location)),
+        extensions.PlanningSnapshot(status, appointment, workers, _place_text(current.location)),
+        actor,
+    )
 
 
 @dataclass(frozen=True)

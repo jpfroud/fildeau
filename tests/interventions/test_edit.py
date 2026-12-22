@@ -3,10 +3,15 @@
 FR-025 (B-78), FR-044 pour cet écran, FR-047.
 """
 
+from datetime import date
+
 import pytest
 from django.urls import reverse
 
 from apps.core.models import AuditEntry
+from apps.interventions import billing
+from apps.notifications.models import Kind as Alert
+from apps.notifications.models import Notification
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -108,3 +113,62 @@ def test_simultaneous_change_is_refused_without_overwriting(
     intervention.refresh_from_db()
     assert intervention.description == "Correction de la Direction"
     assert intervention.version == 2
+
+
+# Lieu changé d'une intervention planifiée (constat R27-2, même règle que D-600, D-622) -------
+
+DAY = date(2026, 3, 10)
+
+
+def _alerts(user) -> list[tuple[str, str]]:
+    notes = Notification.objects.filter(recipient=user).order_by("pk")
+    return list(notes.values_list("kind", "text"))
+
+
+def _move(office, job, place):
+    job.refresh_from_db()
+    office.post(
+        reverse("interventions:update", args=[job.number]),
+        _form(job, building_id=place.building_id, location_id=place.pk),
+    )
+    job.refresh_from_db()
+    assert job.location_id == place.pk
+
+
+def test_a_new_place_tells_the_workers_a_new_description_does_not(office, bureau, technicien):
+    """Ses intervenants reçoivent « déplacée », sorte existante, avec le nouveau lieu dans la
+    cloche ; l'appareil ne dit que la sorte et le numéro. L'auteur n'est pas prévenu. La
+    description, le contact et la personne à facturer ne préviennent personne."""
+    job = factories.planned(bureau, [technicien], DAY)
+    place = factories.location(
+        factories.building(street="Rue Fictive", number="4"), floor="2", designation="21"
+    )
+    _move(office, job, place)
+    assert _alerts(technicien)[1:] == [
+        (
+            Alert.MOVED,
+            f"Intervention n° {job.number} déplacée : nouveau lieu, Rue Fictive 4 ({place.place})",
+        )
+    ]
+    assert _alerts(bureau) == []
+    contact = factories.person(name="Léa Fictive")
+    payer = factories.requester(name="Gérance Fictive SA")
+    office.post(
+        reverse("interventions:update", args=[job.number]),
+        _form(
+            job,
+            description="Fuite plus grande",
+            contact_id=contact.pk,
+            invoice_id=payer.pk,
+        ),
+    )
+    job.refresh_from_db()
+    assert (job.onsite_contact_id, job.invoice_recipient_id) == (contact.pk, payer.pk)
+    assert len(_alerts(technicien)) == 2
+
+
+def test_a_new_place_of_a_finished_intervention_tells_nobody(office, bureau, technicien):
+    job = factories.planned(bureau, [technicien], DAY)
+    billing.apply(job, billing.COMPLETE, actor=bureau, version=job.version)
+    _move(office, job, factories.location())
+    assert [kind for kind, _ in _alerts(technicien)] == [Alert.ASSIGNED]

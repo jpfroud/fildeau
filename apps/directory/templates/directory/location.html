@@ -5,7 +5,7 @@
   <h1>{{ location.place }}</h1>
   <p>{{ location.building }}</p>
   <div class="actions">
-    <a class="button secondary" href="{% url 'directory:location_update' location.pk %}">Corriger l'étage ou la désignation</a>
+    <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
     {% if location.is_logement %}<a class="button" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
   </div>
 

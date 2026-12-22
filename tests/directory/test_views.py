@@ -261,3 +261,25 @@ def test_refused_correction_shows_the_saved_name(office):
     assert response.status_code == 200
     assert "<h1>Régie Enregistrée</h1>" in page
     assert 'value="Nom Pas Enregistré"' in page  # la saisie reste à corriger
+
+
+def test_the_search_lists_only_the_groups_it_found(office):
+    """Lot L5 (C-G18) : seuls les groupes trouvés, avec leur nombre ; les autres sur une ligne ;
+    « Clients et régies » (décision 23) ; « Modifier », jamais « Corriger » (C-G19)."""
+    agency = factories.requester("Régie Fictive des Pins", kind="regie")
+    building = factories.building(street="Avenue des Pins", number="12", managing_agency=agency)
+    page = office.get(reverse("directory:index"), {"q": "pins"}).content.decode()
+    assert "<h2>Clients et régies (1)</h2>" in page and "<h2>Immeubles (1)</h2>" in page
+    assert "<h2>Personnes" not in page and "<h2>Entreprises" not in page
+    assert (
+        '<p class="hint dir-empty">Rien trouvé parmi : personnes, entreprises sous-traitantes.</p>'
+        in page
+    )
+    main = page.split("</form>")[1]
+    assert "Aucun" not in main and "Demandeurs" not in main
+    nothing = office.get(reverse("directory:index"), {"q": "zzz"}).content.decode()
+    assert "Aucun résultat pour « zzz »" in nothing and "<h2>" not in nothing.split("</form>")[1]
+    short = office.get(reverse("directory:index"), {"q": "z"}).content.decode()
+    assert "Tapez au moins deux lettres." in short
+    sheet = office.get(reverse("directory:building", args=[building.pk])).content.decode()
+    assert "Modifier l'adresse ou la régie" in sheet and "Corriger" not in sheet

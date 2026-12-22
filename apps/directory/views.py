@@ -70,6 +70,19 @@ def index(request):
             "places": search.current_places(people),
             "companies": companies,
             "companies_total": companies_total,
+            # Lot L5 (C-G18) : seuls les groupes trouvés ont leur titre ; les autres tiennent
+            # sur une ligne, dans l'ordre de la page.
+            "empty": ", ".join(
+                name
+                for name, total in (
+                    ("clients et régies", requesters_total),
+                    ("immeubles", buildings_total),
+                    ("personnes", people_total),
+                    ("entreprises sous-traitantes", companies_total),
+                )
+                if not total
+            ),
+            "found": bool(requesters_total or buildings_total or people_total or companies_total),
         }
     return render(request, "directory/index.html", {"query": query, "results": results})
 

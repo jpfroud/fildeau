@@ -6,7 +6,7 @@
   <p>Régie :
     {% if building.managing_agency %}<a href="{% url 'directory:requester' building.managing_agency.pk %}">{{ building.managing_agency }}</a>{% else %}aucune{% endif %}
   </p>
-  <p><a class="button secondary" href="{% url 'directory:building_update' building.pk %}">Corriger l'adresse ou la régie</a></p>
+  <p><a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'adresse ou la régie</a></p>
 
   <h2>Logements et parties communes</h2>
   {% if locations %}

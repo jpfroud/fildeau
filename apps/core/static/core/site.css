@@ -4497,13 +4497,13 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    d'un rendez-vous, sa forme à côté d'une intervention (spécification 025, FR-006, D-521 ;
    relecture de f4 n° 15 : une demi-journée d'une semaine de six jours la perdait). */
 @container (max-width: 5.6rem) {
-  .bar:not(.bar--urgent, .ws-bar--late, .meeting-bar) > a.bar-link::before { display: none; }
+  .bar:not(.bar--urgent, .ws-bar--late, .bar--clash, .meeting-bar) > a.bar-link::before { display: none; }
 }
 /* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
    dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
    le chantier ; un chantier en retard garde son alerte (D-362 ; QA de la spec 024, ISSUE-001). */
 @container (max-width: 8rem) {
-  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late) > a.bar-link::before { display: none; }
+  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late, .bar--clash) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans
@@ -7385,6 +7385,23 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border-bottom-width: 2px;
   box-shadow: 0 0 7px rgba(var(--bar-near), 0.7), inset 0 0 4px rgba(60, 200, 0, 0.4);
 }
+/* Travail posé sur une absence (recette R28-6, R46-3, D-626) : la barre garde sa couleur, bordée
+   de rouge avec l'alerte, comme un chantier en retard ; la phrase est dans l'infobulle, lue par les
+   lecteurs d'écran et écrite au téléphone. */
+.bars > .bar.bar--clash {
+  --bar-rim: linear-gradient(180deg, #ff8086, #ff3a46 55%, #ff2f3c);
+  --bar-near: 255, 40, 50;
+  border-top-width: 2px;
+  border-bottom-width: 2px;
+  box-shadow: 0 0 7px rgba(var(--bar-near), 0.7);
+}
+/* Étape dont tous les jours sont fermés (recette R28-2, D-629) : hachurée comme un jour fermé,
+   « Fermé » écrit en tête, jamais la couleur seule. */
+.bars > .ws-bar.ws-bar--closed { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0 6px, transparent 6px 12px); opacity: 0.85; }
+.bar-closed { font-weight: 800; }
+.bar-absent { display: block; color: #ff8a92; font-weight: 700; }
+.day-item-absent, .absent-line { display: flex; align-items: center; gap: 0.35rem; margin: 0.25rem 0 0; color: #ff8a92; font-size: 0.875rem; font-weight: 700; }
+.day-item-absent::before, .absent-line::before { width: 1rem; height: 1rem; background-color: #ff5a64; }
 @media (hover: hover) { .ws-bar.ws-bar--late:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(60, 200, 0, 0.6); } }
 .chip.ws-chip { border-color: var(--ws-edge); }
 .availability .ws-site { color: #c6ff9a; }

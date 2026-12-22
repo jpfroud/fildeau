@@ -20,7 +20,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Requester
 from apps.directory.services import current_occupancy
 
-from . import attachments, creation, extensions, fieldwork, services, tracking, visits
+from . import attachments, creation, extensions, fieldwork, planning, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
@@ -276,6 +276,8 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        # Intervenant absent pendant le rendez-vous (recette R46-3, D-626) : dit sous son nom.
+        "away_workers": planning.away_from(intervention),
         "hours_prompt": _hours_prompt(request, intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),

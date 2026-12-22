@@ -17,7 +17,9 @@
       <dt>Rendez-vous</dt>
       <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore fixé" }}</dd>
       <dt>Intervenants</dt>
-      <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+      <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}
+        {# Absent pendant le rendez-vous (recette R46-3, D-626) : comme deux rendez-vous à la même heure. #}
+        {% for sentence in away_workers %}<p class="absent-line i-alert">{{ sentence }} : donnez l'intervention à quelqu'un d'autre ou changez sa date.</p>{% endfor %}</dd>
       <dt>Lieu</dt>
       <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
         <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>

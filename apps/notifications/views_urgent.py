@@ -85,7 +85,9 @@ def dispatch(request, number):
         except StaleVersionError:
             form.add_error(None, STALE_DISPATCH)
         except NotPlannableError as error:
-            form.add_error(None, str(error))
+            # Le texte seul, jamais la liste entre crochets (recette R28-10, D-631).
+            for text in _errors(error):
+                form.add_error(None, text)
         except ValidationError as error:
             for text in _errors(error):
                 form.add_error(None, text)

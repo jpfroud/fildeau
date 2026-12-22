@@ -96,13 +96,23 @@ def test_a_step_over_the_weekend_continues_next_week(site, bureau, technicien):
     assert (bar.start, bar.before) == (1, True)
 
 
-def test_a_step_on_closed_days_only_has_no_bar(site, bureau, technicien):
+def test_a_step_on_closed_days_only_stays_with_a_closed_bar(site, bureau, technicien):
+    """Recette R28-2 (D-629) : une étape dont tous les jours sont fermés reste au planning,
+    sur ses jours, « Fermé » ; elle n'occupe toujours aucun jour (D-271)."""
     make.step(site, bureau, label="Samedi", start=SATURDAY, team=[technicien])
     make.step(site, bureau, label="Fermé", start=TUESDAY, team=[technicien])
+    make.step(site, bureau, label="Ouvert", start=WEDNESDAY, team=[technicien])
     with closures.use(_closed(TUESDAY)):
         week = planning.office_week(MONDAY, today=MONDAY)
-    assert _site_bars(week, technicien) == []
-    assert len(week.shown) == 5
+    bars = _site_bars(week, technicien)
+    assert [(bar.site.step, bar.closed) for bar in bars] == [
+        ("Fermé", True),
+        ("Ouvert", False),
+        ("Samedi", True),
+    ]
+    assert len(week.shown) == 6  # le samedi de l'étape fermée est montré
+    days = {found.day: found for found in week.by_day}
+    assert [(site.span.step, site.closed) for site in days[TUESDAY].sites] == [("Fermé", True)]
 
 
 def test_a_late_step_is_red(site, bureau, technicien):
@@ -241,12 +251,19 @@ def test_a_step_on_closed_days_only_shows_on_its_sheet_and_deadlines(
     make.step(site, bureau, label="Samedi", start=SATURDAY, team=[technicien])
     day = agenda.day(SATURDAY, today=MONDAY)
     assert not any("Sur chantier" in line.text for worker in day.workers for line in worker.lines)
+    assert any(
+        line.text == "Fermé : chantier Villa des Essais – Samedi, à déplacer"
+        for worker in day.workers
+        for line in worker.lines
+    )
     cells = {
         cell.day: cell
         for week in agenda.month(date(2026, 12, 1), today=MONDAY).weeks
         for cell in week
     }
-    assert cells[SATURDAY].on_site == []
+    # Recette R28-2 (D-629) : au planning du bureau, l'étape fermée reste, « fermé, à déplacer ».
+    [marker] = cells[SATURDAY].on_site
+    assert cells[SATURDAY].on_site_name(marker) == "Tom Terrain (fermé, à déplacer)"
     assert planning.worker_week(technicien, MONDAY, today=MONDAY).days == []
     assert "ws-job" not in field.get(reverse("home")).content.decode()
     assert [line.step for line in deadlines(MONDAY)] == ["Samedi"]

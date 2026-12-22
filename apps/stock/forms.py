@@ -56,7 +56,13 @@ class TakeForm(FieldForm):
 
 # Bureau (US2 ; R8) --------------------------------------------------------------------------
 
-UNITS_LIST = "stock-units"
+# Unités du dépôt, en liste (F8) : plus de « pce », « pièce » et « pcs » pour la même chose.
+# Un article ancien garde la sienne si elle n'y est pas (ArticleEditForm).
+UNIT_LABELS = {"pce": "pce (pièces)", "m": "m (mètres)", "kg": "kg (kilos)", "l": "l (litres)"}
+UNIT_CHOICES = [
+    ("", "Choisissez l'unité"),
+    *((unit, UNIT_LABELS.get(unit, unit)) for unit in UNITS),
+]
 
 
 def _no_money(value: str) -> str:
@@ -103,14 +109,12 @@ class ArticleForm(forms.Form):
             "max_length": f"Le nom de l'article fait {MAX_NAME} caractères au plus.",
         },
     )
-    unit = forms.CharField(
+    unit = forms.ChoiceField(
         label="Unité",
-        max_length=MAX_UNIT,
-        help_text="Par exemple : " + ", ".join(UNITS) + ".",
-        widget=forms.TextInput(attrs={"list": UNITS_LIST, "autocomplete": "off"}),
+        choices=UNIT_CHOICES,
         error_messages={
-            "required": "Indiquez l'unité.",
-            "max_length": f"L'unité fait {MAX_UNIT} caractères au plus.",
+            "required": "Choisissez l'unité.",
+            "invalid_choice": "Choisissez une unité de la liste.",
         },
     )
     quantity = forms.CharField(
@@ -140,9 +144,6 @@ class ArticleForm(forms.Form):
     def clean_name(self) -> str:
         return _no_money(self.cleaned_data["name"])
 
-    def clean_unit(self) -> str:
-        return _no_money(self.cleaned_data["unit"])
-
     def clean_location(self) -> str:
         return _no_money(self.cleaned_data["location"])
 
@@ -160,9 +161,12 @@ class ArticleEditForm(ArticleForm):
 
     version = forms.IntegerField(widget=forms.HiddenInput, min_value=1)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, unit: str = "", **kwargs):
         super().__init__(*args, **kwargs)
         del self.fields["quantity"]
+        if unit and unit not in UNITS:
+            # Unité d'avant la liste (F8) : gardée pour cet article, sans en créer d'autres.
+            self.fields["unit"].choices = [*self.fields["unit"].choices, (unit, unit)]
 
 
 # Entrées et inventaires (US4) ---------------------------------------------------------------
@@ -234,8 +238,8 @@ class SettingsForm(forms.Form):
         label="Prévenir la Direction à chaque prise",
         required=False,
         help_text=(
-            "Chaque prise envoie une notification à la Direction ; tant qu'elle n'est pas lue, "
-            "les prises suivantes s'ajoutent à la même ligne. Les alertes « À racheter » et "
+            "Chaque prise prévient la Direction. Plusieurs prises de suite : une seule "
+            "notification, tant qu'elle n'est pas lue. Les alertes « À racheter » et "
             "« Stock négatif » partent toujours."
         ),
     )

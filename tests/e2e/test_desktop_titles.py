@@ -130,7 +130,7 @@ def _article(page: Page, token: str) -> str:
     page.locator("main").get_by_role("link", name="Nouvel article").click()
     page.get_by_label(_label("Famille")).select_option(label=f"Famille {token}")
     page.get_by_label(_label("Nom")).fill(f"{WORD}{token}")
-    page.get_by_label(_label("Unité")).fill("pce")
+    page.get_by_label(_label("Unité")).select_option("pce")
     page.get_by_label(_label("Stock de départ")).fill("5")
     page.get_by_role("button", name="Enregistrer l'article").click()
     expect(page).to_have_url(ARTICLE)

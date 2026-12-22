@@ -5706,6 +5706,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Seuil d'alerte sous la quantité (G3) : « seuil 15 m ». */
 .stock-threshold { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-align: right; }
 .stock-print { margin: -0.4rem 0 1rem; }
+/* Stock après l'ajout ou la correction, écrit pendant la saisie (F8). */
+.stock-form-after { margin: 0.5rem 0 0; color: var(--text); font-weight: 600; }
+.stock-form-after:empty { display: none; }
 @media print {
   .stock-print, .stock-filters, .stock-row .stock-icon { display: none; }
 }

@@ -20,7 +20,7 @@ from apps.core.policies import access_policy
 from apps.worksites.models import Worksite
 
 from . import display, forms, queries, services
-from .models import UNITS, Article, Family, StockSettings
+from .models import Article, Family, StockSettings
 
 office = access_policy("office")
 direction = access_policy("direction")
@@ -48,16 +48,27 @@ def _page_urls(name: str, page, **params) -> dict:
     }
 
 
-def _form(request, form, *, title: str, back_url: str, submit: str, article=None, show_stock=False):
+def _form(
+    request,
+    form,
+    *,
+    title: str,
+    back_url: str,
+    submit: str,
+    article=None,
+    show_stock=False,
+    stock_mode="",
+    back_label="Retour au dépôt",
+):
     context = {
         "form": form,
         "title": title,
         "back_url": back_url,
+        "back_label": back_label,
         "submit": submit,
         "article": article,
         "show_stock": show_stock,
-        "units": forms.UNITS_LIST,
-        "unit_choices": UNITS,
+        "stock_mode": stock_mode,
     }
     return render(request, "stock/form.html", context)
 
@@ -187,8 +198,8 @@ def article_edit(request, pk):
         "article": item,
     }
     if request.method != "POST":
-        return _form(request, forms.ArticleEditForm(initial=_initial(item)), **page)
-    form = forms.ArticleEditForm(request.POST)
+        return _form(request, forms.ArticleEditForm(initial=_initial(item), unit=item.unit), **page)
+    form = forms.ArticleEditForm(request.POST, unit=item.unit)
     if form.is_valid():
         data = form.cleaned_data
         try:
@@ -205,7 +216,9 @@ def article_edit(request, pk):
         except services.StaleArticleError as error:
             item.refresh_from_db()
             messages.error(request, error.message)
-            return _form(request, forms.ArticleEditForm(initial=_initial(item)), **page)
+            return _form(
+                request, forms.ArticleEditForm(initial=_initial(item), unit=item.unit), **page
+            )
         except ValidationError as error:
             form.add_error(None, error)
         else:
@@ -264,6 +277,7 @@ def family_rename(request, pk):
     page = {
         "title": f"Renommer la famille « {family.name} »",
         "back_url": reverse("stock:families"),
+        "back_label": "Retour aux familles",
         "submit": "Renommer",
     }
     if request.method != "POST":
@@ -313,13 +327,16 @@ def _renewed(form_class, request, item: Article, error: ValidationError, **fresh
     return form
 
 
-def _movement_page(item: Article, title: str, submit: str) -> dict:
+def _movement_page(item: Article, title: str, submit: str, mode: str) -> dict:
+    """``mode`` : « add » (le stock monte de la quantité) ou « set » (il devient la quantité),
+    pour le stock montré avant d'enregistrer (F8)."""
     return {
         "title": f"{title} : {item.name}",
         "back_url": reverse("stock:article", args=[item.pk]),
         "submit": submit,
         "article": item,
         "show_stock": True,
+        "stock_mode": mode,
     }
 
 
@@ -327,7 +344,7 @@ def _movement_page(item: Article, title: str, submit: str) -> dict:
 @require_http_methods(["GET", "POST"])
 def entry(request, pk):
     item = get_object_or_404(Article.objects.select_related("family"), pk=pk)
-    page = _movement_page(item, "Entrée", "Enregistrer l'entrée")
+    page = _movement_page(item, "Ajouter du stock", "Ajouter au stock", "add")
     if request.method != "POST":
         return _form(request, forms.EntryForm(initial={"unit": item.unit}, unit=item.unit), **page)
     form = forms.EntryForm(request.POST, unit=item.unit)
@@ -345,7 +362,7 @@ def entry(request, pk):
             item.refresh_from_db()
             form = _renewed(forms.EntryForm, request, item, error)
         else:
-            messages.success(request, "Entrée enregistrée.")
+            messages.success(request, "Stock ajouté.")
             return redirect("stock:article", pk=item.pk)
     return _form(request, form, **page)
 
@@ -354,7 +371,7 @@ def entry(request, pk):
 @require_http_methods(["GET", "POST"])
 def count(request, pk):
     item = get_object_or_404(Article.objects.select_related("family"), pk=pk)
-    page = _movement_page(item, "Inventaire", "Enregistrer l'inventaire")
+    page = _movement_page(item, "Corriger le stock", "Corriger le stock", "set")
     if request.method != "POST":
         initial = {"unit": item.unit, "last_movement": services.last_movement(item)}
         return _form(request, forms.CountForm(initial=initial, unit=item.unit), **page)
@@ -375,7 +392,7 @@ def count(request, pk):
             seen = services.last_movement(item)
             form = _renewed(forms.CountForm, request, item, error, last_movement=seen)
         else:
-            messages.success(request, "Inventaire enregistré.")
+            messages.success(request, "Stock corrigé.")
             return redirect("stock:article", pk=item.pk)
     return _form(request, form, **page)
 

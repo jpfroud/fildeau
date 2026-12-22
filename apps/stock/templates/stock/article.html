@@ -19,8 +19,8 @@
       {% if article.is_archived %}<div><dt>Archivé</dt><dd>le {{ article.archived_at|date:"d.m.Y" }}{% if article.archived_by %} par {{ article.archived_by|short_name }}{% endif %}</dd></div>{% endif %}
     </dl>
     <div class="actions stock-actions">
-      <a class="button i-plus" href="{% url 'stock:entry' article.pk %}">Entrée</a>
-      <a class="button secondary" href="{% url 'stock:count' article.pk %}">Inventaire</a>
+      <a class="button i-plus" href="{% url 'stock:entry' article.pk %}">Ajouter du stock</a>
+      <a class="button secondary" href="{% url 'stock:count' article.pk %}">Corriger le stock</a>
       <a class="button secondary i-edit" href="{% url 'stock:article_edit' article.pk %}">Modifier</a>
       {% if article.is_archived %}
         <form method="post" action="{% url 'stock:reactivate' article.pk %}">{% csrf_token %}<button type="submit" class="secondary">Réactiver</button></form>

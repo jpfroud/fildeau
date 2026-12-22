@@ -1,16 +1,18 @@
 {% extends "base.html" %}
-{% load stock_ui %}
+{% load l10n static stock_ui %}
 {% block title %}{{ title }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Formulaires du bureau (article, renommage d'une famille) : erreurs près de leur champ et liées à lui (FR-032) ; aucun champ de prix (FR-027). #}
   <div class="page-head">
-    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{% if article %}Retour à l'article {{ article.name }}{% else %}Retour au dépôt{% endif %}</span></a>
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{% if article %}Retour à l'article {{ article.name }}{% else %}{{ back_label }}{% endif %}</span></a>
     <h1 class="page-title i-box stock-title">{{ title }}</h1>
   </div>
   {# Décision 14 (D-368) : ce qui aide à décider au-dessus du formulaire au téléphone, à sa droite dès 1024 px. #}
   <div class="form-with-aid">
-  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %} · article archivé{% endif %}</p></aside>{% endif %}
+  {# Stock avant et après l'ajout ou la correction, mis à jour pendant la saisie (F8, movement.js). #}
+  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel" data-stock-current="{{ article.quantity|unlocalize }}" data-stock-unit="{{ article.unit }}" data-stock-mode="{{ stock_mode }}"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %} · article archivé{% endif %}</p><p class="stock-form-after" data-stock-after aria-live="polite"></p></aside>
+  {% elif article %}<aside class="form-aid" aria-label="Stock"><p class="stock-form-current">Stock : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>. Il se change avec « Ajouter du stock » et « Corriger le stock », sur la fiche de l'article.</p></aside>{% endif %}
   <form method="post" class="request-form stock-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -22,11 +24,11 @@
     {% for field in form.visible_fields %}
       <div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>
     {% endfor %}
-    {% if form.fields.unit %}<datalist id="{{ units }}">{% for unit in unit_choices %}<option value="{{ unit }}">{% endfor %}</datalist>{% endif %}
     <div class="actions">
       <button type="submit" class="cta i-check">{{ submit }}</button>
       <a class="button secondary" href="{{ back_url }}">Annuler</a>
     </div>
   </form>
   </div>
+  {% if show_stock %}<script src="{% static 'stock/movement.js' %}" defer></script>{% endif %}
 {% endblock %}

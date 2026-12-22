@@ -70,6 +70,12 @@ offer = meetings.create_meeting(
     actor=office, people=[], title=f"Offre fictive {token}", kind="offre", start_date=day,
     end_date=None, slot="", start_time=None, end_time=None, place="", note="",
 ).meeting
+# « Mes rendez-vous » de l'accueil du bureau : une séance de bureau.demo, son moment en entier.
+meetings.create_meeting(
+    actor=office, people=[office], title=f"Séance {wide} {token}", kind="seance",
+    start_date=day, end_date=None, slot="heure", start_time=time(14), end_time=time(15, 30),
+    place="", note="",
+)
 print(f"VISITE {visit.pk}")
 print(f"OFFRE {offer.pk}")
 """
@@ -155,7 +161,7 @@ def case():
     _shell(CLEANUP, E2E_TOKEN=token)
 
 
-# L'icône de l'offre reste dans sa case du mois (retouche 7 de look-c).
+# Le mot « Offre » reste dans sa case du mois (retouche 7 de look-c).
 OFFER_INSIDE = """(td) => {
   const marker = td.querySelector('.meeting-offer').getBoundingClientRect();
   const cell = td.getBoundingClientRect();
@@ -212,6 +218,15 @@ def test_the_worst_case_never_scrolls_sideways_at_the_office(page: Page, width: 
     expect(page.locator(".meeting-title")).to_contain_text(f"Visite {WIDE} {case['token']}")
     _not_wide(page, "la fiche au pire cas", width)
 
+    # Accueil du bureau (FR-021 ; relecture de f4 n° 15) : « Mes rendez-vous », le moment entier
+    # (« Mardi 22 décembre · 14:00 – 15:30 ») plié à la carte, jamais au-delà.
+    page.goto(BASE_URL + "/")
+    mine = page.locator(".home-phone .my-meetings a.my-meeting", has_text=f"Séance {WIDE}")
+    expect(mine).to_be_visible()
+    box = mine.evaluate("(el) => el.getBoundingClientRect().right")
+    assert box <= width + 0.5, f"« Mes rendez-vous » dépasse à {width} px : {box}"
+    _not_wide(page, "l'accueil du bureau", width)
+
     # R13 : la semaine du téléphone, jour par jour ; le rendez-vous à son heure, 44 px, entier.
     page.goto(f"{BASE_URL}/planning/?semaine={case['day'].isoformat()}")
     item = page.locator(f'a.day-item--meeting[href="{case["visit"]}"]')
@@ -231,13 +246,14 @@ def test_the_worst_case_never_scrolls_sideways_at_the_office(page: Page, width: 
     assert not bar.evaluate(BOX_PROBE)["cut"], f"barre du rendez-vous coupée à {width} px"
     _not_wide(page, "la vue du jour", width)
 
-    # Retouche 7 de look-c : au mois, l'icône seule de l'offre (le mot touchait « Fermé » de la
-    # case voisine) ; la phrase de la case la nomme pour les lecteurs d'écran.
+    # FR-007 et D-526 (relecture de f4 n° 15) : au mois, le mot « Offre » sur la case, sans
+    # l'icône, qui le poussait sur « Fermé » de la case voisine (retouche 7 de look-c) ; la phrase
+    # de la case la nomme pour les lecteurs d'écran.
     page.goto(f"{BASE_URL}/planning/mois/?mois={case['day']:%Y-%m}")
     cell = page.locator(f'table.month td:has(a.day-link[href*="jour={case["day"].isoformat()}"])')
     marker = cell.locator(".meeting-offer")
-    expect(marker).to_be_visible()
-    expect(marker.locator(".meeting-offer-word")).to_be_hidden()
+    expect(marker.locator(".meeting-offer-word")).to_be_visible()
+    expect(marker).to_have_text("Offre")
     expect(cell.locator(".visually-hidden").first).to_contain_text("offre à rendre")
     inside = cell.evaluate(OFFER_INSIDE)
     assert inside, f"l'offre sort de sa case à {width} px"

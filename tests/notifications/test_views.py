@@ -4,7 +4,7 @@ T017 à T020 ; contracts/routes.md). Tests négatifs : chacun ne voit que ce qui
 
 import json
 import re
-from datetime import time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from django.contrib.messages import get_messages
@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from apps.interventions import billing
+from apps.interventions import billing, meetings
 from apps.interventions.models import Absence
 from apps.notifications import urgent, views, views_urgent
 from apps.notifications.models import (
@@ -431,6 +431,38 @@ def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_re
     assert f'aria-labelledby="{worker_id}_nom {worker_id}_absent"' in page
     assert f'<span class="urg-away" id="{worker_id}_absent">(absent maintenant)</span>' in page
     assert ">Absent aujourd&#x27;hui</span>" in page  # la pastille dit jusqu'à quand (D-421)
+
+
+def test_a_person_in_a_meeting_is_not_said_away(
+    login_client, bureau, technicien, open_request, monkeypatch
+):
+    """FR-009 de la spécification 025 (relecture de f4) : en séance, l'intervenant n'est pas
+    « absent maintenant » ; sa pastille dit le rendez-vous. Horloge figée, pas la date du jour."""
+    day = date(2027, 1, 13)
+    moment = timezone.make_aware(datetime.combine(day, time(10)))
+    monkeypatch.setattr(timezone, "now", lambda: moment)
+    meetings.create_meeting(
+        actor=bureau,
+        people=[technicien],
+        title="Séance fictive",
+        kind="seance",
+        start_date=day,
+        end_date=None,
+        slot="heure",
+        start_time=time(9),
+        end_time=time(11),
+        place="",
+        note="",
+    )
+    page = (
+        login_client(bureau)
+        .get(reverse("notifications:dispatch", args=[open_request.number]))
+        .content.decode()
+    )
+    worker_id = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page).group(1)
+    assert f"{worker_id}_absent" not in page
+    assert "(absent maintenant)" not in page
+    assert "En rendez-vous" in page
 
 
 def test_the_page_says_the_real_delay_and_puts_the_time_beside_the_people(

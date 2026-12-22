@@ -21,7 +21,7 @@ from .models import (
     Device,
     Mode,
 )
-from .urgent import available_workers, round_down
+from .urgent import away_now, round_down
 
 WORKER_NEEDED = "Choisissez l'intervenant qui reçoit l'urgence."
 # Les deux moitiés du contrôle segmenté (D-204) ; la page dit ce que fait chacune.
@@ -119,13 +119,13 @@ class DispatchForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.now = now
         self.today = now.date()
-        available = {person.pk for person in available_workers(now)}
+        away = away_now(now)
         people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
         field = self.fields["worker"]
         field.queryset = people.select_related("employee").order_by(
             "last_name", "first_name", "username"
         )
-        field.away = frozenset(person.pk for person in field.queryset if person.pk not in available)
+        field.away = frozenset(person.pk for person in field.queryset if person.pk in away)
 
     def worker_rows(self) -> list[WorkerRow]:
         """Rangées du choix (D-204) : photo ou initiales, nom, fonction, pastille de la liste

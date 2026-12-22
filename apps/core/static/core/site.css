@@ -3626,7 +3626,9 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 }
 @media (min-width: 64rem) and (min-height: 61rem) {
   .dash-bottom .dash-more { display: block; }
-  .dashboard .dash-planning { height: calc(max(13rem, 100vh - 36.25rem) + 3.375rem); }
+  /* Une hauteur au moins, comme au-dessus (D-454) : une hauteur fixe cédait à la règle de 64rem,
+     et la page défilait de 102 px (réunion des lots). */
+  .dashboard .dash-planning { min-height: calc(max(13rem, 100vh - 36.25rem) + 3.375rem); }
 }
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }
@@ -4021,8 +4023,9 @@ table.planning th[scope="row"] .chip {
   font-size: 0.72rem;
   box-shadow: 0 0 0 2px rgba(1, 12, 21, 0.9), 0 0 8px rgba(120, 190, 255, 0.25);
 }
-/* Quatre signes (« SamE », D-547) étaient coupés aux deux bouts du rond (D-608). */
-table.planning th[scope="row"] .chip small { font-size: 0.75em; }
+/* Quatre signes (« SamE », D-547) étaient coupés aux deux bouts du rond (D-608) : dans chaque
+   pastille du planning, la semaine, le jour et le mois (réunion de 024 et de 025). */
+.chip small { font-size: 0.75em; }
 /* Au bureau (s1-13) : disque noir éclairé par le haut, initiales blanches ; la couleur de la
    personne (D-073) en fait le tour, en fin anneau. La ligne garde ses 36 px. */
 @media (min-width: 64rem) {
@@ -4108,7 +4111,9 @@ table.planning td.lane { position: relative; }
 @media (hover: hover) {
   .availability a.free-add:hover { background: radial-gradient(circle, #13324a 0 0.85rem, var(--cyan) calc(0.85rem + 0.5px) calc(0.85rem + 1.5px), transparent calc(0.85rem + 2px)); }
 }
-@media (max-width: 47.99rem) {
+/* 44 px au doigt au téléphone et sur tout écran tactile, l'iPad compris (D-357, D-409 ; relecture
+   de f4 n° 15). */
+@media (max-width: 47.99rem), (pointer: coarse) {
   .availability a.free-add { width: 2.75rem; height: 2.75rem; margin-block: -0.5rem; }
 }
 /* Les barres d'un intervenant qui se croisent passent l'une sous l'autre (placement « dense »). */
@@ -4219,9 +4224,11 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
   .bar-short { display: inline; }
 }
 /* Barre très étroite (moins de 90 px) : plus d'icône, la couleur dit le type ; l'alerte d'une
-   urgence ou d'un chantier en retard reste, jamais dite par la couleur seule (D-362). */
+   urgence ou d'un chantier en retard reste, jamais dite par la couleur seule (D-362), et l'icône
+   d'un rendez-vous, sa forme à côté d'une intervention (spécification 025, FR-006, D-521 ;
+   relecture de f4 n° 15 : une demi-journée d'une semaine de six jours la perdait). */
 @container (max-width: 5.6rem) {
-  .bar:not(.bar--urgent, .ws-bar--late) > a.bar-link::before { display: none; }
+  .bar:not(.bar--urgent, .ws-bar--late, .meeting-bar) > a.bar-link::before { display: none; }
 }
 /* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
    dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
@@ -4235,6 +4242,10 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    le mot reste lu par les lecteurs d'écran et dans l'infobulle, et le téléphone, aux barres l'une
    sous l'autre, l'écrit (spec 024 ; revue GStack, passe 3). Des heures précises restent écrites. */
 .bar-when--half { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Son texte commence par le chantier, jamais par « Chantier », à toute largeur, même rallongée
+   pour son nom (décision 28 ; réunion de 024 et de 025) : le mot reste lu par les lecteurs
+   d'écran et dans l'infobulle. */
+.bar-place:has(> .bar-when--half) > .bar-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -4824,9 +4835,10 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 .people li > .chip, .availability .who > .chip { flex: none; }
 .people li { max-width: 100%; }
 .availability li a { white-space: nowrap; }
-@media (max-width: 47.99rem) {
-  /* I-21 : au téléphone, le numéro d'un rendez-vous ou d'un chantier se touche du doigt (44 px de
-     haut, D-357) ; sa ligne grandit avec lui, deux numéros ne se chevauchent jamais. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  /* I-21 : au téléphone et sur tout écran tactile (D-409, relecture de f4 n° 15), le numéro d'un
+     rendez-vous ou d'un chantier se touche du doigt (44 px de haut, D-357) ; sa ligne grandit avec
+     lui, deux numéros ne se chevauchent jamais. */
   .availability li a:not(.free-add) { display: inline-flex; align-items: center; min-height: 2.75rem; }
 }
 .availability .who { font-weight: 700; }
@@ -8847,10 +8859,12 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 /* Mois : « Offre » dans la case du jour où une offre est à rendre. */
 .meeting-offer { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.15rem; color: #dcfff9; font-size: 0.75rem; font-weight: 600; }
 .meeting-offer::before { width: 0.8rem; height: 0.8rem; }
-/* Mois au téléphone : l'icône seule (le mot touchait « Fermé » de la case voisine, retouche 7 de
-   look-c) ; la phrase de la case dit « offre à rendre » aux lecteurs d'écran. */
+/* Mois au téléphone : le mot « Offre » écrit sur la case (FR-007, D-526 ; relecture de f4 n° 15),
+   sans l'icône et à la taille de « Fermé » : avec l'icône, il touchait « Fermé » de la case voisine
+   (retouche 7 de look-c). La phrase de la case dit « offre à rendre » aux lecteurs d'écran. */
 @media (max-width: 47.99rem) {
-  .meeting-offer-word { display: none; }
+  table.month .meeting-offer { font-size: 0.6875rem; }
+  table.month .meeting-offer::before { display: none; }
 }
 /* Vue du jour : les offres à rendre avant les rendez-vous, une rangée de 44 px chacune. */
 .meeting-offers { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
@@ -8873,7 +8887,9 @@ a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: 
 .my-meetings-list { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
 a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.75rem; min-height: 44px; padding: 0.3rem 0.6rem; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
 @media (hover: hover) { a.my-meeting:hover { background: var(--accent-soft); } }
-.my-meeting-when { flex: none; color: #9ff5e8; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Le moment se plie à la largeur de la carte, jamais au-delà : à 320 px, « Mercredi 23 décembre ·
+   10:00–11:30 » faisait défiler la page de côté (FR-021 ; relecture de f4 n° 15). */
+.my-meeting-when { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; color: #9ff5e8; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .my-meeting-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 /* Fiche, formulaire et retrait : un mot long passe à la ligne, jamais de défilement de côté. */
 .meeting-title, .meeting-text, .meeting-details dd { overflow-wrap: anywhere; }
@@ -8884,6 +8900,8 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
 @media (forced-colors: active) {
   .bar.meeting-bar, a.day-item--meeting, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
+}
+
 /* Moment d'une étape de chantier (spec 024, FR-009) : heures ou demi-journée écrites dans la barre
    de la semaine, d'un seul bloc. Classes stp- seulement. */
 /* La période d'une étape dans la frise (« 16.11 – 24.11.2026 », détail de s1-10) : d'un seul

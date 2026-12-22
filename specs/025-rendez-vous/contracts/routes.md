@@ -17,7 +17,10 @@ Champs du formulaire : `title`, `kind`, `start_date`, `end_date` (vide : le prem
 Une personne hors de la liste proposée (sous-traitant, compte désactivé, inconnu) est refusée par
 le champ.
 
-Boutons « Nouveau rendez-vous » : barre du planning (semaine, mois, jour ; avec `?jour=` venu du
-jour et `?personne=` venu du planning d'une personne). Liens vers la fiche : barres de la semaine
+Boutons « Nouveau rendez-vous » : à droite de la date du planning (semaine, mois, jour ;
+« Nouvelle intervention » reste dans la barre ; relecture de f4 n° 19), avec `?jour=` venu du jour
+et `?personne=` venu du planning d'une personne ; case vide d'une ligne du bureau ou de la
+Direction à la semaine, avec `?jour=`, `?personne=` et `?moment=matin` ou `apres_midi` (relecture
+de f4 n° 12). Liens vers la fiche : barres de la semaine
 et du tableau de bord, liste du jour, cartes du terrain, « Mes rendez-vous », « Échéances
 chantiers », notifications (selon les droits du moment).

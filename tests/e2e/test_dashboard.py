@@ -263,7 +263,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     # planning grandissent d'autant, aucune échéance n'est coupée (I-18, D-454).
     desk.locator(".dash-urgent ul.dash-rows").evaluate(LONGEST_URGENT)
     longer = page.evaluate(MEASURE)
-    assert longer["side"][1] > sizes["side"][1], longer
+    # Sur l'écran haut de 1 440 px (décision 30 de look-c), la colonne de droite est assez large
+    # pour garder ces textes sur une ligne : rien n'a à grandir, rien n'est coupé.
+    assert size == DESK_TALL or longer["side"][1] > sizes["side"][1], longer
     assert longer["deadlines"] <= longer["side"][1], longer
     assert longer["side"] == pytest.approx(longer["planning"], abs=1), longer
     # Plus d'employés : la carte grandit et la page défile, aucune ligne coupée ni cachée (D-454).

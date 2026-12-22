@@ -27,11 +27,13 @@ from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.templatetags.texts import de
+from apps.core.working_hours import company_hours
 
-from . import extensions
+from . import closures, extensions
 from .access import check_office
 from .appointments import NOON, SHORT, Appointment, AppointmentSlot, long_date, overlapping_days
-from .models import Absence, Assignment, Meeting, MeetingKind, Status
+from .availability import DayHours
+from .models import Absence, AbsenceReason, Assignment, Meeting, MeetingKind, Status
 
 # Interventions qui occupent leurs intervenants : ``planning.BUSY``, que ce module ne lit pas.
 BUSY = (Status.PLANIFIEE, Status.EN_COURS)
@@ -143,19 +145,43 @@ def day_order(meeting: Meeting) -> tuple:
 
 def busy_at(day: date, minute: int) -> set[int]:
     """Personnes en rendez-vous à cette minute de ce jour (proposition d'une urgence, R6) : même
-    règle des minutes que ``absences.away_at``."""
+    règle des minutes que ``absences.away_at`` ; une demi-journée prend aussi la plage de
+    l'entreprise de ce moment (07:30–12:30, par exemple), comme la ligne « Disponible » du jour
+    (relecture de f4 n° 13)."""
     found: set[int] = set()
+    parts = None
     for meeting in occupying(day, day):
-        first, last = meeting.span().minutes()
-        if first <= minute < last:
+        span = meeting.span()
+        first, last = span.minutes()
+        inside = first <= minute < last
+        if not inside and span.slot in (AppointmentSlot.MATIN, AppointmentSlot.APRES_MIDI):
+            parts = _company_parts(day) if parts is None else parts
+            part = parts.get(span.slot)
+            inside = bool(part) and part[0] <= minute < part[1]
+        if inside:
             found.update(person.pk for person in meeting.people.all())
     return found
 
 
+def _company_parts(day: date) -> dict:
+    """Plages du matin et de l'après-midi de l'entreprise ce jour, en minutes ; une lecture."""
+    working = {row.weekday: row for row in company_hours()}.get(day.weekday())
+    if working is None:
+        return {}
+    hours = DayHours.of(working)
+    return {AppointmentSlot.MATIN: hours.morning, AppointmentSlot.APRES_MIDI: hours.afternoon}
+
+
 def for_person(user, start: date, end: date) -> list[Meeting]:
     """Rendez-vous de cette personne qui touchent ces jours (accueil et semaine du terrain), dans
-    l'ordre des jours puis de la vue du jour."""
-    found = in_period(start, end).filter(people=user).exclude(kind=MeetingKind.OFFRE)
+    l'ordre des jours puis de la vue du jour ; sans leurs personnes, qu'aucune de ces pages ne lit
+    (une lecture de moins ; relecture de f4 n° 9)."""
+    found = (
+        in_period(start, end)
+        .prefetch_related(None)
+        .filter(people=user)
+        .exclude(kind=MeetingKind.OFFRE)
+    )
     return sorted(found, key=lambda meeting: (meeting.start_date, day_order(meeting)))
 
 
@@ -227,20 +253,46 @@ def meeting_alerts(span: Appointment, names: dict[int, str], *, exclude=None) ->
     return alerts
 
 
+def office_absences(ids, start: date, end: date) -> list[Absence]:
+    """Congés acceptés du bureau et de la Direction, en absences « Congé » non enregistrées : la
+    ligne de la semaine et les alertes les lisent comme celles du terrain (relecture de f4 n° 7)."""
+    return [
+        Absence(
+            worker_id=person,
+            start_date=first,
+            end_date=last,
+            period=period,
+            reason=AbsenceReason.CONGE,
+        )
+        for person, first, last, period in extensions.office_leaves(ids, start, end)
+    ]
+
+
 def alerts(meeting: Meeting, people) -> list[str]:
-    """Après l'enregistrement (FR-003, R5) : une alerte par personne déjà prise ces jours-là
-    (absence, intervention planifiée ou en cours, autre rendez-vous) ; aucune ne bloque."""
+    """Après l'enregistrement (FR-003, R5) : une alerte par jour fermé (jour férié observé ou
+    fermeture, comme « Planifier » ; spécification 025, cas limites), puis par personne déjà prise
+    ces jours-là (absence ou congé accepté, intervention planifiée ou en cours, autre
+    rendez-vous) ; aucune ne bloque."""
     if meeting.is_offer or not people:
         return []
     span = meeting.span()
     names = {person.pk: person.display_name for person in people}
-    found = []
-    absences = Absence.objects.filter(
-        removed_at__isnull=True,
-        worker__in=names,
-        start_date__lte=span.end_date,
-        end_date__gte=span.start_date,
-    ).order_by("worker__last_name", "worker__first_name", "start_date", "pk")
+    closed = closures.closed_days(span.start_date, span.end_date)
+    found = [
+        f"Attention : le {long_date(day)} est fermé ({name})."
+        for day, name in sorted(closed.days.items())
+        if span.start_date <= day <= span.end_date
+    ]
+    absences = list(
+        Absence.objects.filter(
+            removed_at__isnull=True,
+            worker__in=names,
+            start_date__lte=span.end_date,
+            end_date__gte=span.start_date,
+        ).order_by("worker__last_name", "worker__first_name", "start_date", "pk")
+    )
+    office = [person.pk for person in people if not person.is_field_worker]
+    absences += office_absences(office, span.start_date, span.end_date)
     for absence in absences:
         days = overlapping_days(span, absence.span())
         if days:
@@ -283,7 +335,8 @@ class Saved:
 def _snapshot(meeting: Meeting, people) -> extensions.MeetingSnapshot:
     if meeting.is_offer:
         return extensions.MeetingSnapshot()
-    return extensions.MeetingSnapshot(meeting.span(), frozenset(person.pk for person in people))
+    people_ids = frozenset(person.pk for person in people)
+    return extensions.MeetingSnapshot(meeting.span(), people_ids, meeting.place)
 
 
 def _ids(people) -> str:
@@ -422,11 +475,15 @@ def update_meeting(meeting_id: int, *, actor, version: int, people, **values) ->
 
 
 @transaction.atomic
-def remove_meeting(meeting_id: int, *, actor) -> Meeting:
+def remove_meeting(meeting_id: int, *, actor, version: int | None = None) -> Meeting:
     """Retire un rendez-vous (FR-014) : il quitte toutes les vues et reste au journal ; ses
-    personnes sont prévenues s'il est à venir. ``Meeting.DoesNotExist`` s'il l'était déjà."""
+    personnes sont prévenues s'il est à venir. ``Meeting.DoesNotExist`` s'il l'était déjà.
+    ``version`` : celle de la page de confirmation ; changé depuis, rien n'est retiré (FR-015, R9).
+    Une page ouverte avant la mise à jour n'en a pas (D-071)."""
     check_office(actor)
     meeting = Meeting.objects.select_for_update().get(pk=meeting_id, removed_at__isnull=True)
+    if version is not None and meeting.version != version:
+        raise ValidationError(STALE)
     people = list(_by_name().filter(meetings=meeting))
     before = _snapshot(meeting, people)
     meeting.removed_at = timezone.now()
@@ -452,10 +509,10 @@ def set_handed(meeting_id: int, *, actor, handed: bool, version: int) -> Meeting
     meeting = Meeting.objects.select_for_update().get(
         pk=meeting_id, removed_at__isnull=True, kind=MeetingKind.OFFRE
     )
+    if meeting.is_handed == handed:
+        return meeting  # second appui sur le même bouton : déjà fait, aucun « modifié entre-temps »
     if meeting.version != version:
         raise ValidationError(STALE)
-    if meeting.is_handed == handed:
-        return meeting
     meeting.handed_at = timezone.now() if handed else None
     meeting.handed_by = actor if handed else None
     meeting.version += 1

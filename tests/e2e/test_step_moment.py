@@ -38,6 +38,13 @@ STEP = "Dépose du matin"
 HOURS_STEP = "Essais à heures précises"
 DESKTOP = {"width": 1280, "height": 800}
 TABLET = {"width": 1180, "height": 820}
+# Un grand écran : une demi-barre rallongée pour son nom y passe 14 rem, où « Chantier » se lirait.
+WIDE = {"width": 1920, "height": 1080}
+# Texte vu d'une barre : ses morceaux qui se voient (un mot pour les lecteurs d'écran seulement
+# ne fait qu'un pixel), dans l'ordre.
+FIRST_SHOWN = """(bars) => bars.map((bar) => [...bar.querySelector('.bar-place').children]
+  .filter((part) => part.getBoundingClientRect().width > 1)
+  .map((part) => part.textContent).join('').trim())"""
 
 # Heures écrites dans une barre : en entier, ni rognées par un bord ni mangées par les points de
 # suspension du nom qui les suit (la ligne qui les porte déborde : son bout cède la place à « … »).
@@ -132,6 +139,16 @@ def _office_then_technician(page: Page, token: str, name: str, first) -> None:
 
     # Bureau : la barre de l'étape sur la semaine, puis l'après-midi libre au jour (US2).
     _bars_week(page, first, re.compile(re.escape(f"{name} – {STEP}")))
+    # Une demi-barre du matin commence par le chantier, jamais par « Chantier », à toute largeur,
+    # même rallongée pour son nom (décision 28 ; réunion de 024 et de 025) : le mot et le moment
+    # restent lus par les lecteurs d'écran et dans l'infobulle.
+    shown = page.viewport_size or DESKTOP
+    for size in (shown, WIDE):
+        page.set_viewport_size(size)
+        bars = page.locator(".planning li.ws-bar").filter(has_text=f"{name} – {STEP}")
+        texts = bars.evaluate_all(FIRST_SHOWN)
+        assert texts and all(text.startswith(name) for text in texts), (size, texts[:3])
+    page.set_viewport_size(shown)
     _free_afternoon(page, first, number)
 
     # Technicien : le moment dans sa semaine (US3), le message dans sa cloche (US5).

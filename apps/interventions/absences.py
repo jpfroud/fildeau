@@ -176,7 +176,8 @@ def add_absence(*, worker, start_date, end_date, period, reason, actor) -> Added
 
 
 def _work_alerts(absence: Absence) -> list[str]:
-    """Une alerte par intervention planifiée ou en cours de l'intervenant pendant l'absence."""
+    """Une alerte par intervention planifiée ou en cours de l'intervenant pendant l'absence, puis
+    par rendez-vous simple qu'elle recouvre (relecture de f4 n° 8)."""
     span = absence.span()
     assignments = (
         Assignment.objects.filter(
@@ -197,7 +198,7 @@ def _work_alerts(absence: Absence) -> list[str]:
                 f"Attention : {absence.worker.display_name} a l'intervention "
                 f"{assignment.intervention.number} {_days(days)} ({appointment.when()})."
             )
-    return alerts
+    return alerts + meetings.meeting_alerts(span, {absence.worker_id: absence.worker.display_name})
 
 
 @transaction.atomic

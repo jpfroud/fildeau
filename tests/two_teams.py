@@ -32,7 +32,7 @@ from apps.bexio.models import Draft, DraftState
 from apps.chat import services as chat
 from apps.directory.models import Occupancy
 from apps.documents import services as documents
-from apps.interventions import attachments, fieldwork
+from apps.interventions import attachments, fieldwork, meetings
 from apps.interventions import photos as field_photos
 from apps.interventions.models import TimeEntry
 from apps.notifications import urgent
@@ -110,6 +110,7 @@ def build(make_user, bexio) -> dict[str, Team]:
         _accounts(team, make_user, office)
         _own_file(team, chief)
         _group(team, office)
+        _meetings(team, office)
         interventions, client = _interventions(team, office)
         sites = _worksites(team, office, client)
         intervention, site = interventions[0], sites[0]
@@ -352,6 +353,35 @@ def _group(team, office) -> None:
     group = chat.create_group(actor=office, name=text, members=[team.worker])
     for author in (team.worker, office):
         chat.post(group, author=author, text=text, uploads=[_image(text)], token=uuid.uuid4())
+
+
+def _meetings(team, office) -> None:
+    """Un rendez-vous de son technicien, puis une offre à rendre que seul le bureau lit (spéc. 025,
+    D-525) : la fiche d'un rendez-vous s'ouvre à ses personnes seulement (TM-100)."""
+    today = timezone.localdate()
+    common = {"end_date": None, "place": "", "note": ""}
+    meetings.create_meeting(
+        actor=office,
+        people=[team.worker],
+        title=team.says("PERSONNEL"),
+        kind="visite",
+        start_date=today,
+        slot="heure",
+        start_time=time(16, 0),  # après l'urgence de 14:00 : le technicien reste libre ce matin
+        end_time=time(17, 0),
+        **common,
+    )
+    meetings.create_meeting(
+        actor=office,
+        people=[],
+        title=team.says("BUREAU"),
+        kind="offre",
+        start_date=today + timedelta(days=3),
+        slot="",
+        start_time=None,
+        end_time=None,
+        **common,
+    )
 
 
 def _bexio_account(bexio, chief):

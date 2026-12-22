@@ -134,6 +134,19 @@ def test_a_finished_visit_frees_the_person(company_hours, bureau, technicien):
     assert _state(technicien, MONDAY, 14, 30) == PRESENT
 
 
+def test_an_intervention_in_progress_keeps_the_person_busy(company_hours, bureau, technicien):
+    """Relecture de f4 (22.12.2026) : commencée avant son heure ou finie après, l'intervention
+    « En cours » garde la personne « En intervention » (liste « Employés », envoi d'une urgence)."""
+    early = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(14), end_time=time(15)
+    )
+    factories.force_status(early, Status.EN_COURS)
+    assert _state(technicien, MONDAY, 13, 30) == Presence(
+        "En intervention", "live", "jusqu'à 15:00"
+    )
+    assert _state(technicien, MONDAY, 15, 30) == WORKING
+
+
 def test_a_simple_meeting_is_a_rendez_vous(company_hours, bureau, technicien):
     meetings.create_meeting(
         actor=bureau,

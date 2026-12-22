@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.core.search import containing
+from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
 from apps.directory.models import Building, Requester
@@ -852,7 +853,7 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
         return cleaned
 
 
-class LabourCostForm(forms.Form):
+class LabourCostForm(SeenMixin, forms.Form):
     """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
     même pour toute l'équipe ; réglé par la Direction."""
 

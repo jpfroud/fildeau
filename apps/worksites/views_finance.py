@@ -216,6 +216,9 @@ def deposit_remove(request, number, deposit_id):
 def cost_settings(request):
     """Onglet « Coût horaire » de Paramètres (FR-017, D-334) : montant actuel, dernier
     réglage, changements passés ; la Direction seulement (FR-019)."""
+    if request.method == "POST":
+        # Un second envoi au même instant attend le premier, puis s'y compare (D-661).
+        LabourCost.objects.select_for_update().filter(pk=1).first()
     current = LabourCost.objects.select_related("updated_by").filter(pk=1).first()
     initial = {"hourly_rate": current.hourly_rate} if current else {}
     form = LabourCostForm(request.POST or None, initial=initial)

@@ -18,6 +18,7 @@ from django.db import transaction
 
 from .audit import record
 from .models import SiteSettings, WorkingDay
+from .seen import SeenMixin
 
 DAYS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
 CHIPS = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
@@ -114,7 +115,7 @@ def _shown(field) -> str:
     return (value or "").strip()
 
 
-class WorkingHoursForm(forms.Form):
+class WorkingHoursForm(SeenMixin, forms.Form):
     """Jours ouverts, horaires habituels, autres horaires d'un jour, confirmation des absences."""
 
     days = forms.TypedMultipleChoiceField(
@@ -243,14 +244,20 @@ class WorkingHoursForm(forms.Form):
 
 
 @transaction.atomic
+def lock_settings() -> SiteSettings:
+    """La ligne des réglages, créée au besoin, verrouillée jusqu'à la fin de la transaction : deux
+    enregistrements simultanés passent l'un après l'autre (D-661)."""
+    SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
+    return SiteSettings.objects.select_for_update().get(pk=1)
+
+
 def save_working_hours(data: dict, *, actor) -> bool:
     """Enregistre les sept jours et la confirmation ; vrai si quelque chose a changé.
 
     ``data["week"]`` donne, du lundi au dimanche, les quatre heures de chaque jour (aucune : jour
     fermé). La ligne des réglages, verrouillée, sérialise deux enregistrements simultanés.
     """
-    SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
-    current = SiteSettings.objects.select_for_update().get(pk=1)
+    current = lock_settings()
     changed = False
     before = company_hours()
     wanted = [

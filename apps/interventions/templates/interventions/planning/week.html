@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Planning{% endblock %}
+{% block title %}Planning{% if person %} de {{ person.display_name }}{% endif %}{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
   {# Les vues, « À planifier » et « Nouvelle intervention » sur une ligne ; la semaine dans une carte (M4, D-130). #}
   {% include "interventions/planning/_bar.html" %}
+  {% include "interventions/planning/_person.html" %}
   {% if not week.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <div class="card planning-card">
     {% include "interventions/planning/_week.html" %}

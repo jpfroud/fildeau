@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% load intervention_ui texts %}
-{% block title %}Planning de {{ month.label }}{% endblock %}
+{% block title %}{% if person %}Planning de {{ person.display_name }}, {{ month.label }}{% else %}Planning de {{ month.label }}{% endif %}{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
   {% include "interventions/planning/_bar.html" %}
+  {% include "interventions/planning/_person.html" %}
   <div class="week-head">
     <nav class="week-nav" aria-label="Mois">
-      {% if month.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}"><span class="visually-hidden">Mois précédent</span></a>{% endif %}
+      {% if month.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Mois précédent</span></a>{% endif %}
       <strong class="week-title">{{ month.label|capfirst }}</strong>
-      {% if month.next %}<a class="week-step i-chevron-right" href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}"><span class="visually-hidden">Mois suivant</span></a>{% endif %}
+      {% if month.next %}<a class="week-step i-chevron-right" href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Mois suivant</span></a>{% endif %}
     </nav>
-    {% if not month.is_current %}<a class="today-link" href="{% url 'planning:month' %}">Mois en cours</a>{% endif %}
+    {% if not month.is_current %}<a class="today-link" href="{% url 'planning:month' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Mois en cours</a>{% endif %}
   </div>
   {% if not month.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <table class="month">
@@ -23,7 +24,7 @@
         <tr>
           {% for cell in week %}
             <td class="{% if not cell.in_month %}other{% endif %}{% if cell.closed or cell.holiday %} closed{% endif %}{% if cell.today %} today{% endif %}">
-              <a class="day-link" href="{% url 'planning:day' %}?jour={{ cell.day|date:'Y-m-d' }}"{% if cell.today %} aria-current="date"{% endif %}>
+              <a class="day-link" href="{% url 'planning:day' %}?jour={{ cell.day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"{% if cell.today %} aria-current="date"{% endif %}>
                 <span class="visually-hidden">{{ cell.sentence }}</span>
                 <span class="day-number" aria-hidden="true">{{ cell.day.day }}</span>
                 {% with states=urgent_days|urgent_of:cell.day %}{% if states %}<span class="month-urgent i-alert"><span class="visually-hidden">Urgence{{ states|length|pluralize }} : </span>{{ states.0.short }}{% if states|length > 1 %} +{{ states|length|add:"-1" }}{% endif %}</span>{% endif %}{% endwith %}
@@ -36,7 +37,7 @@
                 {% endif %}
               </a>
               {# Rang 3 : « + » au survol d'un jour du mois, « Nouvelle intervention » sur ce jour (au clavier et au téléphone : le jour, puis ses boutons). #}
-              {% if cell.in_month %}<a class="day-add i-plus" href="{% url 'interventions:create' %}?jour={{ cell.day|date:'Y-m-d' }}" tabindex="-1" aria-hidden="true" title="Nouvelle intervention : {{ cell.day|long_day }}"></a>{% endif %}
+              {% if cell.in_month %}<a class="day-add i-plus" href="{% url 'interventions:create' %}?jour={{ cell.day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}" tabindex="-1" aria-hidden="true" title="Nouvelle intervention : {{ cell.day|long_day }}"></a>{% endif %}
             </td>
           {% endfor %}
         </tr>

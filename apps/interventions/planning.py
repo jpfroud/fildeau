@@ -1007,17 +1007,20 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
     ]
 
 
-def urgent_days(first: date, last: date) -> dict[date, list]:
+def urgent_days(first: date, last: date, *, worker=None) -> dict[date, list]:
     """Jours du planning du mois où une urgence ouverte a son rendez-vous (spec 004, FR-023) :
-    l'état de chacune, la plus pressante d'abord. Deux lectures, quel que soit le mois."""
-    found = list(
-        Intervention.objects.filter(
-            priority=Priority.URGENT,
-            status__in=OPEN,
-            appointment_start_date__lte=last,
-            appointment_end_date__gte=first,
-        ).order_by("pk")[:URGENT_SCAN]
+    l'état de chacune, la plus pressante d'abord. Deux lectures, quel que soit le mois.
+    ``worker`` : celles où cette personne est affectée seulement (rang 15, D-483)."""
+    found = Intervention.objects.filter(
+        priority=Priority.URGENT,
+        status__in=OPEN,
+        appointment_start_date__lte=last,
+        appointment_end_date__gte=first,
     )
+    if worker is not None:
+        mine = Assignment.objects.filter(worker=worker).values("intervention_id")
+        found = found.filter(pk__in=mine)
+    found = list(found.order_by("pk")[:URGENT_SCAN])
     states = extensions.urgent_states(found)
     days: dict[date, list] = {}
     for item in found:

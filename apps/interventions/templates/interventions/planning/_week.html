@@ -2,9 +2,9 @@
 {# Planning du bureau (FR-032, D-034) au style de la maquette M4 (D-130, D-137) : une ligne par intervenant, une barre par intervention (et par étape de chantier, en vert, lot F5), en demi-journées : elle commence à son créneau, couvre tout son rendez-vous et s'allonge pour écrire « Dépannage – rue » en entier (« Entretien – rue », violette, pour une demande d'un entretien périodique, lot F14). Jours en colonnes : ceux où l'entreprise est ouverte, et tout jour avec un rendez-vous. Toute la barre est le lien ; le numéro, les jours et le créneau sont dans son infobulle et lus par les lecteurs d'écran. #}
 <div class="week-head">
   <nav class="week-nav" aria-label="Semaines">
-    <a class="week-step i-chevron-left" href="{% url 'planning:week' %}?semaine={{ week.previous|date:'Y-m-d' }}"><span class="visually-hidden">Semaine précédente</span></a>
+    <a class="week-step i-chevron-left" href="{% url 'planning:week' %}?semaine={{ week.previous|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Semaine précédente</span></a>
     <strong class="week-title"><span class="week-title-lead">Semaine du </span>{{ week.dates }}</strong>
-    <a class="week-step i-chevron-right" href="{% url 'planning:week' %}?semaine={{ week.next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
+    <a class="week-step i-chevron-right" href="{% url 'planning:week' %}?semaine={{ week.next|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Semaine suivante</span></a>
   </nav>
   {% if dashboard %}
     <nav class="segmented" aria-label="Vues du planning">
@@ -13,7 +13,7 @@
     </nav>
     <a class="today-link" href="{% url 'planning:day' %}">Aujourd'hui</a>
   {% elif not week.is_current %}
-    <a class="today-link" href="{% url 'planning:week' %}">Cette semaine</a>
+    <a class="today-link" href="{% url 'planning:week' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Cette semaine</a>
   {% endif %}
 </div>
 {% if week.rows %}

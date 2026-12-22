@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% load intervention_ui %}
-{% block title %}Planning du {{ view.label }}{% endblock %}
+{% block title %}{% if person %}Planning de {{ person.display_name }}, {{ view.label }}{% else %}Planning du {{ view.label }}{% endif %}{% endblock %}
 {% block content %}
   <h1 class="i-calendar">Planning</h1>
   {% include "interventions/planning/_bar.html" with new_day=view.day %}
+  {% include "interventions/planning/_person.html" %}
   <div class="week-head">
     <nav class="week-nav" aria-label="Jours">
-      {% if view.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:day' %}?jour={{ view.previous|date:'Y-m-d' }}"><span class="visually-hidden">Jour précédent</span></a>{% endif %}
+      {% if view.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:day' %}?jour={{ view.previous|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Jour précédent</span></a>{% endif %}
       <strong class="week-title">{{ view.label|capfirst }}</strong>
-      {% if view.next %}<a class="week-step i-chevron-right" href="{% url 'planning:day' %}?jour={{ view.next|date:'Y-m-d' }}"><span class="visually-hidden">Jour suivant</span></a>{% endif %}
+      {% if view.next %}<a class="week-step i-chevron-right" href="{% url 'planning:day' %}?jour={{ view.next|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Jour suivant</span></a>{% endif %}
     </nav>
-    {% if not view.is_today %}<a class="today-link" href="{% url 'planning:day' %}">Aujourd'hui</a>{% endif %}
+    {% if not view.is_today %}<a class="today-link" href="{% url 'planning:day' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Aujourd'hui</a>{% endif %}
   </div>
   {% if view.holiday %}<p class="notice">Entreprise fermée ce jour : {{ view.holiday }}.</p>{% elif view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
 

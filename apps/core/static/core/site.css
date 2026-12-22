@@ -2901,6 +2901,11 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
 .planning-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; }
 /* Les vues à gauche ; « À planifier » et « Nouvelle intervention » ensemble à droite (rang 3). */
 .planning-bar .tabs { margin: 0 auto 0 0; }
+/* Planning d'une seule personne (rang 15, D-483) : son nom sous la barre des vues et le retour à
+   toute l'équipe, touché sur 44 px à toutes les tailles. */
+.planning-person { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: -0.35rem 0 0.75rem; }
+.planning-person::before { flex: none; width: 1.15rem; height: 1.15rem; background-color: var(--cyan); }
+.planning-person a { display: inline-flex; align-items: center; min-height: 44px; }
 .tabs {
   display: inline-flex;
   flex-wrap: wrap;

@@ -36,7 +36,7 @@
     </div>
   {% endif %}
   <nav class="staff-tiles" aria-label="Pages {{ person.display_name|de }}">
-    <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
+    <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}?personne={{ person.pk }}">Planning</a>
     <a class="staff-tile i-clock" href="{% if hours_card %}{{ hours_card.url }}{% else %}{% url 'timesheets:week' %}{% endif %}">Heures</a>
     <a class="staff-tile i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
     <a class="staff-tile i-aid" href="{% url 'staff:employee_absences' person.pk %}">Absences</a>

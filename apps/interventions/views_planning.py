@@ -12,6 +12,7 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -25,6 +26,7 @@ from . import (
     extensions,
     library,
     planning,
+    planning_person,
     services,
     sites,
     timekeeping,
@@ -109,17 +111,32 @@ def _field_home(request, user, today, context) -> None:
     }
 
 
+def _person(request):
+    """La personne de ``?personne=`` (rang 15, D-483), sinon ``None`` : toute l'équipe."""
+    return planning_person.person_from(request.GET.get(planning_person.PARAM))
+
+
+def _person_context(person, team_url: str) -> dict:
+    """Ce que les gabarits du planning montrent et gardent d'une seule personne : son nom, le
+    morceau d'adresse qui la suit d'une vue à l'autre et le retour à toute l'équipe."""
+    return {"person": person, "person_keep": planning_person.keep(person), "team_url": team_url}
+
+
 @office
 @require_GET
 def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
     today = planning.today()
     shown = planning.office_week(monday, lane_px=planning.WEEK_LANE_PX)
+    person = _person(request)
+    if person is not None:
+        planning_person.only_week(shown, person)
     context = {
         "week": shown,
         "tab": "week",
         "tab_day": today if planning.monday_of(today) == monday else monday,
         "urgent_states": extensions.urgent_states(planning.shown_interventions(week=shown)),
+        **_person_context(person, f"{reverse('planning:week')}?semaine={monday:%Y-%m-%d}"),
     }
     return render(request, "interventions/planning/week.html", context)
 
@@ -130,12 +147,17 @@ def month(request):
     """Le mois (US1) : qui travaille chaque jour ; toucher un jour ouvre ce jour."""
     current = agenda.month(agenda.month_from(request.GET.get("mois")))
     shown = (current.weeks[0][0].day, current.weeks[-1][-1].day)
+    person = _person(request)
+    if person is not None:
+        planning_person.only_month(current, person)
     context = {
         "month": current,
         "tab": "month",
         "tab_day": current.tab_day,
-        # Spec 004, FR-023 : l'état des urgences ouvertes sur le jour de leur rendez-vous.
-        "urgent_days": planning.urgent_days(*shown),
+        # Spec 004, FR-023 : l'état des urgences ouvertes sur le jour de leur rendez-vous ;
+        # celles de la personne seulement quand le planning est le sien (rang 15).
+        "urgent_days": planning.urgent_days(*shown, worker=person),
+        **_person_context(person, f"{reverse('planning:month')}?mois={current.first:%Y-%m}"),
     }
     return render(request, "interventions/planning/month.html", context)
 
@@ -145,12 +167,16 @@ def month(request):
 def day(request):
     """Le jour (US2, US4) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant."""
     view = agenda.day(agenda.day_from(request.GET.get("jour")))
+    person = _person(request)
+    if person is not None:
+        planning_person.only_day(view, person)
     shown = planning.shown_interventions(visits=[visit.intervention for visit in view.visits])
     context = {
         "view": view,
         "tab": "day",
         "tab_day": view.tab_day,
         "urgent_states": extensions.urgent_states(shown),
+        **_person_context(person, f"{reverse('planning:day')}?jour={view.day:%Y-%m-%d}"),
     }
     return render(request, "interventions/planning/day.html", context)
 

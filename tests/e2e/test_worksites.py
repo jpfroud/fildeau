@@ -480,3 +480,48 @@ def test_long_words_never_scroll_sideways(page: Page):
     _narrow(page, "", wide)
     logout(page)
     assert not wide, wide
+
+
+PHONES = ({"width": 440, "height": 956}, {"width": 390, "height": 844})
+
+
+def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
+    """Haut de la fiche au téléphone, rapproché de s1-10 : à 440 × 956 (le plus grand iPhone),
+    l'étape en cours se voit en entier à l'arrivée quand elle est la deuxième ; à 390 × 844, son
+    titre, ses dates et sa pastille. Deux photos sur les deux premières étapes, comme la
+    maquette ; onglets sur une ligne ; rien ne défile de côté."""
+    today = _today()
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    done, current = f"Dépose {token}", f"Colonnes {token}"
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Rénovation {token}")
+    sheet = f"/chantiers/{number}/"
+    _add_step(page, done, today - timedelta(days=6), today - timedelta(days=2))
+    _add_step(page, current, today - timedelta(days=1), today + timedelta(days=5))
+    _add_step(page, f"Appareillage {token}", today + timedelta(days=6), today + timedelta(days=9))
+    for step in (done, done, current, current):
+        _photo(page, sheet, step)
+    page.goto(f"{BASE_URL}{sheet}")
+    page.get_by_role("button", name="Terminer l'étape 1").click()
+    expect(page.get_by_text(f"Étape « {done} » terminée.")).to_be_visible()
+    logout(page)
+
+    _login(page, "technicien.demo")
+    for size in PHONES:
+        page.set_viewport_size(size)
+        page.goto(f"{BASE_URL}{sheet}")
+        bar = page.locator(".tabbar").bounding_box()["y"]
+        step = page.locator(".ws-step--current")
+        expect(step).to_contain_text(current)
+        if size["width"] == 440:
+            box = step.bounding_box()
+            assert box["y"] + box["height"] <= bar
+        else:
+            for part in (".ws-step-title", ".ws-step-body > .ws-line", ".ws-step-state .status"):
+                box = step.locator(part).first.bounding_box()
+                assert box["y"] + box["height"] <= bar, part
+            _accessible(page)
+        assert page.evaluate(
+            "[...document.querySelectorAll('.ws-tab')].every(t => t.scrollWidth <= t.clientWidth)"
+        )
+        assert _no_horizontal_scroll(page)

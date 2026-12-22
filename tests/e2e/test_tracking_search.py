@@ -87,7 +87,9 @@ def test_desk_filter_row_has_no_overlap_and_whole_dates(page: Page, width: int):
 @pytest.mark.parametrize(
     "width",
     [
-        pytest.param(w, marks=pytest.mark.browser_context_args(viewport={"width": w, "height": 800}))
+        pytest.param(
+            w, marks=pytest.mark.browser_context_args(viewport={"width": w, "height": 800})
+        )
         for w in (1280, 1440)
     ],
 )

@@ -25,7 +25,7 @@ from apps.core.templatetags.texts import de
 
 from . import closures, planning, sites
 from .access import check_office
-from .appointments import SHORT, Appointment, long_date, overlapping_days
+from .appointments import SHORT, Appointment, StepMoment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
 
 # Liste du planning : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015) ;
@@ -246,7 +246,10 @@ def _closed_alerts(appointment, closed: closures.ClosedDays) -> list[str]:
 
 def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) -> list[str]:
     """Une alerte par intervenant affecté et par étape de chantier de son équipe qui occupe un
-    jour du rendez-vous (lot F5, D-275) : ses jours ouvrés seulement (D-271)."""
+    jour du rendez-vous (lot F5, D-275) : ses jours ouvrés seulement (D-271), et seulement ceux
+    où le moment de l'étape chevauche le créneau du rendez-vous, l'un et l'autre lus avec la
+    même séparation du matin (spec 024, FR-024, R3) ; le texte dit le moment : « (étape
+    « Gros œuvre », le matin) »."""
     start, end = appointment.start_date, appointment.end_date
     found = [
         span
@@ -255,16 +258,29 @@ def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) ->
     ]
     if not found:
         return []
-    occupied = planning.working_days(start, end, planning.open_weekdays(), closed.days)
+    occupied = planning.opening(start, end, closed.days)
+    booked = StepMoment(appointment.slot, appointment.start_time, appointment.end_time)
     alerts = []
     for span in sorted(found, key=lambda span: (planning.name_order(span.worker), span.start)):
-        days = planning.site_days(span.start, span.end, occupied)
+        days = [
+            day
+            for day in occupied.site_days(span.start, span.end, span.moment)
+            if _overlap(span.moment, booked, occupied.hours_of(day))
+        ]
         if days:
+            moment = f", {span.moment.in_a_sentence}" if not span.moment.all_day else ""
             alerts.append(
                 f"Attention : {span.worker.display_name} est sur le chantier {span.number} "
-                f"{span.worksite} (étape « {span.step} ») {_days(days)}."
+                f"{span.worksite} (étape « {span.step} »{moment}) {_days(days)}."
             )
     return alerts
+
+
+def _overlap(step, booked, day_hours) -> bool:
+    """Le moment d'une étape et le créneau d'un rendez-vous se chevauchent-ils ce jour-là ?"""
+    step_start, step_end = step.window(day_hours)
+    booked_start, booked_end = booked.window(day_hours)
+    return max(step_start, booked_start) < min(step_end, booked_end)
 
 
 def planning_alerts(intervention) -> list[str]:

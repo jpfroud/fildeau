@@ -67,6 +67,7 @@ def _get_routes(sample):
         reverse("directory:location_update", args=[sample["location"].pk]),
         reverse("directory:occupant", args=[sample["location"].pk]),
         reverse("directory:person", args=[sample["person"].pk]),
+        reverse("directory:person_update", args=[sample["person"].pk]),
         reverse("directory:suggest", args=["demandeurs"]) + "?prefixe=requester&requester_name=reg",
         reverse("directory:choose", args=["demandeurs"]) + "?prefixe=requester",
     ]
@@ -85,6 +86,7 @@ def _post_routes(sample):
         reverse("directory:location_update", args=[sample["location"].pk]),
         reverse("directory:occupant", args=[sample["location"].pk]),
         reverse("directory:person", args=[sample["person"].pk]),
+        reverse("directory:person_update", args=[sample["person"].pk]),
         reverse("directory:person_erase", args=[sample["person"].pk]),
     ]
 

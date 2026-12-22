@@ -1,11 +1,11 @@
 """Une action sans retour demande d'abord (décision 11 du plan, D-392).
 
-Un bouton qui retire, efface, annule, arrête, désactive, déconnecte, défait, ferme ou fait quitter
-n'agit jamais au premier clic. Il est dans un encadré (élément details) qui dit ce qui va
-disparaître, avec le bouton rouge et « Annuler » (core/_cancel.html) ; ou sur une page qui pose la
-question, avec le bouton rouge et un lien « Annuler ». Un nouveau bouton de ce genre sans
-confirmation fait échouer ces essais : une exception s'écrit ici, avec sa raison (retour possible
-en un clic).
+Un bouton qui retire, efface, annule, arrête, désactive, déconnecte, défait, ferme, fait quitter,
+met fin à un accès ou réinitialise n'agit jamais au premier clic. Il est dans un encadré (élément
+details) qui dit ce qui va disparaître, avec le bouton rouge et « Annuler » (core/_cancel.html) ;
+ou sur une page qui pose la question, avec le bouton rouge et un lien « Annuler ». Un nouveau
+bouton de ce genre sans confirmation fait échouer ces essais : une exception s'écrit ici, avec sa
+raison (retour possible en un clic).
 Lecture des gabarits ; deux pages rendues pour le lien « Annuler ».
 """
 
@@ -20,7 +20,9 @@ from django.test import RequestFactory
 APPS = Path(settings.BASE_DIR) / "apps"
 VERBS = re.compile(
     r"(Retirer|Effacer|Supprimer|Annuler|Arrêter|Désactiver|Déconnecter|Défaire|Fermer|Quitter"
-    r"|Vider)\b"
+    r"|Vider"
+    # Gestes du bureau sur un compte (relecture « décidé contre fait », point 18 de f4).
+    r"|Mettre fin|Réinitialiser)\b"
 )
 FORM = re.compile(r"<form\b([^>]*)>(.*?)</form>", re.S)
 BUTTON = re.compile(r"<button\b([^>]*)>(.*?)</button>", re.S)
@@ -86,7 +88,14 @@ def test_the_scan_finds_the_erasing_buttons():
     """Garde de l'essai lui-même : une erreur de lecture ne laisse pas tout passer en silence."""
     found = list(_erasing_buttons())
     assert len(found) >= 25
-    assert {verb for _, verb, *_ in found} >= {"Retirer", "Effacer", "Annuler", "Arrêter"}
+    assert {verb for _, verb, *_ in found} >= {
+        "Retirer",
+        "Effacer",
+        "Annuler",
+        "Arrêter",
+        "Mettre fin",
+        "Réinitialiser",
+    }
 
 
 def test_every_erasing_button_asks_first():

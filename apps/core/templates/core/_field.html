@@ -1,0 +1,2 @@
+{# Un champ, son aide et ses erreurs, comme core/form.html ; pour les formulaires en rangées (field-row, relecture iPad R-122). « narrow » : un champ court (date). #}
+<div class="field{% if narrow %} narrow{% endif %}{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>

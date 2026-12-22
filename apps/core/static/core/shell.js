@@ -5,7 +5,9 @@
    Barre d'onglets qui défile de côté au téléphone (D-352) : l'onglet ouvert est amené en vue ;
    sans ce fichier, on le trouve en faisant défiler la barre.
    Encadré de confirmation (D-392) : « Annuler » ([data-close]) referme l'encadré, ou Échap ; sans
-   ce fichier, le lien recharge la page, encadré fermé. */
+   ce fichier, le lien recharge la page, encadré fermé.
+   Bouton qui remplit un champ ([data-fill], étapes habituelles d'une nouvelle étape, relecture
+   iOS R-139) : le nom écrit sur le bouton passe dans le champ ; sans ce fichier, on le tape. */
 (function () {
   "use strict";
 
@@ -63,6 +65,17 @@
     box.open = false;
     box.querySelector("summary").focus();
   }, true);
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-fill]");
+    var field = button && document.getElementById(button.getAttribute("data-fill"));
+    if (!field) {
+      return;
+    }
+    field.value = button.getAttribute("data-value");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.focus();
+  });
 
   document.addEventListener("click", function (event) {
     var button = event.target.closest && event.target.closest("[data-print]");

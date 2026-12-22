@@ -18,6 +18,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucune étape de chantier à finir.</p>
+    {# Écran vide (partie 5.3, D-535). #}
+    <p class="hint">Aucune étape de chantier à finir. Les étapes des chantiers ouverts s'afficheront ici, les plus proches de leur date de fin d'abord.</p>
   {% endif %}
 </section>

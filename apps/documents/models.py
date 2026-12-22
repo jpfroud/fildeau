@@ -35,7 +35,7 @@ class Nature(models.TextChoices):
 
 
 class Target(models.TextChoices):
-    COMPANY = "company", "Entreprise"
+    COMPANY = "company", "Notre entreprise"  # C-G12, décision 23
     BUILDING = "building", "Immeuble"
     LOCATION = "location", "Lieu"
     INTERVENTION = "intervention", "Intervention"

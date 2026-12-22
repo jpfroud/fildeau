@@ -8,17 +8,20 @@ from datetime import time
 
 import pytest
 
+from apps.interventions.appointments import StepMoment
 from apps.interventions.availability import (
     ABSENT,
     AVAILABLE,
     CLOSED,
     FULL,
     INTERVENTION,
+    NO_FREE_RANGE,
     NOT_WORKING,
     NOT_WORKING_KIND,
     NOTHING,
     DayAbsence,
     DayHours,
+    DaySite,
     DayWork,
     free_ranges,
     lines_for,
@@ -272,3 +275,107 @@ def test_available_only_in_the_worked_half_days():
     morning = MONDAY.limited(True, False)
     assert state(hours=morning) == [(AVAILABLE, "Disponible 07:30–12:00")]
     assert state(hours=MONDAY.limited(False, True)) == [(AVAILABLE, "Disponible 13:00–17:00")]
+
+
+# Étape de chantier à un moment du jour (spec 024, FR-011, SC-002, R6) -----------------------
+
+SITE_TITLE = "Villa des Essais – Gros œuvre"
+
+
+def site(slot="journee", start=None, end=None):
+    """Étape du jour, sa fenêtre lue avec les horaires de l'entreprise du lundi."""
+    moment = StepMoment(
+        slot, time.fromisoformat(start) if start else None, time.fromisoformat(end) if end else None
+    )
+    return DaySite.of(SITE_TITLE, "CH-2026-001", "/chantiers/CH-2026-001/", moment, MONDAY)
+
+
+def line_texts(lines) -> list[str]:
+    return [line.text for line in lines]
+
+
+def test_a_morning_step_leaves_the_afternoon_available():
+    lines = lines_for(absences=[], works=[], hours=MONDAY, tracked=True, sites=[site("matin")])
+    assert line_texts(lines) == [f"Sur chantier le matin : {SITE_TITLE}", "Disponible 13:00–17:00"]
+    assert (lines[0].kind, lines[0].number) == ("ws-site", "CH-2026-001")
+
+
+def test_an_afternoon_step_leaves_the_morning_available():
+    lines = lines_for(absences=[], works=[], hours=MONDAY, tracked=True, sites=[site("apres_midi")])
+    assert line_texts(lines) == [
+        f"Sur chantier l'après-midi : {SITE_TITLE}",
+        "Disponible 07:30–12:00",
+    ]
+
+
+def test_precise_hours_leave_the_time_around_them():
+    lines = lines_for(
+        absences=[], works=[], hours=MONDAY, tracked=True, sites=[site("heure", "10:00", "15:30")]
+    )
+    assert line_texts(lines) == [
+        f"Sur chantier 10:00–15:30 : {SITE_TITLE}",
+        "Disponible 07:30–10:00, 15:30–17:00",
+    ]
+
+
+def test_a_whole_day_step_comes_first_like_on_the_field_home():
+    """Revue GStack (passe 3, cas limites) : « Toute la journée » en tête, comme l'accueil du
+    terrain et la carte du jour, puis l'étape du matin."""
+    lines = lines_for(
+        absences=[], works=[], hours=MONDAY, tracked=True, sites=[site("matin"), site("journee")]
+    )
+    assert line_texts(lines) == [
+        f"Sur chantier : {SITE_TITLE}",
+        f"Sur chantier le matin : {SITE_TITLE}",
+    ]
+
+
+def test_steps_and_interventions_follow_the_order_of_the_day():
+    lines = lines_for(
+        absences=[],
+        works=[work("08:00", "10:00")],
+        hours=MONDAY,
+        tracked=True,
+        sites=[site("apres_midi")],
+    )
+    assert line_texts(lines) == [
+        "En intervention 08:00–10:00",
+        f"Sur chantier l'après-midi : {SITE_TITLE}",
+        "Disponible 07:30–08:00, 10:00–12:00",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("hours", "tracked", "works"),
+    [
+        (None, True, []),  # horaires de l'entreprise pas saisis
+        (MONDAY, False, []),  # absences pas confirmées
+        (MONDAY, True, [DayWork("2026-0002", "apres_midi", m("12:00"), m("24:00"))]),
+    ],
+)
+def test_a_morning_step_is_available_only_where_it_would_be_without_it(hours, tracked, works):
+    """SC-002 : « Disponible » l'après-midi dans tous les cas où la personne le serait sans
+    l'étape, jamais ailleurs (sans horaires, absences non confirmées, rendez-vous sans heure)."""
+    without = lines_for(absences=[], works=works, hours=hours, tracked=tracked)
+    with_step = lines_for(
+        absences=[], works=works, hours=hours, tracked=tracked, sites=[site("matin")]
+    )
+    assert not any(line.kind == AVAILABLE for line in without)
+    assert not any(line.kind == AVAILABLE for line in with_step)
+    assert f"Sur chantier le matin : {SITE_TITLE}" in line_texts(with_step)
+
+
+def test_half_days_of_a_part_time_worker_still_count():
+    afternoons = MONDAY.limited(morning=False, afternoon=True)
+    mornings = MONDAY.limited(morning=True, afternoon=False)
+    lines = lines_for(absences=[], works=[], hours=afternoons, tracked=True, sites=[site("matin")])
+    assert line_texts(lines)[-1] == "Disponible 13:00–17:00"
+    lines = lines_for(absences=[], works=[], hours=mornings, tracked=True, sites=[site("matin")])
+    assert line_texts(lines) == [f"Sur chantier le matin : {SITE_TITLE}", NO_FREE_RANGE]
+
+
+def test_a_whole_day_step_is_never_available():
+    lines = lines_for(absences=[], works=[], hours=MONDAY, tracked=True, sites=[site()])
+    assert line_texts(lines) == [f"Sur chantier : {SITE_TITLE}"]
+    assert free_ranges(MONDAY, [], [], [site()]) == []
+    assert free_ranges(MONDAY, [], [], [site("matin")]) == [(m("13:00"), m("17:00"))]

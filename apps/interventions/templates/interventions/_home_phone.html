@@ -3,6 +3,7 @@
 <h1 class="hello" data-phone-head>Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
 <p class="page-date">{{ today|full_day|capfirst }}</p>
 {% if summary %}
+  {% for box in home_boxes %}{% include box.template with box=box place="phone" %}{% endfor %}
   {# Mêmes quatre compteurs que le tableau de bord (FR-053, D-220). #}
   <ul class="mini-tiles" aria-label="Chiffres du bureau">
     <li><a class="mini-tile is-on i-calendar" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span>{% if summary.urgentes_du_jour %} <span class="tile-flag"><span class="visually-hidden">dont </span>{{ summary.urgentes_du_jour }} urgente{{ summary.urgentes_du_jour|pluralize }}</span>{% endif %}</a></li>
@@ -58,7 +59,7 @@
       <div class="field-lists field-main">
         <h2 id="mes-interventions">Mes interventions du jour</h2>
         {% if field_lists.today or field_lists.sites_today %}
-          {# En tête, l'intervention en cours ou la prochaine à démarrer ; puis ses étapes de chantier ; puis le reste par heure (D-359, s1-07). #}
+          {# En tête, l'intervention en cours ou la prochaine à démarrer (D-359, s1-07) ; puis ses étapes et le reste dans l'ordre de la journée (spec 024, R7 ; D-531). #}
           <ul class="field-list">
             {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
           </ul>

@@ -421,6 +421,8 @@ def test_day_page_without_appointments(office):
     page = office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
     assert "Aucun rendez-vous ce jour." in page
     assert "Aucun intervenant pour le moment" in page
+    # Le lien vers « Employés », où la Direction coche « intervient sur le terrain » (D-535).
+    assert f'<a href="{reverse("staff:list")}">Employés</a>' in page
 
 
 def test_direction_gets_a_link_to_settle_the_banner(login_client, direction, technicien):

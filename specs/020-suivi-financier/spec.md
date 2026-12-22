@@ -199,6 +199,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **FR-021**: Un compte qui ne voit pas un chantier (lot F5) NE DOIT rien obtenir de ses travaux supplémentaires, photos, acomptes ou récapitulatif : même réponse que pour un chantier inconnu.
 - **FR-022**: Les pages du lot DOIVENT suivre le look « Noir Premium » : quasi identiques à la maquette s1-10 pour la rangée d'actions, au style des écrans déjà faits ailleurs ; aucun défilement horizontal à 320 px ; cibles de 44 px au téléphone ; jamais la couleur seule pour un état.
 - **FR-023**: Les données du lot DOIVENT se garder comme le dossier du chantier (lot F5, D-199), sans tâche d'effacement ; seuls les fichiers des photos retirées s'effacent, comme ceux du chantier.
+- **FR-024**: Un chantier facturé DOIT écrire « Facturé », la référence et la date de la facture à la place du reste à facturer (carte et récapitulatif) ; un travail supplémentaire non classé se dit « À décider » (« à facturer ou non ? ») partout ; le récapitulatif n'affiche pas de carte « Non facturables » vide *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-536, D-539).
 
 ### Key Entities *(include if feature involves data)*
 

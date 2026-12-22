@@ -324,6 +324,34 @@
   Array.prototype.forEach.call(document.querySelectorAll(".file-tile input[type=file]"), describe);
 })();
 
+// « Contient des prix » coché impose « Bureau seulement » tout de suite (C-G11) : le rond
+// « Montré à l'équipe » du même formulaire se grise tant que la case reste cochée. La case porte
+// le nom du groupe de ronds (data-office-only) ; le serveur refait le contrôle.
+(function () {
+  "use strict";
+  function apply(prices) {
+    var group = prices.getAttribute("data-office-only");
+    var radios = prices.form ? prices.form.querySelectorAll("input[type=radio]") : [];
+    Array.prototype.forEach.call(radios, function (radio) {
+      if (radio.name !== group) {
+        return;
+      }
+      if (radio.value === "equipe") {
+        radio.disabled = prices.checked;
+      } else if (prices.checked) {
+        radio.checked = true;
+      }
+    });
+  }
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.matches && input.matches("input[data-office-only]")) {
+      apply(input);
+    }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("input[data-office-only]"), apply);
+})();
+
 /* Intervenants avec la journée de chacun (spéc. 023) : la liste revient du serveur quand le
    premier jour change. Une case cochée ou décochée pendant ce temps reste comme la personne
    l'a laissée : la réponse ne connaît que les cases cochées au moment de la demande. */

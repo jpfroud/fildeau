@@ -255,17 +255,29 @@ def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bu
     finance.add_deposit(site, actor=bureau, amount=Decimal("3000"), day=day, reference="")
     page = pages.as_read(office.get(_add_url(site)).content.decode())
     # Montants « CHF 12'000.00 » (lot L1, D-391), l'apostrophe échappée dans la page.
-    line = (
-        "Devis CHF\xa012&#x27;000.00 · déjà versé CHF\xa03&#x27;000.00 · reste CHF\xa09&#x27;000.00"
+    # Point 8 de f4 dans « décidé contre fait » (décision 14) : dans l'encadré d'aide, une ligne
+    # chacun, au-dessus du formulaire au téléphone et à sa droite dès 1024 px (form-with-aid).
+    lines = "".join(
+        f"<li>{line}</li>"
+        for line in (
+            "Devis CHF\xa012&#x27;000.00",
+            "Déjà versé CHF\xa03&#x27;000.00",
+            "Reste CHF\xa09&#x27;000.00",
+        )
     )
-    assert f'<p class="fin-deposit-context" id="acompte-contexte">{line}</p>' in page
-    assert page.index("acompte-contexte") < page.index('name="amount"')
+    aid = '<aside class="form-aid" aria-label="Devis et acomptes">'
+    assert f'{aid}<ul class="fin-deposit-context" id="acompte-contexte">{lines}</ul>' in page
+    form = page.index('<form method="post" class="stack ws-form"')
+    assert page.index('<div class="form-with-aid">') < page.index(aid) < form
     finance.add_deposit(site, actor=bureau, amount=Decimal("9500"), day=day, reference="")
     page = pages.as_read(office.get(_add_url(site)).content.decode())
-    assert "déjà versé CHF\xa012&#x27;500.00 · CHF\xa0500.00 de plus que le devis" in page
+    assert (
+        "<li>Déjà versé CHF\xa012&#x27;500.00</li><li>CHF\xa0500.00 de plus que le devis</li>"
+        in page
+    )
     bare = make.worksite(bureau, name="Villa Sans Devis", quote_amount=None)
     page = pages.as_read(office.get(_add_url(bare)).content.decode())
-    assert "Devis à saisir · déjà versé CHF\xa00.00" in page
+    assert "<li>Devis à saisir</li><li>Déjà versé CHF\xa00.00</li></ul>" in page
 
 
 def test_the_technician_never_reads_the_balance_of_the_form(field, site, bureau):

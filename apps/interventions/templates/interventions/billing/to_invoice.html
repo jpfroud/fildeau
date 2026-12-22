@@ -47,6 +47,7 @@
   {% elif search %}
     <p>Aucune intervention à facturer ne correspond à « {{ search }} ».</p>
   {% else %}
-    <p>Aucune intervention à facturer.</p>
+    {# Écran vide (partie 5.3, D-535) : d'où viendront les lignes. #}
+    <p>Aucune intervention à facturer. Une intervention arrive ici quand le technicien la termine ; un chantier, quand toutes ses étapes sont terminées.</p>
   {% endif %}
 {% endblock %}

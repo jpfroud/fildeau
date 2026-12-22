@@ -24,7 +24,13 @@ class RequesterForm(forms.ModelForm):
     class Meta:
         model = Requester
         fields = ["kind", "name", "phone", "email", "address", "notes"]
-        labels = {"kind": "Type", "name": "Nom ou raison sociale", "address": "Adresse"}
+        # « Remarques », comme la fiche d'une entreprise (relecture iPad R-128, D-539).
+        labels = {
+            "kind": "Type",
+            "name": "Nom ou raison sociale",
+            "address": "Adresse",
+            "notes": "Remarques",
+        }
         widgets = {
             "address": forms.Textarea(attrs={"rows": 3}),
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -165,7 +171,13 @@ class CompanyForm(forms.Form):
     telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne de l'entreprise (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
-    adresse = forms.CharField(label="Adresse", max_length=200, required=False)
+    # Sur plusieurs lignes, comme l'adresse d'un client ou d'une régie (relecture iPad R-128).
+    adresse = forms.CharField(
+        label="Adresse",
+        max_length=200,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
     remarques = forms.CharField(
         label="Remarques",
         max_length=COMPANY_NOTES,

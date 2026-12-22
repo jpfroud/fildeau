@@ -6,7 +6,7 @@
       {% for photo in sheet.photos %}
         <li class="ws-gallery-item">
           <a class="ws-thumb ws-thumb--large" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a>
-          <p class="hint">{% if photo.step_label %}{{ photo.step_label }}{% dot %}{% endif %}{{ photo.author }}, {{ photo.at|date:"d.m.Y" }}</p>
+          <p class="hint">{{ photo.author }}{% dot %}{{ photo.at|date:"d.m.Y" }}{% if photo.step_label %}{% dot %}étape « {{ photo.step_label }} »{% endif %}</p>
           {% if photo.can_remove and not sheet.closed %}
             <details class="remove">
               <summary class="link-button">Retirer<span class="visually-hidden"> la photo {{ photo.name }}</span></summary>

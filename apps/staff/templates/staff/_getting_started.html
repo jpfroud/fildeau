@@ -1,0 +1,8 @@
+{# « À faire pour démarrer » (V16, D-532) : Direction seulement, ce qui manque encore, une ligne et un lien chacun ; la carte disparaît quand tout est fait. ``place`` : « desk » ou « phone », pour des identifiants uniques dans la page. #}
+<section class="card start-card" aria-labelledby="demarrer-{{ place }}">
+  <h2 id="demarrer-{{ place }}" class="card-title i-check-circle">À faire pour démarrer</h2>
+  <p class="hint">Ces réglages manquent encore. Cette carte disparaît quand tout est fait.</p>
+  <ol class="start-list">
+    {% for line in box.context.lines %}<li><a href="{{ line.url }}">{{ line.text }}</a></li>{% endfor %}
+  </ol>
+</section>

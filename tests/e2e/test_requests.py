@@ -135,6 +135,12 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(history).to_contain_text(second)
     assert history.inner_text().index(second) < history.inner_text().index(first)
     expect(page.get_by_role("link", name=occupant)).to_be_visible()
+    # A-F10 (point 16 de f4) : au téléphone, ses deux boutons de la même largeur.
+    if screen == "telephone":
+        edit = page.get_by_role("link", name="Modifier l'étage ou la désignation")
+        occupant_add = page.get_by_role("link", name="Nouvel occupant")
+        widths = {round(edit.bounding_box()["width"]), round(occupant_add.bounding_box()["width"])}
+        assert len(widths) == 1, widths
     assert _no_horizontal_scroll(page)
     _accessible(page)
 

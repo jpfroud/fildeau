@@ -17,12 +17,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.sections import TABS as SECTION_TABS
 from apps.directory import services as directory
 from apps.interventions.views_field import route_url
 
-from . import boxes, files, services, sheets, states, usual
+from . import boxes, files, notify, services, sheets, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
+    TEAM_READS,
     AnnounceForm,
     InvoiceForm,
     StepForm,
@@ -156,7 +158,13 @@ def detail(request, number):
     if tab not in TABS:
         tab = "etapes"
     today = timezone.localdate()
-    sheet = sheets.sheet(worksite, request.user, today, field_documents(request.user, worksite))
+    sheet = sheets.sheet(
+        worksite,
+        request.user,
+        today,
+        field_documents(request.user, worksite),
+        history_all=request.GET.get("historique") == "tout",
+    )
     context = {
         "sheet": sheet,
         "tab": tab,
@@ -185,6 +193,8 @@ def _form_page(request, form, *, worksite=None, title, plan=None, blocks=()):
             "number": worksite and worksite.number,
             "title": title,
             "plan": plan,
+            # Les libellés des étapes sont lus par l'équipe (spec 024, FR-015, revue M2).
+            "team_reads": TEAM_READS,
             # Blocs des apps du dessus sur « Nouveau chantier » (lot F13, devis bexio).
             "blocks": blocks,
         },
@@ -261,29 +271,37 @@ def create(request):
     except ValidationError as error:
         form.add_error(None, error)
         return _form_page(request, form, title=title, plan=plan)
-    worksite = services.create_worksite(
-        actor=request.user,
-        name=data["name"],
-        requester=requester,
-        building=building,
-        team=data["team"],
-        contact_name=data["contact_name"],
-        contact_phone=data["contact_phone"],
-        quote_reference=data["quote_reference"],
-        quote_amount=data["quote_amount"],
-        hours_budget=data["hours_budget"],
-        manager=data["manager"],
-    )
-    rows = plan.dated() if plan.is_bound else []
-    for row in rows:
-        services.add_step(
-            worksite,
+    # Un seul message par personne pour le chantier et ses étapes (spec 024, FR-016, T034).
+    with notify.record(request.user):
+        worksite = services.create_worksite(
             actor=request.user,
-            label=row["label"],
-            start_date=row["start_date"],
-            end_date=row["end_date"],
+            name=data["name"],
+            requester=requester,
+            building=building,
             team=data["team"],
+            contact_name=data["contact_name"],
+            contact_phone=data["contact_phone"],
+            quote_reference=data["quote_reference"],
+            quote_amount=data["quote_amount"],
+            hours_budget=data["hours_budget"],
+            manager=data["manager"],
         )
+        # Dans l'ordre de la fiche (dates, puis page) : le rang écrit dans les messages de l'équipe
+        # est celui de l'étape une fois toutes créées (revue GStack, cas limites).
+        dated = plan.dated() if plan.is_bound else []
+        rows = sorted(dated, key=lambda row: (row["start_date"], row["end_date"]))
+        for row in rows:
+            services.add_step(
+                worksite,
+                actor=request.user,
+                label=row["label"],
+                start_date=row["start_date"],
+                end_date=row["end_date"],
+                slot=row["slot"],
+                start_time=row["start_time"],
+                end_time=row["end_time"],
+                team=data["team"],
+            )
     _save_cover(request, worksite, data.get("cover_upload"))
     messages.success(request, _created_text(worksite, len(rows)))
     return to_detail(worksite)
@@ -306,7 +324,10 @@ def usual_steps_settings(request):
                 return redirect("usual_steps:settings")
     else:
         form = UsualStepsForm(initial={"labels": "\n".join(usual.labels())})
-    return render(request, "worksites/usual_steps.html", {"form": form})
+    # Un seul onglet de Paramètres pour ce rôle (le Bureau, D-345) : pas d'onglet, mais le titre
+    # de la page et sa flèche de retour (relecture iOS R-127, D-539).
+    tabs = [tab for tab in SECTION_TABS["settings"] if request.user.allows(tab.policy)]
+    return render(request, "worksites/usual_steps.html", {"form": form, "alone": len(tabs) < 2})
 
 
 @office
@@ -450,15 +471,26 @@ def step_edit(request, number, step_id):
     worksite = visible_worksite(request, number)
     step = active_step(worksite, step_id)
     team = list(step.team.all())
+    # Moment (spec 024) : gardé si la page a été ouverte avant sa mise en ligne ; aide des jours
+    # passés dès que l'étape a commencé (FR-002, début ≤ aujourd'hui).
+    options = {
+        "keep": team,
+        "moment": step.moment,
+        "started": step.start_date <= timezone.localdate(),
+    }
     if request.method != "POST":
         initial = {
             "label": step.label,
             "start_date": step.start_date,
             "end_date": step.end_date,
+            "slot": step.slot,
+            "start_time": step.start_time,
+            "end_time": step.end_time,
             "team": [person.pk for person in team],
         }
-        return _step_page(request, StepForm(initial=initial, keep=team), worksite, step=step)
-    form = StepForm(request.POST, keep=team)
+        form = StepForm(initial=initial, **options)
+        return _step_page(request, form, worksite, step=step)
+    form = StepForm(request.POST, **options)
     if not form.is_valid():
         return _step_page(request, form, worksite, step=step)
     data = form.cleaned_data
@@ -470,6 +502,9 @@ def step_edit(request, number, step_id):
             label=data["label"],
             start_date=data["start_date"],
             end_date=data["end_date"],
+            slot=data["slot"],
+            start_time=data["start_time"],
+            end_time=data["end_time"],
         )
     except ValidationError as error:
         refused(request, error)

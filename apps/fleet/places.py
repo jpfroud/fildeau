@@ -23,7 +23,8 @@ from apps.worksites import states
 from apps.worksites.models import Step
 from apps.worksites.sheets import STEP_TONES
 
-# Plage d'une étape de chantier (FR-003) : elle occupe le jour entier.
+# Plage écrite pour une étape « Toute la journée » (FR-003) ; une autre écrit son moment
+# (spec 024, FR-010).
 WHOLE_DAY = "Journée"
 
 
@@ -38,7 +39,7 @@ class Place:
     workers: tuple[str, ...]  # intervenants prévus, « Tom T. », dans l'ordre alphabétique
     state: str  # état en mots
     url: str  # fiche de l'intervention ou du chantier
-    order: tuple  # début (minutes), puis numéro ; les étapes en tête, comme une « Journée »
+    order: tuple  # début (minutes), puis numéro ; les étapes « Toute la journée » en tête
     tone: str = ""  # teinte de la pastille, celle des listes du planning et des chantiers
 
     @property
@@ -79,6 +80,10 @@ def _intervention(intervention, workers) -> Place:
 
 
 def _step(step: Step, span, workers, day: date) -> Place:
+    # Moment de l'étape (spec 024, FR-010) : écrit, et rangé dans la journée comme un rendez-vous ;
+    # « Toute la journée » en tête.
+    moment = span.moment
+    start, end = (0, -1) if moment.all_day else moment.minutes()
     state = states.step_state(
         done=step.done_at is not None,
         start_date=step.start_date,
@@ -88,12 +93,12 @@ def _step(step: Step, span, workers, day: date) -> Place:
     return Place(
         id=f"lieu-s-{step.pk}",
         building=step.worksite.building,
-        when=WHOLE_DAY,
+        when=moment.when or WHOLE_DAY,
         title=span.title,
         workers=_names(workers),
         state=states.STEP_LABELS[state],
         url=span.url,
-        order=(0, -1, f"{span.number}-{step.pk:012d}"),
+        order=(start, end, f"{span.number}-{step.pk:012d}"),
         tone=f"status--{STEP_TONES[state]}",
     )
 

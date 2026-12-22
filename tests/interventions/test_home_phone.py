@@ -7,16 +7,19 @@ produits (tests négatifs).
 """
 
 import re
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core import sections
 from apps.core.audit import record
 from apps.interventions import activities, planning, timekeeping
 from apps.interventions.models import Intervention, Priority, Status, TimeEntry
+from apps.worksites import services as worksite_services
 from tests import factories, pages
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -359,3 +362,81 @@ def test_without_the_hours_app_the_counter_shows_entered_minutes_without_link(
         page = _home(login_client(technicien))
     assert '<li class="mini-tile i-clock"><span class="count">1 h 30</span>' in page
     assert 'href="/profil/heures/"' not in page
+
+
+@pytest.fixture
+def monday(monkeypatch):
+    """Lundi 21 décembre 2026, 10 h à Genève : dates et heures fixes, objets créés compris."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 21, 9, 0, tzinfo=UTC))
+    return date(2026, 12, 21)
+
+
+def _steps_and_a_job_of_the_day(bureau, technicien, day):
+    """Une étape « Toute la journée », une de 13:30 à 16:00 et un dépannage de 08:00 à 10:00."""
+    site = make.worksite(bureau, name="Villa de la journée")
+    make.step(site, bureau, label="Pose du jour", start=day, end=day, team=[technicien])
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Raccords tardifs",
+        start_date=day,
+        end_date=day,
+        team=[technicien],
+        slot="heure",
+        start_time=time(13, 30),
+        end_time=time(16, 0),
+    )
+    return factories.planned(
+        bureau, [technicien], day, "heure", start_time=time(8, 0), end_time=time(10, 0)
+    )
+
+
+def _names(items) -> list:
+    return [
+        item.span.step if isinstance(item, planning.SiteCard) else item.intervention.number
+        for item in items
+    ]
+
+
+def test_the_day_of_a_technician_follows_the_order_of_the_day(
+    monday, login_client, bureau, technicien
+):
+    """Spec 024 (R7, FR-012) et D-359 réunies (D-531) : aujourd'hui, le dépannage à démarrer
+    en tête (s1-07), puis ses étapes et ses autres dépannages par la clé des rendez-vous :
+    l'étape « Toute la journée » avant l'étape de 13:30 ; le moment écrit, rien pour la
+    journée. Même ordre dans sa semaine ; un autre jour, sans tête : l'étape « Toute la
+    journée », le dépannage de 08:00, puis l'étape de 13:30."""
+    day = monday
+    job = _steps_and_a_job_of_the_day(bureau, technicien, day)
+    expected = [job.number, "Pose du jour", "Raccords tardifs"]
+    assert _names(planning.worker_lists(technicien, today=day).today_items) == expected
+    (monday,) = planning.worker_week(technicien, day, today=day).days
+    assert _names(monday.items) == expected
+    (other,) = planning.worker_week(technicien, day, today=day - timedelta(days=1)).days
+    assert _names(other.items) == ["Pose du jour", job.number, "Raccords tardifs"]
+    page = _home(login_client(technicien))
+    assert page.index(job.number) < page.index("Pose du jour") < page.index("Raccords tardifs")
+    # Le moment, après le point de « {% dot %} » (D-407) ; rien pour toute la journée.
+    assert page.count('class="ws-job-moment"') == 1
+    assert '<span class="dot"> </span><span class="ws-job-moment">13:30–16:00</span>' in page
+
+
+def test_a_step_comes_before_a_job_of_the_same_moment(monday, bureau, technicien):
+    """R7 : à clé égale (deux « Matin »), l'étape passe avant le dépannage ; aujourd'hui, le
+    dépannage à démarrer reste en tête (D-359, D-531)."""
+    day = monday
+    site = make.worksite(bureau)
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Dépose",
+        start_date=day,
+        end_date=day,
+        team=[technicien],
+        slot="matin",
+    )
+    job = factories.planned(bureau, [technicien], day, "matin")
+    lists = planning.worker_lists(technicien, today=day)
+    assert _names(lists.today_items) == [job.number, "Dépose"]
+    (other,) = planning.worker_week(technicien, day, today=day - timedelta(days=1)).days
+    assert _names(other.items) == ["Dépose", job.number]

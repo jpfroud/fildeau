@@ -42,6 +42,7 @@
   {% elif search %}
     <p>Aucune demande à planifier ne correspond à « {{ search }} ».</p>
   {% else %}
-    <p>Aucune demande à planifier.</p>
+    {# Écran vide (partie 5.3, D-535). #}
+    <p>Aucune demande à planifier. Chaque nouvelle demande arrive ici, saisie au bureau ou créée depuis un bon reçu, tant qu'elle n'a ni date ni intervenant.</p>
   {% endif %}
 {% endblock %}

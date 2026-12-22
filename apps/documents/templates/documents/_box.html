@@ -2,7 +2,7 @@
 <section class="doc-box" aria-labelledby="doc-box-title">
   <div class="card-head doc-box-head">
     <h2 id="doc-box-title">{{ title }} ({{ total }})</h2>
-    {% if add_url %}<a class="button secondary i-plus" href="{{ add_url }}">Ajouter un document</a>{% endif %}
+    {% if add_url %}<a class="button secondary i-plus" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
   </div>
   {% if rows %}
     <ul class="doc-list">

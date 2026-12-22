@@ -3,7 +3,8 @@
 Au téléphone (390 × 844) et au bureau (1280 × 800) :
 
 - un seul gabarit de champ (D-364) : libellé sans deux-points, « (facultatif) » après le libellé,
-  puis le champ, son aide et ses erreurs dessous ; case à cocher à gauche de son texte ;
+  puis le champ, son aide et ses erreurs dessous ; choix groupés : l'aide sous le titre du groupe,
+  avant les choix (gabarit de D-364) ; case à cocher à gauche de son texte ;
 - un seul en-tête (D-365) : bouton carré « ‹ », icône de la rubrique, titre ; plus aucun lien
   « ← », y compris sur les pages qui n'avaient pas de retour ;
 - le bouton principal en pilule (D-366) : pleine largeur au téléphone, largeur naturelle au bureau ;
@@ -39,7 +40,10 @@ FIELDS = """() => {
   }
   for (const help of form.querySelectorAll('.field .helptext')) {
     const field = help.closest('.field');
-    const control = field.querySelector(
+    // Choix groupés (gabarit de D-364) : l'aide suit le titre du groupe, avant les choix.
+    const group = help.parentElement.matches('fieldset')
+      && help.parentElement.querySelector(':scope > legend');
+    const control = group || field.querySelector(
       'input:not([type=hidden]), select, textarea, .file-tile');
     if (!control || help.closest('fieldset') && !control.closest('fieldset')) continue;
     const top = (control.closest('.file-tile') || control);
@@ -164,7 +168,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     ("address", "title"),
     [
         ("/documents/ajouter/", "Ajouter un document"),  # lien « ← Documents » avant
-        ("/interventions/nouvelle/", "Nouvelle demande"),  # sans retour avant
+        ("/interventions/nouvelle/", "Nouvelle intervention"),  # sans retour avant
         ("/comptes/nouveau/", "Ajouter un employé"),  # sans retour avant
     ],
 )
@@ -210,7 +214,7 @@ def test_appointment_hours_only_with_precise_hours(page: Page, screen: str):
     _login(page, "bureau.demo")
     number = _new_request(page, _token())
     page.goto(f"{BASE_URL}/interventions/{number}/planifier/")
-    expect(page.get_by_role("heading", name=f"Planifier la demande {number}")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     start = page.get_by_label("Début", exact=True)
     page.get_by_label("Matin", exact=True).check()
     expect(start).to_be_hidden()

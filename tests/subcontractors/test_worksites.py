@@ -7,7 +7,7 @@ panneau du bureau ni documents de l'immeuble ; pas plus de lectures que chez le 
 Données fictives.
 """
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.db import connection
@@ -99,7 +99,8 @@ def test_the_record_is_the_field_record(subcontractor_client, bureau, subcontrac
         assert response.status_code == 200, tab
         page = response.content.decode()
         assert tab not in ("", "etapes") or "Carrelage" in page, tab
-        assert 'id="ws-office-title"' not in page, tab
+        for marker in make.OFFICE_MARKERS:
+            assert marker not in page, (tab, marker)
         assert "Documents de l&#x27;immeuble" not in page, tab
         pages.assert_absent(page, HIDDEN, tab)
 
@@ -132,3 +133,28 @@ def test_no_more_reads_than_the_technician(login_client, bureau, technicien, sub
     field, sub = login_client(technicien), login_client(subcontractor)
     for url in (LIST, detail(site), detail(site, "photos"), detail(site, "plans")):
         assert _reads(sub, url) <= _reads(field, url), url
+
+
+def test_his_list_names_the_step_to_follow_and_never_an_amount(
+    subcontractor_client, bureau, subcontractor, monkeypatch
+):
+    """Lot L5 (C-G6, C-G17) : l'étape à suivre sur sa liste, sans prix ni facturation ; le
+    formulaire d'acompte (devis, déjà versé, reste) lui reste refusé."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 15, 9, 0, tzinfo=UTC))
+    site = make.worksite(bureau, name="Villa Une")
+    make.step(
+        site,
+        bureau,
+        label="Carrelage",
+        team=[subcontractor],
+        start=date(2026, 12, 14),
+        end=date(2026, 12, 18),
+    )
+    page = subcontractor_client.get(LIST).content.decode()
+    assert (
+        '<span class="ws-row-focus">Étape 1 sur 1 : Carrelage, jusqu&#x27;au 18.12</span>' in page
+    )
+    pages.assert_absent(page, (*HIDDEN, "CHF", "déjà versé"), LIST)
+    form = subcontractor_client.get(reverse("worksites:deposit_add", args=[site.number]))
+    assert form.status_code == 403
+    pages.assert_absent(form.content.decode(), (*HIDDEN, "CHF", "déjà versé"), "acompte")

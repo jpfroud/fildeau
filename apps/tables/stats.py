@@ -27,7 +27,7 @@ from apps.worksites import finance, hours, states
 from apps.worksites.models import Worksite
 
 from . import charts
-from .columns import minutes_text, money_text
+from .columns import minutes_text, profit_text
 from .sources import hours as month_hours
 
 DEFAULT = "12-mois"
@@ -233,6 +233,8 @@ class Card:
     chart: charts.Chart | None = None
     figures: charts.Figures | None = None
     note: str = ""
+    # Réserve écrite sous le graphique et son tableau (lot L5, décision 20 : rentabilité).
+    reserve: str = ""
 
 
 def _delay_text(delay: Delay) -> str:
@@ -344,7 +346,7 @@ def _profit_card(found: Profits | None, span: str) -> Card:
     if not found.sites:
         return Card(title, note=missing or NO_SITE)
     labels = [f"{site.number} · {site.name}" for site in found.sites]
-    series = charts.Series("Rentabilité", tuple(site.amount for site in found.sites), money_text)
+    series = charts.Series("Rentabilité", tuple(site.amount for site in found.sites), profit_text)
     return Card(
         title,
         charts.rows(
@@ -359,11 +361,12 @@ def _profit_card(found: Profits | None, span: str) -> Card:
             f"{title}, {span}",
             ("Chantier", "Rentabilité"),
             tuple(
-                (label, money_text(site.amount))
+                (label, profit_text(site.amount))
                 for label, site in zip(labels, found.sites, strict=True)
             ),
         ),
         missing,
+        finance.PROFIT_RESERVE,
     )
 
 

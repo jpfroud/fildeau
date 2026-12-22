@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
+{% load intervention_ui texts %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Fiche du technicien comme la maquette de la fiche de dépannage (s1-08, D-148) : la nature en titre, l'objet court sur la carte, la rue puis le lieu exact ; le contact, la description, les photos en vignettes ; la grande action en bas. Le numéro est lu avec le titre et montré en petit, pour en parler au bureau. #}
   <div class="page-head field-head">
     <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
     {# Nom d'un seul tenant pour les lecteurs d'écran (« Dépannage, intervention … ») : la nature visible leur est cachée, répétée dans le texte masqué. #}
-    <h1 class="i-wrench"><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
+    {# Sans icône, comme s1-08 : la carte du dessous porte déjà la clé (D-404). #}
+    <h1><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
   {% if not intervention.is_field_open %}
@@ -42,12 +43,12 @@
       <div class="info-body">
         <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
         {% if intervention.onsite_contact %}
-          <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone }}{% endif %}</p>
+          <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
         {% else %}
           <p>Aucun</p>
         {% endif %}
       </div>
-      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
+      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
     </section>
 
     <section class="info-card i-file" aria-labelledby="description">

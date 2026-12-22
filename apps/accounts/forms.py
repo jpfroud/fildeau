@@ -52,6 +52,11 @@ class LoginForm(AuthenticationForm):
 class NewPasswordForm(PasswordChangeForm):
     """Changement de mot de passe : jamais le mot de passe actuel, provisoire compris."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A-F21 (D-394) : au lieu de « Saisissez le même mot de passe que précédemment… ».
+        self.fields["new_password2"].help_text = "Retapez le nouveau mot de passe."
+
     def clean(self):
         cleaned = super().clean()
         new = cleaned.get("new_password2")

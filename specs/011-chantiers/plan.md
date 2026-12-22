@@ -766,6 +766,42 @@ Aucune : chaque choix de cette revue a une réponse (décisions automatiques aut
 
 Suppressed findings: none.
 
+## Ajouts du lot L5 (22.12.2026) : demandes du client
+
+Demandes relevées par la relecture de couverture (rangs 10, 12 et 17) ; décisions D-485 à D-491. Chaque ajout reprend les règles et les chaînes existantes ; aucune migration ne réécrit de données (D-071).
+
+### Étapes habituelles (US8, FR-080 à FR-082, D-485)
+
+- Modèle `UsualSteps` (`apps/worksites/models.py`, migration `0004_usual_steps`, table neuve) : une ligne, identifiant 1 (contrainte), texte d'une étape par ligne, dernier réglage (qui, quand). Pas de ligne : la liste du client, écrite dans le code (`apps/worksites/usual.py`, `DEFAULTS`) ; la migration n'écrit aucune donnée (le contrôle des migrations refuse `RunPython`).
+- `apps/worksites/usual.py` : `labels()`, `clean()` (120 caractères, 10 lignes), `save()` sous verrou de la ligne, au journal (`usual_steps.update`, ancienne et nouvelle liste ; pas une action de l'historique d'un chantier).
+- « Nouveau chantier » : un jeu de formulaires (`PlannedSteps`, préfixe `etapes`, 10 au plus, `absolute_max`), une ligne décochée vidée de ses erreurs ; la vue crée le chantier puis `services.add_step` pour chaque ligne cochée, avec l'équipe par défaut, dans la transaction de la requête (`ATOMIC_REQUESTS`). Un envoi sans formulaire de gestion (page d'avant la mise en ligne) : aucune ligne.
+- Paramètres : `/reglages/etapes-des-chantiers/` (`apps/worksites/urls_usual.py`, nom `usual_steps:settings`, politique `office`) ; onglet de `apps/core/sections.py`, les autres onglets de Paramètres marqués `direction` (pages déjà réservées à la Direction) pour que le Bureau ne voie que celui-ci ; seul `core/sections.py` nomme la route (`tests/test_boundaries.py`, `USUAL_STEPS_LINKS`).
+- Essais : `tests/worksites/test_usual_steps.py` (réglage, journal, refus, 403 du terrain, onglets du Bureau, création avec et sans lignes, refus sans dates, tout ou rien, trop de lignes).
+
+### Itinéraire et contact sur place (US9, FR-083 à FR-085, D-487)
+
+- `Worksite.contact_name` et `contact_phone` (migration `0005_worksite_contact` : deux colonnes avec `db_default=""`, que la version en service ignore) ; au journal par `WORKSITE_FIELDS`, nommés dans l'historique (`sheets.FIELD_NAMES`).
+- Formulaire : deux champs facultatifs dans « Lieu » ; le téléphone suit la règle des employés (`PHONE`, chiffres, espaces et « + ( ) - . »). La vue de modification ne passe ces champs au service que s'ils sont dans l'envoi (D-071).
+- Fiche : `route_url` de `apps/interventions/views_field.py` accepte aussi un chantier (son immeuble, sans lieu) ; aucun autre lien d'itinéraire. Le contact est lu par `Sheet.contact_name` et `contact_phone`, pour toute personne qui ouvre la fiche ; « Appeler » est un lien `tel:` sans espaces.
+- Essais : `tests/worksites/test_contact_route.py` (saisie, facultatif, refus d'un numéro avec des lettres, journal, page d'avant la mise en ligne, 403 du terrain, lecture par l'équipe et un sous-traitant d'une étape, sans numéro, sans contact, 404 hors du chantier, itinéraire Google et Apple, intervention inchangée, longueur).
+
+### Document ajouté par l'équipe (US10, FR-086 à FR-089, D-488, TM-102)
+
+- `Document.step` (migration `0006_document_step` : clé facultative vers l'étape, `PROTECT`, que la version en service ignore) : vide pour un ajout du bureau.
+- Route `worksites:document_send` (`/chantiers/<number>/documents/envoyer/`, politique `authenticated`, ouverte au sous-traitant dans sa liste fermée) : chantier par `visible_worksite` (404), bureau mené à `document_add`, chantier annulé, facturé (message `files.TEAM_CLOSED`, sans le mot) ou terminé pour un sous-traitant (`_closed`) : retour à la fiche ; sans étape à soi : 403.
+- `TeamDocumentForm` : l'étape parmi `team_steps(worksite, user)`, le fichier (contrôlé par `attachments.check`, refait par le service), un libellé ; aucun champ de prix ni de visibilité.
+- `files.add_team_document` → `add_document(..., step=...)` : `_check_team` sous le verrou du chantier (`check_step`, chantier facturé, `_check_open_to`, équipe de l'étape), puis « Documents », `team_visible=True`, `has_prices=False` ; journal `worksite.document_add`.
+- Fiche : tuile « Ajouter un document » pour le terrain quand `Sheet.can_send_document` (membre de l'équipe d'une étape, chantier ni annulé ni facturé, sous-traitant : non terminé).
+- Essais : `tests/worksites/test_team_documents.py` (ajout, valeurs ignorées, tuile, 403 sans étape, 404 hors du chantier, étape d'un autre, étape retirée, service, sous-traitant, chantier terminé, facturé, annulé, fichiers refusés, le bureau cache, route du bureau refusée, bureau redirigé), `tests/subcontractors/test_worksite_objects.py` et `test_trapped.py`.
+
+### Fiches du répertoire (US11, FR-090 et FR-091, D-490)
+
+- `apps/directory/history.py` : nouveau registre `register_requester` et `requester_blocks` (comme `register_company`) ; la vue `requester` rend ses blocs sous « Immeubles gérés ».
+- `apps/interventions/history.py` : `requester_history` (25 plus récentes, `LATEST`, nombre, lien `billing:tracking?etat=toutes&demandeur=<nom>`), gabarit `interventions/requester_history.html` (les rangées `row-table` de la liste des demandes, une carte par intervention au téléphone), inscrit dans `apps.py`.
+- `apps/worksites/places.py` : `building_worksites` (immeuble seulement, `sheets.rows` et `sheets.card`, état du bureau, aucun prix), gabarit `worksites/building_worksites.html` ; la rangée de la liste des chantiers devient `worksites/_row.html` (option `hide_place`, l'adresse étant celle de la fiche), incluse par la liste et par ce bloc ; inscrit par `history.register` dans `apps.py` (après l'historique des demandes, avant les documents). Un tableau à quatre ou cinq colonnes débordait au téléphone : les rangées des listes s'y empilent déjà.
+- Aucune migration. Essais : `tests/directory/test_sheet_blocks.py` (ordre, nombre, limite et lien du suivi, sans intervention, chantiers et états, annulé compris, sans chantier, fiche d'un lieu, 403 du terrain, registre).
+- Relecture C-G7 (FR-092) : `directory/requester.html`, `building.html`, `location.html` en cartes (`job-card`, `info-card`, `row-list`), nouvelle page `requester_update` (`requester_form.html`), la vue `requester` en GET seul ; `apps/worksites/places.py` : `requester_worksites` inscrit par `register_requester`, gabarit commun `worksites/place_worksites.html`. Essais : `tests/directory/test_sheet_cards.py` ; les essais qui corrigeaient un demandeur passent par sa page.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

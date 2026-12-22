@@ -9,10 +9,13 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.core.models import AuditEntry
 from apps.tables import stats
 from apps.tables.sources import hours as month_hours
+from apps.worksites import finance
+from apps.worksites.models import Worksite
 from tests import factories
 from tests.tables import make
 
@@ -131,6 +134,18 @@ def test_the_page_says_when_the_hourly_cost_is_not_set(boss, bureau, sites):
     assert stats.NO_RATE not in page
     assert 'id="stat-rentabilite-titre"' in page
     assert '<option value="12-mois" selected>12 derniers mois</option>' in page
+
+
+def test_the_chart_carries_the_reserve_and_writes_a_loss_in_words(boss, bureau, sites):
+    """Décision 20 du plan du bureau (lot L5, D-411) : la réserve du tableau « Chantiers » sous
+    le graphique ; une perte s'écrit « Perte de CHF … », sur la barre et dans ses chiffres."""
+
+    Worksite.objects.filter(pk=sites.finished.pk).update(quote_amount=Decimal("1000.00"))
+    make.hourly_rate(bureau)
+    page = boss.get("/tableaux/statistiques/").content.decode()
+    assert f'<p class="hint tbl-note">{escape(finance.PROFIT_RESERVE)}</p>' in page
+    assert ">Perte de CHF 2&#x27;496.00<" in page
+    assert "CHF -2" not in page
 
 
 def test_each_tile_carries_its_icon(boss):

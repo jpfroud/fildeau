@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from . import extensions
-from .absences import NOT_A_WORKER
+from .absences import CONGE_NOT_COUNTED, NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
 from .models import ABSENCE_PERIODS, AbsenceReason
@@ -40,14 +40,14 @@ class PlanForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Vide : un seul jour.",
+        help_text="Laissez vide pour un seul jour.",
     )
     slot = forms.ChoiceField(
         label="Créneau",
         required=False,
         choices=AppointmentSlot.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Il vaut pour chaque jour du rendez-vous.",
+        help_text="Le même créneau pour chaque jour du rendez-vous.",
     )
     start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
@@ -149,7 +149,7 @@ class AbsenceForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Vide : un seul jour.",
+        help_text="Laissez vide pour un seul jour.",
         error_messages={"invalid": "Indiquez le dernier jour."},
     )
     period = forms.ChoiceField(
@@ -157,7 +157,7 @@ class AbsenceForm(forms.Form):
         choices=ABSENCE_PERIODS,
         initial=AppointmentSlot.JOURNEE,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Il vaut pour chaque jour de l'absence.",
+        help_text="Le même moment pour chaque jour de l'absence.",
         error_messages={
             "required": "Choisissez le moment.",
             "invalid_choice": "Choisissez le moment.",
@@ -165,7 +165,10 @@ class AbsenceForm(forms.Form):
     )
     reason = forms.ChoiceField(
         label="Motif",
-        choices=AbsenceReason.choices,
+        choices=[
+            (value, CONGE_NOT_COUNTED if value == AbsenceReason.CONGE else label)
+            for value, label in AbsenceReason.choices
+        ],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         help_text="Jamais de motif de santé : « Autre » suffit.",
         error_messages={

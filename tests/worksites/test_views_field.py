@@ -54,7 +54,9 @@ def test_list_shows_only_his_worksites(field, site, bureau):
 def test_detail_has_no_office_data(field, site, step, bureau):
     page = field.get(_detail(site)).content.decode()
     assert site.name in page and step.label in page
-    assert 'id="ws-office-title"' not in page and "Historique" not in page
+    for marker in make.OFFICE_MARKERS:
+        assert marker not in page, marker
+    assert "Historique" not in page
     assert make.CLIENT not in page
 
 

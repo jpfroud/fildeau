@@ -18,15 +18,27 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 from apps.directory import services as directory
+from apps.interventions.views_field import route_url
 
-from . import boxes, files, services, sheets, states
+from . import boxes, files, services, sheets, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
-from .forms import AnnounceForm, InvoiceForm, StepForm, WorksiteForm, search_filter
+from .forms import (
+    AnnounceForm,
+    InvoiceForm,
+    StepForm,
+    UsualStepsForm,
+    WorksiteForm,
+    planned_steps,
+    search_filter,
+)
 from .models import Step
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
 announcer = access_policy("subcontractor")
+USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
+CONTACT_FIELDS = ("contact_name", "contact_phone")
+USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
 # Ordre de la liste : en cours d'abord (les retards avec eux), puis en préparation, terminés,
@@ -38,6 +50,8 @@ STATE_ORDER = {
     states.INVOICED: 3,
     states.CANCELLED: 4,
 }
+# Chantiers dont la liste écrit l'étape à suivre (lot L5, C-G6).
+ACTIVE = frozenset({states.PREPARATION, states.RUNNING})
 
 
 def visible_worksite(request, number):
@@ -102,9 +116,13 @@ def worksite_list(request):
     if query:
         queryset = queryset.filter(search_filter(query, with_client=is_office))
     wanted = states.FILTERS[chosen][1]
-    cards = [sheets.card(row, today, office=is_office) for row in sheets.rows(queryset, today)]
+    found = list(sheets.rows(queryset, today))
+    cards = [sheets.card(row, today, office=is_office) for row in found]
+    kept = [(row, item) for row, item in zip(found, cards, strict=True) if item.state in wanted]
+    # Étape à suivre de chaque chantier actif, en une requête (lot L5, C-G6).
+    focus = sheets.focus([row for row, item in kept if item.state in ACTIVE], today)
     shown = sorted(
-        (item for item in cards if item.state in wanted),
+        (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),
     )
     return render(
@@ -112,7 +130,13 @@ def worksite_list(request):
         "worksites/list.html",
         {
             "cards": shown,
-            "filters": [(name, states.FILTERS[name][0]) for name in names],
+            "count_label": sheets.count_text(len(shown)),
+            # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
+            "filters": [
+                (name, label, sum(item.state in wanted_by for item in cards))
+                for name in names
+                for label, wanted_by in [states.FILTERS[name]]
+            ],
             "chosen": chosen,
             "query": query,
             "is_office": is_office,
@@ -137,6 +161,8 @@ def detail(request, number):
         "sheet": sheet,
         "tab": tab,
         "number": worksite.number,
+        # Itinéraire depuis l'adresse du chantier, par le lien des interventions (rang 12, D-480).
+        "route": route_url(worksite),
         # Encadrés des apps du dessus pour l'onglet affiché : sous les plans et documents, ceux
         # de l'immeuble (lot F8, D-289) ; sous les étapes, le matériel pris au dépôt (lot F9).
         "boxes": boxes.boxes(request, worksite, tab),
@@ -148,7 +174,8 @@ def detail(request, number):
     return render(request, "worksites/detail.html", context)
 
 
-def _form_page(request, form, *, worksite=None, title):
+def _form_page(request, form, *, worksite=None, title, plan=None):
+    """Page de la fiche ; à la création, les lignes des étapes habituelles (rang 10, D-485)."""
     return render(
         request,
         "worksites/form.html",
@@ -157,6 +184,7 @@ def _form_page(request, form, *, worksite=None, title):
             "pickers": form.pickers(),
             "number": worksite and worksite.number,
             "title": title,
+            "plan": plan,
         },
     )
 
@@ -198,35 +226,80 @@ def _save_cover(request, worksite, uploaded) -> bool:
     return True
 
 
+def _created_text(worksite, steps: int) -> str:
+    if not steps:
+        return f"Chantier {worksite.number} créé."
+    plural = "s" if steps > 1 else ""
+    return f"Chantier {worksite.number} créé avec {steps} étape{plural}."
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def create(request):
-    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation »."""
+    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation ». Les étapes habituelles
+    qui ont leurs dates sont créées avec lui, avec son équipe par défaut (rang 10, D-485, D-413) ;
+    les autres restent proposées sur la fiche ; une seule ligne refusée et rien n'est créé."""
+    title = "Nouveau chantier"
     if request.method != "POST":
-        return _form_page(request, WorksiteForm(), title="Nouveau chantier")
+        plan = planned_steps(labels=usual.labels())
+        return _form_page(request, WorksiteForm(), title=title, plan=plan)
     form = WorksiteForm(request.POST, request.FILES)
-    if not form.is_valid():
-        return _form_page(request, form, title="Nouveau chantier")
+    plan = planned_steps(request.POST)
+    plan_ok = plan.is_valid() if plan.is_bound else True
+    if not (form.is_valid() and plan_ok):
+        return _form_page(request, form, title=title, plan=plan)
     data = form.cleaned_data
     try:
         requester, building = _directory_choices(form, request.user)
     except ValidationError as error:
         form.add_error(None, error)
-        return _form_page(request, form, title="Nouveau chantier")
+        return _form_page(request, form, title=title, plan=plan)
     worksite = services.create_worksite(
         actor=request.user,
         name=data["name"],
         requester=requester,
         building=building,
         team=data["team"],
+        contact_name=data["contact_name"],
+        contact_phone=data["contact_phone"],
         quote_reference=data["quote_reference"],
         quote_amount=data["quote_amount"],
         hours_budget=data["hours_budget"],
         manager=data["manager"],
     )
+    rows = plan.dated() if plan.is_bound else []
+    for row in rows:
+        services.add_step(
+            worksite,
+            actor=request.user,
+            label=row["label"],
+            start_date=row["start_date"],
+            end_date=row["end_date"],
+            team=data["team"],
+        )
     _save_cover(request, worksite, data.get("cover_upload"))
-    messages.success(request, f"Chantier {worksite.number} créé.")
+    messages.success(request, _created_text(worksite, len(rows)))
     return to_detail(worksite)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def usual_steps_settings(request):
+    """Onglet « Étapes des chantiers » de Paramètres (rang 10, D-485) : la liste proposée à
+    « Nouveau chantier », réglée par le bureau (Direction et Bureau)."""
+    if request.method == "POST":
+        form = UsualStepsForm(request.POST)
+        if form.is_valid():
+            try:
+                changed = usual.save(form.cleaned_data["labels"], actor=request.user)
+            except ValidationError as error:
+                form.add_error("labels", error)
+            else:
+                messages.success(request, USUAL_STEPS_SAVED if changed else USUAL_STEPS_SAME)
+                return redirect("usual_steps:settings")
+    else:
+        form = UsualStepsForm(initial={"labels": "\n".join(usual.labels())})
+    return render(request, "worksites/usual_steps.html", {"form": form})
 
 
 @office
@@ -259,6 +332,9 @@ def edit(request, number):
             hours_budget=data["hours_budget"],
             manager=data["manager"],
             cover=data.get("cover"),
+            # Fiche ouverte avant la mise en ligne (rang 12, D-071) : sans ces champs, le
+            # contact déjà noté reste.
+            **{name: data[name] for name in CONTACT_FIELDS if name in request.POST},
         )
     except ValidationError as error:
         form.add_error(None, error)
@@ -319,6 +395,16 @@ def invoice(request, number):
 # Étapes du bureau ---------------------------------------------------------------------------
 
 
+def unused_usual_steps(worksite) -> list[str]:
+    """Étapes habituelles dont aucune étape du chantier ne porte encore le nom (lot L5, D-413) :
+    une étape retirée rend le sien."""
+    used = Step.objects.filter(worksite=worksite, removed_at__isnull=True).values_list(
+        "label", flat=True
+    )
+    taken = {" ".join(label.split()).casefold() for label in used}
+    return [label for label in usual.labels() if label.casefold() not in taken]
+
+
 def _step_page(request, form, worksite, *, step=None):
     return render(
         request,
@@ -332,12 +418,14 @@ def _step_page(request, form, worksite, *, step=None):
 def step_add(request, number):
     """Étape datée (FR-005) ; l'équipe par défaut du chantier est proposée."""
     worksite = visible_worksite(request, number)
+    suggestions = unused_usual_steps(worksite)
     if request.method != "POST":
         # Seuls les membres encore actifs sur le terrain : l'envoi n'accepte qu'eux.
         team = [p for p in worksite.team.all() if p.is_active and p.is_field_worker]
-        form = StepForm(initial={"team": [person.pk for person in team]})
+        initial = {"team": [person.pk for person in team]}
+        form = StepForm(initial=initial, suggestions=suggestions)
         return _step_page(request, form, worksite)
-    form = StepForm(request.POST)
+    form = StepForm(request.POST, suggestions=suggestions)
     if not form.is_valid():
         return _step_page(request, form, worksite)
     try:

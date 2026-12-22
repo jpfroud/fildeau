@@ -18,7 +18,7 @@ from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 
 from .access import closed_to_subcontractors
-from .models import Document, Observation, Photo, Step, Worksite
+from .models import Document, DocumentKind, Observation, Photo, Step, Worksite
 from .services import FROZEN_FOR_FIELD
 
 PHOTOS = "chantiers/photos"
@@ -26,6 +26,9 @@ DOCUMENTS = "chantiers/documents"
 CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
 STEP_ELSEWHERE = "Cette étape n'appartient pas à ce chantier."
 STEP_GONE = "Cette étape a été retirée."
+# Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102).
+NOT_IN_TEAM = "Vous n'êtes pas dans l'équipe de cette étape : choisissez une de vos étapes."
+TEAM_CLOSED = "Ce chantier est terminé : le bureau seul y ajoute encore un document."
 
 
 def locked_open(worksite: Worksite) -> Worksite:
@@ -182,20 +185,36 @@ def remove_observation(observation: Observation, *, actor) -> bool:
     return True
 
 
-def add_document(worksite: Worksite, uploaded, *, actor, kind, label, has_prices, team_visible):
+def _check_team(actor, worksite: Worksite, step: Step) -> None:
+    """Envoi de l'équipe, relu sous le verrou du chantier (rang 17, TM-102) : une étape de ce
+    chantier, non retirée, dont la personne est dans l'équipe ; un chantier ni facturé (au
+    terrain, sans le mot), ni terminé pour un sous-traitant."""
+    check_step(worksite, step)
+    if worksite.is_invoiced:
+        raise ValidationError(TEAM_CLOSED)
+    _check_open_to(actor, worksite)
+    if not step.team.filter(pk=actor.pk).exists():
+        raise ValidationError(NOT_IN_TEAM)
+
+
+def add_document(
+    worksite: Worksite, uploaded, *, actor, kind, label, has_prices, team_visible, step=None
+):
     """Plan ou document (FR-040) : jamais « avec prix » et « visible par l'équipe » ensemble
-    (formulaire, ici et contrainte de la base)."""
+    (formulaire, ici et contrainte de la base). Avec ``step`` : l'envoi d'un membre de son
+    équipe (``add_team_document``), contrôlé sous le verrou du chantier."""
     if has_prices and team_visible:
-        raise ValidationError(
-            "Un document qui contient des prix n'est jamais visible par l'équipe."
-        )
+        raise ValidationError("Un document qui contient des prix n'est jamais montré à l'équipe.")
     checked = attachment_chain.check(uploaded)
     name = save_upload(generated_name(DOCUMENTS, checked), uploaded)
     try:
         with transaction.atomic():
             current = locked_open(worksite)
+            if step is not None:
+                _check_team(actor, current, step)
             document = Document(
                 worksite=current,
+                step=step,
                 kind=kind,
                 label=label,
                 file=name,
@@ -222,11 +241,28 @@ def add_document(worksite: Worksite, uploaded, *, actor, kind, label, has_prices
     return document
 
 
+def add_team_document(worksite: Worksite, uploaded, *, actor, step: Step, label: str):
+    """Document envoyé par un membre de l'équipe d'une étape (lot L5, rang 17, D-488,
+    TM-102) : la chaîne du bureau (taille, type reconnu sur le contenu, nom généré), rangé
+    dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix » ; le
+    bureau le cache, le reclasse ou le retire ensuite (``update_document``)."""
+    return add_document(
+        worksite,
+        uploaded,
+        actor=actor,
+        kind=DocumentKind.DOCUMENT,
+        label=label,
+        has_prices=False,
+        team_visible=True,
+        step=step,
+    )
+
+
 DOCUMENT_FIELDS = {
     "kind": "Classement",
     "label": "Libellé",
     "has_prices": "Contient des prix",
-    "team_visible": "Visible par l'équipe",
+    "team_visible": "Montré à l'équipe",
 }
 YES_NO = {True: "oui", False: "non"}
 

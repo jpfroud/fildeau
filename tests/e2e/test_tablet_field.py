@@ -14,6 +14,7 @@ colonne, la grande action collée en bas de l'écran dès l'arrivée.
 import os
 import secrets
 import string
+from collections import Counter
 from datetime import date, timedelta
 
 import pytest
@@ -315,6 +316,45 @@ def test_entries_depot_and_profile_fit_the_tablet(new_context):
     assert set(page.locator(".take-family").evaluate_all(ROWS)) == {1}
     page.goto(f"{BASE_URL}/profil/")
     assert page.locator(".profile-card").evaluate("(el) => el.offsetWidth") <= 46 * 16
+
+
+LABEL_CHOICES = """() => [...document.querySelectorAll('div.choice-row label')].map((label) => {
+  const box = label.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const inner = range.getBoundingClientRect();
+  return {top: Math.round(box.top), height: box.height,
+          fits: inner.left >= box.left - 0.5 && inner.right <= box.right + 0.5};
+})"""
+
+
+def test_photo_labels_sit_two_or_four_to_a_row_and_fit_their_buttons(new_context):
+    """I-9 (vrai Safari d'iPhone) : les étiquettes Aucune, Avant, Pendant et Après d'une photo font
+    44 px au moins, deux par ligne, ou quatre quand le champ leur laisse la place : jamais trois et
+    un, jamais un mot qui sort de son bouton, du téléphone le plus étroit au bureau."""
+    token = _token()
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, token)
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    page = new_context(viewport={"width": 320, "height": 640}).new_page()
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/mes-interventions/{number}/photos/")
+    for width, height in (
+        (320, 640),
+        (390, 844),
+        (440, 956),
+        (820, 1180),
+        (1180, 820),
+        (1440, 900),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        choices = page.evaluate(LABEL_CHOICES)
+        assert len(choices) == 4, (width, choices)
+        rows = sorted(Counter(choice["top"] for choice in choices).values())
+        assert rows in ([2, 2], [4]), (width, rows)
+        assert all(choice["fits"] for choice in choices), (width, choices)
+        assert min(choice["height"] for choice in choices) >= 44, (width, choices)
 
 
 CARD = """() => {

@@ -305,7 +305,21 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Listes de personnes, photo affichée d'un chantier, étiquette d'une photo, matériel (quantité avant le nom) | Corrigé (D-369) : cases en liste, vignettes, boutons côte à côte, le nom de la pièce d'abord | T-A3, T-A28, B-G17 |
 | Commandes à la taille de la souris sur une tablette couchée | Corrigé (D-395, décision 17) : 44 px pour chaque commande sur un écran tactile, quelle que soit sa largeur | TAB-G10 |
 | Pages « Corriger … », « Statut », « Planifier » : rien ne dit de quelle intervention il s'agit | Corrigé (D-396) : ligne de contexte sous le titre (travail, rue, état ; l'état au bureau seulement) | N-G16 |
-| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes ; le dessin des filtres suit | N-F9, E-F8 |
+| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes | N-F9, E-F8 |
+| Filtres d'état dessinés comme des onglets, sans leur nombre | Corrigé (D-399) : liens légers (ni cadre, ni halo), le choisi en cyan et souligné, chacun avec son nombre | Décision 16 |
+| Bouton « Filtrer » des formulaires de filtres | Corrigé (D-399) : un choix met la liste à jour seul, le formulaire reste tel quel ; Entrée dans un champ applique | Décision 16 |
+| Ce qui aide à décider sous le formulaire | Corrigé (D-368) : au-dessus au téléphone, à droite dès 1024 px (`form-with-aid`), d'abord au dépôt | Décision 14 |
+| « Annuler » absent d'un formulaire sur deux ; quatre textes pour « Enregistrer » ; formulaire du véhicule dans un cadre de toute la largeur | Corrigé (D-368) : « Annuler » à droite du bouton principal, « Enregistrer » pour une modification, un seul cadre de 46 rem | C-F9, V-G17 |
+| Message après un enregistrement avant l'en-tête, à côté de la barre du haut | Corrigé (D-365) : juste après l'en-tête, sur toute la largeur ; lien d'un message gardé, après tout l'en-tête d'une conversation, lu au téléphone sur l'accueil du bureau (revue du lot L2) | defauts.md F8, G12 |
+| Titre long coupé au milieu d'un mot court (« Pe-tit ») | Corrigé (D-365) : coupure à la syllabe pour un mot de 12 lettres au moins | Balayage L2 |
+| Carré d'icône et pastille collés au bas de la carte d'en-tête (document, entreprise, sous-traitant) ; icône collée aux titres d'un chantier | Corrigé : même marge en bas qu'en haut ; icône centrée à 8 px du mot | C-F1, C-F2 |
+| Recherche du répertoire avec un bouton « Rechercher » | Corrigé : la barre de recherche commune des listes, envoyée par Entrée | C-F13 |
+| Heures du profil : carte plus large que son formulaire, date et durée l'une sous l'autre | Corrigé (D-368) : le formulaire est la carte, date et durée côte à côte | TAB-F5 |
+| Urgence : le numéro au bord de la page, loin des cartes | Corrigé (D-365) : l'en-tête a la largeur des cartes | TAB-F10 |
+| Deux titres de cartes côte à côte décalés de 10 px quand l'une a « Voir tout » (fiche d'un employé) | Corrigé (D-365) : le lien ne grandit plus l'en-tête de sa carte | TAB-F13 (DP037) |
+| Cases à cocher de deux tailles sur un même formulaire (24 et 21 px) | Corrigé (D-364) : 24 px partout | TAB-F13 (TP et TL025) |
+| Titre plus bas sans bouton de retour, icône du titre de deux tailles, titre des notifications et carte d'un chantier décalés | Déjà corrigé par le balayage L2 ; mesuré : titre au milieu à 28 px, contenu à 78 px, une seule icône de 1,6 fois le titre | E-G13, TAB-F13 (TL007, TL013) |
+| Onglets de deux tailles (Absences contre Paramètres) | Déjà corrigé (D-397) ; mesuré : 40 px, texte de 15 px | E-F8 |
 | « Notifications » : titre décalé, liste étroite, heure écrite autrement qu'à l'accueil | Corrigé (D-398) : en-tête commun, pleine largeur, « aujourd'hui – 14:23 » | N-F6 |
 | Champ court (heure, durée) seul sur sa ligne : toute la largeur de la carte | Corrigé (D-368) : 13 rem au plus, comme dans une rangée de champs | N-F7 |
 

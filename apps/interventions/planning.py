@@ -161,7 +161,7 @@ class Conflict:
 
     def message(self) -> str:
         return (
-            f"Attention : {self.worker.display_name} a déjà la demande {self.other.number} "
+            f"Attention : {self.worker.display_name} a déjà l'intervention {self.other.number} "
             f"le {long_date(self.day)} ({Appointment.of(self.other).when()})."
         )
 
@@ -601,8 +601,9 @@ class Day:
 
     @property
     def name(self) -> str:
-        """« Lundi 21.12 », comme « Mes heures » (T-A20)."""
-        return f"{WEEKDAYS[self.day.weekday()].capitalize()} {self.day:%d.%m}"
+        """« Lundi 21.12.2026 » : la forme longue des dates (D-393), majuscule en début de ligne."""
+        text = long_date(self.day)
+        return text[:1].upper() + text[1:]
 
     @property
     def items(self) -> list:

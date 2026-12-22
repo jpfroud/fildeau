@@ -1,36 +1,46 @@
 {% extends "base.html" %}
 {% block title %}{{ location.place }}{% endblock %}
 {% block content %}
+  {# Fiche d'un lieu en cartes (lot L5, C-G7) : son immeuble, les gestes, ses occupants dans une carte, puis l'historique et les blocs des apps du dessus. #}
   <div class="page-head">
     <a class="back" href="{% url 'directory:building' location.building.pk %}"><span class="visually-hidden">Retour à l'immeuble {{ location.building }}</span></a>
     <h1 class="i-clipboard">{{ location.place }}</h1>
   </div>
-  <p>{{ location.building }}</p>
+
+  <section class="info-card i-pin" aria-labelledby="location-building">
+    <div class="info-body">
+      <h2 id="location-building" class="info-label">Immeuble</h2>
+      <p><a href="{% url 'directory:building' location.building.pk %}">{{ location.building }}</a></p>
+    </div>
+  </section>
+
   <div class="actions">
-    <a class="button secondary" href="{% url 'directory:location_update' location.pk %}">Corriger l'étage ou la désignation</a>
+    <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
     {% if location.is_logement %}<a class="button" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
   </div>
 
   {% if location.is_logement %}
-    <h2>Occupants</h2>
-    {% if occupancies %}
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">Occupant</th><th scope="col">Entrée</th><th scope="col">Sortie</th></tr></thead>
-          <tbody>
-            {% for occupancy in occupancies %}
-              <tr>
-                <td><a href="{% url 'directory:person' occupancy.person.pk %}">{{ occupancy.person.name }}</a></td>
-                <td>{{ occupancy.start_date|date:"d.m.Y" }}</td>
-                <td>{{ occupancy.end_date|date:"d.m.Y"|default:"Occupant actuel" }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% else %}
-      <p class="hint">Aucun occupant enregistré.</p>
-    {% endif %}
+    <section class="dir-block" aria-labelledby="location-occupants">
+      <h2 id="location-occupants">Occupants</h2>
+      {% if occupancies %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Occupant</th><th scope="col">Entrée</th><th scope="col">Sortie</th></tr></thead>
+            <tbody>
+              {% for occupancy in occupancies %}
+                <tr>
+                  <td><a href="{% url 'directory:person' occupancy.person.pk %}">{{ occupancy.person.name }}</a></td>
+                  <td>{{ occupancy.start_date|date:"d.m.Y" }}</td>
+                  <td>{{ occupancy.end_date|date:"d.m.Y"|default:"Occupant actuel" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="hint">Aucun occupant enregistré.</p>
+      {% endif %}
+    </section>
   {% endif %}
 
   {% for block in history %}{{ block }}{% endfor %}

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {# Un numéro (« 2026-0145 ») n'est pas un téléphone : les vrais sont des liens « tel: » (D-378). #}
+  <meta name="format-detection" content="telephone=no">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   {# Police du téléphone chargée tout de suite, en même temps que la feuille (D-450) ; le bureau n'en emploie que les grands titres. #}
   <link rel="preload" href="{% static 'core/fonts/fildeau-sans.woff2' %}" as="font" type="font/woff2" media="(max-width: 63.99rem)" crossorigin>
@@ -114,14 +116,8 @@
       </nav>
     {% endif %}
     <main id="contenu" class="content">
-      {% if messages %}
-        <div role="status">
-          <ul class="messages">
-            {% for message in messages %}<li class="message {{ message.tags }}">{{ message }}</li>{% endfor %}
-          </ul>
-        </div>
-      {% endif %}
-      {% block content %}{% endblock %}
+      {# Messages après un enregistrement : juste après l'en-tête de la page (retour, titre, date), jamais sur la ligne de la barre du haut (defauts.md F8 et G12, D-365). #}
+      {% messages_after_head %}{% block content %}{% endblock %}{% endmessages_after_head %}
     </main>
   </div>
   {% if user.is_authenticated %}

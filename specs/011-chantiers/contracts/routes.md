@@ -23,9 +23,11 @@ Application `worksites` (`app_name = "worksites"`), incluse dans `config/urls.py
 | GET, POST | `/chantiers/<number>/observations/nouvelle/` | `worksites:observation_add` | authenticated + objet | texte, étape facultative, photos facultatives ; aucune notification |
 | POST | `/chantiers/<number>/observations/<id>/retirer/` | `worksites:observation_remove` | authenticated + objet | son auteur ou le bureau (sinon 403) |
 | GET, POST | `/chantiers/<number>/documents/ajouter/` | `worksites:document_add` | office | plan ou document, « Contient des prix », « Visible par l'équipe » (jamais les deux) |
+| GET, POST | `/chantiers/<number>/documents/envoyer/` | `worksites:document_send` | authenticated + objet | lot L5, rang 17 (D-488) : membre de l'équipe d'une étape non retirée (sinon 403 ; hors du chantier 404) ; une de ses étapes, le fichier, un libellé ; rangé dans « Documents », montré à l'équipe, sans prix, quelles que soient les valeurs envoyées ; chantier facturé ou, pour un sous-traitant, terminé : message, rien n'est ajouté ; le bureau est mené à `document_add` |
 | GET, POST | `/chantiers/<number>/documents/<id>/modifier/` | `worksites:document_edit` | office | libellé, nature, les deux cases |
 | POST | `/chantiers/<number>/documents/<id>/retirer/` | `worksites:document_remove` | office | retrait doux, fichier effacé après la validation |
 | GET | `/chantiers/<number>/documents/<id>/fichier/` | `worksites:document_file` | office_or_field + objet | bureau : tous ; terrain : seulement visibles par l'équipe et sans prix, sinon 404 |
+| GET, POST | `/reglages/etapes-des-chantiers/` | `usual_steps:settings` | office | lot L5, rang 10 (D-485) : les étapes habituelles proposées à « Nouveau chantier », une par ligne, 10 au plus |
 
 ## Adresses existantes touchées
 

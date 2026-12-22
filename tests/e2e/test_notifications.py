@@ -104,7 +104,7 @@ def _new_request(page: Page, token: str) -> str:
     page.get_by_label(_label("Étage")).fill("3e")
     page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
     page.get_by_label(_label("Description de la demande")).fill(f"Fuite d'essai {token}.")
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     return NUMBER.search(page.url).group(1)
 
@@ -115,7 +115,7 @@ def _send(page: Page, number: str, *, team: bool, message: str | None) -> None:
     un (SC-001)."""
     page.locator(".urg-box").get_by_role("link", name="Envoyer en urgence").click()
     expect(page.get_by_role("heading", name="Envoyer en urgence", exact=True)).to_be_visible()
-    expect(page.get_by_role("link", name=f"Retour à la demande {number}")).to_be_visible()
+    expect(page.get_by_role("link", name=f"Retour à l'intervention {number}")).to_be_visible()
     if team:
         page.get_by_label("Proposer à l'équipe : le premier qui répond la prend").check()
     else:

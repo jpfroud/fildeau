@@ -269,14 +269,17 @@
     if (!line) {
       return;
     }
-    var photo = line.getAttribute("data-file-status") === "photo";
+    // « photo », « image » (un logo) ou « fichier », comme le texte écrit par le gabarit.
+    var noun = line.getAttribute("data-file-status");
+    var empty = { photo: "Aucune photo choisie", image: "Aucune image choisie" }[noun];
+    var many = { photo: " photos choisies", image: " images choisies" }[noun];
     var count = input.files ? input.files.length : 0;
     if (!count) {
-      line.textContent = photo ? "Aucune photo choisie" : "Aucun fichier choisi";
+      line.textContent = empty || "Aucun fichier choisi";
     } else if (count === 1) {
       line.textContent = input.files[0].name;
     } else {
-      line.textContent = count + (photo ? " photos choisies" : " fichiers choisis");
+      line.textContent = count + (many || " fichiers choisis");
     }
   }
   document.addEventListener("change", function (event) {

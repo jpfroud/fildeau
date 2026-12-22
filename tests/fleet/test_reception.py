@@ -37,16 +37,18 @@ def _page(client) -> str:
 
 
 def test_without_the_secret_the_page_says_absent_and_offers_no_activation(login_client, direction):
+    """A-G19 (D-394) : l'état et l'action en mots simples, sans « secret » ni « runbook »."""
     page = _page(login_client(direction))
-    assert "absent : à poser sur le serveur" in page
+    assert "pas encore en place : demandez à la personne qui gère Fildeau" in page
     assert "Réception coupée" in page
     assert 'action="/geolocalisation/positions/activer/"' not in page
-    assert "l'activation attend cette étape" in page
+    assert "Pas encore activable" in page
+    assert "runbook" not in page and "Les deux clés" not in page
 
 
 def test_with_the_secret_the_page_says_set_but_never_shows_it(login_client, direction, secret):
     page = _page(login_client(direction))
-    assert "posé sur le serveur" in page and BEARER not in page
+    assert "<dd>en place</dd>" in page and BEARER not in page
     assert 'action="/geolocalisation/positions/activer/"' in page
     assert "Réception coupée" in page
 

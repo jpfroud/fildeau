@@ -1,13 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Corriger {{ building.street_line }}{% endblock %}
+{% block title %}Modifier {{ building.street_line }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'directory:building' building.pk %}"><span class="visually-hidden">Retour à l'immeuble {{ building }}</span></a>
-    <h1 class="i-clipboard">Corriger l'immeuble</h1>
+    <h1 class="i-clipboard">Modifier l'immeuble</h1>
   </div>
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
-    <button type="submit" class="cta i-check">Enregistrer</button>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer</button>
+      <a class="button secondary" href="{% url 'directory:building' building.pk %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

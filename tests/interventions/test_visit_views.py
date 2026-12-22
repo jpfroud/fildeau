@@ -153,6 +153,30 @@ def test_tablet_columns_keep_the_order_of_the_mockup(field, planned):
     assert places == sorted(places)
 
 
+def test_the_report_reads_in_the_order_and_words_of_s1_09(field, planned):
+    """D-404 : récapitulatif, « Travaux effectués », photos, matériel, puis les heures, avant
+    l'issue et la signature ; aucune ligne d'issue écrite tant qu'aucune n'est choisie."""
+    page = field.get(_url("visit", planned)).content.decode()
+    marks = [
+        'class="recap-card"',
+        '<h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>',
+        'id="photos-passage"',
+        'id="materiel"',
+        'id="heures"',
+        'class="visit-form"',
+        'name="outcome"',
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+    assert "Résultat à choisir" not in page and "outcome-none" not in page
+    assert (
+        '<p class="outcome-line"><span class="outcome-terminee">Travaux terminés</span>'
+        '<span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>'
+    ) in page
+    # La page de saisie garde son nom : « Compte rendu ».
+    assert '<span class="visually-hidden">Modifier le compte rendu</span>' in page
+
+
 def test_material_and_duration_lead_to_their_entry_when_empty(field, planned):
     """T-E6 et T-E16 : sans matériel, une rangée « Aucun matériel noté, Ajouter » mène à la saisie ;
     sans heure, la durée dit « À saisir » et mène à la saisie des heures, retour au rapport."""

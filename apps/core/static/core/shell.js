@@ -3,7 +3,9 @@
    Bouton « Imprimer » ([data-print], récapitulatif d'un chantier, lot F7) : aucun script dans
    la page, la CSP ne change pas ; sans ce fichier, l'impression du navigateur suffit.
    Barre d'onglets qui défile de côté au téléphone (D-352) : l'onglet ouvert est amené en vue ;
-   sans ce fichier, on le trouve en faisant défiler la barre. */
+   sans ce fichier, on le trouve en faisant défiler la barre.
+   Encadré de confirmation (D-392) : « Annuler » ([data-close]) referme l'encadré, ou Échap ; sans
+   ce fichier, le lien recharge la page, encadré fermé. */
 (function () {
   "use strict";
 
@@ -21,6 +23,47 @@
     });
   });
 
+  // Double authentification (D-379) : au téléphone, le code QR, fait pour un autre appareil,
+  // reste replié ; pas sur une tablette, dès 768 px, où on le scanne avec son téléphone (TAB-F9).
+  // « Copier la clé » ([data-copy]) n'apparaît que si le navigateur sait copier.
+  var tablet = "(min-width: 768px) and (min-height: 600px)";  // pas un téléphone couché
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches &&
+      !window.matchMedia(tablet).matches) {
+    document.querySelectorAll("details.tf-qr[open]").forEach(function (details) {
+      details.open = false;
+    });
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    document.querySelectorAll("[data-copy][hidden]").forEach(function (button) {
+      button.hidden = false;
+    });
+  }
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-copy]");
+    var source = button && document.getElementById(button.getAttribute("data-copy"));
+    if (!source || !navigator.clipboard) {
+      return;
+    }
+    navigator.clipboard.writeText(source.textContent.replace(/\s+/g, "")).then(function () {
+      button.textContent = "Clé copiée";
+    }, function () {
+      button.textContent = "Copie impossible : recopiez la clé";
+    });
+  });
+
+  // Phase de capture : le lien ne part ni vers la page ni par HTMX (formulaire renforcé).
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest("[data-close]");
+    var box = link && link.closest("details");
+    if (!box) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    box.open = false;
+    box.querySelector("summary").focus();
+  }, true);
+
   document.addEventListener("click", function (event) {
     var button = event.target.closest && event.target.closest("[data-print]");
     if (button) {
@@ -30,7 +73,14 @@
   });
 
   function showCurrentTabs(root) {
-    (root || document).querySelectorAll(".tabs").forEach(function (bar) {
+    var scope = root || document;
+    var bars = Array.prototype.slice.call(scope.querySelectorAll(".tabs"));
+    // Une barre remplacée seule (hx-select-oob, onglets de Documents) est elle-même la cible de
+    // htmx:load : querySelectorAll ne cherche que dans ses enfants.
+    if (scope.matches && scope.matches(".tabs")) {
+      bars.push(scope);
+    }
+    bars.forEach(function (bar) {
       var current = bar.querySelector("[aria-current]");
       if (!current || bar.scrollWidth <= bar.clientWidth) {
         return;
@@ -55,6 +105,12 @@
       menu.open = false;
       if (focusInside) {
         menu.querySelector("summary").focus();
+      }
+    });
+    document.querySelectorAll("details[open]").forEach(function (box) {
+      if (box.querySelector(":scope > form [data-close]") && box.contains(document.activeElement)) {
+        box.open = false;
+        box.querySelector("summary").focus();
       }
     });
   });

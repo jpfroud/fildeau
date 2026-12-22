@@ -21,7 +21,7 @@
     <div class="field report-text{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
     {# Qui l'a touché en dernier, ici plutôt que sur la fiche, qui n'a plus la carte (T-E3). #}
     {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
-    {# Dictée (F1, FR-021) : le micro du clavier du téléphone ; l'application n'écoute rien. « Dicter » est un libellé du texte : il y met le curseur et ouvre le clavier ; une seule consigne, à côté (T-A5). #}
+    {# Dictée (F1, FR-021) : le micro du clavier (TAB-F9 : téléphone ou tablette) ; l'application n'écoute rien. « Dicter » est un libellé du texte : il y met le curseur et ouvre le clavier ; une seule consigne, à côté (T-A5). #}
     <p class="dictation"><label for="{{ form.text.id_for_label }}" class="button secondary i-mic">Dicter</label><span class="hint">puis touchez le micro du clavier.</span></p>
     {% if phrases %}
       {# Phrases types (F1, FR-020) : un toucher ajoute la phrase à la fin, sur une nouvelle ligne, et enregistre. #}

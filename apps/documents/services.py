@@ -17,7 +17,7 @@ from apps.core.audit import record
 from apps.core.uploads import check_file, safe_name, save_upload
 from apps.interventions.access import check_office
 
-from . import targets, video
+from . import spreadsheet, targets, video
 from .files import (
     CONTENT_TYPES,
     DOCUMENT_MAX_SIZE,
@@ -25,6 +25,7 @@ from .files import (
     MAX_TOTAL_SIZE,
     MOV,
     MP4,
+    SPREADSHEETS,
     VIDEOS,
     generated_name,
 )
@@ -42,6 +43,11 @@ LABEL_FOR_ONE = (
 )
 LABEL_TOO_LONG = f"Le libellé fait {MAX_LABEL} caractères au plus."
 VIDEO_NOT_PLAN = "Une vidéo n'est jamais un plan : décochez « C'est un plan »."
+# Tableurs (lot L5, rang 18, D-489, TM-103).
+SPREADSHEET_OFFICE_ONLY = (
+    "Un tableur (Excel ou CSV) reste au bureau : choisissez « Bureau seulement »."
+)
+SPREADSHEET_NOT_PLAN = "Un tableur n'est jamais un plan : décochez « C'est un plan »."
 ALREADY_REMOVED = "Ce document était déjà retiré."
 TARGET_GONE = "Ce rattachement n'existe plus : choisissez-en un autre."
 YES, NO = "oui", "non"
@@ -54,9 +60,12 @@ VIDEO_EXTENSIONS = frozenset(CONTENT_TYPES[MP4].extensions + CONTENT_TYPES[MOV].
 
 
 def _check(uploaded):
-    """Fichier accepté (``CheckedFile``) ou ValidationError : une vidéo (contenu ou nom de
-    vidéo) par sa structure, sinon un PDF ou une image par la règle de la V1."""
+    """Fichier accepté (``CheckedFile``) ou ValidationError : un tableur par son nom (.xlsx,
+    .csv, et les formats refusés), une vidéo (contenu ou nom de vidéo) par sa structure, sinon
+    un PDF ou une image par la règle de la V1."""
     name = safe_name(uploaded.name)
+    if spreadsheet.is_spreadsheet_name(name):
+        return spreadsheet.check(uploaded)
     if video.sniff(uploaded) or PurePosixPath(name.lower()).suffix in VIDEO_EXTENSIONS:
         return video.check(uploaded)
     try:
@@ -65,9 +74,19 @@ def _check(uploaded):
         if _V1_UNKNOWN in error.messages[0]:
             raise ValidationError(
                 f"Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "
-                "vidéo MP4 ou MOV."
+                "vidéo MP4 ou MOV, ni un tableur .xlsx ou CSV."
             ) from None
         raise
+
+
+def check_spreadsheet(content_type: str, *, team_visible: bool, is_plan: bool) -> None:
+    """Un tableur reste au bureau et n'est jamais un plan (D-489)."""
+    if content_type not in SPREADSHEETS:
+        return
+    if team_visible:
+        raise ValidationError(SPREADSHEET_OFFICE_ONLY)
+    if is_plan:
+        raise ValidationError(SPREADSHEET_NOT_PLAN)
 
 
 def clean_label(label: str) -> str:
@@ -118,6 +137,8 @@ def add(
         raise ValidationError(errors)
     if is_plan and any(item.content_type in VIDEOS for item in checked):
         raise ValidationError(VIDEO_NOT_PLAN)
+    for item in checked:
+        check_spreadsheet(item.content_type, team_visible=team_visible, is_plan=is_plan)
     written: list[str] = []
     try:
         for uploaded, item in zip(files, checked, strict=True):
@@ -190,6 +211,7 @@ def update(
             raise ValidationError(ALREADY_REMOVED)
         if is_plan and current.is_video:
             raise ValidationError(VIDEO_NOT_PLAN)
+        check_spreadsheet(current.content_type, team_visible=team_visible, is_plan=is_plan)
         before = {
             "label": current.title,
             "is_plan": _yes_no(current.is_plan),

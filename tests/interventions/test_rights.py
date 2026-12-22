@@ -62,6 +62,7 @@ def _get_routes(sample):
         reverse("directory:location", args=[sample["location"].pk]),
         reverse("directory:index"),
         reverse("directory:requester", args=[sample["requester"].pk]),
+        reverse("directory:requester_update", args=[sample["requester"].pk]),
         reverse("directory:building_update", args=[sample["building"].pk]),
         reverse("directory:location_update", args=[sample["location"].pk]),
         reverse("directory:occupant", args=[sample["location"].pk]),
@@ -79,7 +80,7 @@ def _post_routes(sample):
         reverse("interventions:plan", args=[number]),
         reverse("planning:absences"),
         reverse("planning:absence_remove", args=[sample["absence"].pk]),
-        reverse("directory:requester", args=[sample["requester"].pk]),
+        reverse("directory:requester_update", args=[sample["requester"].pk]),
         reverse("directory:building_update", args=[sample["building"].pk]),
         reverse("directory:location_update", args=[sample["location"].pk]),
         reverse("directory:occupant", args=[sample["location"].pk]),
@@ -169,10 +170,10 @@ def test_object_rights_go_through_a_filtered_query(
 
 def test_office_menu_is_hidden_from_technicians(login_client, bureau, technicien):
     office = login_client(bureau)
-    # D-144 : « Nouvelle demande » et l'onglet « Répertoire » sont dans la page des demandes.
+    # D-144 : « Nouvelle intervention » et l'onglet « Répertoire » sont dans la page des demandes.
     requests_page = office.get(reverse("interventions:list")).content.decode()
     office_pages = office.get("/").content.decode() + requests_page
     field_home = login_client(technicien).get("/").content.decode()
-    for link in ("Nouvelle demande", "Demandes", "Répertoire"):
+    for link in ("Nouvelle intervention", "Demandes", "Répertoire"):
         assert link in office_pages
         assert link not in field_home

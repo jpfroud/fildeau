@@ -156,9 +156,11 @@ def route_url(intervention) -> str:
     """Itinéraire dans Google Maps, sur tous les téléphones, iPhone compris (D-480, demande B5).
 
     L'application Google Maps s'ouvre si elle est installée, son site sinon. L'adresse ne part
-    chez ce service que si l'intervenant touche le lien.
+    chez ce service que si l'intervenant touche le lien. Sert aussi au chantier (lot L5, rang 12,
+    D-487), qui a son immeuble sans lieu.
     """
-    address = str(intervention.location.building)
+    building = getattr(intervention, "building", None) or intervention.location.building
+    address = str(building)
     return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": address})
 
 

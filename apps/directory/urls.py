@@ -7,6 +7,11 @@ app_name = "directory"
 urlpatterns = [
     path("repertoire/", views.index, name="index"),
     path("repertoire/demandeurs/<int:pk>/", views.requester, name="requester"),
+    path(
+        "repertoire/demandeurs/<int:pk>/modifier/",
+        views.requester_update,
+        name="requester_update",
+    ),
     path("repertoire/immeubles/<int:pk>/", views.building, name="building"),
     path("repertoire/immeubles/<int:pk>/modifier/", views.building_update, name="building_update"),
     path("repertoire/lieux/<int:pk>/", views.location, name="location"),

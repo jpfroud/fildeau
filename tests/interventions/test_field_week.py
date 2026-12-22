@@ -63,13 +63,13 @@ def test_each_working_day_says_why_it_has_no_work(field, bureau, technicien):
     with closures.use(lambda start, end: closed):
         page = _week(field)
     assert _days(page) == [
-        ("Lundi 14.12", False, "Rien de prévu", False),
-        ("Mardi 15.12", False, "Formation l&#x27;après-midi", True),
-        ("Mercredi 16.12", True, "", True),
-        ("Jeudi 17.12", False, "Congé", False),
-        ("Vendredi 18.12", False, "Fermé · Fermeture d&#x27;hiver", False),
+        ("Lundi 14.12.2026", False, "Rien de prévu", False),
+        ("Mardi 15.12.2026", False, "Formation l&#x27;après-midi", True),
+        ("Mercredi 16.12.2026", True, "", True),
+        ("Jeudi 17.12.2026", False, "Congé", False),
+        ("Vendredi 18.12.2026", False, "Fermé · Fermeture d&#x27;hiver", False),
         # Le samedi n'est pas ouvré : montré parce qu'il a une carte ; le dimanche, non.
-        ("Samedi 19.12", False, "", True),
+        ("Samedi 19.12.2026", False, "", True),
     ]
     assert 'aria-current="date">Mercredi 16.12' in page
 
@@ -82,8 +82,8 @@ def test_a_day_he_does_not_work_says_so(field, technicien):
 
     with schedules.use(lambda ids, start, end: Schedule()):
         days = _days(_week(field))
-    assert days[0] == ("Lundi 14.12", False, "Non travaillé", False)
-    assert days[1] == ("Mardi 15.12", False, "Rien de prévu", False)
+    assert days[0] == ("Lundi 14.12.2026", False, "Non travaillé", False)
+    assert days[1] == ("Mardi 15.12.2026", False, "Rien de prévu", False)
 
 
 def test_never_the_absence_of_another_worker(field, bureau, technicien_b):
@@ -91,8 +91,8 @@ def test_never_the_absence_of_another_worker(field, bureau, technicien_b):
     _absent(technicien_b, bureau, TUESDAY, "autre")
     page = _week(field)
     assert _days(page)[:2] == [
-        ("Lundi 14.12", False, "Rien de prévu", False),
-        ("Mardi 15.12", False, "Rien de prévu", False),
+        ("Lundi 14.12.2026", False, "Rien de prévu", False),
+        ("Mardi 15.12.2026", False, "Rien de prévu", False),
     ]
     assert "Congé" not in page and "Absence" not in page
 

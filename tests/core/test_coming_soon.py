@@ -110,6 +110,11 @@ class _Match:
         ("staff:leave", "employees"),
         ("staff:employee_leave", "employees"),
         ("accounts:profile", "profile"),
+        # E-G15 (D-394) : sa double authentification allume « Profil », pas « Employés ».
+        ("accounts:two_factor", "profile"),
+        ("accounts:two_factor_replace", "profile"),
+        ("accounts:two_factor_recovery_codes", "profile"),
+        ("accounts:two_factor_reset", "employees"),
         # « Mes congés » relève du profil ; les jours fériés, des paramètres (lot F4).
         ("staff:my_leave", "profile"),
         ("staff:my_leave_new", "profile"),

@@ -64,7 +64,7 @@ def test_priced_and_visible_together_is_refused(office, site):
         },
     )
     assert response.status_code == 200
-    assert "jamais visible par l&#x27;équipe" in response.content.decode()
+    assert "jamais montré à l&#x27;équipe" in response.content.decode()
     assert not Document.objects.exists()
 
 
@@ -84,7 +84,7 @@ def test_team_never_reaches_a_priced_or_office_document(field, office, site, bur
         assert office.get(_file_url(site, hidden)).status_code == 200
     assert field.get(_file_url(site, shown)).status_code == 200
     page = office.get(detail, {"onglet": "documents"}).content.decode()
-    assert "Contient des prix" in page and "Bureau seulement" in page
+    assert "doc-price-mark" in page and "Bureau seulement" in page
 
 
 def test_a_priced_document_cannot_be_shared_afterwards(office, site, bureau):
@@ -111,10 +111,34 @@ def test_removed_document_is_gone_for_everyone(office, field, site, bureau):
     assert AuditEntry.objects.filter(action="worksite.document_remove").count() == 1
 
 
+def test_removing_a_plan_or_a_document_asks_first(office, site, bureau):
+    """Le retrait efface le fichier : un toucher ouvre d'abord une page de confirmation (D-376),
+    et « Modifier » et « Retirer » restent côte à côte, dans un même bloc."""
+    plan = _add(site, bureau, "schema.pdf", kind=DocumentKind.PLAN, visible=True)
+    url = reverse("worksites:document_remove", args=[site.number, plan.pk])
+    detail = reverse("worksites:detail", args=[site.number])
+    tab = office.get(detail, {"onglet": "plans"}).content.decode()
+    assert f'<a class="button secondary i-trash" href="{url}">Retirer' in tab
+    assert '<div class="ws-doc-actions">' in tab and '<p class="ws-doc-actions">' not in tab
+    assert 'class="ws-inline-form"' not in tab
+    page = office.get(url).content.decode()
+    assert f"Retirer « {plan.title} » ?" in page
+    assert "Le plan n'apparaîtra plus dans le chantier et son fichier sera effacé." in page
+    assert '<form method="post" class="request-form">' in page and "Retirer le plan" in page
+    assert f'href="{detail}?onglet=plans">Annuler' in page
+    plan.refresh_from_db()
+    assert plan.removed_at is None
+    response = office.post(url)
+    assert response.status_code == 302 and response.url == f"{detail}?onglet=plans"
+    plan.refresh_from_db()
+    assert plan.removed_at is not None
+
+
 def test_technician_cannot_change_documents(field, site, bureau):
     shown = _add(site, bureau, "schema.pdf", visible=True)
     for name in ("worksites:document_edit", "worksites:document_remove"):
         url = reverse(name, args=[site.number, shown.pk])
+        assert field.get(url).status_code == 403
         assert field.post(url, {"kind": "document"}).status_code == 403
     shown.refresh_from_db()
     assert shown.removed_at is None and shown.team_visible

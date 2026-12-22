@@ -133,6 +133,8 @@ def test_the_client_signs_with_a_finger(new_context):
     expect(phone.get_by_role("heading", name="Rapport d'intervention")).to_be_visible()
     assert _no_horizontal_scroll(phone)
     _accessible(phone)
+    # Aucune ligne d'issue tant qu'aucune n'est choisie (D-404).
+    expect(phone.locator(".outcome-line")).to_be_hidden()
     phone.get_by_label("Intervention terminée", exact=True).check()
     expect(phone.locator(".outcome-line")).to_have_text("Travaux terminés", use_inner_text=True)
 

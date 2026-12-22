@@ -17,6 +17,8 @@ urlpatterns = [
     path("reglages/phrases-types/", include("apps.interventions.urls_phrases")),
     # Coût horaire moyen (lot F7, spec 020) : onglet de Paramètres, la Direction seulement.
     path("reglages/cout-horaire/", include("apps.worksites.urls_cost")),
+    # Étapes habituelles des chantiers (lot L5, rang 10, D-485) : onglet de Paramètres, le bureau.
+    path("reglages/etapes-des-chantiers/", include("apps.worksites.urls_usual")),
     path("", include("apps.accounts.urls")),
     path("", include("apps.directory.urls")),
     path("", include("apps.interventions.urls_planning")),

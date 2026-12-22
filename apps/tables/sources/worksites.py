@@ -48,13 +48,21 @@ TABLE = Table(
         Column("budget", "Budget d'heures", "minutes"),
         Column("hours", "Heures du chantier", "minutes"),
         Column("works", "Travaux à facturer", "int"),
-        Column("profit", "Rentabilité", "money", roles="direction"),
+        Column(
+            "profit",
+            "Rentabilité",
+            "money",
+            roles="direction",
+            losses=True,
+            note=finance.PROFIT_RESERVE,
+        ),
     ),
     sort="number",
     empty="Aucun chantier ne correspond à ces filtres.",
 )
 HOURS_MISSING = Note("Heures pas disponibles")
 ZERO = Decimal("0.00")
+FINISHED = frozenset({states.FINISHED, states.INVOICED})
 # Par défaut tous les chantiers sauf les annulés (spec, cas limites) ; puis les filtres de la
 # liste des chantiers (lot F5).
 NOT_CANCELLED = frozenset(states.STATES) - {states.CANCELLED}
@@ -83,8 +91,12 @@ class Filters(FilterForm):
         ]
 
 
-def _profit(worksite, minutes: int | None, rate: Decimal | None):
-    """Rentabilité (D-334) ; une valeur manque : ce qui manque, à la place du montant."""
+def _profit(worksite, state: str, minutes: int | None, rate: Decimal | None):
+    """Rentabilité (D-334) ; une valeur manque : ce qui manque, à la place du montant. Décision
+    20 du plan du bureau (lot L5, D-411) : « — » tant que le chantier n'est ni terminé ni
+    facturé, son chiffre changerait encore à chaque journée."""
+    if state not in FINISHED:
+        return None
     found = finance.profitability(worksite.quote_amount, minutes, rate)
     if found.amount is None:
         return Note(f"Il manque {', '.join(found.missing)}")
@@ -150,6 +162,6 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             "works": works.get(worksite.pk, 0),
         }
         if direction:
-            line["profit"] = _profit(worksite, minutes, rate)
+            line["profit"] = _profit(worksite, summary.state, minutes, rate)
         lines.append(line)
     return lines

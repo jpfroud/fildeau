@@ -48,7 +48,8 @@ uv run python manage.py check --fail-level WARNING
 FILDEAU_DB_USER=postgres FILDEAU_DB_PASSWORD=local-seulement uv run pytest -m "not e2e" --cov
 uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py -q
 uv export --locked --all-groups --no-emit-project --format requirements.txt -q -o /tmp/requirements.txt
-uv run pip-audit --strict --disable-pip --require-hashes -r /tmp/requirements.txt
+uv run pip-audit --strict --disable-pip --require-hashes -r /tmp/requirements.txt \
+  $(python3 scripts/pip_audit_exceptions.py options .pip-audit-ignore.yaml)
 
 # Parcours dans le navigateur : serveur lancé avec les comptes fictifs, puis
 uv run playwright install chromium

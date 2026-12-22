@@ -74,7 +74,7 @@
   - `Draft.intervention`, `Draft.worksite`, `Draft.attempt`, `Draft.api_reference`, `Draft.company_id`, `Draft.state`, `Draft.claimed_until`, `Draft.bexio_id`, `Draft.document_nr`, `Draft.contact_id`, `Draft.prepared_by`, `Draft.prepared_at`, `Draft.sent`, `Draft.bexio_status`, `Draft.read_at`, `Draft.invoiced_at`, `Draft.problem`, avec la contrainte « exactement un des deux » et l'unique partielle des lignes ouvertes ;
   - `DepositCheck.deposit`, `DepositCheck.company_id`, `DepositCheck.outcome`, `DepositCheck.bexio_id`, `DepositCheck.amount_read`, `DepositCheck.paid_on`, `DepositCheck.read_at` ;
   - essais des contraintes dans `tests/bexio/test_models.py` ; `makemigrations --check` propre ; aucune autre app ne change.
-- [ ] T010 [P] Faux bexio `tests/bexio_fake.py` (research.md R11 ; contrat [contracts/bexio-api.md](contracts/bexio-api.md)) :
+- [X] T010 [P] Faux bexio `tests/bexio_fake.py` (research.md R11 ; contrat [contracts/bexio-api.md](contracts/bexio-api.md)) :
   - jeton, utilisateur, entreprise, contacts, factures (états 7, 8, 9, 16, 19, 31 ; recherche par `api_reference`), devis, articles, paiements, révocation ; registre des demandes reçues ;
   - modes : lent, en panne, maintenance (503), 429 avec `Retry-After`, 401, réponse perdue après une création ;
   - fixture `bexio_fake` dans `tests/conftest.py`, qui le met à la place de `apps.bexio.client.transport`, et garde automatique qui fait échouer toute connexion réelle (comme la géolocalisation) ;

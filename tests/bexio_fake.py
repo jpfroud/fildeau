@@ -44,6 +44,7 @@ class Seen:
     headers: dict
     json: object
     form: dict
+    host: str = ""
 
 
 def _json(status, data, **headers):
@@ -198,7 +199,9 @@ class FakeBexio:
             if body and kind == "application/x-www-form-urlencoded"
             else {}
         )
-        self.requests.append(Seen(method, parts.path, query, dict(headers), payload, form))
+        self.requests.append(
+            Seen(method, parts.path, query, dict(headers), payload, form, parts.netloc)
+        )
         if self.mode == "down":
             raise ConnectionRefusedError("faux bexio en panne")
         if self.mode == "slow":

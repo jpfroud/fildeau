@@ -844,6 +844,34 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
+## Envois, comptes et fichiers reçus avant la recette finale (22.12.2026, D-550 à D-558, TM-112 à TM-119) — commits locaux, à relire
+
+- Branche `durcissement` (copie `fildeau-secu`) depuis `affichage-groupe-2` (`db43d97`) ; rien de poussé. Une autre
+  session relit le code, puis la session principale réunit les lots (`durcissement-droits` touche aussi
+  `apps/worksites/views_files.py` et les mêmes documents).
+- **Envois sans connexion** (D-550) : refusés sans être lus ; la personne dont la session vient de finir arrive sur la page
+  de connexion, qui la ramène à son formulaire. gunicorn passe à 3 processus de 8 fils (D-028), avec `MALLOC_ARENA_MAX=2`.
+- **Comptes** : recevoir le rôle Bureau ou Direction ferme les sessions (D-551) ; après cinq essais faux, le mot de passe
+  actuel attend comme les codes (D-555) ; un mot de passe provisoire vaut 30 jours, et les fiches disent jusqu'à quand (D-556).
+- **Photos et bons par e-mail** : une photo est redressée d'après sa seule orientation (D-552) ; un e-mail illisible est
+  signalé tout de suite et les suivants arrivent, une panne ne fait perdre aucun bon (D-553).
+- **Images** (D-554) : pièces jointes, documents et logo enregistrés sans la position ni les informations du téléphone,
+  points inchangés ; les JPEG d'iPhone suivis d'une seconde image sont acceptés. `tests/test_stored_images.py` liste chaque
+  endroit qui range un fichier.
+- **Adresses et réponses de Caddy** : une valeur inattendue ne donne jamais d'erreur du serveur (D-558) ; la page de
+  maintenance et les refus de Caddy portent les en-têtes des pages (D-557).
+- **Contrôles** (22.12.2026, base jetable, données fictives) : essais des applications touchées réussis (3 329 sur le code
+  final : comptes, base commune, bons reçus, exploitation, sous-traitants, inventaire des accès, frontières, migrations ;
+  2 940 et 2 465 avant les dernières retouches : tableaux, employés, chantiers, discussions, notifications, dépôt,
+  véhicules, documents) ; 30 essais des rôles de la base, avec `psql` ; 49 parcours de navigateur sur 49, sur une base
+  neuve et dans les polices de la CI. L'un d'eux avait montré la date d'un mot de passe provisoire trop large à 320 px :
+  corrigé. `ruff`, Bandit, Gitleaks, `makemigrations --check`, `manage.py check`, `caddy validate` et
+  `docker build --check` : rien à signaler. Essais avec le vrai Caddy et mesures de la mémoire : D-550. Pas lancés : la
+  suite complète, laissée à la CI de la PR ; HTTP/3 ; un vrai iPhone.
+- **Mise en ligne** : une migration, `accounts/0004_password_limits`, qui ajoute trois colonnes (compatible avec la version
+  en service). Fichier de Caddy : étape `files`, puis rechargement sans coupure (runbook, « Modifier Caddy »), en
+  préproduction d'abord ; l'application et Caddy se mettent à jour dans n'importe quel ordre.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

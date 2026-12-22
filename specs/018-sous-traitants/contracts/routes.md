@@ -50,7 +50,7 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 
 Refusées en particulier (403) : `search`, toutes les routes `interventions`, `attachments`, planning, facturation, `documents`, `directory`, `staff`, `exports`, `intake`, `maintenance`, réglages et pages « bientôt » ; `chat:all`, `create`, `join`, `archive`, `reactivate` ; `worksites:create`, `edit`, `cancel`, `restore`, `invoice`, `step_add`, `step_edit`, `step_remove`, `step_done`, `step_reopen`, `document_add`, `document_edit`, `document_remove` ; les routes `accounts` de la Direction ; `notifications:dispatch`, `card`, `resend`, `withdraw`, `answer`, `take`, `settings` ; les routes du bureau de `subcontractors`.
 
-Ordre des contrôles pour un sous-traitant : session (fin d'accès : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue (règle de l'objet) → réponse 404 changée en 403.
+Ordre des contrôles pour un sous-traitant : session (fin d'accès, ou mot de passe provisoire de plus de 30 jours (D-556) : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue (règle de l'objet) → réponse 404 changée en 403.
 
 ## Formulaires
 

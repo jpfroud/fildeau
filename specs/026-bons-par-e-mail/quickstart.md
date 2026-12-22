@@ -17,6 +17,7 @@ Vérification à la main sur une instance locale avec des données fictives (`se
 6. **Droits** : connecté en technicien, ouvrir la fiche et « Créer l'intervention » de ces bons. Attendu : 403 partout, rien du texte.
 7. **Journal** : dans le journal, les lignes de ces bons ne contiennent ni le texte, ni le nom, ni le téléphone, ni le problème.
 8. **Tailles** : fiche du bon et « Créer l'intervention » d'un bon sans fichier au texte long, à 390, 820, 1180, 1280 et 1440 px : aucune page ne défile de côté ; au téléphone, chaque cible fait au moins 44 px.
+9. **Ligne écartée et doublons** (D-449) : une ligne fictive « photo HEIC » n'a que « Classer sans suite », sans texte gardé, et « Créer l'intervention » forgé est refusé ; la fiche de la ligne « aucune pièce jointe » montre « Déjà une intervention ? » avec les interventions du même immeuble, sinon de la même régie (cinq au plus), ou rien.
 
 ## Essais automatiques
 

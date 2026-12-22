@@ -63,7 +63,7 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 
 ### Tests for User Story 2
 
-- [ ] T017 [US2] Réécrire les trois essais du contrat de non-régression de plan.md (R9 ; T9) : tests/intake/test_services.py:214, tests/intake/test_views.py:222, tests/intake/test_mailbox.py:57
+- [ ] T017 [US2] Appliquer le contrat de non-régression de plan.md (R9 ; T9) : réécrire tests/intake/test_services.py:214 et tests/intake/test_mailbox.py:57 ; garder tests/intake/test_views.py:222 pour sa ligne HEIC et ajouter son pendant « aucune pièce jointe »
 - [ ] T018 [P] [US2] Essais dans tests/intake/test_mailbox.py et tests/intake/test_services.py : ligne « aucune pièce jointe » → `ReceivedOrder.message_text` et `ReceivedOrder.message_cut` remplis (data-model.md) ; lignes HEIC, trop grande, type non lu, e-mail trop grand ou illisible → aucun texte et création refusée (D-449, R12)
 - [ ] T019 [P] [US2] Essais dans tests/intake/test_views.py : création sans fichier (`NO_FILE_MESSAGE` pour une ligne écartée, rattachement refusé), trois messages de réussite (R6), interventions proches (immeuble, régie, aucune ; R13), texte échappé (balise, lien inactif, caractères bidirectionnels retirés), « Détacher ce bon » absent et envoi forgé refusé
 
@@ -153,3 +153,20 @@ Une session, un seul agent d'écriture (règle du lot) : pas d'équipe parallèl
 - Consigne d'autonomie de JP (18.12.2026) : choix recommandés pris sans question, consignés dans plan.md.
 - L'envoi T032 part avec les retouches du téléphone demandées pour « À facturer » et les onglets (hors spéc. 026, suivies dans docs/plans/current.md).
 - Les données du dev partagé ne sont ni affichées ni interrogées ; aucune graine nouvelle (R19).
+
+## Analyse (/speckit-analyze, 22.12.2026)
+
+Aucun défaut critique ; 16 exigences sur 16 et les 7 critères à construire ont au moins une tâche ; les 11 champs de data-model.md sont cités par T008 (et T013, T020). Écarts corrigés sans question (consigne d'autonomie de JP du 18.12.2026) :
+
+| ID | Gravité | Lieu | Écart | Correction |
+|---|---|---|---|---|
+| I1 | Moyenne | contracts/reading.md:26 | `Fetcher.process` n'existe pas (`Fetcher.handle`) ; « un seul bon » sans D-449 | nom corrigé, règle `reads_body` dite |
+| I2 | Moyenne | plan.md (R2) | `Received.single` devenu `Received.reads_body` (R12) | noté ici : le code suit R12 (`reads_body`) |
+| I3 | Moyenne | quickstart.md | rien pour la ligne écartée ni les interventions proches | étape ajoutée |
+| I4 | Basse | plan.md:9, spec.md:115 | « sans pièce jointe utilisable » d'avant D-449 | « sans pièce jointe » |
+| I5 | Basse | data-model.md:31 | « gardé (bon sans fichier) » | « ligne « aucune pièce jointe » » |
+| I6 | Basse | plan.md:588 | « Créer la demande » (ancien nom du bouton) | « Créer l'intervention » |
+| I7 | Basse | tasks.md T017 | « réécrire les trois essais » alors que l'essai HEIC est gardé | T017 précisé |
+
+Les mentions de « toute ligne sans fichier » et de `need_file=False` dans les décisions R7 et R12 de plan.md restent comme trace de la revue : R12 les remplace.
+

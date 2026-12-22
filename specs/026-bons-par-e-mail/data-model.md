@@ -28,7 +28,7 @@ Toutes les colonnes ajoutées ont un `db_default` : une ligne écrite par la ver
 
 | État du bon | Texte du message | Nom, rôle, téléphone, problème | Étage, régie, référence, adresse |
 |---|---|---|---|
-| À traiter (reçu) | gardé (bon sans fichier) | gardés | gardés |
+| À traiter (reçu) | gardé (ligne « aucune pièce jointe », D-449) | gardés | gardés |
 | Sans suite (« Classer sans suite ») | gardé | gardés | gardés |
 | Remis à traiter (« Remettre à traiter ») | gardé | gardés | gardés |
 | Demande créée (« Créer l'intervention ») | effacé | effacés | gardés |

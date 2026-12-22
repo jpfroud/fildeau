@@ -112,7 +112,7 @@ Le texte d'un e-mail gardé avec un bon sans fichier contient des données perso
 - **FR-006**: Une photo ou un PDF sans texte NE DOIT jamais être lu (aucune reconnaissance de texte, D-097) ; seul le corps de l'e-mail peut alors donner des propositions, si l'e-mail ne donne que ce bon (D-447) : plusieurs photos font plusieurs bons, et le corps ne sert alors pas.
 - **FR-007**: La fiche d'un bon DOIT montrer ces propositions avec leur provenance (« lu dans le PDF » ou « lu dans l'e-mail ») ; « Créer l'intervention » DOIT les reprendre dans le formulaire (nom, téléphone et rôle du contact sur place, étage du lieu, description), toutes modifiables avant l'enregistrement.
 
-#### E-mail sans pièce jointe utilisable
+#### E-mail sans pièce jointe
 
 - **FR-008** (D-445, D-449): Un e-mail sans aucune pièce jointe (raison « aucune pièce jointe » de 009/FR-005 ; les petites images de signature ne comptent pas) DOIT donner un bon à traiter qui garde le texte du message : texte seul, au plus 5 000 caractères (coupure dite), sans mise en page, images ni pièces, avec la raison déjà gardée. Une ligne dont une pièce a été écartée (type non lu, trop grande, photo HEIC, plus de 10 pièces) ou dont l'e-mail n'a pu être lu reste comme dans la spéc. 009 : la raison et son conseil, « Classer sans suite » seulement, sans texte gardé ni proposition tirée du corps ; le vrai bon est dans la boîte et se dépose une fois converti (D-449).
 - **FR-009**: La fiche de ce bon DOIT montrer ce texte tel qu'il a été écrit (retours à la ligne gardés), sans rien interpréter : aucun lien actif, aucune image chargée, aucun contenu exécuté.

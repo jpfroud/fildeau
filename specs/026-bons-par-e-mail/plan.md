@@ -6,7 +6,7 @@
 
 ## Summary
 
-Le bureau ne retape plus le contact sur place, son téléphone, l'étage et le problème d'un bon : ils sont lus dans le texte d'un PDF qui en a et dans le corps de l'e-mail qui l'apporte (si l'e-mail ne donne qu'un bon), proposés avec leur provenance et repris dans « Créer l'intervention », toujours modifiables, jamais inventés. Un e-mail sans pièce jointe utilisable devient un bon à traiter qui garde son texte (texte seul, 5 000 caractères), pour le bureau seul ; « Créer l'intervention » le reprend ; texte et propositions personnelles s'effacent au traitement, et avec la ligne 90 jours après un classement sans suite.
+Le bureau ne retape plus le contact sur place, son téléphone, l'étage et le problème d'un bon : ils sont lus dans le texte d'un PDF qui en a et dans le corps de l'e-mail qui l'apporte (si l'e-mail ne donne qu'un bon), proposés avec leur provenance et repris dans « Créer l'intervention », toujours modifiables, jamais inventés. Un e-mail sans pièce jointe (D-449) devient un bon à traiter qui garde son texte (texte seul, 5 000 caractères), pour le bureau seul ; « Créer l'intervention » le reprend ; texte et propositions personnelles s'effacent au traitement, et avec la ligne 90 jours après un classement sans suite.
 
 Approche : tout dans l'application `apps/intake` existante. Un module `body.py` (corps de l'e-mail, HTML ramené au texte par la bibliothèque standard, nettoyage, partie du message) ; des fonctions pures de lecture dans `proposals.py` ; onze colonnes ajoutées à `ReceivedOrder` par une migration compatible (D-071) ; `services.create_request` sans fichier ; effacement au traitement et filet dans la purge ; fiche du bon et « Créer l'intervention » complétées. Aucune dépendance, aucune nouvelle route, aucune étape serveur.
 
@@ -585,7 +585,7 @@ Approval readiness: PASS — R0 à R20 : chaque ligne porte sa réponse (décisi
 ### Ce qui existe déjà
 
 - La relève (`mailbox.py`) : en-têtes nettoyés, pièces lues, limites de taille et de parties, doublons, ligne sans fichier avec sa raison ; le corps n'est pas lu aujourd'hui.
-- Les propositions (`proposals.py`) : régie, référence, adresse ; « Créer la demande » prérempli par `initial_for`.
+- Les propositions (`proposals.py`) : régie, référence, adresse ; « Créer l'intervention » prérempli par `initial_for`.
 - Les services du bon : verrou de ligne, création, rattachement, classement, remise, détachement, purge à 90 jours ; journal sans contenu.
 - La règle de « Rattacher » (`views._candidates`), reprise pour les interventions proches.
 

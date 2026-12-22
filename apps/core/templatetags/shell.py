@@ -10,7 +10,14 @@ from django.utils.html import format_html, format_html_join
 
 from apps.core.initials import own_initials
 from apps.core.messages_place import insert_after_head
-from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
+from apps.core.sections import (
+    COUNTED_AS,
+    SECTION_NAMES,
+    TAB_ALERTS,
+    TAB_COUNTS,
+    TABS,
+    section_of,
+)
 
 register = template.Library()
 
@@ -62,6 +69,7 @@ def section_tabs(context) -> dict:
         "label": SECTION_NAMES[section],
         "opened": opened,
         "folded": len(tabs) > MAX_TABS_IN_VIEW,
+        "counted": COUNTED_AS.get(section, "pages"),
     }
 
 

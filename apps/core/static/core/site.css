@@ -2399,6 +2399,8 @@ a.row-card::after {
 .sub-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
 .sub-actions form { margin: 0; }
 .sub-actions :is(.button, button) { justify-content: center; width: 100%; }
+/* Un bouton qui déplie prend la hauteur de ses voisins quand leur texte passe sur deux lignes. */
+.sub-actions > details:not([open]) > summary { height: 100%; }
 /* Un encadré de confirmation ouvert (D-392) prend toute la rangée des gestes. */
 .sub-actions details.remove[open] { grid-column: 1 / -1; }
 /* « Entreprise » d'un sous-traitant (C-F11, avant R-57 et D-539) : le rond coché montre sa
@@ -2565,11 +2567,13 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 @media (hover: hover) { .emp-email a:hover { text-decoration: underline; } }
 /* « En congé jusqu'au 24.12 » (FR-026, D-421) : la colonne de la pastille prend la place libre à sa
    droite ; son bord gauche ne bouge pas (72 % de la rangée, s1-16). Trop étroite, elle passe à la
-   ligne dans la pastille. */
+   ligne dans la pastille. Un sous-traitant garde ses quatre colonnes : dans trois, la fin de son
+   accès tombait sous ses initiales. */
 .person .status { max-width: 100%; white-space: normal; }
 @media (min-width: 48.01rem) {
-  .staff-list .person { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 2.5rem; }
+  .staff-list .person:not(.person--sub) { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 2.5rem; }
 }
+@media (min-width: 48.01rem) and (max-width: 63.99rem) { .person--sub { padding-block: 0.45rem; } }
 /* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui ; la marge
    droite de la case lui revient, sinon sa date passait seule à la ligne. */
 .worker-away { display: block; margin: 0.15rem -0.3rem 0 0; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
@@ -4693,11 +4697,15 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 /* Fiche du terrain (M1) : carte du lieu, cartes d'information à icône, documents en tuiles. Le
    rapport garde le même écart entre ses cartes, dans ses deux colonnes comme au téléphone. */
 .content:has(> .job-card) > section, .sheet-main > section, .sheet-side > section, .visit-summary > section, .visit-form > .section { margin-bottom: 0.65rem; }
-/* Fiches d'un sous-traitant et d'une entreprise (relecture iPad R-123, D-539, décision 13) : dès
-   768 px, les cartes d'information vont par deux ; au téléphone, l'une sous l'autre. */
+/* Fiches d'un sous-traitant, d'une entreprise, d'un client ou d'une régie (relecture iPad R-123,
+   D-539, D-615, décision 13) : dès 768 px, les cartes d'information vont par deux, une carte seule sur
+   toute la largeur ; au téléphone, l'une sous l'autre. */
 .sheet-cards > section { margin-bottom: 0.65rem; }
 @media (min-width: 48rem) {
   .sheet-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; align-items: start; }
+  .sheet-cards > :only-child { grid-column: 1 / -1; }
+  /* Dans une grille, les marges ne se fondent pas : le même écart qu'au téléphone avant « Modifier ». */
+  .sheet-cards + .actions { margin-top: 0.35rem; }
 }
 /* Au téléphone, pas de colonnes : leurs boîtes s'effacent, et la grande action reste collée en
    bas de l'écran dès l'arrivée (D-087), le long de toute la page comme avant. */
@@ -4797,7 +4805,7 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 /* Au doigt (D-357) : le lien seul d'une carte, sous son libellé (la régie d'un immeuble, l'immeuble
    d'un logement), touché sur 44 px par sa marge intérieure ; la carte ne grandit pas. */
 @media (max-width: 47.99rem), (pointer: coarse) {
-  .info-body > .info-label + p:last-child > a:only-child:not(.button) { padding-block: calc((44px - 1.1em) / 2); }
+  .info-body > .info-label + p:last-child > a:only-of-type:not(.button) { padding-block: calc((44px - 1.1em) / 2); }
 }
 /* Documents et photos en tuiles (M1, M2) ; « Ajouter une photo » en contour. */
 .content section.media-card { padding: 0.75rem 1rem 0.85rem; }

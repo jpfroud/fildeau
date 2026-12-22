@@ -55,10 +55,11 @@
           </dd>
         </div>
       </dl>
+      {# Mêmes mots, mêmes dessins et mêmes couleurs que la fiche d'un sous-traitant (D-614) : rouge pour ce qui coupe l'accès. #}
       <div class="emp-access-acts">
-        <a class="button secondary" href="{% url 'accounts:password_reset' account.pk %}">Réinitialiser le mot de passe</a>
+        <a class="button secondary i-lock" href="{% url 'accounts:password_reset' account.pk %}">Nouveau mot de passe provisoire</a>
         {% if account.pk != user.pk and two_factor_state.kind != "optional" and two_factor_state.kind != "not_asked" %}
-          <a class="button secondary" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
+          <a class="button secondary i-shield" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
         {% endif %}
         {# Un compte désactivé n'est ouvert nulle part : rien à déconnecter. #}
         {% if account.is_active %}
@@ -74,7 +75,7 @@
         {% if account.pk != user.pk %}
           {% if account.is_active %}
             <details class="remove">
-              <summary class="button secondary">Désactiver le compte</summary>
+              <summary class="button danger">Désactiver le compte</summary>
               <form method="post" action="{% url 'accounts:deactivate' account.pk %}">
                 {% csrf_token %}
                 <p>Désactiver le compte ? La personne ne pourra plus se connecter, ne recevra plus de notification et sa photo sera effacée cette nuit.</p>

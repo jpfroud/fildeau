@@ -89,6 +89,15 @@
       <p class="urg-answered" role="status">{% if dispatch.state == "acknowledged" %}Vous avez pris connaissance de l'urgence{% elif dispatch.state == "declined" %}Vous avez répondu que vous ne pouvez pas{% else %}Elle est à vous{% endif %}{% if dispatch.answered_at %} à {{ dispatch.answered_at|time:"H:i" }}{% endif %}.</p>
     {% endif %}
     {% if mine %}
+      {% if start_form %}
+        {# La suite en grand, comme sur la fiche et l'accueil (s1-08, constat R16-5). #}
+        <form method="post" action="{% url 'field:start' intervention.number %}" class="urg-actions" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+          {% csrf_token %}
+          {{ start_form.token }}
+          {% include "interventions/field/_send.html" %}
+          <button type="submit" class="cta i-play">Démarrer l'intervention</button>
+        </form>
+      {% endif %}
       <p class="urg-open"><a href="{% url 'field:detail' intervention.number %}">Ouvrir la fiche de l'intervention</a></p>
     {% endif %}
   {% endif %}

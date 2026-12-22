@@ -19,7 +19,7 @@ from apps.core.audit import record
 from apps.interventions import absences, meetings
 from apps.interventions import services as planning
 from apps.interventions.access import check_office
-from apps.interventions.appointments import Appointment, AppointmentSlot
+from apps.interventions.appointments import Appointment, AppointmentSlot, long_date
 from apps.interventions.extensions import UrgentState
 from apps.interventions.models import Intervention, Status
 
@@ -235,7 +235,9 @@ def send_designated(
             actor=actor,
             intervention=current,
             dispatch=dispatch,
-            facts=f" : aujourd'hui à {appointment.start_time:%H:%M}",
+            # Le jour écrit, comme les autres lignes de la cloche : « aujourd'hui » serait faux le
+            # lendemain (constat R19-3). L'écran verrouillé ne dit que la sorte et le numéro.
+            facts=f" : {long_date(appointment.start_date, False)}, {appointment.start_time:%H:%M}",
         )
     _journal(
         "urgence.send",
@@ -433,6 +435,37 @@ def close_for_planning(intervention, before, after, actor) -> None:
             and dispatch.worker_id not in after.workers
         )
         if finished or planned or removed:
+            _close(dispatch, State.CLOSED, actor, now)
+
+
+def on_field_work(intervention, actor) -> None:
+    """Auditeur du terrain (``extensions.field_worked``), dans sa transaction : « Démarrer », des
+    heures notées ou la visite enregistrée par l'intervenant désigné valent « J'ai pris
+    connaissance » (constat R16-4, D-645), avec la même trace et la même notification qu'avec le
+    bouton. Une intervention sortie du planning (terminée) ferme aussitôt ses envois (R5)."""
+    now = timezone.now()
+    for dispatch in UrgentDispatch.objects.select_for_update().filter(
+        intervention=intervention, state__in=OPEN_STATES
+    ):
+        answering = (
+            dispatch.mode == Mode.DESIGNATED
+            and dispatch.state == State.SENT
+            and dispatch.worker_id == actor.pk
+        )
+        if answering:
+            dispatch.state = State.ACKNOWLEDGED
+            dispatch.answered_at = now
+            dispatch.save(update_fields=["state", "answered_at"])
+            services.notify(
+                [dispatch.sent_by_id],
+                Kind.URGENT_ACK,
+                actor=actor,
+                intervention=intervention,
+                dispatch=dispatch,
+                facts=f" par {services.name_of(actor)}",
+            )
+            _journal("urgence.answer", dispatch, actor, State.ACKNOWLEDGED.label)
+        if intervention.status not in planning.PLANNABLE:
             _close(dispatch, State.CLOSED, actor, now)
 
 

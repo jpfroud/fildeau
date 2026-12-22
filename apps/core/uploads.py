@@ -30,6 +30,9 @@ EXTENSIONS = {
 }
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
+# Code de l'erreur d'un type inconnu : une rubrique qui accepte d'autres types (vidéos) la
+# remplace par son propre message sans chercher le texte (lot L7, revue R7, D-P10).
+UNKNOWN_TYPE = "unknown_type"
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
@@ -151,7 +154,8 @@ def check_file(
         if images_only:
             raise ValidationError(f"« {name} » n'est pas une image PNG, JPEG ou WebP.")
         raise ValidationError(
-            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP."
+            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP.",
+            code=UNKNOWN_TYPE,
         )
     if PurePosixPath(name.lower()).suffix not in EXTENSIONS[content_type]:
         if not fix_extension:

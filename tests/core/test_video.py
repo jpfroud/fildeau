@@ -6,12 +6,11 @@ import pathlib
 import pytest
 from django.core.exceptions import ValidationError
 
-from apps.core.uploads import MEGABYTE
-from apps.documents import video
+from apps.core import video
+from apps.core.uploads import MEGABYTE, UNKNOWN_TYPE, check_file
 from apps.documents.files import MOV, MP4
 from tests import files as test_files
-
-from . import videos
+from tests import videos
 
 
 @pytest.mark.parametrize("brand", sorted(video.MP4_BRANDS))
@@ -160,3 +159,58 @@ def test_too_many_boxes_are_refused_rather_than_walked_forever():
     content = videos.ftyp() + videos.box(b"free") * (video.MAX_BOXES + 1)
     with pytest.raises(ValidationError):
         video.box_types(io.BytesIO(content), len(content))
+
+
+# --- Règle partagée par « Documents » et les groupes (lot L7, revue R7, D-P10) ---------------
+
+
+def test_the_switch_sends_a_video_by_content_or_by_name_and_nothing_else():
+    assert video.is_video(videos.upload(videos.mp4(), "film.bin"))
+    assert video.is_video(videos.upload(b"pas une video", "film.MOV"))
+    assert not video.is_video(test_files.pdf())
+    assert not video.is_video(test_files.image())
+
+
+def test_check_upload_runs_the_rule_of_each_kind():
+    assert video.check_upload(videos.upload(videos.mp4()), max_size=MEGABYTE).content_type == MP4
+    checked = video.check_upload(test_files.pdf(), max_size=MEGABYTE)
+    assert checked.content_type == "application/pdf"
+    with pytest.raises(ValidationError) as refused:
+        video.check_upload(test_files.big_pdf(megabytes=2), max_size=MEGABYTE)
+    assert "dépasse" in refused.value.messages[0]
+
+
+def test_an_unknown_type_gets_the_message_that_names_the_videos():
+    """Le message vient d'un code d'erreur de la V1, plus de son texte (revue R7)."""
+    with pytest.raises(ValidationError) as refused:
+        video.check_upload(test_files.pdf("note.txt", b"simple texte"), max_size=MEGABYTE)
+    assert refused.value.messages == [video.UNKNOWN.format(name="note.txt")]
+
+
+def test_the_v1_marks_its_unknown_type_error_with_a_code():
+    with pytest.raises(ValidationError) as refused:
+        check_file(test_files.pdf("note.txt", b"simple texte"), max_size=MEGABYTE)
+    assert refused.value.code == UNKNOWN_TYPE
+
+
+def test_a_too_large_video_gets_the_shared_message():
+    big = videos.upload(videos.mp4(data=b"\x00" * 64))
+    big.size = video.VIDEO_MAX_SIZE + 1
+    with pytest.raises(ValidationError) as refused:
+        video.check(big)
+    assert refused.value.messages == [video.TOO_LARGE_VIDEO.format(name="visite.mp4")]
+
+
+def test_the_total_of_a_sending_is_capped_at_200_megabytes():
+    small = test_files.pdf()
+    small.size = 100 * MEGABYTE
+    video.check_total([small, small])
+    small.size += 1
+    with pytest.raises(ValidationError) as refused:
+        video.check_total([small, small])
+    assert refused.value.messages == [video.TOO_LARGE]
+
+
+def test_the_saved_name_of_a_video_comes_from_its_recognised_type():
+    assert video.extension(MP4) == ".mp4"
+    assert video.extension(MOV) == ".mov"

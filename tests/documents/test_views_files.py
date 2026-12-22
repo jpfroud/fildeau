@@ -14,10 +14,8 @@ from django.utils import timezone
 from apps.documents import services as document_services
 from apps.interventions import services
 from apps.interventions.planning import Appointment
-from tests import factories
+from tests import factories, videos
 from tests.worksites import make
-
-from . import videos
 
 pytestmark = pytest.mark.django_db
 CONTENT = b"%PDF-1.4\n% document fictif\n" + b"0123456789" * 10 + b"\n%%EOF\n"

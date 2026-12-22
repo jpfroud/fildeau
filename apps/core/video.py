@@ -1,5 +1,5 @@
-"""Vidéos de la rubrique « Documents » (lot F8 ; R4, D-104) : structure vérifiée, rien n'est
-décodé.
+"""Vidéos (lot F8 ; R4, D-104) : structure vérifiée, rien n'est décodé. Partagé par
+« Documents » et les groupes de discussion (lot L7, spec 012, D-P1).
 
 Le MP4 et le MOV sont des suites de boîtes (format ISO de base) : une taille sur 4 octets (1 :
 sur 8 octets à la suite ; 0 : jusqu'à la fin du fichier), un type de 4 caractères, puis le
@@ -16,9 +16,24 @@ from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
 
-from apps.core.uploads import CheckedFile, safe_name
+from .uploads import MEGABYTE, UNKNOWN_TYPE, CheckedFile, check_file, safe_name
 
-from .files import CONTENT_TYPES, MOV, MP4, VIDEO_MAX_SIZE
+MP4 = "video/mp4"
+MOV = "video/quicktime"
+# Extensions admises par type (la première est celle du fichier enregistré) et taille maximale
+# (50 Mo, D-104) : les mêmes pour « Documents » et les groupes.
+EXTENSIONS = {MP4: (".mp4", ".m4v"), MOV: (".mov",)}
+VIDEO_EXTENSIONS = frozenset(EXTENSIONS[MP4] + EXTENSIONS[MOV])
+VIDEO_MAX_SIZE = 50 * MEGABYTE
+# Un envoi de plusieurs fichiers : 200 Mo en tout (sous les 220 Mo que le serveur web accepte
+# par requête) ; même plafond et même message dans « Documents » et les groupes.
+MAX_TOTAL_SIZE = 200 * MEGABYTE
+TOO_LARGE = "200 Mo au plus par envoi : envoyez les fichiers en plusieurs fois."
+UNKNOWN = (
+    "Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "
+    "vidéo MP4 ou MOV."
+)
+TOO_LARGE_VIDEO = "La vidéo « {name} » dépasse 50 Mo."
 
 MP4_BRANDS = frozenset(
     {b"isom", b"iso2", b"iso3", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V "}
@@ -102,7 +117,7 @@ def check(uploaded) -> CheckedFile:
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
     if size > VIDEO_MAX_SIZE:
-        raise ValidationError(f"La vidéo « {name} » dépasse 50 Mo.")
+        raise ValidationError(TOO_LARGE_VIDEO.format(name=name))
     kind = sniff(uploaded)
     unreadable = ValidationError(
         f"« {name} » n'est pas une vidéo MP4 ou MOV que Fildeau sait lire : vérifiez le fichier."
@@ -115,10 +130,42 @@ def check(uploaded) -> CheckedFile:
         raise unreadable from None
     if "moov" not in found or not found & DATA_BOXES:
         raise unreadable
-    if PurePosixPath(name.lower()).suffix not in CONTENT_TYPES[kind].extensions:
+    if PurePosixPath(name.lower()).suffix not in EXTENSIONS[kind]:
         expected = "MP4" if kind == MP4 else "MOV"
         raise ValidationError(
             f"Le nom du fichier « {name} » ne correspond pas à son contenu (vidéo {expected}) : "
             "vérifiez le fichier choisi."
         )
     return CheckedFile(kind, size, _sha256(uploaded), name)
+
+
+def is_video(uploaded) -> bool:
+    """Aiguillage : une vidéo par son contenu, ou par un nom de vidéo (son contrôle explique
+    alors pourquoi elle est refusée)."""
+    name = safe_name(uploaded.name)
+    return sniff(uploaded) is not None or PurePosixPath(name.lower()).suffix in VIDEO_EXTENSIONS
+
+
+def check_upload(uploaded, *, max_size: int) -> CheckedFile:
+    """Fichier accepté : une vidéo par sa structure, sinon un PDF ou une image par la règle de
+    la V1 (``max_size`` : sa taille maximale) ; un type inconnu reçoit le message qui nomme les
+    vidéos."""
+    if is_video(uploaded):
+        return check(uploaded)
+    try:
+        return check_file(uploaded, max_size=max_size)
+    except ValidationError as error:
+        if error.code == UNKNOWN_TYPE:
+            raise ValidationError(UNKNOWN.format(name=safe_name(uploaded.name))) from None
+        raise
+
+
+def check_total(uploads) -> None:
+    """200 Mo au plus pour tout l'envoi, avant de lire le moindre contenu."""
+    if sum(uploaded.size or 0 for uploaded in uploads) > MAX_TOTAL_SIZE:
+        raise ValidationError(TOO_LARGE)
+
+
+def extension(content_type: str) -> str:
+    """Extension du nom enregistré d'une vidéo, d'après le type reconnu (jamais le nom envoyé)."""
+    return EXTENSIONS[content_type][0]

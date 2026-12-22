@@ -12,13 +12,14 @@ from dataclasses import dataclass
 from django.utils import timezone
 
 from apps.core.uploads import MEGABYTE, PDF
+from apps.core.video import EXTENSIONS as VIDEO_TYPES
+from apps.core.video import MAX_TOTAL_SIZE as MAX_TOTAL_SIZE  # règle partagée, réexportée
+from apps.core.video import MOV, MP4, VIDEO_MAX_SIZE
 
 FOLDER = "documents"
 JPEG = "image/jpeg"
 PNG = "image/png"
 WEBP = "image/webp"
-MP4 = "video/mp4"
-MOV = "video/quicktime"
 
 
 @dataclass(frozen=True)
@@ -36,17 +37,15 @@ CONTENT_TYPES = {
     JPEG: FileType((".jpg", ".jpeg"), 20 * MEGABYTE, "image"),
     PNG: FileType((".png",), 20 * MEGABYTE, "image"),
     WEBP: FileType((".webp",), 20 * MEGABYTE, "image"),
-    MP4: FileType((".mp4", ".m4v"), 50 * MEGABYTE, "vidéo"),
-    MOV: FileType((".mov",), 50 * MEGABYTE, "vidéo"),
+    MP4: FileType(VIDEO_TYPES[MP4], VIDEO_MAX_SIZE, "vidéo"),
+    MOV: FileType(VIDEO_TYPES[MOV], VIDEO_MAX_SIZE, "vidéo"),
 }
 VIDEOS = frozenset({MP4, MOV})
 IMAGES = frozenset({JPEG, PNG, WEBP})
 DOCUMENT_MAX_SIZE = CONTENT_TYPES[PDF].max_size
-VIDEO_MAX_SIZE = CONTENT_TYPES[MP4].max_size
-# Envoi de plusieurs fichiers : 10 au plus (comme la V1), 200 Mo en tout (sous les 220 Mo que
-# le serveur web accepte par requête ; plan, contexte technique).
+# Envoi de plusieurs fichiers : 10 au plus (comme la V1) ; 200 Mo en tout, règle du socle
+# partagée avec les groupes (``core.video.MAX_TOTAL_SIZE``, lot L7, D-P10).
 MAX_FILES = 10
-MAX_TOTAL_SIZE = 200 * MEGABYTE
 # Choix proposés par le sélecteur de fichiers (types et extensions) ; le contenu décide.
 ACCEPT = ",".join(
     [*CONTENT_TYPES, *(ext for kind in CONTENT_TYPES.values() for ext in kind.extensions)]

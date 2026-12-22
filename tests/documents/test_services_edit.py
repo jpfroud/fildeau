@@ -79,7 +79,7 @@ def test_prices_with_the_team_are_refused(bureau):
 
 
 def test_a_video_is_never_a_plan(bureau):
-    from . import videos
+    from tests import videos
 
     clip = factories.document(
         bureau, name="essai.mp4", content=videos.mp4(), content_type="video/mp4"

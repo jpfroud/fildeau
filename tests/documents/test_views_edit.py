@@ -91,7 +91,7 @@ def test_prices_with_the_team_keep_the_form(office, bureau):
 
 
 def test_a_video_has_no_plan_box(office, bureau):
-    from . import videos
+    from tests import videos
 
     clip = factories.document(
         bureau, name="essai.mp4", content=videos.mp4(), content_type="video/mp4"

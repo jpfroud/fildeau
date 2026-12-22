@@ -1,4 +1,5 @@
-"""Fichiers servis par plages (lot F8 ; R5, contracts/routes.md `documents:file`).
+"""Fichiers servis par plages (lot F8 ; R5) : les fichiers de « Documents » et ceux des
+groupes de discussion (lot L7, spec 012, D-P1).
 
 Safari et Chrome lisent une vidéo et y avancent en demandant des plages d'octets ; sans réponse
 206, l'iPhone refuse de lire une vidéo. Une seule plage (`bytes=a-b`, `bytes=a-`, `bytes=-n`)

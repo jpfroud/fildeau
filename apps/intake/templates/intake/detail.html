@@ -10,15 +10,16 @@
     {% if order.has_file %}<div class="with-document"><div class="document-main">{% endif %}
     <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
+  {% include "intake/_already.html" %}
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
   {# Une ligne « aucune pièce jointe » devient une intervention ; sans fichier, rien à rattacher (spéc. 026, D-449). #}
   {% if order.is_open %}
     <div class="actions">
       {% if order.can_create %}
-        <a class="button" href="{% url 'intake:create_request' order.pk %}">Créer l'intervention</a>
+        <a class="button{% if already.first %} secondary{% endif %}" href="{% url 'intake:create_request' order.pk %}">{% if already.first %}Créer quand même{% else %}Créer l'intervention{% endif %}</a>
       {% endif %}
       {% if order.has_file %}
-        <a class="button secondary" href="{% url 'intake:attach' order.pk %}">Rattacher à une intervention</a>
+        <a class="button secondary" href="{% url 'intake:attach' order.pk %}">Rattacher à une {% if already.first %}autre {% endif %}intervention</a>
       {% endif %}
       <a class="button secondary" href="{% url 'intake:dismiss' order.pk %}">Classer sans suite</a>
     </div>
@@ -37,10 +38,10 @@
         </form>
       {% endif %}
     </div>
-    {% if joined %}<p class="hint">« Détacher ce bon » le retire de l'intervention {{ order.intervention.number }} et le remet « À traiter », avec son fichier.</p>{% endif %}
+    {% if joined %}<p class="hint">« Détacher ce bon » le retire de l'intervention {{ order.intervention.number }} et le remet « À traiter », avec son fichier.{% if effects %} {{ effects|join:" " }}{% endif %}</p>{% endif %}
   {% endif %}
 
-  {% if duplicate %}
+  {% if duplicate and not already.first %}
     <div class="notice" role="note"><p>Ce fichier a déjà été reçu le {{ duplicate.received_at|date:"d.m.Y à H:i" }} : <a href="{% url 'intake:detail' duplicate.pk %}">voir ce bon</a> ({{ duplicate.get_status_display|lower }}).</p></div>
   {% endif %}
   {% if order.problem %}

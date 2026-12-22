@@ -1,0 +1,16 @@
+{% load stock_ui texts %}
+{# « Imprimer la liste » (D-691) : la feuille à emporter chez le fournisseur, cachée à l'écran, seule sur le papier (site.css). Toute la liste, sans pages ; une ligne par article. Aucun prix (FR-027). #}
+<section class="stock-sheet" aria-labelledby="stock-sheet-title">
+  <h2 id="stock-sheet-title">À racheter</h2>
+  <p>{{ today|long_day|capfirst }}{% if family %}{% dot %}Famille « {{ family.name }} »{% endif %}{% if search %}{% dot %}Recherche « {{ search }} »{% endif %}</p>
+  <table>
+    <thead><tr><th scope="col">Article</th><th scope="col">Il en reste</th><th scope="col">Seuil</th><th scope="col">À racheter</th></tr></thead>
+    {% for group, items in sheet %}
+      <tbody>
+        <tr><th scope="rowgroup" colspan="4">{{ group.name }}</th></tr>
+        {% for item in items %}<tr class="stock-sheet-item"><th scope="row">{{ item.name }}</th><td>{{ item.quantity|amount:item.unit }}</td><td>{{ item.threshold|amount:item.unit|default:"—" }}</td><td>au moins {{ item.to_buy|amount:item.unit }}</td></tr>
+        {% endfor %}
+      </tbody>
+    {% endfor %}
+  </table>
+</section>

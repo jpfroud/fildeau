@@ -53,7 +53,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Location (logement ou partie commune)
 
-`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement.
+`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement. L'adresse seule (une maison, une ligne reprise d'Excel) est la partie commune de désignation « Lieu non précisé » (`UNSPECIFIED`), une par immeuble : `Location.place` est alors vide, jamais ces mots à l'écran (D-475, D-737).
 
 ### directory.Person (occupant ou contact)
 
@@ -61,7 +61,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Occupancy (occupation)
 
-`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle de l'occupant actuel (D-024).
+`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777).
 
 ### interventions.Intervention
 
@@ -124,7 +124,7 @@ Photos du terrain (L3, D-038) : des `Attachment` de nature `photo`, visibles par
 
 ### interventions.Attachment (pièce jointe, L1/L3)
 
-`intervention`, `file` (chemin sous `media/`, nom généré), `original_name`, `content_type` (PDF ou image JPEG, PNG ou WebP, vérifié sur le contenu, D-026 ; image enregistrée sans la position ni les informations du téléphone, D-554), `size` (≤ 20 Mo) et `sha256` du fichier enregistré, `kind` (`bon`, `photo`, `document` ; `photo` à partir de L3), `visible_to_field` (défaut : faux pour `bon`, vrai sinon), `uploaded_by`, `uploaded_at`, `removed_at`, `removed_by`. Retrait : fichier effacé du disque, ligne conservée avec métadonnées et entrée de journal. Servie uniquement par une vue qui vérifie les droits (L1 : Bureau et Direction ; à partir de L2 : intervenant affecté, si visible).
+`intervention`, `file` (chemin sous `media/`, nom généré), `original_name`, `content_type` (PDF ou image JPEG, PNG ou WebP, vérifié sur le contenu, D-026 ; image enregistrée sans la position ni les informations du téléphone, D-554), `size` (≤ 20 Mo) et `sha256` du fichier enregistré, `kind` (`bon`, `photo`, `document` ; `photo` à partir de L3), `visible_to_field` (défaut : faux pour `bon` et `document`, vrai pour `photo` ; D-643), `has_prices` (« Contient des prix », faux par défaut ; un tel document n'est jamais montré au technicien, D-643), `uploaded_by`, `uploaded_at`, `removed_at`, `removed_by`. Retrait : fichier effacé du disque, ligne conservée avec métadonnées et entrée de journal. Servie uniquement par une vue qui vérifie les droits (L1 : Bureau et Direction ; à partir de L2 : intervenant affecté, si visible).
 
 ### core.SiteSettings (réglages, L1)
 

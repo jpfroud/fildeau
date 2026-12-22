@@ -21,6 +21,9 @@ endroit écrit le mois en lettres : sous le titre du tableau de bord et des accu
 Une durée (« 1 h 30 ») et la ponctuation double d'un texte composé par le serveur ne se coupent
 pas en fin de ligne (D-425) ; dans un titre, nos numéros non plus (D-408). Le « · » entre deux
 informations ne reste jamais seul au bout d'une ligne (« {% dot %} », D-407).
+
+La taille d'un fichier s'écrit « 340 Ko » ou « 2,4 Mo », jamais « Kio », « Mio » ni « 0 Mo »
+(« |file_size », D-697).
 """
 
 import re
@@ -113,13 +116,14 @@ def keep_number(street) -> str:
     return f"{head}\u00a0{last}"
 
 
-# Espaces d'une durée (« 1 h 30 », « 45 min ») et de la ponctuation double : insécables à l'écran.
-_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
+# Espaces d'une durée (« 1 h 30 », « 45 min »), d'une part (« 74 % ») et de la ponctuation double :
+# insécables à l'écran.
+_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b|%)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
 
 
 @register.filter
 def unbroken(text) -> str:
-    """Le même texte, sans coupure au milieu d'une durée ni avant « : » (D-425). À l'écran
+    """Le même texte, sans coupure au milieu d'une durée ni avant « % » ou « : » (D-425). À l'écran
     seulement : les exports et le journal gardent leurs espaces ordinaires."""
     return _UNBROKEN.sub("\u00a0", str(text or ""))
 
@@ -142,6 +146,20 @@ def whole_numbers(text) -> str:
             for rank, piece in pieces
         ),
     )
+
+
+@register.filter
+def file_size(size) -> str:
+    """« 340 Ko », « 2,4 Mo », « 40 Mo » : la taille d'un fichier (D-697), comptée comme les limites
+    des envois (un Ko vaut 1024 octets), au moins « 1 Ko » ; vide sans taille. ``upload.js`` écrit
+    de même les fichiers choisis."""
+    if size is None or size == "":
+        return ""
+    kilobytes = (Decimal(size) / 1024).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    if kilobytes < 1000:
+        return f"{max(kilobytes, 1)}\u00a0Ko"
+    megabytes = (Decimal(size) / 1024**2).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return f"{str(megabytes).removesuffix('.0').replace('.', ',')}\u00a0Mo"
 
 
 @register.simple_tag

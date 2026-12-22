@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Bon déjà traité{% endblock %}
+{% block content %}
+  {# Deux personnes sur le même bon (recette du 22.12.2026, R07-1, D-748) : la seconde retrouve ce qu'elle a écrit, à recopier. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
+    <h1 class="page-title i-file">Bon déjà traité</h1>
+  </div>
+  <div class="notice" role="alert">
+    <p><strong>Ce bon a déjà été traité par {{ order.processed_by.display_name }} : {% if order.intervention %}intervention {{ order.intervention.number }}{% else %}{{ order.get_status_display|lower }}{% endif %}.</strong></p>
+    <p>Rien n'est enregistré de cette page.{% if written %} Ce que vous aviez écrit est ci-dessous.{% endif %}{% if files %} Les documents choisis ne sont pas ajoutés.{% endif %}</p>
+  </div>
+  <div class="actions intake-actions">
+    {% if order.intervention %}
+      <a class="button" href="{% url 'interventions:detail' order.intervention.number %}">Voir l'intervention {{ order.intervention.number }}</a>
+      {% if written %}<a class="button secondary" href="{% url 'interventions:update' order.intervention.number %}">Modifier l'intervention</a>{% endif %}
+    {% else %}
+      <a class="button" href="{% url 'intake:detail' order.pk %}">Voir le bon</a>
+    {% endif %}
+  </div>
+  {% if written %}
+    <section class="card intake-file" aria-labelledby="written-title">
+      <h2 id="written-title" class="card-title">Ce que vous aviez écrit</h2>
+      {% if order.intervention %}<p class="hint">Seulement ce qui n'est pas dans l'intervention {{ order.intervention.number }} : recopiez-y ce qui manque.</p>{% endif %}
+      <dl class="details intake-facts written-facts">
+        {% for item in written %}
+          <dt>{{ item.label }}</dt>
+          <dd><span class="message-text">{{ item.value }}</span>{% if order.intervention %}<span class="hint">Dans l'intervention : {{ item.kept|default:"rien" }}</span>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+{% endblock %}

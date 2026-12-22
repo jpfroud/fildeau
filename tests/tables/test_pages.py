@@ -41,8 +41,11 @@ def test_sort_and_filters_stay_in_the_address(office, trial):
     assert _numbers(page) == ["E-00003", "E-00001"]
     assert "<strong>2 lignes</strong>" in page
     assert 'aria-sort="descending"' in page
-    assert 'href="?tri=amount&amp;ordre=asc&amp;etat=ouvert"' in page
-    assert 'name="tri" value="amount"' in page  # le tri reste quand on filtre
+    # Recette R55-1 (D-786) : le lien ramène au titre de la colonne triée.
+    assert 'href="?tri=amount&amp;ordre=asc&amp;etat=ouvert#col-amount"' in page
+    # Le tri reste quand on filtre : « Trier par » et « Ordre » partent avec les filtres (R55-8).
+    assert '<option value="amount" selected>' in page
+    assert '<option value="desc" selected>Décroissant</option>' in page
     export = reverse("tables:export", args=["chantiers", "xlsx"])
     assert f'href="{export}?tri=amount&amp;ordre=desc&amp;etat=ouvert"' in page
 

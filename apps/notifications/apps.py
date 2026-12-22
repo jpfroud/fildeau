@@ -17,7 +17,7 @@ class NotificationsConfig(AppConfig):
     def ready(self):
         from apps.accounts import devices, roles
         from apps.intake import notify as received
-        from apps.interventions import extensions
+        from apps.interventions import absences, extensions
         from apps.staff import notify
 
         from . import (  # noqa: F401
@@ -45,8 +45,11 @@ class NotificationsConfig(AppConfig):
         # Rendez-vous simples (spécification 025, R7) : ajoutée, déplacé ou retiré.
         extensions.register_meeting_listener(meetings.on_meeting_changed)
         extensions.register_urgent_states(urgent.states)
+        extensions.register_field_listener(urgent.on_field_work)
         extensions.register_detail_box(boxes.detail_boxes)
         notify.register(leave.on_leave_event)
+        # Absence notée ou retirée au planning (constat R28-11, D-642) : la personne est prévenue.
+        absences.register_absence_listener(leave.on_absence_event)
         # Groupes de discussion (spec 012) : messages, ajouts et lectures.
         chat.register()
         # Bons reçus (spec 009, D-239) : le bureau est prévenu de chaque réception.

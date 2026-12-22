@@ -287,7 +287,8 @@ STATIC_ROOT = Path(os.environ.get("FILDEAU_STATIC_ROOT", BASE_DIR / "staticfiles
 MEDIA_ROOT = Path(os.environ.get("FILDEAU_MEDIA_ROOT", BASE_DIR / "media"))
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    # WhiteNoise, avec nos feuilles de style sans leurs commentaires (D-741).
+    "staticfiles": {"BACKEND": "apps.core.static_storage.LightManifestStorage"},
 }
 # Mémoire de chaque processus, rien sur le disque. « vignettes » : les vignettes des photos du
 # terrain (D-147), faites une fois par le serveur ; 300 au plus, environ 40 ko chacune.

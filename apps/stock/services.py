@@ -157,8 +157,9 @@ def _take(actor, article, quantity, unit, token, intervention, worksite, target)
     events = []
     if StockSettings.load().notify_each_take:
         text = display.taken_text(quantity, locked.unit, locked.name, actor)
-        events.append((notify.taken, notify.Taken(actor_id=actor.pk, text=text)))
-    events += low_events(locked, before, balance)
+        told = notify.Taken(take_id=movement.pk, actor_id=actor.pk, text=text)
+        events.append((notify.taken, told))
+    events.append(_stock_event(locked, before, balance))
     _emit_after_commit(events)
     return TakeResult(movement=movement)
 
@@ -205,21 +206,21 @@ def crossed(before: Decimal, after: Decimal, threshold: Decimal | None) -> bool:
     return before > threshold >= after
 
 
-def low_events(article: Article, before: Decimal, after: Decimal) -> list:
-    """Alerte « À racheter » ou « Stock négatif », calculée sous le verrou de l'article ; jamais
-    pour un article archivé (revue R7). Seules une prise et un inventaire l'appellent."""
-    if article.is_archived or not crossed(before, after, article.threshold):
-        return []
-    text = display.alert_text(
-        article.name, after, article.unit, has_threshold=article.threshold is not None
-    )
-    return [(notify.low, notify.Low(article_id=article.pk, text=text))]
+def _stock_event(article: Article, before: Decimal, after: Decimal) -> tuple:
+    """Une prise ou un inventaire vient de changer le stock, sous le verrou de l'article : alerte
+    « À racheter » ou « Stock négatif » au passage du seuil, jamais pour un article archivé
+    (revue R7) ; sinon la ligne déjà reçue suit (D-687)."""
+    if not article.is_archived and crossed(before, after, article.threshold):
+        return notify.low, notify.Low(article_id=article.pk)
+    return _changed(article)
+
+
+def _changed(article: Article) -> tuple:
+    """L'article n'est plus ce que disait sa ligne « À racheter » : elle suit, sans alerte."""
+    return notify.changed, notify.Changed(article_id=article.pk)
 
 
 def _emit_after_commit(events: list) -> None:
-    if not events:
-        return
-
     def emit():
         for send, event in events:
             send(event)
@@ -474,6 +475,7 @@ def update_article(
             old_value=before[key],
             new_value=_shown(key, values[key]),
         )
+    _emit_after_commit([_changed(locked)])
     return [FIELD_LABELS[key] for key in changed]
 
 
@@ -486,6 +488,7 @@ def archive(article: Article, *, actor) -> bool:
     locked.version += 1
     locked.save(update_fields=["archived_at", "archived_by", "version"])
     record("stock.article.archive", actor=actor, object_type=ARTICLE_TYPE, object_id=locked.pk)
+    _emit_after_commit([_changed(locked)])
     return True
 
 
@@ -524,7 +527,8 @@ def last_movement(article: Article) -> int:
 
 def entry(article: Article, *, actor, quantity, unit, note="") -> Movement:
     """Entrée (FR-022) : le stock monte de la quantité livrée ; refusée si l'unité a changé
-    depuis l'ouverture (revue R3) ; jamais d'alerte (le stock monte)."""
+    depuis l'ouverture (revue R3) ; jamais d'alerte (le stock monte), la ligne « À racheter »
+    déjà reçue suit (D-687)."""
     quantity = Decimal(quantity)
     locked = Article.objects.select_for_update().get(pk=article.pk)
     if locked.unit != unit:
@@ -534,7 +538,7 @@ def entry(article: Article, *, actor, quantity, unit, note="") -> Movement:
         raise ValidationError({"quantity": TOO_LARGE})
     locked.quantity = balance
     locked.save(update_fields=["quantity"])
-    return Movement.objects.create(
+    movement = Movement.objects.create(
         article=locked,
         kind=Kind.ENTRY,
         quantity=quantity,
@@ -543,6 +547,8 @@ def entry(article: Article, *, actor, quantity, unit, note="") -> Movement:
         note=squeeze(note),
         actor=actor,
     )
+    _emit_after_commit([_changed(locked)])
+    return movement
 
 
 def count(article: Article, *, actor, counted, unit, seen: int, note="") -> Movement:
@@ -570,7 +576,7 @@ def count(article: Article, *, actor, counted, unit, seen: int, note="") -> Move
         note=squeeze(note),
         actor=actor,
     )
-    _emit_after_commit(low_events(locked, before, counted))
+    _emit_after_commit([_stock_event(locked, before, counted)])
     return movement
 
 
@@ -635,11 +641,12 @@ def _cancel_refusal(locked: Article, take: Movement) -> str:
 
 
 def _note_cancel(locked: Article, take: Movement, actor) -> Movement:
-    """« Prise annulée » : la quantité revient au stock (FR-016) ; sous le verrou de l'article."""
+    """« Prise annulée » : la quantité revient au stock (FR-016) ; sous le verrou de l'article.
+    La ligne de la cloche qui annonçait la prise le dit (D-686)."""
     balance = locked.quantity - take.quantity
     locked.quantity = balance
     locked.save(update_fields=["quantity"])
-    return Movement.objects.create(
+    movement = Movement.objects.create(
         article=locked,
         kind=Kind.CANCEL,
         quantity=-take.quantity,
@@ -648,6 +655,10 @@ def _note_cancel(locked: Article, take: Movement, actor) -> Movement:
         actor=actor,
         cancels=take,
     )
+    text = display.taken_text(-take.quantity, take.unit, locked.name, take.actor)
+    told = notify.Cancelled(take_id=take.pk, text=text)
+    _emit_after_commit([(notify.cancelled, told), _changed(locked)])
+    return movement
 
 
 def cancel_for_line(line, actor) -> Movement | None:

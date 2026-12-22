@@ -438,8 +438,11 @@ class Attachment(models.Model):
     kind = models.CharField("nature", max_length=10, choices=AttachmentKind.choices)
     visible_to_field = models.BooleanField(
         "visible par le technicien",
-        help_text="Décochée par défaut pour le bon, cochée pour les autres documents (D-020).",
+        help_text="Décochée par défaut pour le bon et les autres documents, cochée pour les "
+        "photos (D-020, D-643).",
     )
+    # « Contient des prix » (D-643) : comme un document de chantier, jamais montré au technicien.
+    has_prices = models.BooleanField("contient des prix", default=False, db_default=False)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="ajoutée par",
@@ -1157,6 +1160,9 @@ def continue_reason_text(kind: str, access: str, reason: str) -> str:
 class VisitOutcome(models.TextChoices):
     TERMINEE = "terminee", "Intervention terminée"
     A_POURSUIVRE = "a_poursuivre", "À poursuivre"
+    # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : le passage est
+    # enregistré, l'intervention reste planifiée aux jours restants, sans motif.
+    CONTINUE = "continue", "Continue comme prévu"
 
 
 class VisitProof(models.TextChoices):
@@ -1241,11 +1247,12 @@ class Visit(AppendOnlyModel):
                 condition=Q(continue_access__in=["", *ContinueAccess.values]),
                 name="interventions_visit_continue_access_valid",
             ),
-            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151).
+            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151) ; « Continue
+            # comme prévu » n'en a pas (recette R14-1, D-756).
             models.CheckConstraint(
                 condition=(Q(outcome=VisitOutcome.A_POURSUIVRE) & ~Q(continue_reason_kind=""))
                 | (
-                    Q(outcome=VisitOutcome.TERMINEE)
+                    Q(outcome__in=[VisitOutcome.TERMINEE, VisitOutcome.CONTINUE])
                     & Q(continue_reason_kind="", continue_access="", continue_reason="")
                 ),
                 name="interventions_visit_reason_with_continue",

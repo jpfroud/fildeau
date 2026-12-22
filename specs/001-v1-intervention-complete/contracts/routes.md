@@ -48,8 +48,8 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/repertoire/lieux/<id>/occupant/` | GET, POST | office | Nouvel occupant ; l'occupation courante est close (D-024) |
 | `/repertoire/personnes/<id>/` | GET, POST | office | Fiche et correction des coordonnées (FR-053) |
 | `/repertoire/personnes/<id>/effacer/` | POST | office | Effacement des coordonnées (téléphone, e-mail, notes), journalisé sans valeurs (D-027) |
-| `/suggestions/<type>/` | GET | office | Fragment HTMX : propositions pendant la frappe (demandeurs, immeubles, lieux, personnes) |
-| `/suggestions/<type>/choix/` | GET | office | Fragment HTMX : sélecteur avec l'élément choisi, ou vide |
+| `/suggestions/<type>/` | GET | office | Fragment HTMX : propositions pendant la frappe (demandeurs, immeubles, lieux, personnes) ; pour un immeuble, le numéro tapé se compare au numéro de l'immeuble et le NPA à son NPA (D-740) |
+| `/suggestions/<type>/choix/` | GET | office | Fragment HTMX : sélecteur avec l'élément choisi, ou vide. Le choix d'un immeuble ramène aussi le lieu et le concierge, avec ce qui y est déjà écrit (`location_id`, `location_kind`, `floor`, `designation`, `concierge_id`, `concierge_name`, `concierge_phone`, envoyés par la page, D-740) ; `demandeur` prend l'adresse d'un client privé (D-731) ; `adresse=1` demande la ligne « Son adresse ». Le choix d'un lieu ne remplace pas un contact déjà écrit |
 | `/reglages/` | GET, POST | direction | Nom et logo de l'entreprise (FR-052) |
 | `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages, lisible sur le fond noir (D-715) |
 | `/reglages/logo/papier/` | GET | direction | Le même, lisible sur le papier du rapport PDF : aperçu des réglages (D-715) |

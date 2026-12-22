@@ -431,7 +431,7 @@ def test_office_home_shows_the_summary_before_the_week(office, bureau, technicie
     # Tableau de bord (M4, D-131 ; s1-13, D-220) : quatre tuiles ; les urgentes ont leur carte.
     for label in ("Interventions du jour", "Chantiers en cours", "À planifier", "À facturer"):
         assert label in page, label
-    assert "Interventions urgentes</span>&nbsp;(0)</h2>" in page
+    assert "Interventions urgentes&nbsp;(0)</span></h2>" in page
     assert f'href="{reverse("interventions:list")}"' in page
     assert f'href="{reverse("billing:to_invoice")}"' in page
 

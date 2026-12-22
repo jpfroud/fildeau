@@ -73,7 +73,7 @@
       redirect: "manual"
     }).then(function (response) {
       if (response.type === "opaqueredirect") {
-        throw failure("Votre session a expiré : rechargez la page et reconnectez-vous.");
+        throw failure("Votre session est finie\u00a0: reconnectez-vous, puis réessayez.");
       }
       return response.json().then(function (answer) {
         if (!response.ok || !answer.ok) {
@@ -122,22 +122,48 @@
     });
   }
 
-  // L'appareil qu'on tient, déjà inscrit (sa souscription est dans la liste de la personne) :
-  // la page le dit à la place du bouton (constat R58-1). Sinon, rien ne change.
-  function showActive(zone) {
-    var known = (zone.getAttribute("data-endpoints") || "").split(" ").filter(Boolean);
-    if (!known.length || window.Notification.permission !== "granted" || !(window.crypto && window.crypto.subtle)) {
-      return;
+  // Empreinte de l'appareil qu'on tient s'il est déjà inscrit (sa souscription est parmi les
+  // empreintes ``data-endpoints`` de la personne), sinon "".
+  function held(element) {
+    var known = (element.getAttribute("data-endpoints") || "").split(" ").filter(Boolean);
+    if (!known.length || !supported() || window.Notification.permission !== "granted" || !(window.crypto && window.crypto.subtle)) {
+      return Promise.resolve("");
     }
-    navigator.serviceWorker.getRegistration("/").then(function (registration) {
+    return navigator.serviceWorker.getRegistration("/").then(function (registration) {
       return registration ? registration.pushManager.getSubscription() : null;
     }).then(function (subscription) {
       return subscription ? digest(subscription.endpoint) : "";
     }).then(function (hash) {
-      if (hash && known.indexOf(hash) !== -1) {
-        showState(zone, "active");
+      return known.indexOf(hash) !== -1 ? hash : "";
+    }).catch(function () {
+      return "";
+    });
+  }
+
+  // L'appareil qu'on tient, déjà inscrit : la page le dit à la place du bouton (constat R58-1)
+  // et le nomme « Cet appareil » dans la liste (constat R58-4). Sinon, rien ne change.
+  function showActive(zone) {
+    held(zone).then(function (hash) {
+      if (!hash) {
+        return;
       }
-    }).catch(function () {});
+      showState(zone, "active");
+      document.querySelectorAll("[data-endpoint]").forEach(function (item) {
+        var mark = item.querySelector("[data-this]");
+        if (mark) {
+          mark.hidden = item.getAttribute("data-endpoint") !== hash;
+        }
+      });
+    });
+  }
+
+  // Sur l'appareil qui reçoit déjà, la cloche ne propose plus de l'activer (constat R58-4).
+  function hideHint(hint) {
+    held(hint).then(function (hash) {
+      if (hash) {
+        hint.hidden = true;
+      }
+    });
   }
 
   function setup(zone) {
@@ -173,6 +199,10 @@
       setup(root);
     }
     root.querySelectorAll("#ntf-activate").forEach(setup);
+    if (root.matches && root.matches(".ntf-devices-hint[data-endpoints]")) {
+      hideHint(root);
+    }
+    root.querySelectorAll(".ntf-devices-hint[data-endpoints]").forEach(hideHint);
   }
 
   document.addEventListener("htmx:load", function (event) {

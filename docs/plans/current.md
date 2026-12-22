@@ -1097,6 +1097,32 @@ spécifications 023 et 026) et `l6-employes` (`38d2fb9`, complet). Ce lot est se
 - **Reprendre** : kit `.local/kit-lumiere/` (port 8812 : `look.sh start`, `reload`, `stop` ; `serie.sh` pour une série
   de captures, `DOIGT=1` pour un écran tactile ; `e2e-run.sh` comme la CI).
 
+## Grands écrans, bouton du compte, icônes, menu (22.12.2026, D-726 à D-729) — branche locale `grand-ecran`, sans PR
+
+Demandé par la session principale (recette finale, partie E de `corrections-tour-1.md`, hors dépôt), fait par l'agent du
+lot L8. Branche depuis `affichage-groupe-3` (`7a5b9d49`), qu'elle a reprise ensuite (`4a7acc7a`, puis `0c2c0dc6`) ; à
+réunir par la session principale.
+
+- **Fait** : l'application grandit de 100 à 120 % avec un grand écran, et le contenu garde au-delà de 1920 px la largeur
+  qu'il a à 1920 px (D-726, D-607) ; nom de l'entreprise en entier dans le bouton du compte et dans son menu, espace des
+  mots rendu aux boutons et aux champs du bureau (D-727) ; icônes de l'écran d'accueil et de l'onglet, lancement et barre
+  du navigateur au nouvel aspect, faits par `scripts/build_icons.py`, que Bandit relit aussi (D-728) ; la rubrique ouverte
+  du menu ne déplace plus les autres (D-729).
+- **Vérifié** : la règle de D-726 seule ne change pas un point ailleurs, avant et après comparés par un script : 28 pages
+  à 1280 × 720, 118 à 1440 × 900, 87 à 820 × 1180, 31 à 390 × 844. D-727 élargit ensuite les boutons et les champs de 1
+  à 4 px : aucun retour à la ligne de plus, 117 pages de 1024 à 1920 px. À 1920 × 950, 117 pages (Direction, technicien)
+  sans défilement de côté et le menu entier ; il tient à 574 tailles de fenêtre, de 1024 à 2560 px de large et de 600 à
+  1400 px de haut. Regardées en taille réelle : 30 pages à 1920 × 950, sept à 2560 × 1300, planches face à s1-13 et
+  s1-16 (hors dépôt). 413 essais unitaires liés, 70 parcours au navigateur dans les polices de la CI. Un parcours
+  rouge, hérité : `test_field.py` cherchait « Motif » comme un groupe ordinaire, corrigé depuis dans la branche commune
+  (`c4f419ba`). ruff, Bandit, Gitleaks. Pas lancée : la suite entière.
+- **Vu, laissé** : à 1920 px, un texte très long se coupe un peu plus tôt, comme sur un écran de 1600 px (échéances de
+  l'accueil, barres du planning) ; le tableau « Chantiers » de « Tableaux », déjà plus large que son cadre, y défile un
+  peu plus ; icône et lancement pas encore vus sur un vrai téléphone, ni les boutons sous un vrai Windows.
+- **En réunissant** : une hauteur ou une icône du bureau s'écrit en rem, une cible du doigt `var(--touch)` ; une page qui
+  doit prendre toute la largeur au-delà de 1920 px s'ajoute à la règle `(min-width: 1920.01px)` de `site.css` ; la hauteur
+  d'une rubrique du menu se règle par `--nav-h`, jamais par une autre `min-height`.
+
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 
 Demandé par la session principale (plan commun des lots, relectures de JP hors dépôt). Branche `l4a-interventions`, depuis `l1-surete-mots` (elle en reprend chaque tête). Ordre : spécification 023 (rang 3), puis N-B1 (décision 24), N-B2 (décision 25), « À facturer », la fiche, « Suivi » et « Demandes » (décisions 27 et 29), le reste du lot ; planning, tableau de bord et urgences restent au lot L4b, icônes, tuiles et voyants au lot L8.

@@ -17,7 +17,8 @@ from django.utils.html import escape
 
 from apps.directory.models import Building
 from apps.interventions import billing, meetings
-from apps.interventions.models import Absence
+from apps.interventions.models import Absence, Status
+from apps.interventions.planning import find_conflicts
 from apps.notifications import urgent, views, views_urgent
 from apps.notifications.models import (
     Device,
@@ -239,6 +240,22 @@ def test_devices_page_gives_only_digests_of_ones_own_devices(
     assert 'data-state="active"' in page and "Cet appareil reçoit les notifications" in page
 
 
+def test_the_lists_name_the_device_in_hand(login_client, technicien, technicien_b):
+    """Constat R58-4 : chaque appareil de la liste porte l'empreinte de son adresse, et le lien de
+    la cloche celles des appareils de la personne : le script nomme « Cet appareil » et cache le
+    lien sur l'appareil qui reçoit déjà. Jamais les adresses, ni rien d'un autre compte."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    client = login_client(technicien)
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    devices = client.get(reverse("notifications:devices")).content.decode()
+    assert f'data-endpoint="{digest}"' in devices and "Cet appareil</span>" in devices
+    bell = client.get(reverse("notifications:list")).content.decode()
+    assert f'class="hint ntf-devices-hint" data-endpoints="{digest}"' in bell
+    for page in (devices, bell):
+        assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+        assert mine.endpoint not in page and other.endpoint not in page
+
+
 def test_subscribe_creates_the_device_and_sends_a_test(
     login_client, technicien, push_service, django_capture_on_commit_callbacks
 ):
@@ -351,8 +368,60 @@ def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien
         {"mode": Mode.TEAM, "duration": 60, "version": open_request.version + 1},
     )
     assert response.status_code == 200
-    assert escape(views_urgent.STALE_DISPATCH) in response.content.decode()
+    # La phrase finit par le lien « Ouvrir la dernière version » (liste C2, R26-7).
+    assert views_urgent.STALE_DISPATCH in response.content.decode()
     assert not UrgentDispatch.objects.exists()
+
+
+def test_the_answered_urgency_offers_to_start(login_client, bureau, technicien, open_request):
+    """Constat R16-5 : l'urgence prise propose en grand « Démarrer l'intervention », qui démarre
+    vraiment ; une fois démarrée, le bouton disparaît."""
+    sent = urgent.send_designated(
+        open_request,
+        worker=technicien,
+        start=time(9, 7),
+        duration=60,
+        message="",
+        version=open_request.version,
+        actor=bureau,
+    )
+    urgent.answer(sent.dispatch.pk, actor=technicien, accept=True)
+    client = login_client(technicien)
+    card = reverse("notifications:card", args=[sent.dispatch.pk])
+    start = reverse("field:start", args=[open_request.number])
+    page = client.get(card).content.decode()
+    assert f'action="{start}"' in page
+    assert "Démarrer l'intervention</button>" in page
+    token = re.search(r'name="token" value="([^"]+)"', page).group(1)
+    client.post(start, {"token": token})
+    open_request.refresh_from_db()
+    assert open_request.status == Status.EN_COURS
+    assert f'action="{start}"' not in client.get(card).content.decode()
+
+
+def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):
+    """Constat R16-1 : l'urgence envoyée à quelqu'un qui a déjà une intervention à cette heure le
+    dit en une phrase, comme le planning ; jamais le texte du programme."""
+    other = factories.planned(bureau, [technicien], timezone.localdate())
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    data = {
+        "mode": Mode.DESIGNATED,
+        "worker": technicien.pk,
+        "start": "09:07",
+        "duration": 60,
+        "message": "Fuite au 2e",
+        "version": open_request.version,
+    }
+    response = login_client(bureau).post(url, data)
+    assert response.status_code == 302
+    said = [message.message for message in get_messages(response.wsgi_request)]
+    busy = f"Attention : {technicien.display_name} a déjà l'intervention {other.number} le "
+    assert any(text.startswith(busy) for text in said), said
+    for text in said:
+        assert not any(code in text for code in ("<", "=", "datetime", "Conflict")), text
+    open_request.refresh_from_db()
+    conflicts = find_conflicts(open_request)
+    assert conflicts and [str(c) for c in conflicts] == [c.message() for c in conflicts]
 
 
 def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_request):

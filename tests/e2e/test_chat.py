@@ -32,7 +32,7 @@ WIDTHS = (320, 390, 768, 1024, 1280, 1440)
 ARRIVAL_BUDGET_S = 20  # FR-011, SC-002 : chez les autres en 20 s au plus (environ 15 s, D-236)
 PREPARED_BUDGET = 700 * 1024  # field.js, BUDGET : la photo réduite dans le téléphone
 UPLOAD_BUDGET = PREPARED_BUDGET + 8192  # corps de l'envoi : la photo préparée et le formulaire
-SESSION_ENDED = "Votre session est terminée : rechargez la page pour vous reconnecter."
+SESSION_ENDED = "Votre session est finie. Votre saisie est gardée sur cet appareil."
 ARCHIVED = "Ce groupe est archivé"
 ATTACH = "Joindre des photos, des documents (PDF) ou des vidéos, 10 au plus"
 FILES = "/discussions/fichiers/"  # chat:file : rien avant « Lire » (D-515)
@@ -419,12 +419,19 @@ def test_an_ended_session_stops_the_refresh_and_says_so(page: Page):
     page.context.clear_cookies()
     # La page redevient visible : un rafraîchissement part tout de suite.
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    expect(page.locator(".chat-notice", has_text=SESSION_ENDED)).to_be_visible(
-        timeout=ARRIVAL_BUDGET_S * 1000
-    )
+    ended = page.locator("form.chat-compose [role=alert]", has_text=SESSION_ENDED)
+    expect(ended).to_be_visible(timeout=ARRIVAL_BUDGET_S * 1000)
     expect(_compose(page)).to_have_value("Texte à garder")
     expect(_compose(page)).to_be_disabled()
     expect(page.get_by_label(_label("Mot de passe"))).to_have_count(0)
+    # R58-5 : « Se reconnecter », puis la conversation remet le texte, sans autre onglet.
+    page.get_by_role("button", name="Se reconnecter").click()
+    page.get_by_label(_label("Identifiant")).fill("technicien.demo")
+    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    expect(page).to_have_url(url)
+    expect(_compose(page)).to_have_value("Texte à garder")
+    expect(page.get_by_role("status").filter(has_text="Votre saisie a été gardée")).to_be_visible()
 
 
 @PHONE
@@ -476,12 +483,10 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
         page.get_by_role("button", name="Rétablir les notifications de ce groupe").click()
         mute = page.get_by_role("button", name="Couper les notifications de ce groupe")
         expect(mute).to_be_visible()
-        # Au doigt (décision 17, I-23) : 44 px de haut, sans changer la ligne de l'en-tête.
+        # Au doigt (décision 17, I-23) : 44 px de haut (tests/e2e/test_chat_phone.py, D-701).
         page.set_viewport_size({"width": 390, "height": 844})
-        line = page.locator(".chat-subtitle").bounding_box()
         box = mute.bounding_box()
         assert box and box["height"] >= 44 - 0.5, box
-        assert line and line["height"] < 44, line
         _no_csp_violation(page)
     _read_by_the_technician(browser, url, name)
 

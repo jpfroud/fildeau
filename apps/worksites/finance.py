@@ -574,6 +574,23 @@ class BudgetLine:
         return duration_label(self.use.over_minutes) if self.use and self.use.over else ""
 
 
+def budget_line(worksite, hours) -> BudgetLine | None:
+    """Le budget d'un chantier face à ses heures (``WorksiteHours`` ou ``None``) ; rien sans
+    budget."""
+    planned = worksite.hours_budget
+    if planned is None:
+        return None
+    return BudgetLine(planned, budget_use(getattr(hours, "minutes", None), planned))
+
+
+def hours_line(hours, budget: BudgetLine | None) -> str:
+    """« 45 h 21 sur 120 h (38 %) », ou « 45 h 21 » sans budget (lot L5, C-G16) : la même ligne sur
+    la fiche et au récapitulatif ; vide sans l'app des heures."""
+    if budget is not None and budget.use is not None:
+        return f"{budget.done} sur {budget.planned} ({budget.use.percent} %)"
+    return hours.total if hours else ""
+
+
 @dataclass(frozen=True)
 class FinanceCard:
     """Contenu de la carte, construit côté serveur. ``profit`` et ``rate`` n'existent que pour
@@ -648,9 +665,7 @@ def card(
         frozen = CARD_FROZEN["invoiced"]
     deposits = deposit_lines(worksite, removable=not frozen)
     minutes = getattr(hours, "minutes", None)
-    budget = None
-    if worksite.hours_budget is not None:
-        budget = BudgetLine(worksite.hours_budget, budget_use(minutes, worksite.hours_budget))
+    budget = budget_line(worksite, hours)
     extra = {}
     if direction:
         rate = current_rate()

@@ -138,7 +138,7 @@ def test_a_group_message_comes_after_the_whole_head(login_client, bureau):
     content = page.content.decode()
     assert "Notifications de ce groupe coupées." in content
     assert (
-        content.index('class="chat-subtitle"')
+        content.index('class="chat-head-actions"')
         < content.index('class="messages"')
         < content.index('class="chat-thread"')
     )

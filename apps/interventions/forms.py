@@ -7,9 +7,9 @@ il est alors repris s'il est déjà connu, ou créé à l'enregistrement (D-023 
 from django import forms
 from django.core.exceptions import ValidationError
 
-from apps.directory import normalize, pickers
+from apps.directory import addresses, normalize, pickers
 from apps.directory import services as directory
-from apps.directory.forms import clean_postal_code
+from apps.directory.forms import PhoneField, clean_postal_code
 from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
 from . import attachments
@@ -55,6 +55,9 @@ class DirectoryChoices:
             data[f"{prefix}_name"] = ""
             if required:
                 self.add_error(f"{prefix}_name", self.REQUESTER_MISSING)
+                # Tout ce qui manque est dit du premier coup, le type aussi (R25-13, R31-3, D-664).
+                if not data.get(f"{prefix}_kind"):
+                    self.add_error(f"{prefix}_kind", self.REQUESTER_KIND_MISSING)
             return
         kind = data.get(f"{prefix}_kind")
         if not kind:
@@ -123,7 +126,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
     building_id = forms.IntegerField(required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
@@ -134,9 +137,11 @@ class RequestForm(DirectoryChoices, forms.Form):
     location_kind = forms.ChoiceField(required=False, choices=LocationKind.choices)
     floor = forms.CharField(required=False, max_length=50)
     designation = forms.CharField(required=False, max_length=100)
+    # « C'est le demandeur » (R05-5, R05-6, D-735) : le contact est la personne de « Demandeur ».
+    contact_is_requester = forms.BooleanField(required=False)
     contact_id = forms.IntegerField(required=False, min_value=1)
     contact_name = forms.CharField(required=False, max_length=200)
-    contact_phone = forms.CharField(required=False, max_length=50)
+    contact_phone = PhoneField(required=False, max_length=50)
     contact_role = forms.ChoiceField(
         label="Rôle du contact",
         required=False,
@@ -147,7 +152,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     # Concierge de l'immeuble (spéc. 023, FR-025, D-616) : même sélecteur que le contact.
     concierge_id = forms.IntegerField(required=False, min_value=1)
     concierge_name = forms.CharField(required=False, max_length=200)
-    concierge_phone = forms.CharField(required=False, max_length=50)
+    concierge_phone = PhoneField(required=False, max_length=50)
     # Objet facultatif (F1, D-190, FR-001) : le titre de l'intervention partout.
     subject = forms.CharField(
         label="Objet",
@@ -180,7 +185,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     invoice_id = forms.IntegerField(required=False, min_value=1)
     invoice_name = forms.CharField(required=False, max_length=200)
     invoice_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    invoice_phone = forms.CharField(required=False, max_length=50)
+    invoice_phone = PhoneField(required=False, max_length=50)
     invoice_email = forms.EmailField(required=False)
 
     def clean_subject(self) -> str:
@@ -224,18 +229,26 @@ class RequestForm(DirectoryChoices, forms.Form):
             self._clean_new_location()
 
     def _clean_new_location(self) -> None:
+        """Étage et logement sont facultatifs : une maison n'en a pas, un bon ne les dit pas
+        toujours ; vides, le lieu est l'adresse seule (constat R05-2, D-737)."""
         data = self.cleaned_data
         kind = data.get("location_kind") or LocationKind.LOGEMENT
         data["location_kind"] = kind
-        floor_key = normalize.floor_key(data.get("floor"))
-        designation_key = normalize.designation_key(data.get("designation"))
-        if kind == LocationKind.PARTIE_COMMUNE and not designation_key:
+        if kind == LocationKind.PARTIE_COMMUNE and not normalize.designation_key(
+            data.get("designation")
+        ):
             self.add_error("designation", "Indiquez l'emplacement de la partie commune.")
-        elif kind == LocationKind.LOGEMENT and not floor_key and not designation_key:
-            self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
 
     def _clean_contact(self) -> None:
         data = self.cleaned_data
+        if data.get("contact_is_requester"):
+            # La case cache le contact choisi ou écrit : il ne compte plus, ses erreurs non plus.
+            # Une personne choisie ne sert qu'à reconnaître le demandeur (``requester_on_site``).
+            for name in ("contact_id", "contact_name", "contact_phone"):
+                self.errors.pop(name, None)
+            data["contact"] = Person.objects.filter(pk=data.get("contact_id")).first()
+            data["contact_name"] = data["contact_phone"] = ""
+            return
         data["contact"] = self._existing(Person.objects, "contact_id", "Ce contact")
         if not normalize.text(data.get("contact_name")):
             data["contact_name"] = ""
@@ -256,10 +269,23 @@ class RequestForm(DirectoryChoices, forms.Form):
         location = self._chosen(Location.objects.select_related("building"), "location_id")
         if location and building and location.building_id != building.pk:
             location = None
+        requester = self._requester_picker("requester")
+        contact = pickers.contact_picker(
+            selected=self._chosen(Person.objects, "contact_id"),
+            values={
+                "name": self._submitted("contact_name"),
+                "phone": self._submitted("contact_phone"),
+            },
+            errors=self._picker_errors(id="contact_id", name="contact_name", phone="contact_phone"),
+        )
         return {
-            "requester": self._requester_picker("requester"),
+            "requester": requester,
             "invoice": self._requester_picker("invoice"),
             "building": self._building_picker(building),
+            # L'adresse du client, proposée tant qu'aucun immeuble n'est choisi (R56-1, D-731).
+            "own_address": addresses.own_address(
+                requester.selected if building is None else None, place=self._typed_place()
+            ),
             "location": pickers.location_picker(
                 building=building,
                 selected=location,
@@ -272,16 +298,8 @@ class RequestForm(DirectoryChoices, forms.Form):
                     id="location_id", kind="location_kind", floor="floor", designation="designation"
                 ),
             ),
-            "contact": pickers.contact_picker(
-                selected=self._chosen(Person.objects, "contact_id"),
-                values={
-                    "name": self._submitted("contact_name"),
-                    "phone": self._submitted("contact_phone"),
-                },
-                errors=self._picker_errors(
-                    id="contact_id", name="contact_name", phone="contact_phone"
-                ),
-            ),
+            "same": pickers.SamePerson(self._same_person(requester, contact), requester.who),
+            "contact": contact,
             "concierge": pickers.person_picker(
                 "concierge",
                 selected=self._concierge(building),
@@ -294,6 +312,18 @@ class RequestForm(DirectoryChoices, forms.Form):
                 ),
             ),
         }
+
+    def _same_person(self, requester, contact) -> bool:
+        """« C'est le demandeur » : cochée d'avance pour un particulier, sauf si un contact est déjà
+        écrit (un bon) ; ensuite, telle que la personne l'a laissée (D-735)."""
+        ticked = self["contact_is_requester"].value()
+        if ticked is None:
+            return requester.who_kind == RequesterKind.PARTICULIER and not contact.filled
+        return bool(ticked)
+
+    def _typed_place(self) -> str:
+        """Clé de l'adresse écrite dans les champs, pour ne pas proposer la même."""
+        return normalize.building_key(*(self._submitted(name) for name in BUILDING_FIELDS))
 
     def _concierge(self, building):
         """Concierge choisi ; à l'ouverture, celui de l'immeuble, sauf si un bon en nomme un
@@ -317,6 +347,10 @@ class RequestUpdateForm(RequestForm):
             "building_id": intervention.location.building_id,
             "location_id": intervention.location_id,
             "location_kind": intervention.location.kind,
+            # Jamais cochée d'avance ici : corriger autre chose n'ajoute pas un contact (D-735).
+            "contact_is_requester": directory.is_requester(
+                intervention.onsite_contact, intervention.requester
+            ),
             "contact_id": intervention.onsite_contact_id,
             "contact_role": intervention.onsite_contact_role or ContactRole.OCCUPANT,
             "subject": intervention.subject,
@@ -349,6 +383,24 @@ class MultipleFileField(forms.FileField):
         return [super(MultipleFileField, self).clean(item, initial) for item in items if item]
 
 
+# Qui voit les autres documents (D-643) : les deux ronds de « Documents » d'un chantier, mêmes
+# valeurs, pour que core/field.js grise « Montré au technicien » quand « Contient des prix » est
+# coché ; le serveur refait le contrôle.
+OFFICE_ONLY = "bureau"
+SHOWN = "equipe"
+VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (SHOWN, "Montré au technicien")]
+PRICES_HIDDEN = (
+    "Un document qui contient des prix reste au bureau : choisissez «\u00a0Bureau "
+    "seulement\u00a0» ou décochez «\u00a0Contient des prix\u00a0»."
+)
+
+
+# Qui voit le fichier, en une phrase directe, sous chaque tuile : « Nouvelle intervention » et
+# « Ajouter un fichier » de la fiche disent la même chose (D-468, D-643, constat R05-9).
+BON_SEEN = "Caché au technicien ; vous pourrez le lui montrer."
+DOCUMENTS_SEEN = "« Bureau seulement » d'avance ; vous pourrez les montrer au technicien."
+
+
 class AttachmentForm(forms.Form):
     """Bon de travail et autres documents (FR-025, FR-026), reconnus d'après leur contenu.
 
@@ -358,21 +410,37 @@ class AttachmentForm(forms.Form):
     work_order_file = forms.FileField(
         label="Bon de travail",
         required=False,
-        help_text=f"{FILES_HINT} Non visible par le technicien, sauf si vous le décidez.",
+        help_text=f"{FILES_HINT} {BON_SEEN}",
         widget=forms.FileInput(attrs={"accept": ACCEPTED_FILES}),
     )
     documents = MultipleFileField(
         label="Autres documents",
         required=False,
-        help_text=f"{FILES_HINT} Visibles par le technicien, sauf si vous le décidez.",
+        help_text=f"{FILES_HINT} {DOCUMENTS_SEEN}",
+    )
+    # « Contient des prix » et « Bureau seulement » d'avance, comme un document de chantier
+    # (C-G11, D-643).
+    has_prices = forms.BooleanField(
+        label="Contient des prix",
+        required=False,
+        help_text="Un document qui contient des prix reste au bureau.",
+        widget=forms.CheckboxInput(attrs={"data-office-only": "visibility"}),
+    )
+    visibility = forms.ChoiceField(
+        label="Visibilité",
+        choices=VISIBILITY,
+        initial=OFFICE_ONLY,
+        required=False,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Montré au technicien : le technicien affecté le voit au téléphone.",
     )
 
     # Sous chaque tuile de « Nouvelle intervention », qui voit le fichier ; les formats sont dits
-    # une fois au-dessus des deux (D-468). Le bon reste caché au technicien et les autres documents
-    # lui restent visibles tant que le bureau ne change rien sur la fiche (D-020).
+    # une fois au-dessus des deux (D-468). Le bon et les autres documents restent au bureau tant
+    # qu'il ne les montre pas (D-020, D-643).
     WHO_SEES = {
-        "work_order_file": "Caché au technicien ; vous pourrez le lui montrer.",
-        "documents": "Visibles par le technicien ; vous pourrez les cacher.",
+        "work_order_file": BON_SEEN,
+        "documents": DOCUMENTS_SEEN,
     }
 
     def __init__(self, *args, require_file: bool = False, formats_above: bool = False, **kwargs):
@@ -399,6 +467,10 @@ class AttachmentForm(forms.Form):
             except ValidationError as error:
                 self.add_error(name, error)
         cleaned["files"] = checked
+        shown = cleaned.get("visibility") == SHOWN
+        if shown and cleaned.get("has_prices"):
+            self.add_error("visibility", PRICES_HIDDEN)
+        cleaned["shown"] = shown
         return cleaned
 
     @property

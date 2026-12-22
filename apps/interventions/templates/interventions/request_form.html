@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load texts %}
+{% load static texts %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -10,9 +10,9 @@
   {# Blocs neutres : un gabarit qui étend celui-ci (bon reçu, spec 009) y ajoute son contenu. #}
   {% block form_intro %}{% endblock %}
   {% comment %}
-  Trois groupes dans l'ordre de lecture du téléphone (spéc. 023, D-468) : qui et où ; la demande et
-  son rendez-vous ; pièces jointes et facture. Dès 1024 px, le premier et le dernier à gauche, la
-  demande et le rendez-vous à droite, sur la hauteur des deux.
+  Trois groupes dans l'ordre de lecture du téléphone (spéc. 023, D-468, D-792) : qui et où ; la
+  demande, son rendez-vous et ses pièces jointes ; la facture. Dès 1024 px, le premier et le dernier
+  à gauche, l'autre à droite, sur la hauteur des deux.
   {% endcomment %}
   {% block form %}<form method="post" class="request-form" novalidate{% if attachment_form %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
@@ -28,7 +28,8 @@
     </div>
     {% if intervention %}<input type="hidden" name="version" value="{{ form.version.value }}">{% endif %}
 
-    <div class="request-who">
+    {# hx-vals et hx-include : chaque choix de ce groupe dit que la page montre « Son adresse » et quels client et immeuble sont choisis (R56-1, D-731). #}
+    <div class="request-who" hx-vals='{"adresse": "1"}' hx-include="[name='requester_id'], [name='building_id']">
       <fieldset class="section">
         <legend>Demandeur</legend>
         {% include pickers.requester.template with picker=pickers.requester %}
@@ -36,12 +37,15 @@
 
       <fieldset class="section">
         <legend>Lieu</legend>
+        {# Avant les champs qu'elle remplit : on la voit avant de commencer à taper. #}
+        {% include pickers.own_address.template with picker=pickers.own_address %}
         {% include pickers.building.template with picker=pickers.building %}
         {% include pickers.location.template with picker=pickers.location %}
       </fieldset>
 
-      <fieldset class="section">
+      <fieldset id="contact-sur-place" class="section">
         <legend>Contact sur place <span class="optional">(facultatif)</span></legend>
+        {% include pickers.same.template with picker=pickers.same %}
         {% include pickers.contact.template with picker=pickers.contact %}
         <div class="field">{{ form.contact_role.as_field_group }}</div>
       </fieldset>
@@ -49,7 +53,7 @@
       {# Concierge de l'immeuble (spéc. 023, FR-025, D-616) : noté sur l'immeuble, rempli d'avance ensuite. #}
       <fieldset class="section">
         <legend>Concierge de l'immeuble <span class="optional">(facultatif)</span></legend>
-        <p class="hint">Noté sur l'immeuble pour ses prochaines interventions. Pour le retirer, modifiez l'immeuble.</p>
+        <p class="hint">Noté sur l'immeuble pour ses prochaines interventions.</p>
         {% include pickers.concierge.template with picker=pickers.concierge %}
       </fieldset>
     </div>
@@ -80,9 +84,7 @@
           </fieldset>
         {% endwith %}
       {% endif %}
-    </div>
 
-    <div class="request-more">
       {% if attachment_form %}
         {# Repliée au téléphone par core/field.js (data-fold-below), sauf erreur ou fichiers à joindre à nouveau ; ouverte dès 1024 px et sans script (D-468). #}
         <details class="section fold attachments" open{% if not attachment_form.errors and not attachment_form.sent_files %} data-fold-below="64rem"{% endif %}>
@@ -93,9 +95,14 @@
             {% block work_order_field %}<div class="field{% if attachment_form.work_order_file.errors %} has-error{% endif %}">{{ attachment_form.work_order_file.as_field_group }}</div>{% endblock %}
             <div class="field{% if attachment_form.documents.errors %} has-error{% endif %}">{{ attachment_form.documents.as_field_group }}</div>
           </div>
+          {# Pour les deux tuiles, donc sous elles et sur toute la largeur (D-643, D-792). #}
+          <div class="field">{{ attachment_form.has_prices.as_field_group }}</div>
+          <div class="field{% if attachment_form.visibility.errors %} has-error{% endif %}">{{ attachment_form.visibility.as_field_group }}</div>
         </details>
       {% endif %}
+    </div>
 
+    <div class="request-more">
       {# Facture au demandeur par défaut : la partie s'ouvre pour un autre destinataire, ou avec une valeur ou une erreur (D-468). #}
       <details class="section fold invoice"{% if pickers.invoice.filled %} open{% endif %}>
         <summary>Facturer à quelqu'un d'autre</summary>
@@ -112,4 +119,5 @@
       {% block cancel_link %}{% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% else %}{% url 'interventions:list' as to_plan_url %}<a class="button secondary" href="{{ back_url|default:to_plan_url }}">Annuler</a>{% endif %}{% endblock %}
     </div>
   </form>{% endblock %}
+  <script src="{% static 'directory/pickers.js' %}" defer></script>
 {% endblock %}

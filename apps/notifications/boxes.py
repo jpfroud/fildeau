@@ -11,6 +11,7 @@ Les gabarits du planning ne nomment aucune route de cette app (tests/test_bounda
 from django.utils import timezone
 
 from apps.interventions.extensions import Box
+from apps.interventions.services import PLANNABLE
 
 from . import urgent
 from .models import Mode, State, UrgentDispatch
@@ -21,7 +22,8 @@ WAITING_BOX = "notifications/boxes/waiting.html"
 
 
 def _office(intervention) -> list[Box]:
-    dispatch = urgent.open_dispatch(intervention)
+    # Terminée ou annulée : plus d'état ni de renvoi, même avant la tâche de la minute (R16-4).
+    dispatch = urgent.open_dispatch(intervention) if intervention.status in PLANNABLE else None
     can_send = intervention.status in urgent.DESIGNATED_STATUSES
     if dispatch is None and not can_send:
         return []
@@ -41,6 +43,8 @@ def _office(intervention) -> list[Box]:
 
 
 def _field(user, intervention) -> list[Box]:
+    if intervention.status not in PLANNABLE:
+        return []
     dispatch = urgent.open_dispatch(intervention)
     if dispatch is None or dispatch.mode != Mode.DESIGNATED or dispatch.worker_id != user.pk:
         return []
@@ -51,7 +55,12 @@ def waiting_for(user) -> list[UrgentDispatch]:
     """Urgences qui attendent la réponse de cette personne : envoyée à elle, ou proposée."""
     designated = UrgentDispatch.objects.filter(mode=Mode.DESIGNATED, state=State.SENT, worker=user)
     offered = UrgentDispatch.objects.filter(mode=Mode.TEAM, state=State.PROPOSED, recipients=user)
-    found = (designated | offered).distinct().select_related("intervention__location__building")
+    found = (
+        (designated | offered)
+        .filter(intervention__status__in=PLANNABLE)
+        .distinct()
+        .select_related("intervention__location__building")
+    )
     return list(found.order_by("-sent_at", "-pk"))
 
 

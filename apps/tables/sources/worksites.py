@@ -31,6 +31,7 @@ from ..columns import Column, Link, Note, Pill, Table, steps_text
 from ..forms import FilterForm, choice
 
 NOUN = ("chantier", "chantiers")
+ACTIVE_NOUN = ("chantier actif", "chantiers actifs")
 TABLE = Table(
     slug="chantiers",
     title="Chantiers",
@@ -43,35 +44,43 @@ TABLE = Table(
         Column("place", "Lieu", wide=True),
         Column("manager", "Responsable"),
         Column("state", "État"),
-        Column("progress", "Avancement", nowrap=True),  # « 2 étapes sur 4 » jamais coupé
-        Column("due", "Échéance", "date"),
-        Column("late", "Retard", "days", tone="late"),
+        # Recette R37-6 (D-786) : les montants, que la Direction compare, avant les dates.
         Column("quote", "Devis", "money"),
         Column("deposits", "Acomptes", "money"),
         Column("remaining", "Reste à facturer", "money"),
+        Column("profit", "Rentabilité", "profit", roles="direction", note=finance.PROFIT_RESERVE),
+        Column("progress", "Avancement", nowrap=True),  # « 2 étapes sur 4 » jamais coupé
+        Column("due", "Échéance", "date"),
+        Column("late", "Retard", "days", tone="late"),
         Column("budget", "Budget d'heures", "minutes"),
         Column("hours", "Heures du chantier", "minutes"),
         Column("works", "Travaux à facturer", "int"),
-        Column("profit", "Rentabilité", "profit", roles="direction", note=finance.PROFIT_RESERVE),
     ),
     sort="number",
+    source_order=True,  # recette R55-4 : les chantiers actifs, puis les plus récents
+    frozen=2,  # recette R37-6 : le nom et le numéro restent en vue
     empty="Aucun chantier ne correspond à ces filtres.",
     nothing="Aucun chantier pour l'instant.",
 )
 HOURS_MISSING = Note("Heures pas disponibles")
 ZERO = Decimal("0.00")
 FINISHED = frozenset({states.FINISHED, states.INVOICED})
-# Par défaut tous les chantiers sauf les annulés (spec, cas limites) ; puis les filtres de la
-# liste des chantiers (lot F5).
-NOT_CANCELLED = frozenset(states.STATES) - {states.CANCELLED}
+# Recette R55-4 (D-658) : par défaut les chantiers actifs (en préparation ou en cours), comme la
+# liste des chantiers ; puis ses autres filtres (lot F5), « Tous » compris.
+ACTIVE = states.FILTERS[states.DEFAULT_FILTER][1]
 STATES = [
-    ("", "Tous sauf les annulés"),
-    *((name, label) for name, (label, _states) in states.FILTERS.items()),
+    ("", states.FILTERS[states.DEFAULT_FILTER][0]),
+    *(
+        (name, label)
+        for name, (label, _states) in states.FILTERS.items()
+        if name != states.DEFAULT_FILTER
+    ),
 ]
+SHOW_ALL = "etat=tous"
 
 
 class Filters(FilterForm):
-    search_help = "Numéro, nom, client ou lieu."
+    search_help = "Numéro, nom, client, adresse, devis ou facture."
     etat = choice("État", STATES)
     responsable = choice("Responsable", [("", "Tous")])
     retard = forms.BooleanField(label="En retard", required=False)
@@ -107,8 +116,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
     if filters["responsable"]:
         queryset = queryset.filter(manager_id=filters["responsable"])
     if filters["q"]:
-        queryset = queryset.filter(search_filter(filters["q"], with_client=True))
-    wanted = states.FILTERS[filters["etat"]][1] if filters["etat"] else NOT_CANCELLED
+        queryset = queryset.filter(search_filter(filters["q"], office=True))
+    wanted = states.FILTERS[filters["etat"]][1] if filters["etat"] else ACTIVE
     found = []
     for worksite in queryset.with_progress(today):
         summary = states.summary(worksite, today)
@@ -116,6 +125,9 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             found.append((worksite, summary))
     if not found:
         return []
+    # Recette R55-4 (D-658) : les chantiers suivis d'abord, puis les plus récents ; un clic sur
+    # un titre de colonne trie comme avant.
+    found.sort(key=lambda pair: (not pair[1].is_active, _recent_first(pair[0])))
     ids = [worksite.pk for worksite, _summary in found]
     deposits = dict(
         Deposit.objects.filter(worksite_id__in=ids, removed_at__isnull=True)
@@ -136,7 +148,10 @@ def rows(user, filters: dict, today: date) -> list[dict]:
     lines = []
     for worksite, summary in found:
         money = finance.balance(worksite.quote_amount, [deposits.get(worksite.pk, ZERO)])
-        remaining = None if summary.state == states.INVOICED else money.remaining
+        # Recette R55-4 (D-658) : « Voir tous » montre aussi les annulés ; un chantier annulé ne
+        # sera plus facturé, son reste s'écrit « — » comme celui d'un chantier facturé.
+        closed = summary.state in {states.INVOICED, states.CANCELLED}
+        remaining = None if closed else money.remaining
         if filters["reste"] and not remaining:
             continue
         minutes = getattr(recorded.get(worksite.pk), "minutes", None)
@@ -166,6 +181,18 @@ def rows(user, filters: dict, today: date) -> list[dict]:
     return lines
 
 
+def _recent_first(worksite) -> tuple[int, int]:
+    """« CH-2026-012 » avant « CH-2025-480 » : l'année, puis le rang, du plus récent au plus
+    ancien (le numéro suit toujours ``NUMBER_PATTERN``)."""
+    _prefix, year, rank = worksite.number.split("-")
+    return -int(year), -int(rank)
+
+
 def anything(user, today: date) -> bool:
     """Un chantier que ce compte voit, quels que soient les filtres."""
     return worksites_visible_to(user).exists()
+
+
+def overall(user) -> int:
+    """Tous les chantiers que ce compte voit (« 33 chantiers actifs sur 479 », R55-4)."""
+    return worksites_visible_to(user).count()

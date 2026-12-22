@@ -13,9 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
-from apps.core.seen import locked_row
+from apps.core.seen import locked_row, reopen, sentences
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import Intervention, duration_label
+from apps.interventions.forms_field import StartForm
+from apps.interventions.models import Intervention, Status, duration_label
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
 from apps.interventions.views_field import route_url
 
@@ -27,9 +28,9 @@ authenticated = access_policy("authenticated")
 office = access_policy("office")
 direction = access_policy("direction")
 
-STALE_DISPATCH = (
+STALE_DISPATCH = reopen(
     "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
-    "envoyée. Rechargez la page pour voir la dernière version, puis envoyez-la de nouveau."
+    "envoyée. Envoyez-la de nouveau depuis sa dernière version."
 )
 NO_LONGER_CURRENT = "Cette urgence n'est plus en cours."
 
@@ -68,8 +69,11 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
-                for alert in [*sent.conflicts, *sent.absences]:
-                    messages.warning(request, str(alert))
+                # Une phrase pour chaque alerte, comme le planning (constat R16-1).
+                for conflict in sent.conflicts:
+                    messages.warning(request, conflict.message())
+                for alert in sent.absences:
+                    messages.warning(request, alert)
             else:
                 proposal = urgent.propose_to_team(
                     intervention,
@@ -130,7 +134,7 @@ def resend(request, pk):
     try:
         urgent.resend(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(request, f"Urgence {found.intervention.number} renvoyée.")
     return redirect("interventions:detail", found.intervention.number)
@@ -143,7 +147,7 @@ def withdraw(request, pk):
     try:
         urgent.withdraw(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(
             request,
@@ -235,6 +239,14 @@ def card(request, pk):
             and found.intervention.location.building.concierge_id is not None
         ),
         "answer_form": AnswerForm(),
+        # La suite en grand une fois l'urgence prise, comme sur la fiche (constat R16-5).
+        "start_form": (
+            StartForm()
+            if current
+            and found.state in (State.ACKNOWLEDGED, State.TAKEN)
+            and found.intervention.status == Status.PLANIFIEE
+            else None
+        ),
     }
     return render(request, "notifications/card.html", context)
 

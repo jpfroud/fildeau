@@ -83,6 +83,16 @@ def test_name_and_logo_appear_in_the_header(boss, login_client, technicien):
     assert 'name="remove_logo"' in settings_page
 
 
+def test_the_account_menu_gives_the_whole_company_name(boss, login_client, technicien):
+    """Le bouton du compte coupe un nom de plus d'une trentaine de lettres ; le menu qu'il ouvre
+    le donne en entier (R57-10, D-727). Pas encore de nom : pas de ligne vide."""
+    line = '<p class="who who-org">'
+    assert line not in boss.get(reverse("home")).content.decode()
+    name = "Entreprise Fictive de Plomberie et de Chauffage SA"
+    boss.post(URL, {"company_name": name})
+    assert f"{line}{name}</p>" in login_client(technicien).get(reverse("home")).content.decode()
+
+
 def test_the_header_keeps_its_logo_while_the_account_only_reaches_one_page(
     boss, login_client, make_user
 ):

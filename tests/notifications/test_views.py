@@ -2,6 +2,7 @@
 T017 à T020 ; contracts/routes.md). Tests négatifs : chacun ne voit que ce qui le concerne.
 """
 
+import hashlib
 import json
 import re
 from datetime import time, timedelta
@@ -219,6 +220,20 @@ def test_devices_page_lists_ones_own_devices(login_client, technicien, technicie
     assert "Recevez sur cet appareil" in page
     assert page.count('class="card ntf-device"') == 1
     assert "Activer sur cet appareil" in page
+
+
+def test_devices_page_gives_only_digests_of_ones_own_devices(
+    login_client, technicien, technicien_b, push_keys
+):
+    """Constat R58-1 : le script reconnaît l'appareil qu'on tient, déjà inscrit, et le dit à la
+    place du bouton ; la page n'en donne que les empreintes, et seulement celles de la personne."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    assert f'data-endpoints="{digest}"' in page
+    assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+    assert mine.endpoint not in page and other.endpoint not in page
+    assert 'data-state="active"' in page and "Cet appareil reçoit les notifications" in page
 
 
 def test_subscribe_creates_the_device_and_sends_a_test(

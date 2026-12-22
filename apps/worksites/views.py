@@ -19,14 +19,24 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.directory import services as directory
 
-from . import boxes, files, services, sheets, states
+from . import boxes, files, services, sheets, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
-from .forms import AnnounceForm, InvoiceForm, StepForm, WorksiteForm, search_filter
+from .forms import (
+    AnnounceForm,
+    InvoiceForm,
+    StepForm,
+    UsualStepsForm,
+    WorksiteForm,
+    planned_steps,
+    search_filter,
+)
 from .models import Step
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
 announcer = access_policy("subcontractor")
+USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
+USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
 # Ordre de la liste : en cours d'abord (les retards avec eux), puis en préparation, terminés,
@@ -155,7 +165,8 @@ def detail(request, number):
     return render(request, "worksites/detail.html", context)
 
 
-def _form_page(request, form, *, worksite=None, title):
+def _form_page(request, form, *, worksite=None, title, plan=None):
+    """Page de la fiche ; à la création, les lignes des étapes habituelles (rang 10, D-485)."""
     return render(
         request,
         "worksites/form.html",
@@ -164,6 +175,7 @@ def _form_page(request, form, *, worksite=None, title):
             "pickers": form.pickers(),
             "number": worksite and worksite.number,
             "title": title,
+            "plan": plan,
         },
     )
 
@@ -205,21 +217,34 @@ def _save_cover(request, worksite, uploaded) -> bool:
     return True
 
 
+def _created_text(worksite, steps: int) -> str:
+    if not steps:
+        return f"Chantier {worksite.number} créé."
+    plural = "s" if steps > 1 else ""
+    return f"Chantier {worksite.number} créé avec {steps} étape{plural}."
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def create(request):
-    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation »."""
+    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation ». Les étapes
+    habituelles cochées sont créées avec lui, avec son équipe par défaut (rang 10, D-485) ; une
+    seule ligne refusée et rien n'est créé."""
+    title = "Nouveau chantier"
     if request.method != "POST":
-        return _form_page(request, WorksiteForm(), title="Nouveau chantier")
+        plan = planned_steps(labels=usual.labels())
+        return _form_page(request, WorksiteForm(), title=title, plan=plan)
     form = WorksiteForm(request.POST, request.FILES)
-    if not form.is_valid():
-        return _form_page(request, form, title="Nouveau chantier")
+    plan = planned_steps(request.POST)
+    plan_ok = plan.is_valid() if plan.is_bound else True
+    if not (form.is_valid() and plan_ok):
+        return _form_page(request, form, title=title, plan=plan)
     data = form.cleaned_data
     try:
         requester, building = _directory_choices(form, request.user)
     except ValidationError as error:
         form.add_error(None, error)
-        return _form_page(request, form, title="Nouveau chantier")
+        return _form_page(request, form, title=title, plan=plan)
     worksite = services.create_worksite(
         actor=request.user,
         name=data["name"],
@@ -231,9 +256,39 @@ def create(request):
         hours_budget=data["hours_budget"],
         manager=data["manager"],
     )
+    rows = plan.chosen() if plan.is_bound else []
+    for row in rows:
+        services.add_step(
+            worksite,
+            actor=request.user,
+            label=row["label"],
+            start_date=row["start_date"],
+            end_date=row["end_date"],
+            team=data["team"],
+        )
     _save_cover(request, worksite, data.get("cover_upload"))
-    messages.success(request, f"Chantier {worksite.number} créé.")
+    messages.success(request, _created_text(worksite, len(rows)))
     return to_detail(worksite)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def usual_steps_settings(request):
+    """Onglet « Étapes des chantiers » de Paramètres (rang 10, D-485) : la liste proposée à
+    « Nouveau chantier », réglée par le bureau (Direction et Bureau)."""
+    if request.method == "POST":
+        form = UsualStepsForm(request.POST)
+        if form.is_valid():
+            try:
+                changed = usual.save(form.cleaned_data["labels"], actor=request.user)
+            except ValidationError as error:
+                form.add_error("labels", error)
+            else:
+                messages.success(request, USUAL_STEPS_SAVED if changed else USUAL_STEPS_SAME)
+                return redirect("usual_steps:settings")
+    else:
+        form = UsualStepsForm(initial={"labels": "\n".join(usual.labels())})
+    return render(request, "worksites/usual_steps.html", {"form": form})
 
 
 @office

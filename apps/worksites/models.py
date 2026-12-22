@@ -543,6 +543,31 @@ class LabourCost(models.Model):
         return f"CHF {self.hourly_rate} de l'heure"
 
 
+class UsualSteps(models.Model):
+    """Étapes habituelles proposées cochées à « Nouveau chantier » (lot L5, rang 10, D-485) :
+    une seule ligne, identifiant 1, écrite au premier enregistrement du bureau dans Paramètres ;
+    tant qu'elle manque, la liste du client (``usual.DEFAULTS``). Une étape par ligne du texte."""
+
+    labels = models.TextField("étapes habituelles", blank=True)
+    updated_at = models.DateTimeField("réglées le", default=timezone.now)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="réglées par",
+        on_delete=models.PROTECT,
+        related_name="usual_steps_updates+",
+    )
+
+    class Meta:
+        verbose_name = "étapes habituelles"
+        verbose_name_plural = "étapes habituelles"
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="worksites_usualsteps_single_row"),
+        ]
+
+    def __str__(self) -> str:
+        return self.labels
+
+
 class Photo(models.Model):
     """Photo réduite d'un chantier, d'une étape, d'une observation ou d'un travail
     supplémentaire (FR-014, D-227 ; spec 020).

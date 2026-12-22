@@ -58,15 +58,20 @@ TABS = {
         Tab("fleet:map", "Carte du jour"),
         Tab("fleet:vehicles", "Véhicules"),
     ),
+    # Pages de la Direction (D-144), sauf les étapes habituelles des chantiers, que le Bureau
+    # règle aussi (lot L5, rang 10, D-485) : il ne voit que cet onglet (D-345).
     "settings": (
-        Tab("site_settings", "Entreprise"),
-        Tab("working_hours", "Horaires"),
-        Tab("staff:holidays", "Jours fériés"),
-        Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
-        Tab("intake:mailbox", "Bons régie"),
-        Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
-        Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
-        Tab("hourly_cost:settings", "Coût horaire"),  # F7 (D-334) : rentabilité des chantiers
+        Tab("site_settings", "Entreprise", policy="direction"),
+        Tab("working_hours", "Horaires", policy="direction"),
+        Tab("staff:holidays", "Jours fériés", policy="direction"),
+        Tab("phrases:list", "Phrases types", policy="direction"),  # F1 (D-196)
+        Tab("intake:mailbox", "Bons régie", policy="direction"),
+        # F2 : délai d'alerte des urgences
+        Tab("notifications:settings", "Notifications", policy="direction"),
+        Tab("stock:settings", "Dépôt", policy="direction"),  # F9 (D-293) : notifications de prise
+        # F7 (D-334) : rentabilité des chantiers
+        Tab("hourly_cost:settings", "Coût horaire", policy="direction"),
+        Tab("usual_steps:settings", "Étapes des chantiers"),
     ),
     # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
     "depot": (
@@ -140,6 +145,8 @@ EXACT = {
     "notifications:dispatch": "interventions",
     # Lot F7 (spec 020) : le coût horaire moyen, onglet de Paramètres (Direction).
     "hourly_cost:settings": "settings",
+    # Lot L5 (rang 10, D-485) : les étapes habituelles de « Nouveau chantier ».
+    "usual_steps:settings": "settings",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).

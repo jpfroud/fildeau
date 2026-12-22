@@ -14,6 +14,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Case, Q, When
+from django.forms.utils import ErrorDict
 from django.urls import reverse
 from django.utils import timezone
 
@@ -370,6 +371,108 @@ class StepForm(forms.Form):
         if start and end and end < start:
             self.add_error("end_date", ORDER_FIRST)
         return cleaned
+
+
+class PlannedStepForm(forms.Form):
+    """Une étape habituelle de « Nouveau chantier » (lot L5, rang 10, D-485) : cochée, elle est
+    créée avec le chantier et demande son nom et ses dates ; décochée, elle n'est pas lue."""
+
+    chosen = forms.BooleanField(label="Étape", required=False)
+    label = forms.CharField(label="Nom de l'étape", required=False, max_length=MAX_LABEL)
+    start_date = forms.DateField(
+        label="Début",
+        required=False,
+        widget=DATE_INPUT,
+        error_messages={"invalid": "Date de début invalide."},
+    )
+    end_date = forms.DateField(
+        label="Fin",
+        required=False,
+        widget=DATE_INPUT,
+        error_messages={"invalid": "Date de fin invalide."},
+    )
+
+    def __init__(self, *args, number=1, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.number = number
+        self.fields["chosen"].label = f"Étape {number}"
+        # Nom lu par les lecteurs d'écran : la ligne, en plus du mot affiché (WCAG 2.5.3).
+        for name, text in (("label", "Nom"), ("start_date", "Début"), ("end_date", "Fin")):
+            self.fields[name].widget.attrs["aria-label"] = f"{text} de l'étape {number}"
+
+    def full_clean(self):
+        super().full_clean()
+        if self.is_bound and not self.cleaned_data.get("chosen"):
+            # Décochée : rien n'est créé, rien n'est contrôlé (une date à moitié tapée comprise).
+            self._errors = ErrorDict()
+            self.cleaned_data = {"chosen": False}
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("chosen"):
+            return cleaned
+        cleaned["label"] = " ".join((cleaned.get("label") or "").split())
+        if not cleaned["label"]:
+            self.add_error("label", "Indiquez le nom de l'étape, ou décochez-la.")
+        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        if not start and "start_date" not in self.errors:
+            self.add_error("start_date", "Indiquez la date de début, ou décochez l'étape.")
+        if not end and "end_date" not in self.errors:
+            self.add_error("end_date", "Indiquez la date de fin, ou décochez l'étape.")
+        if start and end and end < start:
+            self.add_error("end_date", ORDER_FIRST)
+        return cleaned
+
+
+class BasePlannedSteps(forms.BaseFormSet):
+    """Lignes d'étapes de « Nouveau chantier » : les étapes habituelles, 10 au plus."""
+
+    default_error_messages = {
+        **forms.BaseFormSet.default_error_messages,
+        "too_many_forms": "10 étapes au plus à la création : ajoutez les autres sur la fiche.",
+    }
+
+    def get_form_kwargs(self, index):
+        return {**super().get_form_kwargs(index), "number": index + 1}
+
+    def chosen(self) -> list[dict]:
+        """Étapes cochées, dans l'ordre de la page (la fiche les range ensuite par dates)."""
+        return [form.cleaned_data for form in self.forms if form.cleaned_data.get("chosen")]
+
+
+PlannedSteps = forms.formset_factory(
+    PlannedStepForm,
+    formset=BasePlannedSteps,
+    extra=0,
+    max_num=10,
+    absolute_max=10,
+    validate_max=True,
+)
+PLANNED_PREFIX = "etapes"
+
+
+def planned_steps(data=None, labels=()):
+    """Lignes d'étapes : vides et cochées pour la page, lues de l'envoi sinon. Un envoi sans ses
+    lignes (page ouverte avant la mise en ligne, D-071) n'en a aucune."""
+    if data is None:
+        initial = [{"chosen": True, "label": label} for label in labels]
+        return PlannedSteps(prefix=PLANNED_PREFIX, initial=initial)
+    if f"{PLANNED_PREFIX}-TOTAL_FORMS" not in data:
+        return PlannedSteps(prefix=PLANNED_PREFIX, initial=[])
+    return PlannedSteps(data, prefix=PLANNED_PREFIX)
+
+
+class UsualStepsForm(forms.Form):
+    """Étapes habituelles, une par ligne (lot L5, rang 10, D-485) ; le contrôle est celui du
+    service (``usual.clean``)."""
+
+    labels = forms.CharField(
+        label="Étapes habituelles",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 6}),
+        help_text="Une étape par ligne, dans l'ordre du chantier : 10 au plus. Elles sont "
+        "proposées cochées à « Nouveau chantier », avec leurs dates à remplir.",
+    )
 
 
 class InvoiceForm(forms.Form):

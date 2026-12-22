@@ -766,6 +766,18 @@ Aucune : chaque choix de cette revue a une réponse (décisions automatiques aut
 
 Suppressed findings: none.
 
+## Ajouts du lot L5 (22.12.2026) : demandes du client
+
+Demandes relevées par la relecture de couverture (rangs 10, 12 et 17) ; décisions D-485 à D-491. Chaque ajout reprend les règles et les chaînes existantes ; aucune migration ne réécrit de données (D-071).
+
+### Étapes habituelles (US8, FR-080 à FR-082, D-485)
+
+- Modèle `UsualSteps` (`apps/worksites/models.py`, migration `0004_usual_steps`, table neuve) : une ligne, identifiant 1 (contrainte), texte d'une étape par ligne, dernier réglage (qui, quand). Pas de ligne : la liste du client, écrite dans le code (`apps/worksites/usual.py`, `DEFAULTS`) ; la migration n'écrit aucune donnée (le contrôle des migrations refuse `RunPython`).
+- `apps/worksites/usual.py` : `labels()`, `clean()` (120 caractères, 10 lignes), `save()` sous verrou de la ligne, au journal (`worksite.usual_steps`, ancienne et nouvelle liste).
+- « Nouveau chantier » : un jeu de formulaires (`PlannedSteps`, préfixe `etapes`, 10 au plus, `absolute_max`), une ligne décochée vidée de ses erreurs ; la vue crée le chantier puis `services.add_step` pour chaque ligne cochée, avec l'équipe par défaut, dans la transaction de la requête (`ATOMIC_REQUESTS`). Un envoi sans formulaire de gestion (page d'avant la mise en ligne) : aucune ligne.
+- Paramètres : `/reglages/etapes-des-chantiers/` (`apps/worksites/urls_usual.py`, nom `usual_steps:settings`, politique `office`) ; onglet de `apps/core/sections.py`, les autres onglets de Paramètres marqués `direction` (pages déjà réservées à la Direction) pour que le Bureau ne voie que celui-ci ; seul `core/sections.py` nomme la route (`tests/test_boundaries.py`, `USUAL_STEPS_LINKS`).
+- Essais : `tests/worksites/test_usual_steps.py` (réglage, journal, refus, 403 du terrain, onglets du Bureau, création avec et sans lignes, refus sans dates, tout ou rien, trop de lignes).
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

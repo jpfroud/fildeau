@@ -20,6 +20,12 @@ Session autonome (JP injoignable, consigne de la session principale du 19.12.202
 - Q: Quand une étape est-elle en retard, et quand la Direction est-elle notifiée ? → A: en retard dès le lendemain de sa date de fin si elle n'est pas terminée (affichage immédiat) ; notification par la cloche et les appareils, non urgente, à chaque compte actif de la Direction, au premier contrôle d'un jour ouvré (jour d'ouverture de l'entreprise, du lundi au vendredi par défaut, hors jours fériés et fermetures) à partir de 7 h ; une seule par étape et par date de fin ; un seul message par chantier et par contrôle s'il a plusieurs étapes nouvellement en retard (D-223).
 - Q: Que peut-on encore changer sur un chantier facturé, et qui peut annuler un chantier ? → A: un chantier facturé ne change plus d'étapes (ajout, dates, équipes, fin, réouverture, retrait) ; photos, observations, plans et documents restent possibles ; pour corriger, le bureau efface d'abord la référence de facture (au journal) ; le bureau annule un chantier non facturé et réactive un chantier annulé, tel qu'il était (D-224).
 
+### Session 2026-12-22 (lot L5, demandes du client)
+
+Demandes du client relevées par la relecture de couverture (rangs 10, 12 et 17, 22.12.2026) ; chaque réponse est l'option recommandée par l'agent, consignée dans `docs/project/decisions.md` comme « Proposé (agent, lot L5, 22.12.2026), à valider au premier usage ».
+
+- Q: Où se règlent les étapes habituelles, qui les règle, et que devient une étape cochée sans dates ? → A: dans Paramètres, onglet « Étapes des chantiers », par le bureau (Direction et Bureau ; le Bureau ne voit que cet onglet) ; une étape par ligne, 10 au plus ; tant que la liste n'a jamais été enregistrée, celle du client (« Dépose », « Colonnes et dérivations », « Appareillage ») ; à la création, une étape cochée demande son nom et ses dates, sinon rien n'est créé et la page le dit ligne par ligne (D-485).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Le bureau crée un chantier et ses étapes (Priority: P1)
@@ -144,6 +150,24 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 
 ---
 
+### User Story 8 - Les étapes habituelles proposées à la création (Priority: P2)
+
+Le bureau retape à chaque chantier les mêmes étapes : dépose, colonnes et dérivations, appareillage. « Nouveau chantier » les propose cochées, modifiables, avec leurs dates sur le même écran ; elles sont créées avec le chantier et son équipe par défaut. La liste se règle dans Paramètres.
+
+**Why this priority**: demande du client (rang 10 de la relecture de couverture, 22.12.2026) ; elle épargne la saisie de trois étapes à chaque chantier, sans changer le reste du parcours.
+
+**Independent Test**: le Bureau ouvre « Nouveau chantier », trouve les trois étapes cochées, renomme la première, décoche la deuxième, donne les dates des deux autres et crée le chantier : il a deux étapes, avec l'équipe par défaut, et ses dates sont celles des étapes ; une étape cochée sans dates refuse l'envoi, et rien n'est créé ; le Bureau change la liste dans Paramètres ; un technicien reçoit 403 sur le réglage.
+
+**Acceptance Scenarios**:
+
+1. **Given** le Bureau connecté et une liste jamais réglée, **When** il ouvre « Nouveau chantier », **Then** il voit « Dépose », « Colonnes et dérivations » et « Appareillage », cochées, chacune avec son nom modifiable, son début et sa fin.
+2. **Given** ces trois lignes, **When** il décoche la deuxième, remplit les dates des deux autres et crée le chantier, **Then** le chantier a deux étapes, avec ces noms et ces dates, et l'équipe par défaut dans chacune ; le message dit « créé avec 2 étapes ».
+3. **Given** une ligne cochée sans dates ou sans nom, ou dont la fin précède le début, **When** il crée le chantier, **Then** la page revient avec le message sous la ligne, ce qui était saisi est gardé, et rien n'est créé (ni chantier ni étape).
+4. **Given** le Bureau ou la Direction, **When** il ouvre Paramètres, « Étapes des chantiers », écrit une étape par ligne et enregistre, **Then** « Nouveau chantier » propose cette liste, dans cet ordre ; le changement est au journal ; une liste vide ne propose rien.
+5. **Given** un technicien ou un sous-traitant, **When** il ouvre ou envoie le réglage, ou envoie « Nouveau chantier » avec des étapes, **Then** il reçoit 403, et rien ne change.
+
+---
+
 ### Edge Cases
 
 - Chantier sans étape : « En préparation », « Dates à fixer », 0 %, absent du planning ; il ne peut pas être « Terminé ».
@@ -225,6 +249,12 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 - **FR-061**: Le bureau DOIT pouvoir saisir, corriger ou effacer la référence de facture d'un chantier terminé, sur la fiche : saisie, il devient « Facturé » ; effacée, il redevient « À facturer » ; chaque changement au journal ; le technicien ne voit que « Terminé ». Les étapes d'un chantier facturé NE DOIVENT plus changer (ajout, dates, équipes, fin, réouverture, retrait), pour personne ; photos, observations, plans et documents restent possibles.
 - **FR-062**: Le bureau DOIT pouvoir annuler un chantier non facturé et réactiver un chantier annulé, tel qu'il était, au journal ; un chantier annulé garde toutes ses données (B-77).
 
+**Étapes habituelles (US8, lot L5, D-485)**
+
+- **FR-080**: « Nouveau chantier » DOIT proposer les étapes habituelles, chacune cochée, avec son nom modifiable, sa date de début et sa date de fin, sur le même écran que la fiche ; chaque étape cochée DOIT être créée avec le chantier, avec l'équipe par défaut choisie ; une étape décochée n'est ni créée ni contrôlée. La modification d'un chantier ne les propose pas.
+- **FR-081**: Une étape cochée sans nom, sans date de début ou de fin, ou dont la fin précède le début, DOIT refuser l'envoi avec un message sous sa ligne ; rien n'est alors créé (ni chantier ni étape), et la saisie revient telle quelle. Dix étapes au plus à la création ; un envoi sans les lignes des étapes (page ouverte avant la mise en ligne, D-071) crée le chantier seul, comme avant.
+- **FR-082**: Le bureau (Direction et Bureau) DOIT régler la liste dans Paramètres, onglet « Étapes des chantiers » : une étape par ligne, 120 caractères et 10 étapes au plus, dans l'ordre du chantier ; tant qu'elle n'a jamais été enregistrée, la liste du client est proposée (« Dépose », « Colonnes et dérivations », « Appareillage ») ; chaque changement passe au journal ; changer la liste ne touche aucune étape déjà créée. Le Bureau ne voit, dans Paramètres, que cet onglet ; le terrain reçoit 403.
+
 **Transverse**
 
 - **FR-070**: Chaque droit DOIT être contrôlé côté serveur, par objet, et couvert par des tests négatifs pour chaque rôle et chaque nouvelle adresse.
@@ -243,6 +273,7 @@ Un chantier dont toutes les étapes sont terminées est « Terminé » ; pour le
 - **Observation** : un texte daté d'une personne, rattaché au chantier ou à une étape, avec ses photos.
 - **Plan ou document** : un fichier rangé avec le chantier ; nature (plan ou document), « contient des prix », « visible par l'équipe ».
 - **Historique** : les entrées du journal du chantier (fins, réouvertures, changements), lues sur la fiche par le bureau.
+- **Étapes habituelles** (lot L5) : la liste proposée à « Nouveau chantier », une seule pour l'entreprise, réglée par le bureau ; son dernier réglage (qui, quand).
 
 ## Success Criteria *(mandatory)*
 

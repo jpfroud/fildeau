@@ -1574,8 +1574,10 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
     upcoming = later.annotate(start_minute=START_MINUTE).order_by(
         "appointment_start_date", "start_minute", "number"
     )[:UPCOMING]
+    # « À poursuivre » sans nouvelle date (recette R12-4, D-758) : reste dans « Pas encore
+    # terminées », compté sur la tuile, jusqu'à ce que le bureau lui donne une nouvelle date.
     late = (
-        mine.filter(appointment_end_date__lt=day, status__in=FIELD_OPEN)
+        mine.filter(appointment_end_date__lt=day, status__in=(*FIELD_OPEN, Status.A_POURSUIVRE))
         .annotate(start_minute=START_MINUTE)
         .order_by("appointment_start_date", "start_minute", "number")
     )

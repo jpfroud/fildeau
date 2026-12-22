@@ -37,7 +37,16 @@ from .forms_field import (
     TimeEntryForm,
     VisitForm,
 )
-from .models import MAX_DAY_MINUTES, AttachmentKind, VisitOutcome, duration_label
+from .models import (
+    IN_PLANNING,
+    MAX_DAY_MINUTES,
+    AttachmentKind,
+    ContinueReason,
+    Status,
+    VisitOutcome,
+    continue_reason_text,
+    duration_label,
+)
 from .views import with_workers
 
 field = access_policy("field")
@@ -241,6 +250,11 @@ def detail(request, number):
         )
     )
     material = list(intervention.material_lines.filter(removed_at__isnull=True))
+    passages = list(
+        intervention.visits.only(
+            "intervention_id", "recorded_at", "outcome", "proof", "signer_name"
+        )
+    )
     context = {
         "intervention": intervention,
         "files": files,
@@ -256,9 +270,9 @@ def detail(request, number):
         "material": material,
         "tile_states": _tile_states(intervention, entries, material),
         # Issue et preuve de chaque passage (FR-010) ; jamais l'image de la signature.
-        "visits": intervention.visits.only(
-            "intervention_id", "recorded_at", "outcome", "proof", "signer_name"
-        ),
+        "visits": passages,
+        # Pourquoi il faut y retourner, en tête (recette R12-1) : même replanifiée.
+        "continue_note": _continue_note(intervention, passages),
         # Chronomètre commun (lot F6, D-263) : qui l'a démarré et quand, s'il tourne.
         "timer": fieldwork.timer_among(intervention.assignments.all(), request.user),
         "others": [
@@ -407,6 +421,33 @@ def _finish_values(timer, now) -> tuple[dict, bool]:
         "duration": elapsed,
         "outside_hours": True,
     }, False
+
+
+def _continue_note(intervention, passages) -> str:
+    """« À poursuivre depuis le 23.12 : pièce manquante, Thermostat 200 litres à commander. »
+    (recette R12-1, D-759) : tant que le dernier passage est « À poursuivre » et que le travail
+    n'est pas fini, même quand le bureau a donné une nouvelle date ; vide sinon."""
+    kind = intervention.continue_reason_kind
+    if not kind or intervention.status not in IN_PLANNING:
+        return ""
+    ordered = sorted(passages, key=lambda visit: (visit.recorded_at, visit.pk))
+    waiting = intervention.status == Status.A_POURSUIVRE
+    if not waiting and (not ordered or ordered[-1].outcome != VisitOutcome.A_POURSUIVRE):
+        return ""
+    reasons = [visit for visit in ordered if visit.outcome == VisitOutcome.A_POURSUIVRE]
+    label = (
+        ""
+        if kind == ContinueReason.AUTRE
+        else continue_reason_text(kind, intervention.continue_access, "")
+    )
+    parts = (label[:1].lower() + label[1:], intervention.continue_reason.strip())
+    words = ", ".join(part for part in parts if part)
+    if words and words[-1] not in ".!?":
+        words += "."
+    if not reasons:  # motif d'avant les passages : sans la date
+        return f"À poursuivre : {words}"
+    since = timezone.localtime(reasons[-1].recorded_at)
+    return f"À poursuivre depuis le {since:%d.%m} : {words}"
 
 
 @field

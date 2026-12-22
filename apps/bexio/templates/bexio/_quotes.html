@@ -1,10 +1,10 @@
-{# Devis acceptés de bexio (spec 022, US6, FR-040, FR-041) : lecture seule ; « Utiliser ce devis » remplit « Nouveau chantier », rien n'est enregistré sans « Enregistrer ». #}
-<section class="card stack bx-quotes" aria-labelledby="bx-quotes">
-  <h2 class="card-title" id="bx-quotes">Devis acceptés dans bexio</h2>
+{# Devis acceptés de bexio (spec 022, US6, FR-040, FR-041) : lecture seule ; « Utiliser ce devis » remplit « Nouveau chantier », rien n'est enregistré sans « Créer le chantier ». #}
+<section class="card bx-quotes" aria-labelledby="bx-quotes">
+  <h2 class="card-title i-receipt" id="bx-quotes">Devis acceptés dans bexio</h2>
   {% if error %}
     <p class="hint" role="status">Devis bexio indisponibles pour le moment. {{ error }}</p>
   {% elif quotes %}
-    <p class="hint">Choisir un devis remplit le formulaire ci-dessous ; rien n'est enregistré avant « Enregistrer ».</p>
+    <p class="hint">Choisir un devis remplit le formulaire ci-dessous ; rien n'est enregistré avant «&nbsp;Créer le chantier&nbsp;».</p>
     <ul class="bx-quote-list">
       {% for quote in quotes %}
         <li class="bx-quote">

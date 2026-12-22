@@ -386,7 +386,9 @@ def intervention_draft(request, number):
 @require_http_methods(["GET", "POST"])
 def worksite_draft(request, number):
     """Brouillon d'un chantier terminé (US5, R8) : même geste que pour une intervention."""
-    site = get_object_or_404(Worksite.objects.select_related("requester"), number=number)
+    site = get_object_or_404(
+        Worksite.objects.select_related("requester", "building"), number=number
+    )
     plan = drafts.worksite_plan(site)
     connection = bexio_connection.current(request)
     if request.method != "POST":

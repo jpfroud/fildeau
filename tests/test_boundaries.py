@@ -494,8 +494,18 @@ TABLE_LINKS = {
 # La couche du haut (lot F11) : elle lit toutes les apps et nomme leurs routes (liste fermée du
 # sous-traitant) ; les tests des liens ne portent que sur les apps du dessous.
 TOP = {"subcontractors"}
-# Lot F13 : seul l'onglet « bexio » de Paramètres nomme une route de bexio hors de l'app.
-BEXIO_LINKS = {"core/sections.py": ["bexio:settings"]}
+# Lot F13 : seules les rubriques du menu nomment des routes de bexio hors de l'app : l'onglet
+# « bexio » de Paramètres et, pour marquer la rubrique ouverte (comparées, jamais construites :
+# elles n'existent pas sans activation), ses recherches, ses contacts et ses brouillons.
+BEXIO_LINKS = {
+    "core/sections.py": [
+        "bexio:articles",
+        "bexio:contact_",
+        "bexio:intervention_draft",
+        "bexio:settings",
+        "bexio:worksite_draft",
+    ]
+}
 
 # Liens des autres apps vers les pages des sous-traitants (lot F11) : l'onglet « Sous-traitants »
 # de la rubrique « Chantiers » et la rubrique de son accueil (D-304) ; la route ``home`` mène à

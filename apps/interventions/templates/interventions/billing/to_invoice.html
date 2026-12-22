@@ -38,8 +38,10 @@
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td class="ts-labelled" data-label="Heures">{{ total|default:"Aucune heure" }}</td>
               <td class="ts-labelled" data-label="Heures facturables">{{ billable.billable_text|default:"—" }}{% if billable.counted is not None %}<span class="hint">durée comptée</span>{% endif %}</td>
-              <td class="row-end ts-labelled" data-label="Dépassement">{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }}</span>{% else %}—{% endif %}{% invoice_notes intervention %}{% include "interventions/_row_go.html" %}</td>
+              <td class="row-end ts-labelled" data-label="Dépassement">{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }}</span>{% else %}—{% endif %}{% include "interventions/_row_go.html" %}</td>
             </tr>
+            {# Note d'une app du dessus (bexio, lot F13) sur toute la largeur, sous sa rangée : dans la dernière colonne, elle serrait les noms et étirait la rangée. #}
+            {% invoice_notes intervention as note %}{% if note %}<tr class="row-below"><td colspan="8">{{ note }}</td></tr>{% endif %}
           {% endfor %}
         </tbody>
       </table>

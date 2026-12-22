@@ -991,6 +991,9 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 /* Ligne de contexte facultative de l'en-tête (N-G16, D-365) : travail, rue, état, sous le titre et
    alignés sur lui ; discrète, elle dit de quoi parle la page. */
 .page-head:has(> .head-context) { flex-wrap: wrap; row-gap: 0.2rem; }
+/* Au téléphone, un titre long se plie à côté du bouton « ‹ » comme sans contexte, au lieu de passer
+   dessous et de laisser le bouton seul sur sa ligne. */
+.page-head:has(> .head-context) > h1 { flex-basis: 0; }
 .head-context { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-width: 0; margin: 0; color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .page-head > .back ~ .head-context { padding-left: calc(44px + 0.75rem); }
 /* Ligne de titre avec bouton retour carré (M1, M2). */
@@ -1355,6 +1358,13 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 44px; }
   html .dash-planning .week-nav a.week-step { min-width: 44px; }
   html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Sur tablette aussi, où les règles du téléphone ne valent pas : la recherche d'une liste et les
+     liens seuls de « Nouveau chantier » et de « Client et équipe ». */
+  html .list-search--bar input[type="search"] { min-height: 44px; }
+  html .ws-plan-settings a, html .ws-facts dd > a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (pointer: coarse) and (min-width: 48rem) {
+  html a.row-go { right: 0.1rem; width: 44px; min-height: 44px; margin-top: -22px; }
 }
 .button.secondary, button.secondary {
   color: var(--text);
@@ -1540,6 +1550,11 @@ table.row-table td.row-action { width: 1%; text-align: right; }
 }
 @media (min-width: 48.01rem) and (max-width: 71.99rem) {
   table.row-table .col-opt { display: none; }
+}
+/* Au téléphone, les rangées sont des cartes : une rue longue y passe à la ligne, au lieu de
+   dépasser de sa carte et de faire glisser toute la liste. */
+@media (max-width: 48rem) {
+  .row-street { white-space: normal; overflow-wrap: anywhere; text-wrap-style: pretty; }
 }
 /* Rue longue (passe bureau et tablette, D-361) : dès 769 px, elle passe à la ligne au lieu
    d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
@@ -6360,51 +6375,95 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 
 /* bexio (lot F13, spec 022) : onglet de Paramètres, contact d'un demandeur, préparation d'un
    brouillon, notes d'« À facturer » et de la carte « Suivi financier », devis acceptés de
-   « Nouveau chantier ». Classes bx- seulement ; les cartes, boutons, champs et avis restent
-   ceux du socle. Tout nom, numéro ou texte venu de bexio passe à la ligne (pire cas à 320 px). */
-.bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; margin-top: 0.35rem; font-size: 0.875rem; overflow-wrap: break-word; min-width: 0; }
-/* Coupée entre les mots : `anywhere` laissait un tableau réduire la colonne à une lettre (QA du
-   kit, 22.12.2026). L'ancre du retour de « Préparer » garde la ligne visible sous l'en-tête. */
-.bx-note[id] { scroll-margin-top: 6rem; }
-/* Largeur d'un formulaire simple (décision 14 de la passe bureau : 46rem), dans l'onglet, les pages
-   de bexio et les blocs posés dans « Nouveau chantier » et la fiche d'un demandeur. */
-.bx-connection, .bx-article, .bx-page, .bx-quotes, .bx-requester { max-width: 46rem; }
+   « Nouveau chantier ». En-têtes, cartes, champs, choix, recherches, boutons, pastilles et
+   confirmations sont ceux du modèle commun (D-364 à D-369, D-392) ; les classes bx- n'ajoutent que
+   ce qu'il n'a pas. Tout texte venu de bexio passe à la ligne (pire cas à 320 px). */
+/* Largeur d'un formulaire simple (décision 14 de la passe bureau : 46rem) dans l'onglet et les
+   pages de bexio ; les devis acceptés ont celle du formulaire « Nouveau chantier » dessous, qui
+   passe à deux colonnes dès 1280 px. */
+.bx-connection, .bx-article, .bx-page, .bx-quotes { max-width: 46rem; }
+@media (min-width: 80rem) { .bx-quotes { max-width: 93rem; } }
+/* Faits dans une carte : la liste d'une fiche, sans second cadre dans le premier. */
+dl.details.bx-facts { margin: 0 0 1rem; padding: 0; background: none; border: 0; box-shadow: none; }
+.bx-page > .hint { margin-bottom: 0.9rem; }
+.bx-lines { margin: 0; overflow-wrap: anywhere; }
+.bx-lines > li:first-child { margin-top: 0; }
+.bx-report { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 0; }
+.bx-report .hint { flex: 1 1 15rem; margin: 0; }
+.bx-article .list-search--bar { margin-bottom: 1rem; }
+/* Contacts et articles trouvés : un par ligne, avec tout ce qui les distingue. */
+div.bx-picks { grid-template-columns: minmax(0, 1fr); }
+div.bx-picks label > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+div.bx-picks .hint { display: block; margin: 0.1rem 0 0; }
+div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem; }
+/* Titre et pastille d'état d'une carte : le titre se plie d'abord ; la pastille ne passe dessous que
+   si elle ne tient plus à côté (« À renouveler » sortait de l'écran à 320 px). */
+:is(.bx-header, .bx-connection, .bx-article, .bx-requester) .card-head { flex-wrap: wrap; }
+:is(.bx-connection, .bx-article, .bx-requester) .card-head h2 { flex: 1 1 0; }
+.bx-problems .dash-row-sub { overflow-wrap: anywhere; }
+/* Brouillon et signaux d'une ligne d'« À facturer ». L'ancre du retour de « Préparer » garde la
+   ligne visible sous l'en-tête. */
+.bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
+.bx-note[id] { scroll-margin-top: 10rem; }
+.fin-line > .bx-note:has(.bx-draft, .bx-flag) { flex: 1 1 100%; padding: 0 0.75rem 0.4rem; }
 .bx-draft { color: var(--sky-text); }
-.bx-flag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; overflow-wrap: break-word; }
-.bx-link { color: var(--accent); font-weight: 600; }
-.bx-header-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
-.bx-header-row .card-title { margin: 0; }
-.bx-refresh { margin: 0; }
-.bx-subtitle { margin: 0.5rem 0 0; font-size: 1rem; color: var(--label); }
-.bx-problems, .bx-lines { overflow-wrap: anywhere; }
-.bx-state { margin: 0; }
-.bx-ok strong { color: var(--green-text); }
-.bx-facts { display: grid; gap: 0.5rem; margin: 0; }
-.bx-facts > div { display: grid; gap: 0.1rem; }
-.bx-facts dt { color: var(--label); font-size: 0.875rem; }
-.bx-facts dd { margin: 0; overflow-wrap: anywhere; }
-.bx-scopes { margin: 0; padding-left: 1.25rem; }
-.bx-scopes li { margin: 0.25rem 0; }
-.bx-confirm > summary { list-style: none; cursor: pointer; width: fit-content; }
-.bx-confirm > summary::-webkit-details-marker { display: none; }
-.bx-confirm[open] > summary { margin-bottom: 0.75rem; }
-.bx-choices { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
-.bx-choices > legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
-.bx-choice { display: flex; gap: 0.6rem; align-items: flex-start; min-height: 2.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; overflow-wrap: anywhere; min-width: 0; }
-.bx-choice:has(input:checked) { border-color: var(--active-edge); background: var(--accent-soft); }
-.bx-choice input { flex: none; margin: 0.2rem 0 0; accent-color: var(--primary-edge); }
-.bx-quote-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.bx-flag { padding: 0.15rem 0.6rem; border-radius: 0.85rem; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; }
+.bx-link { display: inline-flex; align-items: center; min-height: 1.75rem; color: var(--accent); font-weight: 600; }
+/* « À facturer » : à 1280 px, un nom de régie sur trois lignes au plus et le lieu sur deux ; sur
+   deux et une, ils étaient coupés. */
+table.row-table:has(td.ts-labelled) .clamp-2 { -webkit-line-clamp: 3; line-clamp: 3; }
+table.row-table:has(td.ts-labelled) td.row-place .hint { white-space: normal; }
+/* Une ligne sous sa rangée, dans le même cadre et sur toute sa largeur : dans la dernière colonne,
+   la note serrait les noms et la rangée prenait dix lignes. */
+@media (min-width: 48.01rem) {
+  table.row-table tr:has(+ tr.row-below) > td { border-bottom: 0; }
+  table.row-table tr:has(+ tr.row-below) > td:first-child { border-bottom-left-radius: 0; }
+  table.row-table tr:has(+ tr.row-below) > td:last-child { border-bottom-right-radius: 0; }
+  table.row-table tbody tr.row-below > td {
+    position: relative;
+    padding: 0 0.8rem 0.6rem;
+    background: rgba(9, 26, 38, 0.96);
+    border: 1px solid var(--edge);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+  }
+  /* L'espace entre deux rangées, rempli entre une rangée et sa ligne. */
+  table.row-table tr.row-below > td::before {
+    content: "";
+    position: absolute;
+    right: -1px;
+    bottom: 100%;
+    left: -1px;
+    height: 0.55rem;
+    background: rgba(9, 26, 38, 0.96);
+    border: solid var(--edge);
+    border-width: 0 1px;
+  }
+}
+@media (max-width: 48rem) {
+  table.row-table tbody tr:has(+ tr.row-below) { margin-bottom: 0; padding-bottom: 0.2rem; border-bottom: 0; border-radius: 12px 12px 0 0; }
+  /* Un pixel l'une sur l'autre : sans lui, un filet noir les sépare sur un écran à 1,5 point par pixel. */
+  table.row-table tbody tr.row-below { margin-top: -1px; padding-top: 0; background: rgba(9, 26, 38, 0.96); border-top: 0; border-radius: 0 0 12px 12px; }
+}
+/* « Chantiers terminés » : un nom long passe à la ligne au lieu d'être coupé (au téléphone, la
+   pastille lui laissait la place de deux mots). */
+.ws-to-invoice .dash-row-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+.bx-quote-list { display: grid; gap: 0; margin: 0.7rem 0 0; padding: 0; list-style: none; }
 .bx-quote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .bx-quote:first-child { border-top: 0; padding-top: 0; }
 .bx-quote > .hint { grid-column: 1; margin: 0; }
 .bx-use { grid-column: 2; grid-row: 1 / span 2; }
-.fin-deposit .bx-deposit { flex-basis: 100%; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-.bx-deposit .bx-flag { margin-left: 0.25rem; }
+/* Acomptes : ce que bexio en dit sous chacun ; un filet entre deux acomptes, sinon on ne sait plus
+   à qui est la note. */
+.bx-deposit { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 0.2rem 0.5rem; align-items: baseline; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 .bx-when { font-size: 0.8125rem; }
+.fin-deposits:has(.bx-deposit) { gap: 0; }
+.fin-deposits:has(.bx-deposit) > .fin-deposit { padding: 0.45rem 0; }
+.fin-deposits:has(.bx-deposit) > .fin-deposit + .fin-deposit { border-top: 1px solid var(--border); }
 @media (max-width: 40rem) {
   .bx-quote { grid-template-columns: minmax(0, 1fr); }
   .bx-use { grid-column: 1; grid-row: auto; justify-self: start; }
 }
 @media (pointer: coarse) {
-  .bx-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .bx-link { min-height: 2.75rem; }
 }

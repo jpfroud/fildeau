@@ -83,7 +83,24 @@ def test_lines_show_prepare_then_the_draft_and_what_changed(
     assert "Modifiée depuis la préparation" not in page
     TimeEntry.objects.filter(intervention=item).update(end_time=time(10))
     page, _ = page_queries(client)
-    assert "Modifiée depuis la préparation du brouillon : heures facturables" in page
+    assert "Modifiée depuis la préparation du brouillon&nbsp;: heures facturables" in page
+
+
+def test_the_note_has_its_own_row_under_the_line(
+    linked, bexio_fake, login_client, bureau, technicien, monkeypatch
+):
+    """Dans la dernière colonne, la note serrait les noms : elle a sa ligne, sous sa rangée ; sans
+    note, le tableau n'a pas de ligne de plus."""
+    client = login_client(bureau)
+    item = finished(bureau, technicien)
+    page, _ = page_queries(client)
+    line = page.index(f">{item.number}<")
+    below = page.index('<tr class="row-below"><td colspan="8">')
+    assert line < below < page.index(f'id="i-{item.number}"')
+    assert "<tr" not in page[below + 1 : page.index(f'id="i-{item.number}"')]
+    monkeypatch.setattr(extensions, "_invoice_notes", [])
+    page, _ = page_queries(client)
+    assert "row-below" not in page
 
 
 def test_at_most_three_more_queries_whatever_the_number_of_lines(

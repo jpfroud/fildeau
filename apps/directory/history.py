@@ -47,16 +47,20 @@ def company_blocks(request, company) -> list[SafeString]:
     return [provider(request, company=company) for provider in _company_providers]
 
 
-def register_requester(provider: Provider) -> Provider:
-    """Bloc de la fiche d'un demandeur (lot L5, D-490), enregistré une seule fois par fonction."""
+def register_requester(provider: Provider, *, first: bool = False) -> Provider:
+    """Bloc de la fiche d'un demandeur (lot L5, D-490), enregistré une seule fois par fonction.
+
+    ``first`` : avant les autres, juste après les coordonnées. C'est la place du contact bexio
+    (lot F13), qui dit qui est le demandeur et non ce qu'il a demandé.
+    """
     if provider not in _requester_providers:
-        _requester_providers.append(provider)
+        _requester_providers.insert(0 if first else len(_requester_providers), provider)
     return provider
 
 
 def requester_blocks(request, requester) -> list[SafeString]:
-    """Blocs de la fiche d'un demandeur, dans l'ordre des apps ; un bloc vide ne compte pas (sans
-    activation, bexio n'écrit rien et la fiche reste la même : lot F13, revue RV7)."""
+    """Blocs de la fiche d'un demandeur, dans l'ordre d'inscription ; un bloc vide ne compte pas
+    (sans activation, bexio n'écrit rien et la fiche reste la même : lot F13, revue RV7)."""
     return [
         block
         for block in (provider(request, requester=requester) for provider in _requester_providers)

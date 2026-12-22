@@ -139,6 +139,13 @@ class _Match:
         ("soon:inconnue", ""),
         ("soon:tableaux", ""),
         ("site_settings", "settings"),
+        # Lot F13 (spec 022) : chaque page de bexio reste dans la rubrique d'où elle s'ouvre.
+        ("bexio:settings", "settings"),
+        ("bexio:articles", "settings"),
+        ("bexio:contact_search", "requests"),
+        ("bexio:contact_create", "requests"),
+        ("bexio:intervention_draft", "interventions"),
+        ("bexio:worksite_draft", "interventions"),
         ("field:planning", "planning"),
         ("field:detail", "home"),
         # T-A21 : sa double authentification sous « Profil » ; la remise à zéro du compte d'un

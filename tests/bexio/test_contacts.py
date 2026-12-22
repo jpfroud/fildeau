@@ -26,7 +26,7 @@ def requester():
 def block(client, requester):
     """L'encadré « Contact bexio » de la fiche, seul (les messages et le menu sont à part)."""
     page = client.get(f"/repertoire/demandeurs/{requester.pk}/").content.decode()
-    start = page.find('class="card stack bx-requester"')
+    start = page.find('class="bx-requester"')
     return page[start : page.find("</section>", start)] if start >= 0 else ""
 
 
@@ -62,6 +62,22 @@ def test_link_only_after_an_explicit_choice_read_again(
     assert (entry.old_value, entry.new_value) == ("", chosen["nr"])
     page = block(login_client(bureau), requester)
     assert chosen["nr"] in page and "Défaire le lien" in page
+
+
+def test_the_contact_box_comes_right_after_the_contact_details(
+    linked, bexio_fake, login_client, bureau, requester
+):
+    """Le contact bexio dit qui est le demandeur : il passe avant ses interventions et ses
+    chantiers, et « Défaire le lien » demande d'abord (D-392)."""
+    first = next(iter(bexio_fake.contacts.values()))
+    client = login_client(bureau)
+    client.post(f"/bexio/demandeurs/{requester.pk}/contact/", {"contact": first["id"]})
+    page = client.get(f"/repertoire/demandeurs/{requester.pk}/").content.decode()
+    contact = page.index('class="bx-requester"')
+    assert contact < page.index('id="requester-interventions-title"')
+    box = page[contact : page.index("</section>", contact)]
+    assert box.index('<details class="remove">') < box.index('class="danger">Défaire le lien')
+    assert f'href="/repertoire/demandeurs/{requester.pk}/"' in box  # « Annuler » : la même fiche
 
 
 @pytest.mark.parametrize("posted", ["²", "1" * 5000, "abc"])

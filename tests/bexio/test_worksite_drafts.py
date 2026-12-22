@@ -165,7 +165,8 @@ def test_finished_worksites_show_prepare_then_the_draft_and_what_changed(
     work(site, bureau, "Robinet ajouté après coup", ExtraWorkState.BILLABLE)
     deposit(site, bureau, reference="AC-2", day=date(2026, 12, 18))
     page = text(office.get(TO_INVOICE))
-    assert "Modifiée depuis la préparation du brouillon : travaux supplémentaires, acomptes" in page
+    signal = "Modifiée depuis la préparation du brouillon\N{NO-BREAK SPACE}: "
+    assert f"{signal}travaux supplémentaires, acomptes" in page
 
 
 def test_two_clicks_make_one_draft(linked, bexio_fake, login_client, bureau, site):

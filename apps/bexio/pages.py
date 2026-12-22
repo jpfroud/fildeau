@@ -205,5 +205,6 @@ def requester_block(request, requester):
         "other_company": other_company,
         "usable": bexio_connection.usable(connection),
         "csrf_token": get_token(request),
+        "request": request,  # adresse de la page, pour « Annuler » (core/_cancel.html)
     }
     return render_to_string("bexio/_requester_block.html", context)

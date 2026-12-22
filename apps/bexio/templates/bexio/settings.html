@@ -4,60 +4,73 @@
 {% block content %}
   <h1 class="page-title i-gear">Paramètres</h1>
   <div class="list-bar">{% section_tabs %}</div>
-  {# Onglet « bexio » (spec 022, US1, D-386) : la Direction seulement ; présent avec les secrets du serveur. #}
-  <section class="card stack bx-connection" aria-labelledby="bx-connection">
-    <div class="card-head"><h2 class="card-title i-building" id="bx-connection">Compte bexio de l'entreprise</h2></div>
+  {# Onglet « bexio » (spec 022, US1, D-386) : la Direction seulement ; présent avec les secrets du serveur. L'état en pastille dans l'en-tête de sa carte, comme « Boîte des bons » ; les recherches d'article s'ouvrent dans le même onglet. #}
+  <section class="card bx-connection" aria-labelledby="bx-connection">
+    <div class="card-head">
+      <h2 class="card-title i-building" id="bx-connection">Compte bexio de l'entreprise</h2>
+      {% if connection and connection.state == "connected" %}<span class="status status--ok">Relié</span>{% elif connection %}<span class="status status--warn">À renouveler</span>{% else %}<span class="status status--off">Non relié</span>{% endif %}
+    </div>
     {% if connection and connection.state == "connected" %}
-      <p class="bx-state bx-ok"><strong>Relié à {{ connection.company_name|default:"bexio" }}</strong></p>
-      <dl class="bx-facts">
-        <div><dt>Relié par</dt><dd>{{ connection.connected_by.display_name|default:"—" }}, le {{ connection.connected_at|date:"d.m.Y à H:i" }}</dd></div>
-        <div><dt>Dernière relecture réussie</dt><dd>{% if connection.last_sync_at %}{{ connection.last_sync_at|date:"d.m.Y à H:i" }}{% else %}pas encore{% endif %}</dd></div>
-        <div><dt>Dernier problème</dt><dd>{% if problem %}{{ problem }}, le {{ connection.last_problem_at|date:"d.m.Y à H:i" }}{% else %}aucun{% endif %}</dd></div>
+      <p><strong>Relié à {{ connection.company_name|default:"bexio" }}</strong></p>
+      <dl class="details bx-facts">
+        <dt>Relié par</dt>
+        <dd>{{ connection.connected_by.display_name|default:"—" }}, le {{ connection.connected_at|date:"d.m.Y à H:i" }}</dd>
+        <dt>Dernière relecture réussie</dt>
+        <dd>{% if connection.last_sync_at %}{{ connection.last_sync_at|date:"d.m.Y à H:i" }}{% else %}Pas encore{% endif %}</dd>
+        <dt>Dernier problème</dt>
+        <dd>{% if problem %}{{ problem }}, le {{ connection.last_problem_at|date:"d.m.Y à H:i" }}{% else %}Aucun{% endif %}</dd>
       </dl>
       {% if old %}<p class="notice" role="status">Dernière relecture il y a plus d'un jour : la relecture de nuit n'aboutit pas. Le dernier problème ci-dessus dit pourquoi ; « À facturer » permet de relire maintenant.</p>{% endif %}
-      <details class="bx-confirm">
+      <details class="remove">
         <summary class="button secondary">Déconnecter…</summary>
-        <form method="post" action="{% url 'bexio:disconnect' %}" class="stack">
+        <form method="post" action="{% url 'bexio:disconnect' %}">
           {% csrf_token %}
-          <p class="hint">Efface l'accès gardé par Fildeau. Les factures, devis et contacts restent dans bexio ; les liens et numéros déjà notés restent visibles.</p>
-          <div class="actions"><button type="submit" class="danger">Confirmer la déconnexion</button></div>
+          <p>Déconnecter bexio ? Fildeau efface l'accès qu'il gardait. Les factures, devis et contacts restent dans bexio&nbsp;; les liens et numéros déjà notés restent visibles.</p>
+          <div class="actions"><button type="submit" class="danger">Confirmer la déconnexion</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>
     {% else %}
       {% if connection %}<p class="notice bx-renew" role="status"><strong>Connexion à renouveler.</strong> bexio n'accepte plus l'accès gardé. Reliez de nouveau le compte : les liens et les brouillons déjà préparés sont conservés.</p>{% endif %}
-      <p>Fildeau prépare des brouillons de factures dans bexio et y relit leur état. bexio garde les devis, les factures et la comptabilité. En reliant le compte, vous autorisez Fildeau à :</p>
-      <ul class="bx-scopes">{% for text in scopes %}<li>{{ text }}</li>{% endfor %}</ul>
-      <p class="hint">Rien d'autre : ni comptabilité, ni paiements, ni salaires. L'autorisation se donne dans bexio et se retire à tout moment, ici (« Déconnecter ») ou dans bexio.</p>
+      <p>Fildeau prépare des brouillons de factures dans bexio et y relit leur état. bexio garde les devis, les factures et la comptabilité. En reliant le compte, vous autorisez Fildeau&nbsp;à&nbsp;:</p>
+      <ul class="plain-list">{% for text in scopes %}<li>{{ text }}</li>{% endfor %}</ul>
+      <p class="hint">Rien d'autre : ni comptabilité, ni paiements, ni salaires. L'autorisation se donne dans bexio et se retire à tout moment, ici («&nbsp;Déconnecter&nbsp;») ou dans bexio.</p>
       <form method="post" action="{% url 'bexio:connect' %}" class="actions">
         {% csrf_token %}
-        <button type="submit">Relier bexio</button>
+        <button type="submit" class="cta i-check">Relier bexio</button>
       </form>
     {% endif %}
   </section>
   {% if connection and connection.state == "connected" %}
-    <section class="card stack bx-article" aria-labelledby="bx-article">
-      <div class="card-head"><h2 class="card-title i-receipt" id="bx-article">Article de main-d'œuvre</h2></div>
-      {% if connection.labour_article_id %}<p><strong>{{ connection.labour_article_code }} {{ connection.labour_article_name }}</strong> <span class="hint">· les heures facturables des brouillons sont mises sur cet article ; son prix reste dans bexio.</span></p>{% else %}<p class="notice">Aucun article choisi : les brouillons ne peuvent pas encore être préparés.</p>{% endif %}
-      <form method="get" action="{% url 'bexio:articles' %}" class="bx-search" role="search">
-        <div class="field">
-          <label for="bx-article-q">Chercher un article de bexio</label>
-          <input type="search" id="bx-article-q" name="q" value="{{ query }}" minlength="2" maxlength="100" aria-describedby="bx-article-help">
-          <p class="hint" id="bx-article-help">Code ou nom de l'article, deux lettres au moins.</p>
-        </div>
-        <div class="actions"><button type="submit" class="secondary">Chercher</button></div>
+    <section class="card bx-article" aria-labelledby="bx-article">
+      <div class="card-head">
+        <h2 class="card-title i-receipt" id="bx-article">Article de main-d'œuvre</h2>
+        {% if not connection.labour_article_id %}<span class="status status--warn">À choisir</span>{% endif %}
+      </div>
+      {% if connection.labour_article_id %}<p><strong>{{ connection.labour_article_code }} {{ connection.labour_article_name }}</strong> <span class="hint">· les heures facturables des brouillons sont mises sur cet article ; son prix reste dans bexio.</span></p>{% else %}<p>Aucun article choisi : les brouillons ne peuvent pas encore être préparés.</p>{% endif %}
+      <p class="hint" id="bx-article-help">{% if connection.labour_article_id %}Pour en choisir un autre, cherchez{% else %}Cherchez{% endif %} son code ou son nom dans bexio, deux lettres au moins.</p>
+      <form method="get" action="{% url 'bexio:articles' %}" role="search" class="list-search list-search--bar i-search">
+        <label class="visually-hidden" for="bx-article-q">Chercher un article de bexio</label>
+        <input type="search" id="bx-article-q" name="q" value="{{ query }}" minlength="2" maxlength="100" placeholder="Code ou nom de l'article…" aria-describedby="bx-article-help">
       </form>
       {% if articles is not None %}
         {% if articles %}
           <form method="post" action="{% url 'bexio:article' %}" class="stack">
             {% csrf_token %}
-            <fieldset class="bx-choices">
-              <legend>Articles trouvés</legend>
-              {% for item in articles %}<label class="bx-choice"><input type="radio" name="article" value="{{ item.id }}" required> <span><strong>{{ item.code }}</strong> {{ item.name }}</span></label>{% endfor %}
-            </fieldset>
-            <div class="actions"><button type="submit">Choisir cet article</button></div>
+            <div class="field">
+              <fieldset>
+                <legend>Articles trouvés ({{ articles|length }})</legend>
+                <div class="pick-list bx-picks">
+                  {% for item in articles %}<label><input type="radio" name="article" value="{{ item.id }}" required> <span><strong>{{ item.code }}</strong> {{ item.name }}</span></label>{% endfor %}
+                </div>
+              </fieldset>
+            </div>
+            <div class="actions">
+              <button type="submit" class="cta i-check">Choisir cet article</button>
+              <a class="button secondary" href="{% url 'bexio:settings' %}">Annuler</a>
+            </div>
           </form>
         {% else %}
-          <p class="hint">Aucun article trouvé pour « {{ query }} ».</p>
+          <p class="hint" role="status">Aucun article bexio ne correspond à « {{ query }} ».</p>
         {% endif %}
       {% endif %}
     </section>

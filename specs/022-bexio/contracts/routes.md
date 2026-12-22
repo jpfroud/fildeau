@@ -30,11 +30,11 @@ Toutes les adresses du lot vivent dans `apps/bexio` (espace de noms `bexio`). Ch
 
 | Page | Élément | Registre |
 |---|---|---|
-| « À facturer » | en tête : « Relire bexio maintenant », dernière relecture ; dans chaque ligne d'intervention : « Préparer dans bexio » ou « Brouillon n° … du … par … » et ses signaux | `interventions.extensions` |
+| « À facturer » | en tête : « Relire bexio maintenant », dernière relecture ; sous chaque ligne d'intervention, sur toute la largeur : « Préparer dans bexio » ou « Brouillon n° … du … par … » et ses signaux | `interventions.extensions` |
 | « À facturer », encadré « Chantiers terminés » | même note par chantier | `worksites.boxes` |
 | Fiche d'un chantier, carte « Suivi financier » | état bexio de chaque acompte qui porte une référence (dernière lecture) | `worksites.boxes` |
 | « Nouveau chantier » | bloc des devis acceptés (chargé après la page) ; la page accepte `?nom=&devis=&montant=&client=` comme valeurs de départ | `worksites.boxes` et vue existante |
-| Fiche d'un demandeur | « Contact bexio » : relié (numéro, nom, par qui, quand ; « Changer », « Défaire le lien ») ou « Relier un contact » | `directory.history` |
+| Fiche d'un demandeur | « Contact bexio », juste après les coordonnées : relié (numéro, nom, par qui, quand ; « Changer », « Défaire le lien ») ou « Relier un contact » | `directory.history` |
 | Paramètres | onglet « bexio » (Direction) | `core.sections` (onglet soumis à `BEXIO_ENABLED`) |
 
 ## Commande et serveur

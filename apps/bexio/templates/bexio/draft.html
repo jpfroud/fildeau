@@ -1,27 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Préparer dans bexio · {{ plan.title }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'billing:to_invoice' %}">← À facturer</a></p>
-  <h1>Préparer la facture dans bexio</h1>
+  {# Préparation d'un brouillon (spec 022, US2, FR-020 à FR-027) : ce qui partira, sans aucun prix venant de Fildeau ; le bureau termine et envoie la facture dans bexio. En-tête, cartes et boutons du modèle commun (D-365 à D-368). #}
+  <div class="page-head">
+    <a class="back" href="{% url 'billing:to_invoice' %}"><span class="visually-hidden">Retour à « À facturer »</span></a>
+    <h1 class="i-wrench">Préparer la facture dans bexio</h1>
+    {% if kind == "i" %}{% include "interventions/_head_context.html" with intervention=item %}{% else %}{% include "core/_head_context.html" with work=item.name street=item.building.street_line %}{% endif %}
+  </div>
   <div class="bx-page">
-    {# Préparation d'un brouillon (spec 022, US2, FR-020 à FR-027) : ce qui partira, sans aucun prix venant de Fildeau ; le bureau termine et envoie la facture dans bexio. #}
     <p class="hint">{{ plan.title }} · Fildeau crée un brouillon ; les prix, la TVA et l'envoi restent dans bexio.</p>
     {% if existing %}
-      <section class="card stack bx-existing" aria-labelledby="bx-existing">
-        <h2 class="card-title" id="bx-existing">Déjà préparée</h2>
+      <section class="card bx-existing" aria-labelledby="bx-existing">
+        <h2 class="card-title i-receipt" id="bx-existing">Déjà préparée</h2>
         {% if existing.state == "pending" %}
           <p class="notice" role="status">Préparation en cours ou interrompue : un nouvel essai reprend le brouillon s'il existe déjà dans bexio, sans en créer un second.</p>
         {% else %}
           <p>Brouillon n° <strong>{{ existing.document_nr }}</strong> du {{ existing.prepared_at|date:"d.m.Y" }} par {{ existing.prepared_by.display_name|default:"—" }}.</p>
         {% endif %}
-        {% if changed %}<p class="notice bx-changed" role="status"><strong>Modifiée depuis la préparation :</strong> {{ changed|join:", " }}. Le brouillon de bexio n'est pas réécrit : corrigez-le dans bexio.</p>{% endif %}
+        {% if changed %}<p class="notice bx-changed" role="status"><strong>Modifiée depuis la préparation&nbsp;:</strong> {{ changed|join:", " }}. Le brouillon de bexio n'est pas réécrit : corrigez-le dans bexio.</p>{% endif %}
       </section>
     {% endif %}
-    <section class="card stack" aria-labelledby="bx-sent">
-      <h2 class="card-title" id="bx-sent">Ce qui partira dans bexio</h2>
-      <dl class="facts bx-facts">
+    <section class="card" aria-labelledby="bx-sent">
+      <h2 class="card-title i-file" id="bx-sent">Ce qui partira dans bexio</h2>
+      <dl class="details bx-facts">
         <dt>Destinataire</dt>
-        <dd>{{ plan.recipient.name }}{% if link %} <span class="hint">· contact bexio n° {{ link.contact_nr|default:link.contact_id }}</span>{% endif %}</dd>
+        <dd>{{ plan.recipient.name }}{% if link %} <span class="hint">· contact bexio n°&nbsp;{{ link.contact_nr|default:link.contact_id }}</span>{% endif %}</dd>
         <dt>Rappel</dt>
         <dd>{{ plan.recall }}</dd>
         {% if kind == "i" %}<dt>Heures facturables</dt>
@@ -29,17 +32,17 @@
         <dt>Lignes de texte</dt>
         <dd>{% if plan.texts %}<ul class="plain-list bx-lines">{% for text in plan.texts %}<li>{{ text }}</li>{% endfor %}</ul>{% else %}Aucune{% endif %}</dd>
       </dl>
-      {% if kind == "i" %}<p><a class="i-doc" href="{% url 'exports:report_pdf' item.number %}">Rapport PDF</a> <span class="hint">: à joindre à la facture dans bexio si besoin.</span></p>{% endif %}
+      {% if kind == "i" %}<p class="bx-report"><a class="button secondary i-report" href="{% url 'exports:report_pdf' item.number %}">Rapport PDF</a> <span class="hint">À joindre à la facture dans bexio si besoin.</span></p>{% endif %}
     </section>
     {% if not open %}
       <p class="notice" role="status">{% if kind == "i" %}Seule une intervention « Terminée » se prépare dans bexio.{% else %}Seul un chantier terminé, ni annulé ni facturé, se prépare dans bexio.{% endif %}</p>
     {% elif not link %}
-      <section class="card stack bx-missing" aria-labelledby="bx-missing">
-        <h2 class="card-title" id="bx-missing">Contact à relier d'abord</h2>
+      <section class="card bx-missing" aria-labelledby="bx-missing">
+        <h2 class="card-title i-user" id="bx-missing">Contact à relier d'abord</h2>
         <p>« {{ plan.recipient.name }} », destinataire de la facture, n'est relié à aucun contact bexio : rien ne peut être créé.</p>
         {% if usable %}
           <div class="actions">
-            <a class="button secondary" href="{% url 'bexio:contact_search' plan.recipient.pk %}?q={{ plan.recipient.name|urlencode }}">Relier à un contact bexio</a>
+            <a class="button secondary i-search" href="{% url 'bexio:contact_search' plan.recipient.pk %}?q={{ plan.recipient.name|urlencode }}">Relier à un contact bexio</a>
             <a class="button secondary i-plus" href="{% url 'bexio:contact_create' plan.recipient.pk %}">Créer dans bexio</a>
           </div>
         {% endif %}
@@ -48,7 +51,8 @@
       {% if usable %}
         <form method="post" class="actions">
           {% csrf_token %}
-          <button type="submit">Préparer dans bexio</button>
+          <button type="submit" class="cta i-send">Préparer dans bexio</button>
+          <a class="button secondary" href="{% url 'billing:to_invoice' %}">Annuler</a>
         </form>
       {% else %}
         <p class="notice">bexio est à reconnecter par la Direction (Paramètres, onglet « bexio ») : la préparation attend.</p>

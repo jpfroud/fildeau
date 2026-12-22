@@ -6,11 +6,13 @@ from django import forms
 class ContactCreateForm(forms.Form):
     """Contact créé dans bexio à partir de la fiche d'un demandeur (FR-012), relu par le bureau."""
 
+    optional_fields = ("street", "number", "postcode", "city", "mail", "phone")
+
     person = forms.TypedChoiceField(
         label="Type de contact",
         choices=((False, "Entreprise"), (True, "Personne")),
         coerce=lambda value: value in (True, "True"),
-        widget=forms.RadioSelect,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
     )
     name = forms.CharField(
         label="Nom",

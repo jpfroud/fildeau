@@ -139,6 +139,8 @@ def test_article_is_searched_then_read_again_before_being_kept(
     finish(client, bexio_fake, start(client))
     page = client.get("/reglages/bexio/articles/", {"q": "installateur"}).content.decode()
     assert "MO-01" in page and "MO-02" not in page
+    # La recherche rouvre le même onglet : il reste marqué comme ouvert.
+    assert f'href="{SETTINGS}" aria-current="page">bexio</a>' in page
     client.post("/reglages/bexio/article/", {"article": "501"})
     connection = Connection.objects.get()
     assert (connection.labour_article_id, connection.labour_article_code) == (501, "MO-01")

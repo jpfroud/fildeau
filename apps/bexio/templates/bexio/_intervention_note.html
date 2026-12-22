@@ -3,7 +3,7 @@
   {% if draft.state == "draft" %}
     <span class="bx-draft">Brouillon n° {{ draft.document_nr }} du {{ draft.prepared_at|date:"d.m.Y" }} par {{ draft.prepared_by.display_name|default:"—" }}</span>
     {% if draft.problem %}<span class="bx-flag">{{ draft.get_problem_display }}</span>{% endif %}
-    {% if changed %}<span class="bx-flag">Modifiée depuis la préparation du brouillon : {{ changed|join:", " }}</span>{% endif %}
+    {% if changed %}<span class="bx-flag">Modifiée depuis la préparation du brouillon&nbsp;: {{ changed|join:", " }}</span>{% endif %}
     <a class="bx-link" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
   {% elif draft.state == "pending" %}
     <a class="bx-link" href="{% url 'bexio:intervention_draft' intervention.number %}">Préparation en cours</a>

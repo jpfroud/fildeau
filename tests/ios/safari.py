@@ -247,6 +247,7 @@ def seed_subcontractor() -> None:
     from datetime import timedelta
 
     from django.core.exceptions import ValidationError
+    from django.db import transaction
     from django.utils import timezone
 
     from apps.accounts import two_factor
@@ -282,7 +283,9 @@ def seed_subcontractor() -> None:
             continue
         seen.add(step.worksite_id)
         try:
-            update_step(step, actor=office, team=[*step.team.all(), person])
+            # Hors d'une requête, personne n'ouvre la transaction que le verrou du chantier exige.
+            with transaction.atomic():
+                update_step(step, actor=office, team=[*step.team.all(), person])
         except ValidationError:
             continue  # chantier facturé : ses étapes ne changent plus (D-224)
         added += 1

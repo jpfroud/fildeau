@@ -15,7 +15,7 @@ Une seule table change : `intake_receivedorder` (modèle `ReceivedOrder`, spéc.
 | `ReceivedOrder.phone_read_from` | `CharField(5)`, blank, choix `ReadFrom` | `""` | Provenance du téléphone. Effacée avec lui. |
 | `ReceivedOrder.floor_read_from` | `CharField(5)`, blank, choix `ReadFrom` | `""` | Provenance de l'étage. |
 | `ReceivedOrder.problem_read_from` | `CharField(5)`, blank, choix `ReadFrom` | `""` | Provenance du problème. Effacée avec lui. |
-| `ReceivedOrder.message_text` | `TextField`, blank | `""` | Texte du message d'un bon sans fichier venu par e-mail (R2) : texte seul, nettoyé, 5 000 caractères au plus. Vide pour tout bon avec fichier, tout dépôt et tout e-mail non lu (trop grand, illisible). Effacé au traitement. |
+| `ReceivedOrder.message_text` | `TextField`, blank | `""` | Texte du message d'une ligne « aucune pièce jointe » (R2, D-449) : texte seul, nettoyé, 5 000 caractères au plus. Vide pour tout bon avec fichier, tout dépôt, toute ligne dont une pièce a été écartée et tout e-mail non lu (trop grand, illisible). Effacé au traitement. |
 | `ReceivedOrder.message_cut` | `BooleanField` | `False` | Vrai si le texte a été coupé à 5 000 caractères. Remis à faux avec l'effacement du texte. |
 
 Nouveau choix `ReadFrom(models.TextChoices)` : `pdf` « lu dans le PDF », `email` « lu dans l'e-mail ».
@@ -36,7 +36,7 @@ Toutes les colonnes ajoutées ont un `db_default` : une ligne écrite par la ver
 | Détaché après traitement (« Détacher ce bon », D-442) | — | restent effacés | gardés |
 | Sans suite depuis plus de 90 jours | ligne effacée par la purge de nuit (009/FR-023) | ligne effacée | ligne effacée |
 
-Effacement : `services.create_request` et `services.attach`, dans leur transaction ; la purge de nuit efface en plus ces champs de tout bon « Demande créée » ou « Rattaché » qui en aurait encore (R7).
+Effacement : `services.create_request` et `services.attach`, dans leur transaction ; la purge de nuit efface en plus ces champs de tout bon « Demande créée » ou « Rattaché » qui en aurait encore (R7). Les champs effacés forment une seule liste, `ReceivedOrder.PERSONAL_FIELDS` (`message_text`, `message_cut`, `proposed_contact_name`, `proposed_contact_role`, `proposed_contact_phone`, `proposed_problem`, `contact_read_from`, `phone_read_from`, `problem_read_from`), vidée par `services._close` vers « Demande créée » ou « Rattaché » et lue par la purge (revue technique, R3). La longueur de 5 000 caractères (texte gardé, problème proposé) est `body.KEPT`, égale à celle de la description de la demande, ce qu'un essai vérifie (revue technique, R5).
 
 ## Règles de validation
 

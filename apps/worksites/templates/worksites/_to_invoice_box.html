@@ -1,4 +1,4 @@
-{# « Chantiers terminés (n) » en tête de « À facturer » (FR-060) : chacun mène à sa fiche, où le bureau saisit la référence de facture. Lot F7 : ses travaux supplémentaires « À facturer » et « À classer », et le lien « Récapitulatif » à côté de la ligne, jamais dedans (constat 2.3) ; à part, les chantiers facturés qui ont un travail noté après la facture encore à classer (D-331). Nombres lus au rendu de cette boîte seulement (constat 4.1). #}
+{# « Chantiers terminés (n) » en tête de « À facturer » (FR-060) : chacun mène à sa fiche, où le bureau saisit la référence de facture. Lot F7 : ses travaux supplémentaires « À facturer » et « À classer » (« à décider » ici, mots de la relecture du bureau, G9, D-443), et le lien « Récapitulatif » à côté de la ligne, jamais dedans (constat 2.3) ; à part, les chantiers facturés qui ont un travail ajouté après la facture encore à classer (D-331). Nombres lus au rendu de cette boîte seulement (constat 4.1). #}
 <section class="card ws-to-invoice" aria-labelledby="chantiers-a-facturer">
   <h2 id="chantiers-a-facturer" class="card-title i-helmet">Chantiers terminés ({{ box.context.cards|length }})</h2>
   {% if box.context.cards %}
@@ -11,10 +11,10 @@
     <p class="hint">Aucun chantier terminé à facturer.</p>
   {% endif %}
   {% with late=box.context.lines.after_invoice %}{% if late %}
-    <h3 class="ws-sub fin-late-title">Notés après la facture ({{ late|length }})</h3>
+    <h3 class="ws-sub fin-late-title">Travaux ajoutés après la facture ({{ late|length }})</h3>
     <ul class="dash-rows">
       {% for item in late %}
-        <li><a class="dash-row" href="{{ item.url }}"><span class="dash-row-text"><span class="dash-row-title">{{ item.name }}</span> <span class="dash-row-sub">{{ item.number }} · {{ item.text }}</span></span><span class="status status--warn">À classer</span></a></li>
+        <li><a class="dash-row" href="{{ item.url }}"><span class="dash-row-text"><span class="dash-row-title">{{ item.name }}</span> <span class="dash-row-sub">{{ item.number }} · {{ item.text }}</span></span><span class="status status--warn">À décider</span></a></li>
       {% endfor %}
     </ul>
   {% endif %}{% endwith %}

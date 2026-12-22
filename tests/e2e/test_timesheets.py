@@ -71,6 +71,8 @@ OFFICE_ONLY = (
     "Durée comptée",
     "Heures facturables",
     "Dépassement",
+    "Durée à facturer",
+    "de plus que prévu",
     "À facturer",
     "CHF",
     "Heures jusqu'à maintenant",
@@ -563,6 +565,8 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     boss.goto(f"{BASE_URL}/interventions/{number}/")
     billable = boss.locator("dl.ts-billable")
     expect(billable.locator("div", has_text="Durée comptée")).to_contain_text("30 min")
-    expect(billable.locator("div", has_text="Heures facturables")).to_contain_text("30 min")
-    expect(billable.locator("div", has_text="Dépassement")).to_contain_text("15 min")
+    # Mots de la relecture du bureau (G17, D-443).
+    to_bill = billable.locator("div", has_text="Durée à facturer")
+    expect(to_bill).to_contain_text("30 min")
+    expect(to_bill).to_contain_text("15 min de plus que prévu")
     _screen(boss)

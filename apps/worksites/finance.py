@@ -352,13 +352,14 @@ class InvoiceLine:
 
     @property
     def extras_text(self) -> str:
-        """« 1 travail supplémentaire à facturer · 2 à classer » ; vide sans travail."""
+        """« 1 travail supplémentaire à facturer · 2 à décider » ; vide sans travail. « À décider »
+        dit l'état « À classer » dans « À facturer » (mots de la relecture du bureau, G9, D-443)."""
         parts = []
         if self.billable:
             parts.append(f"{self.billable} {works_label(self.billable)} à facturer")
         if self.to_classify:
             named = "" if parts else f" {works_label(self.to_classify)}"
-            parts.append(f"{self.to_classify}{named} à classer")
+            parts.append(f"{self.to_classify}{named} à décider")
         return " · ".join(parts)
 
 
@@ -376,8 +377,8 @@ class AfterInvoice:
 
     @property
     def text(self) -> str:
-        noted = "noté" if self.count == 1 else "notés"
-        return f"{self.count} {works_label(self.count)} {noted} après la facture, à classer"
+        """Sous « Travaux ajoutés après la facture », à côté de « À décider » : le nombre seul."""
+        return f"{self.count} {works_label(self.count)}"
 
 
 class InvoiceLines:

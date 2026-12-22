@@ -262,7 +262,9 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
     assert email["y"] > kind["y"] + kind["height"], "l'e-mail suit le type et le téléphone"
     name, phone = (page.locator(f"#id_contact_{field}").bounding_box() for field in BESIDE)
     assert phone["width"] >= 11.5 * 16 - 1 and abs(phone["y"] - name["y"]) < 1, (name, phone)
-    expect(page.get_by_label("N° ou nom du logement", exact=True)).to_be_visible()
+    # Le libellé porte les deux mots, l'un caché par la feuille de style : le nom lu par un lecteur
+    # d'écran (nom accessible) ne garde que le mot montré, ce que ``get_by_label`` ne voit pas.
+    designation = page.locator("#id_designation")
+    expect(designation).to_have_accessible_name("N° ou nom du logement")
     page.get_by_label("Partie commune", exact=True).check()
-    expect(page.get_by_label("Emplacement", exact=True)).to_be_visible()
-    expect(page.get_by_label("N° ou nom du logement", exact=True)).to_have_count(0)
+    expect(designation).to_have_accessible_name("Emplacement")

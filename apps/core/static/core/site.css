@@ -1542,6 +1542,32 @@ table.row-table td.row-who { min-width: 9.5rem; }
   table.row-table .row-name .hint { font-size: 0.85rem; }
 }
 table.row-table td.row-action { width: 1%; text-align: right; }
+/* « À facturer » (G9, D-443) : le travail et son lieu dans une cellule, le lieu sur une ligne,
+   coupé plutôt que d'élargir la colonne ; la durée à facturer alignée à droite, ce qui dépasse
+   dessous. Au téléphone, chaque chiffre dit le sien, à gauche. */
+table.row-table td.row-work { min-width: 10rem; }
+table.row-table td.row-work .hint { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.row-table :is(th, td).num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.row-table td.num .hint { white-space: normal; text-wrap: balance; }
+/* L'en-tête de la durée passe sur deux lignes ; « Facturer à » garde la place d'un nom de régie,
+   la durée celle de « 30 min de plus » : le reste va au travail et à son lieu. */
+table.row-table.invoice-table th.num { white-space: normal; }
+@media (min-width: 48.01rem) {
+  table.row-table.invoice-table td.row-work { width: 30%; }
+  table.row-table.invoice-table td.row-bill-to { min-width: 9.5rem; }
+  table.row-table.invoice-table td.num { min-width: 8.5rem; }
+}
+@media (max-width: 48rem) {
+  table.row-table td.num { text-align: left; }
+  table.row-table td.row-work .hint { width: auto; white-space: normal; }
+}
+/* De 769 à 1279 px, « À facturer » tient sans défiler, bouton « Facturer » compris (G9, D-443) :
+   marges resserrées, icône ronde (décorative) cachée. */
+@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+  table.row-table.invoice-table :is(thead th, tbody td) { padding-right: 0.55rem; padding-left: 0.55rem; }
+  table.row-table.invoice-table .row-icon { display: none; }
+  table.row-table.invoice-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
+}
 /* Écran de moins de 1280 px : l'état et le chevron restent toujours visibles (D-149). La date
    sous l'état passe à la ligne ; sous 1152 px, la colonne secondaire marquée (le demandeur des
    « Demandes ») s'efface : elle reste sur la fiche. Au téléphone, les rangées sont des cartes. */
@@ -5466,6 +5492,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-billable > div { min-width: 0; }
 .ts-billable dt { color: var(--muted); font-size: 0.85rem; }
 .ts-billable dd { margin: 0; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+/* Ce qui dépasse la durée comptée, sur sa ligne sous la durée à facturer (G17, D-443). */
+.ts-billable dd .ts-overrun { display: block; font-size: 0.9rem; }
 .ts-overrun { color: var(--amber-text); font-weight: 700; }
 .ts-timer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .ts-timer p { min-width: 0; margin: 0; overflow-wrap: anywhere; }

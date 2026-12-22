@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Positions des véhicules{% endblock %}
+{% block head_styles %}<link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'fleet:vehicles' %}"><span class="visually-hidden">Retour aux véhicules</span></a>
     <h1 class="page-title i-pin">Positions des véhicules</h1>
   </div>
-  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   {# Réglage de la réception (US4, FR-024, D-311) : Direction seule. Deux clés : le secret du fournisseur posé sur le serveur (dit « posé » ou « absent », jamais montré) et l'activation ici, avec la date de l'information écrite des employés et le règlement. #}
   <p class="detail-status">
     {% if settings.reception_on and secret %}<span class="status status--ok">Réception activée</span>{% else %}<span class="status status--off">Réception coupée</span>{% endif %}

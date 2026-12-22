@@ -32,6 +32,18 @@ def test_the_map_policy_differs_from_the_others_only_by_the_tile_origin(login_cl
     assert mine["img-src"] == f"{other['img-src']} https://wmts.geo.admin.ch"
 
 
+@pytest.mark.parametrize("name", ["fleet:map", "fleet:vehicles"])
+def test_the_fleet_styles_are_in_the_head(login_client, bureau, name):
+    """R-110 : les feuilles de style de la rubrique agissent avant ses scripts (dans l'en-tête),
+    jamais dans le corps de la page."""
+    page = login_client(bureau).get(reverse(name)).content.decode()
+    head, body = page.split("</head>", 1)
+    assert re.search(r'<link rel="stylesheet" href="[^"]*fleet/fleet[^"]*\.css">', head)
+    assert '<link rel="stylesheet"' not in body
+    if name == "fleet:map":
+        assert re.search(r'<link rel="stylesheet" href="[^"]*leaflet/leaflet[^"]*\.css">', head)
+
+
 def test_the_tile_host_is_written_once():
     assert TILES.origin == "https://wmts.geo.admin.ch"
     assert TILES.url.startswith(f"{TILES.origin}/")

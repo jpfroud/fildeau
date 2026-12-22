@@ -7,6 +7,8 @@
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  {# Feuilles de style propres à une page, dans l'en-tête : elles agissent avant ses scripts (R-110). #}
+  {% block head_styles %}{% endblock %}
   {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
   <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">

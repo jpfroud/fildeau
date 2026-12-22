@@ -51,6 +51,26 @@
   });
   tiles.addTo(map);
 
+  // R-110 : le cadre peut changer de taille après la création de la carte (feuille de style
+  // arrivée tard, tablette tournée) : Leaflet recalcule alors la sienne, une fois par image.
+  var resizing = false;
+  function resized() {
+    if (resizing) {
+      return;
+    }
+    resizing = true;
+    window.requestAnimationFrame(function () {
+      resizing = false;
+      map.invalidateSize();
+    });
+  }
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(resized).observe(area);
+  } else {
+    window.addEventListener("resize", resized);
+  }
+  window.addEventListener("load", resized);
+
   function text(row, selector) {
     var found = row.querySelector(selector);
     return found ? found.textContent.trim() : "";

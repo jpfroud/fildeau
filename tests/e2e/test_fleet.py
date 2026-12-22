@@ -347,6 +347,42 @@ def test_the_day_map_shows_each_place_and_its_marker(page: Page, screen: str):
     page.set_viewport_size(back)
 
 
+IPAD = {"width": 820, "height": 1180}
+
+
+def _tiles_reach_the_bottom(page: Page) -> bool:
+    """Les tuiles chargées couvrent le cadre de la carte jusqu'en bas."""
+    return page.evaluate(
+        """() => {
+          const frame = document.getElementById("carte").getBoundingClientRect();
+          const tiles = [...document.querySelectorAll("#carte img.leaflet-tile-loaded")];
+          const bottom = Math.max(0, ...tiles.map((tile) => tile.getBoundingClientRect().bottom));
+          return frame.height > 200 && bottom >= frame.bottom - 1;
+        }"""
+    )
+
+
+@pytest.mark.browser_context_args(viewport=IPAD)
+def test_the_day_map_fills_its_frame_when_its_styles_come_late(page: Page):
+    """R-110 (vrai iPad : 52 px dessinés sur 432) : la feuille de style de la rubrique arrive
+    après la carte ; la carte recalcule sa taille et se dessine dans tout son cadre."""
+    _serve_tiles(page)
+    _day(_token())
+    late = "**/fleet/fleet*.css"
+    page.route(late, lambda route: route.fulfill(status=200, content_type="text/css", body=""))
+    _login(page, "bureau.demo")
+    _open_map(page)
+    expect(page.locator("#carte.leaflet-container")).to_have_count(1)
+    href = page.locator('link[rel="stylesheet"][href*="fleet/fleet"]').get_attribute("href")
+    page.unroute(late)
+    page.add_style_tag(url=f"{href}?tard=1")
+    # Pas de wait_for_function avec une chaîne : la CSP de la page refuse « eval ».
+    deadline = time.monotonic() + 5
+    while not _tiles_reach_the_bottom(page) and time.monotonic() < deadline:
+        page.wait_for_timeout(100)
+    assert _tiles_reach_the_bottom(page)
+
+
 @pytest.mark.browser_context_args(viewport=OFFICE)
 def test_a_broken_base_map_leaves_the_list_complete(page: Page):
     """Tuiles refusées : une phrase le dit, la liste et les repères restent (FR-005)."""

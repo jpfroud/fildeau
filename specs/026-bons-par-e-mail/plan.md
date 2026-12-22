@@ -232,8 +232,8 @@ Legend: ★★★ behavior + edge + error  |  ★★ happy path  |  ★ smoke ch
 [→E2E] = needs integration test  |  [→EVAL] = needs LLM eval
 
 Contrat de non-régression (R9, décision automatique) : trois essais changent, avec une différence voulue et dite ; le reste du comportement des bons avec fichier ne bouge pas.
-1. `tests/intake/test_services.py:214` (une ligne sans fichier ne devient pas une demande) → une ligne sans fichier devient une demande sans pièce « Bon de travail » ; `attach` la refuse toujours (code `NO_FILE`, nouveau message).
-2. `tests/intake/test_views.py:222` (seulement classer) → la fiche montre « Créer l'intervention », jamais « Rattacher » ; le fichier reste 404 ; « Créer l'intervention » répond 200.
+1. `tests/intake/test_services.py:214` (une ligne sans fichier ne devient pas une demande) → une ligne « aucune pièce jointe » devient une demande sans pièce « Bon de travail », une ligne dont une pièce a été écartée reste refusée (D-449) ; `attach` la refuse toujours (code `NO_FILE`, nouveau message).
+2. `tests/intake/test_views.py:222` (seulement classer) → gardé tel quel pour sa ligne HEIC (classer seulement, création refusée, D-449) ; un essai nouveau pour une ligne « aucune pièce jointe » : la fiche montre « Créer l'intervention », jamais « Rattacher » ; le fichier reste 404 ; « Créer l'intervention » répond 200.
 3. `tests/intake/test_mailbox.py:57` (jamais le corps) → le corps d'un e-mail qui donne un bon avec fichier n'est gardé nulle part ; celui d'une ligne seule l'est dans `message_text` seulement ; jamais dans le journal ni une notification (marqueurs aussi dans le nom, le téléphone et le problème proposés).
 Inchangés, et gardés par les essais existants : bon joint en « Bon de travail » à la création et au rattachement, « Détacher ce bon », purge à 90 jours, 403 du technicien.
 

@@ -523,3 +523,10 @@ Une seule session écrit (fichiers partagés) ; la revue GStack et la QA viennen
 - Aucun essai ni geste du kit ne joint la vraie API de bexio ; aucun compte bexio n'est ouvert.
 - Pas de constante nommée `*_KEY = "..."` ; faux jetons et identifiants du kit visiblement factices.
 - Commit après chaque tranche ; quota relu à chaque tranche (à 95 %, aucune étape longue ; à 96 %, arrêt propre).
+
+---
+
+## Phase 12: Convergence
+
+- [X] T055 Dire, dans la page « bexio : activation » de docs/operations/runbook.md, comment constater la réussite des étapes 2 (utilisateur bexio), 4 (droits 600 root:root et deux lignes `BEXIO_CLIENT_` du fichier config/bexio.env, sans afficher aucune valeur) et 7 (article montré dans l'onglet) per SC-009 (partial)
+- [X] T056 Prendre le verrou du faux bexio servi dans les adresses de contrôle `/_kit/mode`, `/_kit/status` et `/_kit/invoices` de tests/bexio_fake.py, comme `/_kit/contact` et les appels transmis, pour que l'E2E et le kit ne lisent jamais un état à moitié changé per plan : faux bexio du kit et de l'E2E, T048 (partial)

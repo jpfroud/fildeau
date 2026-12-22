@@ -386,18 +386,26 @@ def serve(port: int, host: str = "127.0.0.1") -> None:
                 return self._send(
                     Reply(200, {"content-type": "text/html"}, _page("Faux bexio", body))
                 )
+            # Les adresses de contrôle prennent le verrou des appels transmis : le kit et l'E2E ne
+            # lisent jamais un état à moitié changé (convergence, T056).
             if parts.path == "/_kit/mode":
-                fake.mode = query.get("value", "")
-                return self._send(_json(200, {"mode": fake.mode}))
+                with lock:
+                    fake.mode = query.get("value", "")
+                    reply = _json(200, {"mode": fake.mode})
+                return self._send(reply)
             if parts.path == "/_kit/status":
-                fake.set_status(int(query["id"]), int(query["value"]))
-                return self._send(_json(200, fake.invoices[int(query["id"])]))
+                with lock:
+                    fake.set_status(int(query["id"]), int(query["value"]))
+                    reply = _json(200, fake.invoices[int(query["id"])])
+                return self._send(reply)
             if parts.path == "/_kit/contact":
                 with lock:
                     added = fake.add_contact(query["name"], kind=int(query.get("kind", "1")))
                 return self._send(_json(200, added))
             if parts.path == "/_kit/invoices":
-                return self._send(_json(200, list(fake.invoices.values())))
+                with lock:
+                    reply = _json(200, list(fake.invoices.values()))
+                return self._send(reply)
             return self._forward()
 
         def do_POST(self):

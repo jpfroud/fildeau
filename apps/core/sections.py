@@ -232,8 +232,10 @@ QUICK = (
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
-    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
-    Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
+    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien. « Carte »
+    # sur la tuile (décision 10, R-138 : « Géo-localisation » s'y coupait en deux) ; le menu garde
+    # « Géolocalisation », comme la maquette.
+    Quick("fleet:map", "Carte", "i-pin", "office"),
     Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
     # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
     Quick("tables:index", "Tableaux", "i-chart", "office"),

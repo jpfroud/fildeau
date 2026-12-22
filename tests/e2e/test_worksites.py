@@ -190,7 +190,8 @@ def _bars_week(page: Page, first: date, bar: re.Pattern) -> None:
     sans fermeture complète (une fermeture de l'entreprise n'est jamais « occupée », D-271)."""
     for week in range(WEEKS_SEARCHED):
         page.goto(f"{BASE_URL}/planning/?semaine={(first + timedelta(weeks=week)).isoformat()}")
-        if page.locator(".planning").get_by_role("link", name=bar).count():
+        # La grille dès 768 px, la liste par jour au téléphone (R-135) : celle qui se voit.
+        if page.locator(".planning, .plan-days").get_by_role("link", name=bar).count():
             return
     pytest.fail("Aucune barre verte de l'étape au planning du bureau.")
 
@@ -263,6 +264,13 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     # Une barre verte sur la ligne de chacun des deux intervenants (FR-020).
     _bars_week(page, first, bar)
     for member in TEAM:
+        if screen == "telephone":
+            # R-135 : au téléphone, la semaine se lit par jour ; l'étape y est une fois par jour,
+            # avec toute son équipe.
+            link = page.locator(".plan-days").get_by_role("link", name=bar).first
+            expect(link).to_be_visible()
+            expect(link).to_contain_text(member)
+            continue
         row = page.locator(".planning tbody tr").filter(
             has=page.get_by_role("rowheader", name=member, exact=True)
         )

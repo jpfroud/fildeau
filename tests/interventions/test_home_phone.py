@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from apps.core import sections
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.interventions import activities, planning, timekeeping
 from apps.interventions.models import Intervention, Priority, Status, TimeEntry
 from tests import factories, pages
@@ -179,7 +180,8 @@ def test_quick_access_of_each_role_is_unchanged(role, request, login_client):
     )
     tiles = re.findall(r'<a class="quick-link (i-[\w-]+)" href="([^"]+)">', quick)
     assert tiles == QUICK_BY_ROLE[role]
-    assert ("Géo\u00adlocalisation</a>" in quick) is (role != "technicien")
+    # R-138 : « Carte » sur la tuile (décision 10) ; le menu garde « Géolocalisation ».
+    assert ("Carte</a>" in quick) is (role != "technicien")
 
 
 @pytest.mark.parametrize("role", ["technicien", "bureau", "direction"])
@@ -316,6 +318,53 @@ def test_each_event_reads_as_a_short_sentence(bureau, action, new, text):
     record(action, object_type="intervention", object_id=job.pk, field="status", new_value=new)
     latest = activities.latest(Intervention.objects.all())[0]
     assert (latest.text, latest.who, latest.intervention) == (text, "Système", job)
+
+
+def _planned(job, actor, at):
+    return AuditEntry.objects.create(
+        action="intervention.status",
+        actor=actor,
+        object_type="intervention",
+        object_id=str(job.pk),
+        field="status",
+        new_value="Planifiée",
+        at=at,
+    )
+
+
+def test_created_and_planned_together_make_one_card(bureau, make_user):
+    """R-137 : une demande créée avec son rendez-vous (même personne, même minute) fait une seule
+    carte « Reçue et planifiée » ; planifiée plus tard, ou par une autre personne, deux cartes."""
+    together, later, other = (factories.intervention(bureau) for _ in range(3))
+    created = {
+        entry.object_id: entry.at
+        for entry in AuditEntry.objects.filter(action="intervention.create")
+    }
+    _planned(together, bureau, created[str(together.pk)] + timedelta(seconds=40))
+    _planned(later, bureau, created[str(later.pk)] + timedelta(minutes=5))
+    _planned(other, make_user("direction"), created[str(other.pk)] + timedelta(seconds=10))
+    found = {
+        (activity.intervention.pk, activity.text)
+        for activity in activities.latest(Intervention.objects.all())
+    }
+    assert found == {
+        (together.pk, "Reçue et planifiée"),
+        (later.pk, "Intervention planifiée"),
+        (later.pk, "Demande reçue"),
+        (other.pk, "Intervention planifiée"),
+        (other.pk, "Demande reçue"),
+    }
+
+
+def test_merged_cards_still_fill_the_ten_places(bureau):
+    """Une carte réunie n'en retire pas une autre : toujours dix cartes quand il y a de quoi."""
+    jobs = [factories.intervention(bureau) for _ in range(activities.SIZE)]
+    for job in jobs:
+        entry = AuditEntry.objects.get(action="intervention.create", object_id=str(job.pk))
+        _planned(job, bureau, entry.at + timedelta(seconds=5))
+    found = activities.latest(Intervention.objects.all())
+    assert len(found) == activities.SIZE
+    assert {activity.text for activity in found} == {"Reçue et planifiée"}
 
 
 def test_other_journal_lines_are_not_activities(bureau):

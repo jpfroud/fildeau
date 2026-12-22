@@ -507,6 +507,87 @@ class Row:
         return worker_note(self.worker)
 
 
+def _day_part(entry: Entry) -> tuple:
+    """Ordre d'un jour, comme la page du jour (R-32, ``agenda._day_order``) : le matin et ses
+    heures, puis « journée », puis l'après-midi et ses heures ; par début, fin et numéro."""
+    start = entry.order[0]
+    whole = Appointment.of(entry.intervention).slot == AppointmentSlot.JOURNEE
+    return (1 if whole else 0 if start < NOON else 2, *entry.order)
+
+
+@dataclass(frozen=True)
+class DayVisit:
+    """Une intervention d'un jour de la semaine au téléphone (R-135) : une seule fois, avec le
+    repère de chacun de ses intervenants."""
+
+    entry: Entry
+    people: tuple
+
+
+@dataclass(frozen=True)
+class DaySite:
+    """Une étape de chantier d'un jour de la semaine au téléphone : une seule fois, avec le
+    repère de toute son équipe ce jour-là."""
+
+    span: sites.SiteSpan
+    people: tuple
+
+
+@dataclass(frozen=True)
+class DayAway:
+    """Un absent d'un jour de la semaine au téléphone : son repère et son absence."""
+
+    marker: object
+    away: Away
+
+    @property
+    def what(self) -> str:
+        """« congé », « absent, matin » : jamais le motif (FR-012, D-462)."""
+        what = self.away.label.lower()
+        if self.away.span.slot != AppointmentSlot.JOURNEE:
+            what = f"{what}, {self.away.when}"
+        return what
+
+    @property
+    def text(self) -> str:
+        """« Tom T. (congé) » à l'écran ; le nom entier est lu par les lecteurs d'écran."""
+        return f"{self.marker.short_name} ({self.what})"
+
+
+@dataclass(frozen=True)
+class WeekDay:
+    """Un jour de la semaine au téléphone (R-135 de la relecture de l'iPhone, B-G2) : son titre,
+    « Fermé » s'il l'est, ses interventions par heure, ses étapes de chantier et ses absents ;
+    ``folded`` : jour passé de la semaine en cours, replié."""
+
+    day: date
+    closed: str
+    today: bool
+    folded: bool
+    visits: tuple = ()
+    sites: tuple = ()
+    absent: tuple = ()
+
+    @property
+    def title(self) -> str:
+        """« Lundi 21.12 »."""
+        return short_date(self.day).capitalize()
+
+    @property
+    def summary(self) -> str:
+        """Ce que le titre d'un jour replié annonce : « 2 interventions, 1 étape de chantier »."""
+        parts = [
+            f"{count} {word}{'s' if count > 1 else ''}{rest}"
+            for count, word, rest in (
+                (len(self.visits), "intervention", ""),
+                (len(self.sites), "étape", " de chantier"),
+                (len(self.absent), "absent", ""),
+            )
+            if count
+        ]
+        return ", ".join(parts) or "Rien de planifié"
+
+
 @dataclass
 class OfficeWeek:
     monday: date
@@ -518,6 +599,8 @@ class OfficeWeek:
     # Jours fériés observés et fermetures de la semaine (lot F4) ; connus si le canton est choisi.
     holidays: dict[date, str] = field(default_factory=dict)
     holidays_known: bool = True
+    # Jours ouvrés de la semaine (D-271) : ceux qu'une étape de chantier occupe vraiment.
+    occupied: frozenset = field(default_factory=frozenset)
 
     def __post_init__(self):
         self.days = [self.monday + timedelta(days=n) for n in range(7)]
@@ -562,6 +645,51 @@ class OfficeWeek:
     @property
     def has_entries(self) -> bool:
         return any(cell for row in self.rows for cell in row.cells)
+
+    @property
+    def by_day(self) -> list[WeekDay]:
+        """La semaine au téléphone (R-135, B-G2), un jour montré après l'autre : ses
+        interventions par heure, chacune une fois avec les repères de ses intervenants ; ses
+        étapes de chantier, chacune une fois avec toute son équipe ; ses absents. Lue sur les
+        lignes : le planning d'une personne n'y garde que les siens."""
+        found = []
+        for day in self.shown:
+            index = self.days.index(day)
+            visits: dict[int, tuple] = {}
+            steps: dict[int, tuple] = {}
+            absent = []
+            for row in self.rows:
+                for entry in row.cells[index]:
+                    visits.setdefault(entry.intervention.pk, (entry, []))[1].append(row.marker)
+                for bar in row.bars:
+                    if bar.site and day in site_days(bar.site.start, bar.site.end, self.occupied):
+                        steps.setdefault(bar.site.key, (bar.site, []))[1].append(row.marker)
+                    elif bar.away and bar.away.span.covers(day) and day not in self.holidays:
+                        # Un jour fermé ne dit pas qui est absent : personne n'y travaille.
+                        absent.append(DayAway(row.marker, bar.away))
+            found.append(
+                WeekDay(
+                    day=day,
+                    closed=self.holidays.get(day, ""),
+                    today=day == self.today,
+                    folded=self.is_current and day < self.today,
+                    visits=tuple(
+                        sorted(
+                            (DayVisit(entry, tuple(people)) for entry, people in visits.values()),
+                            key=lambda visit: _day_part(visit.entry),
+                        )
+                    ),
+                    # Les étapes d'un même chantier ensemble, dans leur ordre.
+                    sites=tuple(
+                        sorted(
+                            (DaySite(span, tuple(people)) for span, people in steps.values()),
+                            key=lambda found: (found.span.number, found.span.position),
+                        )
+                    ),
+                    absent=tuple(absent),
+                )
+            )
+        return found
 
 
 def _week_assignments(monday: date):
@@ -627,6 +755,7 @@ def office_week(
     closed = closures.closed_days(week.days[0], week.days[-1])
     week.holidays, week.holidays_known = closed.days, closed.known
     occupied = working_days(week.days[0], week.days[-1], opened, closed.days)
+    week.occupied = occupied
     # Absences (rang 13, D-481) : sur la ligne de chacun, comme au mois et au jour ; une lecture.
     away: dict[int, list] = {}
     for absence in Absence.objects.filter(

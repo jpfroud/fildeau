@@ -204,6 +204,45 @@ def _same_row(first: dict, second: dict) -> bool:
     return above and second["y"] < first["y"] + first["height"]
 
 
+# R-135 (B-G2) : au téléphone, la semaine se lit jour par jour, la grille est cachée.
+WEEK_DAYS_PROBE = r"""() => {
+  const box = (el) => el.getBoundingClientRect();
+  const wrap = document.querySelector('.planning-card .table-wrap');
+  return {
+    grid: wrap ? getComputedStyle(wrap).display : null,
+    days: [...document.querySelectorAll('.plan-days > details.plan-day')].map((day) => ({
+      open: day.open,
+      today: day.classList.contains('plan-day--today'),
+      title: day.querySelector('.plan-day-title').innerText.trim(),
+      summary: box(day.querySelector('summary')).height,
+      items: day.open ? [...day.querySelectorAll('a.day-item')].map((item) => ({
+        height: box(item).height,
+        cut: item.scrollWidth > item.clientWidth + 1,
+        href: item.getAttribute('href'),
+        text: item.innerText,
+      })) : [],
+    })),
+    wide: document.documentElement.scrollWidth > window.innerWidth,
+  };
+}"""
+
+# R-134 (B-G14) : « Envoyer l'urgence » se voit sans descendre, au-dessus des onglets du bas ;
+# la ligne sous chaque nom (« (absent maintenant) » compris) n'est jamais coupée.
+URGENT_SEND_PROBE = r"""() => {
+  const send = document.querySelector('.urg-form .urg-send').getBoundingClientRect();
+  const tabbar = document.querySelector('.tabbar');
+  const shown = tabbar && getComputedStyle(tabbar).display !== 'none';
+  return {
+    top: send.top,
+    bottom: send.bottom,
+    limit: shown ? tabbar.getBoundingClientRect().top : window.innerHeight,
+    cut: [...document.querySelectorAll('.urg-person .person-role')]
+      .filter((role) => role.scrollWidth > role.clientWidth + 1)
+      .map((role) => role.textContent.trim()),
+  };
+}"""
+
+
 @pytest.fixture(autouse=True)
 def _server_configured():
     if BASE_URL and DEMO_PASSWORD:
@@ -498,3 +537,62 @@ def test_the_add_buttons_share_a_row_on_a_tablet(page: Page):
     assert tabs and box and _same_row(tabs, box) and box["x"] > tabs["x"] + tabs["width"]
     add.click()
     expect(page.locator("section.add-absence > h2")).to_have_text("Ajouter une absence")
+
+
+@pytest.mark.parametrize("width", PHONES)
+def test_the_week_reads_day_by_day_on_the_phone(page: Page, width: int, worst_case: dict):
+    # R-135 (B-G2) : un titre par jour, « Aujourd'hui » ouvert, les jours passés de la semaine en
+    # cours repliés ; le rendez-vous au pire cas (un mot de 30 lettres larges) dans aujourd'hui.
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/")
+    probe = page.evaluate(WEEK_DAYS_PROBE)
+    assert probe["grid"] == "none", "la grille de la semaine reste au téléphone"
+    days = probe["days"]
+    [today] = [index for index, day in enumerate(days) if day["today"]]
+    assert days[today]["open"] and days[today]["title"].startswith("Aujourd'hui"), days[today]
+    assert not any(day["open"] for day in days[:today]), "un jour passé n'est pas replié"
+    assert all(day["open"] for day in days[today:]), "un jour à venir est replié"
+    low = [day["title"] for day in days if day["summary"] < 43.95]
+    assert not low, f"titre de jour sous 44 px à {width} px : {low}"
+    items = [item for day in days for item in day["items"]]
+    small = [item["text"][:60] for item in items if item["height"] < 43.95 or item["cut"]]
+    assert not small, f"rangée sous 44 px ou coupée à {width} px : {small[:3]}"
+    mine = [
+        item
+        for item in days[today]["items"]
+        if item["href"] == f"/interventions/{worst_case['number']}/"
+    ]
+    assert mine and worst_case["street"] in " ".join(mine[0]["text"].split()), mine
+    assert not probe["wide"], f"la semaine défile de côté à {width} px"
+    # Un jour passé s'ouvre d'un toucher.
+    if today:
+        page.locator(".plan-days summary").first.click()
+        expect(page.locator(".plan-days > details.plan-day").first).to_have_attribute("open", "")
+
+
+@pytest.mark.parametrize("width", [_size(768, 1024), _size(1280, 800)])
+def test_the_tablet_and_the_desk_keep_the_week_grid(page: Page, width: int):
+    # R-135 : la liste par jour est celle du téléphone ; dès 768 px, la grille (R-111).
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/")
+    expect(page.locator("table.planning")).to_be_visible()
+    expect(page.locator(".plan-days")).to_be_hidden()
+    expect(page.locator("table.planning thead")).to_be_visible()
+
+
+@pytest.mark.parametrize("width", PHONES)
+def test_the_urgency_button_shows_without_scrolling(page: Page, width: int, worst_case: dict):
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/urgences/{worst_case['number']}/envoyer/")
+    probe = page.evaluate(URGENT_SEND_PROBE)
+    assert probe["top"] >= 0 and probe["bottom"] <= probe["limit"] + 0.5, probe
+    rows = page.locator(".urg-person")
+    assert rows.count() >= 2
+    # Le bouton radio, invisible, couvre la rangée : le toucher choisit la personne.
+    last = rows.nth(rows.count() - 1).locator("input[type=radio]")
+    last.click()
+    expect(last).to_be_checked()
+    probe = page.evaluate(URGENT_SEND_PROBE)
+    assert probe["top"] >= 0 and probe["bottom"] <= probe["limit"] + 0.5, probe
+    assert not probe["cut"], f"ligne coupée sous un nom à {width} px : {probe['cut'][:3]}"
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

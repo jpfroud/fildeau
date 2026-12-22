@@ -160,7 +160,10 @@ def test_week_page_draws_one_bar_per_worker(office, bureau, technicien, technici
     )
     page = office.get(reverse("planning:week") + "?semaine=2026-12-14").content.decode()
     detail = reverse("interventions:detail", args=[both.number])
-    assert page.count(f'href="{detail}"') == 2
+    # Une barre par intervenant dans la grille ; au téléphone, une ligne par jour (R-135).
+    grid, days = page.split('<div class="plan-days">')
+    assert grid.count(f'href="{detail}"') == 2
+    assert days.count(f'href="{detail}"') == 2
     assert "at-1 span-4" in page
     assert "days-5" in page
     assert ">Équipes / Ouvriers</th>" in page

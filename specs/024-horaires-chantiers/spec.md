@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Spécifiée et clarifiée le 22.12.2026 (décisions D-492 à D-496, proposées par l'agent, à valider au premier usage ; D-497 à D-499 et TM-104 réservées au plan).
+**Status**: Spécifiée et clarifiée le 22.12.2026 (décisions D-492 à D-496, proposées par l'agent, à valider au premier usage ; D-497 à D-499 et TM-104 consignées par le plan le même jour).
 
 **Input**: Rangs 4 et 5 de la relecture des demandes du client (notes `recette-finale/plan-manques.md` et `couverture-demandes.md`, constats C3 et C6). Un ouvrier doit pouvoir être mis sur un chantier le matin seulement, l'après-midi ou de 10 h à 15 h 30 (maquettes s1-07 et s1-13 ; aujourd'hui, une étape occupe toujours des journées entières, D-271). Il doit être prévenu des changements de ses chantiers, comme il l'est déjà pour ses dépannages (D-095 ; aujourd'hui, rien pour les chantiers). Complète les spécifications 011 (chantiers), 015 (heures, D-264), 004 (notifications) et 018 (sous-traitants) ; pour une étape qui a un moment, elle remplace la règle des journées entières de la spécification 011 (FR-020 à FR-023) et de D-271 ; une étape « Toute la journée » garde exactement leur comportement.
 

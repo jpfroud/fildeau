@@ -380,7 +380,10 @@ def test_the_form_picks_the_worker_in_rows_like_the_staff_list(
     assert row
     worker_id = row.group(1)
     assert f'aria-labelledby="{worker_id}_nom"' in page
-    assert f'aria-describedby="{worker_id}_fonction {worker_id}_etat"' in page
+    # N-G1 (D-484) : la journée et l'absence d'appareil qui reçoit les notifications décrivent
+    # aussi la rangée, entre la fonction et l'état du jour.
+    described = f"{worker_id}_fonction {worker_id}_journee {worker_id}_notif {worker_id}_etat"
+    assert f'aria-describedby="{described}"' in page
     assert f'<span class="person-title" id="{worker_id}_nom">Tom Terrain</span>' in page
     assert f'<span id="{worker_id}_fonction">Technicien</span>' in page
     assert 'class="status status--' in page

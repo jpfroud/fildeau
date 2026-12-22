@@ -75,3 +75,7 @@
 - [x] T027 Données fictives du kit local (urgences dans chaque état, notifications, appareils de test) ; parcours E2E (`tests/e2e/test_notifications.py` : cloche, envoi désigné en trois gestes au plus et sous 30 s depuis la fiche (SC-001), réponse, proposition et prise, droits du technicien, axe, écrans des urgences sous 2 s en « 4G lente », SC-008)
 - [x] T028 Passage dans le navigateur (instance locale, port 8795) ; planches côte à côte avec s1-13 et s1-07
 - [x] T029 Documentation : décisions D-210 à D-219, menaces TM-021 à TM-024, contrôles, `docs/plans/current.md`, backlog (suites : changement d'abonnement par le navigateur, R20 ; alerte de la surveillance quand la relève des bons s'arrête, lot T3, R21) ; revue de sécurité dédiée ; revue GStack du diff ; Gitleaks ; PR ; CodeQL ; fusion automatique
+
+## Phase 12: Lot L4b (plan des manques)
+
+- [x] T030 N-G1 (D-484, FR-015) : la journée de chacun sous son nom dans « Envoyer en urgence » (`apps/interventions/workday.py`, `apps/notifications/forms.py`, `notifications/dispatch.html`), appareil qui reçoit et lien d'appel ; essais `tests/notifications/test_dispatch_day.py`

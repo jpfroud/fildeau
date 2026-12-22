@@ -4279,6 +4279,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: 0 0 10px rgba(34, 211, 245, 0.6);
 }
 .urg-away { color: #ffd27a; font-weight: 600; }
+/* N-G1 (D-484, FR-015 de la spéc. 004) : sous le nom, sa journée en mots courts, une ligne par
+   rendez-vous ou absence, qui passe à la ligne plutôt que d'être coupée ; « Ne reçoit pas les
+   notifications » en ambre ; son numéro, au-dessus du bouton radio de la rangée, sur 44 px. */
+.urg-day { display: grid; gap: 0.05rem; margin: 0.2rem 0 0; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
+.urg-nopush { color: #ffd27a; font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
+.urg-tel a { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; font-size: 0.9375rem; }
+.urg-tel a::before { flex: none; width: 1rem; height: 1rem; background-color: var(--cyan); }
 
 @media (forced-colors: active) {
   .bell-dot { border: 1px solid CanvasText; }

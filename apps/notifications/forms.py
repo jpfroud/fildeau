@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.interventions import workday
 from apps.interventions.models import duration_label
 from apps.staff import photos, presence
 from apps.staff.employees import employee_of
@@ -17,6 +18,7 @@ from .models import (
     MAX_ALERT_DELAY,
     MAX_MESSAGE,
     MIN_ALERT_DELAY,
+    Device,
     Mode,
 )
 from .urgent import available_workers, round_down
@@ -40,6 +42,11 @@ class WorkerRow:
     away: bool
     checked: bool
     input_id: str
+    # N-G1 (D-484, FR-015) : sa journée en mots courts, s'il reçoit les notifications sur au
+    # moins un appareil et son numéro pour l'appeler.
+    day: tuple[str, ...] = ()
+    receives: bool = True
+    phone: str = ""
 
 
 class WorkerField(forms.ModelChoiceField):
@@ -125,6 +132,8 @@ class DispatchForm(forms.Form):
         bound = self["worker"]
         people = list(field.queryset)
         states = presence.presences(people, self.today)
+        days = workday.day_texts(people, self.today)
+        receiving = set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
         chosen = str(bound.value() or "")
         rows = []
         for index, person in enumerate(people):
@@ -138,6 +147,9 @@ class DispatchForm(forms.Form):
                     away=person.pk in field.away,
                     checked=str(person.pk) == chosen,
                     input_id=f"{bound.auto_id}_{index}",
+                    day=tuple(days[person.pk]),
+                    receives=person.pk in receiving,
+                    phone=employee.work_phone or person.phone,
                 )
             )
         return rows

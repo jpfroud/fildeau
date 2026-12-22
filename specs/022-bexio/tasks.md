@@ -310,7 +310,7 @@
 
 ### Tests for User Story 5
 
-- [ ] T041 [P] [US5] Essais d'un chantier dans `tests/bexio/test_drafts.py` et `tests/bexio/test_sync.py` :
+- [X] T041 [P] [US5] Essais d'un chantier dans `tests/bexio/test_worksite_drafts.py` (brouillon et relecture) :
   - contact relié au client du chantier, ligne de rappel, travaux supplémentaires « À facturer » seuls en lignes de texte, acomptes en texte sans montant ;
   - encadré « Chantiers terminés » d'« À facturer » ;
   - deux clics : un seul brouillon ;
@@ -318,7 +318,7 @@
 
 ### Implementation for User Story 5
 
-- [ ] T042 [US5] Contenu d'un chantier, d'un bout à l'autre :
+- [X] T042 [US5] Contenu d'un chantier, d'un bout à l'autre :
   - `apps/bexio/drafts.py` : `Draft.worksite`, `Draft.api_reference` = `fildeau-c<id>-<essai>` ;
   - vue `bexio:worksite_draft` ;
   - notes via `worksites.boxes.register_invoice_notes` ;

@@ -3,6 +3,7 @@
 from django.urls import path
 
 from apps.interventions.converters import NUMBER
+from apps.worksites.converters import NUMBER as SITE
 
 from . import views
 
@@ -24,5 +25,6 @@ urlpatterns = [
         views.intervention_draft,
         name="intervention_draft",
     ),
+    path(f"bexio/chantiers/<{SITE}:number>/facture/", views.worksite_draft, name="worksite_draft"),
     path("bexio/relire/", views.refresh, name="refresh"),
 ]

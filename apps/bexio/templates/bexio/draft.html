@@ -23,14 +23,16 @@
       <dd>{{ plan.recipient.name }}{% if link %} <span class="hint">· contact bexio n° {{ link.contact_nr|default:link.contact_id }}</span>{% endif %}</dd>
       <dt>Rappel</dt>
       <dd>{{ plan.recall }}</dd>
-      <dt>Heures facturables</dt>
-      <dd>{% if hours %}{{ hours }}{% if article %} <span class="hint">· article {{ article }}</span>{% endif %}{% else %}Aucune{% endif %}</dd>
+      {% if kind == "i" %}<dt>Heures facturables</dt>
+      <dd>{% if hours %}{{ hours }}{% if article %} <span class="hint">· article {{ article }}</span>{% endif %}{% else %}Aucune{% endif %}</dd>{% endif %}
       <dt>Lignes de texte</dt>
       <dd>{% if plan.texts %}<ul class="plain-list bx-lines">{% for text in plan.texts %}<li>{{ text }}</li>{% endfor %}</ul>{% else %}Aucune{% endif %}</dd>
     </dl>
     {% if kind == "i" %}<p><a class="i-doc" href="{% url 'exports:report_pdf' item.number %}">Rapport PDF</a> <span class="hint">: à joindre à la facture dans bexio si besoin.</span></p>{% endif %}
   </section>
-  {% if not link %}
+  {% if not open %}
+    <p class="notice" role="status">{% if kind == "i" %}Seule une intervention « Terminée » se prépare dans bexio.{% else %}Seul un chantier terminé, ni annulé ni facturé, se prépare dans bexio.{% endif %}</p>
+  {% elif not link %}
     <section class="card stack bx-missing" aria-labelledby="bx-missing">
       <h2 class="card-title" id="bx-missing">Contact à relier d'abord</h2>
       <p>« {{ plan.recipient.name }} », destinataire de la facture, n'est relié à aucun contact bexio : rien ne peut être créé.</p>

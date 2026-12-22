@@ -32,18 +32,27 @@ class Board:
 
     drafts: dict
     problems: list
+    sites: dict
     material: dict | None = None
 
 
 def _board(request) -> Board:
     board = getattr(request, "_bexio_board", None)
     if board is None:
-        latest, problems = {}, []
+        latest, problems, sites = {}, [], {}
+        pending_site = Q(
+            worksite__isnull=False,
+            worksite__cancelled_at__isnull=True,
+            worksite__invoice_reference="",
+        )
         rows = (
             Draft.objects.filter(
-                Q(intervention__status=Status.TERMINEE) | Q(problem__in=HEADER_PROBLEMS)
+                Q(intervention__status=Status.TERMINEE)
+                | pending_site
+                | Q(problem__in=HEADER_PROBLEMS)
             )
             .select_related("prepared_by", "intervention", "worksite")
+            .annotate(**drafts.site_now())
             .order_by("attempt", "pk")
         )
         for draft in rows:
@@ -51,7 +60,10 @@ def _board(request) -> Board:
                 problems.append(draft)
             if draft.intervention_id and draft.intervention.status == Status.TERMINEE:
                 latest[draft.intervention_id] = draft
-        board = request._bexio_board = Board(latest, problems)
+            site = draft.worksite
+            if site is not None and site.cancelled_at is None and not site.invoice_reference:
+                sites[site.number] = draft
+        board = request._bexio_board = Board(latest, problems, sites)
     return board
 
 
@@ -110,7 +122,26 @@ def invoice_header(request):
 
 
 def worksite_note(request, number):
-    return NOTHING
+    """Note d'un chantier terminé d'« À facturer » (US5, FR-024, FR-025)."""
+    connection = bexio_connection.current(request)
+    if connection is None:
+        return NOTHING
+    draft = _board(request).sites.get(number)
+    changed = []
+    if draft is not None and draft.state == DraftState.DRAFT:
+        now = drafts.worksite_summary(
+            draft.worksite,
+            drafts.extra_texts(draft.extras_now),
+            drafts.deposit_texts(zip(draft.deposit_days, draft.deposit_refs, strict=True)),
+        )
+        changed = drafts.changes(draft, now)
+    context = {
+        "number": number,
+        "draft": draft,
+        "changed": changed,
+        "usable": bexio_connection.usable(connection),
+    }
+    return render_to_string("bexio/_worksite_note.html", context)
 
 
 def deposit_note(request, deposit_pk):

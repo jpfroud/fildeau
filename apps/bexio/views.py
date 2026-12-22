@@ -23,6 +23,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import Requester
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.models import duration_label
+from apps.worksites.models import Worksite
 
 from . import client, contacts, drafts, sync
 from . import connection as bexio_connection
@@ -337,6 +338,7 @@ def _draft_page(request, plan, connection):
         "link": link,
         "usable": bexio_connection.usable(connection),
         "article": connection.labour_article_name if connection else "",
+        "open": drafts.open_to_invoice(plan),
     }
     return render(request, "bexio/draft.html", context)
 
@@ -355,7 +357,30 @@ def intervention_draft(request, number):
     connection = bexio_connection.current(request)
     if request.method != "POST":
         return _draft_page(request, plan, connection)
-    back = redirect(f"{reverse('billing:to_invoice')}#i-{item.number}")
+    return _prepare(request, plan, connection, f"#i-{item.number}", "bexio:intervention_draft")
+
+
+@bexio_view("office")
+@require_http_methods(["GET", "POST"])
+def worksite_draft(request, number):
+    """Brouillon d'un chantier terminé (US5, R8) : même geste que pour une intervention."""
+    site = get_object_or_404(Worksite.objects.select_related("requester"), number=number)
+    plan = drafts.worksite_plan(site)
+    connection = bexio_connection.current(request)
+    if request.method != "POST":
+        return _draft_page(request, plan, connection)
+    return _prepare(request, plan, connection, f"#c-{site.number}", "bexio:worksite_draft")
+
+
+EMPTY = {
+    "i": "sans heure ni matériel saisis",
+    "c": "aucun travail supplémentaire à facturer ni acompte",
+}
+
+
+def _prepare(request, plan, connection, anchor: str, page: str):
+    """Préparation sans doublon (R7), puis retour à la ligne d'« À facturer »."""
+    back = redirect(f"{reverse('billing:to_invoice')}{anchor}")
     if not bexio_connection.usable(connection):
         messages.error(request, client.MESSAGES[Problem.RENEW])
         return back
@@ -364,14 +389,14 @@ def intervention_draft(request, number):
     except drafts.DraftRefused as refused:
         messages.error(request, refused.message)
         if refused.contact_missing is not None:
-            return redirect("bexio:intervention_draft", number=item.number)
+            return redirect(page, number=plan.obj.number)
         return back
     except BexioError as error:
         messages.error(request, f"Rien n'a été créé dans bexio. {error.message}")
         return back
     text = f"Brouillon n° {draft.document_nr} préparé dans bexio pour {plan.title}."
     if plan.empty:
-        text += " Il ne contient que la ligne de rappel : sans heure ni matériel saisis."
+        text += f" Il ne contient que la ligne de rappel : {EMPTY[plan.kind]}."
     messages.success(request, text)
     return back
 

@@ -14,14 +14,17 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.postgres.expressions import ArraySubquery
 from django.db import IntegrityError, transaction
-from django.db.models import Max, Q
+from django.db.models import Max, OuterRef, Q
 from django.utils import timezone
 from django.utils.formats import date_format
 
 from apps.core.audit import record
 from apps.interventions.counted import billable
 from apps.interventions.models import Status
+from apps.worksites import states
+from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Worksite
 
 from .client import BexioError
 from .connection import Api
@@ -124,6 +127,89 @@ def intervention_plan(intervention) -> Plan:
     return plan
 
 
+# Chantiers (US5, R8 ; FR-022) ---------------------------------------------------------------
+
+
+def extras_query(worksite):
+    """Travaux supplémentaires classés « À facturer » et présents, dans l'ordre de la fiche ;
+    ``worksite`` peut être un ``OuterRef`` (« À facturer », une seule requête)."""
+    return ExtraWork.objects.filter(
+        worksite=worksite, state=ExtraWorkState.BILLABLE, removed_at__isnull=True
+    ).order_by("created_at", "pk")
+
+
+def deposits_query(worksite):
+    return Deposit.objects.filter(worksite=worksite, removed_at__isnull=True).order_by("date", "pk")
+
+
+def extra_texts(texts) -> list[str]:
+    return [f"Travail supplémentaire : {text}" for text in texts]
+
+
+def deposit_texts(rows) -> list[str]:
+    """« Acompte du 05.12.2026, réf. AC-1 » : la date et la référence, jamais le montant."""
+    found = []
+    for day, reference in rows:
+        line = f"Acompte du {date_format(day, 'd.m.Y')}"
+        found.append(f"{line}, réf. {reference}" if reference else line)
+    return found
+
+
+def worksite_summary(worksite, extras: list[str], deposits: list[str]) -> dict:
+    """Résumé gardé à la préparation d'un chantier (D-381) : nombres et empreintes."""
+    return {
+        "extras": len(extras),
+        "extras_digest": _digest(extras),
+        "deposits": len(deposits),
+        "deposits_digest": _digest(deposits),
+        "recipient": worksite.requester_id,
+    }
+
+
+def site_now() -> dict:
+    """Travaux et acomptes du moment, lus avec les brouillons d'« À facturer » (revue N1)."""
+    site = OuterRef("worksite_id")
+    deposits = deposits_query(site)
+    return {
+        "extras_now": ArraySubquery(extras_query(site).values("text")),
+        "deposit_days": ArraySubquery(deposits.values("date")),
+        "deposit_refs": ArraySubquery(deposits.values("reference")),
+    }
+
+
+def worksite_plan(worksite) -> Plan:
+    """Contenu du brouillon d'un chantier (R8) : rappel, travaux à facturer, acomptes."""
+    extras = extra_texts(extras_query(worksite).values_list("text", flat=True))
+    deposits = deposit_texts(deposits_query(worksite).values_list("date", "reference"))
+    quote = f"devis {worksite.quote_reference}" if worksite.quote_reference else ""
+    recall = " · ".join(
+        part for part in (f"Chantier {worksite.number}", worksite.name, quote) if part
+    )
+    plan = Plan(
+        kind="c",
+        obj=worksite,
+        title=f"Chantier {worksite.number}",
+        recipient=worksite.requester,
+        recall=recall,
+        texts=extras + deposits,
+    )
+    plan.sent = worksite_summary(worksite, extras, deposits)
+    return plan
+
+
+def worksite_open(worksite) -> bool:
+    """Chantier terminé, ni annulé ni facturé : les règles de la saisie à la main (lot F7)."""
+    today = timezone.localdate()
+    row = Worksite.objects.with_progress(today).get(pk=worksite.pk)
+    return states.summary(row, today).state == states.FINISHED
+
+
+def open_to_invoice(plan: Plan) -> bool:
+    if plan.kind == "i":
+        return plan.obj.status == Status.TERMINEE
+    return worksite_open(plan.obj)
+
+
 def positions(plan: Plan, article: dict | None) -> list[dict]:
     """Lignes du brouillon : texte de rappel, heures sur l'article, puis les lignes de texte."""
     lines = [{"type": "KbPositionText", "text": _cut(plan.recall), "show_pos_nr": False}]
@@ -139,11 +225,12 @@ def positions(plan: Plan, article: dict | None) -> list[dict]:
             }
         )
     room = LINES_MAX - len(lines)
+    where = "le rapport" if plan.kind == "i" else "le récapitulatif"
     texts = list(plan.texts)
     if len(texts) > room:
         rest = len(texts) - (room - 1)
         texts = texts[: room - 1] + [
-            f"… et {rest} autres lignes : voir le rapport dans Fildeau ({plan.title})."
+            f"… et {rest} autres lignes : voir {where} dans Fildeau ({plan.title})."
         ]
     lines.extend(
         {"type": "KbPositionText", "text": _cut(text), "show_pos_nr": False} for text in texts
@@ -230,8 +317,12 @@ BUSY = "La préparation de cette facture est déjà en cours. Attendez une minut
 
 def prepare(plan: Plan, *, connection, actor) -> Draft:
     """Prépare le brouillon sans doublon (R7) ; rend la ligne « brouillon »."""
-    if plan.kind == "i" and plan.obj.status != Status.TERMINEE:
-        raise DraftRefused("Seule une intervention « Terminée » se facture.")
+    if not open_to_invoice(plan):
+        raise DraftRefused(
+            "Seule une intervention « Terminée » se facture."
+            if plan.kind == "i"
+            else "Seul un chantier terminé, ni annulé ni facturé, se prépare dans bexio."
+        )
     link = contact_for(plan, connection)
     if plan.minutes and not connection.labour_article_id:
         raise DraftRefused(

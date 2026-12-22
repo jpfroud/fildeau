@@ -114,7 +114,7 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     page.locator("#id_requester_kind").select_option("regie")
     page.locator("#id_requester_phone").fill("000 000 00 00")
     page.get_by_label(_label("Étage")).fill("3e")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 31")
     page.locator("#id_contact_name").fill(f"Camille {token}")
     page.locator("#id_contact_phone").fill("000 111 11 11")
     page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier (bon reçu).")

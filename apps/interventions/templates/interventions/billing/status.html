@@ -9,7 +9,7 @@
   </div>
   <dl class="details">
     <dt>Statut</dt>
-    <dd><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></dd>
+    <dd><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}</dd>
     {% if intervention.invoice_ref %}
       <dt>Référence de facture</dt>
       <dd>{{ intervention.invoice_ref }}</dd>

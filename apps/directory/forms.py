@@ -69,7 +69,13 @@ class LocationForm(forms.ModelForm):
     class Meta:
         model = Location
         fields = ["floor", "designation"]
-        labels = {"designation": "N° ou désignation du logement, ou emplacement"}
+        labels = {"designation": "N° ou nom du logement"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Le libellé court de la nature du lieu, comme dans « Nouvelle intervention » (D-468).
+        if self.instance.kind == LocationKind.PARTIE_COMMUNE:
+            self.fields["designation"].label = "Emplacement"
 
     def clean(self):
         cleaned = super().clean()

@@ -27,7 +27,7 @@ jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre
 
 from dataclasses import dataclass
 
-from .appointments import END_OF_DAY, NOON, SHORT, AppointmentSlot
+from .appointments import END_OF_DAY, IN_A_SENTENCE, NOON, SHORT, AppointmentSlot
 
 ABSENT = "absent"
 INTERVENTION = "intervention"
@@ -125,6 +125,14 @@ class DayWork:
             return span_label(self.start, self.end)
         return f"{SHORT[self.slot]} · {UNSPECIFIED}"
 
+    @property
+    def brief(self) -> str:
+        """En mots courts, pour la liste des intervenants (spéc. 023, D-468) : « le matin »,
+        « 08:00–10:00 », sans « heure non précisée »."""
+        if self.precise:
+            return span_label(self.start, self.end)
+        return IN_A_SENTENCE[self.slot]
+
 
 @dataclass(frozen=True)
 class DaySite:
@@ -144,11 +152,32 @@ class Line:
 
 
 def _absence_line(absence: DayAbsence) -> Line:
-    return Line(ABSENT, f"{ABSENT_WHEN[absence.period]} ({absence.reason})")
+    """« Absent le matin (congé) » ; sans motif quand il est tu (spéc. 023, D-462)."""
+    when = ABSENT_WHEN[absence.period]
+    return Line(ABSENT, f"{when} ({absence.reason})" if absence.reason else when)
 
 
 def _work_line(work: DayWork) -> Line:
     return Line(INTERVENTION, f"En intervention {work.when}", work.number)
+
+
+def _works_line(works: list[DayWork]) -> Line:
+    """Les rendez-vous du jour en une ligne courte (liste des intervenants, D-468) : « En
+    intervention le matin, l'après-midi », chaque moment une seule fois."""
+    moments: list[str] = []
+    for work in works:
+        if work.brief not in moments:
+            moments.append(work.brief)
+    return Line(INTERVENTION, "En intervention " + ", ".join(moments), works[0].number)
+
+
+def _once(lines: list[Line]) -> list[Line]:
+    """Deux lignes de même texte n'en font qu'une (liste des intervenants, D-468)."""
+    kept: list[Line] = []
+    for line in lines:
+        if all(line.text != other.text for other in kept):
+            kept.append(line)
+    return kept
 
 
 def _site_line(site: DaySite) -> Line:
@@ -165,21 +194,43 @@ def lines_for(
     closed_label: str = "",
     sites: tuple[DaySite, ...] | list[DaySite] = (),
     off: bool = False,
+    brief: bool = False,
 ) -> list[Line]:
     """État d'un intervenant pour un jour ; ``hours`` vaut None tant qu'ils ne sont pas saisis.
 
     ``tracked`` : absences confirmées et jours fériés connus ; ``closed_label`` : nom du jour
     férié observé ou de la fermeture de ce jour (vide : jour ordinaire) ; ``sites`` : étapes de
     ses équipes qui occupent ce jour (jamais un jour fermé, D-271) ; ``off`` : l'entreprise
-    travaille ce jour mais lui ne travaille aucune de ses demi-journées (lot F6, D-268).
+    travaille ce jour mais lui ne travaille aucune de ses demi-journées (lot F6, D-268) ;
+    ``brief`` : mots courts, rendez-vous du jour sur une ligne et lignes identiques réunies
+    (liste des intervenants, D-468).
     """
+    lines = _day_lines(
+        absences=absences,
+        works=works,
+        hours=hours,
+        tracked=tracked,
+        note=note,
+        closed_label=closed_label,
+        sites=sites,
+        off=off,
+        brief=brief,
+    )
+    return _once(lines) if brief else lines
+
+
+def _day_lines(*, absences, works, hours, tracked, note, closed_label, sites, off, brief):
+    """Les lignes de ``lines_for``, dans l'ordre : absences, chantiers, interventions, état."""
     absences = sorted(absences, key=lambda absence: PERIOD_ORDER.index(absence.period))
     works = sorted(works, key=lambda work: (work.start, work.end, work.number))
     lines = [_absence_line(absence) for absence in absences]
     lines += [
         _site_line(site) for site in sorted(sites, key=lambda site: (site.number, site.title))
     ]
-    lines += [_work_line(work) for work in works]
+    if brief and works:
+        lines.append(_works_line(works))
+    else:
+        lines += [_work_line(work) for work in works]
     if note or sites:
         return lines
     if closed_label:

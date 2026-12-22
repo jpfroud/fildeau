@@ -7,6 +7,7 @@ reçoit aussi la teinte de « Terminée », pour qu'aucune couleur ne trahisse l
 
 from django import template
 
+from .. import overdue
 from ..models import BILLING_STATUSES, Status
 
 register = template.Library()
@@ -32,6 +33,13 @@ def _classes(status: str) -> str:
 def status_class(intervention) -> str:
     """Classes de la pastille de l'état réel (bureau et direction)."""
     return _classes(intervention.status)
+
+
+@register.filter
+def overdue_label(intervention) -> str:
+    """« Date passée » quand le rendez-vous est passé (N-B1, D-440), sinon rien : le même
+    calcul que le filtre « État » du suivi."""
+    return overdue.LABEL if overdue.is_overdue(intervention) else ""
 
 
 @register.filter

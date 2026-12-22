@@ -21,7 +21,7 @@ from apps.core.uploads import PDF, CheckedFile, check_file, generated_name, save
 from apps.directory.models import RequesterKind
 from apps.interventions import attachments, photos
 from apps.interventions import services as interventions
-from apps.interventions.models import MAX_ATTACHMENT_SIZE, AttachmentKind
+from apps.interventions.models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
 
 from . import notify, proposals, reading
 from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
@@ -33,6 +33,11 @@ OBJECT_TYPE = "received_order"
 PROCESSED = "processed"
 NO_FILE = "no_file"
 ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
+NOT_ATTACHED = "not_attached"
+NOT_ATTACHED_MESSAGE = "Ce bon n'est plus joint à une intervention : rien n'a été changé."
+FILE_REMOVED = (
+    "Le fichier de ce bon a été retiré de l'intervention : il ne peut plus être remis à traiter."
+)
 # Longueur du nom d'une pièce jointe (interventions.Attachment.original_name).
 ATTACHMENT_NAME = 120
 
@@ -322,6 +327,69 @@ def restore(order: ReceivedOrder, *, actor) -> ReceivedOrder:
     record(
         "bon.restore", actor=actor, object_type=OBJECT_TYPE, object_id=order.pk, old_value=reason
     )
+    return order
+
+
+def joined_attachment(order: ReceivedOrder):
+    """La pièce jointe « Bon de travail » d'un bon rattaché ou devenu une intervention, tant
+    qu'elle n'est pas retirée ; sinon rien (« Détacher ce bon » n'est alors pas proposé)."""
+    if order.status not in (OrderStatus.RATTACHE, OrderStatus.DEMANDE) or not order.attachment_id:
+        return None
+    return Attachment.objects.filter(pk=order.attachment_id, removed_at__isnull=True).first()
+
+
+def _copy_back(order: ReceivedOrder, attachment) -> str:
+    """Copie de la pièce jointe dans les « bons reçus », sous un nouveau nom tiré au hasard."""
+    checked = CheckedFile(order.content_type, order.size, order.sha256, order.original_name)
+    with default_storage.open(attachment.file.name, "rb") as handle:
+        return save_upload(generated_name(FOLDER, checked), handle)
+
+
+@transaction.atomic
+def detach(order: ReceivedOrder, *, actor) -> ReceivedOrder:
+    """« Détacher ce bon » (décision 25 du plan commun, D-442) : un bon rattaché, ou devenu une
+    intervention, revient « À traiter » avec son fichier.
+
+    Sa pièce jointe « Bon de travail » est retirée de l'intervention (la ligne et le journal
+    restent, comme « Retirer », FR-028) ; l'intervention, sa référence et ses autres pièces ne
+    changent pas. Le fichier est recopié avant les écritures de la base et effacé si elles
+    échouent ; une copie restée sans ligne part avec la purge de nuit (R5)."""
+    order = ReceivedOrder.objects.select_for_update().get(pk=order.pk)
+    if order.status not in (OrderStatus.RATTACHE, OrderStatus.DEMANDE):
+        raise ValidationError(NOT_ATTACHED_MESSAGE, code=NOT_ATTACHED)
+    attachment = (
+        Attachment.objects.select_for_update()
+        .filter(pk=order.attachment_id, removed_at__isnull=True)
+        .first()
+    )
+    if attachment is None:
+        raise ValidationError(FILE_REMOVED, code=NOT_ATTACHED)
+    number = order.intervention.number
+    stored = _copy_back(order, attachment)
+    try:
+        order.status = OrderStatus.A_TRAITER
+        order.processed_at = None
+        order.processed_by = None
+        order.intervention = None
+        order.attachment = None
+        order.file = stored
+        order.save(
+            update_fields=[
+                "status",
+                "processed_at",
+                "processed_by",
+                "intervention",
+                "attachment",
+                "file",
+            ]
+        )
+        attachments.remove_attachment(attachment, actor=actor)
+        record(
+            "bon.detach", actor=actor, object_type=OBJECT_TYPE, object_id=order.pk, old_value=number
+        )
+    except BaseException:
+        default_storage.delete(stored)
+        raise
     return order
 
 

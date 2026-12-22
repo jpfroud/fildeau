@@ -22,7 +22,16 @@
       <button type="submit" class="secondary">Remettre à traiter</button>
     </form>
   {% elif order.intervention %}
-    <div class="actions"><a class="button" href="{% url 'interventions:detail' order.intervention.number %}">Voir l'intervention {{ order.intervention.number }}</a></div>
+    <div class="actions">
+      <a class="button" href="{% url 'interventions:detail' order.intervention.number %}">Voir l'intervention {{ order.intervention.number }}</a>
+      {% if joined %}
+        <form method="post" action="{% url 'intake:detach' order.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary">Détacher ce bon</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if joined %}<p class="hint">« Détacher ce bon » le retire de l'intervention {{ order.intervention.number }} et le remet « À traiter », avec son fichier.</p>{% endif %}
   {% endif %}
 
   {% if duplicate %}

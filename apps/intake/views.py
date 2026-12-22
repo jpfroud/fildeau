@@ -173,7 +173,12 @@ def detail(request, pk):
     duplicate = None
     if order.duplicate_of_id:
         duplicate = ReceivedOrder.objects.filter(pk=order.duplicate_of_id).first()
-    return render(request, "intake/detail.html", {"order": order, "duplicate": duplicate})
+    context = {
+        "order": order,
+        "duplicate": duplicate,
+        "joined": services.joined_attachment(order),
+    }
+    return render(request, "intake/detail.html", context)
 
 
 @office
@@ -249,7 +254,7 @@ def create_request(request, pk):
     if refused:
         return refused
     form = RequestForm(request.POST or None, initial=initial_for(order))
-    files = OtherDocumentsForm(request.POST or None, request.FILES or None)
+    files = OtherDocumentsForm(request.POST or None, request.FILES or None, formats_above=True)
     if request.method == "POST" and form.is_valid() and files.is_valid():
         try:
             intervention, added = services.create_request(
@@ -272,20 +277,37 @@ def create_request(request, pk):
     )
 
 
+# Les trois groupes de « Rattacher » (décision 25 du plan commun, D-441), dans cet ordre.
+CANDIDATE_GROUPS = ("Même immeuble", "Même régie", "Autres interventions")
+
+
 def _candidates(request, order):
-    """Demandes à proposer : même immeuble ou même régie d'abord, puis les plus récentes ;
-    ou la recherche du bureau (numéro, adresse, demandeur)."""
+    """Demandes à proposer en trois groupes titrés : même immeuble, même régie, puis les autres,
+    les plus récentes d'abord dans chaque groupe ; ou la recherche du bureau (numéro, adresse,
+    demandeur), rangée de même. Un groupe vide n'est pas montré."""
     found = interventions_visible_to(request.user).select_related("requester", "location__building")
     found, search = tracking.searched(found, request.GET)
-    close = Q(pk__in=[])
-    if order.proposed_building_id:
-        close |= Q(location__building_id=order.proposed_building_id)
-    if order.proposed_requester_id:
-        close |= Q(requester_id=order.proposed_requester_id)
+    nothing = Q(pk__in=[])
+    building = (
+        Q(location__building_id=order.proposed_building_id)
+        if order.proposed_building_id
+        else nothing
+    )
+    regie = Q(requester_id=order.proposed_requester_id) if order.proposed_requester_id else nothing
     found = found.annotate(
-        closeness=Case(When(close, then=Value(0)), default=Value(1), output_field=IntegerField())
+        closeness=Case(
+            When(building, then=Value(0)),
+            When(regie, then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
+        )
     ).order_by("closeness", "-created_at", "-pk")
-    return list(found[:CANDIDATES]), search
+    rows = list(found[:CANDIDATES])
+    groups = [
+        (title, [row for row in rows if row.closeness == index])
+        for index, title in enumerate(CANDIDATE_GROUPS)
+    ]
+    return [(title, members) for title, members in groups if members], search
 
 
 @office
@@ -310,11 +332,11 @@ def attach(request, pk):
                 return _processed(request, order, error)
             messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
             return redirect("interventions:detail", number=intervention.number)
-    candidates, search = _candidates(request, order)
+    groups, search = _candidates(request, order)
     context = {
         "order": order,
         "form": form,
-        "candidates": candidates,
+        "groups": groups,
         **tracking.search_context(search),
     }
     return render(request, "intake/attach.html", context)
@@ -350,6 +372,24 @@ def restore(request, pk):
     except ValidationError as error:
         return _processed(request, order, error)
     messages.success(request, f"« {order.title} » est de nouveau à traiter.")
+    return redirect("intake:detail", pk=order.pk)
+
+
+@office
+@require_POST
+def detach(request, pk):
+    """« Détacher ce bon » (décision 25 du plan commun, D-442) : depuis sa page ou la fiche de
+    l'intervention ; le bon revient « À traiter » avec son fichier, prêt à être rattaché."""
+    order = get_object_or_404(ReceivedOrder.objects.select_related("intervention"), pk=pk)
+    number = order.intervention.number if order.intervention else ""
+    try:
+        services.detach(order, actor=request.user)
+    except ValidationError as error:
+        return _processed(request, order, error)
+    messages.success(
+        request,
+        f"« {order.title} » est détaché de l'intervention {number} : il est de nouveau à traiter.",
+    )
     return redirect("intake:detail", pk=order.pk)
 
 

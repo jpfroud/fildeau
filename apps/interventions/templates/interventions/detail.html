@@ -8,7 +8,7 @@
   </div>
   {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
   <p class="detail-title">{{ intervention.title }}</p>
-  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
+  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
   <div class="actions">
     {% if intervention.status == "a_poursuivre" %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
     <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">Statut et facturation</a>
@@ -79,11 +79,10 @@
         </details>
       </div>
     {% endif %}
-    {# Durée comptée, heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020). #}
+    {# Durée comptée, durée à facturer et ce qui dépasse : au bureau seulement (lot F6, FR-019, FR-020 ; mots de G17, D-443). #}
     <dl class="ts-billable">
       <div><dt>Durée comptée</dt><dd>{{ billable.counted_text|default:"Pas fixée" }}</dd></div>
-      <div><dt>Heures facturables</dt><dd>{{ billable.billable_text|default:"—" }}</dd></div>
-      <div><dt>Dépassement</dt><dd{% if billable.overrun %} class="ts-overrun"{% endif %}>{{ billable.overrun_text|default:"—" }}</dd></div>
+      <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
     </dl>
     {% if hours %}
       {# Au téléphone, le tableau défile : la zone se prend au clavier, comme celle du journal (SC-006 du lot F6). #}

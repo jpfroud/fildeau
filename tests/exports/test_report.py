@@ -508,7 +508,7 @@ def test_the_report_keeps_the_entered_hours_whatever_the_counted_duration(office
     Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
     content = _text(_pdf(office.get(_url(done))))
     assert "Total : 6 h" in content
-    for hidden in ("Durée comptée", "2 h 30", "facturable", "Dépassement"):
+    for hidden in ("Durée comptée", "2 h 30", "facturable", "Dépassement", "Durée à facturer"):
         assert hidden not in content, hidden
 
 

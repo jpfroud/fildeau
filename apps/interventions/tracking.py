@@ -19,13 +19,22 @@ from apps.directory import normalize
 from apps.directory.models import Building, Location, Occupancy, Person
 from apps.directory.search import starting_with
 
+from . import overdue
 from .models import Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
 # « À traiter » : tout sauf ce qui est clos (D-050) ; la page le signale.
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
-STATES = [(TO_PROCESS, "À traiter"), (ALL, "Toutes"), *Status.choices]
+# « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
+_SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
+STATES = [
+    (TO_PROCESS, "À traiter"),
+    (ALL, "Toutes"),
+    *Status.choices[:_SPLIT],
+    (overdue.STATE, overdue.LABEL),
+    *Status.choices[_SPLIT:],
+]
 UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
@@ -182,6 +191,8 @@ def filter_interventions(queryset, filters: dict):
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
         found = found.exclude(status__in=HIDDEN_BY_DEFAULT)
+    elif state == overdue.STATE:
+        found = overdue.of(found)
     elif state != ALL:
         found = found.filter(status=state)
     if words := normalize.tokens(filters.get("demandeur")):

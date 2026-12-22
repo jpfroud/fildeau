@@ -89,8 +89,12 @@ def test_no_hours_and_no_counted_duration_bill_nothing():
 def test_the_office_sheet_shows_billable_hours_and_the_overrun(login_client, bureau, done):
     page = _page(login_client(bureau).get(reverse("interventions:detail", args=[done.number])))
     assert re.search(r"<dt>Durée comptée</dt><dd>2 h 30</dd>", page)
-    assert re.search(r"<dt>Heures facturables</dt><dd>2 h 30</dd>", page)
-    assert re.search(r'<dt>Dépassement</dt><dd class="ts-overrun">45 min</dd>', page)
+    # Mots de la relecture du bureau (G17, D-443) : la règle de D-262 ne change pas.
+    assert (
+        '<dt>Durée à facturer</dt><dd>2 h 30<span class="ts-overrun">45 min de plus que prévu'
+        "</span></dd>"
+    ) in page
+    assert "Dépassement" not in page and "Heures facturables" not in page
     # Au téléphone, le tableau des heures défile : sa zone se prend au clavier (axe-core).
     assert (
         '<div class="table-wrap" tabindex="0" role="region" '
@@ -98,20 +102,25 @@ def test_the_office_sheet_shows_billable_hours_and_the_overrun(login_client, bur
     ) in page
 
 
-def test_to_invoice_shows_billable_hours_overrun_and_a_dash(login_client, bureau, technicien, done):
+def test_to_invoice_shows_the_duration_to_bill_and_what_overruns(
+    login_client, bureau, technicien, done
+):
+    """Une colonne « Durée à facturer » à droite (G9, G17, D-443) : ce qui dépasse la durée
+    comptée dessous, en orange ; « Aucune heure » en orange quand rien n'est à facturer."""
     other = factories.planned(bureau, [technicien], MONDAY)
     _entry(other, technicien, 60)
-    Intervention.objects.filter(pk=other.pk).update(status=Status.TERMINEE)
+    empty = factories.planned(bureau, [technicien], MONDAY)
+    Intervention.objects.filter(pk__in=[other.pk, empty.pk]).update(status=Status.TERMINEE)
     page = _page(login_client(bureau).get(reverse("billing:to_invoice")))
-    assert '<th scope="col">Heures facturables</th>' in page
-    assert '<th scope="col">Dépassement</th>' in page
+    assert '<th scope="col" class="num">Durée à facturer</th>' in page
+    assert "Dépassement" not in page and "Heures facturables" not in page
+    cell = 'class="num ts-labelled" data-label="Durée à facturer">'
     row = page.split(f">{done.number}</a>")[1].split("</tr>")[0]
-    assert 'data-label="Heures">3 h 15</td>' in row
-    assert 'data-label="Heures facturables">2 h 30<span class="hint">durée comptée</span>' in row
-    assert '<span class="ts-overrun">45 min</span>' in row
+    assert f'{cell}2 h 30<span class="hint ts-overrun">45 min de plus que prévu</span></td>' in row
     row = page.split(f">{other.number}</a>")[1].split("</tr>")[0]
-    assert 'data-label="Heures facturables">1 h</td>' in row
-    assert 'data-label="Dépassement">—' in row
+    assert f"{cell}1 h</td>" in row
+    row = page.split(f">{empty.number}</a>")[1].split("</tr>")[0]
+    assert f'{cell}<span class="ts-overrun">Aucune heure</span></td>' in row
 
 
 def test_finished_worksites_carry_no_billable_hours(login_client, bureau, done):
@@ -120,7 +129,7 @@ def test_finished_worksites_carry_no_billable_hours(login_client, bureau, done):
     page = _page(login_client(bureau).get(reverse("billing:to_invoice")))
     box = page.split('class="card ws-to-invoice"')[1].split("</section>")[0]
     assert "Villa Terminée" in box
-    for figure in ("facturable", "Dépassement", "Durée comptée"):
+    for figure in ("facturable", "Dépassement", "Durée comptée", "Durée à facturer", "que prévu"):
         assert figure not in box
 
 

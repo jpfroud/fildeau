@@ -90,7 +90,7 @@ def _urgent_request(page: Page, token: str) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 12")
     page.get_by_label(_label("Description de la demande")).fill(f"Fuite {token} au plafond.")
     page.get_by_label("Urgente").check()
     page.get_by_role("button", name="Enregistrer l'intervention").click()

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui texts %}
+{% load intervention_ui report_share static texts %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -8,14 +8,20 @@
   </div>
   {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
   <p class="detail-title">{{ intervention.title }}</p>
-  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
-  <div class="actions">
-    {% if intervention.status == "a_poursuivre" %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
+  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
+  {# Au téléphone, seuls « État et facturation » et « Modifier » restent en haut, côte à côte (« Planifier » ou « Reprogrammer » au-dessus) ; le journal, le rapport et son envoi passent dans la carte « Rapport », sous le compte rendu (relecture de la PR 77). Sur ordinateur, la rangée reste entière et la carte est cachée. #}
+  <div class="actions sheet-actions">
+    {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
     <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>
     <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
-    <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
-    <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+    <a class="button secondary desk-report" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
+    <a class="button secondary desk-report" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+    {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
+    {% report_share intervention as share %}{% csrf_token %}
+    {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
   </div>
+  <p class="hint send-report-status desk-report" id="envoi-rapport-haut" role="status" data-send-report-status></p>
+  <script src="{% static 'exports/send_report.js' %}" defer></script>
   {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici. #}
   {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
 
@@ -23,6 +29,13 @@
     <div class="notice" role="note">
       <p>{{ intervention.onsite_contact.name }} n'est pas l'occupant enregistré de ce logement ({{ occupancy.person.name }}, depuis le {{ occupancy.start_date|date:"d.m.Y" }}).
         S'il y a emménagé, enregistrez-le : <a href="{% url 'directory:occupant' intervention.location.pk %}?personne={{ intervention.onsite_contact.pk }}">Nouvel occupant</a>.</p>
+    </div>
+  {% endif %}
+
+  {% if hours_prompt %}
+    <div class="notice" role="status">
+      <p>Travail déjà fait : les heures de {{ hours_prompt.names }} ne sont pas ajoutées à {{ hours_prompt.several|yesno:"leur,sa" }} semaine.</p>
+      <a class="button" href="{% url 'interventions:hours' intervention.number %}">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
     </div>
   {% endif %}
 
@@ -80,11 +93,10 @@
         </details>
       </div>
     {% endif %}
-    {# Durée comptée, heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020). #}
+    {# Durée comptée, durée à facturer et ce qui dépasse : au bureau seulement (lot F6, FR-019, FR-020 ; mots de G17, D-443). #}
     <dl class="ts-billable">
       <div><dt>Durée comptée</dt><dd>{{ billable.counted_text|default:"Pas fixée" }}</dd></div>
-      <div><dt>Heures facturables</dt><dd>{{ billable.billable_text|default:"—" }}</dd></div>
-      <div><dt>Dépassement</dt><dd{% if billable.overrun %} class="ts-overrun"{% endif %}>{{ billable.overrun_text|default:"—" }}</dd></div>
+      <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
     </dl>
     {% if hours %}
       {# Au téléphone, le tableau défile : la zone se prend au clavier, comme celle du journal (SC-006 du lot F6). #}
@@ -138,6 +150,17 @@
     {% if report_changed_after %}<p class="hint">Modifié après le dernier passage : le texte vu par le client reste dans le récapitulatif de ce passage (« Passages et signatures »).</p>{% endif %}
   </section>
   </div>
+
+  <section class="phone-report" aria-labelledby="rapport-actions">
+    <h2 id="rapport-actions">Rapport</h2>
+    <div class="actions">
+      {% csrf_token %}
+      {% include "interventions/_send_report_button.html" with status="envoi-rapport-carte" extra="" %}
+      <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+      <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
+    </div>
+    <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>
+  </section>
 
   {% if visit_rows %}
     {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}

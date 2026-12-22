@@ -64,7 +64,7 @@
                 <td><span class="clamp-2">{{ cells.2 }}</span></td>
                 <td>{{ cells.3 }}</td>
                 <td>{{ cells.4|linebreaksbr }}</td>
-                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span></td>
+                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_overdue.html" %}</td>
                 <td class="row-end">{{ cells.6 }}{% include "interventions/_row_go.html" %}</td>
               </tr>
             {% endfor %}
@@ -84,7 +84,7 @@
         {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.</p>{% endif %}
       </div>
     {% else %}
-      <p>Aucune intervention ne correspond à ces filtres.</p>
+      <p>{% if tracking.active %}Aucune intervention ne correspond à ces filtres.{% else %}Aucune intervention à traiter pour l'instant.{% endif %}</p>
       {% if tracking.hides_closed %}<p class="hint list-note">Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.</p>{% endif %}
     {% endif %}
   {% endif %}

@@ -1,0 +1,4 @@
+{% comment %}
+Pastille « Date passée » à côté de l'état (N-B1, D-440) : rendez-vous passé d'une intervention
+« Planifiée » ou « En cours », même calcul que le filtre « État » du suivi.
+{% endcomment %}{% load intervention_ui %}{% with late=intervention|overdue_label %}{% if late %} <span class="status status--overdue">{{ late }}</span>{% endif %}{% endwith %}

@@ -337,6 +337,12 @@ EXPORT_BUTTONS = {
         "exports:list_xlsx",
     ],
     "interventions/templates/interventions/detail.html": ["exports:report_pdf"],
+    # « Envoyer le rapport » (rang 9, D-469) : le PDF et la note de son envoi, deux routes
+    # d'exports ; le bouton est en haut de la fiche et dans sa carte « Rapport » au téléphone.
+    "interventions/templates/interventions/_send_report_button.html": [
+        "exports:report_pdf",
+        "exports:report_sent",
+    ],
 }
 
 # Liens des couches inférieures vers les pages des employés (lot F4) : seuls endroits où elles
@@ -511,7 +517,8 @@ def test_directory_does_not_even_name_intervention_routes():
 
 
 def test_only_the_export_buttons_name_the_export_routes():
-    """Aucune app n'importe ``exports`` ; seuls deux gabarits d'interventions nomment ses routes."""
+    """Aucune app n'importe ``exports`` ; seuls les boutons d'export et d'envoi du rapport nomment
+    ses routes."""
     assert _named(sorted(set(FORBIDDEN) - TOP - {"exports"}), r"exports:\w+") == EXPORT_BUTTONS
 
 

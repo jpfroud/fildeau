@@ -102,6 +102,8 @@ TAB_COUNTS = {
     "intake:inbox": "nav_orders",
     "planning:to_plan": "nav_to_plan",
     "billing:to_reschedule": "nav_to_reschedule",
+    # Le nombre de la tuile « À facturer » de l'accueil (G9, D-443) ; pas une alerte.
+    "billing:to_invoice": "nav_to_invoice",
 }
 # Onglets dont le nombre est une alerte (lot F5, D-220) : pastille rouge à côté du nom.
 TAB_ALERTS = frozenset({"billing:to_reschedule"})

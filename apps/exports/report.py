@@ -267,6 +267,10 @@ def build(intervention, *, produced_at) -> pdf.Report:
     hours, hour_totals, hours_total = _hours(intervention, has_visits)
     location = intervention.location
     assignments = intervention.assignments.select_related("worker")
+    workers = tuple(
+        worker.display_name for worker in sorted((a.worker for a in assignments), key=name_order)
+    )
+    counted = intervention.counted_minutes
     return pdf.Report(
         number=intervention.number,
         produced_on=f"{timezone.localtime(produced_at):%d.%m.%Y à %H:%M}",
@@ -279,14 +283,15 @@ def build(intervention, *, produced_at) -> pdf.Report:
         place=location.place,
         work_order_ref=intervention.work_order_ref,
         appointment=intervention.appointment.label(),
-        workers=tuple(
-            worker.display_name
-            for worker in sorted((a.worker for a in assignments), key=name_order)
-        ),
+        workers=workers,
         description=intervention.description,
         hours=hours,
         hour_totals=hour_totals,
         hours_total=hours_total,
+        # Une durée comptée, trajet compris, est la seule durée du rapport : celle de la facture
+        # (cahier de recette, V4). Ses intervenants : ceux des heures, sinon ceux prévus.
+        counted=duration_label(counted) if counted is not None else "",
+        counted_workers=tuple(total.worker for total in hour_totals) or workers,
         material=tuple(
             pdf.MaterialRow(
                 line.quantity_display,

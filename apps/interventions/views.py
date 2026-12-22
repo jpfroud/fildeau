@@ -10,16 +10,18 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
-from . import attachments, extensions, fieldwork, services, tracking, visits
+from . import attachments, creation, extensions, fieldwork, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
+from .forms_planning import NewAppointmentForm, prefill
 from .models import ContactRole, Status, duration_label
 from .planning import name_order
 from .services import PLANNABLE
@@ -71,22 +73,98 @@ def intervention_list(request):
 @office
 @require_http_methods(["GET", "POST"])
 def create(request):
+    """Nouvelle intervention, avec son rendez-vous si on le donne (spéc. 023) : un seul envoi,
+    toujours par ``creation.create_and_plan`` (revue technique R3)."""
     form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
-    files = AttachmentForm(request.POST or None, request.FILES or None)
-    # Les deux formulaires sont contrôlés : toutes les erreurs s'affichent en une fois.
-    if request.method == "POST" and all([form.is_valid(), files.is_valid()]):
+    files = AttachmentForm(request.POST or None, request.FILES or None, formats_above=True)
+    # Depuis le planning, l'adresse préremplit la partie « Rendez-vous » (FR-013, lot L4b).
+    initial = prefill(request.GET) if request.method == "GET" else {}
+    meeting = NewAppointmentForm(request.POST or None, initial=initial)
+    # Les trois formulaires sont contrôlés : toutes les erreurs s'affichent en une fois.
+    if request.method == "POST" and all([form.is_valid(), files.is_valid(), meeting.is_valid()]):
+        chosen = meeting.cleaned_data
         try:
-            intervention = services.submit_request(form.cleaned_data, actor=request.user)
-        except ValidationError as error:
-            form.add_error(None, error)
-        else:
-            added = attachments.add_all(
-                intervention, files.cleaned_data["files"], actor=request.user
+            created = creation.create_and_plan(
+                form.cleaned_data,
+                actor=request.user,
+                token=chosen["token"],
+                appointment=chosen["appointment"],
+                workers=meeting.chosen_workers(),
+                counted=chosen["counted"],
+                done=chosen["already_done"],
             )
-            message = f"Intervention {intervention.number} enregistrée"
-            messages.success(request, f"{message}{with_attachments(len(added))}.")
-            return redirect("interventions:detail", number=intervention.number)
-    return request_form_page(request, form, attachment_form=files, title="Nouvelle intervention")
+        except creation.FormUsedError as error:
+            form.add_error(None, error)
+        except ValidationError as error:
+            meeting.add_error(None, error)
+        else:
+            # Un envoi rejoué ouvre la première intervention, sans rajouter ses fichiers.
+            added = (
+                []
+                if created.replayed
+                else attachments.add_all(
+                    created.intervention, files.cleaned_data["files"], actor=request.user
+                )
+            )
+            _report_created(request, created, len(added))
+            target = reverse("interventions:detail", kwargs={"number": created.intervention.number})
+            # Travail déjà fait : ses heures ne sont pas créées (D-461) ; la fiche propose de les
+            # ajouter (cahier de recette, V3).
+            if created.outcome == creation.DONE:
+                target += "?fait=1"
+            return redirect(target)
+    return request_form_page(
+        request,
+        form,
+        attachment_form=files,
+        appointment_form=meeting,
+        title="Nouvelle intervention",
+    )
+
+
+def _and_list(names: list[str]) -> str:
+    """« A », « A et B », « A, B et C »."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " et " + names[-1]
+
+
+def _report_created(request, created, attached: int) -> None:
+    """Ce qui a été fait (FR-014), puis une alerte par chevauchement et par absence."""
+    job = created.intervention
+    files = ""
+    if attached and created.outcome != creation.SAVED:
+        plural = "s" if attached > 1 else ""
+        files = f" {attached} pièce{plural} jointe{plural} ajoutée{plural}."
+    if created.outcome == creation.PLANNED:
+        workers = sorted(
+            (a.worker for a in job.assignments.select_related("worker")), key=name_order
+        )
+        names = _and_list([worker.display_name for worker in workers])
+        messages.success(
+            request,
+            f"Intervention {job.number} enregistrée et planifiée : {job.appointment.label()}, "
+            f"avec {names}.{files}",
+        )
+    elif created.outcome == creation.TO_PLAN:
+        missing = "un intervenant" if job.appointment else "la date"
+        messages.info(
+            request,
+            f"Intervention {job.number} enregistrée : elle reste à planifier, il manque "
+            f"{missing}.{files}",
+        )
+    elif created.outcome == creation.DONE:
+        messages.success(
+            request,
+            f"Intervention {job.number} enregistrée et terminée : elle est dans "
+            f"« À facturer ».{files}",
+        )
+    else:
+        messages.success(
+            request, f"Intervention {job.number} enregistrée{with_attachments(attached)}."
+        )
+    for conflict in created.conflicts:
+        messages.warning(request, conflict.message())
+    for alert in created.absences:
+        messages.warning(request, alert)
 
 
 def _filed(request, intervention) -> dict:
@@ -103,6 +181,23 @@ def with_attachments(count: int) -> str:
     if count == 0:
         return ""
     return f", avec {count} pièce{'s' if count > 1 else ''} jointe{'s' if count > 1 else ''}"
+
+
+def _hours_prompt(request, intervention):
+    """Après « Travail déjà fait » (D-461), aucune heure n'est créée au nom des intervenants :
+    la fiche le dit et propose de les ajouter, tant qu'aucune n'est saisie (cahier de recette,
+    V3). ``?fait=1`` vient de l'enregistrement."""
+    if request.GET.get("fait") != "1" or intervention.status != Status.TERMINEE:
+        return None
+    if intervention.time_entries.filter(removed_at__isnull=True).exists():
+        return None
+    workers = sorted(
+        (a.worker for a in intervention.assignments.select_related("worker")), key=name_order
+    )
+    if not workers:
+        return None
+    names = _and_list([worker.display_name for worker in workers])
+    return {"names": names, "several": len(workers) > 1}
 
 
 def detail_page(request, intervention, *, add_form=None):
@@ -129,6 +224,7 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        "hours_prompt": _hours_prompt(request, intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».

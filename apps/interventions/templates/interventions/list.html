@@ -32,7 +32,7 @@
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td class="row-who col-opt"><span class="clamp-2">{{ intervention.requester.name }}</span></td>
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
-              <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% with appointment=intervention.appointment %}{% if appointment %}<span class="hint">{{ appointment.start_date|date:"d.m.Y" }}{% if appointment.end_date != appointment.start_date %} au {{ appointment.end_date|date:"d.m.Y" }}{% endif %} · {{ appointment.when }}</span>{% endif %}{% endwith %}{% include "interventions/_row_go.html" %}</td>
+              <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% with appointment=intervention.appointment %}{% if appointment %}<span class="hint">{{ appointment.start_date|date:"d.m.Y" }}{% if appointment.end_date != appointment.start_date %} au {{ appointment.end_date|date:"d.m.Y" }}{% endif %} · {{ appointment.when }}</span>{% endif %}{% endwith %}{% include "interventions/_row_go.html" %}</td>
             </tr>
           {% endfor %}
         </tbody>

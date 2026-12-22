@@ -146,6 +146,13 @@ def test_an_urgent_cause_only_tells_who_is_removed():
     assert planning.changes(before, after, extensions.URGENT) == {1: (Kind.REMOVED, "")}
 
 
+def test_work_already_done_tells_nobody():
+    """Spéc. 023, D-461 : un travail déjà fait, noté après coup, ne prévient personne."""
+    before = _snapshot(Status.A_PLANIFIER, None, workers=())
+    after = _snapshot(Status.PLANIFIEE, MONDAY, workers=(1, 2))
+    assert planning.changes(before, after, extensions.ALREADY_DONE) == {}
+
+
 def test_reopened_and_moved_together():
     before = _snapshot(Status.TERMINEE, workers=(1,))
     after = _snapshot(Status.EN_COURS, MONDAY + timedelta(days=7), workers=(1,))

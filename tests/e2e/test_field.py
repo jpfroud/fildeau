@@ -289,7 +289,12 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     phone.get_by_label("À poursuivre", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    expect(phone.get_by_text("Choisissez le motif.")).to_be_visible()
+    # Sous le champ, et dans le bandeau en lien vers la carte du résultat (R-97).
+    expect(
+        phone.get_by_role("group", name="Motif").get_by_text("Choisissez le motif.")
+    ).to_be_visible()
+    link = phone.get_by_role("alert").get_by_role("link", name="Choisissez le motif.")
+    expect(link).to_have_attribute("href", "#resultat")
     _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
     expect(
         phone.get_by_text(f"Motif : Pièce manquante : Vanne {token} à commander")

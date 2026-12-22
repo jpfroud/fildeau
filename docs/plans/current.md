@@ -843,6 +843,17 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
+- Relecture du vrai Safari d'iPhone et d'iPad (groupe 2, `6527134`), écrans de L4a : branche `l4a-ios` (copie
+  `fildeau-l4a-ios`) depuis `affichage-groupe-2` (`db43d97`), PR en brouillon vers `affichage-groupe-2`, sans
+  fusion automatique. Faits : R-97 (le bandeau d'un rapport refusé nomme ce qui manque, avec un lien vers la
+  carte), R-31 et R-101 (rappels « À compléter avant d'envoyer » en liens vers la page qui les règle), R-99 et
+  R-100 (fiche du technicien : contact absent et fichiers vides sur une ligne, tuiles de même hauteur), R-106
+  (« Nouvelle intervention n° … : mardi 22.12, … » ; le numéro reste, FR-003 de la spécification 004), R-20 à
+  R-28, R-102, R-103. Non fait : R-30 (deux colonnes du technicien sur tablette, D-400). La saisie d'une durée
+  (R-96) reste à L6. Fusion d'essai avec `l4a-interventions` (PR 77) : 12 conflits dans 11 fichiers, dont deux
+  nouveaux : `forms_planning.py` (garder « Moment » et les deux colonnes de D-468) et `billing/status.html`
+  (garder la page sans la carte « Statut » et l'échéance `_overdue.html` sous l'en-tête) ; les autres
+  étaient déjà là entre les deux groupes. Garder les deux côtés.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

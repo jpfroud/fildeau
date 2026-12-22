@@ -153,6 +153,38 @@ def test_tablet_columns_keep_the_order_of_the_mockup(field, planned):
     assert places == sorted(places)
 
 
+def test_material_and_duration_lead_to_their_entry_when_empty(field, planned):
+    """T-E6 et T-E16 : sans matériel, une rangée « Aucun matériel noté, Ajouter » mène à la saisie ;
+    sans heure, la durée dit « À saisir » et mène à la saisie des heures, retour au rapport."""
+    page = field.get(_url("visit", planned)).content.decode()
+    material = _url("material", planned) + "?retour=fin"
+    row = f'<a class="row-link" href="{material}">Aucun matériel noté<span class="row-add">'
+    assert row in page
+    hours = _url("hours", planned) + "?retour=fin"
+    assert f'<a class="duration duration-add" href="{hours}">' in _recap(page)
+    assert "À saisir" in _recap(page) and "Aucune" not in _recap(page)
+
+
+def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, today):
+    _hours(planned, technicien, today)
+    recap = _recap(field.get(_url("visit", planned)).content.decode())
+    assert '<strong class="duration-value">1 h 30</strong>' in recap
+    assert "duration-add" not in recap
+
+
+def test_the_recap_writes_the_street_and_the_town(field, planned):
+    """T-E16 : la rue et la ville, comme la fiche et s1-09 ; le numéro postal coupait la ligne."""
+    building = planned.location.building
+    recap = _recap(field.get(_url("visit", planned)).content.decode())
+    assert f"{escape(building.street_line)}, {escape(building.city)}</p>" in recap
+    assert f"{building.postal_code} {escape(building.city)}" not in recap
+
+
+def test_the_signature_frame_invites_to_sign(field, planned):
+    page = field.get(_url("visit", planned)).content.decode()
+    assert '<span class="signature-placeholder" aria-hidden="true">Signer ici</span>' in page
+
+
 def test_the_page_shows_no_price_billing_or_contact(field, planned):
     page = field.get(_url("visit", planned)).content.decode()
     hidden = ("BON-7788", "Dominique", "000 333", "CHF", "Prix", "factur", "Régie")

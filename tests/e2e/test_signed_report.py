@@ -138,13 +138,23 @@ def test_the_client_signs_with_a_finger(new_context):
 
     for shown in SIGNING_HIDDEN:  # là avant la signature
         expect(phone.locator(shown)).to_be_visible()
+    # Grand bouton de 52 px (T-E14) ; « Signer ici » sans corbeille avant le premier trait (T-E16).
+    assert phone.get_by_role("button", name=SEND).bounding_box()["height"] >= 52
+    clear = phone.get_by_role("button", name="Effacer la signature")
+    expect(phone.locator(".signature-placeholder")).to_be_visible()
+    expect(clear).to_be_hidden()
     assert _sign(phone) == 0  # le doigt trace, la page ne défile pas
+    expect(phone.locator(".signature-placeholder")).to_be_hidden()
+    expect(clear).to_be_visible()
     expect(phone.get_by_label("Le client signe", exact=True)).to_be_checked()
     # Téléphone tendu au client (TM-019, D-194) : ni menu, ni onglets, ni retour, ni modification.
     for hidden in SIGNING_HIDDEN:
         expect(phone.locator(hidden)).to_be_hidden()
     inert = phone.locator("a.brand").evaluate("link => getComputedStyle(link).pointerEvents")
     assert inert == "none"  # le logo ne mène plus à l'accueil
+    # Ni la durée « À saisir » (T-E16).
+    inert = phone.locator("a.duration-add").evaluate("link => getComputedStyle(link).pointerEvents")
+    assert inert == "none"
     assert len(_strokes(phone)) == 1 and len(_strokes(phone)[0]) >= 10
     assert _ink(phone) > 0
 
@@ -165,6 +175,8 @@ def test_the_client_signs_with_a_finger(new_context):
 
     phone.get_by_role("button", name="Effacer la signature").click()
     assert _strokes(phone) == [] and _ink(phone) == 0
+    expect(phone.locator(".signature-placeholder")).to_be_visible()
+    expect(clear).to_be_hidden()
     _sign(phone)
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
     assert not _small_targets(phone), _small_targets(phone)

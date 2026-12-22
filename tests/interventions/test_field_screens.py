@@ -745,21 +745,22 @@ def test_end_page_names_a_colleague_who_started_without_hours(
 
 
 def test_end_page_lists_the_material_lines(field, technicien, planned):
-    """Matériel utilisé ligne par ligne, comme la maquette s1-09 (D-148) ; rien noté : une phrase.
+    """Matériel utilisé ligne par ligne, comme la maquette s1-09 (D-148) ; rien noté : une rangée
+    « Aucun matériel noté » qui mène à la saisie (T-E6).
 
     Remplace le comptage « 0 ligne / 1 ligne / 2 lignes » de la QA de L3 (ISSUE-002) : le
     rapport montre les lignes elles-mêmes (« Joint × 1 »), chacune menant au matériel, d'où
     l'on revient au rapport.
     """
     page = _page(field.get(_url("visit", planned)))
-    assert "Aucun matériel noté." in page
     material = _url("material", planned)
+    assert f'<a class="row-link" href="{material}?retour=fin">Aucun matériel noté<span' in page
     for label in ("Joint", "Siphon"):
         fieldwork.add_material(
             planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label=label
         )
     page = _page(field.get(_url("visit", planned)))
-    assert "Aucun matériel noté." not in page
+    assert "Aucun matériel noté" not in page
     for label in ("Joint", "Siphon"):
         link = f'<a class="row-link" href="{material}?retour=fin">{label} × 1<span'
         assert link in page

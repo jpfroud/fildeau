@@ -162,8 +162,10 @@ def test_sheet_puts_the_place_left_and_the_work_right_on_a_tablet(new_context):
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{BASE_URL}/mes-interventions/{number}/")
     found = page.evaluate(SHEET)
-    # Au téléphone : collée en bas de l'écran, au-dessus des onglets, dès l'arrivée (D-087).
+    # Au téléphone : collée en bas de l'écran, au-dessus des onglets, dès l'arrivée (D-087) ;
+    # 52 px de haut (T-E14).
     assert found["height"] - 200 < found["button"]["bottom"] <= found["height"], found
+    assert found["button"]["bottom"] - found["button"]["top"] >= 52, found
     assert found["columns"] == 3, found
 
 

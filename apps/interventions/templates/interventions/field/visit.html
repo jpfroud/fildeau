@@ -27,12 +27,14 @@
         <h2 id="recapitulatif" class="visually-hidden">Récapitulatif pour le client</h2>
         <div class="recap-place i-wrench">
           <p class="recap-title">{% if summary.title %}{{ summary.title }}{% else %}Intervention {{ summary.number }}{% endif %}</p>
-          <p class="recap-address i-pin">{{ summary.address }}</p>
+          {# La rue et la ville, comme la fiche et s1-09 : le numéro postal coupait la ligne (T-E16). #}
+          <p class="recap-address i-pin">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</p>
           {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
           {# Suit l'issue choisie plus bas, sans script (site.css). #}
           <p class="outcome-line"><span class="outcome-none">Issue à choisir plus bas</span><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
         </div>
-        <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>
+        {# Sans heure, « À saisir » mène à la saisie (T-E16) : toute la case est le lien. #}
+        {% if summary.total_minutes %}<p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>{% else %}<a class="duration duration-add" href="{% url 'field:hours' intervention.number %}?retour=fin"><span class="duration-label i-clock">Durée</span> <span class="duration-value">À saisir</span><span class="visually-hidden"> : saisir des heures</span></a>{% endif %}
       </section>
 
       {# Heures du passage (F1) : carte comme « Travaux effectués » (T026), une ligne par saisie. #}
@@ -83,7 +85,10 @@
             {% for row in summary.material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">{{ row.used_label }}<span class="visually-hidden"> : modifier le matériel</span></a></li>{% endfor %}
           </ul>
         {% else %}
-          <p>Aucun matériel noté.</p>
+          {# Une rangée encadrée vers la saisie, comme s1-09 : un oubli s'ajoute depuis le rapport (T-E6). #}
+          <ul class="rows rows--links">
+            <li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">Aucun matériel noté<span class="row-add">Ajouter<span class="visually-hidden"> du matériel</span></span></a></li>
+          </ul>
         {% endif %}
       </section>
 
@@ -121,6 +126,7 @@
           {# Sans script, la zone reste cachée : les deux mentions restent possibles (FR-032). #}
           <div class="signature-pad{% if form.strokes.errors %} is-invalid{% endif %}" data-signature hidden>
             <canvas class="signature-canvas" role="img" aria-label="Zone de signature du client" aria-describedby="signature-consigne"></canvas>
+            <span class="signature-placeholder" aria-hidden="true">Signer ici</span>
             <button type="button" class="signature-clear i-trash" data-signature-clear><span class="visually-hidden">Effacer la signature</span></button>
           </div>
           <p id="signature-consigne" class="hint">Le client signe dans le cadre, au doigt. Sinon : « Client absent » ou « Refus de signer ».</p>

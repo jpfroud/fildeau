@@ -5,7 +5,9 @@ from datetime import timedelta
 from django import template
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html, format_html_join
 
+from apps.core.messages_place import insert_after_head
 from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
 
 register = template.Library()
@@ -72,3 +74,38 @@ def day_and_time(value) -> str:
     else:
         day = f"{local:%d.%m.%Y}"
     return f"{day} – {local:%H:%M}"
+
+
+class MessagesAfterHeadNode(template.Node):
+    """Contenu de la page, ses messages juste après l'en-tête (defauts.md F8 et G12, D-365)."""
+
+    child_nodelists = ("nodelist",)
+
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context) -> str:
+        content = self.nodelist.render(context)
+        messages = context.get("messages")
+        if not messages:
+            return content
+        items = format_html_join(
+            "",
+            '<li class="message {}">{}</li>',
+            # Le texte du message, comme {{ message }} : gardé s'il a été marqué sûr (le lien du
+            # rappel de la double authentification), échappé sinon.
+            ((getattr(message, "tags", ""), str(message)) for message in messages),
+        )
+        block = format_html('<div role="status"><ul class="messages">{}</ul></div>', items)
+        # Le rendu d'un nœud est repris tel quel par le gabarit : le contenu est déjà échappé par
+        # ses gabarits, le bloc par format_html.
+        return insert_after_head(content, block)
+
+
+@register.tag
+def messages_after_head(parser, token):
+    """``{% messages_after_head %}…{% endmessages_after_head %}`` : les messages après un
+    enregistrement se lisent juste après l'en-tête du contenu (retour, titre, date)."""
+    nodelist = parser.parse(("endmessages_after_head",))
+    parser.delete_first_token()
+    return MessagesAfterHeadNode(nodelist)

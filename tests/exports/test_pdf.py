@@ -227,7 +227,7 @@ def test_empty_parts_say_so():
     empty = pdf.Report(number="2026-0007", produced_on="16.12.2026 à 10:05")
     content = text(read(pdf.render(empty)))
     for expected in (
-        "Pas encore planifiée",
+        "Pas encore fixé",
         "Aucun",
         "Aucune heure saisie.",
         "Aucun matériel.",

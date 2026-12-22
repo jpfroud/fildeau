@@ -116,7 +116,7 @@ def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None)
     for name in uncheck:
         page.get_by_label(name, exact=True).uncheck()
     assert _no_horizontal_scroll(page)
-    page.get_by_role("button", name="Enregistrer le planning").click()
+    page.get_by_role("button", name="Enregistrer le rendez-vous").click()
     expect(page).to_have_url(re.compile(rf"/interventions/{number}/$"))
     expect(page.get_by_text(f"Intervention {number} planifiée.")).to_be_visible()
 

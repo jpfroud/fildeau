@@ -10,7 +10,8 @@
   {# La rue est dans la ligne de contexte de l'en-tête : le lieu dans l'immeuble seul ici (relecture du Safari d'iPhone, R-21 ; l'adresse était écrite deux fois de suite). #}
   <p class="hint">{{ intervention.location.place }}</p>
   {# L'objet est dans la ligne de contexte de l'en-tête (N-G16). #}
-  <p>{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>
+  {# Trois lignes au plus (N-G1, liste t1 n° 19) : les champs restent sous les yeux ; tout est sur la fiche. #}
+  <p class="clamp-3">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -31,6 +32,6 @@
     {% else %}
       <p class="hint">Une date et au moins un intervenant : l'intervention devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le planning</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le rendez-vous</button></div>
   </form>
 {% endblock %}

@@ -902,6 +902,9 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   titres qui ne redisent pas les boutons (« Fin du travail ») ; « Total saisi » dans « Heures ».
   « Intervention » et « Objet » au lieu de « demande » pour ce qui a un numéro (D-390, n° 15).
   Recherche (D-283, n° 16) : bouton « Rechercher », « Clients et régies », résultats entiers.
+  « Pas encore fixé » (fiche et PDF), « Enregistrer le rendez-vous » (N-F12, n° 17) ; « Planifier » :
+  la description sur trois lignes au plus (N-G1, n° 19) ; « Date passée » dans l'historique d'un
+  client ou d'une régie au bureau (D-440, n° 21).
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

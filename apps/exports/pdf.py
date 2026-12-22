@@ -222,7 +222,7 @@ def _details(report: Report) -> Table:
     if report.work_order_ref:
         rows.append(("Référence du bon", report.work_order_ref))
     rows += [
-        ("Rendez-vous", report.appointment or "Pas encore planifiée"),
+        ("Rendez-vous", report.appointment or "Pas encore fixé"),
         ("Intervenants", ", ".join(report.workers) or "Aucun"),
     ]
     table = Table(

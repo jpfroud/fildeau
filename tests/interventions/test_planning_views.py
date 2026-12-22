@@ -69,6 +69,9 @@ def test_plan_form_offers_active_field_workers_only(
     request_ = factories.intervention(bureau, description="Chasse qui coule sans arrêt.")
     page = office.get(_plan_url(request_)).content.decode()
     assert "Tom Terrain" in page
+    # La description sur trois lignes au plus, le bouton dit ce qu'il fixe (liste t1 n° 17, 19).
+    assert '<p class="clamp-3">Chasse qui coule sans arrêt.</p>' in page
+    assert ">Enregistrer le rendez-vous</button>" in page
     assert "Lou Lavabo" in page
     assert "Béa Bureau" not in page
     assert "Ali Ancien" not in page
@@ -300,7 +303,7 @@ def test_detail_shows_the_appointment_workers_and_plan_button(office, bureau, te
     assert "Tom Terrain" in page
     assert _plan_url(planned) in page
     page = office.get(reverse("interventions:detail", args=[unplanned.number])).content.decode()
-    assert "Pas encore planifiée" in page
+    assert "Pas encore fixé" in page
     assert _plan_url(unplanned) in page
 
 

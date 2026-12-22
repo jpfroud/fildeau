@@ -156,7 +156,7 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
         # retire l'intervenant dans « Planifier ».
         page.goto(f"{BASE_URL}/interventions/{number}/planifier/")
         page.locator("#workers-day input[name='workers']:checked").uncheck()
-        page.get_by_role("button", name="Enregistrer le planning").click()
+        page.get_by_role("button", name="Enregistrer le rendez-vous").click()
         expect(page).to_have_url(NUMBER)
         page.goto(f"{BASE_URL}/interventions/{number}/journal/")
         erased = page.locator("table.journal tbody td:nth-child(5):not(:empty) + td:empty").first

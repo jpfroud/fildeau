@@ -201,7 +201,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(office.get_by_label(_label("Dernier jour"))).to_have_value("")
     office.get_by_label(_label("Premier jour")).fill(_tomorrow())
     office.get_by_label("Matin", exact=True).check()
-    office.get_by_role("button", name="Enregistrer le planning").click()
+    office.get_by_role("button", name="Enregistrer le rendez-vous").click()
     _message(office, f"Intervention {second} planifiée.")
     expect(office.locator("main")).to_contain_text("Planifiée")
     tomorrow = date.fromisoformat(_tomorrow())

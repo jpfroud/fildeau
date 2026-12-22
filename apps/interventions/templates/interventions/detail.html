@@ -15,7 +15,7 @@
     <div class="sheet-facts">
     <dl class="details">
       <dt>Rendez-vous</dt>
-      <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore planifiée" }}</dd>
+      <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore fixé" }}</dd>
       <dt>Intervenants</dt>
       <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
       <dt>Lieu</dt>

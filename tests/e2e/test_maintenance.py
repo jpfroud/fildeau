@@ -240,7 +240,7 @@ def _plan_today(page: Page, number: str) -> None:
     page.get_by_label(_label("Premier jour")).fill(_today().isoformat())
     page.get_by_label("Matin", exact=True).check()
     expect(page.get_by_label(WORKER, exact=True)).to_be_checked()
-    page.get_by_role("button", name="Enregistrer le planning").click()
+    page.get_by_role("button", name="Enregistrer le rendez-vous").click()
     expect(page.get_by_text(f"Intervention {number} planifiée.")).to_be_visible()
 
 

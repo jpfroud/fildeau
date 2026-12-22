@@ -1641,6 +1641,7 @@ table.row-table td.number .badge { margin-right: 0.15rem; padding: 0 0.45rem; fo
 /* Le lieu se coupe (points de suspension) plutôt que d'élargir la colonne. */
 table.row-table td.row-place .hint { width: 0; min-width: 100%; }
 .clamp-2 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.clamp-3 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 /* Le demandeur garde la place d'un nom de régie sur une ligne : la rangée reste à deux lignes. */
 table.row-table td.row-who { min-width: 9.5rem; }
 @media (min-width: 64rem) {

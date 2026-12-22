@@ -18,7 +18,8 @@
   <div class="actions">
     <a class="button i-plus" href="{% url 'interventions:create' %}?logement={{ location.pk }}">Nouvelle intervention</a>
     <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
-    {% if location.is_logement %}<a class="button" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
+    {# Une seule action principale sur la fiche, « Nouvelle intervention » (D-597). #}
+    {% if location.is_logement %}<a class="button secondary" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
   </div>
 
   {% if location.is_logement %}

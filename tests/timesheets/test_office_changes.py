@@ -292,14 +292,16 @@ def test_a_failing_listener_never_breaks_the_correction(job, worker, bureau, cap
 def test_the_office_reads_that_the_person_is_told(job, worker, bureau, direction, login_client):
     client = login_client(direction)
     entry = hours_entry(job, worker, TUESDAY, time(17, 0), time(18, 0))
+    told = "La personne est prévenue."
+    page = client.get(reverse("interventions:hours", args=[job.number])).content.decode()
+    assert page.count(told) == 2  # au retrait et à l'ajout
     for address in (
-        reverse("interventions:hours", args=[job.number]),
         reverse("interventions:hours_correct", args=[job.number, entry.pk]),
         reverse("timesheets:overtime_add", args=[worker.pk]),
     ):
-        assert "La personne est prévenue" in client.get(address).content.decode(), address
+        assert told in client.get(address).content.decode(), address
     weeks.validate([worker.pk], WEEK, actor=direction)
     reopened = client.post(
         reverse("timesheets:reopen", args=[worker.pk]), {"semaine": "2026-12-21"}, follow=True
     )
-    assert "La personne est prévenue." in reopened.content.decode()
+    assert told in reopened.content.decode()

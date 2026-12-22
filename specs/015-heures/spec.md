@@ -24,6 +24,7 @@ Session autonome (JP injoignable, consigne de la session principale du 19.12.202
 
 - Q: Le bureau change des heures au nom de quelqu'un, ou rouvre sa semaine : la personne le sait-elle ? → A: oui, par la cloche et ses appareils, avec le jour et le geste ; une seule notification pour tous les changements d'un même jour, qui dit le dernier et combien d'autres ; jamais pour ses propres gestes, rien pour une validation (D-543, FR-041).
 - Q: Un changement des horaires de l'entreprise change-t-il des semaines passées ? → A: oui, celles qui ne sont pas encore validées ; la page des horaires le dit et demande de les valider d'abord (D-544, FR-042).
+- Q: Comment écrire une durée au clavier à chiffres d'un téléphone ? → A: en deux petites cases, « h » et « min », sans script ; « 1,5 » reste accepté dans les heures quand les minutes sont vides (D-545, FR-043).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -278,6 +279,7 @@ Le bureau télécharge le mois d'une personne en tableur Excel et en CSV, pour l
 - **FR-040** (lot L6, 22.12.2026, D-429): À côté de la réponse à une demande de correction, la Direction DOIT voir ce qui est compté ce jour-là et ses interventions, et trouver de quoi corriger : le numéro d'une intervention mène à ses heures, « Noter des heures supplémentaires », ou « Rouvrir la semaine » si elle est validée, avec retour à la demande. La personne DOIT voir la même journée, la sienne seulement, à côté de sa demande.
 - **FR-041** (lot L6, 22.12.2026, D-543): Une personne DOIT être prévenue quand le bureau ajoute, corrige ou retire des heures à son nom (intervention ou heures supplémentaires) ou rouvre sa semaine : à la cloche, le jour concerné et le geste, avec un lien vers cette semaine de « Mes heures » ; sur l'appareil, seulement « Vos heures ont changé ». Tous les changements d'un même jour de calendrier, quels que soient les jours corrigés, DOIVENT tenir en une seule notification : le dernier geste et le nombre des autres, de nouveau non lue ; l'appareil ne sonne qu'au premier. Rien pour ses propres gestes, pour une saisie au terrain, pour un changement refusé (semaine validée, fiche changée entre-temps, rien de changé), pour une validation ni pour un compte désactivé. Une panne de la notification NE DOIT jamais empêcher le changement.
 - **FR-042** (lot L6, 22.12.2026, D-544): La page des horaires de l'entreprise DOIT dire, dès qu'ils sont saisis, qu'un changement vaut aussi pour les semaines passées pas encore validées, et de les valider d'abord.
+- **FR-043** (lot L6, 22.12.2026, D-545): Toute durée DOIT se saisir en deux cases, « h » et « min », avec le clavier à chiffres du téléphone et sans script : heures d'une intervention (terrain et bureau), heures supplémentaires (personne et bureau), durée comptée. Une seule des deux cases suffit ; un nombre à virgule reste accepté dans les heures si les minutes sont vides ; au-delà de 59 minutes, la saisie est refusée avec un message qui le dit. Une durée refusée se réaffiche telle qu'écrite.
 
 ### Key Entities *(include if feature involves data)*
 

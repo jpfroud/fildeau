@@ -7,6 +7,8 @@ règles métier sont revérifiées par ``billing`` et ``corrections``.
 from django import forms
 from django.contrib.auth import get_user_model
 
+from apps.core.durations import DurationField
+
 from . import billing
 from .access import worker_note
 from .counted import parse_counted
@@ -117,15 +119,10 @@ class OfficeReportForm(VersionForm):
 class CountedForm(VersionForm):
     """Durée comptée d'un dépannage, déplacement compris (lot F6, FR-018, D-262)."""
 
-    counted = forms.CharField(
+    counted = DurationField(
         label="Durée comptée",
         required=False,
-        max_length=12,
-        help_text=(
-            "Déplacement compris, par exemple 2 h 30, 2:30 ou 2,5. Laissez vide pour facturer "
-            "les heures saisies."
-        ),
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+        help_text="Déplacement compris. Laissez vide pour facturer les heures saisies.",
     )
 
     def clean_counted(self) -> int | None:

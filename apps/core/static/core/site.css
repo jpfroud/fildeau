@@ -2082,6 +2082,10 @@ a.emp-line-name:hover { color: var(--cyan); }
 @supports (-webkit-touch-callout: none) {
   .field-row.pair input[type="date"] { padding-inline: 0.7rem 2rem; background-position: right 0.6rem center; background-size: 1.05rem; }
 }
+/* Une durée en deux petits champs, « h » et « min » (D-545) : la même taille sur tous les écrans. */
+.duration-fields { display: flex; align-items: center; gap: 0.5rem; }
+.duration-fields input[type="text"] { flex: none; width: 4.25rem; text-align: center; }
+.duration-fields label { margin: 0 0.35rem 0 0; font-weight: 600; }
 /* Choix courts à la suite, même au téléphone (D-429) : un choix ne passe à la ligne que s'il ne
    tient pas. Sans cette classe, trois choix ou plus restent un par ligne (D-353). */
 .field .radios.inline { display: flex; flex-flow: row wrap; align-items: flex-start; column-gap: 1rem; }

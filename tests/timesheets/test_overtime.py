@@ -67,7 +67,13 @@ def test_a_person_notes_overtime_for_herself_only(clock, login_client, worker, w
     assert "Noter des heures supplémentaires" in page
     response = client.post(
         reverse("timesheets:my_overtime_add"),
-        {"day": TUESDAY.isoformat(), "duration": "1 h 30", "note": "Essai", "worker": worker_b.pk},
+        {
+            "day": TUESDAY.isoformat(),
+            "duration_h": "1",
+            "duration_min": "30",
+            "note": "Essai",
+            "worker": worker_b.pk,
+        },
     )
     assert response.url == f"{reverse('timesheets:mine')}?semaine={WEEK:%Y-%m-%d}"
     entry = Overtime.objects.get()
@@ -84,15 +90,23 @@ def test_a_person_notes_overtime_for_herself_only(clock, login_client, worker, w
 
 
 @pytest.mark.parametrize(
-    "text", ["0", "0:00", "1:07", "12 h 05", "13 h", "-1", "abc", ""], ids=repr
+    ("hours", "minutes"),
+    [("0", ""), ("0", "00"), ("1", "07"), ("12", "05"), ("13", ""), ("-1", ""), ("abc", "")]
+    + [("", ""), ("1", "60"), ("1,5", "30")],
 )
-def test_a_wrong_duration_is_refused(clock, login_client, worker, text):
+def test_a_wrong_duration_is_refused(clock, login_client, worker, hours, minutes):
     client = login_client(worker)
-    response = client.post(
-        reverse("timesheets:my_overtime_add"), {"day": TUESDAY.isoformat(), "duration": text}
-    )
+    typed = {"day": TUESDAY.isoformat(), "duration_h": hours, "duration_min": minutes}
+    response = client.post(reverse("timesheets:my_overtime_add"), typed)
     assert response.status_code == 200
     assert not Overtime.objects.exists()
+
+
+def test_twenty_minutes_can_be_written(clock, login_client, worker):
+    """R-96 : au clavier à chiffres de l'iPhone, « 20 min » ne pouvait pas s'écrire."""
+    typed = {"day": TUESDAY.isoformat(), "duration_h": "", "duration_min": "20"}
+    login_client(worker).post(reverse("timesheets:my_overtime_add"), typed)
+    assert Overtime.objects.get().minutes == 20
 
 
 def test_today_or_a_past_day_never_before_the_entry(clock, worker):

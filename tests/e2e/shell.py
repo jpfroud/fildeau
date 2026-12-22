@@ -70,3 +70,16 @@ def logout(page: Page) -> None:
         page.locator(".account-chip").click()
         page.locator(".account-panel").get_by_role("button", name="Se déconnecter").click()
     expect(page).to_have_url(re.compile(r"/connexion/$"))
+
+
+def duration_boxes(page: Page, label: str) -> tuple[Locator, Locator]:
+    """Les deux petits champs à chiffres d'une durée, « h » et « min » (R-96, D-545)."""
+    return (
+        page.get_by_role("textbox", name=f"{label} heures", exact=True),
+        page.get_by_role("textbox", name=f"{label}, minutes", exact=True),
+    )
+
+
+def type_duration(page: Page, label: str, hours: str, minutes: str) -> None:
+    for box, text in zip(duration_boxes(page, label), (hours, minutes), strict=True):
+        box.fill(text)

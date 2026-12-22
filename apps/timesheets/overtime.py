@@ -25,7 +25,7 @@ from .models import MAX_NOTE, OVERTIME_MAX, OVERTIME_STEP, Overtime
 
 # Chantiers proposés : ceux d'une étape de la personne dans les 31 derniers jours (research.md).
 SITE_WINDOW = 31
-DURATION_INVALID = "Durée : de 5 min à 12 h, par 5 minutes, par exemple 1 h 30, 1:30 ou 1,5."
+DURATION_INVALID = "Durée : de 5 min à 12 h, par 5 minutes."
 FUTURE_DAY = "Les heures supplémentaires se notent pour aujourd'hui ou un jour passé."
 BEFORE_START = "Ce jour est avant l'entrée en fonction {of_name} : rien n'est enregistré."
 NOT_TRACKED = "{name} n'intervient pas sur le terrain : ses heures ne sont pas suivies."

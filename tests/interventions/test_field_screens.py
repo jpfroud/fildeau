@@ -385,10 +385,17 @@ def test_hours_form_explains_mistakes(field, technicien, planned, today, data, e
 
 
 @pytest.mark.parametrize(
-    ("typed", "minutes"), [("1:30", 90), ("1,5", 90), ("2", 120), ("0:45", 45)]
+    ("typed", "minutes"),
+    [
+        ({"duration_h": "1", "duration_min": "30"}, 90),
+        ({"duration_h": "1,5", "duration_min": ""}, 90),
+        ({"duration_h": "2", "duration_min": ""}, 120),
+        ({"duration_h": "", "duration_min": "45"}, 45),
+        ({"duration": "1:30"}, 90),  # page ouverte avant la mise à jour : un seul champ (D-071)
+    ],
 )
 def test_duration_can_be_typed_in_several_ways(field, technicien, planned, today, typed, minutes):
-    payload = {"day": today.isoformat(), "workers": [technicien.pk], "duration": typed}
+    payload = {"day": today.isoformat(), "workers": [technicien.pk], **typed}
     assert _post(field, "hours", planned, payload).status_code == 302
     assert TimeEntry.objects.get().minutes == minutes
 

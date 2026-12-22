@@ -1,10 +1,10 @@
-{# Retrait en deux gestes, sans JavaScript (D-392) : « Retirer… », puis l'encadré : ce qui part, « Confirmer le retrait » en rouge, « Annuler ». #}
+{# Retrait en deux gestes, sans JavaScript (D-392) : « Retirer… », puis l'encadré : ce qui part, « Confirmer le retrait » en rouge, « Annuler ». ``told`` : des heures, dont la personne est prévenue (D-543). #}
 <details class="remove">
   <summary>Retirer<span class="visually-hidden"> {{ label }}</span></summary>
   <form method="post" action="{{ url }}">
     {% csrf_token %}
     <input type="hidden" name="version" value="{{ intervention.version }}">
-    <p>Retirer « {{ label }} » ? La ligne serait à ressaisir.</p>
+    <p>Retirer « {{ label }} » ? La ligne serait à ressaisir.{% if told %} La personne est prévenue.{% endif %}</p>
     <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ label }}</span></button>{% include "core/_cancel.html" %}</div>
   </form>
 </details>

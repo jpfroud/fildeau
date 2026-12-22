@@ -39,7 +39,7 @@ import pytest
 from openpyxl import load_workbook
 from playwright.sync_api import Locator, Page, expect
 
-from tests.e2e.shell import menu, section_tab
+from tests.e2e.shell import menu, section_tab, type_duration
 from tests.e2e.test_field import _message, _open
 from tests.e2e.test_planning import (
     _accessible,
@@ -232,7 +232,7 @@ def test_the_technician_notes_hours_and_asks_for_a_correction(new_context):
     _narrow(phone)
     phone.set_viewport_size(PHONE)
     phone.get_by_label(_label("Jour")).fill(today.isoformat())
-    phone.get_by_label(_label("Durée")).fill("0:15")
+    type_duration(phone, "Durée", "", "15")
     phone.get_by_label(_label("Remarque (facultatif)")).fill(note)
     phone.get_by_role("button", name="Noter les heures").click()
     _message(phone, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
@@ -327,7 +327,7 @@ def test_one_common_timer_for_two(new_context):
     second.set_viewport_size(PHONE)
     second.get_by_label(_label("Début")).fill("")
     second.get_by_label(_label("Fin")).fill("")
-    second.get_by_label(_label("Ou une durée")).fill("0:15")
+    type_duration(second, "Ou une durée", "", "15")
     second.get_by_role("button", name="Enregistrer les heures").click()
     _message(second, "Heures enregistrées.")
 
@@ -454,7 +454,7 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         _login(phone, "technicien.demo")
         phone.goto(f"{BASE_URL}/profil/heures/supplementaires/")
         phone.get_by_label(_label("Jour")).fill(monday.isoformat())
-        phone.get_by_label(_label("Durée")).fill("0:15")
+        type_duration(phone, "Durée", "", "15")
         phone.get_by_role("button", name="Noter les heures").click()
         expect(phone.locator(".errors p")).to_have_text(LOCKED)
         _checked(phone)
@@ -532,7 +532,7 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     _screen(boss)
     note = f"{WIDE} {_token()}"
     boss.get_by_label(_label("Jour")).fill(today.isoformat())
-    boss.get_by_label(_label("Durée")).fill("0:15")
+    type_duration(boss, "Durée", "", "15")
     boss.get_by_label(_label("Remarque (facultatif)")).fill(note)
     boss.get_by_role("button", name="Noter les heures").click()
     _message(boss, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
@@ -558,12 +558,12 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     boss.goto(f"{BASE_URL}/interventions/{number}/")
     boss.get_by_role("link", name="Corriger les heures et la durée comptée", exact=True).click()
     expect(boss.get_by_role("heading", name="Corriger les heures", exact=True)).to_be_visible()
-    boss.get_by_role("textbox", name=_label("Durée comptée")).fill("0:30")
+    type_duration(boss, "Durée comptée", "0", "30")
     boss.get_by_role("button", name="Enregistrer la durée comptée").click()
     _message(boss, "Durée comptée enregistrée : 30 min.")
     boss.get_by_label(TECHNICIAN, exact=True).check()
     boss.get_by_label(_label("Jour")).fill(today.isoformat())
-    boss.get_by_label(_label("Ou une durée")).fill("0:45")
+    type_duration(boss, "Ou une durée", "", "45")
     boss.get_by_role("button", name="Ajouter les heures").click()
     _message(boss, "Heures ajoutées.")
     _screen(boss)

@@ -160,8 +160,8 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
 
     # Une absence l'après-midi, depuis le jour : la date est déjà remplie (SC-006).
     page.get_by_role("link", name="Ajouter une absence").click()
-    # R-33 : la saisie se replie derrière « Ajouter une absence » ; venue d'un jour, ouverte.
-    expect(page.locator("details.add-fold[open] > summary")).to_have_text("Ajouter une absence")
+    # R-33 et R-118 : la saisie s'ouvre par « Ajouter une absence » ; venue d'un jour, ouverte.
+    expect(page.locator("section.add-absence > h2")).to_have_text("Ajouter une absence")
     expect(page.get_by_label(_label("Premier jour"))).to_have_value(_today())
     page.get_by_label(_label("Intervenant")).select_option(label=WORKER)
     page.get_by_label("Après-midi", exact=True).check()

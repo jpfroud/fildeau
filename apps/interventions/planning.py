@@ -215,6 +215,14 @@ class Entry:
         """Jours du rendez-vous en abrégé : « lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 »."""
         return span_days(Appointment.of(self.intervention))
 
+    @property
+    def time_parts(self) -> tuple[str, str]:
+        """« 08:00 » et « –10:00 » : la deuxième ligne d'une barre de la semaine sur tablette
+        (R-111 de la relecture sur le vrai iPad, D-527), dont une barre très étroite n'écrit que
+        le début ; « matin », « après-midi » ou « journée » en entier, sans suite."""
+        start, dash, end = self.when.partition("–")
+        return (start, f"{dash}{end}") if dash else (self.when, "")
+
 
 def span_days(span: Appointment) -> str:
     """« lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 » : un rendez-vous ou une absence."""

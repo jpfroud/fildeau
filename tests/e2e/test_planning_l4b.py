@@ -9,6 +9,11 @@
 - Rang 13 (D-482) : une absence saisie paraît à la semaine en barre « Congé », sans lien.
 - Rang 3 (D-481) : une demi-journée vide de la semaine ouvre « Nouvelle intervention ».
 - N-G1 (D-484) : « Envoyer en urgence » dit la journée de chacun sous son nom.
+- Relecture sur le vrai iPad, 820 px (D-527) : la semaine en barres de 44 px, le lieu puis l'heure,
+  la colonne des noms resserrée (R-111) ; l'accueil du bureau, urgences et interventions du jour
+  côte à côte sous les chiffres, « Accès rapide » sans case vide (R-112) ; 16 px sous le mois
+  (R-117) ; « Nouvelle intervention » sur la rangée de la date, « Ajouter une absence » à droite
+  des onglets (R-118).
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py (``seed_demo_planning``
 remplit le mois en cours). Le rendez-vous au pire cas est écrit dans la base du serveur de test
@@ -46,6 +51,7 @@ def _size(width: int, height: int):
 PHONES = [_size(440, 956), _size(320, 568)]
 SCREENS = [_size(390, 844), _size(1280, 800)]
 DESK = pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
+IPAD = pytest.mark.browser_context_args(viewport={"width": 820, "height": 1180})
 
 # Un rendez-vous d'aujourd'hui (heure suisse) au pire cas, par les services du dépôt, jamais du SQL.
 SETUP = """
@@ -151,6 +157,51 @@ MONTH_PROBE = """() => [...document.querySelectorAll('table.month .chip')].map((
     initialsCut: initials.scrollWidth > initials.clientWidth + 1,
   };
 })"""
+
+
+# R-111 : sur tablette, chaque barre de la semaine fait 44 px ; l'heure, à l'écran, sous le lieu.
+WEEK_TABLET_PROBE = r"""() => {
+  const box = (el) => el.getBoundingClientRect();
+  const bars = [...document.querySelectorAll('table.planning li.bar')].map((bar) => {
+    const time = bar.querySelector('.bar-time');
+    const place = bar.querySelector('.bar-place');
+    const shown = time && getComputedStyle(time).display !== 'none';
+    return {
+      height: box(bar).height,
+      time: shown ? time.textContent.trim() : null,
+      below: shown ? box(time).top >= box(place).bottom - 1 : null,
+      text: bar.textContent.trim().slice(0, 80),
+    };
+  });
+  return {
+    names: box(document.querySelector('table.planning thead th:first-child')).width,
+    bars,
+    wide: document.documentElement.scrollWidth > window.innerWidth,
+  };
+}"""
+
+# R-112 : chaque rangée de l'« Accès rapide » va d'un bord à l'autre (aucune case vide).
+QUICK_ROWS_PROBE = r"""() => {
+  const grid = document.querySelector('.home-phone .quick-grid').getBoundingClientRect();
+  const rows = new Map();
+  for (const tile of document.querySelectorAll('.home-phone .quick-grid > li')) {
+    const box = tile.getBoundingClientRect();
+    const key = Math.round(box.top);
+    const row = rows.get(key) || {left: Infinity, right: -Infinity, tiles: 0};
+    row.left = Math.min(row.left, box.left);
+    row.right = Math.max(row.right, box.right);
+    row.tiles += 1;
+    rows.set(key, row);
+  }
+  return [...rows.values()].map((row) => ({
+    tiles: row.tiles, left: row.left - grid.left, right: grid.right - row.right,
+  }));
+}"""
+
+
+def _same_row(first: dict, second: dict) -> bool:
+    above = first["y"] < second["y"] + second["height"]
+    return above and second["y"] < first["y"] + first["height"]
 
 
 @pytest.fixture(autouse=True)
@@ -366,3 +417,84 @@ def test_sending_an_urgency_tells_each_persons_day(page: Page, worst_case: dict)
             [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
         )
         assert on_top, "le lien d'appel est sous le bouton radio de la rangée"
+
+
+@IPAD
+def test_the_week_on_a_tablet_writes_place_then_time_on_44_px_bars(page: Page, worst_case: dict):
+    # R-111 (D-527) : la colonne des noms resserrée, chaque barre à 44 px, le lieu puis l'heure ;
+    # le rendez-vous au pire cas (un mot de 30 lettres larges) aussi.
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/")
+    probe = page.evaluate(WEEK_TABLET_PROBE)
+    assert probe["names"] <= 5.5 * 16 + 0.5, f"colonne des noms de {probe['names']} px"
+    assert probe["bars"], "aucune barre dans la semaine fictive"
+    tall = [bar for bar in probe["bars"] if abs(bar["height"] - 44) > 0.5]
+    assert not tall, f"barre qui n'a pas 44 px : {tall[:3]}"
+    timed = [bar for bar in probe["bars"] if bar["time"]]
+    assert timed, "aucune barre n'écrit son heure"
+    moment = re.compile(r"^(\d\d:\d\d–\d\d:\d\d|matin|après-midi|journée)$")
+    odd = [bar for bar in timed if not moment.match(bar["time"]) or not bar["below"]]
+    assert not odd, f"heure absente ou à côté du lieu : {odd[:3]}"
+    assert not probe["wide"], "la semaine défile de côté"
+
+
+@IPAD
+def test_the_office_home_on_a_tablet_puts_urgent_and_today_side_by_side(
+    page: Page, worst_case: dict
+):
+    # R-112 (D-527) : sous les chiffres, deux colonnes ; « Accès rapide » ensuite, sans case vide ;
+    # le rendez-vous au pire cas est parmi les interventions du jour.
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/")
+    expect(page.locator(".home-desk")).to_be_hidden()
+    urgent = page.locator(".home-urgent")
+    today = page.locator(".home-today")
+    expect(urgent).to_be_visible()
+    expect(today).to_be_visible()
+    tiles = page.locator(".home-phone .mini-tiles").bounding_box()
+    left, right = urgent.bounding_box(), today.bounding_box()
+    assert tiles and left and right
+    assert abs(left["y"] - right["y"]) < 1 and left["x"] + left["width"] <= right["x"]
+    assert left["y"] >= tiles["y"] + tiles["height"]
+    quick = page.locator(".home-phone .quick-grid").bounding_box()
+    assert quick and quick["y"] >= max(left["y"] + left["height"], right["y"] + right["height"])
+    for row in page.evaluate(QUICK_ROWS_PROBE):
+        assert row["left"] < 1 and row["right"] < 1, f"case vide dans « Accès rapide » : {row}"
+    for target in page.locator(".home-columns a").all():
+        box = target.bounding_box()
+        assert box and box["height"] >= 43.95, f"cible sous 44 px : {box}"
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@IPAD
+def test_the_month_legend_leaves_16_px_under_the_calendar(page: Page):
+    # R-117 : la légende ne touche plus le calendrier.
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/planning/mois/")
+    table = page.locator("table.month").bounding_box()
+    legend = page.locator(".legend").bounding_box()
+    assert table and legend
+    assert legend["y"] - (table["y"] + table["height"]) >= 15.5
+
+
+@IPAD
+def test_the_add_buttons_share_a_row_on_a_tablet(page: Page):
+    # R-118 (D-527) : « Nouvelle intervention » sur la rangée de la date, plus seul sous les
+    # onglets ; « Ajouter une absence » à droite des onglets.
+    _login(page, "bureau.demo")
+    for path in ("/planning/", "/planning/mois/", "/planning/jour/"):
+        page.goto(f"{BASE_URL}{path}")
+        expect(page.locator(".planning-bar .bar-add")).to_be_hidden()
+        add = page.locator(".week-head").get_by_role("link", name="Nouvelle intervention")
+        expect(add).to_be_visible()
+        nav = page.locator(".week-head .week-nav").first.bounding_box()
+        box = add.bounding_box()
+        assert nav and box and _same_row(nav, box), f"bouton sous la date sur {path}"
+        assert box["height"] >= 43.95
+    page.goto(f"{BASE_URL}/planning/absences/")
+    tabs = page.locator(".planning-bar .tabs").bounding_box()
+    add = page.locator(".planning-bar").get_by_role("link", name="Ajouter une absence")
+    box = add.bounding_box()
+    assert tabs and box and _same_row(tabs, box) and box["x"] > tabs["x"] + tabs["width"]
+    add.click()
+    expect(page.locator("section.add-absence > h2")).to_have_text("Ajouter une absence")

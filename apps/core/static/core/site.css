@@ -2903,12 +2903,65 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
 }
+/* R-111 (relecture sur le vrai iPad ; décision 13, TAB-B1 ; D-527) : de 768 à 1023 px, la semaine
+   garde sa grille ; la colonne des noms se resserre (le repère, le nom dessous) et chaque barre fait
+   44 px, au doigt, sur deux lignes : le lieu (la rue sans « Rue de » dans une barre courte, D-362),
+   puis l'heure, dont une barre très étroite n'écrit que le début ; une étape de chantier, son nom
+   sur deux lignes ; une absence, « Congé » ou « Absent », puis son moment. L'heure reste lue dans la
+   barre par les lecteurs d'écran (la suite cachée), sa copie à l'écran ne l'est pas. Seulement dans
+   le tableau de la semaine : les barres du jour gardent leur mise en page. */
+.bar-time { display: none; }
+@media (min-width: 48.01rem) and (max-width: 63.99rem) {
+  table.planning th:first-child { width: 5.5rem; padding-right: 0.3rem; padding-left: 0.5rem; }
+  table.planning thead th:first-child { font-size: 0.75rem; line-height: 1.15; }
+  table.planning tbody .worker { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+  table.planning tbody .worker-name { font-size: 0.8rem; line-height: 1.15; }
+  /* L'entreprise d'un sous-traitant, sous son nom, en petit : ses mots tiennent dans la colonne. */
+  table.planning tbody th .hint { display: block; margin-top: 0.15rem; font-size: 0.72rem; font-weight: 400; line-height: 1.2; }
+  table.planning .bars { min-height: 2.75rem; }
+  table.planning .bar { height: 2.75rem; }
+  table.planning a.bar-link, table.planning .away-in {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "icon place" "time time";
+    align-content: center;
+    column-gap: 0.35rem;
+    padding: 0 0.4rem;
+    line-height: 1.2;
+  }
+  table.planning a.bar-link::before { grid-area: icon; }
+  table.planning .bar-place { grid-area: place; }
+  table.planning .bar-time { display: block; grid-area: time; min-width: 0; overflow: hidden; color: #d7e9ff; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  table.planning .away-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "place" "time"; }
+  table.planning .away-bar .bar-time { color: var(--muted); }
+  table.planning .ws-bar a.bar-link { grid-template-areas: "icon place"; }
+  table.planning .ws-bar .bar-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+}
+@container (max-width: 5.6rem) {
+  .bar-time-end { display: none; }
+}
 
 /* Onglets du planning (FR-005) : Mois, Semaine, Jour, Absences, en bouton segmenté comme
    « Semaine | Mois » de la maquette M4 ; l'onglet ouvert en bleu. « À planifier » à droite. */
 .planning-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; }
 /* Les vues à gauche ; « À planifier » et « Nouvelle intervention » ensemble à droite (rang 3). */
 .planning-bar .tabs { margin: 0 auto 0 0; }
+/* R-118 (relecture sur le vrai iPad, D-527) : de 768 à 1023 px, « Nouvelle intervention » ne tient
+   plus sur la rangée des onglets ; au lieu d'une deuxième rangée pour lui seul, il passe sur la
+   rangée de la date, où il reste de la place. Une seule des deux copies est montrée. */
+.head-add { display: none; }
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .planning-bar .bar-add { display: none; }
+  /* Le bouton reste sur la rangée de la date : « Semaine du » s'efface, lu par les lecteurs d'écran
+     (comme au téléphone, R-37 ; l'onglet « Semaine » est juste au-dessus), et un titre long (deux
+     mois, l'année qui change) passe à la ligne, équilibré, au lieu de pousser le bouton dessous. */
+  .week-head:has(> .head-add) { flex-wrap: nowrap; }
+  .week-head:has(> .head-add) > .week-nav { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
+  .week-head:has(> .head-add) .week-title { min-width: 0; }
+  .week-head:has(> .head-add) .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .week-head:has(> .head-add) > .today-link { flex: none; }
+  .week-head .head-add { display: inline-flex; flex: none; margin-left: auto; }
+}
 /* Planning d'une seule personne (rang 15, D-483) : son nom sous la barre des vues et le retour à
    toute l'équipe, touché sur 44 px à toutes les tailles. */
 .planning-person { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: -0.35rem 0 0.75rem; }
@@ -3098,6 +3151,8 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
   table.month .chip--absent { background: transparent; border: 1.5px dashed var(--chip); box-shadow: none; color: var(--chip); }
   table.month .chip--absent .chip-initials { background: transparent; border: 1.5px dashed var(--chip); color: var(--chip); }
 }
+/* R-117 (relecture sur le vrai iPad) : 16 px entre le calendrier du mois et sa légende. */
+table.month + .legend { margin-top: 1rem; }
 .legend ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 0.4rem; }
 /* D-521 (R-13 de la relecture sur iPhone) : le repère « sur chantier » porte un casque, sa
@@ -3175,12 +3230,10 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   ol.appointments > li { grid-template-columns: minmax(0, max-content) minmax(min(100%, 8rem), 1fr); }
   ol.appointments > li > :is(.when, .visit-bar) { grid-column: 1 / -1; }
 }
-/* R-33 (relecture sur iPhone) : les absences listées d'abord ; la saisie se replie derrière
-   « Ajouter une absence », à toutes les tailles. */
-.add-fold { margin: 0 0 1rem; }
-.add-fold > summary { list-style: none; }
-.add-fold > summary::-webkit-details-marker { display: none; }
-.add-fold[open] > summary { margin-bottom: 0.8rem; }
+/* R-33 (relecture sur iPhone) et R-118 (sur le vrai iPad) : les absences listées d'abord ; la
+   saisie s'ouvre par « Ajouter une absence », à droite des onglets, à toutes les tailles. */
+.add-absence { margin: 0 0 1.5rem; }
+.add-absence > h2 { margin-top: 0; }
 @media (min-width: 64rem) {
   /* Les intervenants gardent au moins 8rem : la barre se resserre avant eux (état d'une
      urgence en plus, spec 004). */
@@ -3825,6 +3878,25 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 }
 @media (hover: hover) { a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .mini-tile .tile-flag { margin-top: 0.15rem; padding: 0 0.35rem; color: #ffffff; font-size: 0.6rem; font-weight: 700; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
+/* R-112 (relecture sur le vrai iPad ; décision 13, TAB-G6 ; D-527) : de 768 à 1023 px, l'accueil du
+   bureau et de la Direction montre sous les chiffres les urgences et les interventions du jour côte à
+   côte, avec les lignes du tableau de bord, hautes de 44 px au doigt ; « Accès rapide » ensuite, sans
+   case vide : cinq tuiles par rangée (six dès onze), la dernière rangée s'élargit. Au téléphone,
+   rien de plus que s1-07 ; dès 1024 px, le tableau de bord. */
+.home-columns { display: none; }
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .home-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.25rem; }
+  .content .home-columns > .card { min-width: 0; margin: 0; }
+  /* Têtes de même hauteur (« Voir tout » fait 44 px) : les premières lignes s'alignent. */
+  .home-columns .card-head { min-height: 2.75rem; margin-bottom: 0.5rem; }
+  .home-columns .card-head h2 { min-width: 0; font-size: 1rem; }
+  .home-columns .dash-row--urgent, .home-columns .dash-rows--today .dash-row { min-height: 2.75rem; }
+  /* Le texte et le badge s'arrêtent avant le chevron, dans une carte de la moitié de l'écran. */
+  .home-columns .dash-row--urgent { padding-right: 2.1rem; }
+  .home-phone .quick-grid { display: flex; flex-wrap: wrap; }
+  .home-phone .quick-grid > li { flex: 1 1 calc((100% - 4 * 0.75rem) / 5); }
+  .home-phone .quick-grid:has(> li:nth-child(11)) > li { flex-basis: calc((100% - 5 * 0.75rem) / 6); }
+}
 /* Actions de l'accueil : « Nouvelle intervention » (bureau), « Ajouter des photos » (en cours). */
 .home-actions { display: grid; gap: 0.5rem; margin: 0 0 1.1rem; }
 /* « Accès rapide » (comme l'accueil du téléphone de la Direction, s1-17) : quatre tuiles par

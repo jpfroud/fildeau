@@ -13,7 +13,7 @@
     <p class="hint">{% if connection.last_sync_at %}Dernière relecture le {{ connection.last_sync_at|date:"d.m.Y à H:i" }}.{% else %}Pas encore relu.{% endif %} Chaque nuit, Fildeau relit l'état des brouillons préparés.</p>
     {% if old %}<p class="notice" role="status">Dernière relecture il y a plus d'un jour : relisez maintenant, ou signalez-le à la Direction si cela dure.</p>{% endif %}
   {% else %}
-    <p class="notice">La connexion à bexio est à renouveler par la Direction (Paramètres, onglet « bexio ») : les brouillons déjà préparés restent notés, rien de nouveau ne part.</p>
+    <p class="notice">bexio est à reconnecter par la Direction (Paramètres, onglet « bexio ») : les brouillons déjà préparés restent notés, rien de nouveau ne part.</p>
   {% endif %}
   {% if problems %}
     <h3 class="bx-subtitle">À vérifier dans bexio</h3>

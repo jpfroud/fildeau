@@ -116,7 +116,7 @@ def test_renew_hides_prepare_and_says_so(linked, bexio_fake, login_client, burea
     page, _ = page_queries(client)
     assert f"Brouillon n° {draft.document_nr}" in page
     assert reverse("bexio:intervention_draft", args=[other.number]) not in page
-    assert "à renouveler par la Direction" in page
+    assert "bexio est à reconnecter par la Direction" in page
 
 
 def test_header_lists_objects_to_check_in_bexio(

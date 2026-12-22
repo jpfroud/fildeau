@@ -67,6 +67,7 @@ def _settings_page(request, *, articles=None, query=""):
         "problem": Problem(connection.last_problem).label
         if connection and connection.last_problem
         else "",
+        "old": sync.last_sync_is_old(connection),
         "articles": articles,
         "query": query,
     }

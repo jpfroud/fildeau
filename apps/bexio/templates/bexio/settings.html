@@ -14,6 +14,7 @@
         <div><dt>Dernière relecture réussie</dt><dd>{% if connection.last_sync_at %}{{ connection.last_sync_at|date:"d.m.Y à H:i" }}{% else %}pas encore{% endif %}</dd></div>
         <div><dt>Dernier problème</dt><dd>{% if problem %}{{ problem }}, le {{ connection.last_problem_at|date:"d.m.Y à H:i" }}{% else %}aucun{% endif %}</dd></div>
       </dl>
+      {% if old %}<p class="notice" role="status">Dernière relecture il y a plus d'un jour : la relecture de nuit n'aboutit pas. Le dernier problème ci-dessus dit pourquoi ; « À facturer » permet de relire maintenant.</p>{% endif %}
       <details class="bx-confirm">
         <summary class="button secondary">Déconnecter…</summary>
         <form method="post" action="{% url 'bexio:disconnect' %}" class="stack">

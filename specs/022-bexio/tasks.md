@@ -283,7 +283,7 @@
 
 ### Tests for User Story 8
 
-- [ ] T039 [P] [US8] Essais dans `tests/bexio/test_failures.py`, sur chaque geste (connexion, articles, contacts, brouillon, relecture ; les devis en US6) :
+- [X] T039 [P] [US8] Essais dans `tests/bexio/test_failures.py`, sur chaque geste (connexion, articles, contacts, brouillon, relecture ; les devis en US6) :
   - lent, injoignable, 503 et maintenance, réponse illisible ;
   - 429 avec `Retry-After` : aucune demande avant la fin de `Connection.paused_until`, message avec l'attente ;
   - 401 puis jeton retiré : « Connexion à renouveler » (`Connection.state`) ;
@@ -292,7 +292,7 @@
 
 ### Implementation for User Story 8
 
-- [ ] T040 [US8] Signes visibles des pannes, d'après le tableau « Failure modes » de la revue (`plan.md`) :
+- [X] T040 [US8] Signes visibles des pannes, d'après le tableau « Failure modes » de la revue (`plan.md`) :
   - « Connexion à renouveler » dans l'onglet (Direction) ; « bexio est à reconnecter par la Direction » pour le Bureau, sur « À facturer » et dans les messages des gestes (US8, scénario 3 ; FR-052) ;
   - attente affichée après un 429 ;
   - « Dernière relecture il y a plus d'un jour » quand la relecture échoue depuis plus de 24 heures ;

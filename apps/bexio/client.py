@@ -52,8 +52,8 @@ MESSAGES = {
     "tard.",
     Problem.NOT_FOUND: "Introuvable dans bexio.",
     Problem.ERROR: "bexio a rencontré une erreur. Rien n'a été changé ; réessayez plus tard.",
-    Problem.RENEW: "La connexion à bexio est à renouveler : la Direction la relie de nouveau "
-    "dans Paramètres, onglet « bexio ».",
+    Problem.RENEW: "bexio est à reconnecter par la Direction (Paramètres, onglet « bexio ») : rien "
+    "n'a été envoyé.",
 }
 
 

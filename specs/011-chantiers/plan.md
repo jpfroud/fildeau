@@ -794,6 +794,13 @@ Demandes relevées par la relecture de couverture (rangs 10, 12 et 17) ; décisi
 - Fiche : tuile « Ajouter un document » pour le terrain quand `Sheet.can_send_document` (membre de l'équipe d'une étape, chantier ni annulé ni facturé, sous-traitant : non terminé).
 - Essais : `tests/worksites/test_team_documents.py` (ajout, valeurs ignorées, tuile, 403 sans étape, 404 hors du chantier, étape d'un autre, étape retirée, service, sous-traitant, chantier terminé, facturé, annulé, fichiers refusés, le bureau cache, route du bureau refusée, bureau redirigé), `tests/subcontractors/test_worksite_objects.py` et `test_trapped.py`.
 
+### Fiches du répertoire (US11, FR-090 et FR-091, D-490)
+
+- `apps/directory/history.py` : nouveau registre `register_requester` et `requester_blocks` (comme `register_company`) ; la vue `requester` rend ses blocs sous « Immeubles gérés ».
+- `apps/interventions/history.py` : `requester_history` (25 plus récentes, `LATEST`, nombre, lien `billing:tracking?etat=toutes&demandeur=<nom>`), gabarit `interventions/requester_history.html` (les rangées `row-table` de la liste des demandes, une carte par intervention au téléphone), inscrit dans `apps.py`.
+- `apps/worksites/places.py` : `building_worksites` (immeuble seulement, `sheets.rows` et `sheets.card`, état du bureau, aucun prix), gabarit `worksites/building_worksites.html` ; la rangée de la liste des chantiers devient `worksites/_row.html` (option `hide_place`, l'adresse étant celle de la fiche), incluse par la liste et par ce bloc ; inscrit par `history.register` dans `apps.py` (après l'historique des demandes, avant les documents). Un tableau à quatre ou cinq colonnes débordait au téléphone : les rangées des listes s'y empilent déjà.
+- Aucune migration. Essais : `tests/directory/test_sheet_blocks.py` (ordre, nombre, limite et lien du suivi, sans intervention, chantiers et états, annulé compris, sans chantier, fiche d'un lieu, 403 du terrain, registre).
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

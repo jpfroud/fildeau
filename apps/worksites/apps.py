@@ -11,12 +11,16 @@ class WorksitesConfig(AppConfig):
         # Le planning, l'accueil, le tableau de bord et « À facturer » lisent les chantiers sans
         # importer cette app (tests/test_boundaries.py, D-225) : elle s'y inscrit au démarrage.
         from apps.core import search
+        from apps.directory import history
         from apps.interventions import sites
 
+        from .places import building_worksites
         from .provider import PROVIDER
         from .search import WorksiteSearch
 
         sites.register(PROVIDER)
+        # Ses chantiers sur la fiche d'un immeuble du répertoire (lot L5, D-490).
+        history.register(building_worksites)
         # Groupe « Chantiers » de la recherche globale (lot F8, R6).
         search.register("chantiers", WorksiteSearch())
         # Les encadrés de la fiche (``boxes``) sont inscrits par les apps du dessus (lot F8).

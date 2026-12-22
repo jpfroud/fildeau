@@ -95,7 +95,13 @@ def requester(request, pk):
     if saved:
         return redirect("directory:requester", pk=requester.pk)
     buildings = requester.managed_buildings.order_by("normalized_key")
-    context = {"requester": requester, "form": form, "buildings": buildings}
+    context = {
+        "requester": requester,
+        "form": form,
+        "buildings": buildings,
+        # Ses interventions (lot L5, D-490), par l'app des interventions.
+        "blocks": history.requester_blocks(request, requester),
+    }
     return render(request, "directory/requester.html", context)
 
 

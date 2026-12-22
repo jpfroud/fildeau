@@ -14,6 +14,8 @@
     </ul>
   {% endif %}
 
+  {% for block in blocks %}{{ block }}{% endfor %}
+
   <h2>Modifier</h2>
   <form method="post" class="stack" novalidate>
     {% csrf_token %}

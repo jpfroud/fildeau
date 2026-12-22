@@ -27,6 +27,7 @@ Demandes du client relevées par la relecture de couverture (rangs 10, 12 et 17,
 - Q: Où se règlent les étapes habituelles, qui les règle, et que devient une étape cochée sans dates ? → A: dans Paramètres, onglet « Étapes des chantiers », par le bureau (Direction et Bureau ; le Bureau ne voit que cet onglet) ; une étape par ligne, 10 au plus ; tant que la liste n'a jamais été enregistrée, celle du client (« Dépose », « Colonnes et dérivations », « Appareillage ») ; à la création, une étape cochée demande son nom et ses dates, sinon rien n'est créé et la page le dit ligne par ligne (D-485).
 - Q: D'où part l'itinéraire d'un chantier, et qui lit le contact sur place ? → A: de l'adresse du chantier, par le lien des interventions (Plans d'Apple sur iPhone et iPad, Google Maps ailleurs) ; le contact (nom, téléphone, facultatifs) est noté par le bureau et lu par toute l'équipe du chantier, sous-traitants compris, avec « Appeler » ; ni prix ni régie (D-487).
 - Q: Qui, sur le terrain, ajoute un document à un chantier, et qui le voit ? → A: un membre de l'équipe d'une étape non retirée (technicien ou sous-traitant), par la tuile « Ajouter un document » de la fiche (s1-10), en choisissant une de ses étapes ; la chaîne des documents du bureau (PDF ou image de 20 Mo au plus) ; rangé dans « Documents », montré à l'équipe, jamais « Contient des prix » (le serveur ignore toute valeur envoyée) ; le bureau le cache, le marque, le reclasse ou le retire ; rien sur un chantier annulé ou facturé, ni, pour un sous-traitant, terminé (D-488).
+- Q: Que montrent les fiches du répertoire d'un demandeur et d'un immeuble ? → A: la fiche d'un demandeur (régie, gérance, client) liste ses interventions, les 25 plus récentes d'abord avec leur nombre et le suivi filtré par son nom pour les autres ; celle d'un immeuble liste tous ses chantiers, annulés compris, avec leur état et leurs dates, jamais un prix ; le répertoire reste au bureau (D-490).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -207,6 +208,22 @@ Sur la fiche de son chantier, l'intervenant touche « Ajouter un document » (s1
 
 ---
 
+### User Story 11 - Les fiches du répertoire montrent les interventions et les chantiers (Priority: P3)
+
+Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus récentes d'abord ; il ouvre la fiche d'un immeuble : il voit ses chantiers, en cours ou passés, sous l'historique des demandes.
+
+**Why this priority**: demande du client (relecture de couverture, 22.12.2026) ; la recherche et les listes le permettent déjà, en plus de gestes.
+
+**Independent Test**: une régie fictive a trois interventions : sa fiche les liste, la plus récente d'abord, avec leur nombre ; un immeuble a un chantier en cours et un chantier annulé : sa fiche les liste avec leur état ; un technicien reçoit 403 sur les deux fiches.
+
+**Acceptance Scenarios**:
+
+1. **Given** un demandeur, **When** le bureau ouvre sa fiche, **Then** le bloc « Interventions (n) » liste ses interventions dans les rangées de la liste des demandes (numéro, date de réception, lieu, demande, statut ; une carte par intervention au téléphone), la plus récente d'abord, 25 au plus, avec « Toutes dans le suivi » au-delà ; sans intervention, une phrase le dit.
+2. **Given** un immeuble, **When** le bureau ouvre sa fiche, **Then** le bloc « Chantiers (n) » liste tous ses chantiers dans les rangées de la liste des chantiers (nom, numéro, dates, client, avancement, état), annulés compris, chacun menant à sa fiche, sans montant ; sans chantier, une phrase le dit ; la fiche d'un lieu n'a pas ce bloc.
+3. **Given** le terrain, **When** il ouvre l'une de ces fiches, **Then** il reçoit 403 (le répertoire est au bureau).
+
+---
+
 ### Edge Cases
 
 - Chantier sans étape : « En préparation », « Dates à fixer », 0 %, absent du planning ; il ne peut pas être « Terminé ».
@@ -306,6 +323,11 @@ Sur la fiche de son chantier, l'intervenant touche « Ajouter un document » (s1
 - **FR-087**: Le document DOIT passer par la chaîne des documents du bureau (PDF ou image JPEG, PNG ou WebP reconnus sur leur contenu, 20 Mo au plus, nom généré) ; il DOIT être rangé dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix », quelles que soient les valeurs envoyées ; il passe au journal du chantier avec son auteur.
 - **FR-088**: Le serveur DOIT relire, sous le verrou du chantier, l'étape (de ce chantier, non retirée), l'équipe de l'étape et l'état du chantier : rien sur un chantier annulé ou facturé, ni, pour un sous-traitant, terminé ; le message du terrain ne dit jamais la facturation.
 - **FR-089**: Le bureau DOIT pouvoir cacher, marquer « Contient des prix », reclasser ou retirer un document envoyé par l'équipe (FR-042) ; l'équipe ne le voit alors plus (liste et adresse directe).
+
+**Fiches du répertoire (US11, lot L5, D-490)**
+
+- **FR-090**: La fiche d'un demandeur DOIT lister ses interventions, la plus récente d'abord (25 au plus, leur nombre, et le suivi filtré par son nom pour les autres) ; le bloc vient de l'app des interventions par le registre du répertoire (`register_requester`), dans les droits de la personne.
+- **FR-091**: La fiche d'un immeuble DOIT lister tous ses chantiers, annulés compris (nom, numéro, dates, client, avancement, état), sans prix ; le bloc vient de l'app des chantiers par le registre du répertoire (`register`) ; la fiche d'un lieu ne l'a pas.
 
 **Transverse**
 

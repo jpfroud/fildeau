@@ -1,0 +1,11 @@
+{# Fiche d'un immeuble du répertoire (lot L5, D-490) : ses chantiers dans les rangées de la liste (s1-16), état et dates, jamais un prix. #}
+<section class="history" aria-labelledby="building-worksites-title">
+  <h2 id="building-worksites-title">Chantiers ({{ cards|length }})</h2>
+  {% if cards %}
+    <ul class="ws-list">
+      {% for card in cards %}<li>{% include "worksites/_row.html" with hide_place=True %}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucun chantier dans cet immeuble.</p>
+  {% endif %}
+</section>

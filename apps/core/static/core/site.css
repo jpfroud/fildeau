@@ -5407,3 +5407,6 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    seconde série a donc sa propre classe, sans fill, pour que ses hachures s'affichent, et un
    contour qui la dessine sur le fond sombre. */
 .tbl-bar--hatched { stroke: var(--accent); stroke-width: 1.5; }
+
+/* Lot L1 (relecture de l'iPhone) : un numéro de téléphone est un vrai lien « tel: » (D-378), jamais coupé. */
+.tel { white-space: nowrap; }

@@ -1,7 +1,8 @@
+{% load texts %}
 <div id="picker-contact"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
   {% if picker.selected %}
     <input type="hidden" name="contact_id" value="{{ picker.selected.pk }}">
-    <p class="chosen-item"><strong>{{ picker.selected.name }}</strong>{% if picker.selected.phone %}<span class="hint"> · {{ picker.selected.phone }}</span>{% endif %}</p>
+    <p class="chosen-item"><strong>{{ picker.selected.name }}</strong>{% if picker.selected.phone %}<span class="hint"> · {{ picker.selected.phone|phone_link }}</span>{% endif %}</p>
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
     <button type="button" class="secondary" hx-get="{% url 'directory:choose' 'personnes' %}" hx-target="#picker-contact" hx-swap="outerHTML">Changer<span class="visually-hidden"> de contact</span></button>
   {% else %}

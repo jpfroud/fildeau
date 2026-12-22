@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}{{ person.display_name }}{% endblock %}
 {# Barre du haut de la maquette s1-14 : la recherche des employés, à la place de celle des interventions. #}
 {% block top_search %}
@@ -20,7 +20,7 @@
     <div class="emp-identity">
       <h2 id="fiche-nom">{{ person.display_name }}</h2>
       <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>
-      {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="tel:{{ employee.work_phone|cut:' ' }}">{{ employee.work_phone }}</a></p>{% endif %}
+      {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a></p>{% endif %}
     </div>
     <p class="emp-state"><span class="status status--{{ state.tone }}">{{ state.label }}</span></p>
     <dl class="emp-facts">

@@ -368,6 +368,7 @@ def test_server_error_page_renders_without_context():
     assert "<h1>Une erreur est survenue</h1>" in page
     assert 'rel="stylesheet"' in page
     assert 'class="page signed-out"' in page
+    assert '<meta name="format-detection" content="telephone=no">' in page  # D-378
 
 
 @pytest.mark.django_db

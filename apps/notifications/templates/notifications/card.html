@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Urgence {{ intervention.number }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -37,9 +38,9 @@
         <section class="info-card i-user" aria-labelledby="urg-contact">
           <div class="info-body">
             <h2 id="urg-contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
-            <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone }}{% endif %}</p>
+            <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
           </div>
-          {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
+          {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
         </section>
       {% endif %}
 

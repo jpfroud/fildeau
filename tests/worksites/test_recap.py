@@ -208,3 +208,23 @@ def test_the_invoice_reference_ends_the_recap(office, site, step, bureau):
     office.post(url, {"invoice_reference": "FA-2026-0042"})
     page = office.get(_recap_url(site)).content.decode()
     assert 'value="FA-2026-0042"' in page and "Facturé le " in page
+
+
+def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau, technicien):
+    """C-F15, point 22 de f4 dans « décidé contre fait » : un travail signé « date · auteur »
+    au récapitulatif, « auteur · date » sur la fiche, et une photo « étape · auteur, date » ;
+    un seul ordre partout : l'auteur, la date, puis l'étape."""
+    _work(site, technicien, "Vanne fictive", step=step)
+    make.photo(site, technicien, step_=step)
+    make.finish(step, bureau)
+    signed = re.compile(
+        r'<p class="hint">Tom Terrain · \d\d\.\d\d\.\d{4}[^<]*? · étape « Colonnes »'
+    )
+    sheet = reverse("worksites:detail", args=[site.number])
+    pages_ = {
+        "récapitulatif": office.get(_recap_url(site)),
+        "fiche": office.get(sheet),
+        "photos": office.get(sheet, {"onglet": "photos"}),
+    }
+    for where, response in pages_.items():
+        assert signed.search(response.content.decode()), where

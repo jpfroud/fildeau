@@ -1,8 +1,7 @@
 """État du jour des employés : pastille de la liste « Employés » et de la fiche (FR-003, D-181).
 
 Seule source de cet état (revue R1) : Désactivé ; En congé (congé accepté, ou absence « Congé »
-du planning) ; Absent (autre absence) ; Rendez-vous aujourd'hui (B-G12 : un rendez-vous ce
-jour, pas forcément en ce moment, même un jour
+du planning) ; Absent (autre absence) ; En intervention (rendez-vous ce jour, même un jour
 fermé : une urgence) ; Férié (jour férié observé) ; Fermé (fermeture, ou jour fermé selon les
 horaires) ; Ne travaille pas (aucune de ses demi-journées travaillées n'a de plage ce jour-là,
 lot F6, D-268) ; En poste. Lectures en nombre fixe, quel que soit le nombre d'employés.
@@ -32,7 +31,7 @@ class Presence:
 OFF = Presence("Désactivé", "off")
 ON_LEAVE = Presence("En congé", "warn")
 AWAY = Presence("Absent", "warn")
-WORKING = Presence("Rendez-vous aujourd'hui", "live")
+WORKING = Presence("En intervention", "live")
 HOLIDAY = Presence("Férié", "off")
 CLOSED = Presence("Fermé", "off")
 NOT_WORKING = Presence("Ne travaille pas", "off")

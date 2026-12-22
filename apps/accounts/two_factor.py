@@ -200,9 +200,11 @@ class State:
 
     @property
     def label(self) -> str:
-        """Après « double authentification » : « activée », « à activer avant le … »…"""
+        """Après « double authentification » : « activée », « à activer avant le 28.12.2026 »…
+        Une pastille : la date seule, qui tient au téléphone (D-393) ; l'heure est sur la page
+        de la double authentification et dans la fiche du compte."""
         if self.kind == "due":
-            return f"à activer avant le {local_datetime(self.deadline)}"
+            return f"à activer avant le {timezone.localtime(self.deadline):%d.%m.%Y}"
         return {
             "active": "activée",
             "overdue": "délai dépassé",

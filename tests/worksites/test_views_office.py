@@ -483,3 +483,44 @@ def test_a_finished_worksite_reads_in_green_with_its_check(office, bureau, monke
     assert '<span class="status status--ok ws-state ws-state--finished">Terminé</span>' in sheet
     rows = office.get(reverse("worksites:list"), {"etat": "termines"}).content.decode()
     assert '<span class="status status--ok ws-state">Terminé</span>' in rows
+
+
+def _people_card(page: str) -> str:
+    card = page[page.index('id="ws-people-title"') :]
+    return card[: card.index("</section>")]
+
+
+def test_the_client_name_leads_to_its_sheet(office, bureau):
+    """Relecture iOS R-140 (D-539) : dans « Client et équipe », le nom du client mène à sa fiche,
+    comme le demandeur d'une intervention."""
+    site = make.worksite(bureau)
+    card = _people_card(office.get(_detail(site)).content.decode())
+    link = reverse("directory:requester", args=[site.requester_id])
+    assert f'<dd><a href="{link}">{escape(site.requester.name)}</a>' in card
+
+
+def test_a_deactivated_person_is_named_so_where_the_office_chooses(
+    office, bureau, technicien, technicien_b
+):
+    """Lot des employés (« Encore à son nom ») : un responsable ou un membre de l'équipe par
+    défaut dont le compte est désactivé est écrit « (compte désactivé) » dans « Modifier le
+    chantier » et dans « Client et équipe », comme le conducteur d'un véhicule (D-539)."""
+    site = make.worksite(bureau, team=[technicien, technicien_b], manager=technicien)
+    type(technicien).objects.filter(pk=technicien.pk).update(is_active=False)
+    name = escape(technicien.display_name)
+    page = office.get(reverse("worksites:edit", args=[site.number])).content.decode()
+    assert re.search(rf">{re.escape(name)} \(compte désactivé\)</option>", page)
+    assert re.search(rf"{re.escape(name)} \(compte désactivé\)\s*</label>", page)
+    assert f"{escape(technicien_b.display_name)} (compte désactivé)" not in page
+    card = _people_card(office.get(_detail(site)).content.decode())
+    assert f"<dd>{name} (compte désactivé)</dd>" in card
+    assert f"{name} (compte désactivé), " in card or f", {name} (compte désactivé)" in card
+
+
+def test_the_hours_budget_help_names_the_hours_card(office):
+    """Relecture iPad R-124 (D-539) : la comparaison est dans la carte « Heures »."""
+    page = office.get(reverse("worksites:create")).content.decode()
+    assert "En heures entières. La carte « Heures » du chantier le compare aux heures faites." in (
+        page
+    )
+    assert "« Suivi financier » le compare" not in page

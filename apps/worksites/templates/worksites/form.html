@@ -83,7 +83,8 @@
         {% else %}
           <p class="hint">Aucune étape habituelle : vous ajoutez les étapes sur la fiche, juste après la création.</p>
         {% endif %}
-        <p class="ws-plan-settings"><a href="{% url 'usual_steps:settings' %}">Modifier la liste des étapes habituelles</a></p>
+        {# Ouverte dans un nouvel onglet : ce qui est déjà tapé reste ici (relecture iOS R-127, D-539 ; vérifié : par le menu, la saisie était perdue). #}
+        <p class="ws-plan-settings"><a href="{% url 'usual_steps:settings' %}" target="_blank" rel="noopener">Modifier la liste des étapes habituelles</a> <span class="hint">(s'ouvre à part : votre saisie reste ici)</span></p>
       </fieldset>
     {% endif %}
 

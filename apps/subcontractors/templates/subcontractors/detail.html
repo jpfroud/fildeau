@@ -17,48 +17,56 @@
     </div>
   </section>
 
-  <section class="info-card i-building" aria-labelledby="sub-company">
-    <div class="info-body">
-      <h2 id="sub-company" class="info-label">Entreprise</h2>
-      <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %} · {{ person.company.trade }}{% endif %}</p>
-    </div>
-  </section>
+  {# Cartes par deux dès 768 px (relecture iPad R-123, D-539, décision 13) ; au téléphone, l'une sous l'autre. #}
+  <div class="sheet-cards">
+    <section class="info-card i-building" aria-labelledby="sub-company">
+      <div class="info-body">
+        <h2 id="sub-company" class="info-label">Entreprise</h2>
+        <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %} · {{ person.company.trade }}{% endif %}</p>
+      </div>
+    </section>
 
-  <section class="info-card i-phone" aria-labelledby="sub-contact">
-    <div class="info-body">
-      <h2 id="sub-contact" class="info-label">Coordonnées</h2>
-      <p>Téléphone : {{ person.phone|phone_link|default:"—" }}</p>
-      <p>E-mail : {{ person.email|default:"—" }}</p>
-    </div>
-  </section>
+    <section class="info-card i-phone" aria-labelledby="sub-contact">
+      <div class="info-body">
+        <h2 id="sub-contact" class="info-label">Coordonnées</h2>
+        {# Seulement les lignes remplies ; sans aucune, la phrase et le lien de la fiche d'un client ou d'une régie (relecture iOS R-109, D-539). #}
+        {% if person.phone or person.email %}
+          {% if person.phone %}<p>Téléphone : {{ person.phone|phone_link }}</p>{% endif %}
+          {% if person.email %}<p>E-mail : {{ person.email }}</p>{% endif %}
+        {% else %}
+          <p>Aucune coordonnée. <a href="{% url 'subcontractors:edit' person.pk %}">Les ajouter</a></p>
+        {% endif %}
+      </div>
+    </section>
 
-  <section class="info-card i-shield" aria-labelledby="sub-access">
-    <div class="info-body">
-      <h2 id="sub-access" class="info-label">Accès</h2>
-      <p>Identifiant : {{ person.username }}</p>
-      <p>Le dernier jour est inclus ; le lendemain à 0 h, il ne peut plus se connecter.</p>
-      <p>{{ two_factor }}</p>
-    </div>
-  </section>
+    <section class="info-card i-shield" aria-labelledby="sub-access">
+      <div class="info-body">
+        <h2 id="sub-access" class="info-label">Accès</h2>
+        <p>Identifiant : {{ person.username }}</p>
+        <p>Le dernier jour est inclus ; le lendemain à 0 h, il ne peut plus se connecter.</p>
+        <p>{{ two_factor }}</p>
+      </div>
+    </section>
 
-  <section class="info-card i-calendar" aria-labelledby="sub-steps">
-    <div class="info-body">
-      <h2 id="sub-steps" class="info-label">Étapes</h2>
-      {% if steps %}
-        <ul class="sub-steps">
-          {% for step, late in steps %}
-            <li>
-              <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a> · {{ step.label }}
-              <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %} · Terminée{% elif step.announced_end and step.announced_by_id == person.pk %} · Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
-              {% if late %}<span class="status status--warn">Finit après la fin de son accès</span>{% endif %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p>Aucune étape pour l'instant : choisissez-le dans l'équipe d'une étape d'un chantier.</p>
-      {% endif %}
-    </div>
-  </section>
+    <section class="info-card i-calendar" aria-labelledby="sub-steps">
+      <div class="info-body">
+        <h2 id="sub-steps" class="info-label">Étapes</h2>
+        {% if steps %}
+          <ul class="sub-steps">
+            {% for step, late in steps %}
+              <li>
+                <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a> · {{ step.label }}
+                <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %} · Terminée{% elif step.announced_end and step.announced_by_id == person.pk %} · Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
+                {% if late %}<span class="status status--warn">Finit après la fin de son accès</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>Aucune étape pour l'instant : choisissez-le dans l'équipe d'une étape d'un chantier.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
 
   {# Gestes du bureau (FR-003, FR-012) : « Mettre fin à l'accès » tant qu'il court ; une nouvelle date (« Modifier ») le rétablit. #}
   {# Quatre gestes à la largeur des cartes (relecture iOS R-55, D-539). #}

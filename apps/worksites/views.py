@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.sections import TABS as SECTION_TABS
 from apps.directory import services as directory
 from apps.interventions.views_field import route_url
 
@@ -316,7 +317,10 @@ def usual_steps_settings(request):
                 return redirect("usual_steps:settings")
     else:
         form = UsualStepsForm(initial={"labels": "\n".join(usual.labels())})
-    return render(request, "worksites/usual_steps.html", {"form": form})
+    # Un seul onglet de Paramètres pour ce rôle (le Bureau, D-345) : pas d'onglet, mais le titre
+    # de la page et sa flèche de retour (relecture iOS R-127, D-539).
+    tabs = [tab for tab in SECTION_TABS["settings"] if request.user.allows(tab.policy)]
+    return render(request, "worksites/usual_steps.html", {"form": form, "alone": len(tabs) < 2})
 
 
 @office

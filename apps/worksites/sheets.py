@@ -21,7 +21,7 @@ from . import extras as extra_works
 from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
-from .forms import team_names
+from .forms import person_name, team_names
 from .models import (
     Document,
     DocumentKind,
@@ -461,6 +461,8 @@ class OfficePanel:
     finance: finance.FinanceCard | None = None
     # Haut de la fiche (lot L5, C-B1) : devis, reste à facturer, heures.
     facts: tuple = field(default_factory=tuple)
+    # Le nom du client mène à sa fiche, comme le demandeur d'une intervention (R-140, D-539).
+    client_id: int | None = None
 
     @property
     def hours_line(self) -> str:
@@ -715,10 +717,11 @@ def office_panel(
     )
     return OfficePanel(
         client=worksite.requester.name,
+        client_id=worksite.requester_id,
         client_phone=worksite.requester.phone,
         quote_reference=worksite.quote_reference,
         quote_amount=worksite.quote_amount,
-        manager=worksite.manager.display_name if worksite.manager else "",
+        manager=person_name(worksite.manager) if worksite.manager else "",
         team=team_names(worksite.team.all()),
         invoice_reference=worksite.invoice_reference,
         invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),

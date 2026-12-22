@@ -3,7 +3,8 @@
   <a class="person person--sub{% if row.tone == 'off' %} person--off{% endif %}" href="{% url 'subcontractors:detail' row.person.pk %}">
     {% include "staff/_avatar.html" with person=row.person url="" %}
     <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.company }}</span></span>
-    <span class="sub-meta"><span>{{ row.worksites }}</span><span>{{ row.two_factor }}</span></span>
+    {# La double authentification n'est écrite que quand elle manque (relecture iPad R-121, D-539). #}
+    <span class="sub-meta"><span>{{ row.worksites }}</span>{% if row.two_factor %}<span>{{ row.two_factor }}</span>{% endif %}</span>
     <span class="status status--{{ row.tone }}">{{ row.access }}</span>
   </a>
 </li>

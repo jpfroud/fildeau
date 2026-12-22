@@ -10,6 +10,7 @@ sous-traitant → 403 ; lectures de la liste bornées ; onglets « Chantiers » 
 import html
 import re
 from datetime import timedelta
+from html.parser import HTMLParser
 
 import pytest
 from django.db import connection
@@ -20,6 +21,7 @@ from django.utils import timezone
 from apps.accounts.models import Company, Role, User
 from apps.core.models import AuditEntry
 from apps.core.sections import TABS, Tab, section_of
+from apps.subcontractors.forms import SubcontractorCreateForm, SubcontractorForm
 from apps.worksites import services as worksite_services
 from tests import factories
 from tests.accounts.test_account_management import PROVISIONAL
@@ -96,7 +98,10 @@ def test_the_list_shows_the_active_ones_by_default(office, subcontractor, ended)
     assert rows(page) == [subcontractor.pk]
     text = page_text(page)
     assert f"Actif jusqu'au {shown(subcontractor.access_ends_on)}" in text
-    assert f'href="{CREATE}"' in text and "Ajouter un sous-traitant" in text
+    assert (
+        f'href="{CREATE}"' in text
+        and 'Ajouter<span class="visually-hidden"> un sous-traitant' in text
+    )
     for wanted, pks in (("termines", [ended.pk]), ("tous", sorted([subcontractor.pk, ended.pk]))):
         page = office.get(LIST, {"etat": wanted})
         assert sorted(rows(page)) == pks
@@ -127,7 +132,8 @@ def test_a_row_shows_company_trade_two_factor_and_worksites(office, bureau, subc
     assert "Sam Exemple" in row
     assert f"{firm.name} · {firm.trade}" in row
     assert "2 chantiers" in row
-    assert "Double authentification activée" in row
+    # Écrite seulement quand elle manque (relecture iPad R-121, D-539).
+    assert "Double authentification" not in row
     other = text[text.index(detail(newcomer)) :]
     other = other[: other.index("</li>")]
     assert "Aucun chantier" in other
@@ -423,3 +429,70 @@ def test_the_worksites_section_has_two_tabs_for_the_office(office, login_client,
         assert f'href="{current}" aria-current="page"' in found.group(1)
         assert 'href="/chantiers/"' in found.group(1) and f'href="{LIST}"' in found.group(1)
     assert "section-tabs" not in login_client(technicien).get("/chantiers/").content.decode()
+
+
+class _FieldRows(HTMLParser):
+    """Noms des champs de chaque rangée « field-row » de la page, dans l'ordre."""
+
+    def __init__(self):
+        super().__init__()
+        self.depth, self.open, self.rows = 0, [], []
+
+    def handle_starttag(self, tag, attrs):
+        found = dict(attrs)
+        if tag == "div":
+            self.depth += 1
+            if "field-row" in (found.get("class") or "").split():
+                self.open.append(self.depth)
+                self.rows.append([])
+        elif tag in ("input", "select", "textarea") and self.open and found.get("name"):
+            self.rows[-1].append(found["name"])
+
+    def handle_endtag(self, tag):
+        if tag == "div":
+            if self.open and self.open[-1] == self.depth:
+                self.open.pop()
+            self.depth -= 1
+
+
+def field_rows(page: str) -> list[list[str]]:
+    parser = _FieldRows()
+    parser.feed(page)
+    return parser.rows
+
+
+def test_the_list_button_is_short_and_keeps_its_full_name(office):
+    """Relecture iPad R-121 (D-539) : « Ajouter » tient à droite des filtres et de la recherche ;
+    le nom complet reste pour les lecteurs d'écran."""
+    page = office.get(LIST).content.decode()
+    assert 'Ajouter<span class="visually-hidden"> un sous-traitant</span></a>' in page
+
+
+def test_the_form_pairs_names_contacts_and_passwords(office, subcontractor):
+    """Relecture iPad R-122 (D-539) : prénom et nom, téléphone et e-mail, nouvelle entreprise et
+    métier, les deux mots de passe, côte à côte dès que la place suffit ; chaque champ une fois."""
+    page = office.get(CREATE).content.decode()
+    rows = field_rows(page)
+    for pair in (
+        ["prenom", "nom"],
+        ["telephone", "email"],
+        ["nouvelle_entreprise", "metier"],
+        ["mot_de_passe1", "mot_de_passe2"],
+    ):
+        assert pair in rows, rows
+    for name in SubcontractorCreateForm.base_fields:
+        assert page.count(f'name="{name}"') == 1, name
+    page = office.get(edit(subcontractor)).content.decode()
+    assert ["prenom", "nom"] in field_rows(page) and ["telephone", "email"] in field_rows(page)
+    for name in SubcontractorForm.base_fields:
+        assert page.count(f'name="{name}"') == 1, name
+
+
+def test_a_record_without_contact_details_says_so_with_a_link(office, firm):
+    """Relecture iOS R-109 (D-539) : la phrase et le lien de la fiche d'un client ou d'une
+    régie, au lieu de « Téléphone : — » et « E-mail : — » ; ses cartes vont par deux (R-123)."""
+    person = factories.subcontractor(firm)
+    page = page_text(office.get(detail(person)))
+    assert f'Aucune coordonnée. <a href="{edit(person)}">Les ajouter</a>' in page
+    assert "Téléphone : —" not in page and "E-mail : —" not in page
+    assert '<div class="sheet-cards">' in page

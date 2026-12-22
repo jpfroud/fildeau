@@ -45,7 +45,7 @@
 <section class="card ws-people" aria-labelledby="ws-people-title">
   <h2 id="ws-people-title" class="card-title i-users">Client et équipe</h2>
   <dl class="ws-facts">
-    <div><dt>Client</dt><dd>{{ office.client }}{% if office.client_phone %}<br><a href="{{ office.client_phone|tel_href }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
+    <div><dt>Client</dt><dd>{% if office.client_id %}<a href="{% url 'directory:requester' office.client_id %}">{{ office.client }}</a>{% else %}{{ office.client }}{% endif %}{% if office.client_phone %}<br><a href="{{ office.client_phone|tel_href }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
     <div><dt>Devis (bexio)</dt><dd>{{ office.quote_reference|default:"—" }}</dd></div>
     <div><dt>Responsable</dt><dd>{% if office.manager %}{{ office.manager }}{% elif office.is_cancelled %}Aucun{% else %}<a href="{% url 'worksites:edit' number %}#id_manager">À choisir</a>{% endif %}</dd></div>
     <div><dt>Équipe par défaut</dt><dd>{{ office.team|default:"—" }}</dd></div>

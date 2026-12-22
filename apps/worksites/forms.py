@@ -17,7 +17,6 @@ from django.db.models import Case, Q, When
 from django.forms.utils import ErrorDict
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
@@ -172,11 +171,22 @@ class AmountField(forms.Field):
         return amount
 
 
+# Une personne dont le compte est désactivé reste nommée, avec ces mots, là où le bureau choisit
+# le responsable et les équipes, et dans « Client et équipe » (lot des employés, « Encore à son
+# nom » ; comme le conducteur d'un véhicule).
+INACTIVE = "compte désactivé"
+
+
+def person_name(user) -> str:
+    """« Lou Lavabo », ou « Lou Lavabo (compte désactivé) »."""
+    return user.display_name if user.is_active else f"{user.display_name} ({INACTIVE})"
+
+
 class PeopleField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj) -> str:
         if obj.is_subcontractor and obj.company_id:
-            return f"{obj.display_name} — {obj.company.name}"
-        return obj.display_name
+            return f"{person_name(obj)} — {obj.company.name}"
+        return person_name(obj)
 
 
 class PhotoChoice(forms.RadioSelect):
@@ -201,7 +211,7 @@ class PhotoChoice(forms.RadioSelect):
 
 class PersonField(forms.ModelChoiceField):
     def label_from_instance(self, obj) -> str:
-        return obj.display_name
+        return person_name(obj)
 
 
 class WorksiteForm(DirectoryChoices, forms.Form):
@@ -260,8 +270,9 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         required=False,
         min_value=1,
         max_value=99999,
-        help_text="En heures entières. La carte « Suivi financier » le compare aux heures du "
-        "chantier.",
+        # La comparaison est dans la carte « Heures » (relecture iPad R-124, D-539).
+        help_text="En heures entières. La carte « Heures » du chantier le compare aux heures "
+        "faites.",
         error_messages={
             "invalid": "Écrivez un nombre d'heures entier, par exemple 80.",
             "min_value": "Le budget d'heures est d'au moins 1 heure.",
@@ -448,10 +459,11 @@ class StepForm(forms.Form):
         self.suggestions = list(suggestions)
         if self.suggestions:
             self.fields["label"].widget.attrs["list"] = SUGGESTIONS_ID
-            self.fields["label"].help_text = format_html(
-                "Étapes habituelles pas encore créées : {}. Choisissez-en une dans la liste, ou "
-                "tapez un autre libellé. " + TEAM_READS,
-                " · ".join(self.suggestions),
+            # Un bouton par étape, sous le champ (relecture iOS R-139, D-539) : au téléphone, la
+            # liste du champ ne se voit pas.
+            self.fields["label"].help_text = (
+                "Choisissez ci-dessous une étape habituelle pas encore créée, ou tapez un autre "
+                "nom. " + TEAM_READS
             )
 
     def clean_label(self) -> str:
@@ -939,7 +951,7 @@ class TeamDocumentForm(forms.Form):
 
 def team_names(users) -> str:
     """« Lou Lavabo, Tom Terrain » : une équipe dans l'ordre alphabétique."""
-    return ", ".join(person.display_name for person in sorted(users, key=name_order))
+    return ", ".join(person_name(person) for person in sorted(users, key=name_order))
 
 
 def search_filter(text: str, *, with_client: bool) -> Q:

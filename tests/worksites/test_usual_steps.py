@@ -29,6 +29,10 @@ pytestmark = pytest.mark.django_db
 
 SETTINGS = "/reglages/etapes-des-chantiers/"
 DEFAULTS = ["Dépose", "Colonnes et dérivations", "Appareillage"]
+PICKS = re.compile(
+    r'<button type="button" class="secondary ws-step-pick" data-fill="id_label" '
+    r'data-value="([^"]*)">([^<]*)</button>'
+)
 
 
 @pytest.fixture(autouse=True)
@@ -117,14 +121,29 @@ def test_the_field_never_opens_the_settings(login_client, make_user, bureau, rol
     assert usual.labels() == DEFAULTS
 
 
-def test_the_bureau_sees_only_the_settings_tab_it_can_open(login_client, bureau):
-    """Les autres onglets de Paramètres sont à la Direction (D-345) : jamais montrés au Bureau,
-    qui ne lit ni « Coût horaire » ni les réglages de l'entreprise."""
+def test_the_bureau_reads_a_titled_page_without_a_lone_tab(login_client, bureau):
+    """Les autres onglets de Paramètres sont à la Direction (D-345) : le Bureau n'a que celui-ci,
+    donc aucun onglet (relecture iOS R-127, D-539), mais un titre clair et une flèche de retour ;
+    jamais un lien vers « Coût horaire » ni vers les réglages de l'entreprise."""
     page = login_client(bureau).get(SETTINGS).content.decode()
-    tabs = re.search(r'class="tabs section-tabs".*?</nav>', page, re.S).group(0)
-    assert "Étapes des chantiers" in tabs
-    for label in ("Entreprise", "Horaires", "Coût horaire", "Phrases types", "Dépôt"):
-        assert label not in tabs
+    assert "section-tabs" not in page
+    back = reverse("worksites:list")
+    assert re.search(rf'<div class="page-head">\s*<a class="back" href="{back}">', page)
+    assert '<h1 class="i-gear">Étapes habituelles des chantiers</h1>' in page
+    for name in (
+        "site_settings",
+        "working_hours",
+        "hourly_cost:settings",
+        "phrases:list",
+        "stock:settings",
+    ):
+        assert f'href="{reverse(name)}"' not in page, name
+
+
+def test_the_direction_keeps_the_settings_tabs_on_this_page(login_client, direction):
+    page = login_client(direction).get(SETTINGS).content.decode()
+    assert '<nav class="tabs section-tabs"' in page and "Coût horaire" in page
+    assert "Étapes habituelles des chantiers" in page
 
 
 def test_the_direction_finds_the_tab_among_the_settings(login_client, direction):
@@ -148,7 +167,8 @@ def test_new_worksite_offers_the_usual_steps_as_rows(office):
     # M2) ; une seule fois pour toutes les lignes (revue GStack, passe 3).
     assert f"proposées sur la fiche. {TEAM_READS}</p>" in unescape(page)
     assert unescape(page).count(TEAM_READS) == 1
-    assert f'href="{SETTINGS}"' in page
+    # Ouverte à part : ce qui est tapé reste dans « Nouveau chantier » (relecture iOS R-127).
+    assert f'href="{SETTINGS}" target="_blank" rel="noopener"' in page
 
 
 def test_new_worksite_creates_the_dated_steps_with_the_default_team(
@@ -267,9 +287,13 @@ def test_add_step_proposes_the_usual_names_not_yet_used(office, bureau):
     assert 'list="ws-usual-steps"' in page
     options = re.findall(r'<option value="([^"]*)"></option>', page)
     assert options == ["Colonnes et dérivations", "Appareillage"]
-    assert "Étapes habituelles pas encore créées : Colonnes et dérivations · Appareillage." in (
-        page
-    )
+    # Un bouton par étape habituelle, qui remplit le nom (relecture iOS R-139, D-539) : au
+    # téléphone, la liste du champ ne se voit pas.
+    assert PICKS.findall(page) == [
+        ("Colonnes et dérivations", "Colonnes et dérivations"),
+        ("Appareillage", "Appareillage"),
+    ]
+    assert "Choisissez ci-dessous une étape habituelle pas encore créée" in page
 
 
 def test_usual_names_typed_in_the_settings_are_escaped_on_the_add_step_page(office, bureau):
@@ -277,7 +301,7 @@ def test_usual_names_typed_in_the_settings_are_escaped_on_the_add_step_page(offi
     worksite = make.worksite(bureau)
     page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
     assert "<b>Pose</b>" not in page
-    assert "&lt;b&gt;Pose&lt;/b&gt; · Dépose" in page
+    assert PICKS.findall(page)[0] == ("&lt;b&gt;Pose&lt;/b&gt;", "&lt;b&gt;Pose&lt;/b&gt;")
 
 
 def test_no_usual_name_left_means_no_list(office, bureau):
@@ -285,7 +309,8 @@ def test_no_usual_name_left_means_no_list(office, bureau):
     worksite = make.worksite(bureau)
     make.step(worksite, bureau, label="  dépose ")
     page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
-    assert "ws-usual-steps" not in page and "Étapes habituelles pas encore créées" not in page
+    assert "ws-usual-steps" not in page and "data-fill" not in page
+    assert "Choisissez ci-dessous une étape habituelle" not in page
 
 
 def test_more_rows_than_allowed_are_refused(office):

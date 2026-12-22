@@ -10,7 +10,18 @@
   <form method="post" class="stack card sub-form" novalidate>
     {% csrf_token %}
     {% if form.errors %}<div class="errors" role="alert"><p>{% if person %}La fiche n'est pas enregistrée{% else %}Le sous-traitant n'est pas ajouté{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
-    {% include "core/form.html" %}
+    {# Rangées comme « Nouveau chantier » (relecture iPad R-122, D-539) : prénom et nom, téléphone et e-mail, nouvelle entreprise et métier, les deux mots de passe, côte à côte dès que la place suffit ; l'un sous l'autre au téléphone. #}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    <div class="field-row">{% include "core/_field.html" with field=form.prenom %}{% include "core/_field.html" with field=form.nom %}</div>
+    {% if form.identifiant %}{% include "core/_field.html" with field=form.identifiant %}{% endif %}
+    <div class="field-row">{% include "core/_field.html" with field=form.telephone %}{% include "core/_field.html" with field=form.email %}</div>
+    {% include "core/_field.html" with field=form.entreprise %}
+    <div class="field-row">{% include "core/_field.html" with field=form.nouvelle_entreprise %}{% include "core/_field.html" with field=form.metier %}</div>
+    {% include "core/_field.html" with field=form.fin_acces narrow=True %}
+    {% if form.mot_de_passe1 %}
+      <div class="field-row">{% include "core/_field.html" with field=form.mot_de_passe1 %}{% include "core/_field.html" with field=form.mot_de_passe2 %}</div>
+    {% endif %}
     <div class="actions">
       <button type="submit" class="cta {% if person %}i-check{% else %}i-plus{% endif %}">{% if person %}Enregistrer{% else %}Ajouter le sous-traitant{% endif %}</button>
       <a class="button secondary" href="{% if person %}{% url 'subcontractors:detail' person.pk %}{% else %}{% url 'subcontractors:list' %}{% endif %}">Annuler</a>

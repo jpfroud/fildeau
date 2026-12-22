@@ -525,3 +525,28 @@ def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
             "[...document.querySelectorAll('.ws-tab')].every(t => t.scrollWidth <= t.clientWidth)"
         )
         assert _no_horizontal_scroll(page)
+
+
+def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
+    """Relecture iOS R-127 (D-539) : « Modifier la liste des étapes habituelles », dans « Nouveau
+    chantier », s'ouvre dans un nouvel onglet ; ce qui est déjà tapé reste dans le premier. La
+    page des étapes a son titre et sa flèche de retour, sans onglet seul au Bureau."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    _worksites(page)
+    page.locator("main").get_by_role("link", name="Nouveau chantier").click()
+    name = page.get_by_label(_label("Nom du chantier"))
+    name.fill(f"Villa {token}")
+    with page.expect_popup() as opened:
+        page.get_by_role(
+            "link", name=re.compile("Modifier la liste des étapes habituelles")
+        ).click()
+    usual = opened.value
+    heading = usual.get_by_role("heading", name="Étapes habituelles des chantiers", level=1)
+    expect(heading).to_be_visible()
+    expect(usual.locator("nav.section-tabs")).to_have_count(0)
+    expect(usual.locator(".page-head a.back")).to_have_count(1)
+    usual.close()
+    expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
+    expect(name).to_have_value(f"Villa {token}")
+    logout(page)

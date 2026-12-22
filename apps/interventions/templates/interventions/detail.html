@@ -61,17 +61,19 @@
       </div>
     {% endif %}
     </div>
-    {# Les boutons après les faits (R-133) ; dès 1280 px, au-dessus des deux colonnes. Au téléphone, « Planifier », « Changer le rendez-vous » ou « Reprogrammer » sur toute la largeur, puis « Marquer « Terminée » », « Facturer » ou « État et facturation » et « Modifier » côte à côte ; « Annuler l'intervention », plus discret, au bout de la rangée (sa ligne au téléphone), tant que l'intervention n'est pas finie ; le journal, le rapport et son envoi passent dans la carte « Rapport », sous le compte rendu (relecture de la PR 77). Sur ordinateur, la rangée reste entière et la carte est cachée. #}
+    {# Les boutons après les faits (R-133) ; dès 1280 px, au-dessus des deux colonnes. Au téléphone, « Planifier », « Changer le rendez-vous » ou « Reprogrammer » sur toute la largeur, puis « Marquer « Terminée » », « Facturer » ou « État et facturation » et « Modifier » côte à côte ; « Annuler l'intervention », plus discret, au bout de la rangée (sa ligne au téléphone), tant que l'intervention n'est pas finie ; le journal, le rapport et son envoi passent dans la carte « Rapport », sous le compte rendu (relecture de la PR 77). Sur ordinateur et tablette, la carte est cachée : d'abord les boutons principaux, puis, plus discrets et d'un bloc, « Rapport PDF », « Envoyer le rapport » et « Journal », enfin « Annuler l'intervention », à part (relecture du 22.12.2026). #}
     <div class="sheet-buttons">
     <div class="actions sheet-actions">
       {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">{% if intervention.appointment %}Changer le rendez-vous{% else %}Planifier{% endif %}</a>{% endif %}
       {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer « Terminée »</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
       <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
-      <a class="button secondary desk-report" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
-      <a class="button secondary desk-report" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
-      {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
-      {% report_share intervention as share %}{% csrf_token %}
-      {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
+      <span class="sheet-tools desk-report">
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
+        {% report_share intervention as share %}{% csrf_token %}
+        {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
+        <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
+      </span>
       {% if plannable %}<a class="sheet-cancel" href="{% url 'interventions:status' intervention.number %}#action-cancel">Annuler l'intervention</a>{% endif %}
     </div>
     <p class="hint send-report-status desk-report" id="envoi-rapport-haut" role="status" data-send-report-status></p>

@@ -1099,8 +1099,14 @@ div.section {
 /* Le travail en titre, le numéro en petit (décision 29) : à droite du titre dès 768 px ; au
    téléphone, dessous, aligné sur le titre, pour lui laisser la largeur. */
 .page-head:has(> .sheet-title) { flex-wrap: wrap; row-gap: 0.1rem; }
+/* Un titre long reste à côté de « ‹ » et passe sur plusieurs lignes, comme « Modifier l'étape »
+   (relecture du 22.12.2026) : sa largeur de départ est nulle, pas celle du texte entier, qui le
+   faisait passer seul sous « ‹ ». */
+.page-head > .sheet-title { flex: 1 1 0; min-width: min(12rem, 100%); }
 @media (max-width: 47.99rem) {
-  .page-head > .sheet-title ~ .head-number { flex-basis: 100%; padding-left: calc(44px + 0.75rem); }
+  /* Le numéro sous le début du titre : « ‹ » et son écart, puis l'icône du titre (1,6 em d'un
+     titre de 1,375 rem) et son écart. */
+  .page-head > .sheet-title ~ .head-number { flex-basis: 100%; padding-left: calc(44px + 0.75rem + 2.2rem + 0.6rem); }
 }
 /* Une carte vide tient en une ligne (décision 29, G7) : ce qui manque, puis « Ajouter » ; son
    titre reste pour les lecteurs d'écran. */
@@ -3713,6 +3719,11 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
   .sheet-actions > .desk-report, .send-report-status.desk-report { display: none; }
   .sheet-actions > .sheet-cancel { flex-basis: 100%; justify-content: center; margin-left: 0; }
 }
+/* Sur ordinateur et tablette (relecture du 22.12.2026) : d'abord les boutons principaux, puis,
+   plus discrets et d'un bloc, « Rapport PDF », « Envoyer le rapport » et « Journal » : quand la
+   rangée est trop courte, le bloc passe entier à la suivante, jamais un bouton seul. */
+.sheet-tools { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.sheet-tools > .button.secondary { background: transparent; border-color: var(--edge); box-shadow: none; font-weight: 600; }
 /* « Annuler l'intervention » sur la fiche, plus discret que « Marquer « Terminée » » : un lien
    souligné au bout de la rangée des boutons, sur sa propre ligne au téléphone. */
 .sheet-actions > .sheet-cancel {

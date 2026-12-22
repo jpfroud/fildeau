@@ -910,6 +910,9 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   Journal : un changement par ligne, « avant → après », à toutes les largeurs (au bureau, la date
   et la personne alignées en tête ; N-F8, n° 20).
   Fiche : le résumé des passages s'ouvre avec la flèche de l'application (A-F18, n° 24).
+  Fiche (relecture du 22.12.2026, D-046) : un titre long reste à côté de « ‹ », le numéro sous le
+  début du titre au téléphone ; au bureau, les boutons principaux, puis le rapport, son envoi et le
+  journal plus discrets, d'un bloc, « Annuler l'intervention » en dernier, à part.
   « Nouvelle intervention » sur la fiche d'une régie, d'un immeuble ou d'un lieu : la page de saisie
   reçoit la régie ou l'adresse (C-G7, D-597 ; f4 n° 3).
 

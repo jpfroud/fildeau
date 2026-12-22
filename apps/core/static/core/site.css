@@ -3340,6 +3340,14 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
    logement » ou « Emplacement », sans script. */
 .picker:has(input[name="location_kind"][value="partie_commune"]:checked) .for-lodging,
 .picker:not(:has(input[name="location_kind"][value="partie_commune"]:checked)) .for-common { display: none; }
+/* « Emplacement » d'une partie commune propose une liste (constat R05-2) : la flèche des listes. */
+.picker:has(input[name="location_kind"][value="partie_commune"]:checked) input[list] {
+  padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4c4d2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4'%3E%3Cpath d='m5.5 9.5 6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1.1rem;
+}
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }

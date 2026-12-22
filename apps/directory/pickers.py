@@ -87,6 +87,11 @@ class Picker:
         return LocationKind.choices
 
     @property
+    def common_examples(self) -> str:
+        """Les premières parties communes de la liste, citées dans l'aide (constat R05-2)."""
+        return ", ".join(COMMON_PLACES[:2])
+
+    @property
     def kind(self) -> str:
         """Nature du lieu saisi ; logement par défaut."""
         return self.values.get("kind") or LocationKind.LOGEMENT

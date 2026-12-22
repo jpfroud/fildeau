@@ -33,5 +33,7 @@
         {% include "directory/pickers/errors.html" with errors=picker.errors.designation error_for="designation" %}
       </div>
     </div>
+    {# « Emplacement » propose une liste : on le dit pour une partie commune (constat R05-2). #}
+    <p class="hint for-common">« Emplacement » propose une liste ({{ picker.common_examples }}…) ; vous pouvez aussi écrire un autre emplacement.</p>
   {% endif %}
 </div>

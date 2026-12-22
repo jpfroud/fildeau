@@ -65,3 +65,11 @@ def test_each_error_is_tied_to_its_field(office):
     assert {"requester_kind", "street", "postal_code", "city", "floor", "start_time"} <= names
     for name, described in fields.invalid:
         assert described & fields.error_ids, name
+
+
+def test_the_common_place_says_it_offers_a_list(office):
+    """« Emplacement » d'une partie commune : une aide dit qu'il propose une liste (R05-2)."""
+    page = office.get(URL).content.decode()
+    hint = page[page.index('<p class="hint for-common">') :][:300]
+    assert "propose une liste (Buanderie, Cave…)" in hint
+    assert 'list="common-places"' in page

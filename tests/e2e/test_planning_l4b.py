@@ -1,6 +1,6 @@
 """Planning du lot L4b dans le navigateur, polices de la CI (T040 et T041 de la spécification 002).
 
-- I-21 (FR-029, D-485) : au téléphone (440 et 320 px), la barre d'un rendez-vous du jour écrit
+- I-21 (FR-029, D-520) : au téléphone (440 et 320 px), la barre d'un rendez-vous du jour écrit
   l'adresse en entier, à la taille du texte, même au pire cas (un mot de 30 lettres larges), et
   aucun numéro n'est coupé ; au bureau, le mois écrit les noms entiers et ses initiales tiennent
   dans leur pastille.
@@ -100,10 +100,15 @@ DAY_PROBE = rf"""() => {{
     // Les numéros seulement : le « + » d'une personne libre a son propre texte, caché.
     numbers: [...document.querySelectorAll('.availability li a')]
       .filter((link) => /\d{{4}}-\d{{3,}}/.test(link.textContent))
-      .map((link) => ({{
-      text: link.textContent,
-      lines: lines(link),
-    }})),
+      .map((link) => {{
+        const box = link.getBoundingClientRect();
+        return {{
+          text: link.textContent,
+          lines: lines(link),
+          height: Math.round(box.height * 10) / 10,
+          box: [box.left, box.top, box.right, box.bottom],
+        }};
+      }}),
   }};
 }}"""
 
@@ -172,6 +177,21 @@ def test_the_day_bars_write_the_whole_address_at_text_size(
         assert bar["numberLines"] == 1, f"numéro sur deux lignes à {width} px : {bar}"
     split = [link for link in found["numbers"] if link["lines"] != 1]
     assert not split, f"numéro coupé dans « Qui est disponible » à {width} px : {split[:3]}"
+    # Au téléphone, chaque numéro se touche du doigt : 44 px de haut, sans chevaucher un autre.
+    assert found["numbers"], "aucun numéro dans « Qui est disponible »"
+    small = [link for link in found["numbers"] if link["height"] < 44]
+    assert not small, f"numéro de moins de 44 px de haut à {width} px : {small[:3]}"
+    boxes = [link["box"] for link in found["numbers"]]
+    overlaps = [
+        (one, other)
+        for index, one in enumerate(boxes)
+        for other in boxes[index + 1 :]
+        if one[0] < other[2] - 0.5
+        and other[0] < one[2] - 0.5
+        and one[1] < other[3] - 0.5
+        and other[1] < one[3] - 0.5
+    ]
+    assert not overlaps, f"numéros qui se chevauchent à {width} px : {overlaps[:2]}"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 

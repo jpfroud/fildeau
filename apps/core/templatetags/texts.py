@@ -86,7 +86,7 @@ def de(name) -> str:
 @register.filter
 def keep_number(street) -> str:
     """« Rue de l'Exemple 12 » : le numéro reste avec le mot d'avant (espace insécable), jamais
-    seul au début d'une ligne (I-21, D-485). Le texte reste échappé par le gabarit."""
+    seul au début d'une ligne (I-21, D-520). Le texte reste échappé par le gabarit."""
     text = str(street)
     head, space, last = text.rpartition(" ")
     if not space or not head.strip() or not last[:1].isdigit():

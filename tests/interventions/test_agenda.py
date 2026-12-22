@@ -354,7 +354,7 @@ def test_month_page(office, bureau, technicien, technicien_b):
     page = office.get(reverse("planning:month"), {"mois": "2026-12"}).content.decode()
     assert "Décembre 2026" in page
     assert f'href="{reverse("planning:day")}?jour=2026-12-14"' in page
-    # Le nom entier dans le repère, plus « Tom T. » (I-21, FR-029, D-485).
+    # Le nom entier dans le repère, plus « Tom T. » (I-21, FR-029, D-520).
     assert (
         '<span class="chip chip--blue"><span class="chip-initials">TT</span>'
         '<span class="chip-name">Tom Terrain</span></span>'
@@ -411,7 +411,7 @@ def test_day_page(office, bureau, technicien):
     assert f'href="{reverse("working_hours")}"' not in page
     # Même barre que la semaine et le tableau de bord (D-137) : rouge et alerte si urgente.
     assert '<span class="bar visit-bar bar--urgent"><a class="bar-link i-alert"' in page
-    # La nature, le tiret et la rue dans leurs propres éléments (I-21, FR-029, D-485).
+    # La nature, le tiret et la rue dans leurs propres éléments (I-21, FR-029, D-520).
     building = urgent.location.building
     street = f"{building.street}\u00a0{building.number}"  # le numéro avec sa rue
     bar = f'Dépannage<span class="bar-dash"> – </span></span><span class="bar-street">{street}'

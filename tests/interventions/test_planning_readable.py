@@ -1,4 +1,4 @@
-"""Planning du jour et du mois sans rien de coupé (lot L4b, I-21, FR-029, D-485).
+"""Planning du jour et du mois sans rien de coupé (lot L4b, I-21, FR-029, D-520).
 
 Le mois écrit le nom entier de chaque repère (plus « Tom T. ») ; la barre d'un rendez-vous du
 jour sépare la nature, la rue et le numéro, pour que la feuille de style écrive la rue en entier

@@ -110,7 +110,7 @@ def test_de_is_elided_before_a_vowel(name, written):
     ],
 )
 def test_the_house_number_stays_with_the_street(street, written):
-    """I-21 (D-485) : jamais « 1 » seul au début d'une ligne au planning du jour."""
+    """I-21 (D-520) : jamais « 1 » seul au début d'une ligne au planning du jour."""
     assert keep_number(street) == written
 
 

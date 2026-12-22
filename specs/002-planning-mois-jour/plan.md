@@ -103,7 +103,7 @@ Revérifié après la phase 1 : aucun écart ; rien à porter dans « Complexity
 ### Gabarits et feuille de style
 
 - `interventions/planning/month.html`, `day.html`, `absences.html`, `_tabs.html`, `_chip.html` ; `core/working_hours.html`. Grille du mois en `table` (en-têtes de jours, cases-liens de 44 px au moins, repères `aria-hidden` et phrase complète pour les lecteurs d'écran).
-- `site.css` : palette, repères pleins (occupé) et en pointillé (absent), grille du mois au téléphone (7 colonnes de 50 px environ, deux repères par ligne, initiales) et au bureau (nom court ; le nom entier depuis I-21, FR-029, D-485 : « Hugo M. » coupait l'information que JP cherchait), impression et `forced-colors`. Sélecteurs d'icône mis à jour : menu « Planning » sur `/planning/mois/` (`site.css:216`), tuile « Aujourd'hui » sur `/planning/jour/` (`site.css:759`).
+- `site.css` : palette, repères pleins (occupé) et en pointillé (absent), grille du mois au téléphone (7 colonnes de 50 px environ, deux repères par ligne, initiales) et au bureau (nom court ; le nom entier depuis I-21, FR-029, D-520 : « Hugo M. » coupait l'information que JP cherchait), impression et `forced-colors`. Sélecteurs d'icône mis à jour : menu « Planning » sur `/planning/mois/` (`site.css:216`), tuile « Aujourd'hui » sur `/planning/jour/` (`site.css:759`).
 - Non-régression (R9) : la semaine (`/planning/`, `?semaine=`) ne change pas, sauf le repère en tête de ligne ; ses tests restent verts sans retouche hors navigation ; `test_office_navigation_links` et l'E2E de la semaine suivent les nouveaux liens (« Planning » → mois → onglet « Semaine »).
 
 ### Migrations

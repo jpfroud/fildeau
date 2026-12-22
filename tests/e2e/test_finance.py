@@ -71,6 +71,27 @@ def _photos(names: tuple[str, ...]) -> list[dict]:
     ]
 
 
+MICRO = "Le micro du clavier permet de la dicter."
+
+
+def _touch_keeps(page: Page) -> None:
+    """La même page sur un téléphone (écran tactile, sans souris) : la tuile « Prendre une photo »
+    et l'aide du micro restent (C-F8, point 4 de D-581, revue GStack du lot f4)."""
+    touch = page.context.browser.new_context(
+        storage_state=page.context.storage_state(),
+        has_touch=True,
+        is_mobile=True,
+        viewport={"width": 390, "height": 844},
+    )
+    try:
+        phone = touch.new_page()
+        phone.goto(page.url)
+        expect(phone.locator(".file-pair > .touch-only")).to_be_visible()
+        expect(phone.get_by_text(MICRO)).to_be_visible()
+    finally:
+        touch.close()
+
+
 def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, ...] = ()) -> None:
     """La tuile « Travaux supplémentaires » de la fiche, puis le formulaire (FR-001)."""
     page.goto(f"{BASE_URL}{sheet}")
@@ -78,9 +99,12 @@ def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, 
     expect(
         page.get_by_role("heading", name="Ajouter un travail supplémentaire", exact=True)
     ).to_be_visible()  # C-F10, point 20 de f4
-    # C-F8 (point 19 de f4) : avec une souris, ni « Prendre une photo » ni l'aide du micro.
-    expect(page.get_by_text("Le micro du clavier permet de la dicter.")).to_be_hidden()
-    expect(page.locator(".file-pair > .touch-only")).to_be_hidden()
+    # C-F8 (point 19 de f4) : avec une souris, ni « Prendre une photo » ni l'aide du micro ; elles
+    # sont bien dans la page (revue GStack : `to_be_hidden` passe aussi quand rien n'est trouvé).
+    for hidden in (page.get_by_text(MICRO), page.locator(".file-pair > .touch-only")):
+        expect(hidden).to_have_count(1)
+        expect(hidden).to_be_hidden()
+    _touch_keeps(page)
     page.get_by_label(_label("Description du travail")).fill(text)
     page.get_by_label(_label("Étape")).select_option(label=step)
     if photos:

@@ -6,7 +6,8 @@
     <a class="back" href="{% url 'directory:person' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.name }}</span></a>
     <h1 class="i-clipboard">Modifier la personne</h1>
   </div>
-  <form method="post" class="stack" novalidate>
+  {# D-071 dans les deux sens : envoi à l'adresse de la fiche, qu'une version d'avant accepte aussi. #}
+  <form method="post" action="{% url 'directory:person' person.pk %}" class="stack" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
     {% for field in form.hidden_fields %}{{ field }}{% endfor %}

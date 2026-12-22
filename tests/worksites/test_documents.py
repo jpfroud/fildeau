@@ -4,11 +4,12 @@ n'ouvre que ceux visibles par l'équipe et sans prix, ni dans l'onglet ni par l'
 from pathlib import Path
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.core.models import AuditEntry
-from apps.worksites import files
-from apps.worksites.models import Document, DocumentKind
+from apps.worksites import files, services
+from apps.worksites.models import Document, DocumentKind, Worksite
 from tests import files as test_files
 from tests import pages
 from tests.worksites import make
@@ -235,3 +236,44 @@ def test_the_documents_filter_says_where_a_file_is_filed(office):
     """T-A16 (f4 2, n° 1) : le premier choix des filtres s'appelle « Classé dans »."""
     page = office.get(reverse("documents:list")).content.decode()
     assert '<label for="id_rattachement">Classé dans</label>' in page
+
+
+def test_a_page_opened_before_the_update_still_adds_and_edits(office, bureau):
+    """D-071 (revue GStack du lot f4) : une page « Ajouter » ou « Modifier » ouverte avant le
+    déploiement envoie les anciens noms (`file`, `kind`, `team_visible`) ; rien n'est refusé, le
+    fichier est rangé et un plan reste un plan."""
+    site = make.worksite(bureau)
+    add = reverse("worksites:document_add", args=[site.number])
+    old_add = {"file": test_files.pdf("ancien-plan.pdf"), "kind": "plan", "team_visible": "on"}
+    assert office.post(add, {**old_add, "label": ""}).status_code == 302
+    document = Document.objects.get(worksite=site)
+    assert document.kind == DocumentKind.PLAN and document.team_visible
+    edit = reverse("worksites:document_edit", args=[site.number, document.pk])
+    assert office.post(edit, {"kind": "plan", "label": "Plan du rez"}).status_code == 302
+    document.refresh_from_db()
+    assert (document.kind, document.title, document.team_visible) == (
+        DocumentKind.PLAN,
+        "Plan du rez",
+        False,
+    )
+
+
+def test_a_refusal_under_the_lock_erases_every_written_file(bureau, media):
+    """Revue GStack du lot f4 : annulé entre la lecture et le verrou (l'objet en main le croit
+    encore ouvert), le chantier refuse deux PDF valides déjà écrits ; les deux fichiers sont
+    effacés et aucun document n'est créé."""
+    site = make.worksite(bureau)
+    services.cancel(Worksite.objects.get(pk=site.pk), actor=bureau)
+    pdfs = [test_files.pdf("a.pdf"), test_files.pdf("b.pdf")]
+    with pytest.raises(ValidationError, match=files.CANCELLED):
+        files.add_documents(
+            site,
+            pdfs,
+            actor=bureau,
+            kind=DocumentKind.DOCUMENT,
+            label="",
+            has_prices=False,
+            team_visible=False,
+        )
+    assert not Document.objects.exists()
+    assert test_files.stored_files(media) == []

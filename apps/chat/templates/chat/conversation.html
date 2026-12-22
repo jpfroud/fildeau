@@ -8,15 +8,23 @@
     <div class="chat-head" data-page-head>
       <a class="back" href="{% url 'chat:groups' %}" title="Retour aux groupes"><span class="visually-hidden">Retour aux groupes</span></a>
       <span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span>
+      {% with number=group.name|group_number %}
       <div class="chat-head-main">
         <h1 class="chat-title">{{ group.name|group_title }}</h1>
-        {# Un seul accès aux membres ; les notifications du groupe se coupent par un bouton écrit, loin de la cloche générale, qui se lisait comme elle (G16, D-433). Le bouton envoie le formulaire d'à côté (attribut form) : un formulaire ne va pas dans un paragraphe. #}
-        <p class="chat-subtitle">{% with number=group.name|group_number %}{% if number %}<span class="chat-number">{{ number }}</span>{% dot %}{% endif %}{% endwith %}<a href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>{% if not group.is_active %}{% dot %}<span class="chat-tag">Archivé</span>{% endif %}<span class="chat-mute-sep">{% dot %}</span><button type="submit" form="chat-mute" class="chat-mute-button">{% if membership.muted %}Rétablir les notifications{% else %}Couper les notifications{% endif %}<span class="visually-hidden"> de ce groupe</span></button></p>
-        <form method="post" action="{% url 'chat:mute' group.pk %}" id="chat-mute" class="chat-mute">
+        {% if number or not group.is_active %}<p class="chat-subtitle">{% if number %}<span class="chat-number">{{ number }}</span>{% endif %}{% if not group.is_active %}{% if number %}{% dot %}{% endif %}<span class="chat-tag">Archivé</span>{% endif %}</p>{% endif %}
+      </div>
+      {# Un seul accès aux membres ; les notifications du groupe se coupent par un bouton écrit, loin de la cloche générale, qui se lisait comme elle (G16, D-433). Chacun a sa boîte, sans marge négative : aucune zone de toucher n'en recouvre une autre (R53-1, D-701). #}
+      <div class="chat-head-actions">
+        {% if number or not group.is_active %}<span class="chat-head-dot">{% dot %}</span>{% endif %}
+        <a class="chat-head-action" href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>
+        <span class="chat-head-dot">{% dot %}</span>
+        <form method="post" action="{% url 'chat:mute' group.pk %}" class="chat-mute">
           {% csrf_token %}
           <input type="hidden" name="muted" value="{{ membership.muted|yesno:'0,1' }}">
+          <button type="submit" class="chat-head-action">{% if membership.muted %}Rétablir les notifications{% else %}Couper les notifications{% endif %}<span class="visually-hidden"> de ce groupe</span></button>
         </form>
       </div>
+      {% endwith %}
     </div>
     {# Tout ce qui suit l'en-tête : au bureau, une colonne qui remplit le reste de l'écran, le champ d'écriture en bas (TAB-G16, D-587) ; au téléphone, sans boîte à elle (display: contents). #}
     <div class="chat-body">

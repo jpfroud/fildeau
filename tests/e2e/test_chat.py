@@ -476,12 +476,10 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
         page.get_by_role("button", name="Rétablir les notifications de ce groupe").click()
         mute = page.get_by_role("button", name="Couper les notifications de ce groupe")
         expect(mute).to_be_visible()
-        # Au doigt (décision 17, I-23) : 44 px de haut, sans changer la ligne de l'en-tête.
+        # Au doigt (décision 17, I-23) : 44 px de haut (tests/e2e/test_chat_phone.py, D-701).
         page.set_viewport_size({"width": 390, "height": 844})
-        line = page.locator(".chat-subtitle").bounding_box()
         box = mute.bounding_box()
         assert box and box["height"] >= 44 - 0.5, box
-        assert line and line["height"] < 44, line
         _no_csp_violation(page)
     _read_by_the_technician(browser, url, name)
 

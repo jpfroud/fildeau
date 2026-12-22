@@ -17,7 +17,7 @@
     {# Téléphone et tablette, jusqu'à 1023 px (D-354, décision 13, R-113) : filtres repliés derrière « Filtrer », avec le nombre de filtres choisis ; ouverts si l'un est invalide. Dès 1024 px, toujours affichés (site.css). #}
     <details class="filters-fold"{% if form.errors %} open{% endif %}>
     <summary class="button secondary">Filtrer<span id="filters-active">{% if tracking.active %}<span aria-hidden="true"> ({{ tracking.active }})</span><span class="visually-hidden"> : {{ tracking.active }} filtre{{ tracking.active|pluralize }} choisi{{ tracking.active|pluralize }}</span>{% endif %}</span></summary>
-    <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate hx-get="{% url 'billing:tracking' %}" hx-trigger="change, submit" hx-target="#tracking-results" hx-select="#tracking-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active,#more-filters-active,#tracking-count:innerHTML">
+    <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate hx-get="{% url 'billing:tracking' %}" hx-trigger="change, submit" hx-target="#tracking-results" hx-select="#tracking-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active,#more-filters-active,#filters-clear,#tracking-count:innerHTML">
       {# Lot L5 (I-4) : l'immeuble ou le lieu venu d'une fiche reste choisi quand on change un autre filtre. #}
       {% for field in form.hidden_fields %}{{ field }}{% endfor %}
       {# N-G11 : au bureau, une ligne avec la recherche, l'état et la période ; la priorité, le demandeur et l'adresse sous « Plus de filtres », alignés sur la première ligne (N-F10), ouverts dès que l'un a une valeur. Au téléphone et à la tablette, tout est sous « Filtrer » : « État » avec « Priorité », « Du » avec « Au » (plan du bureau). Une seule grille (site.css, « filter-grid »). #}
@@ -32,10 +32,11 @@
           <div class="field f-priorite{% if form.priorite.errors %} has-error{% endif %}">{{ form.priorite.as_field_group }}</div>
           <div class="field f-adresse{% if form.adresse.errors %} has-error{% endif %}">{{ form.adresse.as_field_group }}</div>
         </div>
+        {# « Effacer les filtres » seulement quand un filtre est choisi (liste t1, V7) ; mis à jour avec la liste. #}
+        <span id="filters-clear">{% if tracking.active %}<a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>{% endif %}</span>
       </div>
       <div class="actions">
         <button type="submit" class="filter-submit">Filtrer</button>
-        <a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>
       </div>
     </form>
     <script src="{% static 'interventions/more_filters.js' %}" defer></script>

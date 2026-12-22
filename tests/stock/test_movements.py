@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.stock import queries, services
+from tests import factories
 
 pytestmark = pytest.mark.django_db
 
@@ -37,20 +38,25 @@ def test_the_latest_movement_comes_first_with_its_columns(office, technicien, bu
     _take(technicien, item, "2", intervention=job)
     services.entry(item, actor=bureau, quantity=Decimal("5"), unit="pce", note="Livraison")
     html = page(office)
-    listed = html[html.index('class="stock-move-list"') :]
-    order = [listed.index(f"{kind}</strong>") for kind in ("Entrée", "Prise", "Stock de départ")]
+    listed = html[html.index('class="stock-move-table"') :]
+    order = [listed.index(f">{kind}</span>") for kind in ("Entrée", "Prise", "Stock de départ")]
     assert order == sorted(order)
     assert "\u22122 pce" in html and "+5 pce" in html and "Livraison" in html
-    assert "Stock après : 13 pce" in html and "Tom T." in html
-    assert f"Intervention {job.number}" in html
+    assert '<td class="stock-move-num">13 pce</td>' in html and "Tom T." in html
+    assert f'Intervention <span class="stock-move-number">{job.number}</span>' in html
+    # G14 : un tableau à titres de colonnes, le type en pastille de couleur.
+    for title in ("Date", "Type", "Article", "Quantité", "Stock après", "Personne"):
+        assert f">{title}</th>" in listed
+    assert '<span class="status status--live">Prise</span>' in listed
+    assert '<span class="status status--ok">Entrée</span>' in listed
 
 
 @pytest.mark.parametrize(
     ("key", "shown", "hidden"),
     [
-        ("prises", "Prise</strong>", "Entrée</strong>"),
-        ("entrees", "Entrée</strong>", "Prise</strong>"),
-        ("depart", "Stock de départ</strong>", "Prise</strong>"),
+        ("prises", ">Prise</span>", ">Entrée</span>"),
+        ("entrees", ">Entrée</span>", ">Prise</span>"),
+        ("depart", ">Stock de départ</span>", ">Prise</span>"),
     ],
 )
 def test_the_type_filter(office, technicien, bureau, item, key, shown, hidden):
@@ -64,14 +70,17 @@ def test_the_worksite_filter_shows_only_its_takes(office, technicien, item, site
     _take(technicien, item, "3", worksite=site)
     _take(technicien, item, "4", intervention=job)
     html = page(office, type="prises", chantier=site.number)
-    assert f"du chantier {site.name}" in html
+    # G14 : le retour vers le chantier, et son nom n'est pas répété à chaque ligne.
+    back = reverse("worksites:detail", args=[site.number])
+    assert f'<a class="stock-move-back" href="{back}">← {site.number}</a>' in html
+    assert "Chantier ou intervention</th>" not in html
     assert "\u22123 pce" in html and "\u22124 pce" not in html
 
 
 def test_an_unknown_worksite_or_type_shows_everything(office, technicien, item):
     _take(technicien, item)
     html = page(office, type="inconnu", chantier="CH-1999-999")
-    assert "Prise</strong>" in html and "Stock de départ</strong>" in html
+    assert ">Prise</span>" in html and ">Stock de départ</span>" in html
 
 
 def test_fifty_movements_a_page(office, bureau, item):
@@ -98,3 +107,27 @@ def test_the_page_reads_the_same_with_few_or_many_movements(
 
 def test_the_top_search_gives_way(office):
     assert 'id="recherche-globale"' not in page(office)
+
+
+def test_the_article_search_keeps_the_type_and_the_worksite(office, technicien, bureau, item):
+    """G14 : une recherche d'article (nom, famille ou emplacement) ; les filtres la gardent et
+    elle les garde."""
+    other = factories.article(bureau, name="Siphon de démonstration", quantity="4")
+    _take(technicien, item)
+    _take(technicien, other)
+    html = page(office, type="prises", q="siphon")
+    listed = html[html.index('class="stock-move-table"') :]
+    assert "Siphon de démonstration" in listed and "Joint d'essai 40 mm" not in listed
+    assert 'name="type" value="prises"' in html  # la recherche garde le type choisi
+    assert "?type=prises&amp;q=siphon" in html and "?q=siphon" in html  # les filtres la gardent
+    assert 'class="list-search-clear" href="/depot/mouvements/?type=prises"' in html
+    assert "Aucun mouvement pour « rien »." in page(office, q="rien")
+
+
+def test_an_inventory_shows_its_gap_and_the_counted_stock_after(office, bureau, item):
+    """G14 : la quantité d'un inventaire est son écart ; le compté est le « Stock après »."""
+    seen = services.last_movement(item)
+    services.count(item, actor=bureau, counted=Decimal("7"), unit="pce", seen=seen)
+    html = page(office, type="inventaires")
+    assert '<td class="stock-move-num">écart \u22123 pce</td>' in html
+    assert '<td class="stock-move-num">7 pce</td>' in html

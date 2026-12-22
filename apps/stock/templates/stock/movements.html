@@ -5,16 +5,21 @@
 {% block content %}
   {# Tous les mouvements (FR-020) : du plus récent au plus ancien, filtres par type et par chantier, 50 par page. Aucun prix (FR-027). #}
   <h1 class="page-title i-box stock-title">Dépôt</h1>
-  <div class="list-bar">{% section_tabs %}</div>
-  {% if worksite %}<p class="hint">Seuls les mouvements du chantier {{ worksite.name }}. <a href="{{ all_url }}">Voir tous les mouvements</a></p>{% endif %}
+  <div class="list-bar">
+    {% section_tabs %}
+    {% include "core/_list_search.html" with label="Rechercher un article" placeholder="Rechercher un article…" %}
+  </div>
+  {# G14 : depuis un chantier, le retour vers lui ; son nom n'est pas répété à chaque ligne. #}
+  {% if worksite %}<p class="stock-move-scope"><a class="stock-move-back" href="{% url 'worksites:detail' worksite.number %}">← {{ worksite.number }}</a> Mouvements de ce chantier · <a href="{{ all_url }}">Tous les mouvements</a></p>{% endif %}
   <nav class="filter-links stock-filters" aria-label="Type de mouvement">
     {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if page.rows %}
-    <ul class="stock-move-list">
-      {% for move in page.rows %}{% include "stock/_movement.html" with show_article=True %}{% endfor %}
-    </ul>
+    <h2 id="stock-moves-title" class="visually-hidden">Mouvements</h2>
+    {% if worksite %}{% include "stock/_movement_table.html" with show_article=True labelled_by="stock-moves-title" %}{% else %}{% include "stock/_movement_table.html" with show_article=True show_target=True labelled_by="stock-moves-title" %}{% endif %}
     {% include "stock/_pages.html" %}
+  {% elif search %}
+    <p>Aucun mouvement pour « {{ search }} »{% if worksite %} sur ce chantier{% endif %}.</p>
   {% else %}
     <p>Aucun mouvement{% if worksite %} pour ce chantier{% endif %}.</p>
   {% endif %}

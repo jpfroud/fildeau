@@ -409,15 +409,25 @@ def movements(request):
     worksite = Worksite.objects.filter(number=number).first() if number else None
     chosen = worksite.number if worksite is not None else None
     kind = types[key][0] if key else ""
-    page = queries.movements(kind, worksite, _number(request.GET.get("page")))
-    counts = queries.movement_counts(worksite)
-    filters = [("Tous", sum(counts.values()), key == "", _url("stock:movements", chantier=chosen))]
+    # G14 : recherche d'un article (nom, famille ou emplacement), gardée par les filtres.
+    text = (request.GET.get("q") or "").strip()[:100]
+    page = queries.movements(kind, worksite, _number(request.GET.get("page")), text)
+    counts = queries.movement_counts(worksite, text)
+    searched = text or None
+    filters = [
+        (
+            "Tous",
+            sum(counts.values()),
+            key == "",
+            _url("stock:movements", chantier=chosen, q=searched),
+        )
+    ]
     filters += [
         (
             label,
             counts.get(value, 0),
             name == key,
-            _url("stock:movements", type=name, chantier=chosen),
+            _url("stock:movements", type=name, chantier=chosen, q=searched),
         )
         for name, (value, label) in types.items()
     ]
@@ -425,8 +435,11 @@ def movements(request):
         "page": page,
         "filters": filters,
         "worksite": worksite,
-        "all_url": _url("stock:movements", type=key or None),
-        **_page_urls("stock:movements", page, type=key or None, chantier=chosen),
+        "search": text,
+        "keep": [(name, value) for name, value in (("type", key), ("chantier", chosen)) if value],
+        "clear_url": _url("stock:movements", type=key or None, chantier=chosen),
+        "all_url": _url("stock:movements", type=key or None, q=searched),
+        **_page_urls("stock:movements", page, type=key or None, chantier=chosen, q=searched),
     }
     return render(request, "stock/movements.html", context)
 

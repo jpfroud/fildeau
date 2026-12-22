@@ -257,14 +257,22 @@ MOVEMENT_TYPES = (
 )
 
 
-def movements(kind: str = "", worksite=None, number: int = 1) -> Page:
-    """Tous les mouvements, du plus récent au plus ancien, par pages de 50 ; filtrés par type
-    et par chantier (encadré de la fiche d'un chantier). Lectures fixes (SC-007)."""
+def _moved(worksite=None, text: str = ""):
+    """Mouvements d'un chantier et des articles cherchés (G14 : nom, famille ou emplacement)."""
     found = Movement.objects.all()
-    if kind:
-        found = found.filter(kind=kind)
     if worksite is not None:
         found = found.filter(worksite=worksite)
+    if text.split():
+        found = found.filter(article__in=searched(Article.objects.all(), text))
+    return found
+
+
+def movements(kind: str = "", worksite=None, number: int = 1, text: str = "") -> Page:
+    """Tous les mouvements, du plus récent au plus ancien, par pages de 50 ; filtrés par type,
+    par chantier (encadré de la fiche d'un chantier) et par article. Lectures fixes (SC-007)."""
+    found = _moved(worksite, text)
+    if kind:
+        found = found.filter(kind=kind)
     total = found.count()
     number, pages = _bounds(total, number)
     rows = list(
@@ -275,9 +283,7 @@ def movements(kind: str = "", worksite=None, number: int = 1) -> Page:
     return Page(rows, total, number, pages)
 
 
-def movement_counts(worksite=None) -> dict[str, int]:
+def movement_counts(worksite=None, text: str = "") -> dict[str, int]:
     """Nombre de mouvements de chaque type, pour les filtres (décision 16) : une lecture."""
-    found = Movement.objects.all()
-    if worksite is not None:
-        found = found.filter(worksite=worksite)
+    found = _moved(worksite, text)
     return dict(found.order_by().values_list("kind").annotate(total=Count("pk")))

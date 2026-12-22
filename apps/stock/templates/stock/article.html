@@ -32,9 +32,7 @@
   <section class="stock-moves" aria-labelledby="stock-moves-title">
     <h2 id="stock-moves-title">Mouvements ({{ page.total }})</h2>
     {% if page.rows %}
-      <ul class="stock-move-list">
-        {% for move in page.rows %}{% include "stock/_movement.html" %}{% endfor %}
-      </ul>
+      {% include "stock/_movement_table.html" with show_target=True labelled_by="stock-moves-title" %}
       {% include "stock/_pages.html" %}
     {% else %}
       <p class="hint">Aucun mouvement.</p>

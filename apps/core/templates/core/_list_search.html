@@ -1,7 +1,9 @@
 {# Recherche d'une liste, comme « Rechercher un employé… » de la maquette (M5, D-140) : grand #}
-{# champ à loupe, envoyé par la touche Entrée ; « Effacer » revient à toute la liste. #}
+{# champ à loupe, envoyé par la touche Entrée ; « Effacer » revient à toute la liste. Facultatif : #}
+{# keep (paires nom, valeur) garde d'autres filtres ; clear_url, l'adresse de « Effacer ». #}
 <form method="get" role="search" class="list-search list-search--bar i-search">
+  {% for name, value in keep %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <label class="visually-hidden" for="id_q">{{ label }}</label>
   <input type="search" id="id_q" name="q" value="{{ search }}" maxlength="100" placeholder="{{ placeholder }}"{% if hint_id %} aria-describedby="{{ hint_id }}"{% endif %}>
-  {% if search %}<a class="list-search-clear" href="?">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
+  {% if search %}<a class="list-search-clear" href="{{ clear_url|default:'?' }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
 </form>

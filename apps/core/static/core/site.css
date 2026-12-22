@@ -5747,20 +5747,29 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-actions form { margin: 0; }
 .stock-actions .button, .stock-actions button { min-height: 44px; }
 .stock-form-current { margin: 0; }
-.stock-move-list { display: grid; gap: 0; margin: 0 0 0.6rem; padding: 0; list-style: none; }
-.stock-move {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr) max-content;
-  gap: 0.15rem 1rem;
-  padding: 0.65rem 0;
-  border-bottom: 1px solid rgba(126, 170, 196, 0.16);
+/* Mouvements en tableau (G14) : des lignes d'environ 45 px, le type en pastille, les nombres
+   alignés à droite ; le tableau défile dans son cadre sur un petit écran. */
+.stock-move-frame { margin: 0 0 0.6rem; }
+.stock-move-table th, .stock-move-table td { padding: 0.5rem 0.6rem; vertical-align: middle; }
+.stock-move-table .status { white-space: nowrap; }
+.stock-move-when, .stock-move-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stock-move-table .stock-move-num { text-align: right; }
+:is(th, td).stock-move-num + :is(th, td):not(.stock-move-num) { padding-left: 2rem; }
+/* Article et chantier : 10 à 18 rem, deux lignes au plus (le nom entier en bulle) ; un mot
+   très long se coupe plutôt que d'élargir le tableau. Au bureau, un lien garde la hauteur de la
+   ligne (pas les 44 px du doigt). */
+.stock-move-article, .stock-move-target { min-width: 10rem; }
+:is(.stock-move-article, .stock-move-target) > a {
+  display: -webkit-box; max-width: 18rem; overflow: hidden; overflow-wrap: anywhere;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
-.stock-move:last-child { border-bottom: 0; }
-.stock-move-when { grid-row: 1 / span 3; color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-.stock-move-what { min-width: 0; overflow-wrap: anywhere; }
-.stock-move-after { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.stock-move-who, .stock-move-note { grid-column: 2 / span 2; min-width: 0; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-.stock-move-note { font-style: italic; }
+@media (min-width: 64rem) {
+  .stock-move-table td a { min-height: 0; }
+}
+.stock-move-number { white-space: nowrap; }
+.stock-move-note { display: block; color: var(--muted); font-size: 0.875rem; font-style: italic; overflow-wrap: break-word; }
+.stock-move-scope { margin: 0 0 0.75rem; }
+.stock-move-back { margin-right: 0.5rem; font-weight: 700; }
 /* Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028). */
 .stock-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-bottom: 0.6rem; }
 .stock-box-head h2 { display: flex; align-items: center; gap: 0.55rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -5875,10 +5884,6 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
   .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 0.8rem; }
   .stock-family-row .person-title { white-space: normal; overflow-wrap: anywhere; }
   .stock-family-actions { grid-column: 1 / -1; justify-content: flex-start; }
-  .stock-move { grid-template-columns: minmax(0, 1fr); }
-  .stock-move-when { grid-row: auto; }
-  .stock-move-who, .stock-move-note { grid-column: 1; }
-  .stock-move-after { white-space: normal; }
 }
 @media (forced-colors: active) {
   .take-item, .take-choice, .take-family { border: 1px solid CanvasText; }

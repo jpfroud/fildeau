@@ -1,12 +1,13 @@
 """Saisie d'un entretien (US1, US3 ; FR-001 à FR-004, FR-019 ; revue technique R13).
 
 - Lieu : un lieu du répertoire, choisi depuis sa fiche (``?lieu=``) ou par la recherche de la
-  page ; jamais créé ici.
+  page ; sinon une adresse et un lieu saisis avec les champs et les contrôles de la saisie d'une
+  demande (« Ajouter cette adresse », D-431), repris s'ils sont connus, créés à l'enregistrement.
 - Demandeur : choisi dans les propositions, ou saisi, comme la saisie d'une demande de la V1
   (repris s'il est connu, sinon créé à l'enregistrement, D-023) ; la régie de l'immeuble est
   proposée d'avance.
-- Rythme, prochaine échéance (aujourd'hui ou plus tard quand elle change), fin, délai,
-  intervenants habituels (comptes actifs du terrain).
+- Rythme (« mois » au départ, D-431), prochaine échéance (aujourd'hui ou plus tard quand elle
+  change), fin, délai, intervenants habituels (comptes actifs du terrain).
 
 Chaque erreur est écrite en français simple, à côté de son champ, jamais une erreur de la base.
 """
@@ -20,7 +21,8 @@ from django.utils import timezone
 
 from apps.directory import normalize, pickers
 from apps.directory import services as directory
-from apps.directory.models import Location, Requester, RequesterKind
+from apps.directory.models import Building, Location, LocationKind, Requester, RequesterKind
+from apps.interventions.forms import DirectoryChoices, RequestForm
 from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.planning import name_order
 from apps.interventions.text import squeeze
@@ -31,6 +33,12 @@ from .models import DEFAULT_LEAD_DAYS, MAX_EVERY, MAX_LEAD_DAYS, Unit
 KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
 REQUESTER_DETAILS = ("name", "kind", "phone", "email")
 GONE = "Ce demandeur n'est plus dans le répertoire : recherchez-le à nouveau."
+LOCATION_MISSING = "Choisissez le lieu de l'entretien."
+# Paramètre de « Ajouter cette adresse » dans l'adresse de la page, puis champ caché (D-431).
+NEW_PLACE = "nouvelle"
+# Unités dans l'ordre d'usage : un entretien revient le plus souvent tous les 6 ou 12 mois ;
+# « mois » au départ, pour qu'un « 6 » tapé seul ne donne jamais une demande tous les 6 jours.
+UNITS = [(unit.value, unit.label) for unit in (Unit.MONTH, Unit.YEAR, Unit.WEEK, Unit.DAY)]
 # Clés lues par l'aperçu du rythme, et seulement elles (revue technique R15).
 PREVIEW_FIELDS = ("every", "unit", "next_due", "ends_on", "lead_days")
 
@@ -44,16 +52,26 @@ class WorkerField(forms.ModelMultipleChoiceField):
         return worker.display_name
 
 
-class RuleForm(forms.Form):
+class RuleForm(DirectoryChoices, forms.Form):
     optional_fields = ("ends_on", "usual_workers")
     location = forms.ModelChoiceField(
         queryset=Location.objects.select_related("building"),
+        required=False,  # exigé sans adresse saisie (``clean``)
         widget=forms.HiddenInput,
         error_messages={
-            "required": "Choisissez le lieu de l'entretien.",
             "invalid_choice": "Ce lieu n'est plus dans le répertoire : choisissez-en un autre.",
         },
     )
+    # Adresse et lieu saisis (D-431) : mêmes champs que la saisie d'une demande.
+    building_id = forms.IntegerField(required=False, min_value=1)
+    street = forms.CharField(required=False, max_length=200)
+    number = forms.CharField(required=False, max_length=20)
+    postal_code = forms.CharField(required=False, max_length=10)
+    city = forms.CharField(required=False, max_length=100)
+    location_id = forms.IntegerField(required=False, min_value=1)
+    location_kind = forms.ChoiceField(required=False, choices=LocationKind.choices)
+    floor = forms.CharField(required=False, max_length=50)
+    designation = forms.CharField(required=False, max_length=100)
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
@@ -86,7 +104,8 @@ class RuleForm(forms.Form):
     )
     unit = forms.ChoiceField(
         label="Unité",
-        choices=Unit.choices,
+        choices=UNITS,
+        initial=Unit.MONTH,
         error_messages={"required": "Choisissez l'unité.", "invalid_choice": "Choisissez l'unité."},
     )
     next_due = forms.DateField(
@@ -128,10 +147,12 @@ class RuleForm(forms.Form):
     )
     version = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)
 
-    def __init__(self, *args, rule=None, today: date | None = None, **kwargs):
+    def __init__(self, *args, rule=None, today: date | None = None, new_place=False, **kwargs):
         self.rule = rule
         self.today = today or timezone.localdate()
         super().__init__(*args, **kwargs)
+        # Adresse saisie : demandée par la page (``?nouvelle=1``), puis envoyée avec le formulaire.
+        self.new_place = bool(self.data.get(NEW_PLACE)) if self.is_bound else new_place
         workers = get_user_model().objects.filter(is_active=True, is_field_worker=True)
         self.fields["usual_workers"].queryset = workers.order_by(
             "last_name", "first_name", "username"
@@ -186,6 +207,10 @@ class RuleForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         self._clean_requester(cleaned)
+        if self.new_place:
+            self._clean_place()
+        elif cleaned.get("location") is None and "location" not in self.errors:
+            self.add_error("location", LOCATION_MISSING)
         next_due = cleaned.get("next_due")
         if next_due is None:
             return cleaned
@@ -208,8 +233,9 @@ class RuleForm(forms.Form):
             )
         return cleaned
 
-    def _typed(self, name: str) -> bool:
-        return bool(str(self.data.get(name, "")).strip())
+    # Même lieu que la saisie d'une demande (D-431) : mêmes contrôles, mêmes messages.
+    _clean_place = RequestForm._clean_place
+    _clean_new_location = RequestForm._clean_new_location
 
     def _clean_requester(self, cleaned) -> None:
         """Comme la saisie d'une demande (D-023) : choisi, sinon saisi (nom et type)."""
@@ -243,17 +269,57 @@ class RuleForm(forms.Form):
             actor=actor,
         )[0]
 
+    def place(self, *, actor, requester):
+        """Lieu choisi, ou repris ou créé à l'enregistrement comme pour une demande (D-431) ;
+        un nouvel immeuble demandé par une régie est géré par elle (D-025)."""
+        data = self.cleaned_data
+        if data["location"] is not None:
+            return data["location"]
+        building = (
+            data["building"]
+            or directory.find_or_create_building(
+                street=data["street"],
+                number=data["number"],
+                postal_code=data["postal_code"],
+                city=data["city"],
+                managing_agency=requester if requester.kind == RequesterKind.REGIE else None,
+                actor=actor,
+            )[0]
+        )
+        return directory.find_or_create_location(
+            building=building,
+            kind=data["location_kind"],
+            floor=data["floor"],
+            designation=data["designation"],
+            actor=actor,
+        )[0]
+
     def chosen_workers(self) -> list:
         return sorted(self.cleaned_data["usual_workers"], key=name_order)
 
     # Affichage -----------------------------------------------------------------------------
 
-    def _submitted(self, name: str) -> str:
-        if self.is_bound:
-            value = self.data.get(name, "")
-        else:
-            value = self.initial.get(name, self.fields[name].initial)
-        return "" if value is None else str(value)
+    def place_pickers(self) -> dict:
+        """Immeuble et lieu saisis, avec les sélecteurs de la saisie d'une demande."""
+        building = self._chosen(Building.objects.select_related("managing_agency"), "building_id")
+        location = self._chosen(Location.objects.select_related("building"), "location_id")
+        if location and building and location.building_id != building.pk:
+            location = None
+        return {
+            "building": self._building_picker(building),
+            "location": pickers.location_picker(
+                building=building,
+                selected=location,
+                values={
+                    "kind": self._submitted("location_kind"),
+                    "floor": self._submitted("floor"),
+                    "designation": self._submitted("designation"),
+                },
+                errors=self._picker_errors(
+                    id="location_id", kind="location_kind", floor="floor", designation="designation"
+                ),
+            ),
+        }
 
     def requester_picker(self):
         pk = pickers.parse_id(self._submitted("requester_id"))

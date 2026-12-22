@@ -52,6 +52,15 @@ class Row:
     rhythm: str  # « Tous les 6 mois »
     next: schedule.Next | None  # prochaine échéance sans demande, si l'entretien est actif
     status: Status
+    request_day: str = ""  # « demande prévue le 01.08.2027 » (V-B3, D-432)
+
+
+def request_day(created: date, today: date) -> str:
+    """Jour où la demande arrive dans « À planifier », avec les mots de la fiche : un jour déjà
+    venu n'est jamais écrit comme une date à venir (le prochain passage du serveur la crée)."""
+    if created <= today:
+        return "demande au plus tard demain matin"
+    return f"demande prévue le {created:%d.%m.%Y}"
 
 
 def failed_dues(rules) -> dict[int, set[date]]:
@@ -105,7 +114,8 @@ def rows(rules, *, today: date) -> list[Row]:
             steps = services.upcoming(rule, served[rule.pk], count=1)
             next_ = steps[0] if steps else None
         rhythm = schedule.describe(rule.every, rule.unit)
-        found.append(Row(rule, rhythm, next_, status(rule, next_, failed[rule.pk], today)))
+        day = request_day(next_.created, today) if next_ else ""
+        found.append(Row(rule, rhythm, next_, status(rule, next_, failed[rule.pk], today), day))
     return sorted(found, key=_order)
 
 

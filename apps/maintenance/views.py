@@ -5,6 +5,8 @@ renvoyé à la connexion. Chaque geste passe par ``services``, sous le verrou de
 avec sa version : une page périmée est refusée sans rien écraser.
 """
 
+import re
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count
@@ -14,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 from apps.directory import pickers, search
-from apps.directory.models import Location
+from apps.directory.models import Building, Location
 
 from . import display, forms, schedule, services
 from .models import MaintenanceRule, Occurrence, State
@@ -30,6 +32,8 @@ FILTERS = {
 DEFAULT_FILTER = "actifs"
 # Recherche du lieu sur la page de saisie : quelques immeubles, leurs lieux connus (T014).
 PLACES_SHOWN = 8
+# « Ajouter cette adresse » (D-431) : « Rue des Bains 12 » tapé devient la rue et le numéro.
+STREET_AND_NUMBER = re.compile(r"(.+?)\s+(\d+\s?[A-Za-z]?)")
 # Fiche : les demandes créées les plus récentes (un entretien hebdomadaire en crée 52 par an).
 REQUESTS_SHOWN = 50
 
@@ -77,11 +81,29 @@ def _places(request) -> tuple[str, list]:
     return typed, found
 
 
+def _typed_building(request):
+    """Immeuble connu où ajouter un lieu (``?immeuble=``) ; inconnu : aucun."""
+    pk = pickers.parse_id(request.GET.get("immeuble"))
+    return Building.objects.filter(pk=pk).first() if pk else None
+
+
+def _typed_address(request) -> dict:
+    """Valeurs de départ de « Ajouter cette adresse » : l'immeuble choisi, sinon l'adresse
+    tapée dans la recherche, coupée en rue et numéro quand elle finit par un numéro."""
+    building = _typed_building(request)
+    if building is not None:
+        return {"building_id": building.pk}
+    typed = request.GET.get("adresse", "").strip()[:100]
+    found = STREET_AND_NUMBER.fullmatch(typed)
+    return {"street": found[1], "number": found[2]} if found else {"street": typed}
+
+
 def _page(request, form, *, rule=None, location=None):
     """Formulaire de saisie ou de modification. Sans lieu choisi : d'abord le choix du lieu,
-    seul (recherche de l'adresse, lieux connus de l'immeuble) ; jamais un lieu créé ici."""
-    context = {"form": form, "rule": rule, "location": location}
-    if location is None:
+    seul (recherche de l'adresse, lieux connus de l'immeuble) ; « Ajouter cette adresse » :
+    l'adresse et le lieu saisis dans le formulaire, comme pour une demande (D-431)."""
+    context = {"form": form, "rule": rule, "location": location, "new_place": form.new_place}
+    if location is None and not form.new_place:
         typed, places = _places(request)
         context |= {"typed": typed, "places": places}
     else:
@@ -91,6 +113,8 @@ def _page(request, form, *, rule=None, location=None):
             "preview": _preview_context(values, rule),
             "preview_fields": forms.PREVIEW_FIELDS,
         }
+        if form.new_place:
+            context |= {"place": form.place_pickers(), "common_places": pickers.common_places()}
     return render(request, "maintenance/form.html", context)
 
 
@@ -108,10 +132,11 @@ def create(request):
         form = forms.RuleForm(request.POST, today=today)
         if form.is_valid():
             data = form.cleaned_data
+            requester = form.requester(actor=request.user)
             rule = services.create_rule(
                 actor=request.user,
-                location=data["location"],
-                requester=form.requester(actor=request.user),
+                location=form.place(actor=request.user, requester=requester),
+                requester=requester,
                 subject=data["subject"],
                 description=data["description"],
                 every=data["every"],
@@ -126,6 +151,13 @@ def create(request):
             return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
         return _page(request, form, location=location)
+    if forms.NEW_PLACE in request.GET:
+        initial = _typed_address(request)
+        building = _typed_building(request)
+        if building is not None:
+            initial["requester_id"] = building.managing_agency_id
+        form = forms.RuleForm(initial=initial, today=today, new_place=True)
+        return _page(request, form)
     location = _place(request)
     initial = {}
     if location is not None:
@@ -224,12 +256,13 @@ def edit(request, pk):
         if form.is_valid():
             data = form.cleaned_data
             try:
+                requester = form.requester(actor=request.user)
                 changed = services.update_rule(
                     rule.pk,
                     actor=request.user,
                     version=data["version"] or 0,
-                    location=data["location"],
-                    requester=form.requester(actor=request.user),
+                    location=form.place(actor=request.user, requester=requester),
+                    requester=requester,
                     subject=data["subject"],
                     description=data["description"],
                     every=data["every"],
@@ -258,7 +291,13 @@ def edit(request, pk):
             return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
         return _page(request, form, rule=rule, location=location)
-    # « Changer de lieu » : la recherche du lieu ; un lieu choisi (``?lieu=``) remplace l'ancien.
+    # « Changer de lieu » : la recherche du lieu ; un lieu choisi (``?lieu=``) remplace l'ancien ;
+    # « Ajouter cette adresse » (D-431) : une adresse et un lieu saisis, créés à l'enregistrement.
+    if forms.NEW_PLACE in request.GET:
+        form = forms.RuleForm(
+            initial=initial | _typed_address(request), rule=rule, today=today, new_place=True
+        )
+        return _page(request, form, rule=rule)
     if "lieu" in request.GET:
         location = _place(request)
     elif "changer" in request.GET or "adresse" in request.GET:

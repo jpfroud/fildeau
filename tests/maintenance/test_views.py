@@ -7,7 +7,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.urls import reverse
 
-from apps.directory.models import Requester
+from apps.directory.models import Building, Location, LocationKind, Requester
 from apps.maintenance import services
 from apps.maintenance.forms import RuleForm
 from apps.maintenance.models import MaintenanceRule, State
@@ -113,6 +113,7 @@ def test_without_a_place_the_page_asks_for_one(login_client, bureau, place, toda
         ({"unit": "decade"}, "unit", "Choisissez l'unité."),
         ({"requester_id": "", "requester_name": ""}, "requester_name", "Indiquez le demandeur."),
         ({"requester_id": "999999"}, "requester_id", "plus dans le répertoire"),
+        ({"location": ""}, "location", "Choisissez le lieu de l'entretien."),
     ],
 )
 def test_each_mistake_is_said_next_to_its_field(
@@ -280,4 +281,140 @@ def test_a_late_rule_is_edited_without_changing_its_date(login_client, bureau, r
         "Objet corrigé",
         D(2027, 8, 31),
         D(2027, 8, 31),
+    )
+
+
+# « Ajouter cette adresse » (V-B2, décision 22 du plan bureau, D-431) ---------------------------
+
+
+def _new_address(agency, **changes):
+    """Entretien à une adresse que Fildeau ne connaît pas : les champs de « Nouvelle demande »."""
+    data = {
+        "nouvelle": "1",
+        "requester_id": agency.pk,
+        "street": "Rue des Bains",
+        "number": "12",
+        "postal_code": "1205",
+        "city": "Genève",
+        "location_kind": LocationKind.PARTIE_COMMUNE,
+        "designation": "Chaufferie",
+        "subject": "Contrôle de la chaudière",
+        "description": "Ramonage et réglage du brûleur.",
+        "every": "1",
+        "unit": "year",
+        "next_due": "2027-09-15",
+        "ends_on": "",
+        "lead_days": "30",
+    }
+    data.update(changes)
+    return data
+
+
+def test_the_search_offers_to_add_an_address_or_a_place(login_client, bureau, place, today):
+    office = login_client(bureau)
+    unknown = office.get(reverse("maintenance:create"), {"adresse": "Rue des Bains 12"})
+    page = unknown.content.decode()
+    assert "Aucun immeuble du répertoire" in page and "Ajouter cette adresse" in page
+    assert "?nouvelle=1&amp;adresse=Rue%20des%20Bains%2012" in page
+    known = office.get(reverse("maintenance:create"), {"adresse": place.building.street_line})
+    assert f"?nouvelle=1&amp;immeuble={place.building.pk}" in known.content.decode()
+    # « Ajouter un lieu dans cet immeuble » : l'immeuble choisi, sa régie proposée comme demandeur.
+    inside = office.get(
+        reverse("maintenance:create"), {"nouvelle": "1", "immeuble": place.building.pk}
+    ).content.decode()
+    assert f'name="building_id" value="{place.building.pk}"' in inside
+    assert f'name="requester_id" value="{place.building.managing_agency_id}"' in inside
+    assert 'name="street"' not in inside
+    form = office.get(
+        reverse("maintenance:create"), {"nouvelle": "1", "adresse": "Rue des Bains 12"}
+    ).content.decode()
+    assert 'id="picker-building"' in form and 'id="picker-location"' in form
+    assert 'name="street" value="Rue des Bains"' in form
+    assert 'name="number" value="12"' in form
+    assert '<input type="hidden" name="nouvelle" value="1">' in form
+    assert 'name="location" value=' not in form
+    # G1 : « mois » d'abord et choisi au départ, jamais « jours ».
+    assert '<option value="month" selected>mois</option>' in form
+    assert form.index('value="month"') < form.index('value="day"')
+
+
+def test_a_rule_at_a_new_address_creates_its_building_and_place_once(
+    login_client, bureau, agency, today
+):
+    office = login_client(bureau)
+    buildings, places = Building.objects.count(), Location.objects.count()
+    response = office.post(reverse("maintenance:create"), _new_address(agency))
+    rule = MaintenanceRule.objects.get()
+    assert response.status_code == 302
+    location = rule.location
+    assert (location.building.street, location.building.number) == ("Rue des Bains", "12")
+    assert location.building.managing_agency == agency  # immeuble d'une régie (D-025)
+    assert (location.kind, location.designation) == (LocationKind.PARTIE_COMMUNE, "Chaufferie")
+    office.post(reverse("maintenance:create"), _new_address(agency, street=" rue des bains "))
+    assert (Building.objects.count(), Location.objects.count()) == (buildings + 1, places + 1)
+    assert MaintenanceRule.objects.filter(location=location).count() == 2
+
+
+def test_a_new_place_in_a_known_building(login_client, bureau, place, agency, today):
+    data = _new_address(
+        agency,
+        building_id=place.building.pk,
+        street="",
+        number="",
+        postal_code="",
+        city="",
+        location_kind=LocationKind.LOGEMENT,
+        floor="3",
+        designation="App. 31",
+    )
+    login_client(bureau).post(reverse("maintenance:create"), data)
+    location = MaintenanceRule.objects.get().location
+    assert location.building == place.building and location.pk != place.pk
+    assert (location.floor, location.designation) == ("3", "App. 31")
+
+
+@pytest.mark.parametrize(
+    ("changes", "field", "message"),
+    [
+        ({"street": "  "}, "street", "Indiquez la rue."),
+        ({"postal_code": "12"}, "postal_code", "Le NPA compte 4 chiffres"),
+        ({"city": ""}, "city", "Indiquez la localité."),
+        ({"designation": ""}, "designation", "Indiquez l'emplacement de la partie commune."),
+        ({"building_id": "999999"}, "building_id", "plus dans le répertoire"),
+    ],
+)
+def test_a_new_address_is_checked_like_a_request(
+    login_client, bureau, agency, today, changes, field, message
+):
+    buildings = Building.objects.count()
+    response = login_client(bureau).post(
+        reverse("maintenance:create"), _new_address(agency, **changes)
+    )
+    assert response.status_code == 200
+    assert message in response.context["form"].errors[field][0]
+    assert 'id="picker-building"' in response.content.decode()  # la saisie reste à l'écran
+    assert Building.objects.count() == buildings and not MaintenanceRule.objects.exists()
+
+
+def test_a_rule_moves_to_a_new_address(login_client, bureau, rule, today):
+    office = login_client(bureau)
+    url = reverse("maintenance:edit", args=[rule.pk])
+    page = office.get(url, {"changer": "1", "adresse": "Rue des Bains 12"}).content.decode()
+    assert "?changer=1&amp;nouvelle=1&amp;adresse=Rue%20des%20Bains%2012" in page
+    form = office.get(url, {"changer": "1", "nouvelle": "1"}).content.decode()
+    assert 'id="picker-building"' in form and 'value="Détartrage du chauffe-eau"' in form
+    data = _new_address(
+        rule.requester,
+        subject=rule.subject,
+        description=rule.description,
+        every=str(rule.every),
+        unit=rule.unit,
+        next_due="2027-08-31",
+        version=str(rule.version),
+    )
+    office.post(url, data)
+    rule.refresh_from_db()
+    assert (rule.location.building.street, rule.location.designation) == (
+        "Rue des Bains",
+        "Chaufferie",
     )

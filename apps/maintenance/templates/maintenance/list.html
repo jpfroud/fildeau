@@ -15,7 +15,7 @@
     {% for key, label, count, selected in filters %}<a href="{% url 'maintenance:list' %}{% if key != 'actifs' %}?etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if rows %}
-    {% if state == "actifs" %}<p class="hint">Les prochaines échéances d'abord. La demande de chaque échéance arrive dans « À planifier » le jour indiqué.</p>{% endif %}
+    {% if state == "actifs" %}<p class="hint">Les prochaines échéances d'abord. La demande de chaque échéance arrive dans « À planifier » le jour où elle est prévue, avant la date à faire.</p>{% endif %}
     <ul class="staff-list rule-list">
       {% for row in rows %}<li>{% include "maintenance/_row.html" %}</li>{% endfor %}
     </ul>

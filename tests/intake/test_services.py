@@ -12,9 +12,12 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.intake import services
+from apps.intake.body import KEPT
 from apps.intake.models import (
     OrderStatus,
+    Problem,
     ProposedFrom,
+    ReadFrom,
     Reading,
     ReceivedOrder,
     SenderMemory,
@@ -60,6 +63,46 @@ def test_photo_is_received_without_extraction(deposit):
     assert order.reading == Reading.NONE
     assert order.content_type == "image/jpeg"
     assert not order.proposed_reference and order.proposed_requester is None
+
+
+def test_a_pdf_with_text_proposes_the_four_informations(deposit):
+    """Spéc. 026 (US1) : contact, téléphone, étage et problème lus dans le PDF déposé."""
+    order = deposit(samples.full_pdf())
+    assert order.proposed_contact_name == samples.TENANT
+    assert order.proposed_contact_role == "occupant"
+    assert order.proposed_contact_phone == samples.TENANT_PHONE
+    assert order.proposed_floor == samples.FLOOR
+    assert order.proposed_problem == samples.PROBLEM
+    assert {
+        order.contact_read_from,
+        order.phone_read_from,
+        order.floor_read_from,
+        order.problem_read_from,
+    } == {ReadFrom.PDF}
+    assert order.message_text == ""
+
+
+def test_a_scanned_pdf_or_a_photo_gets_nothing_read(deposit):
+    """SC-006 : aucune lecture d'image ; un dépôt n'a pas de corps d'e-mail."""
+    for order in (deposit(samples.text_pdf()), deposit(samples.photo(), "bon.jpg", "image/jpeg")):
+        assert (order.proposed_contact_name, order.proposed_problem, order.message_text) == (
+            "",
+            "",
+            "",
+        )
+
+
+def test_the_body_goes_with_one_bon_only():
+    """R20 : un corps passé avec plus d'un bon est une erreur de programmation, rien n'est
+    écrit ; une ligne dont une pièce a été écartée ne garde jamais de texte (D-449)."""
+    prepared = [services.prepare(upload(samples.bon_pdf(f"BT-{n}"))) for n in (1, 2)]
+    with pytest.raises(ValueError):
+        services.store(prepared, source=Source.EMAIL, body="Locataire : M. Paul Fictif")
+    with pytest.raises(ValueError):
+        services.store_problem(
+            Problem.HEIC, envelope=services.Envelope(message_key="h" * 64), body="Texte"
+        )
+    assert not ReceivedOrder.objects.exists()
 
 
 def test_photo_keeps_the_hash_of_what_was_received(deposit):
@@ -211,12 +254,151 @@ def test_dismiss_needs_a_reason_and_restore_brings_it_back(deposit, bureau):
         services.restore(order, actor=bureau)
 
 
-def test_line_without_file_cannot_become_a_request(bureau):
-    line = services.store_problem("no_attachment", envelope=services.Envelope(message_key="k" * 64))
+def _line(problem, key: str, body: str = ""):
+    return services.store_problem(
+        problem, envelope=services.Envelope(message_key=key * 64), body=body
+    )
+
+
+def test_a_line_without_any_attachment_becomes_a_request_without_a_bon(bureau):
+    """Contrat de non-régression (R9, D-449) : une ligne « aucune pièce jointe » devient une
+    intervention sans pièce « Bon de travail » ; une ligne dont une pièce a été écartée reste
+    refusée ; « Rattacher » refuse toute ligne sans fichier (``NO_FILE``)."""
+    line = _line(Problem.NO_ATTACHMENT, "k", "Fuite au salon.")
+    intervention, added = services.create_request(line, _request_data(), actor=bureau)
+    assert added == []
+    assert not Attachment.objects.filter(intervention=intervention).exists()
+    line.refresh_from_db()
+    assert line.status == OrderStatus.DEMANDE and line.intervention == intervention
+    assert line.attachment is None and not line.file
+    heic = _line(Problem.HEIC, "h")
+    with pytest.raises(ValidationError) as refused:
+        services.create_request(heic, _request_data(), actor=bureau)
+    assert refused.value.code == services.NO_FILE
+    assert refused.value.messages == [services.ONLY_DISMISS_MESSAGE]
+    other = factories.intervention(bureau)
+    for order, message in (
+        (heic, services.ONLY_DISMISS_MESSAGE),
+        (_line(Problem.NO_ATTACHMENT, "n"), services.NO_FILE_MESSAGE),
+    ):
+        with pytest.raises(ValidationError) as refused:
+            services.attach(order, other, actor=bureau)
+        assert refused.value.code == services.NO_FILE
+        assert refused.value.messages == [message]
+    services.dismiss(heic, "Rien à faire", actor=bureau)
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        Problem.HEIC,
+        Problem.TOO_LARGE,
+        Problem.UNSUPPORTED,
+        Problem.TOO_MANY,
+        Problem.MESSAGE_TOO_LARGE,
+        Problem.UNREADABLE_MESSAGE,
+    ],
+)
+def test_a_line_with_a_dropped_attachment_keeps_no_text_and_is_not_created(problem, bureau):
+    """D-449, R12 : la pièce écartée est le vrai bon ; la ligne garde la règle de la spéc. 009."""
+    line = _line(problem, "p")
+    assert (line.message_text, line.message_cut, line.can_create) == ("", False, False)
     with pytest.raises(ValidationError) as refused:
         services.create_request(line, _request_data(), actor=bureau)
     assert refused.value.code == services.NO_FILE
-    services.dismiss(line, "Rien à faire", actor=bureau)
+    line.refresh_from_db()
+    assert line.status == OrderStatus.A_TRAITER
+
+
+def test_the_text_of_a_line_without_attachment_is_kept_clean_and_cut():
+    """FR-006 : texte nettoyé (caractères invisibles retirés), coupé à 5 000 caractères."""
+    line = _line(Problem.NO_ATTACHMENT, "c", "Fuite\u202e au salon.\n" + "x" * 6000)
+    assert line.can_create and line.message_cut
+    assert line.message_text.startswith("Fuite au salon.\n")
+    assert len(line.message_text) <= KEPT
+    short = _line(Problem.NO_ATTACHMENT, "s", "Fuite au salon.")
+    assert (short.message_text, short.message_cut) == ("Fuite au salon.", False)
+
+
+# Effacement au traitement (spéc. 026, US3, D-446, revue technique R3).
+
+FILLED = {
+    "message_text": "Texte de l'e-mail",
+    "message_cut": True,
+    "proposed_contact_name": "M. Paul Fictif",
+    "proposed_contact_role": "occupant",
+    "proposed_contact_phone": "079 000 00 03",
+    "proposed_problem": "Fuite au salon.",
+    "contact_read_from": "email",
+    "phone_read_from": "email",
+    "problem_read_from": "email",
+    "proposed_floor": "2e",
+    "floor_read_from": "email",
+}
+
+
+def _filled(order):
+    """Texte et propositions personnelles, comme une ligne lue dans un e-mail en garde."""
+    ReceivedOrder.objects.filter(pk=order.pk).update(**FILLED)
+    order.refresh_from_db()
+    return order
+
+
+def _erased(order) -> bool:
+    order.refresh_from_db()
+    return all(getattr(order, name) == value for name, value in ReceivedOrder.erased().items())
+
+
+def test_processing_erases_the_text_and_the_personal_proposals(deposit, bureau):
+    """Création et rattachement vident la liste ``PERSONAL_FIELDS`` ; l'étage, qui ne nomme
+    personne, reste ; « Classer sans suite » et « Remettre à traiter » n'y touchent pas."""
+    created = _filled(deposit())
+    services.create_request(created, _request_data(), actor=bureau)
+    assert _erased(created) and created.proposed_floor == "2e"
+    attached = _filled(deposit())
+    services.attach(attached, factories.intervention(bureau), actor=bureau)
+    assert _erased(attached)
+    line = _filled(_line(Problem.NO_ATTACHMENT, "e", "Fuite au salon."))
+    services.create_request(line, _request_data(), actor=bureau)
+    assert _erased(line)
+    kept = _filled(deposit())
+    services.dismiss(kept, "Publicité", actor=bureau)
+    services.restore(kept, actor=bureau)
+    kept.refresh_from_db()
+    assert {name: getattr(kept, name) for name in FILLED} == FILLED
+
+
+def test_the_purge_empties_what_a_processed_bon_still_keeps(
+    deposit, bureau, django_capture_on_commit_callbacks
+):
+    """D-071 : un bon traité par la version d'avant garde son texte ; la purge de nuit le vide
+    et le compte, sans rien dire du contenu ; un bon à traiter garde tout."""
+    processed = deposit()
+    services.create_request(processed, _request_data(), actor=bureau)
+    _filled(processed)
+    waiting = _filled(deposit())
+    with django_capture_on_commit_callbacks(execute=True):
+        message = services.purge()
+    assert _erased(processed) and not _erased(waiting)
+    assert "1 bon(s) traité(s) vidé(s) de leur texte et de leurs propositions" in message
+    assert not [value for value in FILLED.values() if str(value) in message]
+    assert services.purge() == ""
+
+
+def test_the_journal_never_keeps_the_text_nor_a_proposal(
+    bureau, django_capture_on_commit_callbacks
+):
+    """FR-013 : réception, notification, création : ni texte ni proposition au journal."""
+    body = "Locataire : M. Marqueur Fictif, tél. 079 000 00 77\nProblème : panne-marqueur."
+    with django_capture_on_commit_callbacks(execute=True):
+        line = _line(Problem.NO_ATTACHMENT, "j", body)
+        services.announce([line])
+    assert line.proposed_contact_name == "M. Marqueur Fictif"
+    services.create_request(line, _request_data(), actor=bureau)
+    journal = " ".join(str(value) for row in AuditEntry.objects.values_list() for value in row)
+    assert [
+        marker for marker in ("Marqueur", "079 000 00 77", "panne-marqueur") if marker in journal
+    ] == []
 
 
 def test_dismissed_bons_are_erased_after_90_days(
@@ -240,14 +422,19 @@ def test_dismissed_bons_are_erased_after_90_days(
 
 
 def test_purge_removes_orphan_files_only_after_two_days(deposit, media):
+    import os
+
     kept = deposit()
-    orphan = media / "bons-recus" / "2026" / "orphelin.pdf"
+    # À côté du bon déposé : son dossier porte l'année du jour (« bons-recus/2027 » en 2027).
+    orphan = (media / kept.file.name).parent / "orphelin.pdf"
     orphan.write_bytes(samples.bon_pdf())
+    # Date du fichier prise sur l'horloge de l'application : celle du disque peut différer
+    # (essais à une date avancée, où seule l'horloge du processus est décalée).
+    now = timezone.now().timestamp()
+    os.utime(orphan, (now, now))
     services.purge()
     assert orphan.exists()  # trop récent : peut-être en cours d'enregistrement
     old = (timezone.now() - services.ORPHAN_AGE - timedelta(hours=1)).timestamp()
-    import os
-
     os.utime(orphan, (old, old))
     os.utime(media / kept.file.name, (old, old))
     services.purge()

@@ -18,26 +18,13 @@ from datetime import date, time, timedelta
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from apps.core.templatetags.texts import WEEKDAYS as WEEKDAYS  # D-393 : un seul endroit
+from apps.core.templatetags.texts import MONTHS as MONTHS  # D-393 : un seul endroit
+from apps.core.templatetags.texts import WEEKDAYS as WEEKDAYS
 from apps.core.templatetags.texts import long_date as long_date
 
 MAX_DAYS = 31
 NOON = 12 * 60
 END_OF_DAY = 24 * 60
-MONTHS = (
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-)
 
 
 class AppointmentSlot(models.TextChoices):

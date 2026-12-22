@@ -323,9 +323,10 @@ def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     expect(page.get_by_role("link", name="Matériel", exact=True)).to_contain_text("2 lignes")
     page.goto(f"{BASE_URL}/mes-interventions/{number}/materiel/")
     main = page.locator("main")
-    expect(main).to_contain_text(f"2 pce · {name}")
-    expect(main).to_contain_text(f"1 pce · {name}")
-    expect(main).not_to_contain_text(f"3 pce · {name}")
+    # Le « · » entre la quantité et l'article est dessiné, pas écrit (D-407).
+    expect(main).to_contain_text(f"2 pce {name}")
+    expect(main).to_contain_text(f"1 pce {name}")
+    expect(main).not_to_contain_text(f"3 pce {name}")
     expect(main).not_to_contain_text(PRICE)
     assert _stock(office, article) == "17"
     assert not csp, csp

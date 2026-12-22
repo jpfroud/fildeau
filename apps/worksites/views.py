@@ -182,7 +182,7 @@ def detail(request, number):
     return render(request, "worksites/detail.html", context)
 
 
-def _form_page(request, form, *, worksite=None, title, plan=None):
+def _form_page(request, form, *, worksite=None, title, plan=None, blocks=()):
     """Page de la fiche ; à la création, les lignes des étapes habituelles (rang 10, D-485)."""
     return render(
         request,
@@ -195,6 +195,8 @@ def _form_page(request, form, *, worksite=None, title, plan=None):
             "plan": plan,
             # Les libellés des étapes sont lus par l'équipe (spec 024, FR-015, revue M2).
             "team_reads": TEAM_READS,
+            # Blocs des apps du dessus sur « Nouveau chantier » (lot F13, devis bexio).
+            "blocks": blocks,
         },
     )
 
@@ -251,8 +253,13 @@ def create(request):
     les autres restent proposées sur la fiche ; une seule ligne refusée et rien n'est créé."""
     title = "Nouveau chantier"
     if request.method != "POST":
-        plan = planned_steps(labels=usual.labels())
-        return _form_page(request, WorksiteForm(), title=title, plan=plan)
+        return _form_page(
+            request,
+            WorksiteForm(initial=WorksiteForm.start_values(request.GET)),
+            title=title,
+            plan=planned_steps(labels=usual.labels()),
+            blocks=boxes.creation_blocks(request),
+        )
     form = WorksiteForm(request.POST, request.FILES)
     plan = planned_steps(request.POST)
     plan_ok = plan.is_valid() if plan.is_bound else True

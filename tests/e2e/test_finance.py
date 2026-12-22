@@ -49,8 +49,10 @@ pytestmark = pytest.mark.e2e
 OFFICE_ONLY = (
     "À facturer",
     "Non facturable",
+    "À classer",
     "À décider",
     "Noté après la facture",
+    "ajoutés après la facture",
     "Acompte",
     "Budget",
     "Rentabilité",

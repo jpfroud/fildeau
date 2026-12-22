@@ -109,11 +109,11 @@ Sur ses chantiers, le sous-traitant ajoute des photos et des observations (au ch
 **Acceptance Scenarios**:
 
 1. **Given** une de ses étapes, **When** il ajoute une photo ou une observation, **Then** elle paraît sur le chantier avec son nom et son entreprise, comme celles des techniciens.
-2. **Given** une photo ou une observation d'un autre, **When** il veut la retirer, **Then** refus (403) ; la sienne, il la retire.
+2. **Given** une photo ou une observation d'un autre, **When** il veut la retirer, **Then** refus (403) ; la sienne, il la retire tant que le chantier n'est ni terminé ni facturé (D-561).
 3. **Given** une de ses étapes non terminée, **When** il annonce une fin au 12.01.2027, **Then** l'étape montre « Fin annoncée le 12.01.2027 par Nom Prénom (Entreprise) » au bureau et à l'équipe ; une nouvelle annonce remplace la précédente ; le journal garde chaque annonce.
 4. **Given** une date passée, une étape terminée ou une étape qui n'est pas la sienne, **When** il annonce une fin, **Then** refus avec un message clair (403 pour une étape qui n'est pas la sienne).
 5. **Given** une étape, **When** il la regarde, **Then** il n'a ni « Terminer » ni « Rouvrir » : terminer une étape reste au bureau, au responsable et aux techniciens de l'équipe.
-6. **Given** un chantier terminé ou facturé, **When** il veut y ajouter quelque chose, **Then** rien ne s'ajoute (même règle et même message que pour le technicien, sans un mot de la facturation).
+6. **Given** un chantier terminé ou facturé, **When** il veut y ajouter ou en retirer quelque chose, **Then** rien ne change (même règle et même message que pour le technicien, sans un mot de la facturation) ; « Retirer » ne lui est plus proposé (D-561).
 
 ---
 
@@ -173,11 +173,11 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - Sous-traitant sans aucune étape : sa liste « Chantiers » et son accueil disent « Aucun chantier pour l'instant : le bureau vous ajoutera à une étape. » ; il n'a aucun groupe.
 - Étape retirée ou chantier annulé : le chantier disparaît de sa liste et lui répond 403 ; il quitte le groupe du chantier s'il n'y a plus d'étape.
 - Étape terminée : le chantier reste le sien (l'étape n'est pas retirée), lisible jusqu'à la fin de son accès.
-- Chantier terminé ou facturé : lisible, rien ne s'y ajoute ; le mot « facturé » n'apparaît jamais chez lui (même état que pour le technicien).
+- Chantier terminé ou facturé : lisible, rien ne s'y ajoute et rien ne s'en retire (D-561) ; le mot « facturé » n'apparaît jamais chez lui (même état que pour le technicien).
 - Deux sous-traitants de la même entreprise : deux comptes, chacun ses étapes ; aucun partage de compte.
 - Changement d'entreprise : le bureau change l'entreprise d'un sous-traitant ; ses photos et observations gardent leur auteur et montrent son entreprise du moment.
 - Double authentification perdue (téléphone perdu, codes de secours épuisés) : le bureau la réinitialise ; le sous-traitant la réactive à sa connexion suivante, avant toute autre page.
-- Mot de passe oublié : le bureau lui donne un nouveau mot de passe provisoire, à changer à la connexion suivante.
+- Mot de passe oublié : le bureau lui donne un nouveau mot de passe provisoire, à changer à la connexion suivante, dans les 30 jours ; ensuite la connexion est refusée et la page dit d'en demander un nouveau (D-556).
 - Employé qui devient sous-traitant, ou l'inverse : le rôle ne change pas ; on crée un autre compte (FR-005).
 - Fin d'accès avant la fin de ses étapes : rien ne l'empêche ; la fiche du sous-traitant le signale au bureau.
 - L'accès se termine pendant un envoi de photo : une requête qui arrive après 0 h est refusée et rien n'est enregistré ; une requête déjà acceptée avant 0 h se termine (TM-072).
@@ -200,7 +200,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 - **FR-001**: Fildeau DOIT offrir un rôle « Sous-traitant », distinct de Direction, Bureau et des employés du terrain : un compte par personne ; aucune fiche d'employé, aucun congé, aucune heure, aucune intervention, aucun planning du terrain.
 - **FR-002**: Chaque sous-traitant DOIT être rattaché à exactement une entreprise du répertoire et avoir une date de fin d'accès (dernier jour inclus) ; un compte sous-traitant sans entreprise ou sans date de fin ne peut pas exister, et cette règle est garantie par la base de données, pas seulement par les formulaires.
-- **FR-003**: Le bureau (Direction et Bureau) DOIT pouvoir créer un sous-traitant (prénom, nom de famille, identifiant, téléphone et e-mail facultatifs, entreprise existante ou nouvelle, date de fin d'accès, mot de passe provisoire ; le nom de famille ne peut pas être l'identifiant, majuscules comprises, D-373), modifier ses noms, coordonnées, entreprise et fin d'accès, mettre fin à son accès, le rétablir avec une nouvelle date, lui donner un nouveau mot de passe provisoire et réinitialiser sa double authentification. Ces gestes ne visent que des comptes sous-traitants ; chacun est inscrit au journal (qui, quoi, quand), sans mot de passe ni secret. Les comptes des employés restent gérés par la Direction seule, comme aujourd'hui (D-300).
+- **FR-003**: Le bureau (Direction et Bureau) DOIT pouvoir créer un sous-traitant (prénom, nom de famille, identifiant, téléphone et e-mail facultatifs, entreprise existante ou nouvelle, date de fin d'accès, mot de passe provisoire valable 30 jours (D-556) ; le nom de famille ne peut pas être l'identifiant, majuscules comprises, D-373), modifier ses noms, coordonnées, entreprise et fin d'accès, mettre fin à son accès, le rétablir avec une nouvelle date, lui donner un nouveau mot de passe provisoire et réinitialiser sa double authentification. Ces gestes ne visent que des comptes sous-traitants ; chacun est inscrit au journal (qui, quoi, quand), sans mot de passe ni secret. Les comptes des employés restent gérés par la Direction seule, comme aujourd'hui (D-300).
 - **FR-004**: La date de fin d'accès saisie DOIT être aujourd'hui ou plus tard, et au plus 366 jours après le jour de la saisie ; elle se prolonge autant de fois que nécessaire. Seul « Mettre fin à l'accès » la place dans le passé (hier).
 - **FR-005**: Le rôle d'un compte est fixé à sa création : un compte sous-traitant ne devient pas un compte d'employé, et l'inverse ; les formulaires des comptes d'employés ne proposent jamais le rôle « Sous-traitant ». Les pages du personnel ne comptent jamais un sous-traitant : ni « Employés » (liste, présence, groupe « Employés » de la recherche globale), ni « Congés » ; sa fiche d'employé et sa fiche de compte n'existent pas pour lui (introuvables).
 - **FR-006**: Le répertoire DOIT contenir des entreprises : nom (obligatoire, unique sans tenir compte des majuscules, des accents ni des espaces en trop), métier, téléphone, e-mail, adresse et remarques (facultatifs) ; une fiche qui liste ses sous-traitants (nom, fin d'accès, état) ; modification par le bureau (un nom changé vers celui d'une autre entreprise est refusé) ; deux créations simultanées du même nom donnent une seule entreprise ; chaque création et chaque modification est inscrite au journal ; jamais de suppression ; la recherche du répertoire trouve une entreprise par début de mot de son nom ou de son métier, sans accents ni majuscules.
@@ -232,7 +232,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 **Gestes du sous-traitant**
 
-- **FR-023**: Sur ses chantiers ni terminés ni facturés, le sous-traitant DOIT pouvoir ajouter des photos et des observations, au chantier ou à une de ses étapes (seules ses étapes lui sont proposées), et retirer les siennes, avec les mêmes limites de fichiers que le technicien.
+- **FR-023**: Sur ses chantiers ni terminés ni facturés, le sous-traitant DOIT pouvoir ajouter des photos et des observations, au chantier ou à une de ses étapes (seules ses étapes lui sont proposées), et retirer les siennes, avec les mêmes limites de fichiers que le technicien ; sur un chantier terminé ou facturé, ajout et retrait sont refusés avec le même message, contrôlés sous le verrou du chantier (D-561).
 - **FR-024**: Il NE DOIT pas terminer ni rouvrir une étape, ajouter un plan ou un document, ni modifier une étape ou un chantier.
 - **FR-025**: Sur une de ses étapes non terminée d'un chantier ni terminé ni facturé, il DOIT pouvoir annoncer une date de fin (de aujourd'hui à 366 jours plus tard) avec une remarque facultative de 200 caractères au plus ; la dernière annonce s'affiche sur l'étape (« Fin annoncée le … par … ») pour le bureau et l'équipe, une ligne l'annonce dans le groupe du chantier, et chaque annonce est inscrite au journal.
 

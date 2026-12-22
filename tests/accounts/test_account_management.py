@@ -15,7 +15,7 @@ User = get_user_model()
 PROVISIONAL = "Provisoire-Vanne-2026!"
 
 
-def _create(client, **overrides):
+def _create(client, *, path="/employes/nouveau/", **overrides):
     data = {
         "username": "Nouveau.Tech",
         "first_name": "Noa",
@@ -25,7 +25,7 @@ def _create(client, **overrides):
         "password2": PROVISIONAL,
     }
     data.update(overrides)
-    return client.post("/comptes/nouveau/", data)
+    return client.post(path, data)
 
 
 def _audit_text() -> str:
@@ -40,6 +40,7 @@ def _audit_text() -> str:
     [
         "/comptes/",
         "/comptes/nouveau/",
+        "/employes/nouveau/",
         "/comptes/{pk}/",
         "/comptes/{pk}/mot-de-passe/",
     ],
@@ -78,11 +79,70 @@ def test_account_page_shows_the_last_login(direction, technicien, login_client):
     # La dernière connexion a quitté la liste « Employés » (maquette s1-16, D-201).
     client = login_client(direction)
     page = client.get(f"/comptes/{technicien.pk}/").content.decode()
-    assert "technicien.test" in page and "Dernière connexion : aucune" in page
+    assert "<dt>Identifiant</dt><dd>technicien.test</dd>" in page
+    assert "<dt>Dernière connexion</dt><dd>aucune</dd>" in page
     technicien.last_login = timezone.make_aware(datetime(2026, 12, 15, 21, 10))
     technicien.save(update_fields=["last_login"])
     page = client.get(f"/comptes/{technicien.pk}/").content.decode()
-    assert "Dernière connexion : le 15.12.2026 à 21:10" in page
+    assert "<dt>Dernière connexion</dt><dd>le 15.12.2026 à 21:10</dd>" in page
+
+
+def test_the_account_page_says_who_and_in_plain_words(direction, technicien, login_client):
+    """E-G5, E-F10 (D-427) : le nom et l'état sous le titre, « pas activée (facultative) » au lieu
+    de « Facultative », sans la recherche générale."""
+    client = login_client(direction)
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    head = page[page.index('<div class="page-head">') : page.index('<div class="emp-two">')]
+    assert technicien.display_name in head and ">Actif</span>" in head
+    assert "Pas activée (facultative)" in page
+    assert 'role="search"' not in page
+    assert "Déconnecter tous ses appareils" in page
+    technicien.is_active = False
+    technicien.save(update_fields=["is_active"])
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert '<span class="status status--off">Désactivé</span>' in page
+    # Un compte désactivé n'est ouvert nulle part : rien à déconnecter.
+    assert "Déconnecter tous ses appareils" not in page
+
+
+def test_the_account_keeps_a_name(direction, technicien, login_client):
+    """D-427 : un nom vidé ferait lire l'identifiant partout. La page le dit sous chaque champ et
+    garde en tête le nom enregistré."""
+    client = login_client(direction)
+    named = technicien.display_name
+    sent = {"first_name": " ", "last_name": "", "role": "technicien"}
+    response = client.post(f"/comptes/{technicien.pk}/", sent)
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "Indiquez le prénom." in page and "Indiquez le nom de famille." in page
+    head = page[page.index('<div class="page-head">') : page.index('<div class="emp-two">')]
+    assert named in head and technicien.username not in head
+    technicien.refresh_from_db()
+    assert technicien.display_name == named
+
+
+def test_the_former_creation_address_leads_to_the_new_page(direction, login_client):
+    """D-427, D-071 : « Ajouter un employé » a changé d'adresse. Un envoi parti d'une page ouverte
+    avant la mise à jour suit avec toute sa saisie."""
+    client = login_client(direction)
+    response = client.get("/comptes/nouveau/")
+    assert (response.status_code, response.url) == (302, "/employes/nouveau/")
+    response = _create(client, path="/comptes/nouveau/")
+    assert (response.status_code, response.url) == (307, "/employes/nouveau/")
+    assert not User.objects.filter(username="nouveau.tech").exists()
+    client.post(
+        "/comptes/nouveau/",
+        {
+            "username": "nouveau.tech",
+            "first_name": "Noa",
+            "last_name": "Nouveau",
+            "role": "technicien",
+            "password1": PROVISIONAL,
+            "password2": PROVISIONAL,
+        },
+        follow=True,
+    )
+    assert User.objects.get(username="nouveau.tech").check_password(PROVISIONAL)
 
 
 def test_create_technician_with_provisional_password(direction, login_client):
@@ -112,7 +172,7 @@ def test_role_choice_has_no_empty_entry_and_starts_on_technician(
 ):
     """D-168 : plus de « --------- » ; le rôle qui a le moins de droits proposé d'avance."""
     client = login_client(direction)
-    create = client.get("/comptes/nouveau/").content.decode()
+    create = client.get("/employes/nouveau/").content.decode()
     assert "---------" not in create
     assert '<option value="technicien" selected>' in create
     detail = client.get(f"/comptes/{technicien.pk}/").content.decode()
@@ -157,6 +217,42 @@ def test_role_change_is_logged_with_before_and_after(direction, bureau, login_cl
     entry = AuditEntry.objects.get(action="account.role_change")
     assert (entry.field, entry.old_value, entry.new_value) == ("role", "bureau", "direction")
     assert entry.actor == direction
+
+
+@pytest.mark.parametrize("role", ["bureau", "direction"])
+def test_an_office_role_is_used_after_a_new_login(direction, technicien, login_client, role):
+    """D-551 : le nouveau rôle s'ouvre par une connexion, qui suit les règles du bureau ; la
+    page le dit avant et après le changement."""
+    phone, client = login_client(technicien), login_client(direction)
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "déconnecte la personne de tous ses appareils" in page
+    page = client.post(
+        f"/comptes/{technicien.pk}/",
+        {"first_name": "Tom", "last_name": "Terrain", "role": role, "is_field_worker": "on"},
+        follow=True,
+    ).content.decode()
+    assert "Compte enregistré et sessions fermées." in page
+    response = phone.get("/")
+    assert response.status_code == 302 and response.url.startswith("/connexion/")
+    technicien.refresh_from_db()
+    assert technicien.role == role
+    assert login_client(technicien).get("/interventions/").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"role": "technicien"}, {"role": "bureau", "first_name": "Bastien"}],
+    ids=["moins de droits", "même rôle"],
+)
+def test_other_account_changes_keep_the_sessions(direction, bureau, login_client, changes):
+    desk = login_client(bureau)
+    page = login_client(direction).post(
+        f"/comptes/{bureau.pk}/",
+        {"first_name": "Basile", "last_name": "Bureau", **changes},
+        follow=True,
+    )
+    assert "Compte enregistré." in page.content.decode()
+    assert desk.get("/").status_code == 200
 
 
 def test_field_worker_flag_can_be_changed(direction, bureau, login_client):

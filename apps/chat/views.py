@@ -159,7 +159,7 @@ def members(request, pk):
             messages.success(request, "Membres ajoutés." if len(added) > 1 else "Membre ajouté.")
         elif action == "remove":
             user_id = request.POST.get("user", "")
-            if not user_id.isdecimal():
+            if not user_id.isdecimal() or len(user_id) > 18:  # aucun identifiant n'est plus long
                 return HttpResponseBadRequest()  # formulaire trafiqué : ni nombre, ni erreur 500
             person = get_object_or_404(get_user_model(), pk=user_id)
             services.remove_member(group, actor=request.user, user=person)
@@ -189,6 +189,26 @@ def members(request, pk):
                 messages.error(request, text)
         return _members_page(request, group, membership, status=400, rename_form=rename_form)
     return redirect("chat:members", group.pk)
+
+
+@direction
+@require_POST
+def take_out(request, pk, user_id):
+    """« Retirer » depuis le compte d'une personne qui change de rôle ou qui part (FR-031) : d'un
+    groupe archivé aussi, puis retour à la liste de ses groupes. Un sous-traitant quitte un groupe
+    par les étapes de ses chantiers : 404 ici."""
+    group = group_or_404(pk)
+    person = get_object_or_404(get_user_model().objects.staff(), pk=user_id)
+    try:
+        services.remove_member(group, actor=request.user, user=person, even_archived=True)
+    except ValidationError as error:
+        for text in error.messages:
+            messages.error(request, text)
+    else:
+        messages.success(
+            request, f"{person.display_name} ne fait plus partie du groupe « {group.name} »."
+        )
+    return redirect("accounts:open_work", pk=person.pk)
 
 
 @direction

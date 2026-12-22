@@ -1,11 +1,11 @@
 """Une action sans retour demande d'abord (décision 11 du plan, D-392).
 
-Un bouton qui retire, efface, annule, arrête, désactive, déconnecte, ferme, fait quitter, met fin à
-un accès ou réinitialise n'agit jamais au premier clic. Il est dans un encadré (élément details)
-qui dit ce qui va disparaître, avec le bouton rouge et « Annuler » (core/_cancel.html) ; ou sur
-une page qui pose la question,
-avec le bouton rouge et un lien « Annuler ». Un nouveau bouton de ce genre sans confirmation fait
-échouer ces essais : une exception s'écrit ici, avec sa raison (retour possible en un clic).
+Un bouton qui retire, efface, annule, arrête, désactive, déconnecte, défait, ferme, fait quitter,
+met fin à un accès ou réinitialise n'agit jamais au premier clic. Il est dans un encadré (élément
+details) qui dit ce qui va disparaître, avec le bouton rouge et « Annuler » (core/_cancel.html) ;
+ou sur une page qui pose la question, avec le bouton rouge et un lien « Annuler ». Un nouveau
+bouton de ce genre sans confirmation fait échouer ces essais : une exception s'écrit ici, avec sa
+raison (retour possible en un clic).
 Lecture des gabarits ; deux pages rendues pour le lien « Annuler ».
 """
 
@@ -19,7 +19,8 @@ from django.test import RequestFactory
 
 APPS = Path(settings.BASE_DIR) / "apps"
 VERBS = re.compile(
-    r"(Retirer|Effacer|Supprimer|Annuler|Arrêter|Désactiver|Déconnecter|Fermer|Quitter|Vider"
+    r"(Retirer|Effacer|Supprimer|Annuler|Arrêter|Désactiver|Déconnecter|Défaire|Fermer|Quitter"
+    r"|Vider"
     # Gestes du bureau sur un compte (relecture « décidé contre fait », point 18 de f4).
     r"|Mettre fin|Réinitialiser)\b"
 )
@@ -32,7 +33,7 @@ CANCEL_LINK = re.compile(r"<a\b[^>]*>\s*Annuler\s*</a>")
 
 # Gestes qui se défont en un clic, ou qui relèvent d'un autre lot : leur raison est écrite.
 EXEMPT = {
-    ("interventions/phrases/list.html", "Désactiver"): "« Réactiver » rend la phrase en un clic.",
+    ("interventions/phrases/update.html", "Désactiver"): "« Réactiver » rend la phrase en un clic.",
     ("stock/_today.html", "Annuler"): (
         "c'est le retour de la prise qu'on vient de noter ; la prise se refait aussitôt."
     ),

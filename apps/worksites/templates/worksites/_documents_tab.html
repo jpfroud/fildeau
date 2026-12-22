@@ -1,11 +1,11 @@
-{# Onglets « Plans » et « Documents » (FR-040, FR-041) : le terrain ne reçoit que ceux visibles par l'équipe et sans prix ; les cases ne sont écrites que pour le bureau. #}
+{% load texts %}{# Onglets « Plans » et « Documents » (FR-040, FR-041) : le terrain ne reçoit que ceux visibles par l'équipe et sans prix ; les cases ne sont écrites que pour le bureau. #}
 <section class="ws-docs-block" aria-labelledby="ws-docs-title">
   <h2 id="ws-docs-title" class="visually-hidden">{% if kind == "plan" %}Plans{% else %}Documents{% endif %}</h2>
   {% if items %}
     <ul class="ws-docs">
       {% for item in items %}
         <li class="ws-doc">
-          <a class="ws-doc-link {% if kind == "plan" %}i-plan{% elif item.is_pdf %}i-file{% else %}i-image{% endif %}" href="{{ item.url }}"><span class="ws-doc-title">{{ item.title }}</span><span class="hint">{{ item.at|date:"d.m.Y" }}{% if item.title != item.original_name %} · {{ item.original_name }}{% endif %}</span></a>
+          <a class="ws-doc-link {% if kind == "plan" %}i-plan{% elif item.is_pdf %}i-file{% else %}i-image{% endif %}" href="{{ item.url }}"><span class="ws-doc-title">{{ item.title }}</span><span class="hint">{{ item.at|date:"d.m.Y" }}{% if item.title != item.original_name %}{% dot %}{{ item.original_name }}{% endif %}</span></a>
           {% if office %}
             <p class="ws-doc-flags">
               {# Mêmes mots que « Documents » (lot L5, C-G2) : « Bureau seulement » et la marque « prix », lue « Contient des prix ». #}

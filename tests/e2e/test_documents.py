@@ -108,11 +108,14 @@ def _beyond(page: Page, scope: str) -> list[str]:
 def _small_targets(page: Page, scope: str = "main") -> list[str]:
     """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille. Un bouton caché à
     l'écran (« Filtrer » des filtres qui agissent au choix, D-399) n'est pas une cible : il ne
-    reparaît qu'au clavier."""
+    reparaît qu'au clavier. Le changement de page du haut est plus petit avec une souris (D-606) ;
+    au doigt, il a ses 44 px comme les autres (D-409), ce que ``_top_pages_by_finger`` mesure."""
     return page.locator(scope).first.evaluate(
         """(scope, selector) => [...scope.querySelectorAll(selector)]
           .filter((element) => element.getClientRects().length)
           .filter((element) => getComputedStyle(element).clipPath !== "inset(50%)")
+          .filter((element) => matchMedia("(pointer: coarse)").matches
+            || !element.matches(".pagination:has(~ .pagination) a"))
           .map((element) => [element, element.getBoundingClientRect()])
           .filter(([, box]) => box.width < 44 || box.height < 44)
           .map(([element, box]) => {
@@ -121,6 +124,27 @@ def _small_targets(page: Page, scope: str = "main") -> list[str]:
           })""",
         TARGETS,
     )
+
+
+def _top_pages_by_finger(page: Page) -> None:
+    """La même page au doigt (D-409) : chaque lien du changement de page du haut a ses 44 px."""
+    touch = page.context.browser.new_context(
+        storage_state=page.context.storage_state(), has_touch=True, is_mobile=True, viewport=PHONE
+    )
+    try:
+        finger = touch.new_page()
+        finger.goto(page.url)
+        links = finger.get_by_role("navigation", name="Pages, en haut de la liste").get_by_role(
+            "link"
+        )
+        expect(links.first).to_be_visible()
+        sizes = links.evaluate_all(
+            "(links) => links.map((link) => link.getBoundingClientRect())"
+            ".map((box) => [Math.round(box.width), Math.round(box.height)])"
+        )
+        assert all(width >= 44 and height >= 44 for width, height in sizes), sizes
+    finally:
+        touch.close()
 
 
 def _screen_ok(page: Page, screen: str, scope: str = "main") -> None:
@@ -145,7 +169,7 @@ def _add(page: Page, files: list, *, number="", label="", team=False, prices=Fal
     if number:
         page.get_by_label("Intervention (n°)", exact=True).check()
         page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=files)
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=files)
     if label:
         page.get_by_label(_label("Titre (facultatif)")).fill(label)
     if team:
@@ -202,7 +226,7 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     expect(page.locator("p.doc-single-place")).to_have_text(f"Rattaché à : Immeuble : {building}")
     expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
     _screen_ok(page, screen)
-    page.get_by_label(_label("Fichiers")).set_input_files(
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[_pdf(f"colonnes-{token}.pdf"), _pdf(f"schema-{token}.pdf")]
     )
     page.get_by_role("button", name="Ajouter", exact=True).click()
@@ -218,7 +242,9 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_video(f"visite-{token}.mp4")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
+        files=[_video(f"visite-{token}.mp4")]
+    )
     page.get_by_label("Montré à l'équipe", exact=True).check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     _message(page, "Document ajouté.")
@@ -231,7 +257,7 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[_pdf(f"devis-{token}.pdf"), _pdf(f"annexe-{token}.pdf")]
     )
     page.get_by_label(_label("Titre (facultatif)")).fill("Un seul titre")
@@ -288,6 +314,8 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(top).to_contain_text("Page 1 sur 2")
     bottom = page.get_by_role("navigation", name="Pages", exact=True)
     _screen_ok(page, screen)
+    if screen == "telephone":
+        _top_pages_by_finger(page)
     bottom.get_by_role("link", name="Suivante →").click()
     expect(page).to_have_url(re.compile(rf"[?&]q={token}\b"))
     expect(page.locator("a.doc-row")).to_have_count(4)
@@ -541,7 +569,7 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
     page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {WIDE}")
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(
         page.get_by_text(f"Aucune intervention ne porte le numéro « {WIDE[:20]} ».")

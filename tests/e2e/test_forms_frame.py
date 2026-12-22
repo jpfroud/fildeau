@@ -135,7 +135,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     # La tuile (D-367) : le champ du navigateur reste dedans, invisible ; elle dit le choix ; son
     # libellé ne porte que le nom du champ, comme celui de tout champ (D-364).
     tile = page.locator("main .file-tile")
-    expect(tile.locator("label.file-tile-label")).to_have_text("Fichiers")
+    expect(tile.locator("label.file-tile-label")).to_have_text("Choisir des fichiers")
     expect(tile).to_be_visible()
     tile_box = tile.bounding_box()
     assert tile_box and tile_box["height"] >= 90, tile_box
@@ -164,12 +164,29 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_sign_in_page_is_a_single_card(page: Page, screen: str):
+    """Un seul cadre à la fois (D-368), aussi hors connexion : la page est déjà la carte, son
+    formulaire n'en dessine pas une seconde ; le titre s'aligne sur les champs."""
+    page.goto(f"{BASE_URL}/connexion/")
+    seen = page.evaluate(
+        """() => {
+        const find = (s) => document.querySelector(s);
+        const border = (s) => parseFloat(getComputedStyle(find(s)).borderTopWidth);
+        const left = (s) => Math.round(find(s).getBoundingClientRect().left);
+        return {page: border('main'), form: border('main form'), title: left('main h1'),
+                field: left('main #id_username')}; }"""
+    )
+    assert seen["page"] >= 1 and seen["form"] == 0, seen
+    assert seen["title"] == seen["field"], seen
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
 @pytest.mark.parametrize(
     ("address", "title"),
     [
         ("/documents/ajouter/", "Ajouter un document"),  # lien « ← Documents » avant
         ("/interventions/nouvelle/", "Nouvelle intervention"),  # sans retour avant
-        ("/comptes/nouveau/", "Ajouter un employé"),  # sans retour avant
+        ("/employes/nouveau/", "Ajouter un employé"),  # sans retour avant
     ],
 )
 def test_one_page_head(page: Page, screen: str, address: str, title: str):

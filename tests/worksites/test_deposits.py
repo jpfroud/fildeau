@@ -18,6 +18,7 @@ from apps.core.models import AuditEntry
 from apps.worksites import finance, services
 from apps.worksites.forms import DepositForm
 from apps.worksites.models import Deposit, Worksite
+from tests import pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -252,7 +253,7 @@ def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bu
     (permis, D-332), l'excédent à la place du reste ; sans devis, « Devis à saisir »."""
     day = date(2026, 12, 1)
     finance.add_deposit(site, actor=bureau, amount=Decimal("3000"), day=day, reference="")
-    page = office.get(_add_url(site)).content.decode()
+    page = pages.as_read(office.get(_add_url(site)).content.decode())
     # Montants « CHF 12'000.00 » (lot L1, D-391), l'apostrophe échappée dans la page.
     # Point 8 de f4 dans « décidé contre fait » (décision 14) : dans l'encadré d'aide, une ligne
     # chacun, au-dessus du formulaire au téléphone et à sa droite dès 1024 px (form-with-aid).
@@ -269,13 +270,13 @@ def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bu
     form = page.index('<form method="post" class="stack ws-form"')
     assert page.index('<div class="form-with-aid">') < page.index(aid) < form
     finance.add_deposit(site, actor=bureau, amount=Decimal("9500"), day=day, reference="")
-    page = office.get(_add_url(site)).content.decode()
+    page = pages.as_read(office.get(_add_url(site)).content.decode())
     assert (
         "<li>Déjà versé CHF\xa012&#x27;500.00</li><li>CHF\xa0500.00 de plus que le devis</li>"
         in page
     )
     bare = make.worksite(bureau, name="Villa Sans Devis", quote_amount=None)
-    page = office.get(_add_url(bare)).content.decode()
+    page = pages.as_read(office.get(_add_url(bare)).content.decode())
     assert "<li>Devis à saisir</li><li>Déjà versé CHF\xa00.00</li></ul>" in page
 
 

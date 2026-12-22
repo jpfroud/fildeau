@@ -1,7 +1,19 @@
-def content_security_policy(img_sources: tuple[str, ...] = ()) -> str:
-    """Politique de contenu de Fildeau. ``img_sources`` : origines d'images ajoutées pour une
-    seule page, posées par sa vue (fond de carte de la carte du jour, lot F12, D-319) ; rien
-    d'autre ne s'élargit."""
+from django.http import Http404
+
+from . import unread_body
+
+
+def content_security_policy(
+    img_sources: tuple[str, ...] = (), form_targets: tuple[str, ...] = ()
+) -> str:
+    """Politique de contenu de Fildeau, élargie pour une seule page par sa vue :
+
+    - ``img_sources`` : origines d'images (fond de carte de la carte du jour, lot F12, D-319) ;
+    - ``form_targets`` : origines où un formulaire de la page peut mener, redirection comprise
+      (départ de l'autorisation bexio, lot F13, revue RV1 : Chrome applique ``form-action`` à
+      la redirection qui suit l'envoi).
+
+    Rien d'autre ne s'élargit."""
     return "; ".join(
         [
             "default-src 'self'",
@@ -12,7 +24,7 @@ def content_security_policy(img_sources: tuple[str, ...] = ()) -> str:
             "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'none'",
-            "form-action 'self'",
+            " ".join(["form-action 'self'", *form_targets]),
             "frame-ancestors 'none'",
         ]
     )
@@ -49,6 +61,34 @@ class HeadAsGetMiddleware:
         else:
             response.content = b""
         return response
+
+
+class UnreadBodyMiddleware:
+    """Réponse donnée sans avoir lu l'envoi (session terminée, page inconnue) : l'envoi est reçu
+    et jeté, dans des limites fixes, pour que la réponse arrive au navigateur (``unread_body``,
+    D-550). Au-dessus de tout ce qui peut répondre."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return unread_body.finish(request, self.get_response(request))
+
+
+class PlainAddressMiddleware:
+    """Une adresse qui contient un caractère nul n'existe pas (404), quelle que soit la page :
+    aucun texte de l'application n'en contient et la base les refuse (D-558). Ce qui vient d'un
+    formulaire est contrôlé par ses champs."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if "\0" in request.path_info or "%00" in request.META.get("QUERY_STRING", ""):
+            raise Http404("Caractère nul dans l'adresse.")
 
 
 class SecurityHeadersMiddleware:

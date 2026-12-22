@@ -147,6 +147,16 @@ def test_office_gets_the_phone_home_after_the_dashboard(login_client, bureau, te
     assert _unique_ids(page)
 
 
+@pytest.mark.parametrize(("who", "copies"), [("direction", 2), ("bureau", 2), ("technicien", 1)])
+def test_the_date_of_a_home_is_written_in_full(monkeypatch, request, login_client, who, copies):
+    """s1-07, s1-13 (D-604) : « Mardi 17 novembre 2026 » sous « Tableau de bord » et sous
+    « Bonjour », jamais « Mardi 17.11.2026 » ; l'accueil du sous-traitant a son propre essai."""
+    monkeypatch.setattr(planning, "today", lambda: date(2026, 11, 17))
+    page = _home(login_client(request.getfixturevalue(who)))
+    assert page.count('<p class="page-date">Mardi 17 novembre 2026</p>') == copies
+    assert "Mardi 17.11.2026" not in page
+
+
 def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, technicien):
     today = planning.today()
     factories.planned(bureau, [technicien], today, "matin", priority=Priority.URGENT)
@@ -406,7 +416,9 @@ def test_the_day_of_a_technician_follows_the_order_of_the_day(
     assert _names(other.items) == ["Pose du jour", job.number, "Raccords tardifs"]
     page = _home(login_client(technicien))
     assert page.index(job.number) < page.index("Pose du jour") < page.index("Raccords tardifs")
-    assert page.count('class="ws-job-moment"') == 1 and "· 13:30–16:00" in page
+    # Le moment, après le point de « {% dot %} » (D-407) ; rien pour toute la journée.
+    assert page.count('class="ws-job-moment"') == 1
+    assert '<span class="dot"> </span><span class="ws-job-moment">13:30–16:00</span>' in page
 
 
 def test_a_step_comes_before_a_job_of_the_same_moment(monday, bureau, technicien):

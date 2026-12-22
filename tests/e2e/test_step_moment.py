@@ -16,7 +16,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import logout
-from tests.e2e.test_timesheets import _ensure_company_hours, _set_canton
+from tests.e2e.test_timesheets import _ensure_canton, _ensure_company_hours
 from tests.e2e.test_worksites import (  # noqa: F401 (fixture automatique)
     BASE_URL,
     TEAM,
@@ -115,16 +115,14 @@ def test_a_morning_step_from_the_office_to_the_technician(page: Page, new_contex
     name = f"Villa Matinale {token}"
     first = _next_monday()
     # « Disponible » demande les horaires de l'entreprise, les absences tenues et les jours fériés
-    # connus (FR-011) : la Direction assure les horaires, choisit un canton le temps du parcours
-    # et remet celui d'avant, même après un échec (comme le parcours des heures).
+    # connus (FR-011) : la Direction assure les horaires et un canton, comme le parcours des heures.
+    # Un canton choisi ne s'efface plus (I-11, D-428) : ses jours fériés, tous décochés, restent des
+    # jours de travail pour les autres parcours.
     boss = new_context(viewport=DESKTOP).new_page()
     _login(boss, "direction.demo")
     _ensure_company_hours(boss)
-    canton = _set_canton(boss, "GE")
-    try:
-        _office_then_technician(page, token, name, first)
-    finally:
-        _set_canton(boss, canton)
+    _ensure_canton(boss)
+    _office_then_technician(page, token, name, first)
 
 
 def _office_then_technician(page: Page, token: str, name: str, first) -> None:
@@ -144,7 +142,8 @@ def _office_then_technician(page: Page, token: str, name: str, first) -> None:
         page.goto(f"{BASE_URL}/mes-interventions/semaine/?semaine={monday.isoformat()}")
         card = page.locator(".ws-job", has_text=STEP).first
         if card.count():
-            expect(card.locator(".ws-job-moment")).to_have_text("· Matin")
+            # Le « · » est dessiné par « {% dot %} » devant le moment (D-407).
+            expect(card.locator(".ws-job-moment")).to_have_text("Matin")
             break
     else:
         pytest.fail("L'étape du matin n'est pas dans la semaine du technicien.")

@@ -96,16 +96,37 @@ def test_the_photo_is_reduced_before_it_is_turned(monkeypatch):
     """Tourner l'image réduite, pas l'image entière : pas de copie de plusieurs centaines de Mo
     pour un grand PNG ou WebP (revue de la PR 11). Le cadre est carré : même résultat."""
     seen = []
-    transpose = ImageOps.exif_transpose
+    upright = photos._upright
 
-    def spy(image, **options):
+    def spy(image):
         seen.append(image.size)
-        return transpose(image, **options)
+        return upright(image)
 
-    monkeypatch.setattr(photos.ImageOps, "exif_transpose", spy)
+    monkeypatch.setattr(photos, "_upright", spy)
     with _opened(photos.reduce(files.image("grand.png", "PNG", (3000, 2000)))) as image:
         assert image.size == (2048, 1365)
     assert seen == [(2048, 1365)]
+
+
+@pytest.mark.parametrize("orientation", [None, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+def test_each_orientation_is_turned_like_pillow(orientation):
+    """Le redressement propre à Fildeau (D-552) donne la même image que celui de Pillow."""
+    image = Image.effect_noise((40, 30), 64).convert("RGB")
+    if orientation is not None:
+        image.getexif()[ORIENTATION] = orientation
+    ours, pillow = photos._upright(image), ImageOps.exif_transpose(image)
+    assert ours.size == pillow.size
+    assert ours.tobytes() == pillow.tobytes()
+
+
+def test_unusual_camera_information_does_not_prevent_a_readable_photo():
+    """D-552 : une photo lisible est gardée, même si l'appareil a noté le reste à sa façon (ici
+    le nom du logiciel sous la forme d'une fraction)."""
+    entries = struct.pack("<HHII", ORIENTATION, 3, 1, 6) + struct.pack("<HHII", 0x0131, 5, 1, 38)
+    exif = b"Exif\0\0II*\0" + struct.pack("<IH", 8, 2) + entries + struct.pack("<III", 0, 1, 2)
+    with _opened(photos.reduce(_jpeg((300, 200), exif=exif))) as image:
+        assert image.size == (200, 300)
+        assert not image.getexif()
 
 
 def test_a_png_or_webp_too_large_to_decode_whole_is_refused(monkeypatch):

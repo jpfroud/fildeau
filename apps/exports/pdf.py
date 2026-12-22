@@ -10,6 +10,7 @@ paragraphes de ReportLab (aucune image, aucun lien, aucune police ne vient d'une
 import html
 import io
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass
 from functools import partial
@@ -40,6 +41,10 @@ BOLD = "DejaVuSans-Bold"
 pdfmetrics.registerFont(TTFont(FONT, str(FONTS / "DejaVuSans.ttf")))
 pdfmetrics.registerFont(TTFont(BOLD, str(FONTS / "DejaVuSans-Bold.ttf")))
 pdfmetrics.registerFontFamily(FONT, normal=FONT, bold=BOLD, italic=FONT, boldItalic=BOLD)
+# Ces polices servent à tous les fils (gunicorn à fils) ; en écrivant un PDF, ReportLab lit le
+# fichier de la police avec une position commune (TTFontFile._pos). Deux rapports écrits en même
+# temps mêlaient ces lectures (IndexError, rapport faux) : un seul s'écrit à la fois (D-375).
+_BUILD_LOCK = threading.Lock()
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 2 * cm
@@ -159,6 +164,8 @@ class Report:
     hours: tuple[HoursRow, ...] = ()
     hour_totals: tuple[Total, ...] = ()
     hours_total: str = ""
+    counted: str = ""
+    counted_workers: tuple[str, ...] = ()
     material: tuple[MaterialRow, ...] = ()
     report: str = ""
     photos: tuple[Photo, ...] = ()
@@ -260,6 +267,13 @@ def _added(text: str, added_after: bool) -> str:
 
 
 def _hours(report: Report) -> list:
+    if report.counted:
+        # La durée comptée seule, celle de la facture (cahier de recette, V4).
+        shown = []
+        if report.counted_workers:
+            shown.append(_paragraph(f"Intervenants : {', '.join(report.counted_workers)}"))
+        shown.append(_paragraph(f"Durée : {report.counted}, trajet compris", TOTAL_ALL))
+        return _section("Heures", *shown)
     if not report.hours:
         return _section("Heures", _paragraph("Aucune heure saisie."))
     table = _table(
@@ -409,5 +423,6 @@ def render(report: Report) -> bytes:
         initialFontName=FONT,
     )
     footer = f"Rapport établi le {report.produced_on} · Intervention {report.number}"
-    document.build(_story(report), canvasmaker=partial(_NumberedCanvas, footer=footer))
+    with _BUILD_LOCK:
+        document.build(_story(report), canvasmaker=partial(_NumberedCanvas, footer=footer))
     return buffer.getvalue()

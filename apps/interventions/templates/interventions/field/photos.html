@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Photos · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -25,7 +26,7 @@
       <div class="field photo-label-choice{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
       <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
       {% include "interventions/field/_send.html" %}
-      <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button></div>
+      <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button> {% include "interventions/field/_cancel.html" %}</div>
     </form>
     </div>
     <section class="entry-noted" aria-labelledby="photos-envoyees">
@@ -36,7 +37,7 @@
             <li>
               {# Vignette comme sur le rapport (s1-09, T026) ; le nom du fichier nomme le lien. #}
               <a class="name photo-name" href="{% url 'attachments:serve' photo.pk %}">{% if photo.has_thumbnail %}<img class="photo-row-img" src="{% url 'attachments:thumb' photo.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"> {% endif %}<span>{{ photo.original_name }}</span></a>
-              <span class="hint">{% if photo.label %}{{ photo.get_label_display }} · {% endif %}ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
+              <span class="hint">{% if photo.label %}{{ photo.get_label_display }}{% dot %}{% endif %}ajoutée par {{ photo.uploaded_by.display_name }}{% dot %}{{ photo.size|filesizeformat }}</span>
               {% url 'field:photo_label' intervention.number photo.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url %}
               {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=photo.original_name %}{% endif %}
             </li>

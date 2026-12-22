@@ -26,8 +26,9 @@ UNKNOWN_LABEL = "Choisissez « Avant », « Pendant », « Après » ou aucune �
 
 
 def check(uploaded) -> CheckedFile:
-    """Contenu reconnu (PDF ou image JPEG, PNG, WebP) et 20 Mo au plus, ou ValidationError."""
-    return check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE)
+    """Contenu reconnu (PDF ou image JPEG, PNG, WebP) et 20 Mo au plus, ou ValidationError.
+    Une image perd sa position et les informations du téléphone : l'envoi en est changé."""
+    return check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE, strip_details=True)
 
 
 def attachments_visible_to(user):

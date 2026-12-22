@@ -38,7 +38,7 @@ MAX_ID_DIGITS = 18
 def home(request):
     """Accueil du sous-traitant (s1-07, R9, FR-016) : ses chiffres, « Aujourd'hui » ou « À
     venir » avec ses étapes comme l'accueil d'un technicien de la même équipe, ses étapes en
-    retard, puis « Accès rapide » (« Chantiers », « Groupes de discussion »). Aucune lecture
+    retard, puis « Accès rapide » (« Chantiers », « Groupes »). Aucune lecture
     des interventions ; la même page à tout écran."""
     user = request.user
     day = planning.today()
@@ -215,7 +215,8 @@ def password(request, pk):
         messages.success(
             request,
             "Nouveau mot de passe provisoire enregistré : communiquez-le de vive voix. Ses "
-            "sessions sont fermées ; il le changera à sa prochaine connexion.",
+            "sessions sont fermées et ses appareils retirés des notifications ; il le changera à "
+            "sa prochaine connexion.",
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/password.html", {"person": person, "form": form})
@@ -230,7 +231,7 @@ def two_factor_reset(request, pk):
     services.reset_two_factor(person, actor=request.user)
     messages.success(
         request,
-        "Double authentification réinitialisée : ses sessions sont fermées ; il l'activera "
-        "à nouveau à sa prochaine connexion.",
+        "Double authentification réinitialisée : ses sessions sont fermées et ses appareils "
+        "retirés des notifications ; il l'activera à nouveau à sa prochaine connexion.",
     )
     return redirect("subcontractors:detail", pk=person.pk)

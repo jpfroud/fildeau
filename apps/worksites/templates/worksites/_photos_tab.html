@@ -1,4 +1,4 @@
-{# Onglet « Photos » : toutes les photos du chantier, les plus récentes d'abord, avec leur étape (FR-014). #}
+{% load texts %}{# Onglet « Photos » : toutes les photos du chantier, les plus récentes d'abord, avec leur étape (FR-014). #}
 <section class="ws-photos-block" aria-labelledby="ws-photos-title">
   <h2 id="ws-photos-title" class="visually-hidden">Photos</h2>
   {% if sheet.photos %}
@@ -6,7 +6,7 @@
       {% for photo in sheet.photos %}
         <li class="ws-gallery-item">
           <a class="ws-thumb ws-thumb--large" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a>
-          <p class="hint">{{ photo.author }} · {{ photo.at|date:"d.m.Y" }}{% if photo.step_label %} · étape « {{ photo.step_label }} »{% endif %}</p>
+          <p class="hint">{{ photo.author }}{% dot %}{{ photo.at|date:"d.m.Y" }}{% if photo.step_label %}{% dot %}étape « {{ photo.step_label }} »{% endif %}</p>
           {% if photo.can_remove and not sheet.closed %}
             <details class="remove">
               <summary class="link-button">Retirer<span class="visually-hidden"> la photo {{ photo.name }}</span></summary>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Jours fériés et fermetures{% endblock %}
 {% block content %}
   <h1 class="page-title i-gear">Paramètres</h1>
@@ -7,41 +7,42 @@
   <div class="list-bar">{% section_tabs %}</div>
   <p class="hint">Ces jours sont fermés au planning et ne comptent pas dans les vacances.</p>
   {# A-F21 (D-394) : la règle d'abord ; les cas particuliers, repliés. #}
-  <details class="hint-more"><summary>Jours fériés communaux, demi-journées, report du dimanche</summary><p class="hint">Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p></details>
+  <details class="hint-more"><summary class="i-chevron-right">Jours fériés communaux, demi-journées, report du dimanche</summary><p class="hint">Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p></details>
   {% if not canton %}<p class="notice">Canton pas encore choisi : aucun jour férié n'est connu, et le planning n'affiche « Disponible » pour personne.</p>{% endif %}
   <section aria-labelledby="jours-feries">
-    <div class="card-head">
-      <h2 id="jours-feries">Jours fériés {{ year }}{% if canton_name %} · {{ canton_name }}{% endif %}</h2>
-      <nav class="week-nav" aria-label="Années">
-        <a href="?annee={{ year|add:'-1' }}">{{ year|add:"-1" }}</a>
-        <a href="?annee={{ year|add:'1' }}">{{ year|add:"1" }}</a>
+    {# « ‹ 2025 » et « 2027 › » sur une seule rangée, sous le titre quand il prend la largeur (I-11, D-428). #}
+    <div class="emp-years-head">
+      <h2 id="jours-feries" class="ts-card-title i-calendar"><span>Jours fériés {{ year }}{% if canton_name %}{% dot %}{{ canton_name }}{% endif %}</span></h2>
+      <nav class="emp-years" aria-label="Années">
+        <a class="button secondary i-chevron-left" href="?annee={{ year|add:'-1' }}"><span class="visually-hidden">Année </span>{{ year|add:"-1" }}</a>
+        <a class="button secondary emp-year-next i-chevron-right" href="?annee={{ year|add:'1' }}"><span class="visually-hidden">Année </span>{{ year|add:"1" }}</a>
       </nav>
     </div>
     <form method="post" action="{% url 'staff:holidays' %}?annee={{ year }}" novalidate>
       {% csrf_token %}
       {% if form.errors %}
-        <div class="errors" role="alert"><p>Les jours fériés ne sont pas enregistrés : corrigez les éléments signalés.</p></div>
+        <div class="errors" role="alert"><p>Les jours fériés ne sont pas enregistrés&nbsp;: corrigez les éléments signalés.</p></div>
       {% endif %}
-      <div class="field{% if form.canton.errors %} has-error{% endif %}">{{ form.canton.as_field_group }}</div>
+      <div class="field emp-canton{% if form.canton.errors %} has-error{% endif %}">{{ form.canton.as_field_group }}</div>
       {% if canton %}
         <div class="field{% if form.observed.errors %} has-error{% endif %}">{{ form.observed.as_field_group }}</div>
-        <p class="hint">Un jour décoché vaut chaque année ; le planning le traite comme un jour ouvré.</p>
+        <p class="hint">Un jour décoché est travaillé, cette année et les suivantes.</p>
       {% endif %}
       <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
     </form>
   </section>
   <section aria-labelledby="fermetures">
-    <h2 id="fermetures">Fermetures</h2>
+    <h2 id="fermetures" class="ts-card-title i-lock">Fermetures</h2>
     {% if closures %}
-      <ul class="appointments">
+      <ul class="emp-lines emp-lines--own">
         {% for closure in closures %}
-          <li>
-            <p><strong>{{ closure.label }}</strong> · {% if closure.start_date == closure.end_date %}le {{ closure.start_date|date:"d.m.Y" }}{% else %}du {{ closure.start_date|date:"d.m.Y" }} au {{ closure.end_date|date:"d.m.Y" }}{% endif %}</p>
-            <details class="remove">
+          <li class="emp-line">
+            <p class="emp-line-text"><strong class="emp-line-name">{{ closure.label }}</strong> <span>{{ closure.start_date|period:closure.end_date|capfirst }}</span></p>
+            <details class="remove emp-line-act">
               <summary class="button secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></summary>
               <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">
                 {% csrf_token %}
-                <p>Retirer la fermeture « {{ closure.label }} » ? Ces jours redeviennent des jours de travail.</p>
+                <p>Retirer la fermeture «&nbsp;{{ closure.label }}&nbsp;»&nbsp;? Ces jours redeviennent des jours de travail.</p>
                 <div class="actions"><button type="submit" class="danger">Retirer la fermeture<span class="visually-hidden"> « {{ closure.label }} »</span></button>{% include "core/_cancel.html" %}</div>
               </form>
             </details>
@@ -52,12 +53,12 @@
       <p class="hint">Aucune fermeture en {{ year }} ni après.</p>
     {% endif %}
     <h3>Ajouter une fermeture</h3>
-    <form method="post" action="{% url 'staff:closure_add' %}" novalidate>
+    <form method="post" action="{% url 'staff:closure_add' %}" class="emp-short-form" novalidate>
       {% csrf_token %}
       {% if closure_form.errors %}
-        <div class="errors" role="alert"><p>La fermeture n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+        <div class="errors" role="alert"><p>La fermeture n'est pas enregistrée&nbsp;: corrigez les éléments signalés.</p></div>
       {% endif %}
-      <div class="field-row">
+      <div class="field-row aligned pair">
         <div class="field{% if closure_form.start_date.errors %} has-error{% endif %}">{{ closure_form.start_date.as_field_group }}</div>
         <div class="field{% if closure_form.end_date.errors %} has-error{% endif %}">{{ closure_form.end_date.as_field_group }}</div>
       </div>

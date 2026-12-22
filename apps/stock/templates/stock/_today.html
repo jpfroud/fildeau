@@ -1,4 +1,4 @@
-{% load stock_ui %}
+{% load stock_ui texts %}
 {# « Mes prises du jour » (FR-015) : prises du jour suisse de la personne, non annulées ; « Annuler » sauf pour une prise dont la ligne a été retirée ou corrigée, ou dont l'unité a changé : la raison est écrite (FR-017). #}
 <section class="take-today" aria-labelledby="take-today-title">
   <h2 id="take-today-title">Mes prises du jour</h2>
@@ -7,7 +7,7 @@
       {% for item in takes %}{% with movement=item.movement %}
         <li class="take-done">
           <span class="take-what">{{ item.quantity|qty }} {{ movement.unit }} {{ movement.article.name }}</span>
-          <span class="take-target">{% if movement.intervention_id %}Intervention {{ movement.intervention.number }}{% elif movement.worksite_id %}Chantier {{ movement.worksite.name }}{% else %}Rien de précis{% endif %} · {{ movement.created_at|time:"H:i" }}</span>
+          <span class="take-target">{% if movement.intervention_id %}Intervention {{ movement.intervention.number }}{% elif movement.worksite_id %}Chantier {{ movement.worksite.name }}{% else %}Rien de précis{% endif %}{% dot %}{{ movement.created_at|time:"H:i" }}</span>
           {% if item.can_cancel %}
             <form method="post" action="{% url 'stock:take_cancel' movement.pk %}" class="take-cancel" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
               {% csrf_token %}

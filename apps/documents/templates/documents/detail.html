@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ document.title }}{% endblock %}
 {% block content %}
   {# Fiche d'un document (C-G13, point 1 de f4 dans « décidé contre fait ») : la nature en titre de page comme « Dépannage » ; la grande carte porte le nom, l'icône, la visibilité et les gestes (ouvrir ou télécharger ; Modifier et Retirer au bureau) ; une seule carte de faits à trois colonnes ; l'aperçu seulement pour une image ou une vidéo. « Télécharger » toujours ; une vidéo se lit sur place et se télécharge toujours (R5). #}
@@ -37,9 +38,9 @@
 
   <section class="card doc-facts" aria-label="Rattachement, ajout et fichier">
     <dl class="ws-facts">
-      <div><dt>Rattaché à</dt><dd>{% if target_url %}<a href="{{ target_url }}">{{ target_label }}</a>{% else %}{{ target_label }}{% endif %}</dd></div>
+      <div><dt>Rattaché à</dt><dd>{% if target_url %}<a href="{{ target_url }}">{{ target_label|dotted }}</a>{% else %}{{ target_label|dotted }}{% endif %}</dd></div>
       <div><dt>Ajouté</dt><dd>Le {{ document.uploaded_at|date:"d.m.Y" }} à {{ document.uploaded_at|time:"H:i" }}, par {{ author }}</dd></div>
-      <div><dt>Fichier</dt><dd class="doc-file-name">{{ document.original_name }} · {{ document.size|filesizeformat }}</dd></div>
+      <div><dt>Fichier</dt><dd class="doc-file-name">{{ document.original_name }}{% dot %}{{ document.size|filesizeformat }}</dd></div>
     </dl>
   </section>
 

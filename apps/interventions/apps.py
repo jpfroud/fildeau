@@ -10,15 +10,19 @@ class InterventionsConfig(AppConfig):
     def ready(self):
         # Le répertoire affiche l'historique des demandes sans dépendre de cette app. L'état du
         # jour de la page « Employés » est calculé par l'app des employés (lot F4, revue R1).
+        from apps.accounts import open_work
         from apps.core import search
         from apps.directory import history
 
         from .history import place_history, requester_history
+        from .open_work import assigned
         from .search import InterventionSearch
 
         # Après les entretiens, les documents et les chantiers (A-G3) : jusqu'à vingt cartes.
         history.register(place_history, last=True)
         # Ses interventions sur la fiche d'un demandeur (lot L5, D-490).
         history.register_requester(requester_history)
+        # Ce qui est encore au nom d'une personne qui part (lot L6, D-540).
+        open_work.register(open_work.INTERVENTIONS, assigned)
         # Groupe « Interventions » de la recherche globale (lot F8, R6).
         search.register("interventions", InterventionSearch())

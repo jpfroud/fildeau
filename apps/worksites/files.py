@@ -42,7 +42,8 @@ def locked_open(worksite: Worksite) -> Worksite:
 
 def _check_open_to(actor, worksite: Worksite) -> None:
     """Sous-traitant (lot F11, FR-023) : sur un chantier terminé ou facturé, rien ne s'ajoute
-    (relu sous le verrou du chantier : la vue l'a déjà dit, une fin entre-temps est refusée)."""
+    ni ne se retire (relu sous le verrou du chantier : la vue l'a déjà dit, une fin entre-temps
+    est refusée)."""
     if actor.is_subcontractor and closed_to_subcontractors(worksite):
         raise ValidationError(FROZEN_FOR_FIELD)
 
@@ -125,6 +126,7 @@ def add_photos(
 def remove_photo(photo: Photo, *, actor) -> bool:
     """Retrait doux d'une photo ; la photo du chantier choisie est vidée si c'était elle."""
     current = locked_open(photo.worksite)
+    _check_open_to(actor, current)
     locked = Photo.objects.select_for_update().get(pk=photo.pk)
     if locked.removed_at is not None:
         return False
@@ -171,6 +173,7 @@ def add_observation(
 def remove_observation(observation: Observation, *, actor) -> bool:
     """Retrait doux d'une observation ; ses photos restent sur le chantier."""
     current = locked_open(observation.worksite)
+    _check_open_to(actor, current)
     locked = Observation.objects.select_for_update().get(pk=observation.pk)
     if locked.removed_at is not None:
         return False

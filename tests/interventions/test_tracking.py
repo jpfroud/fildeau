@@ -20,10 +20,12 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 URL = "/suivi/"
-# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132).
+# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132) ; même gabarit
+# que les autres listes, « Urgent » sous le numéro (D-452).
 ROW_NUMBER = re.compile(
-    r'<td class="number">(?:<span class="row-icon [^"]+" aria-hidden="true"></span>)?'
-    r'<a href="[^"]+">(\d{4}-\d{4,})</a>'
+    r'<td class="number"><div class="row-lead">'
+    r'<span class="row-icon [^"]+" aria-hidden="true"></span>'
+    r'<span class="row-name"><a href="[^"]+">(\d{4}-\d{4,})</a>'
 )
 
 
@@ -356,3 +358,13 @@ def test_a_building_gone_shows_no_list(office, bureau, value):
     assert "corrigez le filtre signalé" in page
     assert f"<p>{escape(tracking.PLACE_GONE)}</p>" in page
     assert ROW_NUMBER.findall(page) == []
+
+
+def test_an_empty_list_says_whether_filters_hide_it(office):
+    # Cahier de recette : sans filtre, rien n'est à traiter ; avec un filtre, rien n'y correspond.
+    page = office.get(URL).content.decode()
+    assert "Aucune intervention à traiter pour l'instant." in page
+    assert "ne correspond à ces filtres" not in page
+    page = office.get(URL, {"q": "introuvable"}).content.decode()
+    assert "Aucune intervention ne correspond à ces filtres." in page
+    assert "à traiter pour l'instant" not in page

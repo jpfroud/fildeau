@@ -59,9 +59,11 @@ def first_day(user) -> date:
 
 
 def ever_tracked(user) -> bool:
-    """Suivie, ou l'a été : ses heures restent lisibles depuis sa fiche (spec, cas limites)."""
+    """Suivie, ou l'a été : ses heures restent lisibles depuis sa fiche (spec, cas limites). Un
+    compte désactivé qui intervenait l'a été, même sans une seule saisie : ses semaines pas
+    validées y mènent (lot L6, D-540)."""
     return (
-        tracked(user)
+        user.is_field_worker
         or TimeEntry.objects.filter(worker=user).exists()
         or Overtime.objects.filter(worker=user).exists()
         or WeekValidation.objects.filter(worker=user).exists()

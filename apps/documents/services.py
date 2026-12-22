@@ -71,7 +71,7 @@ def _check(uploaded):
     if video.sniff(uploaded) or PurePosixPath(name.lower()).suffix in VIDEO_EXTENSIONS:
         return video.check(uploaded)
     try:
-        return check_file(uploaded, max_size=DOCUMENT_MAX_SIZE)
+        return check_file(uploaded, max_size=DOCUMENT_MAX_SIZE, strip_details=True)
     except ValidationError as error:
         if _V1_UNKNOWN in error.messages[0]:
             raise ValidationError(

@@ -3,7 +3,7 @@ rappel sans photo et réouverture ; photos et observations ; jamais le devis, le
 facturation ni le journal."""
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -470,7 +470,8 @@ def test_the_team_reads_the_works_newest_first_without_any_state(
     field, site, step, bureau, technicien
 ):
     first = extras.add(site, actor=technicien, text="Premier travail fictif", step=step)
-    ExtraWork.objects.filter(pk=first.pk).update(created_at=first.created_at.replace(year=2025))
+    # Plus d'un an avant (et non « la même date en 2025 », qui n'existe pas un 29 février).
+    ExtraWork.objects.filter(pk=first.pk).update(created_at=first.created_at - timedelta(days=400))
     extras.add(site, actor=bureau, text="Second travail fictif")
     gone = extras.add(site, actor=technicien, text="Travail retiré fictif")
     extras.remove(gone, actor=technicien)
@@ -521,7 +522,8 @@ def test_the_team_never_sets_the_moment_and_nothing_changes(frozen, field, site,
 def test_the_team_reads_the_moment_beside_the_dates(frozen, field, site, bureau, technicien):
     step = make.step(site, bureau, label="Dépose", team=[technicien])
     services.update_step(step, actor=bureau, slot="matin")
-    page = field.get(_detail(site)).content.decode()
+    # Le « · » comme on le lit, qu'il soit écrit à la main ou par « {% dot %} » (D-407).
+    page = pages.as_read(field.get(_detail(site)).content.decode())
     assert '14.12.2026 · <span class="stp-when">Matin</span>' in page
 
 

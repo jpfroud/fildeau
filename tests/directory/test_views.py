@@ -159,6 +159,18 @@ def test_the_person_sheet_is_in_cards_with_modify_on_its_page(office, bureau):
     assert person.phone == "000 999 99 99"
 
 
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [("logement", "N° ou nom du logement"), ("partie_commune", "Emplacement")],
+)
+def test_location_page_says_the_short_label_of_its_kind(office, kind, label):
+    """Le libellé court de la nature du lieu, comme dans « Nouvelle intervention » (D-468)."""
+    place = factories.location(kind=kind, designation="Buanderie")
+    page = office.get(reverse("directory:location_update", args=[place.pk])).content.decode()
+    assert f'<label for="id_designation">{label}</label>' in page
+    assert "N° ou désignation du logement" not in page
+
+
 def test_person_details_correction_is_journaled_without_values(office, bureau):
     person = factories.person(phone="000 000 00 00")
     # Adresse de la fiche : une page ouverte avant le déploiement y envoie encore son formulaire

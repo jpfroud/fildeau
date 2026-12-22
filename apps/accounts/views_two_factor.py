@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
-from apps.core.policies import access_policy, public_view
+from apps.core.policies import access_policy, public_view, reads_anonymous_body
 
 from . import qr, two_factor
 from .forms import ConfirmCodeForm, LoginCodeForm, LoginRecoveryForm, TotpCodeForm
@@ -57,6 +57,12 @@ def _refused(form, result, kind: str) -> int:
 
 def _codes_left_message(left: int):
     url = reverse("accounts:two_factor_recovery_codes")
+    if not left:
+        return format_html(
+            "Code de secours accepté ; c'était le dernier. "
+            '<a href="{}">Faites-en de nouveaux</a>.',
+            url,
+        )
     if left <= two_factor.RECOVERY_FEW:
         return format_html(
             "Code de secours accepté ; il ne vous en reste que {}. "
@@ -79,7 +85,7 @@ def _login_step(request, kind: str):
     try:
         user, expired = two_factor.pending_user(request)
     except two_factor.AccessEnded as ended:
-        messages.error(request, ended.user.access_ended_message())
+        messages.error(request, ended.user.refusal())
         return redirect("accounts:login")
     if user is None:
         if expired:
@@ -104,6 +110,7 @@ def _login_step(request, kind: str):
     return render(request, template, {"form": form}, status=status)
 
 
+@reads_anonymous_body
 @public_view
 @sensitive_post_parameters("code")
 @never_cache
@@ -112,6 +119,7 @@ def login_code(request):
     return _login_step(request, two_factor.TOTP)
 
 
+@reads_anonymous_body
 @public_view
 @sensitive_post_parameters("code")
 @never_cache
@@ -125,6 +133,7 @@ def login_recovery(request):
 
 def _setup_page(request, form, *, replace: bool):
     setup = two_factor.start_setup(request, request.user)
+    state = two_factor.state(request.user)
     return render(
         request,
         "accounts/two_factor_setup.html",
@@ -133,7 +142,10 @@ def _setup_page(request, form, *, replace: bool):
             "setup": setup,
             "qr": qr.svg(setup.uri, QR_TITLE),
             "replace": replace,
-            "state": two_factor.state(request.user),
+            "state": state,
+            # Aucune autre page ne s'ouvre avant l'activation (``TwoFactorPolicyMiddleware``).
+            "locked": not state.active
+            and (request.user.is_subcontractor or state.kind == "overdue"),
         },
     )
 

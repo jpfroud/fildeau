@@ -71,6 +71,10 @@ class Kind(models.TextChoices):
     CREW_MOVED = "crew_moved", "Étape déplacée"
     SITE_CANCELLED = "site_cancelled", "Chantier annulé"
     SITE_RESTORED = "site_restored", "Chantier réactivé"
+    # Heures changées ou semaine rouverte par le bureau (lot L6, D-543) : une ligne par personne et
+    # par jour de changement. Après les types de 024 : l'ordre des choix est celui des migrations
+    # (0009_crew_kinds, puis 0010_hours_changed), que ``makemigrations --check`` compare.
+    HOURS_CHANGED = "hours_changed", "Heures changées par le bureau"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -174,6 +178,9 @@ KINDS = {
         "Réponse à votre demande de correction",
         TO_MY_HOURS,
     ),
+    # Lot L6 (D-543) : texte de la cloche composé par les heures (jour et geste du bureau) ; vers
+    # l'appareil, ni jour, ni nom.
+    Kind.HOURS_CHANGED: KindInfo("{facts}", "Vos heures ont changé", TO_MY_HOURS),
     # Dépôt (spec 017, D-293) : texte de la cloche composé par le dépôt (quantité, unité, article
     # et personne, ou article et stock ; jamais un prix ni une adresse) ; vers l'appareil, le
     # libellé seulement.
@@ -212,6 +219,32 @@ KINDS = {
 # sous-traitant reçoit ; la liste ne leur ajoute ni le nom ni la rue du chantier (D-495).
 CREW_KINDS = frozenset(
     {Kind.CREW_ADDED, Kind.CREW_REMOVED, Kind.CREW_MOVED, Kind.SITE_CANCELLED, Kind.SITE_RESTORED}
+)
+# Types qu'un seul rôle reçoit (lot L6, D-549) : un compte qui quitte ce rôle perd ces lignes
+# (``services.forget_reserved``). Tous les autres s'adressent à la personne elle-même ; un type
+# ajouté se range d'un côté ou de l'autre (tests/notifications/test_role_change.py).
+OFFICE_KINDS = frozenset(
+    {
+        Kind.URGENT_ACK,
+        Kind.URGENT_TAKEN,
+        Kind.URGENT_DECLINED,
+        Kind.URGENT_UNANSWERED,
+        Kind.ORDER_RECEIVED,
+        Kind.MAINTENANCE_DUE,
+        Kind.MAINTENANCE_FAILED,
+    }
+)
+DIRECTION_KINDS = frozenset(
+    {
+        Kind.LEAVE_REQUEST,
+        Kind.LEAVE_CANCELLED,
+        Kind.WORKSITE_LATE,
+        Kind.HOURS_REQUEST,
+        Kind.STOCK_TAKEN,
+        Kind.STOCK_LOW,
+        Kind.VEHICLE_SOON,
+        Kind.VEHICLE_OVERDUE,
+    }
 )
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
@@ -285,9 +318,10 @@ class Notification(models.Model):
         on_delete=models.CASCADE,
         related_name="+",
     )
-    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages ») ; 1 pour les autres
-    # types. Valeur par défaut aussi dans la base : la version encore en service pendant la mise
-    # en ligne écrit ses lignes sans cette colonne (D-071).
+    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages »), prises au dépôt ou
+    # changements des heures d'un jour ; 1 pour les autres types. Valeur par défaut aussi dans la
+    # base : la version encore en service pendant la mise en ligne écrit ses lignes sans cette
+    # colonne (D-071).
     count = models.PositiveIntegerField("nombre de messages", default=1, db_default=1)
     worksite = models.ForeignKey(
         "worksites.Worksite",
@@ -317,6 +351,9 @@ class Notification(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Heures changées par le bureau (lot L6, D-543) : « Mes heures » s'ouvre sur la semaine de ce
+    # jour.
+    hours_day = models.DateField("jour des heures", null=True, blank=True)
     text = models.CharField("texte", max_length=MAX_TEXT)
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)

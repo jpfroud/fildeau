@@ -1,10 +1,10 @@
-{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n » ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). Lot L5 (C-G3) : « Terminer » en vert seulement sur l'étape en cours ou en retard ; au bureau, l'étape tient en une rangée serrée (ws-steps--office). #}
+{% load texts %}{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n » ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). Lot L5 (C-G3) : « Terminer » en vert seulement sur l'étape en cours ou en retard ; au bureau, l'étape tient en une rangée serrée (ws-steps--office). #}
 <li class="ws-step ws-step--{{ step.state }}" id="etape-{{ step.pk }}">
   <span class="ws-step-mark" aria-hidden="true"></span>
   <div class="ws-step-body">
     <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span></span> <span class="ws-step-label">{{ step.label }}</span></h3>
     {# Dates et moment d'un seul bloc dans la ligne flexible : ils se suivent et passent à la ligne aux espaces, le moment jamais coupé (spec 024, revue design). #}
-    <p class="ws-line i-calendar"><span>{{ step.dates }}{% if step.moment %} · <span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
+    <p class="ws-line i-calendar"><span>{{ step.dates }}{% if step.moment %}{% dot %}<span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
     {% if step.announced %}
       {# Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025), pour tous ceux qui voient la fiche. #}
       <p class="ws-line ws-announced i-check">{{ step.announced }}</p>
@@ -16,7 +16,7 @@
       <form class="ws-inline-form" method="post" action="{% if step.is_done %}{% url 'worksites:step_reopen' number step.pk %}{% else %}{% url 'worksites:step_done' number step.pk %}{% endif %}">{% csrf_token %}<button type="submit" class="link-button">{% if step.is_done %}Rouvrir{% else %}Terminer{% endif %}<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
     {% endif %}</div>
     {% if office %}
-      <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %} · terminée {{ step.done_by }}{% endif %}</p>
+      <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %}{% dot %}terminée {{ step.done_by }}{% endif %}</p>
     {% endif %}
     {% if step.gestures %}
       <div class="ws-step-actions">

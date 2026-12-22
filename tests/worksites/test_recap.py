@@ -227,4 +227,4 @@ def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau
         "photos": office.get(sheet, {"onglet": "photos"}),
     }
     for where, response in pages_.items():
-        assert signed.search(response.content.decode()), where
+        assert signed.search(pages.as_read(response.content.decode())), where

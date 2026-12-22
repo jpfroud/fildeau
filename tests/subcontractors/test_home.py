@@ -20,7 +20,7 @@ from apps.interventions import planning
 from apps.subcontractors.models import WorksiteGroup
 from apps.subcontractors.scope import OPEN_TO_SUBCONTRACTORS
 from apps.worksites import services as worksite_services
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -92,6 +92,7 @@ def test_the_same_steps_and_split_as_a_technician_of_the_team(
 def test_greeting_figures_and_today(client, subcontractor, steps):
     page = home(client)
     assert "Bonjour Sam" in page
+    assert '<p class="page-date">Lundi 21 décembre 2026</p>' in page  # en toutes lettres (D-604)
     assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
     # Relecture iOS du groupe 2, R-19 (D-539) : ce que le chiffre compte, et deux tuiles sur
     # toute la largeur, en haut comme dans « Accès rapide ».
@@ -200,7 +201,7 @@ def test_his_menu_and_tabs_without_search(client):
 
 
 def test_his_profile_shows_his_company_and_access_end(client, subcontractor, firm):
-    page = client.get(reverse("accounts:profile")).content.decode()
+    page = pages.as_read(client.get(reverse("accounts:profile")).content.decode())
     assert subcontractor.display_name in page
     assert f"Sous-traitant · {firm.name}" in page
     assert f"Accès jusqu'au {subcontractor.access_ends_on:%d.%m.%Y}" in page
@@ -229,4 +230,6 @@ def test_his_steps_of_the_day_follow_the_order_of_the_day_with_their_moment(
     make.step(site, bureau, label="Étape voisine", start=day, end=day, team=[technicien])
     page = home(client)
     assert page.index("Chape du jour") < page.index("Faïence tardive")
-    assert "· Après-midi" in page and "Étape voisine" not in page
+    # Le moment après son « · », écrit ou dessiné (D-407) : la page comme on la lit.
+    shown = re.sub(r"<[^>]+>", "", pages.as_read(page))
+    assert "· Après-midi" in shown and "Étape voisine" not in page

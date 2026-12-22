@@ -1,0 +1,27 @@
+{% comment %}
+Intervenants avec la journée de chacun (spéc. 023, D-460, D-462, D-464), commun à « Nouvelle
+intervention » et à « Planifier » : sous chaque nom, sa journée du premier jour choisi, sans motif
+d'absence. Elle se recharge quand le premier jour change (fragment « workers_day », cases cochées
+gardées) ; sans script, c'est celle du jour affiché à l'ouverture. Le nom est le libellé de la
+case, la journée sa description.
+{% endcomment %}{% load texts %}{% with rows=form.worker_rows day=form.shown_day %}
+<div id="workers-day" class="field workers-day{% if form.workers.errors %} has-error{% endif %}" hx-get="{% url 'interventions:workers_day' %}{% if intervention %}?intervention={{ intervention.number|urlencode }}{% endif %}" hx-trigger="change from:#id_start_date" hx-include="#id_start_date, #workers-day input[name='workers']:checked" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace">
+  {% if rows %}
+    <fieldset aria-describedby="workers-day-hint">
+      <legend>Intervenants</legend>
+      <div class="helptext" id="workers-day-hint">{% if day %}Sous chaque nom, sa journée du {{ day|long_day }}.{% else %}Choisissez le premier jour pour voir la journée de chacun.{% endif %}</div>
+      <div class="pick-list">
+        {% for choice, lines in rows %}
+          <label for="{{ choice.id_for_label }}">
+            <input type="checkbox" name="{{ choice.data.name }}" value="{{ choice.data.value }}" id="{{ choice.id_for_label }}" aria-labelledby="{{ choice.id_for_label }}_name"{% if lines %} aria-describedby="{{ choice.id_for_label }}_day"{% endif %}{% if choice.data.selected %} checked{% endif %}>
+            <span class="who"><span id="{{ choice.id_for_label }}_name">{{ choice.choice_label }}</span>{% if lines %}<span class="day" id="{{ choice.id_for_label }}_day">{% for line in lines %}<span>{{ line.text }}</span>{% endfor %}</span>{% endif %}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {{ form.workers.errors }}
+    </fieldset>
+  {% else %}
+    <p><strong>Intervenants</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
+  {% endif %}
+</div>
+{% endwith %}

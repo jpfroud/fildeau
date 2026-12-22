@@ -166,7 +166,7 @@ def test_a_message_reaches_the_other_browser_and_the_draft_stays(page: Page):
 
         # Pastille rouge sur la tuile de l'accueil et au menu, puis sur la rangée du groupe.
         _login(page, "technicien.demo")
-        tile = page.locator(".quick-grid a", has_text="Groupes de discussion")
+        tile = page.locator(".quick-grid a", has_text="Groupes")
         expect(tile.locator(".quick-badge")).to_be_visible()
         page.goto(f"{BASE_URL}/discussions/")
         row = page.locator("a.chat-row", has_text=name)

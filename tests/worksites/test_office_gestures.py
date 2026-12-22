@@ -16,6 +16,7 @@ from apps.core.models import AuditEntry
 from apps.worksites import files, services
 from apps.worksites.models import Photo, Step, Worksite
 from tests import files as test_files
+from tests import pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -376,7 +377,7 @@ def test_the_office_and_the_direction_add_a_step_with_its_moment(
         "15:30",
     )
     # La frise de la fiche écrit le moment à côté des dates (FR-013).
-    page = response.content.decode()
+    page = pages.as_read(response.content.decode())
     assert 'Du 14.12.2026 au 18.12.2026 · <span class="stp-when">10:00–15:30</span>' in page
 
 

@@ -24,7 +24,18 @@ from tests import factories, files, pages
 pytestmark = pytest.mark.django_db
 
 # Jamais au téléphone : facturation, prix, tiers payeur, référence du bon, teinte « facturée ».
-BILLING = ("factur", "Factur", "prix", "Prix", "CHF", "status--off", "Régie Facture SA", "BT-4521")
+BILLING = (
+    "factur",
+    "Factur",
+    "prix",
+    "Prix",
+    "CHF",
+    "status--off",
+    "status--check",
+    "status--due",
+    "Régie Facture SA",
+    "BT-4521",
+)
 SUBJECT = escape("Chasse d'eau bloquée")
 # Texte du gabarit, pas une donnée : écrit tel quel, sans échappement.
 REPORT_TITLE = "Rapport d'intervention"

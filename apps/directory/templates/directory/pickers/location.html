@@ -17,7 +17,8 @@
         <label class="choice"><input type="radio" name="location_kind" value="{{ value }}"{% if picker.kind == value %} checked{% endif %}> {{ label }}</label>
       {% endfor %}
     </fieldset>
-    <div class="field-row">
+    {# Étage et désignation côte à côte, même au téléphone, les champs alignés (D-468). #}
+    <div class="field-row aligned pair">
       <div class="field narrow{% if picker.errors.floor %} has-error{% endif %}">
         <label for="id_floor">Étage</label>
         <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true"{% endif %}{% if picker.building %}
@@ -25,7 +26,8 @@
         {% include "directory/pickers/errors.html" with errors=picker.errors.floor %}
       </div>
       <div class="field grow{% if picker.errors.designation %} has-error{% endif %}">
-        <label for="id_designation">N° ou désignation du logement, ou emplacement de la partie commune</label>
+        {# Libellé court qui suit la nature choisie, sans script (feuille commune, D-468). #}
+        <label for="id_designation"><span class="for-lodging">N° ou nom du logement</span><span class="for-common">Emplacement</span></label>
         <input type="text" id="id_designation" name="designation" value="{{ picker.values.designation }}" maxlength="100" autocomplete="off" list="common-places"{% if picker.errors.designation %} aria-invalid="true"{% endif %}{% if picker.building %}
           hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
         {% include "directory/pickers/errors.html" with errors=picker.errors.designation %}

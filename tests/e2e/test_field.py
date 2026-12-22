@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import Page, Route, expect
 
 from tests import files
+from tests.e2e.shell import duration_boxes, type_duration
 from tests.e2e.test_planning import (
     _accessible,
     _label,
@@ -179,14 +180,16 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     _accessible(phone)
     # Un envoi refusé garde la saisie, l'adresse (« ?terminer=1 ») et l'historique (QA de L3).
     history = phone.evaluate("history.length")
-    phone.get_by_label(_label("Ou une durée")).fill("1:30")
+    type_duration(phone, "Ou une durée", "1", "30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     expect(phone.get_by_text("ou une durée, pas les deux.")).to_be_visible()
     assert phone.url.endswith("/heures/?terminer=1")
     assert phone.evaluate("history.length") == history
     phone.get_by_label(_label("Début")).fill("")
     phone.get_by_label(_label("Fin")).fill("")
-    expect(phone.get_by_label(_label("Ou une durée"))).to_have_value("1:30")
+    hours, minutes = duration_boxes(phone, "Ou une durée")
+    expect(hours).to_have_value("1")
+    expect(minutes).to_have_value("30")
     expect(phone.get_by_label(f"{TECHNICIAN} (vous)")).to_be_checked()
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
@@ -248,7 +251,11 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(phone.get_by_label(_label("Article"))).to_have_value(f"Vanne {token}")
     phone.unroute_all()
     phone.get_by_role("button", name="Ajouter le matériel").click()
-    _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
+    _message(
+        phone,
+        "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque "
+        "chose depuis, ouvrez « Matériel », vérifiez et ajoutez ce qui manque.",
+    )
     expect(phone.locator("#etat-materiel")).to_have_text("1 ligne")
 
     _menu(phone, "Compte rendu", "Compte rendu")
@@ -305,7 +312,8 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(office.locator("table.totals")).to_contain_text("1 h 30")
     # Chaque saisie dans sa section : le récapitulatif signé du passage les reprend (F1).
     materials = office.locator("section[aria-labelledby=materiel]")
-    expect(materials.get_by_text(f"2 pce · {material}")).to_be_visible()
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(materials.get_by_text(f"2 pce {material}")).to_be_visible()
     reports = office.locator("section[aria-labelledby=compte-rendu]")
     expect(reports.get_by_text(report, exact=True)).to_be_visible()
     expect(office.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
@@ -319,7 +327,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
         f"Motif de « À poursuivre » : {motive}"
     )
     materials = office.locator("section[aria-labelledby=materiel]")
-    expect(materials.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
+    expect(materials.get_by_text(f"1 pce Vanne {token}")).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
     tile = office.locator(".summary .tile").filter(has_text="À facturer")

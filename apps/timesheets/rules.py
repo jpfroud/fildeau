@@ -16,7 +16,7 @@ depuis minuit, sur des intervalles demi-ouverts [début, fin).
 4. Durées sans heures : entières « hors des heures » si le jour n'a pas de plage ou si elles
    portent la marque ; sinon « pendant les plages ».
 5. Total : base + hors des heures + heures notées, compté à 16 h au plus ; le surplus est
-   indiqué. « En plus » = total compté − journée de base.
+   indiqué. « Heures supplémentaires » = total compté − journée de base.
 6. Aujourd'hui, la journée de base s'arrête à l'instant ; les saisies et les heures notées
    comptent entières, puisqu'elles sont enregistrées après coup.
 """

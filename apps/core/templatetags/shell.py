@@ -3,14 +3,19 @@
 from datetime import timedelta
 
 from django import template
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
+from apps.core.initials import own_initials
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
 
 register = template.Library()
+
+# Onglets d'une rubrique qui se lisent tous à la fois au téléphone, deux rangées au plus (D-406).
+MAX_TABS_IN_VIEW = 5
 
 
 @register.simple_tag(takes_context=True)
@@ -27,7 +32,9 @@ def section_tabs(context) -> dict:
     Un onglet de TAB_COUNTS porte son nombre (« Bons reçus (3) », spec 009, D-175), lu dans le
     contexte : core n'importe pas les apps qui le calculent. Celui d'un onglet de TAB_ALERTS
     est une pastille rouge (« À reprogrammer », lot F5, D-220), lue « (3) » de même. Un onglet
-    dont le rôle ne peut pas ouvrir la page n'est pas montré (lot F15, D-345).
+    dont le rôle ne peut pas ouvrir la page n'est pas montré (lot F15, D-345). Plus de
+    MAX_TABS_IN_VIEW onglets : au téléphone, une ligne au nom de la page ouverte les déplie
+    (« Paramètres », « Tableaux » ; D-406).
     """
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
@@ -36,27 +43,33 @@ def section_tabs(context) -> dict:
     if match is None or not getattr(user, "is_office", False) or section not in TABS:
         return {"tabs": ()}
     tabs = []
+    opened = ""
     for tab in TABS[section]:
         if not user.allows(tab.policy):
             continue
+        if tab.setting and not getattr(settings, tab.setting, False):
+            continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
-        current = tab.view == match.view_name
+        current = match.view_name in (tab.view, *tab.also)
+        opened = tab.label if current else opened
         if tab.view in TAB_ALERTS:
             tabs.append((reverse(tab.view), tab.label, current, count or 0))
             continue
         label = f"{tab.label} ({count})" if count else tab.label
         tabs.append((reverse(tab.view), label, current, 0))
-    return {"tabs": tabs, "label": SECTION_NAMES[section]}
+    return {
+        "tabs": tabs,
+        "label": SECTION_NAMES[section],
+        "opened": opened,
+        "folded": len(tabs) > MAX_TABS_IN_VIEW,
+    }
 
 
 @register.filter
 def initials(user) -> str:
-    """Initiales de la pastille du compte : prénom et nom, sinon l'identifiant."""
-    first = (getattr(user, "first_name", "") or "").strip()
-    last = (getattr(user, "last_name", "") or "").strip()
-    if first or last:
-        return f"{first[:1]}{last[:1]}".upper()
-    return (getattr(user, "username", "") or "?")[:2].upper()
+    """Sa propre pastille, en haut de l'écran et dans « Profil », à côté de son nom entier ;
+    celle d'un collègue : ``{% person_initials %}`` (comptes), distincte dans l'équipe (D-547)."""
+    return own_initials(user)
 
 
 @register.filter

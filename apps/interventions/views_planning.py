@@ -32,7 +32,7 @@ from . import (
 )
 from .access import interventions_visible_to
 from .forms_field import StartForm
-from .forms_planning import AbsenceForm, PlanForm
+from .forms_planning import AbsenceForm, AppointmentFields, PlanForm, field_workers
 from .models import Absence, Assignment, Status
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
 
@@ -63,7 +63,8 @@ def home(request):
         context["to_invoice"] = context["summary"]["a_facturer"] + context["sites"].to_invoice
         # Rubrique « Documents » (lot F8, s1-13) : troisième tuile et bloc « Documents récents ».
         context["library"] = library.provider().office(user, today)
-        context["week"] = planning.office_week(monday)
+        # Avec l'état du jour de chaque employé (D-181) : le point vert de s1-13 (lot L8).
+        context["week"] = planning.with_presences(planning.office_week(monday))
         context["urgent"] = planning.urgent_open(visible, today=today)
         context["today_lines"] = planning.today_interventions(visible, today=today)
         # Au téléphone, l'accueil du bureau (D-119, FR-041) : ses dernières activités.
@@ -160,8 +161,10 @@ def day(request):
 @office
 @require_http_methods(["GET", "POST"])
 def absence_list(request):
-    """Absences (US3) : la liste et la saisie ; ``?jour=`` préremplit le premier jour."""
+    """Absences (US3) : la liste et la saisie ; ``?jour=`` préremplit le premier jour,
+    ``?intervenant=`` la personne. Venu de la fiche d'un employé, on y revient (E-G7, D-429)."""
     today = planning.today()
+    worker = _asked_worker(request.GET.get("intervenant", ""))
     if request.method == "POST":
         form = AbsenceForm(request.POST)
         if form.is_valid():
@@ -173,20 +176,36 @@ def absence_list(request):
                 messages.success(request, "Absence enregistrée.")
                 for alert in added.alerts:
                     messages.warning(request, alert)
-                return redirect("planning:absences")
+                return _to_absences(added.absence.worker_id if worker else None)
     else:
-        initial = {}
+        initial = {"worker": worker}
         if request.GET.get("jour"):
             initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
         form = AbsenceForm(initial=initial)
     context = {
         "form": form,
         "absences": absences.with_reasons(absences.recent(today)),
-        "can_enter_leave": request.user.allows("direction"),
+        "worker": worker,
+        "direction": request.user.allows("direction"),
         "tab": "absences",
         "tab_day": today,
     }
     return render(request, "interventions/planning/absences.html", context)
+
+
+def _asked_worker(value: str):
+    """L'intervenant demandé par l'adresse (un numéro de compte), ou None."""
+    if not (value.isascii() and value.isdigit() and len(value) < 19):
+        return None
+    return field_workers().filter(pk=value).first()
+
+
+def _to_absences(worker_id: int | None = None):
+    """Après une saisie ou un retrait : les absences de la personne si l'on vient de sa fiche,
+    sinon la page « Absences » du planning."""
+    if worker_id is None:
+        return redirect("planning:absences")
+    return redirect("staff:employee_absences", worker_id)
 
 
 @office
@@ -194,6 +213,10 @@ def absence_list(request):
 def absence_remove(request, absence_id):
     """Retire une absence (FR-014) : elle reste en base, marquée retirée et journalisée.
     L'absence d'un congé accepté se retire par le congé (garde du lot F4) : message."""
+    worker_id = None
+    if "back" in request.POST:  # « Retirer » depuis les absences de la personne
+        found = Absence.objects.filter(pk=absence_id)
+        worker_id = found.values_list("worker_id", flat=True).first()
     try:
         removed = absences.remove_absence(absence_id, actor=request.user)
     except Absence.DoesNotExist:
@@ -201,12 +224,12 @@ def absence_remove(request, absence_id):
     except ValidationError as error:
         for message in error.messages:
             messages.error(request, message)
-        return redirect("planning:absences")
+        return _to_absences(worker_id)
     if removed:
         messages.success(request, "Absence retirée.")
     else:
         messages.info(request, "Cette absence était déjà retirée.")
-    return redirect("planning:absences")
+    return _to_absences(worker_id)
 
 
 @office
@@ -252,6 +275,22 @@ def _report(request, intervention, result) -> None:
         messages.warning(request, conflict.message())
     for alert in result.absences:
         messages.warning(request, alert)
+
+
+@office
+@require_GET
+def workers_day(request):
+    """Intervenants avec la journée de chacun pour le premier jour choisi (spéc. 023, US2) :
+    le fragment que « Nouvelle intervention » et « Planifier » rechargent quand ce jour change.
+    Depuis « Planifier » (``intervention``), ses intervenants déjà affectés restent dans la liste,
+    même désactivés (revue technique R4). N'écrit jamais rien."""
+    intervention, assigned = None, ()
+    if number := request.GET.get("intervention"):
+        intervention = visible_intervention(request, number)
+        assigned = list(intervention.assignments.values_list("worker", flat=True))
+    form = AppointmentFields(request.GET, assigned=assigned)
+    context = {"form": form, "intervention": intervention}
+    return render(request, "interventions/planning/_workers.html", context)
 
 
 @office

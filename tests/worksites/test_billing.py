@@ -115,7 +115,7 @@ def test_field_sees_finished_never_invoiced(login_client, technicien, finished, 
 
 
 def _to_invoice(office) -> str:
-    return office.get(reverse("billing:to_invoice")).content.decode()
+    return pages.as_read(office.get(reverse("billing:to_invoice")).content.decode())
 
 
 def _line(page: str) -> str:
@@ -173,15 +173,17 @@ def test_an_invoiced_site_is_listed_apart_until_its_late_work_is_classified(
     services.set_invoice(finished, "FA-13", actor=bureau)
     work = _work(finished, bureau, "Fuite fictive après la facture")
     page = _to_invoice(office)
-    assert "Chantiers terminés (0)" in page and "Notés après la facture (1)" in page
-    assert "1 travail supplémentaire noté après la facture, à décider" in page
+    # Mots de la relecture du bureau (G9, D-443).
+    assert "Chantiers terminés (0)" in page and "Travaux ajoutés après la facture (1)" in page
+    late = '1 travail supplémentaire</span></span><span class="status status--warn">À décider<'
+    assert late in page
     assert f'href="{reverse("worksites:detail", args=[finished.number])}"' in page
     home = office.get(reverse("home")).content.decode()
     assert '<span class="count">0</span> <span class="label">À facturer</span>' in home
     services.set_invoice(finished, "", actor=bureau)
     extras.classify(work, "not_billable", actor=bureau)
     services.set_invoice(finished, "FA-14", actor=bureau)
-    assert "Notés après la facture" not in _to_invoice(office)
+    assert "après la facture" not in _to_invoice(office)
 
 
 def test_the_billing_page_reads_a_fixed_number_of_queries(office, bureau):

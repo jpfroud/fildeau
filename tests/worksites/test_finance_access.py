@@ -36,8 +36,10 @@ EXTRA_TEXT = "Remplacement d'une vanne d'arrêt"
 LOT_WORDS = (
     "À facturer",
     "Non facturable",
+    "À classer",
     "À décider",
     "Noté après la facture",
+    "ajoutés après la facture",
     "Acompte",
     "Budget",
     "Rentabilité",

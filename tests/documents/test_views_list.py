@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from apps.interventions.attachments import add_attachment
 from apps.interventions.models import AttachmentKind
-from tests import factories
+from tests import factories, pages
 from tests import files as test_files
 from tests.worksites import make
 
@@ -189,7 +189,8 @@ def test_worksite_photos_have_a_thumbnail_and_a_clear_title(field, office, burea
         assert f'src="{thumb}"' in page
         assert field.get(thumb).status_code == 200
     assert "Photo de l&#x27;étape « Pose »" in page and "Photo du chantier" in page
-    assert f"Chantier {site.number} · Villa des Vignettes" in page
+    # Le rattachement sous le titre, son « · » dessiné (D-407) : la page comme on la lit.
+    assert f"Chantier {site.number} · Villa des Vignettes" in pages.as_read(page)
     assert "etape-2-1" not in page and "sans-etape" not in page
     assert "doc-row--flags" not in page
     assert 'class="doc-row doc-row--flags"' in office.get(URL, {"vue": "tous"}).content.decode()

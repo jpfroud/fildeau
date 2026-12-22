@@ -135,4 +135,5 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | 13 | Passage des entretiens périodiques en échec (`recurring-requests`, lot F14) |
 | 14 | Contrôle en échec (spec 013) : parcours essentiels (`check` de la préproduction, `RESULT check failed step=<rôle>:<étape>`) ou contrôles d'un mode de la base encore en écart après 30 s (`db-mode`) |
 | 15 | Effacement de la nuit en échec (`purge`, revue de sécurité du lot F12) : une application au moins ; la sauvegarde qui suit n'est pas empêchée |
+| 16 | Relecture de nuit des factures dans bexio en échec (`bexio-sync`, lot F13) : plantage ou sortie sans ligne `RESULT` ; une panne de bexio n'en est pas une (`RESULT bexio-sync ok read=…`, code 0) |
 | 143 | Arrêt demandé (SIGTERM) : version en service remise en marche |

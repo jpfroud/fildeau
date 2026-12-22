@@ -427,7 +427,8 @@ def test_the_office_reads_states_and_classifies(office, bureau, technicien):
         assert name in block, label
     extras.classify(work, "billable", actor=bureau)
     block = _extras_block(office.get(_detail(site)).content.decode())
-    assert '<span class="status status--ok">À facturer</span>' in block
+    # « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, décision 19 précisée).
+    assert '<span class="status status--due">À facturer</span>' in block
     assert "Classer « </span>À facturer" not in block  # déjà son état
     assert "Classer « </span>Non facturable" in block
     assert "Retirer<span" in block  # le bureau retire tant que ce n'est pas facturé

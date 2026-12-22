@@ -1,9 +1,12 @@
 """Façons d'écrire, à un seul endroit du code (lot L1) : téléphones (D-378), montants (D-391)."""
 
+import re
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
+from django.conf import settings
 from django.template import Context, Template
 from django.urls import reverse
 
@@ -11,14 +14,107 @@ from apps.core.templatetags.texts import (
     chf,
     chf_text,
     de,
+    dotted,
     long_date,
+    mail_link,
     period_text,
     phone_link,
     tel_href,
+    unbroken,
 )
 from tests import factories
 
 FORMAT_DETECTION = '<meta name="format-detection" content="telephone=no">'
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("8 h", "8~h"),
+        ("1 h 30, par Bea Bureau : 5 m de tube", "1~h~30, par Bea Bureau~: 5 m de tube"),
+        ("Au-delà de 16 h : 45 min", "Au-delà de 16~h~: 45~min"),
+        ("Fermé « fin d'année » ?", "Fermé «~fin d'année~»~?"),
+        ("3 hommes, 2 minutes, 12 30", "3 hommes, 2 minutes, 12 30"),
+        (None, ""),
+    ],
+)
+def test_a_duration_is_never_cut_at_the_end_of_a_line(text, shown):
+    """D-425 : « 1 h 30 » et « : » restent d'un bloc ; le reste passe à la ligne comme avant."""
+    assert unbroken(text) == shown.replace("~", "\u00a0")
+
+
+def test_the_unbroken_text_is_still_escaped():
+    page = Template("{% load texts %}{{ note|unbroken }}").render(Context({"note": "<b> 1 h"}))
+    assert page == "&lt;b&gt; 1\u00a0h"
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("Modifier l'intervention 2026-0145", "Modifier l&#x27;intervention [2026-0145]"),
+        ("Modifier le chantier CH-2026-001", "Modifier le chantier [CH-2026-001]"),
+        ("rapport-2026-0145.pdf", "rapport-[2026-0145].pdf"),
+        ("Nouvelle intervention", "Nouvelle intervention"),
+        ("<b> 2026-0145 et 2026-0146", "&lt;b&gt; [2026-0145] et [2026-0146]"),
+        ("Le 21.12.2026, rez-de-chaussée 12-14", "Le 21.12.2026, rez-de-chaussée 12-14"),
+        (None, ""),
+    ],
+)
+def test_a_number_in_a_title_is_never_cut(title, shown):
+    """R-3, D-408 : « 2026-0145 » et « CH-2026-001 » passent entiers à la ligne ; le reste est du
+    texte, toujours échappé."""
+    page = Template("{% load texts %}{{ title|whole_numbers }}").render(Context({"title": title}))
+    assert page == shown.replace("[", '<span class="nobr">').replace("]", "</span>")
+
+
+def test_the_separator_is_drawn_on_a_space():
+    """I-20, D-407 : le « · » est dessiné sur l'espace entre deux informations, et il disparaît
+    avec elle quand la ligne se coupe là ; le reste est du texte, toujours échappé."""
+    page = Template("{% load texts %}{{ kind }}{% dot %}{{ line|dotted }}")
+    text = page.render(Context({"kind": "Bon", "line": "<b> · Noël · 8 h"}))
+    assert text == "Bon~&lt;b&gt;~Noël~8 h".replace("~", '<span class="dot"> </span>')
+    assert dotted(None) == dotted("") == ""
+
+
+# Ce qui n'est pas du texte de la page : commentaires, titre de l'onglet, options, attributs.
+NOT_SHOWN = re.compile(
+    r"\{#.*?#\}|\{% comment %\}.*?\{% endcomment %\}|\{% block title %\}.*?\{% endblock %\}"
+    r'|<title>.*?</title>|<option.*?</option>|="[^"]*"',
+    re.DOTALL,
+)
+# « · base 8 h » a sa propre case, toujours à droite de la nature du jour.
+OWN_CELL = {"timesheets/_day.html"}
+# Écrans refaits par des lots pas encore réunis ici : la balise y est posée à leur fusion.
+NEXT_LOTS = {
+    "chat/conversation.html",
+    "chat/members.html",
+    "fleet/_place.html",
+    "fleet/map.html",
+    "fleet/reception.html",
+    "fleet/vehicle.html",
+    "fleet/vehicles.html",
+    "interventions/planning/_week.html",
+    "interventions/planning/day.html",
+    "interventions/planning/month.html",
+    "maintenance/_row.html",
+    "maintenance/detail.html",
+    "maintenance/form.html",
+    "stock/_movement.html",
+    "stock/_row.html",
+    "stock/article.html",
+    "stock/form.html",
+    "tables/import.html",
+}
+
+
+def test_no_separator_is_written_by_hand():
+    """D-407 : dans une page, « · » s'écrit « {% dot %} » (ou « |dotted »), jamais à la main : il
+    resterait seul au bout d'une ligne."""
+    by_hand = set()
+    for path in Path(settings.BASE_DIR, "apps").glob("*/templates/**/*.html"):
+        if "·" in NOT_SHOWN.sub("", path.read_text(encoding="utf-8")):
+            by_hand.add(path.as_posix().split("/templates/")[1])
+    assert by_hand == OWN_CELL | NEXT_LOTS
 
 
 @pytest.mark.parametrize(
@@ -47,6 +143,17 @@ def test_a_phone_number_is_a_link_shown_as_written():
 
 
 @pytest.mark.django_db
+def test_an_email_is_a_link_that_only_breaks_before_the_at_sign():
+    """D-420 : dans une colonne étroite, « tom.terrain » puis « @exemple.test », jamais au milieu
+    d'un mot ; l'adresse envoyée au logiciel de courrier reste entière."""
+    assert mail_link(" tom+pro@exemple.test ") == (
+        '<a href="mailto:tom%2Bpro@exemple.test">tom+pro<wbr>@exemple.test</a>'
+    )
+    assert mail_link("") == mail_link(None) == mail_link("sans arobase") == ""
+    page = Template("{% load texts %}{{ address|mail_link }}")
+    assert "&lt;b&gt;<wbr>@exemple.test" in page.render(Context({"address": "<b>@exemple.test"}))
+
+
 def test_the_iphone_no_longer_guesses_phone_numbers(client, login_client, bureau):
     """Sans cette balise, Safari prenait « 2026-0145 » pour un numéro à appeler (A-G1, T-E4)."""
     assert FORMAT_DETECTION in client.get(reverse("accounts:login")).content.decode()
@@ -112,3 +219,31 @@ def test_a_date_has_one_long_form_and_a_period_says_from_and_to():
         "{{ a|period:none }} · [{{ none|long_day }}{{ none|period:b }}]"
     ).render(Context({"a": date(2026, 12, 21), "b": date(2027, 1, 3), "none": None}))
     assert page == "Lundi 21.12.2026 · Du 21.12.2026 au 03.01.2027 · le 21.12.2026 · []"
+
+
+def test_only_a_home_writes_its_date_in_full():
+    """s1-07, s1-13 (D-604) : « Mardi 17 novembre 2026 » sous le titre des accueils, « 1er » au
+    début d'un mois ; un autre gabarit garde « Lundi 21.12.2026 »."""
+    page = Template(
+        "{% load texts %}{{ a|full_day|capfirst }} · {{ b|full_day }} · [{{ none|full_day }}]"
+    ).render(Context({"a": date(2026, 11, 17), "b": date(2026, 12, 1), "none": None}))
+    assert page == "Mardi 17 novembre 2026 · mardi 1er décembre 2026 · []"
+    templates = Path(settings.BASE_DIR, "apps").glob("*/templates/**/*.html")
+    assert {
+        path.as_posix().split("/templates/")[1]
+        for path in templates
+        if "|full_day" in path.read_text(encoding="utf-8")
+    } == {
+        "interventions/home.html",
+        "interventions/_home_phone.html",
+        "subcontractors/home.html",
+    }
+
+
+def test_a_phone_card_writes_a_short_period_where_the_hours_would_be():
+    """s1-07 (D-457) : « 16.11 – 24.11 » en haut à droite de la carte, comme « 10:00 – 15:30 »."""
+    page = Template(
+        "{% load texts %}{{ a|short_period:b|capfirst }} · {{ a|short_period:a|capfirst }} · "
+        "{{ a|short_period:none }} · [{{ none|short_period:b }}]"
+    ).render(Context({"a": date(2026, 12, 21), "b": date(2027, 1, 3), "none": None}))
+    assert page == "21.12 – 03.01 · Lundi 21.12 · lundi 21.12 · []"

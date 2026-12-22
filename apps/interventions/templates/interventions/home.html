@@ -6,7 +6,7 @@
     {# Tableau de bord du bureau (maquettes M4 et s1-13, D-131, D-138, D-220) : les blocs de la maquette à leur place, sur un écran. Avec les chantiers (lot F5), le deuxième compteur devient « Chantiers en cours » et « À reprogrammer » passe en pastille rouge sur l'entrée « Interventions » du menu ; leurs blocs viennent de l'app des chantiers (``sites``). Avec la rubrique « Documents » (lot F8, D-282), la troisième tuile et le bloc du bas sont « Documents récents » (``library``) et « À planifier » passe en pastille sur « Planning » ; sans elle, « À planifier » et un cadre « Bientôt ». Seul visible sur grand écran (FR-043) ; au téléphone, l'accueil du téléphone qui suit (D-119). #}
     <div class="home-desk">
     <h1>Tableau de bord</h1>
-    <p class="page-date">{{ today|long_day|capfirst }}</p>
+    <p class="page-date">{{ today|full_day|capfirst }}</p>
     {% for box in home_boxes %}{% include box.template with box=box place="desk" %}{% endfor %}
     <div class="dashboard">
       <section class="dash-tiles" aria-labelledby="resume">

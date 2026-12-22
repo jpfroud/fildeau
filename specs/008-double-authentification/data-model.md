@@ -27,7 +27,7 @@ Invariants : `secret` vide ⇔ `confirmed_at` vide (contrainte de la base) ; `fa
 | À activer avant le … | rôle du bureau, pas d'application, `deadline` dans le futur |
 | Délai dépassé | rôle du bureau, pas d'application, `deadline` passée |
 | Pas encore demandée | rôle du bureau, pas d'application, pas de `deadline` (pas de connexion depuis la mise en ligne ou la réinitialisation) |
-| Facultative | technicien sans application |
+| Pas activée (facultative) | technicien sans application |
 
 ## RecoveryCode (`accounts_recoverycode`)
 
@@ -67,4 +67,4 @@ Aucun secret ni code dans la session.
 | `auth.2fa_trusted_device` | connexion sans code par appareil reconnu | — |
 | `auth.2fa_refused` | connexion refusée : délai dépassé | — |
 
-La connexion elle-même reste `auth.login` (signal de Django).
+La connexion elle-même reste `auth.login` (signal de Django). Les entrées du mot de passe (`auth.login_refused`, `auth.current_password_failed`, `auth.current_password_throttled`, D-555 et D-556) sont décrites dans la spécification 001 (`data-model.md`, « core.AuditEntry »).

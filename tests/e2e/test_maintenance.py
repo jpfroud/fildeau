@@ -167,7 +167,7 @@ def _new_request(page: Page, token: str, *, street: str, lodging: str, requester
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill(lodging)
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill(lodging)
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)

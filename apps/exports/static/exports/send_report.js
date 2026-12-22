@@ -1,0 +1,165 @@
+// « Envoyer le rapport » (rang 9 du plan des manques, D-469) : le rapport PDF part par le
+// partage du téléphone ou de l'ordinateur ; sans partage de fichiers, il est téléchargé et un
+// message prérempli s'ouvre (adresse du demandeur, objet), le PDF à joindre. Aucun serveur
+// d'envoi : seule la date d'envoi est notée au journal de l'intervention.
+(function () {
+  "use strict";
+
+  // Un bouton en haut de la fiche (ordinateur) et un dans la carte « Rapport » (téléphone, relecture
+  // de la PR 77) : chacun a sa ligne d'état, nommée par « data-status ».
+  function setup(button) {
+    var status = document.getElementById(button.dataset.status || "");
+    var token = button.parentElement.querySelector("input[name=csrfmiddlewaretoken]");
+    var label = button.textContent;
+    var FAILED = "Le rapport n'a pas pu être préparé : rechargez la page, puis réessayez.";
+    var UNNOTED = " L'envoi n'a pas pu être noté au journal.";
+    var ready = null;
+    var busy = false;
+
+    function say(text) {
+      if (status) {
+        status.textContent = text;
+      }
+    }
+
+    // Vrai seulement si le journal a noté l'envoi (204) : une session terminée renvoie la page de
+    // connexion, une erreur rien du tout (revue GStack, I1).
+    function note(way) {
+      var data = new FormData();
+      data.append("way", way);
+      if (token) {
+        data.append("csrfmiddlewaretoken", token.value);
+      }
+      return fetch(button.dataset.sentUrl, {
+        method: "POST",
+        body: data,
+        credentials: "same-origin",
+      }).then(
+        function (response) {
+          return response.status === 204;
+        },
+        function () {
+          return false;
+        }
+      );
+    }
+
+    function open(href, name) {
+      var link = document.createElement("a");
+      link.href = href;
+      if (name) {
+        link.download = name;
+      }
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    // Le PDF lui-même, jamais autre chose : après une session terminée, la page de connexion
+    // reçue à sa place n'est ni partagée ni téléchargée (revue GStack, I1).
+    function load() {
+      return fetch(button.dataset.sendReport, { credentials: "same-origin" })
+        .then(function (response) {
+          var type = response.headers.get("Content-Type") || "";
+          if (!response.ok || response.redirected || type.indexOf("application/pdf") !== 0) {
+            throw new Error("rapport " + response.status);
+          }
+          return response.blob();
+        })
+        .then(function (blob) {
+          return new File([blob], button.dataset.file, { type: "application/pdf" });
+        });
+    }
+
+    function save(file) {
+      var url = URL.createObjectURL(file);
+      open(url, file.name);
+      // Le téléchargement est parti : l'adresse du fichier en mémoire est rendue une minute après.
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 60000);
+    }
+
+    // Sans partage de fichiers : le PDF vérifié est téléchargé, puis le message prérempli s'ouvre,
+    // le PDF à y joindre.
+    function fallback() {
+      return (ready ? Promise.resolve(ready) : load())
+        .then(function (file) {
+          ready = file;
+          save(file);
+          open(button.dataset.mailto);
+          return note("message");
+        })
+        .then(function (noted) {
+          say("Rapport téléchargé : joignez-le au message qui s'ouvre." + (noted ? "" : UNNOTED));
+        });
+    }
+
+    function share(file) {
+      var data = { files: [file], title: button.dataset.subject, text: button.dataset.text };
+      if (!navigator.canShare(data)) {
+        return fallback();
+      }
+      return navigator
+        .share(data)
+        .then(function () {
+          button.textContent = label;
+          return note("partage");
+        })
+        .then(function (noted) {
+          say("Rapport partagé." + (noted ? "" : UNNOTED));
+        });
+    }
+
+    function idle() {
+      busy = false;
+      button.disabled = false;
+    }
+
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      if (busy) {
+        return;
+      }
+      // Un seul envoi à la fois : un second toucher pendant la préparation ou le partage ne fait rien.
+      busy = true;
+      button.disabled = true;
+      var step;
+      if (typeof navigator.canShare !== "function" || typeof navigator.share !== "function") {
+        say("Préparation du rapport…");
+        step = fallback();
+      } else if (ready) {
+        step = share(ready);
+      } else {
+        say("Préparation du rapport…");
+        step = load().then(function (file) {
+          ready = file;
+          return share(file);
+        });
+      }
+      step.then(idle, function (error) {
+        var name = error && error.name;
+        if (name === "AbortError") {
+          say("");
+        } else if (name === "NotAllowedError" && ready) {
+          // Safari : le partage doit suivre le toucher ; le PDF est prêt pour un second toucher.
+          button.textContent = "Partager le rapport";
+          say("Rapport prêt : touchez « Partager le rapport ».");
+        } else if (ready) {
+          // Partage du fichier refusé autrement : le message prérempli et le PDF téléchargé.
+          fallback().then(idle, function () {
+            idle();
+            say(FAILED);
+          });
+          return;
+        } else {
+          say(FAILED);
+        }
+        idle();
+      });
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-send-report]"), setup);
+})();

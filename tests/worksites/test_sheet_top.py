@@ -240,7 +240,7 @@ def test_date_and_author_have_their_own_line(office, bureau):
     leur propre ligne, sous le texte, et donc alignés d'un changement à l'autre."""
     site = make.worksite(bureau, name="Villa Historique")
     services.update_worksite(site, actor=bureau, name="Villa Historique 2")
-    history = _history(office.get(_detail(site)).content.decode())
+    history = _history(pages.as_read(office.get(_detail(site)).content.decode()))
     when = r'</span><span class="hint ws-history-when">\d\d\.\d\d\.\d{4} à \d\d:\d\d · '
     assert re.search(r'<li><span class="ws-history-text">[^<]+' + when, history)
     assert ".ws-history-when { display: block;" in SITE_CSS.read_text(encoding="utf-8")

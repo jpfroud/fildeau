@@ -10,11 +10,15 @@ inchangées, vérifient ainsi que rien n'a changé pour elle (contrat R9 (a)).
 """
 
 import re
+from base64 import b64encode
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 import yaml
+from django.test import Client
 
+from apps.core.unread_body import ANONYMOUS_FORM
 from tests.ops.fakes import PREPROD_ENV, PREPROD_SECRETS
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
@@ -146,6 +150,24 @@ def test_app_finishes_its_requests_before_stopping(compose):
     assert '"--graceful-timeout", "120"' in dockerfile
 
 
+def test_every_thread_of_two_copies_has_its_database_connection(compose):
+    """D-028, D-550 : une connexion par fil (CONN_MAX_AGE) et deux copies pendant un déploiement
+    (D-071) ; PostgreSQL en accepte 100, réglage par défaut que rien ne change, et la moitié reste
+    aux envois de notifications et aux tâches du serveur. Mémoire de la glibc bornée (D-550) et
+    même nombre de fils sur les serveurs des parcours de la CI (ci.yml : avec, puis sans bexio)."""
+    dockerfile = (DEPLOY.parent / "Dockerfile").read_text(encoding="utf-8")
+    workers, threads = (
+        int(re.search(rf'"--{name}", "(\d+)"', dockerfile)[1]) for name in ("workers", "threads")
+    )
+    assert (workers, threads) == (3, 8)
+    assert "command" not in compose["services"]["db"]
+    assert 2 * workers * threads <= 50
+    assert "MALLOC_ARENA_MAX=2" in dockerfile
+    for name, servers in (("ci.yml", 2), ("ios-safari.yml", 1)):
+        workflow = (DEPLOY.parent / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert re.findall(r"--threads (\d+)", workflow) == [str(threads)] * servers, name
+
+
 def test_app_is_protected_and_uses_the_application_role(compose):
     app = compose["services"]["app"]
     assert app["image"].startswith("${FILDEAU_IMAGE:?")
@@ -173,10 +195,13 @@ def test_push_keys_reach_every_app_container_only_through_their_file(compose):
         assert service["env_file"] == [
             {"path": "/srv/fildeau/config/push.env", "required": False},
             {"path": "/srv/fildeau/config/trackers.env", "required": False},
+            {"path": "/srv/fildeau/config/bexio.env", "required": False},
         ]
         assert not any(key.startswith("FILDEAU_PUSH") for key in service["environment"])
         # Secret des traceurs (lot F12, D-311) : par son fichier seulement, facultatif.
         assert "FLEET_TRACKER_SECRET" not in service["environment"]
+        # Identifiants bexio (lot F13, D-386) : par leur fichier seulement, facultatifs.
+        assert not any(key.startswith("BEXIO") for key in service["environment"])
     for name in ("caddy", "db"):
         assert "env_file" not in compose["services"][name]
 
@@ -306,6 +331,37 @@ def test_caddy_refuses_oversized_requests():
     assert caddyfile.index("request_body") < caddyfile.index("reverse_proxy app:8000")
 
 
+def test_caddy_receives_a_short_form_before_the_application():
+    """D-550 : un formulaire de connexion arrive d'un bloc à l'application, qui ne lit rien de
+    plus grand sans compte. « KB » de Caddy : mille octets."""
+    sizes = re.findall(r"^\s*request_buffers (\d+)KB$", text("caddy", "Caddyfile"), re.MULTILINE)
+    assert [int(size) * 1000 for size in sizes] == [ANONYMOUS_FORM]
+
+
+@pytest.mark.django_db
+def test_caddy_own_answers_are_protected_like_the_pages_of_the_application():
+    """D-557 : page de maintenance et envoi trop gros ; mêmes en-têtes qu'une page de Django. La
+    politique de contenu n'admet que le style de la page de maintenance, par son empreinte."""
+    caddyfile = text("caddy", "Caddyfile")
+    snippet = caddyfile[caddyfile.index("(protections) {") : caddyfile.index("{$FILDEAU_DOMAIN} {")]
+    headers = dict(re.findall(r'^\t\t([A-Z][A-Za-z-]+) "(.+)"$', snippet, re.MULTILINE))
+    (style,) = re.findall(r"<style>(.*?)</style>", text("caddy", "maintenance.html"), re.DOTALL)
+    print_of_style = b64encode(sha256(style.encode()).digest()).decode()
+    assert headers.pop("Content-Security-Policy").split("; ") == [
+        "default-src 'none'",
+        f"style-src 'sha256-{print_of_style}'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ]
+    page = Client().get("/adresse-inconnue/", headers={"X-Forwarded-Proto": "https"})
+    assert headers == {name: page[name] for name in headers}
+    assert {"Strict-Transport-Security", "X-Frame-Options", "Cache-Control"} <= set(headers)
+    # Chaque réponse d'erreur de Caddy les reçoit : maintenance, puis tous les autres refus.
+    handlers = caddyfile[caddyfile.index("handle_errors") :]
+    assert handlers.count("handle_errors") == handlers.count("import protections") == 2
+
+
 def test_no_host_or_address_in_deploy_files():
     """Dépôt public : ni adresse IP ni nom d'hôte du serveur dans deploy/."""
     address = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -384,6 +440,7 @@ def test_preprod_reads_no_file_of_the_production(preprod):
     assert services["app"]["env_file"] == [
         {"path": "/srv/fildeau-preprod/config/push.env", "required": False},
         {"path": "/srv/fildeau-preprod/config/trackers.env", "required": False},
+        {"path": "/srv/fildeau-preprod/config/bexio.env", "required": False},
     ]
     sources = [
         mount["source"]

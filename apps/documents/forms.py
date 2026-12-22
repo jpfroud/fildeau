@@ -30,11 +30,9 @@ WHO_SEES_JOB = (
     "Montré à l'équipe : les techniciens de cette intervention ; sur l'immeuble ou le lieu, "
     "ceux qui travaillent à cette adresse."
 )
-FILES_HINT = (
-    "De 1 à 10 fichiers, 200 Mo au plus en tout : PDF ou image JPEG, PNG ou WebP de 20 Mo au "
-    "plus, vidéo MP4 ou MOV de 50 Mo au plus, tableur Excel (.xlsx) ou CSV de 20 Mo au plus, "
-    "qui reste au bureau."
-)
+# Une ligne, même au téléphone (R-63, D-409) : ce qui se choisit et la limite qu'on dépasse le plus
+# souvent. Les autres limites sont dites par le message de refus (``files``, ``services``).
+FILES_HINT = "PDF, photo, tableur, ou vidéo de 50 Mo au plus."
 
 
 def rubric_choices() -> list:
@@ -136,7 +134,7 @@ class DocumentForm(forms.Form):
 
 class AddForm(DocumentForm):
     fichiers = MultipleFileField(
-        label="Fichiers",
+        label="Choisir des fichiers",
         help_text=FILES_HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
         widget=MultipleFileInput(attrs={"accept": ACCEPT, "class": "upload-files"}),

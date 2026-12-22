@@ -158,14 +158,14 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 
 - **FR-009**: Chaque intervenant DOIT recevoir automatiquement une couleur d'une palette de 12 : la première qui n'est pas déjà prise par un intervenant actif, gardée ensuite (stable) ; la même dans le mois, le jour et la semaine. Les couleurs ne se répètent que s'il y a plus d'intervenants que de couleurs.
 - **FR-010**: Une couleur ne DOIT jamais être seule : initiales ou nom toujours à côté. Sur le thème sombre (D-014), le texte d'un repère DOIT atteindre un contraste de 4,5:1 et le repère 3:1 sur son fond ; repères lisibles à l'impression et en mode de contraste élevé ; la politique de sécurité du contenu reste inchangée.
-- **FR-011**: Les initiales DOIVENT être la première lettre du prénom et celle du nom ; si deux personnes affichées ensemble ont les mêmes, elles s'allongent jusqu'à être distinctes ; sans prénom ni nom, le nom du compte sert.
+- **FR-011**: Les initiales DOIVENT être la première lettre du prénom et celle du nom, avec les chiffres du nom ; si deux comptes ont les mêmes, elles s'allongent jusqu'à être distinctes ; sans prénom ni nom, le nom du compte sert. Une personne DOIT garder la même pastille sur toutes les pages qui montrent des collègues : planning, employés, urgence, heures, sous-traitants, discussions (lot L6, 22.12.2026, D-547).
 
 **Absences (US3)**
 
 - **FR-012**: Le Bureau et la Direction DOIVENT pouvoir saisir une absence : intervenant (actif, qui intervient sur le terrain), premier jour, dernier jour (366 jours au plus), moment (toute la journée, matin, après-midi, valable chaque jour) et motif parmi « Congé », « Formation », « Autre » ; aucun champ libre, jamais de motif de santé.
 - **FR-013**: Une absence qui chevauche une autre absence du même intervenant (mêmes jours et même moment) DOIT être refusée, y compris quand deux saisies arrivent en même temps. Une absence pendant une intervention de cet intervenant, ou une planification pendant son absence, DOIT donner une alerte qui nomme la demande ou l'absence, sans bloquer.
 - **FR-014**: Une absence DOIT pouvoir être retirée ; elle est alors marquée retirée (qui, quand) et sort du planning ; l'ajout et le retrait sont journalisés ; rien n'est effacé. Une absence ne se modifie pas : on la retire, puis on la saisit de nouveau. Les jours passés sont admis (correction de l'historique).
-- **FR-015**: La page des absences DOIT lister les absences en cours, à venir et finies depuis moins de 30 jours, par premier jour.
+- **FR-015**: La page des absences DOIT lister les absences en cours, à venir et finies depuis moins de 30 jours, par premier jour. Les plus anciennes se lisent et se retirent sur la page « Absences » de la personne, et la liste le dit (D-429).
 
 **Horaires et disponibilité (US4)**
 

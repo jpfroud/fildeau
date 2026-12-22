@@ -180,12 +180,13 @@ def test_both_add_forms_ask_the_same_things_in_the_same_order(office, site):
     positions = _order(in_rubric, ["fichiers", "rattachement", "plan", "libelle", "prix"])
     assert positions == sorted(positions) and positions[-1] < in_rubric.index('name="visibilite"')
     for page, group in ((on_site, "visibility"), (in_rubric, "visibilite")):
-        for words in ("Fichiers", "C&#x27;est un plan", "Titre", "Contient des prix"):
+        for words in ("Choisir des fichiers", "C&#x27;est un plan", "Titre", "Contient des prix"):
             assert words in page, words
         assert "Bureau seulement" in page and "Montré à l&#x27;équipe" in page
         assert "Un document qui contient des prix reste au bureau." in page
         assert f'data-office-only="{group}"' in page
-    assert "Classer dans" not in on_site and "PDF ou image JPEG, PNG ou WebP" in on_site
+    # La tuile du chantier : ses formats en une ligne (D-409).
+    assert "Classer dans" not in on_site and "PDF ou image, 20 Mo au plus." in on_site
 
 
 def test_several_files_are_added_at_once_or_not_at_all(office, site):

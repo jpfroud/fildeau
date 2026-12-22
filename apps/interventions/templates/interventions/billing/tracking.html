@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui shell %}
+{% load intervention_ui shell texts %}
 {% block title %}Suivi{% endblock %}
 {% block content %}
   {# Premier onglet de la rubrique « Interventions » du menu (D-144) : le filtre fait la recherche. #}
@@ -38,9 +38,9 @@
   {% endif %}
   {% if listed %}
     {# Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu ; écrit hors du pli du téléphone. #}
-    {% if tracking.place %}<p class="tracking-place">{{ tracking.place_label }} : <strong>{{ tracking.place }}</strong> · <a href="{% url 'billing:tracking' %}{% if elsewhere %}?{{ elsewhere }}{% endif %}">Retirer ce filtre</a></p>{% endif %}
+    {% if tracking.place %}<p class="tracking-place">{{ tracking.place_label }} : <strong>{{ tracking.place }}</strong>{% dot %}<a href="{% url 'billing:tracking' %}{% if elsewhere %}?{{ elsewhere }}{% endif %}">Retirer ce filtre</a></p>{% endif %}
     <div class="list-head">
-      <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
+      <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %}{% dot %}Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
       {% if rows %}
         {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : #}
         {# le serveur demande le téléchargement ; une session terminée mène à la connexion. #}
@@ -62,12 +62,12 @@
           <tbody>
             {% for intervention, cells in rows %}
               <tr>
-                <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+                <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
                 <td>{{ cells.1 }}</td>
                 <td><span class="clamp-2">{{ cells.2 }}</span></td>
                 <td>{{ cells.3 }}</td>
-                <td>{{ cells.4|linebreaksbr }}</td>
-                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span></td>
+                <td class="row-where">{{ cells.4|linebreaksbr }}</td>
+                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_overdue.html" %}</td>
                 <td class="row-end">{{ cells.6 }}{% include "interventions/_row_go.html" %}</td>
               </tr>
             {% endfor %}
@@ -76,7 +76,7 @@
       </div>
       {% include "interventions/billing/_pages.html" %}
     {% else %}
-      <p>Aucune intervention ne correspond à ces filtres.</p>
+      <p>{% if tracking.active %}Aucune intervention ne correspond à ces filtres.{% else %}Aucune intervention à traiter pour l'instant.{% endif %}</p>
     {% endif %}
   {% endif %}
   </div>

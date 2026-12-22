@@ -54,7 +54,7 @@ def _detail(site) -> str:
 
 def _card(client, site) -> str:
     """La carte « Suivi financier », seule (une carte à elle depuis le lot L5)."""
-    page = client.get(_detail(site)).content.decode()
+    page = pages.as_read(client.get(_detail(site)).content.decode())
     assert page.count('id="suivi-financier"') == 1
     start = page.index('id="suivi-financier"')
     return page[start : page.index("</section>", start)]
@@ -182,11 +182,11 @@ def test_an_invoiced_site_writes_its_invoice_instead_of_a_rest(office, site, bur
     services.set_invoice(site, "FA-ESSAI-24", actor=bureau)
     card = _card(office, site)
     assert "Reste à facturer" not in card
-    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in card
+    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in pages.as_read(card)
     assert "<dt>Acomptes</dt><dd>CHF 2&#x27;400.00</dd>" in card
     recap = office.get(reverse("worksites:recap", args=[site.number])).content.decode()
     assert "Reste à facturer" not in recap
-    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in recap
+    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in pages.as_read(recap)
 
 
 def test_a_cancelled_site_keeps_its_card_frozen(office, site, bureau):
@@ -278,7 +278,7 @@ def test_a_finished_site_reads_its_share_of_the_quote(login_client, site, bureau
         card = _card(login_client(direction), site)
     assert '<p class="fin-reserve">Chantier terminé. Sans le matériel.</p>' in card
     assert "<dt>Rentabilité</dt><dd>CHF 5&#x27;727.50" in card
-    assert '<span class="fin-share">· 47,7&nbsp;% du devis</span>' in card
+    assert '<span class="fin-share"> · 47,7&nbsp;% du devis</span>' in card
     assert "à ce jour" not in card
 
 

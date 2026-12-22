@@ -1,0 +1,6 @@
+{# Ce qui est encore au nom de la personne (D-540) : une ligne par sorte de choses, son nombre et le lien vers leur liste. #}
+<ul class="rows rows--links emp-open">
+  {% for group in open_work %}
+    <li><a class="row-link {{ group.icon }}" href="{% url 'accounts:open_work' account.pk %}#{{ group.anchor }}"><span class="row-label"><strong>{{ group.count }}</strong> {{ group.label }}{% if group.advice %}<span class="hint">{{ group.advice }}</span>{% endif %}</span></a></li>
+  {% endfor %}
+</ul>

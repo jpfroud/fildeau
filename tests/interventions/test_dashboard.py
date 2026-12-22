@@ -261,12 +261,12 @@ def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidde
     for _ in range(planning.URGENT_ROWS):
         factories.intervention(bureau, priority=Priority.URGENT)
     head, found = card()
-    assert "Interventions urgentes</span>&nbsp;(2)</h2>" in head
+    assert "Interventions urgentes&nbsp;(2)</span></h2>" in head
     assert "see-all" not in found and 'class="dash-more"' not in found
     # Une de plus : montrée sur un écran assez haut seulement ; « Voir tout » ailleurs.
     factories.intervention(bureau, priority=Priority.URGENT)
     head, found = card()
-    assert "Interventions urgentes</span>&nbsp;(3)</h2>" in head
+    assert "Interventions urgentes&nbsp;(3)</span></h2>" in head
     assert see_all.replace("dash-see-all", "dash-see-all dash-short-only") in head
     assert found.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS + 1
     assert found.count('<li class="dash-more">') == 1
@@ -274,7 +274,7 @@ def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidde
     for _ in range(extensions.MORE_ROWS):
         factories.intervention(bureau, priority=Priority.URGENT)
     head, found = card()
-    assert "Interventions urgentes</span>&nbsp;(5)</h2>" in head
+    assert "Interventions urgentes&nbsp;(5)</span></h2>" in head
     assert see_all in head
     assert found.count('<li class="dash-more">') == extensions.MORE_ROWS
 
@@ -357,7 +357,7 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     ]
     positions = [page.index(marker) for marker in markers]
     assert positions == sorted(positions)
-    assert "Interventions urgentes</span>&nbsp;(1)</h2>" in page
+    assert "Interventions urgentes&nbsp;(1)</span></h2>" in page
     assert " – Fuite d&#x27;eau" in page  # la rue d'abord (N-G6, look-c n° 7)
     assert today.number in page
     assert "planning planning--compact" in page

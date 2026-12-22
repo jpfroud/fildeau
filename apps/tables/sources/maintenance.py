@@ -14,7 +14,7 @@ from apps.core.search import fold
 from apps.maintenance import display
 from apps.maintenance.models import MaintenanceRule, State
 
-from ..columns import Column, Link, Table
+from ..columns import Column, Link, Pill, Table
 from ..forms import FilterForm, choice
 from . import intervention_place
 
@@ -26,6 +26,7 @@ TABLE = Table(
     title="Entretiens à venir",
     columns=(
         Column("due", "Échéance", "date"),
+        Column("state", "État"),  # G13 : « Demande en retard » se voit, comme dans la liste
         Column("subject", "Entretien", "link"),
         Column("created", "Création de la demande", "date"),
         Column("client", "Client"),
@@ -65,6 +66,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         lines.append(
             {
                 "due": row.next.due,
+                "state": Pill(row.status.label, row.status.tone),
                 "subject": Link(rule.subject, reverse("maintenance:detail", args=[rule.pk])),
                 "created": row.next.created,
                 "client": rule.requester.name,

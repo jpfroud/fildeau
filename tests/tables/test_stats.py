@@ -177,3 +177,13 @@ def test_the_second_series_shows_its_hatching(boss):
     html = boss.get(reverse("tables:stats")).content.decode()
     hatched = re.findall(r'<rect class="([^"]*)"[^>]*fill="url\(#[^"]*-hachures\)"', html)
     assert hatched and set(hatched) == {"tbl-bar--hatched"}
+
+
+def test_the_current_year_stops_at_the_current_month():
+    """G12 : dès janvier, l'année en cours ne montre pas les mois à venir à zéro ; une année
+    passée garde ses douze mois."""
+    march = date(2027, 3, 15)
+    chosen = stats.period("2027", march)
+    assert chosen.months == (date(2027, 1, 1), date(2027, 2, 1), date(2027, 3, 1))
+    assert chosen.last == date(2027, 3, 31)
+    assert len(stats.period("2026", march).months) == 12

@@ -19,8 +19,9 @@ from apps.directory.models import RequesterKind
 from apps.interventions import planning, tracking
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.models import Assignment, Attachment, AttachmentKind, Status
+from apps.interventions.templatetags.intervention_ui import TONES
 
-from ..columns import Column, Link, Table
+from ..columns import Column, Link, Pill, Table
 from ..forms import FilterForm, choice
 from . import intervention_place
 
@@ -110,7 +111,10 @@ def rows(user, filters: dict, today: date) -> list[dict]:
                 "client": intervention.requester.name,
                 "place": intervention_place(intervention.location),
                 "work": intervention.title,
-                "state": intervention.get_status_display(),
+                "state": Pill(
+                    intervention.get_status_display(),
+                    TONES.get(intervention.status, "").removeprefix("status--"),
+                ),
                 "workers": ", ".join(worker.display_name for worker in workers),
                 "invoice": intervention.invoice_ref,
             }

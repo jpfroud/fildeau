@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.interventions.models import Status
 from apps.maintenance.models import MaintenanceRule
 from apps.maintenance.models import State as MaintenanceState
-from apps.tables.columns import Link, Note
+from apps.tables.columns import Link, Note, Pill
 from apps.tables.sources import hours as month_hours
 from apps.tables.sources import maintenance as upcoming
 from apps.tables.sources import no_order, to_invoice
@@ -45,8 +45,8 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
         "client": sites.running.requester.name,
         "place": f"{sites.running.building.street_line}, {sites.running.building.city}",
         "manager": technicien.display_name,
-        "state": "En cours",
-        "progress": "1 / 2",
+        "state": Pill("En cours", "ok"),
+        "progress": "1 étape sur 2",
         "due": sites.today + timedelta(days=7),
         "late": None,
         "quote": Decimal("48763.20"),
@@ -58,19 +58,26 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
     }
     late = found[sites.late.number]
     assert (late["state"], late["progress"], late["due"], late["late"]) == (
-        "En cours",
-        "0 / 1",
+        Pill("En cours", "late"),
+        "0 étape sur 1",
         sites.today - timedelta(days=3),
         3,
     )
     finished = found[sites.finished.number]
-    assert (finished["state"], finished["progress"], finished["due"]) == ("Terminé", "1 / 1", None)
+    assert (finished["state"], finished["progress"], finished["due"]) == (
+        Pill("Terminé", "live"),
+        "1 étape sur 1",
+        None,
+    )
     assert finished["deposits"] == Decimal("5000.00")
     assert finished["remaining"] == Decimal("15000.00")
     billed = found[sites.billed.number]
-    assert (billed["state"], billed["remaining"]) == ("Facturé", None)
+    assert (billed["state"], billed["remaining"]) == (Pill("Facturé", "off"), None)
     no_quote = found[sites.no_quote.number]
-    assert (no_quote["state"], no_quote["progress"]) == ("En préparation", "0 / 0")
+    assert (no_quote["state"], no_quote["progress"]) == (
+        Pill("En préparation", "warn"),
+        "Aucune étape",
+    )
     assert (no_quote["quote"], no_quote["remaining"]) == (None, None)
     assert no_quote["hours"] == Note("Heures pas disponibles")
     assert sites.cancelled.number not in found
@@ -194,7 +201,7 @@ def test_interventions_without_a_kept_work_order(bureau, technicien, technicien_
     assert waiting["since"] == 12
     assert waiting["number"].url == reverse("interventions:detail", args=[orders.waiting.number])
     assert waiting["client"] == orders.waiting.requester.name
-    assert waiting["state"] == orders.waiting.get_status_display()
+    assert waiting["state"].text == orders.waiting.get_status_display()
     names = sorted([technicien, technicien_b], key=lambda user: (user.last_name, user.first_name))
     assert waiting["workers"] == ", ".join(user.display_name for user in names)
     assert found[orders.midnight.number]["since"] == 0  # 0 h à Zurich : 23 h la veille en UTC
@@ -394,5 +401,6 @@ def test_upcoming_maintenance_in_the_chosen_period(bureau, upkeep):
     assert _dues(bureau, upkeep, periode=90, q="40 JOURS") == [40]
     row = upcoming.rows(bureau, upcoming.Filters({}).filters(), upkeep)[0]
     assert row["subject"].text == "Contrôle à 10 jours"
+    assert row["state"] == Pill("Actif", "ok")  # G13 : pastille de la liste des entretiens
     assert row["rhythm"] == "Tous les 6 mois"
     assert row["created"] <= row["due"]

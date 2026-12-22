@@ -41,6 +41,7 @@ class Column:
     roles: str = "office"
     sortable: bool = True
     note: str = ""  # phrase sous le tableau quand la colonne est montrée (décision 20)
+    tone: str | None = None  # valeur montrée dans une pastille de cette couleur (G10, « Retard »)
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -55,6 +56,16 @@ class Link:
 
     text: str
     url: str
+
+
+@dataclass(frozen=True)
+class Pill:
+    """Valeur d'état montrée dans sa pastille, de la couleur de l'état (``ok``, ``warn``,
+    ``live``, ``late``, ``off`` ou vide pour le bleu ciel), comme partout ailleurs (G10) ;
+    son mot seul dans le fichier."""
+
+    text: str
+    tone: str = ""
 
 
 @dataclass(frozen=True)
@@ -124,6 +135,8 @@ def _natural(text: str) -> list:
 
 
 def _sort_value(value):
+    if isinstance(value, Pill):
+        return _natural(_plain(value.text))
     if isinstance(value, Link):
         return _natural(_plain(value.text))
     if isinstance(value, str):
@@ -149,6 +162,8 @@ class Cell:
     kind: str
     text: str
     url: str = ""
+    pill: bool = False
+    tone: str = ""
 
 
 def money_text(amount: Decimal) -> str:
@@ -169,6 +184,13 @@ def minutes_text(minutes: int) -> str:
 
 def days_text(days: int) -> str:
     return f"{days} jour" if abs(days) == 1 else f"{days} jours"
+
+
+def steps_text(done: int, total: int) -> str:
+    """Avancement d'un chantier en mots (G10) : « 1 étape sur 3 », « Aucune étape »."""
+    if not total:
+        return "Aucune étape"
+    return f"{done} étape{'s' if done > 1 else ''} sur {total}"
 
 
 TEXTS = {
@@ -192,6 +214,10 @@ def cell(column: Column, value) -> Cell:
         return Cell(column.kind, ABSENT)
     if isinstance(value, Link):
         return Cell(column.kind, value.text or ABSENT, value.url)
+    if isinstance(value, Pill):
+        return Cell(column.kind, value.text, pill=True, tone=value.tone)
+    if column.tone is not None:
+        return Cell(column.kind, TEXTS[column.kind](value), pill=True, tone=column.tone)
     return Cell(column.kind, TEXTS[column.kind](value))
 
 
@@ -205,7 +231,7 @@ def file_value(column: Column, value) -> str | date | Decimal:
     valeur absente laisse la cellule vide."""
     if _empty(value):
         return ""
-    if isinstance(value, Link):
+    if isinstance(value, Link | Pill):
         return value.text
     if column.kind == "minutes":
         return (Decimal(value) / 60).quantize(HUNDREDTH, rounding=ROUND_HALF_UP)

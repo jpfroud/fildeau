@@ -63,10 +63,13 @@ def choices(today: date) -> list[tuple[str, str]]:
 
 
 def period(value: str, today: date) -> Period:
-    """La période demandée ; mal écrite, future ou trop ancienne : les douze derniers mois."""
+    """La période demandée ; mal écrite, future ou trop ancienne : les douze derniers mois.
+    L'année en cours s'arrête au mois en cours : pas de mois à venir à zéro (G12)."""
     if value != DEFAULT and value in dict(choices(today)):
         year = int(value)
-        return Period(value, f"Année {year}", tuple(date(year, month, 1) for month in range(1, 13)))
+        last = today.month if year == today.year else 12
+        months = tuple(date(year, month, 1) for month in range(1, last + 1))
+        return Period(value, f"Année {year}", months)
     months = [today.replace(day=1)]
     while len(months) < 12:
         months.append((months[-1] - timedelta(days=1)).replace(day=1))

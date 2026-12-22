@@ -234,3 +234,22 @@ def test_a_loss_is_written_as_a_loss_and_stays_a_number_in_the_file():
     assert columns.cell(profit, Decimal("16504")).text == "CHF 16'504.00"
     assert columns.cell(profit, None).text == columns.ABSENT
     assert columns.file_value(profit, Decimal("-1200.50")) == Decimal("-1200.50")
+
+
+def test_a_state_shows_in_its_pill_and_stays_a_word_in_the_file():
+    """G10 et G13 : l'état dans la pastille de sa couleur, comme ailleurs ; un retard en rouge ;
+    le mot seul dans le fichier, trié comme un mot ; l'avancement en mots."""
+    state = Column("state", "État")
+    shown = columns.cell(state, columns.Pill("En cours", "late"))
+    assert (shown.text, shown.pill, shown.tone) == ("En cours", True, "late")
+    assert columns.file_value(state, columns.Pill("Terminé", "live")) == "Terminé"
+    late = Column("late", "Retard", "days", tone="late")
+    assert columns.cell(late, 4) == columns.Cell("days", "4 jours", pill=True, tone="late")
+    assert columns.cell(late, None).pill is False
+    assert columns.file_value(late, 4) == Decimal(4)
+    rows = [{"state": columns.Pill("Terminé", "live")}, {"state": columns.Pill("En cours", "ok")}]
+    found = columns.sort_rows(rows, [state], columns.Ordering("state", "asc"))
+    assert [row["state"].text for row in found] == ["En cours", "Terminé"]
+    assert columns.steps_text(1, 3) == "1 étape sur 3"
+    assert columns.steps_text(2, 3) == "2 étapes sur 3"
+    assert columns.steps_text(0, 0) == "Aucune étape"

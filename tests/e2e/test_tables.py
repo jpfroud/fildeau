@@ -60,6 +60,13 @@ OFFICE_PATHS = [
     "/tableaux/entretiens/",
 ]
 DIRECTION_PATHS = ["/tableaux/statistiques/", "/tableaux/import/"]
+# Haut du texte du numéro (un lien) et de la date d'une rangée : sur la même ligne (G6).
+TEXT_TOPS = """row => [row.querySelector('td a'), row.querySelector('td:nth-child(2)')]
+  .map((cell) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return Math.round(range.getBoundingClientRect().top);
+})"""
 DIRECTORY = ("Type de client", "Nom du client", "Rue", "Numéro", "NPA", "Localité")
 WORKSITES = (
     "Nom du chantier",
@@ -256,7 +263,13 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     found = page.locator(".tbl tbody tr", has_text=token)
     expect(found).to_have_count(8)
     expect(found.filter(has_text="Terminée")).to_have_count(8)
+    # G10 : l'état dans sa pastille, de la couleur de la fiche (vert pour « Terminée »).
+    expect(found.first.locator(".status.status--ok")).to_have_text("Terminée")
     expect(found.first).to_contain_text("Lieu non précisé")
+    if screen != "telephone":
+        # G6 : au bureau, le numéro (un lien) est sur la ligne du reste de la rangée.
+        tops = found.first.evaluate(TEXT_TOPS)
+        assert abs(tops[0] - tops[1]) <= 4, tops
     page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}&etat=toutes")
     expect(found).to_have_count(12)
     billed = found.filter(has_text="Facturée")

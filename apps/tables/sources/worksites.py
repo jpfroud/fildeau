@@ -25,9 +25,9 @@ from apps.worksites import finance, hours, states
 from apps.worksites.access import worksites_visible_to
 from apps.worksites.forms import search_filter
 from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Worksite
-from apps.worksites.sheets import place_of
+from apps.worksites.sheets import STATE_TONES, place_of
 
-from ..columns import Column, Link, Note, Table
+from ..columns import Column, Link, Note, Pill, Table, steps_text
 from ..forms import FilterForm, choice
 
 # Décision 20 du plan bureau (D-430) : le chiffre attend la fin du chantier ; la réserve de la
@@ -51,7 +51,7 @@ TABLE = Table(
         Column("state", "État"),
         Column("progress", "Avancement"),
         Column("due", "Échéance", "date"),
-        Column("late", "Retard", "days"),
+        Column("late", "Retard", "days", tone="late"),
         Column("quote", "Devis", "money"),
         Column("deposits", "Acomptes", "money"),
         Column("remaining", "Reste à facturer", "money"),
@@ -151,8 +151,10 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             "client": worksite.requester.name,
             "place": place_of(worksite.building),
             "manager": worksite.manager.display_name if worksite.manager else "",
-            "state": summary.office_label,
-            "progress": f"{summary.steps_done} / {summary.steps_total}",
+            "state": Pill(
+                summary.office_label, "late" if summary.late else STATE_TONES[summary.state]
+            ),
+            "progress": steps_text(summary.steps_done, summary.steps_total),
             "due": summary.next_end if summary.is_active else None,
             "late": (today - summary.next_end).days if summary.late else None,
             "quote": worksite.quote_amount,

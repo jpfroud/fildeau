@@ -195,7 +195,10 @@ def test_latest_reads_the_place_of_each_kind(bureau, technicien):
     assert places["Sur l'intervention"] == (street, False)
     assert places["De l'entreprise"] == ("Entreprise", False)
     assert places["piece.pdf"] == (street, False)
-    assert places[photo.original_name] == ("Villa des Essais", True)
+    # Une photo de chantier s'appelle par son étape, sinon « Photo du chantier », jamais par le nom
+    # de son fichier (spec 024, R-7, D-538).
+    assert photo.original_name not in places
+    assert places["Photo du chantier"] == ("Villa des Essais", True)
     # La liste ne lit pas le lieu : aucune jointure de plus pour ses 25 rangées.
     listed = catalog.page(bureau, catalog.Filters(view=catalog.VIEW_ALL)).rows
     assert len(listed) == 6 and all(row.place == "" for row in listed)

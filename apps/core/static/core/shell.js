@@ -73,7 +73,14 @@
   });
 
   function showCurrentTabs(root) {
-    (root || document).querySelectorAll(".tabs").forEach(function (bar) {
+    var scope = root || document;
+    var bars = Array.prototype.slice.call(scope.querySelectorAll(".tabs"));
+    // Une barre remplacée seule (hx-select-oob, onglets de Documents) est elle-même la cible de
+    // htmx:load : querySelectorAll ne cherche que dans ses enfants.
+    if (scope.matches && scope.matches(".tabs")) {
+      bars.push(scope);
+    }
+    bars.forEach(function (bar) {
       var current = bar.querySelector("[aria-current]");
       if (!current || bar.scrollWidth <= bar.clientWidth) {
         return;

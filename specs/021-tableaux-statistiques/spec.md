@@ -39,7 +39,7 @@ Au lieu de tenir le fichier Excel des chantiers, une personne du bureau ouvre «
 
 ### User Story 2 - Le bureau suit les interventions sans bon reçu (Priority: P1)
 
-Une intervention peut être faite avant que le bon de travail de la régie arrive (B-78). « Tableaux › Sans bon reçu » liste les interventions qui n'ont encore aucun bon de travail joint : depuis quand, client, lieu, état, intervenants, avec un lien vers la fiche pour y joindre le bon. Le bureau relance les régies à partir de ce tableau, qu'il peut filtrer, trier et exporter.
+Une intervention peut être faite avant que le bon de travail de la régie arrive (B-78). « Tableaux › Sans bon reçu » liste les interventions qui n'ont encore aucun bon de travail joint : date d'intervention, depuis quand, client, lieu, travail, état, intervenants, numéro de facture, avec un lien vers la fiche pour y joindre le bon. Par défaut, ni les particuliers, qui n'envoient jamais de bon, ni les interventions closes : deux filtres les font revoir (lot L7, D-470, D-471). Le bureau relance les régies à partir de ce tableau, qu'il peut filtrer, trier et exporter.
 
 **Why this priority**: c'est le second fichier Excel tenu aujourd'hui ; un bon manquant retarde la facturation.
 
@@ -137,7 +137,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-002**: Un technicien NE DOIT avoir accès à aucun tableau, aucune statistique ni à l'import : rubrique absente de son menu, et chaque adresse refusée côté serveur, sans donnée.
 - **FR-003**: Le tableau « Chantiers » DOIT montrer par chantier : numéro, nom, client, lieu, responsable, état, avancement (étapes terminées sur le total), prochaine échéance ou retard, devis, acomptes, reste à facturer, budget d'heures, heures du chantier, travaux supplémentaires à facturer ; mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7).
 - **FR-004**: La colonne « Rentabilité » DOIT n'exister que pour la Direction, à l'écran comme dans l'export ; le Bureau ne voit jamais la rentabilité ni le coût horaire (lot F7).
-- **FR-005**: Le tableau « Sans bon reçu » DOIT lister les interventions non annulées sans aucun bon de travail joint : numéro, depuis combien de jours, client, lieu, état, intervenants, lien vers la fiche ; une intervention sort du tableau dès qu'un bon y est joint.
+- **FR-005**: Le tableau « Sans bon reçu » DOIT lister les interventions non annulées sans aucun bon de travail joint : numéro, date d'intervention, depuis combien de jours, client, lieu, travail, état, intervenants, numéro de facture, lien vers la fiche ; une intervention sort du tableau dès qu'un bon y est joint. Par défaut, il NE DOIT montrer ni les demandeurs de type « Particulier » ni les interventions closes (facturées, non facturables) ; les filtres « Clients » et « État » DOIVENT permettre de les revoir (lot L7, D-470, D-471).
 - **FR-006**: Le tableau « Heures par mois » DOIT montrer, pour le mois choisi, par personne suivie : heures effectuées, heures en plus de la journée de base, semaines validées sur le nombre de semaines du mois, et un total ; mêmes chiffres que la carte du mois de la personne (lot F6).
 - **FR-007**: Le tableau « À facturer » DOIT reprendre les éléments de la page « À facturer » (interventions et chantiers), avec type, numéro, client, lieu, date de fin et lien.
 - **FR-008**: Le tableau « Entretiens à venir » DOIT lister les prochaines échéances des entretiens actifs (lot F14) : échéance, client, lieu, rythme, jour de création de la demande ; filtre par période (30, 60, 90 jours).
@@ -195,7 +195,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 ## Assumptions
 
 - Les colonnes exactes des fichiers Excel du client sont dans les documents métier privés, jamais dans le dépôt ; les tableaux s'appuient sur les données de Fildeau, et la correspondance se valide au premier usage (D-112, « à valider au premier usage »).
-- « Sans bon reçu » : aucune pièce jointe de type « Bon de travail » encore présente sur l'intervention ; les interventions annulées n'y figurent pas.
+- « Sans bon reçu » : aucune pièce jointe de type « Bon de travail » encore présente sur l'intervention ; les interventions annulées n'y figurent pas ; les particuliers et les interventions closes seulement si un filtre le demande (D-471).
 - Les heures viennent des règles du lot F6 (heures effectuées, heures en plus, semaines validées) et la rentabilité de celles du lot F7 (devis moins heures du chantier fois le coût horaire moyen, Direction seulement).
 - Les exports reprennent le mécanisme d'export existant (lot L5).
 - Les statistiques et tableaux sont calculés à la demande ; aucune donnée nouvelle n'est stockée, sauf l'import en cours et les lignes du journal.

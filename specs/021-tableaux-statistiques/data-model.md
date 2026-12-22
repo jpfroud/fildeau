@@ -46,12 +46,15 @@ Une ligne par intervention visible du bureau, non annulée, sans aucune pièce j
 | Colonne | Kind | Source |
 |---|---|---|
 | Numéro | link | fiche de l'intervention |
+| Date | date | date d'intervention de « Suivi » : le rendez-vous, sinon la réception de la demande (D-470) |
 | Depuis | days | jours depuis la création de la demande (heure suisse) |
 | Client, Lieu | text | fiche |
+| Travail | text | objet, sinon début de la description, comme « Suivi » (D-470) |
 | État | text | libellé français |
 | Intervenants | text | personnes affectées, dans l'ordre du planning |
+| N° de facture | text | référence de la facture, « — » sans facture (D-470) |
 
-Filtres : plus de 7, 14 ou 30 jours ; état ; recherche.
+Filtres : plus de 7, 14 ou 30 jours ; état (« À traiter » par défaut, sans les closes : facturées et non facturables ; « Toutes » ; chaque état sauf « Annulée ») ; clients (sans les particuliers par défaut, particuliers seulement, tous) ; recherche (D-471).
 
 ## Tableau « Heures par mois » (US3, FR-006)
 

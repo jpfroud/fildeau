@@ -148,7 +148,8 @@ def test_unknown_filter_values_are_ignored(bureau, sites):
 @pytest.fixture
 def orders(bureau, technicien, technicien_b):
     """Interventions fictives : sans bon depuis 12 jours, bon joint, bon retiré, référence
-    écrite sans fichier, annulée, et une reçue ce jour à 0 h (heure suisse)."""
+    écrite sans fichier, annulée, une reçue ce jour à 0 h (heure suisse) ; puis, cachées par
+    défaut (D-471), celle d'un particulier, une facturée et une non facturable."""
     found = SimpleNamespace()
     found.waiting = make.created_days_ago(
         factories.planned(bureau, [technicien_b, technicien], make.worksite_make.today()), 12
@@ -161,6 +162,14 @@ def orders(bureau, technicien, technicien_b):
     found.cancelled = make.created_days_ago(factories.intervention(bureau), 40)
     factories.force_status(found.cancelled, Status.ANNULEE)
     found.midnight = make.created_days_ago(factories.intervention(bureau), 0, hour=0)
+    private = factories.requester("Client Privé Fictif", kind="particulier")
+    found.private = make.created_days_ago(
+        factories.intervention(bureau, private, subject="Chauffe-eau à détartrer"), 9
+    )
+    found.invoiced = make.created_days_ago(factories.intervention(bureau), 25)
+    factories.force_status(found.invoiced, Status.FACTUREE)
+    found.unbilled = make.created_days_ago(factories.intervention(bureau), 18)
+    factories.force_status(found.unbilled, Status.NON_FACTURABLE)
     return found
 
 
@@ -202,6 +211,46 @@ def test_no_order_filters(bureau, orders):
     state = orders.waiting.status
     assert orders.waiting.number in _orders(bureau, etat=state)
     assert set(_orders(bureau, etat=Status.ANNULEE)) == set(_orders(bureau))  # jamais les annulées
+
+
+def test_no_order_shows_the_date_the_work_and_the_invoice_number(bureau, orders):
+    """Rang 8 (D-470) : les colonnes de son tableau Excel ; la date est celle du rendez-vous,
+    sinon celle de la demande (comme « Suivi ») ; « — » tant qu'aucune facture n'est notée."""
+    found = _orders(bureau, etat="toutes", clients="tous")
+    waiting = found[orders.waiting.number]
+    assert waiting["date"] == make.worksite_make.today()
+    assert waiting["work"] == orders.waiting.title
+    assert waiting["invoice"] == ""
+    assert found[orders.written.number]["date"] == timezone.localdate(orders.written.created_at)
+    assert found[orders.private.number]["work"] == "Chauffe-eau à détartrer"
+    assert found[orders.invoiced.number]["invoice"] == factories.INVOICE_REF
+    columns = [column.key for column in no_order.TABLE.columns]
+    assert columns == [
+        "number",
+        "date",
+        "since",
+        "client",
+        "place",
+        "work",
+        "state",
+        "workers",
+        "invoice",
+    ]
+
+
+def test_no_order_leaves_out_private_clients_and_closed_work(bureau, orders):
+    """Rang 8 (D-471) : un particulier n'envoie jamais de bon, une intervention close (facturée
+    ou non facturable) n'en attend plus ; deux filtres les font revoir."""
+    default = set(_orders(bureau))
+    hidden = {orders.private.number, orders.invoiced.number, orders.unbilled.number}
+    assert not default & hidden
+    assert set(_orders(bureau, clients="particuliers")) == {orders.private.number}
+    assert set(_orders(bureau, clients="tous")) == default | {orders.private.number}
+    assert set(_orders(bureau, etat=Status.FACTUREE)) == {orders.invoiced.number}
+    assert set(_orders(bureau, etat=Status.NON_FACTURABLE)) == {orders.unbilled.number}
+    closed = {orders.invoiced.number, orders.unbilled.number}
+    assert set(_orders(bureau, etat="toutes")) == default | closed
+    assert set(_orders(bureau, etat="toutes", clients="tous")) == default | hidden
 
 
 # Tableau « Heures par mois » (US3, FR-006, data-model.md « Tableau Heures par mois ») ---------

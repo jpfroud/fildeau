@@ -66,7 +66,7 @@
     {% if hours_prompt %}
       <div class="notice" role="status">
         <p>Travail déjà fait : les heures de {{ hours_prompt.names }} ne sont pas ajoutées à {{ hours_prompt.several|yesno:"leur,sa" }} semaine.</p>
-        <a class="button" href="{% url 'interventions:hours' intervention.number %}">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
+        <a class="button" href="{% url 'interventions:hours' intervention.number %}?fait=1">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
       </div>
     {% endif %}
     </div>

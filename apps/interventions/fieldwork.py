@@ -393,15 +393,30 @@ def _minutes(start_time, end_time, duration, outside_hours=False) -> int:
     return duration
 
 
+def first_hours_day(current) -> date:
+    """Premier jour où des heures se notent (recette R18-1) : le plus ancien de la réception et
+    du premier jour planifié. Un travail planifié avant d'être noté, ou noté après coup
+    (« Travail déjà fait », dont le jour devient aussi la réception), reçoit ses heures."""
+    created = timezone.localdate(current.created_at)
+    planned = current.appointment_start_date
+    return min(created, planned) if planned else created
+
+
 def _check_day(current, day) -> None:
+    """Le jour des heures : déjà là, et pas avant ``first_hours_day`` (l'ouvrier, le bureau, le
+    chronomètre et la correction, R18-1)."""
     if day > today():
         raise ValidationError(
             "Ce jour n'est pas encore passé : saisissez les heures le jour même ou après."
         )
-    created = timezone.localdate(current.created_at)
-    if day < created:
+    first = first_hours_day(current)
+    if day < first:
+        if first == timezone.localdate(current.created_at):
+            raise ValidationError(
+                f"Ce jour est avant la réception de l'intervention, le {first:%d.%m.%Y}."
+            )
         raise ValidationError(
-            f"Ce jour est avant la réception de l'intervention, le {created:%d.%m.%Y}."
+            f"Ce jour est avant le premier jour planifié de l'intervention, le {first:%d.%m.%Y}."
         )
 
 

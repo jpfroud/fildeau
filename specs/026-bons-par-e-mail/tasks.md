@@ -93,9 +93,9 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T025 [P] Compléter TM-015, TM-016 et TM-017 dans docs/security/threat-model.md : corps lu, analyse HTML en un passage et correctifs de Python, ce qui reste après l'effacement (objet, nom du fichier) (R14, R18 ; T11)
-- [ ] T026 [P] Mettre à jour docs/plans/current.md (section L4a : rang 2, état, suites)
-- [ ] T027 ruff, essais `tests/intake/` et contrôle des migrations dans les conteneurs jetables du lot
+- [X] T025 [P] Compléter TM-015, TM-016 et TM-017 dans docs/security/threat-model.md : corps lu, analyse HTML en un passage et correctifs de Python, ce qui reste après l'effacement (objet, nom du fichier) (R14, R18 ; T11)
+- [X] T026 [P] Mettre à jour docs/plans/current.md (section L4a : rang 2, état, suites)
+- [X] T027 ruff, essais `tests/intake/` et contrôle des migrations dans les conteneurs jetables du lot
 - [ ] T028 QA au navigateur (conteneur de QA du lot) : bon PDF fictif et ligne « aucune pièce jointe » fictive ; captures avant/après à 390, 820, 1180, 1280, 1440 px dans le dossier de notes, jamais dans Git
 - [ ] T029 E2E tests/e2e/test_intake.py à 390 et 1280 px dans la police de la CI
 - [ ] T030 Revue GStack du diff (/gstack-review) et corrections

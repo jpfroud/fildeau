@@ -40,7 +40,8 @@
   <section aria-labelledby="duree-comptee">
     <h2 id="duree-comptee">Durée comptée</h2>
     <dl class="ts-billable">
-      <div><dt>Heures saisies</dt><dd>{{ billable.entered_text|default:"Aucune heure" }}</dd></div>
+      {# « Total saisi » : le titre « Heures saisies » est déjà celui de la partie du dessus (A-F20). #}
+      <div><dt>Total saisi</dt><dd>{{ billable.entered_text|default:"Aucune heure" }}</dd></div>
       {# Mots de la relecture du bureau (G17, D-443) : la règle de D-262 et D-267 ne change pas. #}
       <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
     </dl>

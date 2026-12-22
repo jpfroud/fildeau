@@ -141,6 +141,9 @@ def _status_page(request, intervention, posted=None, lost=None):
         "forms": forms,
         "lost": lost,
         "reschedule": intervention.status == Status.A_POURSUIVRE,
+        # Pourquoi « Facturée » n'est pas encore là (N-G15, D-596).
+        "billing_later": intervention.status
+        in {Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE},
     }
     return render(request, "interventions/billing/status.html", context)
 

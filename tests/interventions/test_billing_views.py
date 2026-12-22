@@ -134,6 +134,29 @@ def test_status_page_offers_the_actions_of_the_status(office, planned, status, o
         assert label not in page, label
 
 
+@pytest.mark.parametrize(
+    ("status", "later", "titles"),
+    [
+        ("planifiee", True, {"complete": "Fin du travail", "cancel": "Plus à faire"}),
+        ("a_planifier", True, {"cancel": "Plus à faire"}),
+        ("terminee", False, {"invoice": "Facture faite", "not_billable": "Rien à facturer"}),
+        ("facturee", False, {"back_to_completed": "De nouveau à facturer"}),
+        ("annulee", False, {"reactivate": "De nouveau à faire"}),
+    ],
+)
+def test_status_page_titles_do_not_repeat_the_buttons(office, planned, status, later, titles):
+    """N-G15, A-F20 (liste t1 n° 14) : le titre d'une partie ne redit pas son bouton ; tant que
+    l'intervention n'est pas terminée, la page dit pourquoi la facturation attend."""
+    _at(planned, status)
+    page = _page(office.get(_url("status", planned)))
+    for action, title in titles.items():
+        assert f'<h2 id="action-{action}">{title}</h2>' in page, action
+    waiting = "La facturation sera possible quand l'intervention sera terminée."
+    assert (waiting in page) is later
+    if "cancel" in titles:
+        assert "Si l'intervention n'est plus à faire, indiquez pourquoi." in page
+
+
 def test_status_page_says_the_state_once(office, planned):
     """Relecture du Safari d'iPhone (R-23) : l'état sous le titre, puis seul dans une carte
     « État » ; la carte reste pour la référence de facture ou le motif."""
@@ -258,6 +281,8 @@ def entry(planned, technicien):
 
 def test_office_hours_page(office, planned, entry, technicien_b):
     page = _page(office.get(_url("hours", planned)))
+    # « Heures saisies » une seule fois, en titre ; le total s'appelle « Total saisi » (A-F20).
+    assert page.count("Heures saisies<") == 1 and "<dt>Total saisi</dt>" in page
     assert "Tom Terrain" in page and "08:00–10:00" in page
     assert _url("hours_correct", planned, entry.pk) in page
     response = office.post(

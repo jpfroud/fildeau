@@ -897,7 +897,9 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   (au téléphone et à la tablette, une seule ligne reste entre les onglets et la première carte). Bon reçu
   (D-595) : le bon à droite de sa fiche dès 1280 px, sans poids ni « Texte lu », « Photo illisible :
   demandez un PDF ou un JPEG à la régie », « Lu dans le PDF » dans la liste, le travail de chaque
-  intervention, une zone où glisser les bons.
+  intervention, une zone où glisser les bons. « État et facturation » (D-596) : « Si l'intervention
+  n'est plus à faire… », « La facturation sera possible quand l'intervention sera terminée. », des
+  titres qui ne redisent pas les boutons (« Fin du travail ») ; « Total saisi » dans « Heures ».
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

@@ -4329,7 +4329,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et
    travaux supplémentaires en bleu, observation en vert. */
-.ws-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
+.ws-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
 .ws-action {
   display: flex;
   flex-direction: column;
@@ -4355,16 +4355,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-action--note { background: linear-gradient(180deg, #133a12, #0a230a); border-color: var(--ws-edge); box-shadow: 0 0 10px rgba(120, 230, 50, 0.3); }
 .ws-action--note::before { background-color: var(--lime); }
 .ws-action:hover { border-color: #8cc8ff; }
-/* Bureau (lot F7) : quatre tuiles sur une seule rangée dès 360 px, comme s1-10 (texte et icône
-   plus petits, césure française) ; deux par rangée en dessous. Le terrain garde ses trois tuiles. */
-.ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 22.5rem) {
-  .ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
-}
-@media (min-width: 22.5rem) and (max-width: 40rem) {
-  .ws-actions:has(> :nth-child(4)) .ws-action { padding-inline: 0.15rem; font-size: 0.75rem; hyphens: auto; }
-  .ws-actions:has(> :nth-child(4)) .ws-action::before { width: 1.5rem; height: 1.5rem; }
-}
+/* Lot L5 (I-5, vu dans le vrai Safari d'iPhone) : au téléphone, deux tuiles par rangée, pour
+   qu'aucun mot ne soit coupé (à quatre par rangée, « do-cument » et « supplémen-taires », lot
+   F7) ; une tuile seule sur sa rangée en prend toute la largeur (terrain : trois tuiles). Dès la
+   tablette, une tuile par rangée dans la colonne de droite (plus bas). */
+.ws-action:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* Lot L5 (C-B1, TAB-G8, TAB-G14) : la fiche en deux colonnes dès la tablette (décision 13) ;
    le chantier, ses onglets et l'historique à gauche, les ajouts et les cartes du bureau à
@@ -4376,8 +4371,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-layout > .ws-main { grid-column: 1; grid-row: 1; }
   .ws-layout > .ws-side { grid-column: 2; grid-row: 1 / span 2; }
   .ws-layout > .ws-history-card { grid-column: 1; grid-row: 2; align-self: start; }
-  /* Ajouts à droite : deux par rangée, l'icône à côté du mot, 44 px de haut (C-F4). */
-  .ws-side .ws-actions, .ws-side .ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+  /* Ajouts à droite : l'icône à côté du mot, 44 px de haut (C-F4) ; une tuile par rangée, car
+     à deux, « supplémentaires » s'y coupait aussi (I-5). */
+  .ws-side .ws-actions { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
   .ws-side .ws-action { flex-direction: row; justify-content: flex-start; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.6rem; font-size: 0.85rem; text-align: left; }
   .ws-side .ws-action::before { flex: none; width: 1.3rem; height: 1.3rem; }
   /* Cartes étroites : moins de marge, pour qu'un mot et son montant tiennent sur une ligne

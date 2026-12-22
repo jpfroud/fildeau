@@ -218,11 +218,12 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Acceptance Scenarios**:
 
-1. **Given** un demandeur, **When** le bureau ouvre sa fiche, **Then** le bloc « Interventions (n) » liste ses interventions dans les rangées de la liste des demandes (numéro, date de réception, lieu, demande, statut ; une carte par intervention au téléphone), la plus récente d'abord, 25 au plus, avec « Toutes dans le suivi » au-delà ; sans intervention, une phrase le dit.
+1. **Given** un demandeur, **When** le bureau ouvre sa fiche, **Then** le bloc « Interventions (n) » liste ses interventions dans les rangées de la liste des demandes (numéro, date de réception, lieu, demande, statut ; une carte par intervention au téléphone), la plus récente d'abord, 20 au plus, avec « Voir toutes » vers le suivi au-delà ; sans intervention, une phrase le dit.
 2. **Given** un immeuble, **When** le bureau ouvre sa fiche, **Then** le bloc « Chantiers (n) » liste tous ses chantiers dans les rangées de la liste des chantiers (nom, numéro, dates, client, avancement, état), annulés compris, chacun menant à sa fiche, sans montant ; sans chantier, une phrase le dit ; la fiche d'un lieu n'a pas ce bloc.
 3. **Given** le terrain, **When** il ouvre l'une de ces fiches, **Then** il reçoit 403 (le répertoire est au bureau).
 4. **Given** un client ou une régie, **When** le bureau ouvre sa fiche, **Then** il la lit en cartes (type ; coordonnées avec liens d'appel et d'e-mail, ou « Aucune coordonnée » et « Les ajouter ») puis « Interventions (n) », « Chantiers (n) » (ceux dont il est le client) et « Immeubles gérés (n) » en rangées ; « Modifier » ouvre sa page de correction, la fiche n'accepte plus d'envoi (405) (relecture C-G7).
 5. **Given** un immeuble, **When** le bureau ouvre sa fiche, **Then** sa régie est dans une carte (« Aucune régie. » sinon) et ses lieux en rangées ; **Given** un logement, **Then** ses occupants sont dans une carte (relecture C-G7).
+6. **Given** un immeuble ou un lieu avec plus de 20 demandes, **When** le bureau ouvre sa fiche, **Then** « Historique des demandes (n) » montre les 20 plus récentes dans les rangées de la liste des demandes (une carte par demande au téléphone, numéro jamais coupé), puis « Voir toutes » ouvre le suivi filtré exactement sur cet immeuble ou ce lieu, écrit au-dessus de la liste avec « Retirer ce filtre » (I-4, vu dans le vrai Safari d'iPhone : la fiche faisait 36 000 px).
 
 ---
 
@@ -328,8 +329,10 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Fiches du répertoire (US11, lot L5, D-490)**
 
-- **FR-090**: La fiche d'un demandeur DOIT lister ses interventions, la plus récente d'abord (25 au plus, leur nombre, et le suivi filtré par son nom pour les autres) ; le bloc vient de l'app des interventions par le registre du répertoire (`register_requester`), dans les droits de la personne.
+- **FR-090**: La fiche d'un demandeur DOIT lister ses interventions, la plus récente d'abord (20 au plus, leur nombre, et « Voir toutes » : le suivi filtré par son nom) ; le bloc vient de l'app des interventions par le registre du répertoire (`register_requester`), dans les droits de la personne.
 - **FR-092** (relecture C-G7): Les fiches d'un client ou d'une régie, d'un immeuble et d'un lieu DOIVENT être en cartes, comme celle d'une entreprise ; la fiche d'un client DOIT montrer aussi ses chantiers (bloc de l'app des chantiers, `register_requester`) et ses immeubles en rangées ; sa correction DOIT avoir sa page (`directory:requester_update`, journal inchangé), la fiche étant en lecture seule.
+- **FR-093** (I-4): L'historique des demandes d'un immeuble ou d'un lieu DOIT montrer les 20 plus récentes dans les rangées de la liste des demandes, avec leur nombre, puis « Voir toutes » vers le suivi (`/suivi/?etat=toutes&immeuble=…` ou `&lieu=…`) ; ce filtre est exact (le champ « Adresse » prend aussi les numéros voisins), gardé quand un autre filtre change et suivi par les exports ; un immeuble ou un lieu inconnu donne le message d'un filtre invalide, sans liste.
+- **FR-094** (I-5): Les tuiles d'action de la fiche ne DOIVENT jamais couper un mot : deux par rangée au téléphone (une tuile seule prend la rangée), une par rangée dans la colonne de droite dès la tablette.
 - **FR-091**: La fiche d'un immeuble DOIT lister tous ses chantiers, annulés compris (nom, numéro, dates, client, avancement, état), sans prix ; le bloc vient de l'app des chantiers par le registre du répertoire (`register`) ; la fiche d'un lieu ne l'a pas.
 
 **Transverse**

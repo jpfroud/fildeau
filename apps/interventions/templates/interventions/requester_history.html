@@ -1,9 +1,9 @@
 {% load intervention_ui %}
-{# Fiche d'un demandeur du répertoire (lot L5, D-490) : ses interventions, les plus récentes d'abord, dans les rangées de la liste des demandes (M5, D-132). #}
+{# Fiche d'un demandeur du répertoire (lot L5, D-490) : ses interventions, les plus récentes d'abord, dans les rangées de la liste des demandes (M5, D-132) ; les 20 plus récentes, puis « Voir toutes » vers le suivi filtré par son nom, comme l'historique d'un immeuble (I-4). #}
 <section class="history" aria-labelledby="requester-interventions-title">
   <h2 id="requester-interventions-title">Interventions ({{ total }})</h2>
   {% if interventions %}
-    {% if more %}<p class="hint">Les {{ shown }} plus récentes. <a href="{{ tracking_url }}">Toutes dans le suivi</a></p>{% endif %}
+    {% if more %}<p class="hint">Les {{ shown }} plus récentes.</p>{% endif %}
     <div class="table-wrap">
       <table class="row-table">
         <thead>
@@ -26,6 +26,7 @@
         </tbody>
       </table>
     </div>
+    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} interventions de ce demandeur</span></a>{% endif %}
   {% else %}
     <p class="hint">Aucune intervention pour ce demandeur.</p>
   {% endif %}

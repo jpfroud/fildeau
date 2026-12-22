@@ -14,20 +14,39 @@ from django.utils.safestring import SafeString
 from .access import interventions_visible_to
 from .tracking import ALL
 
-# Fiche d'un demandeur : ses 25 interventions les plus récentes ; les autres par le suivi.
-LATEST = 25
+# Fiches du répertoire : les 20 interventions les plus récentes, avec leur nombre ; « Voir
+# toutes » mène au suivi filtré (lot L5, D-490, I-4 : la fiche d'un immeuble faisait 36 000 px).
+LATEST = 20
+
+
+def _latest(found, filters: dict) -> dict:
+    total = found.count()
+    latest = list(
+        found.select_related("location__building").order_by("-created_at", "-pk")[:LATEST]
+    )
+    query = urlencode({"etat": ALL, **filters})
+    return {
+        "interventions": latest,
+        "total": total,
+        "more": total > len(latest),
+        "shown": len(latest),
+        "tracking_url": f"{reverse('billing:tracking')}?{query}",
+    }
 
 
 def place_history(request, *, building=None, location=None) -> SafeString:
+    """Les demandes d'un lieu, ou de tous les lieux d'un immeuble ; « Voir toutes » : le suivi
+    filtré exactement sur ce lieu ou cet immeuble (lot L5, I-4)."""
     found = interventions_visible_to(request.user)
     if location is not None:
-        found = found.filter(location=location)
+        context = _latest(found.filter(location=location), {"lieu": location.pk})
+        context["of_place"] = "de ce lieu"
     elif building is not None:
-        found = found.filter(location__building=building)
+        context = _latest(found.filter(location__building=building), {"immeuble": building.pk})
+        context["of_place"] = "de cet immeuble"
     else:
         return SafeString("")
-    found = found.select_related("location", "requester").order_by("-created_at", "-pk")
-    context = {"interventions": found, "show_place": location is None}
+    context["show_place"] = location is None
     return render_to_string("interventions/place_history.html", context, request=request)
 
 
@@ -35,16 +54,5 @@ def requester_history(request, *, requester) -> SafeString:
     """Les interventions de ce demandeur (lot L5, D-490) : les plus récentes d'abord, avec leur
     nombre et le suivi filtré par son nom pour les autres."""
     found = interventions_visible_to(request.user).filter(requester=requester)
-    total = found.count()
-    latest = list(
-        found.select_related("location__building").order_by("-created_at", "-pk")[:LATEST]
-    )
-    query = urlencode({"etat": ALL, "demandeur": requester.name})
-    context = {
-        "interventions": latest,
-        "total": total,
-        "more": total > len(latest),
-        "shown": len(latest),
-        "tracking_url": f"{reverse('billing:tracking')}?{query}",
-    }
+    context = _latest(found, {"demandeur": requester.name})
     return render_to_string("interventions/requester_history.html", context, request=request)

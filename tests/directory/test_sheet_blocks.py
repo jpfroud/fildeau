@@ -3,9 +3,10 @@ d'un immeuble ses chantiers.
 
 Le répertoire n'importe ni les interventions ni les chantiers : chaque app inscrit son bloc
 (``apps.directory.history``). Le répertoire est au bureau (403 au terrain). Le bloc d'un
-demandeur : les plus récentes d'abord, 25 au plus, avec leur nombre et le lien du suivi ; celui
-d'un immeuble : tous ses chantiers, annulés compris, avec leur état et leurs dates, jamais un
-prix. Données fictives, horloge figée.
+demandeur, comme l'historique des demandes d'un immeuble ou d'un lieu (I-4) : les plus récentes
+d'abord, 20 au plus, dans les rangées de la liste des demandes, avec leur nombre et « Voir
+toutes » vers le suivi filtré ; celui d'un immeuble : tous ses chantiers, annulés compris, avec
+leur état et leurs dates, jamais un prix. Données fictives, horloge figée.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -57,6 +58,21 @@ def _building_page(client, building) -> str:
     return client.get(reverse("directory:building", args=[building.pk])).content.decode()
 
 
+def _place_page(client, location) -> str:
+    return client.get(reverse("directory:location", args=[location.pk])).content.decode()
+
+
+def _history(page: str) -> str:
+    start = page.index('id="history-title"')
+    return page[start : page.index("</section>", start)]
+
+
+def _received(made):
+    """Le premier reçu il y a le plus de jours, le dernier aujourd'hui."""
+    for days, item in enumerate(reversed(made)):
+        Intervention.objects.filter(pk=item.pk).update(created_at=MOMENT - timedelta(days=days))
+
+
 def test_the_requester_sheet_lists_its_interventions_newest_first(office, bureau):
     regie = factories.requester(name="Exemple Gérance SA")
     older = factories.intervention(bureau, requester_=regie, subject="Fuite fictive au 2e")
@@ -89,9 +105,53 @@ def test_only_the_latest_are_listed_with_the_count_and_the_tracking_link(
     block = page[page.index('id="requester-interventions-title"') :]
     assert "Interventions (3)" in block and "Les 2 plus récentes." in block
     assert made[0].number not in block
+    url = reverse("billing:tracking") + "?etat=toutes&amp;demandeur=Exemple+G%C3%A9rance+SA"
+    assert f'<a class="see-all" href="{url}">Voir toutes<span class="visually-hidden">' in block
+
+
+def test_a_building_sheet_shows_its_latest_requests_then_all_of_them(office, bureau, monkeypatch):
+    """I-4 (Safari d'iPhone) : la fiche montrait toutes les demandes dans un tableau (36 000 px,
+    numéros coupés) ; les plus récentes dans les rangées des listes, leur nombre, puis « Voir
+    toutes » vers le suivi filtré exactement sur cet immeuble."""
+    monkeypatch.setattr(intervention_history, "LATEST", 2)
+    building = factories.building(street="Chemin des Essais", number="8")
+    cellar = factories.location(building, kind="partie_commune", floor="", designation="Cave")
+    made = [
+        factories.intervention(bureau, location_=cellar, subject=f"Fuite fictive {n}")
+        for n in range(3)
+    ]
+    _received(made)
+    block = _history(_building_page(office, building))
+    assert "Historique des demandes (3)" in block and "Les 2 plus récentes." in block
+    assert block.index(made[2].number) < block.index(made[1].number)
+    assert made[0].number not in block
+    assert '<table class="row-table">' in block and '<th scope="col">Lieu</th>' in block
+    assert "Partie commune : Cave" in block and "Reçue le 15.12.2026" in block
+    url = f"{reverse('billing:tracking')}?etat=toutes&amp;immeuble={building.pk}"
     assert (
-        reverse("billing:tracking") + "?etat=toutes&amp;demandeur=Exemple+G%C3%A9rance+SA" in block
-    )
+        f'<a class="see-all" href="{url}">Voir toutes<span class="visually-hidden"> les 3 '
+        "demandes de cet immeuble</span></a>"
+    ) in block
+
+
+def test_a_place_sheet_links_to_its_own_requests(office, bureau, monkeypatch):
+    monkeypatch.setattr(intervention_history, "LATEST", 1)
+    location = factories.location(designation="21")
+    _received([factories.intervention(bureau, location_=location) for _ in range(2)])
+    block = _history(_place_page(office, location))
+    assert "Historique des demandes (2)" in block
+    assert '<th scope="col">Lieu</th>' not in block
+    assert f"?etat=toutes&amp;lieu={location.pk}" in block and "de ce lieu" in block
+
+
+def test_a_short_history_shows_everything_without_link(office, bureau):
+    location = factories.location()
+    factories.intervention(bureau, location_=location)
+    block = _history(_place_page(office, location))
+    assert "Historique des demandes (1)" in block
+    assert "Voir toutes" not in block and "plus récentes" not in block
+    empty = _history(_place_page(office, factories.location()))
+    assert "Historique des demandes (0)" in empty and "Aucune demande pour ce lieu." in empty
 
 
 def test_the_building_sheet_lists_its_worksites_with_their_state(office, bureau):

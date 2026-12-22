@@ -21,6 +21,15 @@ DIRECTION_ONLY = {
 }
 
 
+SAMPLES = {"numero": "2026-0001", "chantier": "CH-2026-001"}
+
+
+def _sample(match) -> str:
+    """Une valeur que le convertisseur accepte : le contrôle du rôle répond, pas un 404."""
+    converter = match.group(0)[1:-1].split(":")[0]
+    return SAMPLES.get(converter, "1")
+
+
 def _routes():
     for pattern in get_resolver().url_patterns:
         if isinstance(pattern, URLResolver) and pattern.namespace == "bexio":
@@ -28,7 +37,7 @@ def _routes():
             for inner in pattern.url_patterns:
                 if isinstance(inner, URLPattern):
                     path = "/" + prefix + str(inner.pattern)
-                    yield f"bexio:{inner.name}", re.sub(r"<[^>]+>", "1", path), inner.callback
+                    yield f"bexio:{inner.name}", re.sub(r"<[^>]+>", _sample, path), inner.callback
 
 
 ROUTES = sorted(_routes())

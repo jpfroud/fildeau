@@ -192,7 +192,7 @@
 
 ### Tests for User Story 2
 
-- [ ] T028 [P] [US2] Essais d'une intervention dans `tests/bexio/test_drafts.py` :
+- [X] T028 [P] [US2] Essais d'une intervention dans `tests/bexio/test_drafts.py` :
   - lignes reçues par le faux : contact relié au destinataire de la facture, rappel, heures facturables au centième sur l'article de main-d'œuvre, matériel en lignes de texte, aucun prix venant de Fildeau ;
   - limites : textes coupés à 1 000 caractères (H-11) ; au-delà de 150 lignes, le reste du matériel en une seule ligne (R8) ;
   - refus clairs : pas de contact relié, pas d'article alors qu'il y a des heures (FR-008), article supprimé ou désactivé dans bexio (message qui renvoie la Direction à l'onglet), intervention pas « Terminée » ;
@@ -204,17 +204,17 @@
 
 ### Implementation for User Story 2
 
-- [ ] T029 [US2] `apps/bexio/drafts.py`, seul à connaître le résumé envoyé (research.md R7, R8 ; RV0) :
+- [X] T029 [US2] `apps/bexio/drafts.py`, seul à connaître le résumé envoyé (research.md R7, R8 ; RV0) :
   - contenu : lignes, et résumé `Draft.sent` (minutes facturables, nombre et empreinte du matériel, identifiant du destinataire ; jamais un prix ni un montant) ;
   - ligne de brouillon : `Draft.intervention`, `Draft.attempt`, `Draft.api_reference` (`fildeau-i<id>-<essai>`), `Draft.company_id`, `Draft.state`, `Draft.contact_id`, `Draft.prepared_by`, `Draft.prepared_at` ;
   - réservation de 60 s par une mise à jour conditionnelle de `Draft.claimed_until`, recherche avant création, création ;
   - reprise après une réponse perdue (`Draft.bexio_id`, `Draft.document_nr`) ;
   - comparaison du résumé avec l'état du moment.
-- [ ] T030 [US2] Vue `bexio:intervention_draft` et gabarit `apps/bexio/templates/bexio/draft.html` :
+- [X] T030 [US2] Vue `bexio:intervention_draft` et gabarit `apps/bexio/templates/bexio/draft.html` :
   - GET : ce qui partira, brouillon existant et ses signaux, lien « Rapport PDF » vers `exports:report_pdf` ;
   - sans contact relié : rien n'est créé ; la page propose de relier ou de créer le contact du destinataire (`bexio:contact_search`, puis retour à la préparation ; US2 scénario 3, FR-010) ;
   - POST : prépare le brouillon, puis 302 vers « À facturer » avec le numéro ; journal `bexio.draft`.
-- [ ] T031 [US2] Notes d'« À facturer » dans `apps/bexio/notes.py`, via `interventions.extensions.register_invoice_notes` et `register_invoice_header` :
+- [X] T031 [US2] Notes d'« À facturer » dans `apps/bexio/notes.py`, via `interventions.extensions.register_invoice_notes` et `register_invoice_header` :
   - par ligne : « Préparer dans bexio », ou « Brouillon n° … du … par … », ses signaux et le lien « Rapport PDF » (FR-024) ; un seul appel par page ;
   - en-tête (`register_invoice_header`) : liste « À vérifier dans bexio » des problèmes d'objets qui ont quitté la liste (`status_differs`, `reference_duplicate` ; data-model.md, « Problèmes ») ;
   - gabarit d'« À facturer » qui rend les notes ;

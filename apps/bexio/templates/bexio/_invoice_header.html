@@ -1,0 +1,15 @@
+{# En-tête bexio d'« À facturer » (spec 022, FR-024, US4) : connexion à renouveler, et les objets sortis de la liste dont l'état diffère dans bexio. #}
+{% if not usable or problems %}
+  <section class="card stack bx-header" aria-labelledby="bx-header">
+    <h2 class="card-title i-link" id="bx-header">bexio</h2>
+    {% if not usable %}<p class="notice">La connexion à bexio est à renouveler par la Direction (Paramètres, onglet « bexio ») : les brouillons déjà préparés restent notés, rien de nouveau ne part.</p>{% endif %}
+    {% if problems %}
+      <h3 class="bx-subtitle">À vérifier dans bexio</h3>
+      <ul class="plain-list bx-problems">
+        {% for draft in problems %}
+          <li>{% if draft.intervention %}<a href="{% url 'interventions:detail' draft.intervention.number %}">{{ draft.intervention.number }}</a>{% else %}<a href="{% url 'worksites:detail' draft.worksite.number %}">{{ draft.worksite.number }}</a>{% endif %} · facture bexio n° {{ draft.document_nr|default:"—" }} : {{ draft.get_problem_display }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+{% endif %}

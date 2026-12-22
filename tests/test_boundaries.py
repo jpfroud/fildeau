@@ -352,6 +352,10 @@ EXPORT_BUTTONS = {
         "exports:list_xlsx",
     ],
     "interventions/templates/interventions/detail.html": ["exports:report_pdf"],
+    # bexio (spec 022, FR-024) : le lien « Rapport PDF » d'une ligne préparée et de la page de
+    # préparation, pour l'envoi depuis bexio (D-380).
+    "bexio/templates/bexio/_intervention_note.html": ["exports:report_pdf"],
+    "bexio/templates/bexio/draft.html": ["exports:report_pdf"],
 }
 
 # Liens des couches inférieures vers les pages des employés (lot F4) : seuls endroits où elles
@@ -396,6 +400,8 @@ NOTIFICATION_LINKS = {
 WORKSITE_LINKS = {
     "core/sections.py": ["worksites:list"],
     "core/templates/base.html": ["worksites:list"],
+    # bexio (spec 022) : « À vérifier dans bexio » mène à la fiche d'un chantier sorti de la liste.
+    "bexio/templates/bexio/_invoice_header.html": ["worksites:detail"],
 }
 
 # Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la

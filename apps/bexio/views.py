@@ -21,12 +21,14 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
 from apps.directory.models import Requester
+from apps.interventions.access import interventions_visible_to
+from apps.interventions.models import duration_label
 
-from . import client, contacts
+from . import client, contacts, drafts
 from . import connection as bexio_connection
 from .client import BexioError
 from .forms import ContactCreateForm
-from .models import Problem
+from .models import ContactLink, Problem
 
 OAUTH_SESSION = "bexio_oauth"
 OAUTH_SECONDS = 600
@@ -312,3 +314,62 @@ def contact_create(request, pk):
             form.add_error(None, f"Rien n'a été créé. {error.message}")
     context = {"requester": requester, "form": form, "homonyms": homonyms}
     return render(request, "bexio/contact_create.html", context)
+
+
+# --- Brouillons (US2, FR-020 à FR-027 ; R7, R8) -----------------------------------------------
+
+
+def _draft_page(request, plan, connection):
+    existing = drafts.open_draft(plan.obj, plan.kind)
+    link = None
+    if connection is not None:
+        link = ContactLink.objects.filter(
+            requester=plan.recipient, company_id=connection.company_id
+        ).first()
+    context = {
+        "plan": plan,
+        "item": plan.obj,
+        "kind": plan.kind,
+        "hours": duration_label(plan.minutes) if plan.minutes else "",
+        "existing": existing,
+        "changed": drafts.changes(existing, plan.sent) if existing else [],
+        "link": link,
+        "usable": bexio_connection.usable(connection),
+        "article": connection.labour_article_name if connection else "",
+    }
+    return render(request, "bexio/draft.html", context)
+
+
+@bexio_view("office")
+@require_http_methods(["GET", "POST"])
+def intervention_draft(request, number):
+    """Ce qui partira dans bexio, puis la préparation sans doublon (R7)."""
+    item = get_object_or_404(
+        interventions_visible_to(request.user).select_related(
+            "requester", "invoice_recipient", "location__building"
+        ),
+        number=number,
+    )
+    plan = drafts.intervention_plan(item)
+    connection = bexio_connection.current(request)
+    if request.method != "POST":
+        return _draft_page(request, plan, connection)
+    back = redirect(f"{reverse('billing:to_invoice')}#i-{item.number}")
+    if not bexio_connection.usable(connection):
+        messages.error(request, client.MESSAGES[Problem.RENEW])
+        return back
+    try:
+        draft = drafts.prepare(plan, connection=connection, actor=request.user)
+    except drafts.DraftRefused as refused:
+        messages.error(request, refused.message)
+        if refused.contact_missing is not None:
+            return redirect("bexio:intervention_draft", number=item.number)
+        return back
+    except BexioError as error:
+        messages.error(request, f"Rien n'a été créé dans bexio. {error.message}")
+        return back
+    text = f"Brouillon n° {draft.document_nr} préparé dans bexio pour {plan.title}."
+    if plan.empty:
+        text += " Il ne contient que la ligne de rappel : sans heure ni matériel saisis."
+    messages.success(request, text)
+    return back

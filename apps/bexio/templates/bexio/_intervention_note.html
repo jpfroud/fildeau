@@ -1,0 +1,14 @@
+{# Note bexio d'une ligne d'« À facturer » (spec 022, FR-024, FR-025) : brouillon, qui l'a préparé et quand, signaux ; « Préparer dans bexio » seulement avec une connexion utilisable. #}
+<div class="bx-note">
+  {% if draft.state == "draft" %}
+    <span class="bx-draft">Brouillon n° {{ draft.document_nr }} du {{ draft.prepared_at|date:"d.m.Y" }} par {{ draft.prepared_by }}</span>
+    {% if draft.problem %}<span class="bx-flag">{{ draft.get_problem_display }}</span>{% endif %}
+    {% if changed %}<span class="bx-flag">Modifiée depuis la préparation du brouillon : {{ changed|join:", " }}</span>{% endif %}
+    <a class="bx-link" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+  {% elif draft.state == "pending" %}
+    <a class="bx-link" href="{% url 'bexio:intervention_draft' intervention.number %}">Préparation en cours</a>
+  {% else %}
+    {% if draft %}<span class="bx-flag">{{ draft.get_state_display }}</span>{% endif %}
+    {% if usable %}<a class="bx-link" href="{% url 'bexio:intervention_draft' intervention.number %}">Préparer dans bexio</a>{% endif %}
+  {% endif %}
+</div>

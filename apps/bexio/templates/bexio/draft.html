@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Préparer dans bexio · {{ plan.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'billing:to_invoice' %}">← À facturer</a></p>
+  <h1>Préparer la facture dans bexio</h1>
+  {# Préparation d'un brouillon (spec 022, US2, FR-020 à FR-027) : ce qui partira, sans aucun prix venant de Fildeau ; le bureau termine et envoie la facture dans bexio. #}
+  <p class="hint">{{ plan.title }} · Fildeau crée un brouillon ; les prix, la TVA et l'envoi restent dans bexio.</p>
+  {% if existing %}
+    <section class="card stack bx-existing" aria-labelledby="bx-existing">
+      <h2 class="card-title" id="bx-existing">Déjà préparée</h2>
+      {% if existing.state == "pending" %}
+        <p class="notice" role="status">Préparation en cours ou interrompue : un nouvel essai reprend le brouillon s'il existe déjà dans bexio, sans en créer un second.</p>
+      {% else %}
+        <p>Brouillon n° <strong>{{ existing.document_nr }}</strong> du {{ existing.prepared_at|date:"d.m.Y" }} par {{ existing.prepared_by }}.</p>
+      {% endif %}
+      {% if changed %}<p class="notice bx-changed" role="status"><strong>Modifiée depuis la préparation :</strong> {{ changed|join:", " }}. Le brouillon de bexio n'est pas réécrit : corrigez-le dans bexio.</p>{% endif %}
+    </section>
+  {% endif %}
+  <section class="card stack" aria-labelledby="bx-sent">
+    <h2 class="card-title" id="bx-sent">Ce qui partira dans bexio</h2>
+    <dl class="facts bx-facts">
+      <dt>Destinataire</dt>
+      <dd>{{ plan.recipient.name }}{% if link %} <span class="hint">· contact bexio n° {{ link.contact_nr|default:link.contact_id }}</span>{% endif %}</dd>
+      <dt>Rappel</dt>
+      <dd>{{ plan.recall }}</dd>
+      <dt>Heures facturables</dt>
+      <dd>{% if hours %}{{ hours }}{% if article %} <span class="hint">· article {{ article }}</span>{% endif %}{% else %}Aucune{% endif %}</dd>
+      <dt>Lignes de texte</dt>
+      <dd>{% if plan.texts %}<ul class="plain-list bx-lines">{% for text in plan.texts %}<li>{{ text }}</li>{% endfor %}</ul>{% else %}Aucune{% endif %}</dd>
+    </dl>
+    {% if kind == "i" %}<p><a class="i-doc" href="{% url 'exports:report_pdf' item.number %}">Rapport PDF</a> <span class="hint">: à joindre à la facture dans bexio si besoin.</span></p>{% endif %}
+  </section>
+  {% if not link %}
+    <section class="card stack bx-missing" aria-labelledby="bx-missing">
+      <h2 class="card-title" id="bx-missing">Contact à relier d'abord</h2>
+      <p>« {{ plan.recipient.name }} », destinataire de la facture, n'est relié à aucun contact bexio : rien ne peut être créé.</p>
+      {% if usable %}
+        <div class="actions">
+          <a class="button secondary" href="{% url 'bexio:contact_search' plan.recipient.pk %}?q={{ plan.recipient.name|urlencode }}">Relier à un contact bexio</a>
+          <a class="button secondary i-plus" href="{% url 'bexio:contact_create' plan.recipient.pk %}">Créer dans bexio</a>
+        </div>
+      {% endif %}
+    </section>
+  {% elif not existing or existing.state == "pending" %}
+    {% if usable %}
+      <form method="post" class="actions">
+        {% csrf_token %}
+        <button type="submit">Préparer dans bexio</button>
+      </form>
+    {% else %}
+      <p class="notice">La connexion à bexio est à renouveler par la Direction : la préparation attend.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

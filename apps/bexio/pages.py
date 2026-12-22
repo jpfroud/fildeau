@@ -1,24 +1,110 @@
 """Éléments de bexio rendus dans les pages des apps du dessous (appelés par ``notes.py``).
 
 Chaque fonction lit ce qu'il faut une seule fois par requête (mémoire sur la requête) et rend
-du HTML échappé par son gabarit. Elles ne sont appelées qu'avec l'activation, pour le bureau.
+du HTML échappé par son gabarit. Les gabarits sont rendus sans les processeurs de contexte
+(une requête de moins par élément, revue N1) ; le jeton CSRF est passé à la main où il faut.
+Elles ne sont appelées qu'avec l'activation, pour le bureau.
 """
 
+from collections import defaultdict
+from dataclasses import dataclass
+
+from django.db.models import Q
+from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString
 
+from apps.interventions.models import MaterialLine, Status
+
 from . import connection as bexio_connection
-from . import contacts
+from . import contacts, drafts
+from .models import Draft, DraftProblem, DraftState
 
 NOTHING = SafeString("")
 
 
+HEADER_PROBLEMS = (DraftProblem.STATUS_DIFFERS, DraftProblem.REFERENCE_DUPLICATE)
+
+
+@dataclass
+class Board:
+    """Brouillons d'« À facturer » et problèmes de l'en-tête, lus une fois par page (N1)."""
+
+    drafts: dict
+    problems: list
+    material: dict | None = None
+
+
+def _board(request) -> Board:
+    board = getattr(request, "_bexio_board", None)
+    if board is None:
+        latest, problems = {}, []
+        rows = (
+            Draft.objects.filter(
+                Q(intervention__status=Status.TERMINEE) | Q(problem__in=HEADER_PROBLEMS)
+            )
+            .select_related("prepared_by", "intervention", "worksite")
+            .order_by("attempt", "pk")
+        )
+        for draft in rows:
+            if draft.problem in HEADER_PROBLEMS:
+                problems.append(draft)
+            if draft.intervention_id and draft.intervention.status == Status.TERMINEE:
+                latest[draft.intervention_id] = draft
+        board = request._bexio_board = Board(latest, problems)
+    return board
+
+
+def _material(board: Board) -> dict:
+    """Le matériel des lignes qui ont un brouillon, en une seule requête pour la page."""
+    if board.material is None:
+        board.material = defaultdict(list)
+        ids = [pk for pk, draft in board.drafts.items() if draft.state == DraftState.DRAFT]
+        if ids:
+            lines = MaterialLine.objects.filter(
+                intervention_id__in=ids, removed_at__isnull=True
+            ).order_by("pk")
+            for line in lines:
+                board.material[line.intervention_id].append(line)
+    return board.material
+
+
 def intervention_note(request, intervention):
-    return NOTHING
+    """Note d'une ligne d'« À facturer » (FR-024, FR-025) : « Préparer », ou le brouillon."""
+    connection = bexio_connection.current(request)
+    if connection is None:
+        return NOTHING
+    board = _board(request)
+    draft = board.drafts.get(intervention.pk)
+    changed = []
+    if draft is not None and draft.state == DraftState.DRAFT:
+        kept = getattr(intervention, "kept_hours", None)
+        if kept is None:
+            kept = [entry for entry in intervention.time_entries.all() if entry.removed_at is None]
+        now = drafts.intervention_summary(
+            intervention, kept, _material(board).get(intervention.pk, [])
+        )
+        changed = drafts.changes(draft, now)
+    context = {
+        "intervention": intervention,
+        "draft": draft,
+        "changed": changed,
+        "usable": bexio_connection.usable(connection),
+    }
+    return render_to_string("bexio/_intervention_note.html", context)
 
 
 def invoice_header(request):
-    return NOTHING
+    """En-tête d'« À facturer » : connexion à renouveler, « À vérifier dans bexio »."""
+    connection = bexio_connection.current(request)
+    if connection is None:
+        return NOTHING
+    context = {
+        "connection": connection,
+        "usable": bexio_connection.usable(connection),
+        "problems": _board(request).problems,
+    }
+    return render_to_string("bexio/_invoice_header.html", context)
 
 
 def worksite_note(request, number):
@@ -42,5 +128,6 @@ def requester_block(request, requester):
         "link": link,
         "other_company": other_company,
         "usable": bexio_connection.usable(connection),
+        "csrf_token": get_token(request),
     }
-    return render_to_string("bexio/_requester_block.html", context, request=request)
+    return render_to_string("bexio/_requester_block.html", context)

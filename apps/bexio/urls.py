@@ -2,6 +2,8 @@
 
 from django.urls import path
 
+from apps.interventions.converters import NUMBER
+
 from . import views
 
 app_name = "bexio"
@@ -17,4 +19,9 @@ urlpatterns = [
     path("bexio/demandeurs/<int:pk>/contact/", views.contact_choose, name="contact_link"),
     path("bexio/demandeurs/<int:pk>/contact/retirer/", views.contact_unlink, name="contact_unlink"),
     path("bexio/demandeurs/<int:pk>/contact/nouveau/", views.contact_create, name="contact_create"),
+    path(
+        f"bexio/interventions/<{NUMBER}:number>/facture/",
+        views.intervention_draft,
+        name="intervention_draft",
+    ),
 ]

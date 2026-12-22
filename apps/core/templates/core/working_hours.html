@@ -16,12 +16,12 @@
       <legend>Horaires habituels</legend>
       <fieldset class="choices{% if form.days.errors %} has-error{% endif %}"{% if form.days.errors %} aria-describedby="days-errors"{% endif %}>
         <legend>Jours ouverts</legend>
+        {% if form.days.errors %}<ul class="errorlist" id="days-errors">{% for error in form.days.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
         <div class="day-chips">
           {% for option, short in form.day_options %}
             <span class="day-chip">{{ option.tag }}<label for="{{ option.id_for_label }}"><span aria-hidden="true">{{ short }}</span><span class="visually-hidden">{{ option.choice_label }}</span></label></span>
           {% endfor %}
         </div>
-        {% if form.days.errors %}<ul class="errorlist" id="days-errors">{% for error in form.days.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
       </fieldset>
       <div class="day-hours">
         {# Début et fin ensemble : l'erreur de l'un se lit sous les deux, sur leur largeur (R-84, D-548). #}

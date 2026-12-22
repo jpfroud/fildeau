@@ -14,6 +14,19 @@ urlpatterns = [
     path("vehicules/nouveau/", views.vehicle_add, name="vehicle_add"),
     path("vehicules/<int:pk>/", views.vehicle, name="vehicle"),
     path("vehicules/<int:pk>/modifier/", views.vehicle_edit, name="vehicle_edit"),
+    # « Service fait » et « Expertise passée » (G4) : la prochaine date seule.
+    path(
+        "vehicules/<int:pk>/service-fait/",
+        views.deadline_done,
+        {"field": "service_due"},
+        name="service_done",
+    ),
+    path(
+        "vehicules/<int:pk>/expertise-passee/",
+        views.deadline_done,
+        {"field": "inspection_due"},
+        name="inspection_done",
+    ),
     path("vehicules/<int:pk>/retirer/", views.vehicle_retire, name="vehicle_retire"),
     path("vehicules/<int:pk>/remettre/", views.vehicle_restore, name="vehicle_restore"),
     path("positions/", views.reception, name="reception"),

@@ -32,6 +32,11 @@ EXTENSIONS = {
 }
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
+# Code de l'erreur d'un type inconnu : une rubrique qui accepte d'autres types (vidéos) la
+# remplace par son propre message sans chercher le texte (lot L7, revue R7, D-518).
+UNKNOWN_TYPE = "unknown_type"
+# Fichier trop lourd ; la page d'envoi d'un groupe le montre avant l'envoi (lot L7, D-516).
+TOO_LARGE_FILE = "Le fichier « {name} » dépasse {limit}."
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
@@ -160,7 +165,7 @@ def check_file(
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
     if size > max_size:
-        raise ValidationError(f"Le fichier « {name} » dépasse {limit}.")
+        raise ValidationError(TOO_LARGE_FILE.format(name=name, limit=limit))
     content_type = _sniff(uploaded, name, images_only=images_only)
     if content_type is None:
         if _is_heif(uploaded):
@@ -168,7 +173,8 @@ def check_file(
         if images_only:
             raise ValidationError(f"« {name} » n'est pas une image PNG, JPEG ou WebP.")
         raise ValidationError(
-            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP."
+            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP.",
+            code=UNKNOWN_TYPE,
         )
     if PurePosixPath(name.lower()).suffix not in EXTENSIONS[content_type]:
         if not fix_extension:
@@ -196,9 +202,11 @@ def content_type_for(stored_name: str) -> str:
     return next(found, "application/octet-stream")
 
 
-def generated_name(folder: str, checked: CheckedFile) -> str:
-    """Chemin sous MEDIA_ROOT : dossier, année, nom aléatoire et extension du type reconnu."""
-    return f"{folder}/{timezone.localdate():%Y}/{uuid.uuid4().hex}{checked.extension}"
+def generated_name(folder: str, checked: CheckedFile, *, extension: str = "") -> str:
+    """Chemin sous MEDIA_ROOT : dossier, année, nom aléatoire et extension du type reconnu
+    (``extension`` : celle d'un type que la V1 ne connaît pas, une vidéo des groupes)."""
+    suffix = extension or checked.extension
+    return f"{folder}/{timezone.localdate():%Y}/{uuid.uuid4().hex}{suffix}"
 
 
 def save_upload(name: str, uploaded) -> str:

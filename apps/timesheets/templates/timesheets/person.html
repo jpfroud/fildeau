@@ -8,7 +8,9 @@
     <a class="back" href="{{ back_url }}"><span class="visually-hidden">Retour à la semaine de tous</span></a>
     <h1 class="page-title i-clock">Heures {{ person.display_name|de }}</h1>
   </div>
-  {% if not tracked %}<p class="notice">Le compte {{ person.display_name|de }} est désactivé ou n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
+  {# Recette R48 (D-647) : un compte fermé qui intervenait garde ses journées jusqu'à son dernier jour. #}
+  {% if closed_until %}<p class="notice">Le compte {{ person.display_name|de }} est désactivé : ses journées comptent jusqu'à son dernier jour, le {{ closed_until|date:"d.m.Y" }}, et ses semaines se valident sans rouvrir son compte.</p>
+  {% elif not tracked %}<p class="notice">Le compte {{ person.display_name|de }} n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
   {% if start_missing %}<p class="notice">Date d'entrée à compléter : en attendant, les heures comptent dès la création du compte, le {{ joined|date:"d.m.Y" }}. {% if direction %}<a href="{% url 'staff:edit' person.pk %}">Compléter la fiche</a>{% else %}La Direction la complète sur la fiche.{% endif %}</p>{% endif %}
   {% include "timesheets/_notices.html" with notices=week.notices %}
   {% include "timesheets/_week.html" with week=week week_url=week_url %}
@@ -39,7 +41,7 @@
         {% if history %}
           <ul class="ts-history">{% for event in history %}<li>{{ event.text }}</li>{% endfor %}</ul>
         {% else %}
-          <p class="hint">Pas encore validée.</p>
+          <p class="hint">{% if week.state.due %}Pas encore validée.{% else %}Rien à valider.{% endif %}</p>
         {% endif %}
       </section>
     </div>

@@ -12,6 +12,8 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from apps.core.video import MOV, MP4
+
 MAX_NAME = 60
 MAX_TEXT = 2000
 MAX_FILES = 10
@@ -19,6 +21,8 @@ MAX_FILES = 10
 PAGE_SIZE = 50
 JPEG = "image/jpeg"
 PDF = "application/pdf"
+# Vidéos (lot L7, D-510) : les règles de « Documents » (core.video).
+VIDEOS = (MP4, MOV)
 
 
 class Group(models.Model):
@@ -56,10 +60,11 @@ class Group(models.Model):
                 name="chat_group_active_name_unique",
             ),
             models.CheckConstraint(condition=~Q(name=""), name="chat_group_name_not_empty"),
+            # Archivé par une personne, ou la nuit sans personne (groupe d'une entreprise dont
+            # plus aucun accès ne court, lot L7, D-513) : jamais une personne sans archivage.
             models.CheckConstraint(
-                condition=Q(archived_at__isnull=True, archived_by__isnull=True)
-                | Q(archived_at__isnull=False, archived_by__isnull=False),
-                name="chat_group_archived_by_set",
+                condition=Q(archived_by__isnull=True) | Q(archived_at__isnull=False),
+                name="chat_group_archived_by_only_archived",
             ),
         ]
 
@@ -196,7 +201,8 @@ class Message(models.Model):
 
 
 class MessageFile(models.Model):
-    """Une photo (réenregistrée en JPEG) ou un PDF d'un message (D-234)."""
+    """Une photo (réenregistrée en JPEG), un PDF (D-234) ou une vidéo MP4 ou MOV gardée telle
+    quelle (lot L7, D-510) d'un message."""
 
     message = models.ForeignKey(
         Message, verbose_name="message", on_delete=models.CASCADE, related_name="files"
@@ -220,7 +226,8 @@ class MessageFile(models.Model):
                 condition=Q(position__lt=MAX_FILES), name="chat_messagefile_position_range"
             ),
             models.CheckConstraint(
-                condition=Q(content_type__in=[JPEG, PDF]), name="chat_messagefile_type_valid"
+                condition=Q(content_type__in=[JPEG, PDF, *VIDEOS]),
+                name="chat_messagefile_type_valid",
             ),
         ]
 
@@ -230,3 +237,33 @@ class MessageFile(models.Model):
     @property
     def is_photo(self) -> bool:
         return self.content_type == JPEG
+
+    @property
+    def is_video(self) -> bool:
+        return self.content_type in VIDEOS
+
+
+class ThumbsUp(models.Model):
+    """Pouce d'un membre sur le message d'un autre (lot L7, FR-028, D-511) : un par personne et
+    par message ; ni notification, ni non-lu (FR-030) ; effacé quand le message est retiré."""
+
+    message = models.ForeignKey(
+        Message, verbose_name="message", on_delete=models.CASCADE, related_name="thumbs_up"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="personne",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("mis le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "pouce"
+        verbose_name_plural = "pouces"
+        constraints = [
+            models.UniqueConstraint(fields=["message", "user"], name="chat_thumbsup_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"pouce {self.pk}"

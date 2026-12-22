@@ -11,12 +11,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
+from apps.core import ranges
 from apps.core.policies import access_policy
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
 
-from . import catalog, ranges, services, targets
+from . import catalog, services, targets
 from .access import documents_visible_to
 from .files import DOCUMENT_MAX_SIZE, MAX_TOTAL_SIZE, VIDEO_MAX_SIZE
 from .forms import AddForm, EditForm

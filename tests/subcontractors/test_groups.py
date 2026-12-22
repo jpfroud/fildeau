@@ -192,6 +192,34 @@ def test_an_employee_the_office_took_out_does_not_come_back_alone(
     assert technicien_b.pk in members_of(group)
 
 
+def test_an_employee_who_arrives_joins_and_is_never_removed_alone(
+    heard, bureau, technicien, technicien_b, subcontractor, site
+):
+    """Cahier de recette V6 : un ouvrier mis dans une étape après la création du groupe y entre
+    (ligne d'information, prévenu) ; sorti de l'étape, il reste dans le groupe."""
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    group = group_of(site)
+    assert technicien_b.pk not in members_of(group)
+    heard["added"].clear()
+    step = make.step(site, bureau, label="Faïence", team=[technicien_b])
+    assert technicien_b.pk in members_of(group)
+    assert heard["added"] == [technicien_b]
+    assert Message.objects.filter(
+        group=group, kind=Kind.EVENT, event=Event.ADDED, subject=technicien_b
+    ).exists()
+    worksite_services.update_step(step, actor=bureau, team=[])
+    assert technicien_b.pk in members_of(group)
+
+
+def test_an_employee_removed_by_hand_is_not_added_back(bureau, technicien, subcontractor, site):
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    group = group_of(site)
+    chat.remove_member(group, actor=bureau, user=technicien)
+    make.step(site, bureau, label="Faïence", team=[technicien])
+    make.step(site, bureau, label="Joints", team=[subcontractor])
+    assert technicien.pk not in members_of(group)
+
+
 def test_an_error_of_the_reconciliation_cancels_the_step_change(
     monkeypatch, bureau, subcontractor, site
 ):

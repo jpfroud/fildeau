@@ -10,6 +10,7 @@ from apps.core.models import AuditEntry
 from apps.directory import services
 from apps.directory.models import Building, Person
 from tests import factories
+from tests.seen import second_one_is_told
 
 pytestmark = pytest.mark.django_db
 
@@ -141,3 +142,17 @@ def test_the_field_cannot_set_a_concierge(login_client, technicien, building):
     assert response.status_code == 403
     building.refresh_from_db()
     assert building.concierge is None
+
+
+def test_two_people_changing_the_concierge_the_second_is_told(
+    login_client, bureau, direction, building
+):
+    """Fusion avec la version commune (D-661) : le concierge entre dans l'empreinte de la fiche ;
+    deux personnes qui le changent, la deuxième est avertie et rien d'elle n'est écrit."""
+    first, other = factories.person(name="Paul Modèle"), factories.person(name="Lina Essai")
+    url = reverse("directory:building_update", args=[building.pk])
+    two = login_client(bureau), login_client(direction)
+    change, later = {"concierge_id": str(first.pk)}, {"concierge_id": str(other.pk)}
+    second_one_is_told(*two, url, change=change, other=later, label="(Concierge)")
+    building.refresh_from_db()
+    assert building.concierge == first

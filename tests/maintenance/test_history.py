@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.interventions.models import Intervention, Kind, Status
 from apps.maintenance import generate, services
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -53,7 +53,7 @@ def test_the_detail_lists_created_requests_and_the_journal(login_client, bureau,
         new_value="2028-01-15",
     )
     later = factories.occurrence(served, D(2028, 1, 15)).intervention
-    page = (
+    page = pages.as_read(
         login_client(bureau).get(reverse("maintenance:detail", args=[served.pk])).content.decode()
     )
     created = f"{timezone.localtime(job.created_at):%d.%m.%Y}"
@@ -123,3 +123,40 @@ def test_a_finished_request_reads_to_bill_and_a_billed_one_has_a_check(
     )
     assert '<span class="status status--due">À facturer</span>' in page
     assert '<span class="status status--ok status--check">Facturée</span>' in page
+
+
+def test_the_detail_shows_ten_lines_then_see_all(login_client, bureau, served, today):
+    """Décision 9 : dix demandes et dix lignes de journal, puis « Voir tout » ; le lien d'une
+    carte garde l'autre ouverte."""
+    for month in range(1, 13):
+        factories.occurrence(served, D(2029, month, 1))
+        record(
+            "maintenance.failed",
+            object_type=services.OBJECT_TYPE,
+            object_id=served.pk,
+            field="due_date",
+            new_value=f"2029-{month:02d}-01",
+        )
+    office = login_client(bureau)
+    url = reverse("maintenance:detail", args=[served.pk])
+
+    def cards(page: str) -> tuple[str, str]:
+        requests = page[page.index('<ul class="rule-requests">') :]
+        journal = page[page.index('<ul class="rule-journal">') :]
+        return requests[: requests.index("</ul>")], journal[: journal.index("</ul>")]
+
+    page = office.get(url).content.decode()
+    requests, journal = cards(page)
+    assert requests.count("<li>") == 10 and journal.count("<li>") == 10
+    assert "échéance du 01.12.2029" in requests and "échéance du 15.07.2027" not in requests
+    assert 'href="?demandes=tout#demandes-creees">Voir tout' in page
+    assert 'href="?journal=tout#journal-entretien">Voir tout' in page
+    every = office.get(url, {"demandes": "tout"}).content.decode()
+    requests, journal = cards(every)
+    assert requests.count("<li>") == 13 and journal.count("<li>") == 10
+    assert "échéance du 15.07.2027" in requests
+    assert 'href="?demandes=tout&amp;journal=tout#journal-entretien">Voir tout' in every
+    assert (
+        "#demandes-creees"
+        not in every.split('<ul class="rule-requests">')[1].split("</section>")[0]
+    )

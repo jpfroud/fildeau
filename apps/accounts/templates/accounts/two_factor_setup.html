@@ -34,9 +34,9 @@
       {# D-379 : on ne scanne pas l'écran de son propre téléphone. Au téléphone, « Ajouter à mon application » d'abord, puis la clé à copier ; le code QR, replié (shell.js), sert à un autre appareil. À l'ordinateur (pointeur fin), le code QR d'abord, ouvert, et sans ce bouton. #}
       <li><div class="tf-step">
         <p>Ajoutez le compte dans l'application&nbsp;:</p>
-        <p class="tf-phone-only"><a class="button i-phone" href="{{ setup.uri }}">Ajouter à mon application</a></p>
+        <p class="tf-phone-only"><a class="button i-plus" href="{{ setup.uri }}">Ajouter à mon application</a></p>
         <p class="hint">Ou copiez cette clé dans l'application&nbsp;:</p>
-        <p class="tf-key"><code class="secret-key" id="tf-key">{{ setup.key }}</code> <button type="button" class="secondary i-clipboard" data-copy="tf-key" hidden>Copier la clé</button></p>
+        <p class="tf-key"><code class="secret-key" id="tf-key">{{ setup.key }}</code> <button type="button" class="secondary" data-copy="tf-key" hidden>Copier la clé</button></p>
         <details class="tf-qr" open>
           <summary class="i-chevron-right">Avec un autre appareil&nbsp;: code QR</summary>
           <div class="qr">{{ qr }}</div>

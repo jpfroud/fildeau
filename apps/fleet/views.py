@@ -8,6 +8,7 @@ session, protégée par le secret du fournisseur (contracts/positions.md).
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -23,8 +24,8 @@ from apps.core.policies import access_policy, public_view, reads_anonymous_body
 from apps.interventions.appointments import long_date
 
 from . import deadlines, geocoding, places, services, tracking
-from .forms import FIELDS, ReceptionForm, VehicleForm
-from .models import FleetSettings, Outcome, Position, Stage, Vehicle
+from .forms import FIELDS, NextDueForm, ReceptionForm, VehicleForm
+from .models import FleetSettings, Position, Stage, Vehicle
 
 TEXT = "text/plain; charset=utf-8"
 
@@ -79,12 +80,13 @@ def day_map(request):
     day = timezone.localdate()
     found = places.today(day)
     known = geocoding.known(place.key for place in found)
-    unplaced = {key for key, row in known.items() if row.outcome != Outcome.PLACED}
+    # Résultat déjà connu de chaque adresse (G5) : « introuvable » mène à l'immeuble à corriger.
+    outcomes = {key: row.outcome for key, row in known.items()}
     context = {
         "tiles": TILES,
         "day": long_date(day),
         "places": found,
-        "unplaced": unplaced,
+        "place_rows": [(place, outcomes.get(place.key, "")) for place in found],
         "positions": _positions(request, day),
     }
     response = render(request, "fleet/map.html", context)
@@ -160,6 +162,21 @@ def _rows(vehicles, today) -> list[VehicleRow]:
     return [VehicleRow(vehicle, deadlines.state(vehicle, today)) for vehicle in vehicles]
 
 
+# Ordre de la liste (G4) : dépassées, puis proches, puis à jour, puis sans échéance.
+RANK = {Stage.OVERDUE: 0, Stage.SOON: 1, "ok": 2, "none": 3}
+# Tuiles qui filtrent la liste (G4) : clé de l'adresse, étape, titre et liste vide.
+SHOWN = {
+    "proches": (Stage.SOON, "Échéances proches", "Aucune échéance proche."),
+    "depassees": (Stage.OVERDUE, "Échéances dépassées", "Aucune échéance dépassée."),
+}
+
+
+def _urgency(row: VehicleRow) -> tuple:
+    """La plus urgente d'abord, puis la date la plus proche, puis le nom (G4)."""
+    vehicle = row.vehicle
+    return (RANK[row.state.stage], row.state.due or date.max, vehicle.name.casefold(), vehicle.pk)
+
+
 @access_policy("office")
 @require_GET
 def vehicles(request):
@@ -173,8 +190,14 @@ def vehicles(request):
         context = {"rows": rows, "retired": True}
     else:
         stages = [row.state.stage for row in rows]
+        chosen = request.GET.get("echeances", "")
+        wanted, heading, empty = SHOWN.get(chosen, (None, "", ""))
+        shown = [row for row in rows if wanted is None or row.state.stage == wanted]
         context = {
-            "rows": rows,
+            "rows": sorted(shown, key=_urgency),
+            "chosen": chosen if wanted else "",
+            "chosen_heading": heading,
+            "chosen_empty": empty,
             "retired": False,
             "direction": _direction(request),
             # État de la réception des positions, à côté de son lien (Direction seule) : les
@@ -230,9 +253,58 @@ def vehicle_add(request):
 def vehicle(request, pk):
     """Fiche du véhicule : identifiant du traceur montré à la Direction seulement (FR-013)."""
     found = get_object_or_404(Vehicle.objects.select_related("driver"), pk=pk)
-    row = VehicleRow(found, deadlines.state(found, timezone.localdate()))
-    context = {"vehicle": found, "row": row, "direction": _direction(request)}
+    today = timezone.localdate()
+    row = VehicleRow(found, deadlines.state(found, today))
+    stages = {
+        field: deadlines.stage_of(due, today) if due else ""
+        for field, due in (("service", found.service_due), ("inspection", found.inspection_due))
+    }
+    context = {
+        "vehicle": found,
+        "row": row,
+        "direction": _direction(request),
+        # Date passée en rouge, « Service fait » ou « Expertise passée » à l'approche (G4).
+        "late": {field: stage == Stage.OVERDUE for field, stage in stages.items()},
+        "due_now": {field: stage in (Stage.OVERDUE, Stage.SOON) for field, stage in stages.items()},
+    }
     return render(request, "fleet/vehicle.html", context)
+
+
+# Échéance faite (G4) : titre et libellé de la prochaine date ; la date passe par la
+# modification ordinaire (verrou, journal).
+DONE = {
+    "service_due": ("Service fait", "Prochain service"),
+    "inspection_due": ("Expertise passée", "Prochaine expertise"),
+}
+
+
+def _said(field: str, was: date | None) -> str:
+    """« Le service prévu le 09.12.2026 est fait », « L'expertise prévue le … est passée »."""
+    when = f" le {was:%d.%m.%Y}" if was else ""
+    if field == "service_due":
+        return f"Le service prévu{when} est fait" if when else "Le service est fait"
+    return f"L'expertise prévue{when} est passée" if when else "L'expertise est passée"
+
+
+@access_policy("office")
+@require_http_methods(["GET", "POST"])
+def deadline_done(request, pk, field):
+    """« Service fait » ou « Expertise passée » : seulement la prochaine date (G4)."""
+    found = get_object_or_404(Vehicle, pk=pk, retired_at__isnull=True)
+    title, label = DONE[field]
+    form = NextDueForm(request.POST or None, label=label)
+    if request.method == "POST" and form.is_valid():
+        due = form.cleaned_data["due"]
+        services.update(found.pk, {field: due}, actor=request.user)
+        messages.success(request, f"{label} : le {due:%d.%m.%Y}.")
+        return redirect("fleet:vehicle", pk=found.pk)
+    context = {
+        "vehicle": found,
+        "form": form,
+        "title": title,
+        "said": _said(field, getattr(found, field)),
+    }
+    return render(request, "fleet/deadline_done.html", context)
 
 
 @access_policy("office")
@@ -291,6 +363,7 @@ def _reception_page(request, form, status=200):
     context = {
         "settings": current,
         "secret": tracking.secret_set(),
+        "unarmed": services.UNARMED,
         "form": form,
         "last": last,
     }

@@ -4,6 +4,8 @@ import re
 
 from django import forms
 
+from apps.core.seen import SeenMixin
+
 from . import normalize, pickers, services
 from .models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
@@ -19,7 +21,7 @@ def clean_postal_code(value: str) -> str:
     return value
 
 
-class RequesterForm(forms.ModelForm):
+class RequesterForm(SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "address", "notes")
 
     class Meta:
@@ -42,10 +44,10 @@ class RequesterForm(forms.ModelForm):
         }
 
 
-class BuildingForm(forms.ModelForm):
+class BuildingForm(SeenMixin, forms.ModelForm):
     optional_fields = ("number", "managing_agency")
     # Concierge de l'immeuble (demande A10, D-617) : choisi ou écrit, comme le contact sur place.
-    concierge_id = forms.CharField(required=False)
+    concierge_id = forms.CharField(required=False, label="Concierge")
     concierge_name = forms.CharField(required=False, max_length=200)
     concierge_phone = forms.CharField(required=False, max_length=50)
 
@@ -64,6 +66,9 @@ class BuildingForm(forms.ModelForm):
         agency = self.fields["managing_agency"]
         agency.queryset = Requester.objects.filter(kind=RequesterKind.REGIE).order_by("name_key")
         agency.empty_label = "Aucune"
+        # Le concierge enregistré entre dans l'empreinte (D-661) : deux personnes qui le changent,
+        # la deuxième est avertie et rien d'elle n'est écrit.
+        self.initial["concierge_id"] = str(self.instance.concierge_id or "")
 
     def clean_postal_code(self):
         return clean_postal_code(self.cleaned_data.get("postal_code"))
@@ -111,7 +116,7 @@ class BuildingForm(forms.ModelForm):
         )
 
 
-class LocationForm(forms.ModelForm):
+class LocationForm(SeenMixin, forms.ModelForm):
     class Meta:
         model = Location
         fields = ["floor", "designation"]
@@ -145,7 +150,7 @@ class LocationForm(forms.ModelForm):
         return cleaned
 
 
-class PersonForm(forms.ModelForm):
+class PersonForm(SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "notes")
 
     class Meta:
@@ -187,7 +192,7 @@ class OccupantForm(forms.Form):
         return cleaned
 
 
-class CompanyForm(forms.Form):
+class CompanyForm(SeenMixin, forms.Form):
     """Fiche d'une entreprise (lot F11, FR-006) ; enregistrée par ``Company.update_from``, qui
     refuse le nom d'une autre entreprise (même clé, D-305)."""
 

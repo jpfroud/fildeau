@@ -36,6 +36,7 @@ def _page(request, slug: str):
     if listing.total is not None and reading.rows:
         total = columns.display_rows([listing.total(reading.rows)], reading.columns)[0]
     query = columns.query_without_page(request.GET)
+    form = listing.form.shown(reading.filters)
     return render(
         request,
         "tables/table.html",
@@ -43,7 +44,16 @@ def _page(request, slug: str):
             "title": listing.table.title,
             "table": listing.table,
             "listing": listing,
-            "form": listing.form.shown(reading.filters),
+            "form": form,
+            # Un filtre ou une recherche choisis (G7) : « Effacer les filtres » s'affiche.
+            "filtered": any(request.GET.get(name, "").strip() for name in form.fields),
+            # R-17 : le nombre de filtres appliqués, sur « Filtrer » au téléphone.
+            "active": sum(
+                1
+                for name, field in form.fields.items()
+                if reading.filters.get(name) not in (None, "", False)
+                and reading.filters.get(name) != field.initial
+            ),
             "ordering": reading.ordering,
             "heads": columns.heads(reading.columns, reading.ordering, request.GET),
             "rows": columns.display_rows(page.object_list, reading.columns),
@@ -52,6 +62,9 @@ def _page(request, slug: str):
             "notes": [column.note for column in reading.columns if column.note],
             "page": page,
             "count": listing.count_text(page.paginator.count),
+            "empty": ""
+            if page.paginator.count
+            else listing.empty_text(request.user, timezone.localdate()),
             "query": query,
             "export_query": f"?{query}" if query else "",
         },

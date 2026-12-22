@@ -56,6 +56,13 @@ PAGES = {
         "/a-facturer/",
         "/a-reprogrammer/",
         "/depot/",
+        # Dépôt et Géolocalisation (lot L7) : listes, familles, saisie d'un article, d'un véhicule.
+        "/depot/mouvements/",
+        "/depot/familles/",
+        "/depot/articles/nouveau/",
+        "/geolocalisation/",
+        "/geolocalisation/vehicules/",
+        "/geolocalisation/vehicules/nouveau/",
         "/entretiens/",
         "/bons/deposer/",
         "/heures/",
@@ -72,7 +79,13 @@ PAGES = {
         "/documents/ajouter/",
         "/",
     ],
+    # La Direction seule règle la réception des positions et reprend les fichiers Excel (lot L7).
+    "direction.demo": [
+        "/geolocalisation/positions/",
+        "/tableaux/import/",
+    ],
     "technicien.demo": [
+        "/depot/pris/",
         "/profil/heures/",
         "/notifications/",
         "/mes-interventions/",
@@ -196,6 +209,22 @@ TOUCHED = """(link) => {
   return found.closest('a')?.getAttribute('href');
 }"""
 
+# À la tablette : l'heure à droite du numéro, le travail dessous, au bord du numéro, le tout dans la
+# ligne de son jour.
+PLACED = """(number) => {
+  const box = (el) => el.getBoundingClientRect();
+  const item = number.parentElement;
+  const [link, time, work, day] = [
+    number, item.querySelector('.ts-item-text'), item.querySelector('.ts-item-work'),
+    number.closest('tr'),
+  ].map(box);
+  return {
+    beside: time.left >= link.right && Math.abs(time.top - link.top) < 2,
+    under: Math.abs(work.left - link.left) < 1 && work.top >= time.bottom - 1,
+    inside: link.top >= day.top && work.bottom <= day.bottom,
+  };
+}"""
+
 
 def test_the_interventions_of_a_day_never_share_a_target(new_context):
     """D-357, « Mes heures » : deux interventions du même jour ont chacune leur cible de 44 px ;
@@ -224,3 +253,12 @@ def test_the_interventions_of_a_day_never_share_a_target(new_context):
             for number in numbers:
                 link = phone.locator("a.ts-item-number", has_text=number)
                 assert link.evaluate(TOUCHED) == link.get_attribute("href"), (width, number)
+    # Constat 45 (D-615) : sur tablette, le travail a toute sa colonne au lieu d'un reste de 50 px.
+    tablet = new_context(viewport={"width": 820, "height": 1180}, has_touch=True).new_page()
+    _login(tablet, "technicien.demo")
+    for width in (744, 820):
+        tablet.set_viewport_size({"width": width, "height": 1180})
+        assert _measured(tablet, "/profil/heures/") == ([], []), width
+        for number in numbers:
+            placed = tablet.locator("a.ts-item-number", has_text=number).evaluate(PLACED)
+            assert all(placed.values()), (width, number, placed)

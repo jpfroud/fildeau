@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block title %}{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}{% endblock %}
+{% load texts %}{% block title %}{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
     {% if rule %}<a class="back" href="{% url 'maintenance:detail' rule.pk %}"><span class="visually-hidden">Retour à l'entretien {{ rule.subject }}</span></a>{% else %}<a class="back" href="{% url 'maintenance:list' %}"><span class="visually-hidden">Retour aux entretiens</span></a>{% endif %}
-    <h1 class="page-title i-refresh">{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}</h1>
+    {# V-F10 : le calendrier des entretiens, comme la liste et la fiche. #}
+    <h1 class="page-title i-calendar">{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}</h1>
   </div>
-  {% if location is None %}
-    {# D'abord le lieu, un lieu connu du répertoire (FR-001, T014) : la même recherche que les propositions de la saisie d'une demande ; aucun immeuble ni lieu créé ici. #}
+  {% if location is None and not new_place %}
+    {# D'abord le lieu, un lieu connu du répertoire (FR-001, T014) : la même recherche que les propositions de la saisie d'une demande ; sinon « Ajouter cette adresse », avec les champs de « Nouvelle demande » (D-431). #}
     <section class="card place-step" aria-labelledby="choix-lieu">
       <h2 id="choix-lieu" class="card-title">Lieu de l'entretien</h2>
       {% if form.errors.location %}<div class="errors" role="alert">{% for error in form.errors.location %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-      <p class="hint" id="hint-adresse">Tapez la rue et le numéro de l'immeuble, puis choisissez le lieu parmi ceux du répertoire.</p>
+      <p class="hint" id="hint-adresse">Tapez la rue et le numéro de l'immeuble, puis choisissez le lieu parmi ceux du répertoire, ou ajoutez l'adresse si Fildeau ne la connaît pas encore.</p>
       <form method="get" role="search" class="list-search list-search--bar i-search">
         {% if rule %}<input type="hidden" name="changer" value="1">{% endif %}
         <label class="visually-hidden" for="id_adresse">Adresse de l'immeuble</label>
@@ -25,7 +26,7 @@
           <ul class="place-list">
             {% for building, locations in places %}
               <li>
-                <p class="place-building"><strong>{{ building }}</strong>{% if building.managing_agency %}<span class="hint"> · Régie : {{ building.managing_agency }}</span>{% endif %}</p>
+                <p class="place-building"><strong>{{ building }}</strong>{% if building.managing_agency %}<span class="hint">{% dot %}Régie : {{ building.managing_agency }}</span>{% endif %}</p>
                 {% if locations %}
                   <ul class="suggestion-list">
                     {% for place in locations %}<li><a class="suggestion" href="?lieu={{ place.pk }}">{{ place.place }}</a></li>{% endfor %}
@@ -33,12 +34,14 @@
                 {% else %}
                   <p class="hint">Aucun lieu connu dans cet immeuble.</p>
                 {% endif %}
+                <p><a href="?{% if rule %}changer=1&amp;{% endif %}nouvelle=1&amp;immeuble={{ building.pk }}">Ajouter un lieu dans cet immeuble</a></p>
               </li>
             {% endfor %}
           </ul>
         {% else %}
           <p class="hint">Aucun immeuble du répertoire ne correspond à « {{ typed }} ».</p>
         {% endif %}
+        <div class="actions"><a class="button secondary" href="?{% if rule %}changer=1&amp;{% endif %}nouvelle=1&amp;adresse={{ typed|urlencode }}">Ajouter cette adresse</a></div>
       {% endif %}
       </div></div>
       {% if rule %}<div class="actions"><a class="button secondary" href="{% url 'maintenance:edit' rule.pk %}">Garder le lieu actuel</a></div>{% endif %}
@@ -51,16 +54,26 @@
       {% elif form.errors %}
         <div class="errors" role="alert"><p>L'entretien n'est pas enregistré : corrigez les éléments signalés.</p></div>
       {% endif %}
-      <input type="hidden" name="location" value="{{ location.pk }}">
+      {% if not new_place %}<input type="hidden" name="location" value="{{ location.pk }}">{% endif %}
       {% if rule %}<input type="hidden" name="version" value="{{ form.version.value|default_if_none:'' }}">{% endif %}
 
       <fieldset class="section">
         <legend>Lieu</legend>
+        {% if new_place %}
+          {# Adresse et lieu saisis comme dans « Nouvelle demande » (D-431) : repris s'ils sont connus, créés à l'enregistrement. #}
+          <input type="hidden" name="nouvelle" value="1">
+          {% include "directory/pickers/errors.html" with errors=form.errors.location %}
+          {% include place.building.template with picker=place.building %}
+          {% include place.location.template with picker=place.location %}
+          <datalist id="common-places">{% for item in common_places %}<option value="{{ item }}">{% endfor %}</datalist>
+          <p><a href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Choisir plutôt un lieu du répertoire</a></p>
+        {% else %}
         <div class="picker chosen">
-          <p class="chosen-item"><strong>{{ location.place }}</strong><span class="hint"> · {{ location.building }}</span></p>
+          <p class="chosen-item"><strong>{{ location.place }}</strong><span class="hint">{% dot %}{{ location.building }}</span></p>
           {% include "directory/pickers/errors.html" with errors=form.errors.location %}
           <a class="button secondary" href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Changer<span class="visually-hidden"> de lieu</span></a>
         </div>
+        {% endif %}
       </fieldset>
 
       <fieldset class="section">

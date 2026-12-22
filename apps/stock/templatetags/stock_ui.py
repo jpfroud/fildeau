@@ -32,6 +32,16 @@ def negated(value):
     return -value if value is not None and value != "" else value
 
 
+TONES = {"take": "live", "cancel": "off", "entry": "ok", "count": "warn", "start": "off"}
+
+
+@register.filter
+def move_tone(move) -> str:
+    """Couleur de la pastille d'un mouvement (G14) : prise en bleu, entrée en vert, inventaire
+    en orange, stock de départ et prise annulée en gris."""
+    return TONES.get(move.kind, "off")
+
+
 @register.filter
 def short_name(person) -> str:
     """« Lou F. » : nom court de la personne, même compte désactivé."""

@@ -22,9 +22,9 @@ from defusedxml.common import DefusedXmlException
 from django.core.exceptions import ValidationError
 
 from apps.core.uploads import CheckedFile, safe_name
+from apps.core.video import content_sha256
 
 from .files import CONTENT_TYPES, CSV, XLSX
-from .video import _sha256
 
 MAX_MEMBERS = 2_000
 MAX_UNZIPPED = 300 * 1024 * 1024
@@ -170,4 +170,4 @@ def check(uploaded) -> CheckedFile:
         _check_csv(uploaded, name)
     else:
         _check_xlsx(uploaded, name)
-    return CheckedFile(kind, size, _sha256(uploaded), name)
+    return CheckedFile(kind, size, content_sha256(uploaded), name)

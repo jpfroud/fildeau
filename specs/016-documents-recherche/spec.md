@@ -291,7 +291,8 @@ Le bureau range un tableau Excel (tarifs d'un fournisseur, relevé de compteurs)
 
 ## Questions pour le client
 
+Déjà répondu par le client (recette finale, relevé des demandes, D29 ; 22.12.2026) : **les techniciens ajoutent eux-mêmes des documents à leur chantier** depuis leur téléphone, comme le montre sa maquette du chantier au téléphone (bouton « Ajouter un document ») ; construit par le lot L5 (plan des manques, rang 17 : pour l'équipe de l'étape, jamais « Contient des prix », le bureau peut cacher le document). Ce n'est plus une question.
+
 - Les vidéos de 50 Mo (environ une minute) suffisent-elles, ou faut-il des vidéos plus longues (espace disque et sauvegardes à prévoir) ?
 - Faut-il pouvoir marquer « Contient des prix » sur les pièces jointes d'une intervention (aujourd'hui : seulement « visible par le technicien ») ?
-- Les techniciens doivent-ils pouvoir ajouter eux-mêmes des documents (et pas seulement des photos) depuis leur téléphone ?
 - Une vidéo d'un chantier peut-elle rester rangée avec l'immeuble du chantier (montrée sur sa fiche), ou doit-elle aller dans le chantier lui-même, à côté de ses plans (D-289) ?

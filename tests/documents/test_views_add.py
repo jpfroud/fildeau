@@ -11,11 +11,9 @@ from django.utils.html import escape
 from apps.documents import targets, views
 from apps.documents.files import DOCUMENT_MAX_SIZE, VIDEO_MAX_SIZE
 from apps.documents.models import Document
-from tests import factories
+from tests import factories, videos
 from tests import files as test_files
 from tests.worksites import make
-
-from . import videos
 
 pytestmark = pytest.mark.django_db
 URL = reverse("documents:add")

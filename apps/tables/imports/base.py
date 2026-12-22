@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
 
-from . import values
+from . import reading, values
 
 NEW, PRESENT = "new", "present"
 REQUIRED = "Cette valeur est obligatoire."
@@ -67,6 +67,9 @@ class Kind:
     feminine = False  # accord du résumé : « créées », « déjà présentes »
     columns: tuple[Column, ...] = ()
     notes: tuple[str, ...] = ()
+    # Lignes au plus dans un fichier ; une sorte lourde en prend moins, pour que la vérification
+    # et l'import restent loin des 60 s du serveur (D-646).
+    max_rows = reading.MAX_ROWS
 
     @property
     def declared(self) -> tuple[str, ...]:

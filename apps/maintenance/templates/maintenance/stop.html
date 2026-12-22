@@ -4,7 +4,7 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'maintenance:detail' rule.pk %}"><span class="visually-hidden">Retour à l'entretien {{ rule.subject }}</span></a>
-    <h1 class="page-title i-refresh">Arrêter l'entretien</h1>
+    <h1 class="page-title i-calendar">Arrêter l'entretien</h1>
   </div>
   {# Arrêt définitif après confirmation (FR-010, D-252) : la page dit ce qui reste et propose la suspension pour une pause. #}
   <section class="card">

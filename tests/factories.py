@@ -134,18 +134,24 @@ def chat_message(group, author, text="Message fictif", **extra) -> Message:
     return message
 
 
+# Types des fichiers d'un message selon la fin du nom (vidéos : lot L7) ; un PDF sinon.
+CHAT_TYPES = {".jpg": "image/jpeg", ".mp4": "video/mp4", ".mov": "video/quicktime"}
+
+
 def chat_file(message, *, name="document-fictif.pdf", content=FICTITIOUS_PDF, position=0):
-    """Fichier enregistré sous discussions/ ; PDF par défaut, JPEG si ``name`` finit en .jpg."""
-    photo = name.lower().endswith(".jpg")
+    """Fichier enregistré sous discussions/ ; PDF par défaut, JPEG pour un nom en .jpg, vidéo
+    pour un nom en .mp4 ou .mov."""
+    suffix = name[name.rfind(".") :].lower() if "." in name else ""
+    if suffix not in CHAT_TYPES:
+        suffix = ".pdf"
     stored = default_storage.save(
-        f"discussions/2026/{uuid.uuid4().hex}{'.jpg' if photo else '.pdf'}",
-        ContentFile(content),
+        f"discussions/2026/{uuid.uuid4().hex}{suffix}", ContentFile(content)
     )
     return MessageFile.objects.create(
         message=message,
         file=stored,
         original_name=name,
-        content_type="image/jpeg" if photo else "application/pdf",
+        content_type=CHAT_TYPES.get(suffix, "application/pdf"),
         size=len(content),
         sha256=uuid.uuid4().hex * 2,
         position=position,

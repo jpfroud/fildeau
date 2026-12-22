@@ -4838,7 +4838,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-to-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0.6rem 0 0; }
 .fin-to-classify a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
 /* Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant d'un nouvel acompte. */
-.fin-deposit-context { margin: 0 0 0.625rem; padding: 0.6rem 0.75rem; color: #e3edf4; font-variant-numeric: tabular-nums; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+/* Devis, déjà versé et reste dans l'encadré d'aide d'un nouvel acompte (form-aid, décision 14). */
+.fin-deposit-context { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; color: #e3edf4; font-variant-numeric: tabular-nums; }
 .fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
 .fin-add { margin: 0 0 0.75rem; }

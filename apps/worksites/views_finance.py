@@ -154,9 +154,10 @@ def _deposit_refused(request, worksite) -> bool:
 
 
 def _deposit_page(request, worksite, form):
-    """Le formulaire de l'acompte, avec devis, déjà versé et reste au-dessus (C-G17)."""
+    """Le formulaire de l'acompte, avec devis, déjà versé et reste dans son encadré d'aide
+    (C-G17, décision 14)."""
     return _page(
-        request, DEPOSIT_FORM, worksite, form, balance_text=finance.deposit_context(worksite)
+        request, DEPOSIT_FORM, worksite, form, balance_lines=finance.deposit_context(worksite)
     )
 
 

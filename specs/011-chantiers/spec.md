@@ -291,7 +291,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Plans et documents (US5)**
 
-- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Montré à l'équipe » (le mot de « Documents », lot L5, C-G2 ; un document à prix s'y lit « Bureau seulement » avec la marque « prix ») ; un document avec prix NE DOIT jamais être montré à l'équipe (refus du formulaire et contrôle du serveur).
+- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes ; une image est enregistrée sans la position ni les informations du téléphone, D-554), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Montré à l'équipe » (le mot de « Documents », lot L5, C-G2 ; un document à prix s'y lit « Bureau seulement » avec la marque « prix ») ; un document avec prix NE DOIT jamais être montré à l'équipe (refus du formulaire et contrôle du serveur).
 - **FR-041**: Un technicien NE DOIT voir que les plans et documents visibles par l'équipe et sans prix ; tout autre fichier lui répond 404, même par son adresse directe ; aucune page, fichier ou notification qui lui est servi ne contient le montant ou la référence du devis, le nom ou le libellé d'un document qu'il ne peut pas ouvrir, l'état de facturation, ni le journal (infobulles et compteurs compris).
 - **FR-042**: Le bureau DOIT pouvoir changer ces choix et retirer un plan ou un document, au journal.
 
@@ -323,7 +323,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 **Document ajouté par l'équipe (US10, lot L5, D-488, TM-102)**
 
 - **FR-086**: Un membre de l'équipe d'une étape non retirée (technicien ou sous-traitant) DOIT pouvoir ajouter un document au chantier depuis la tuile « Ajouter un document » de la fiche, en choisissant une de ses étapes ; tout autre intervenant reçoit 403 (404 hors du chantier), et le bureau est mené à son propre formulaire.
-- **FR-087**: Le document DOIT passer par la chaîne des documents du bureau (PDF ou image JPEG, PNG ou WebP reconnus sur leur contenu, 20 Mo au plus, nom généré) ; il DOIT être rangé dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix », quelles que soient les valeurs envoyées ; il passe au journal du chantier avec son auteur.
+- **FR-087**: Le document DOIT passer par la chaîne des documents du bureau (PDF ou image JPEG, PNG ou WebP reconnus sur leur contenu, 20 Mo au plus, nom généré, image enregistrée sans la position ni les informations du téléphone, D-554) ; il DOIT être rangé dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix », quelles que soient les valeurs envoyées ; il passe au journal du chantier avec son auteur.
 - **FR-088**: Le serveur DOIT relire, sous le verrou du chantier, l'étape (de ce chantier, non retirée), l'équipe de l'étape et l'état du chantier : rien sur un chantier annulé ou facturé, ni, pour un sous-traitant, terminé ; le message du terrain ne dit jamais la facturation.
 - **FR-089**: Le bureau DOIT pouvoir cacher, marquer « Contient des prix », reclasser ou retirer un document envoyé par l'équipe (FR-042) ; l'équipe ne le voit alors plus (liste et adresse directe).
 

@@ -2,8 +2,17 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
-from . import limits, two_factor
-from .models import ACCESS_ENDED_CODE, STAFF_ROLES, Role, User, normalize_username
+from apps.core.audit import record
+
+from . import limits, two_factor, waiting
+from .models import (
+    PROVISIONAL_AGE,
+    REFUSED_CODE,
+    STAFF_ROLES,
+    Role,
+    User,
+    normalize_username,
+)
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
 LIMITED_LOGIN = (
@@ -11,10 +20,18 @@ LIMITED_LOGIN = (
     "ou depuis un appareil où vous vous êtes déjà connecté."
 )
 SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
+WRONG_PASSWORDS = (
+    "Trop d'essais avec un mauvais mot de passe actuel. Pour votre sécurité, réessayez après le {}."
+)
 # Un nom de famille égal à l'identifiant (D-373) : majuscules comprises, « Dupont » reste
 # permis avec l'identifiant « dupont ».
 NAME_IS_USERNAME = (
     "Le nom de famille ne peut pas être l'identifiant : saisissez le vrai nom de famille."
+)
+# Rôle changé pour Bureau ou Direction : sessions fermées (D-551, ``views_manage``).
+NEW_OFFICE_ROLE = (
+    "Donner le rôle Bureau ou Direction déconnecte la personne de tous ses appareils : elle se "
+    "reconnecte ensuite."
 )
 # Un gestionnaire de mots de passe ne doit pas prendre le prénom ou le nom pour l'identifiant.
 USERNAME_ATTRS = {"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false"}
@@ -37,11 +54,16 @@ class LoginForm(AuthenticationForm):
         return normalize_username(self.cleaned_data.get("username"))
 
     def confirm_login_allowed(self, user):
-        """Appelé après un mot de passe juste seulement : un sous-traitant dont l'accès a pris
-        fin le lit (lot F11, D-303) ; un mot de passe faux garde le message habituel."""
+        """Appelé après un mot de passe juste seulement : la personne dont l'accès a pris fin
+        (lot F11, D-303) ou dont le mot de passe provisoire est trop ancien (D-556) lit quoi
+        demander. Un mot de passe faux garde le message habituel, qui ne dit rien du compte."""
         super().confirm_login_allowed(user)
-        if not user.access_open():
-            raise forms.ValidationError(user.access_ended_message(), code=ACCESS_ENDED_CODE)
+        refusal = user.refusal()
+        if refusal:
+            record(
+                "auth.login_refused", object_type="account", object_id=user.pk, new_value=refusal
+            )
+            raise forms.ValidationError(refusal, code=REFUSED_CODE)
 
     def get_invalid_login_error(self):
         if limits.was_limited(self.request):
@@ -52,10 +74,30 @@ class LoginForm(AuthenticationForm):
 class NewPasswordForm(PasswordChangeForm):
     """Changement de mot de passe : jamais le mot de passe actuel, provisoire compris."""
 
+    # Fin de l'attente après des essais faux du mot de passe actuel (D-555) : la page répond 429.
+    retry_at = None
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # A-F21 (D-394) : au lieu de « Saisissez le même mot de passe que précédemment… ».
         self.fields["new_password2"].help_text = "Retapez le nouveau mot de passe."
+
+    def clean_old_password(self):
+        """Mot de passe actuel, avec la même attente que les codes (D-165, D-555) ; pendant
+        l'attente, la page ne dit pas s'il est juste."""
+        password = self.cleaned_data["old_password"]
+        check = waiting.check_current_password(self.user, password)
+        if check.ok:
+            return password
+        self.retry_at = check.retry_at
+        if check.retry_at is not None:
+            until = two_factor.local_datetime(check.retry_at)
+            self.add_error(None, WRONG_PASSWORDS.format(until))
+        if check.throttled:
+            return ""
+        raise forms.ValidationError(
+            self.error_messages["password_incorrect"], code="password_incorrect"
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -73,7 +115,10 @@ class ProvisionalPasswordForm(forms.Form):
         label="Mot de passe provisoire",
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text="Au moins 12 caractères. À communiquer de vive voix ; il devra être changé.",
+        help_text=(
+            "Au moins 12 caractères. À communiquer de vive voix ; il devra être changé dans les "
+            f"{PROVISIONAL_AGE.days} jours."
+        ),
     )
     password2 = forms.CharField(
         label="Confirmation du mot de passe provisoire",
@@ -184,6 +229,7 @@ class AccountUpdateForm(forms.ModelForm):
     def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["role"].choices = STAFF_ROLE_CHOICES
+        self.fields["role"].help_text = NEW_OFFICE_ROLE
         if editor is not None and editor.pk == self.instance.pk:
             # La Direction ne peut pas retirer son propre rôle.
             self.fields["role"].disabled = True

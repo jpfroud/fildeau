@@ -14,6 +14,7 @@ from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
 from apps.core.uploads import private_file
+from apps.directory.pickers import parse_id
 from apps.interventions.photos import thumbnail_response
 
 from . import files
@@ -44,9 +45,8 @@ def _photo(worksite, photo_id) -> Photo:
 
 def _chosen_step(worksite, value):
     """Étape demandée dans l'adresse (``?etape=``), si elle est active sur ce chantier."""
-    if not str(value or "").isdigit():
-        return None
-    return worksite.steps.active().filter(pk=int(value)).first()
+    pk = parse_id(value)
+    return worksite.steps.active().filter(pk=pk).first() if pk is not None else None
 
 
 def _cancelled(request, worksite) -> bool:

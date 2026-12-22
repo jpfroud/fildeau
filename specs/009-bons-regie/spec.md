@@ -140,7 +140,8 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 
 - PDF piégé : bombe de décompression, boucle d'objets, milliers de pages, faux PDF (`%PDF-` puis autre chose), PDF chiffré : le bon est reçu (c'est un fichier ordinaire), la lecture s'arrête dans sa limite (15 s, mémoire limitée, 5 pages) et le bon dit « PDF illisible : rien n'a pu être lu ».
 - Nom de fichier piégé (chemin, caractères de contrôle, très long, extension trompeuse) : nom affiché assaini ; fichier enregistré sous un nom tiré au hasard dans le dossier des bons ; extension tirée du contenu reconnu (pour un e-mail, l'extension fausse est remplacée ; au dépôt, refusée comme en V1).
-- En-têtes d'e-mail piégés (encodages, caractères de contrôle, objet de 10 000 caractères, adresse invalide) : texte décodé, nettoyé et coupé ; une adresse invalide reste vide.
+- En-têtes d'e-mail piégés (encodages, caractères de contrôle, objet de 10 000 caractères, adresse invalide) : texte décodé, nettoyé et coupé ; une adresse invalide reste vide ; une date invalide ou peu plausible (avant le 1.1.2000, ou plus d'un jour après la relève) donne « Date inconnue », et le bon arrive quand même (D-553).
+- E-mail que Fildeau ne sait pas lire, ou que la boîte refuse seul : ligne « à lire dans la boîte des bons » tout de suite, et les e-mails suivants arrivent dans la même relève (D-553). Une panne (réseau, boîte, disque, base) arrête la relève : l'e-mail est relu au passage suivant, trois fois au plus.
 - E-mail de 30 Mo ou plus : non téléchargé ; ligne « à lire dans la boîte des bons » (« message trop grand »).
 - Plus de 10 pièces jointes dans un e-mail : les 10 premières seulement ; la ligne le dit.
 - Image géante ou bombe de décompression : refusée comme les photos du terrain (plafonds par format, D-065).

@@ -4,7 +4,7 @@ Toutes les vues déclarent leur politique d'accès (`apps/core/policies.py`) ; l
 
 | Nom | Adresse | Méthodes | Politique | Réponses |
 |---|---|---|---|---|
-| `accounts:login` (modifiée) | `/connexion/` | GET, POST | public | 302 vers `/connexion/code/` (application active), 302 vers l'adresse demandée (session ouverte), 403 délai dépassé, 200 erreur, 429 limites du mot de passe |
+| `accounts:login` (modifiée) | `/connexion/` | GET, POST | public | 302 vers `/connexion/code/` (application active), 302 vers l'adresse demandée (session ouverte), 403 délai dépassé ou compte qui n'entre plus (D-303, D-556), 200 erreur, 413 envoi de plus de 64 000 octets (D-550, comme les deux pages suivantes), 429 limites du mot de passe |
 | `accounts:login_code` | `/connexion/code/` | GET, POST | public | sans connexion en attente : 302 vers `/connexion/` ; 200 page ou code faux ; 429 attente en cours ; 302 vers l'adresse demandée au code juste |
 | `accounts:login_recovery` | `/connexion/code-de-secours/` | GET, POST | public | comme `login_code`, avec un code de secours |
 | `accounts:two_factor` | `/profil/double-authentification/` | GET, POST | authenticated | sans application : page d'activation (POST : code de confirmation → 200 codes de secours, ou 200 erreur) ; avec application : état |

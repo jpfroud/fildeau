@@ -1,13 +1,20 @@
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
 
 from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.views import redirect_to_login
 from django.contrib.sessions.middleware import SessionMiddleware as DjangoSessionMiddleware
+from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
+from django.utils.http import url_has_allowed_host_and_scheme
 from django_htmx.http import HttpResponseClientRedirect
+
+from apps.core import unread_body
+from apps.core.policies import PUBLIC, READS_ANONYMOUS_BODY
 
 from . import sessions, two_factor
 
@@ -53,9 +60,10 @@ class SessionMiddleware(DjangoSessionMiddleware):
 
 class SessionPolicyMiddleware:
     """Refuse une session ouverte il y a plus de 30 jours ou avant ``sessions_revoked_at``,
-    et celle d'un sous-traitant dont l'accès a pris fin (lot F11, D-303 : à la première
-    requête après minuit, heure de Genève, avec le message de la fin d'accès ; une requête
-    HTMX est renvoyée à la page de connexion par HX-Redirect).
+    et celle d'un compte qui n'entre plus (``User.refusal``) : sous-traitant dont l'accès a pris
+    fin (lot F11, D-303 : à la première requête après minuit, heure de Genève) ou mot de passe
+    provisoire pas changé en 30 jours (D-556). La page de connexion dit pourquoi ; une requête
+    HTMX y est renvoyée par HX-Redirect.
 
     L'expiration après 7 jours sans utilisation est assurée par SESSION_COOKIE_AGE ;
     un compte désactivé est refusé par Django lui-même.
@@ -66,15 +74,16 @@ class SessionPolicyMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
-        if user is not None and user.is_authenticated and not user.access_open():
-            message = user.access_ended_message()
+        connected = user is not None and user.is_authenticated
+        refusal = user.refusal() if connected else ""
+        if refusal:
             request.session.flush()
             request.user = AnonymousUser()
-            messages.error(request, message)
+            messages.error(request, refusal)
             if getattr(request, "htmx", False):
                 return HttpResponseClientRedirect(reverse("accounts:login"))
             return self.get_response(request)
-        if user is not None and user.is_authenticated:
+        if connected:
             login_at = _login_time(request)
             revoked_at = user.sessions_revoked_at
             too_old = login_at is None or timezone.now() - login_at > MAX_SESSION_AGE
@@ -84,6 +93,54 @@ class SessionPolicyMiddleware:
                 request.user = AnonymousUser()
                 messages.info(request, "Votre session a expiré. Reconnectez-vous.")
         return self.get_response(request)
+
+
+class AnonymousSubmissionMiddleware:
+    """Un envoi sans compte est refusé sans être lu (D-550).
+
+    L'adresse et la session suffisent pour décider : l'intergiciel passe avant
+    ``CsrfViewMiddleware``, qui lit le formulaire pour son jeton. Seules les vues marquées
+    ``reads_anonymous_body`` lisent un envoi sans compte : les pages de connexion, un court
+    formulaire (413 au-delà), et la réception des traceurs, sans jeton, qui vérifie son secret
+    puis borne elle-même ce qu'elle lit. Une autre page publique ne se demande qu'en lecture
+    (405). La personne dont la session vient de finir arrive sur la page de connexion, qui la
+    ramène ensuite à sa page ; un formulaire envoyé par HTMX y mène par l'en-tête HX-Redirect
+    (D-040). L'envoi refusé est jeté par ``unread_body``.
+    ``LoginRequiredMiddleware`` reste la règle générale : tout le reste demande un compte.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if request.method in unread_body.SAFE_METHODS or request.user.is_authenticated:
+            return None
+        if getattr(view_func, READS_ANONYMOUS_BODY, False):
+            short = unread_body.announced(request) <= unread_body.ANONYMOUS_FORM
+            if short or getattr(view_func, "csrf_exempt", False):
+                return None
+            return HttpResponse(status=413)
+        if getattr(view_func, "access_policy", None) == PUBLIC:
+            return HttpResponseNotAllowed(["GET"])
+        response = redirect_to_login(self.sending_page(request))
+        if getattr(request, "htmx", False):
+            return HttpResponseClientRedirect(response.url)
+        return response
+
+    @staticmethod
+    def sending_page(request) -> str:
+        """Adresse, dans l'application, de la page d'où part l'envoi : beaucoup de formulaires
+        partent vers une adresse qui ne s'ouvre pas. Celle de la demande si le navigateur ne dit
+        rien ; la page d'un autre site est ignorée, ici comme à la connexion."""
+        page = request.headers.get("HX-Current-URL") or request.headers.get("Referer", "")
+        if not url_has_allowed_host_and_scheme(
+            page, {request.get_host()}, require_https=request.is_secure()
+        ):
+            return request.get_full_path()
+        return urlsplit(page)._replace(scheme="", netloc="", fragment="").geturl()
 
 
 class PasswordChangeRequiredMiddleware:

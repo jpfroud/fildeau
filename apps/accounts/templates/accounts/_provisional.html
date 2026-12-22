@@ -1,0 +1,7 @@
+{# Mot de passe provisoire pas encore changé par ``person`` (D-556) : jusqu'à quand il vaut, ou qu'il en faut un nouveau. Rien une fois changé. #}
+{% if person.provisional_ended %}
+  <p>Mot de passe provisoire : <span class="status status--late">Plus valable</span> Donnez-en un nouveau.</p>
+{% elif person.provisional_until %}
+  {# La date seule dans la pastille : elle tient au téléphone (D-393). #}
+  <p>Mot de passe provisoire, à changer avant le <span class="status status--warn">{{ person.provisional_until|date:"d.m.Y" }}</span></p>
+{% endif %}

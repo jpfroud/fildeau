@@ -152,7 +152,7 @@ La configuration de Caddy est dans `/srv/fildeau/deploy/caddy/` (`Caddyfile`, `m
 sudo -iu deploy /srv/fildeau/bin/fildeau compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
-Une configuration invalide est refusée et l'ancienne reste active. Un changement du service `caddy` dans `compose.yaml` (ports, montages, image) demande en revanche `fildeau compose up --detach caddy`, qui recrée Caddy : quelques secondes de coupure, hors des heures de travail.
+Une configuration invalide est refusée et l'ancienne reste active. Les envois en cours continuent pendant le rechargement (essai local du 22.12.2026, Caddy 2.11.9). Un changement du service `caddy` dans `compose.yaml` (ports, montages, image) demande en revanche `fildeau compose up --detach caddy`, qui recrée Caddy : quelques secondes de coupure, hors des heures de travail.
 
 ## Sauvegarder et vérifier
 
@@ -271,7 +271,7 @@ Les régies envoient leurs bons de travail à une boîte e-mail réservée ; Fil
 
 **Changer le mot de passe** : relancer `intake-setup` avec la même adresse. **Arrêter la relève** : `fildeau intake-off` (le fichier est retiré, la page dit « pas activée », les bons déjà reçus restent).
 
-**Suivi** : `systemctl list-timers fildeau-intake.timer`, `systemctl status fildeau-intake`, `sudo journalctl -t fildeau | grep intake`. Une ligne par passage, sans adresse, objet ni texte : `RESULT intake-fetch ok emails=<n> bons=<n> lignes=<n>`. Pendant un déploiement, une sauvegarde ou une restauration, le passage est sauté (`skipped`) et le suivant reprend les e-mails. Limites : 50 e-mails par passage, 300 par jour, 30 Mo par e-mail ; un e-mail qui fait échouer la relève trois fois devient une ligne « à lire dans la boîte des bons » et la relève continue.
+**Suivi** : `systemctl list-timers fildeau-intake.timer`, `systemctl status fildeau-intake`, `sudo journalctl -t fildeau | grep intake`. Une ligne par passage, sans adresse, objet ni texte : `RESULT intake-fetch ok emails=<n> bons=<n> lignes=<n>`. Pendant un déploiement, une sauvegarde ou une restauration, le passage est sauté (`skipped`) et le suivant reprend les e-mails. Limites : 50 e-mails par passage, 300 par jour, 30 Mo par e-mail. Un e-mail que Fildeau ne sait pas lire devient tout de suite une ligne « à lire dans la boîte des bons », et les suivants arrivent dans la même relève (D-553) ; le type de l'erreur suit l'état, par exemple `RESULT intake-fetch ok (DataError) emails=2 bons=1 lignes=1` : le signaler pour correction s'il revient. Une panne (tableau ci-dessous) arrête la relève ; l'e-mail en cours est relu au passage suivant, trois fois au plus, puis devient la même ligne.
 
 | Panne (page « Bons régie » ou code 11 au journal) | Que faire |
 |---|---|
@@ -352,7 +352,7 @@ Rien de nouveau ne tourne sur le serveur et Caddy ne change pas : un envoi de la
 
 Rien de nouveau ne tourne sur le serveur : ni service, ni réglage, ni minuterie. La tâche de nuit existante (`purge_expired`) retire en plus les appareils des accès terminés.
 
-- **Création** : « Chantiers » → onglet « Sous-traitants » → « Ajouter un sous-traitant », par le Bureau ou la Direction : nom, prénom, entreprise du répertoire (ou une entreprise nouvelle par son nom et son métier), date de fin d'accès (au plus 366 jours) et mot de passe provisoire à lui transmettre. À sa première connexion, il change ce mot de passe puis active la double authentification ; aucune autre page ne s'ouvre avant. Il voit ses chantiers dès qu'il est dans l'équipe d'une étape ; le groupe du chantier le suit tout seul.
+- **Création** : « Chantiers » → onglet « Sous-traitants » → « Ajouter un sous-traitant », par le Bureau ou la Direction : nom, prénom, entreprise du répertoire (ou une entreprise nouvelle par son nom et son métier), date de fin d'accès (au plus 366 jours) et mot de passe provisoire à lui transmettre, valable 30 jours (D-556 ; sa fiche dit jusqu'à quand). À sa première connexion, il change ce mot de passe puis active la double authentification ; aucune autre page ne s'ouvre avant. Il voit ses chantiers dès qu'il est dans l'équipe d'une étape ; le groupe du chantier le suit tout seul.
 - **Fin d'accès** : à la date choisie, son accès se ferme le lendemain à 0 h (heure de Genève) : connexion refusée avec « Votre accès a pris fin le … », session fermée à la requête suivante, plus aucune notification. « Mettre fin à l'accès » sur sa fiche le fait tout de suite et retire ses appareils. Pour le rouvrir, donner une nouvelle date sur sa fiche.
 - **Réinitialisations** : sur sa fiche, « Nouveau mot de passe provisoire » ou « Réinitialiser la double authentification » (ses sessions sont fermées, son appareil reconnu oublié) ; chaque geste va au journal, sans mot de passe ni secret.
 - **Retour arrière vers une version d'avant F11** : premier geste, désactiver chaque compte de sous-traitant depuis « Employés » → fiche du compte → « Désactiver le compte » (une version d'avant F11 les montre dans cette liste), jusqu'au retour de F11. Une version d'avant F11 ne connaît pas ce rôle : leurs comptes resteraient ouverts sans la liste fermée de leurs pages. Risque restant d'ici là : leur seul mot de passe. Les données (entreprises, fins d'accès, groupes des chantiers) restent en base ; la migration de F11 est additive et compatible avec la version précédente (D-071).
@@ -636,7 +636,9 @@ sudo -iu deploy /srv/fildeau/bin/fildeau compose run --rm --no-deps app \
     python manage.py create_account --username <identifiant> --role direction
 ```
 
-Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changement de mot de passe à la première connexion. Les autres comptes se créent ensuite dans l'application : « Employés », « Ajouter un employé » ; le compte d'un employé s'ouvre depuis sa fiche, bouton « Compte et accès » (lot F4, D-180).
+Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changement de mot de passe à la première connexion, dans les 30 jours. Les autres comptes se créent ensuite dans l'application : « Employés », « Ajouter un employé » ; le compte d'un employé s'ouvre depuis sa fiche, bouton « Compte et accès » (lot F4, D-180).
+
+**Mot de passe provisoire** (D-556) : valable 30 jours ; la fiche du compte dit jusqu'à quand, ou qu'il en faut un nouveau (« Réinitialiser le mot de passe »). Pour les comptes créés avant la mise en ligne de cette règle, les 30 jours partent de la mise en ligne. **Rôle changé** pour Bureau ou Direction (D-551) : la personne est déconnectée et se reconnecte ; sans double authentification, elle a alors 7 jours pour l'activer.
 
 **Double authentification** (D-166) : la Direction la réinitialise depuis la fiche du compte (« Réinitialiser la double authentification »), jamais pour son propre compte. Sans autre compte Direction (le seul a perdu son téléphone et ses codes de secours), sur le serveur :
 
@@ -690,6 +692,8 @@ Les deux ferment les sessions du compte, oublient ses appareils reconnus et ouvr
 | Téléphone perdu ou changé (double authentification) | Avec un code de secours : se connecter avec lui, puis profil → « Double authentification » → « Changer de téléphone ». Sans code de secours : réinitialisation par la Direction, ou par la commande pour le dernier compte Direction (« Comptes »). |
 | « Connexion refusée : la double authentification n'a pas été activée dans les 7 jours » | Normal pour un compte de la Direction ou du Bureau qui ne l'a pas activée à temps : la Direction réinitialise (« Comptes »), un nouveau délai de 7 jours s'ouvre. |
 | « Trop de codes faux. Pour votre sécurité, réessayez après le … » | Attente croissante après 5 codes faux, 24 h au plus (D-165) ; elle se lève seule. Si quelqu'un d'autre envoie des codes faux, changer le mot de passe du compte ; le journal garde chaque code faux et chaque attente. |
+| « Votre mot de passe provisoire n'est plus valable… » | Mot de passe provisoire donné il y a plus de 30 jours et jamais changé (D-556) : en donner un nouveau depuis la fiche du compte (Direction), ou celle du sous-traitant (bureau). |
+| « Trop d'essais avec un mauvais mot de passe actuel… » | Page « Changer mon mot de passe » : même attente que pour les codes (D-555), qui se lève seule ; la connexion n'est pas touchée. Mot de passe oublié : la Direction en donne un provisoire, ce qui lève l'attente. |
 | « Votre double authentification ne peut plus être vérifiée » (« application illisible » au journal) | La clé Django a changé sans garder l'ancienne : « Secrets », clé Django ; sinon, réinitialiser le compte. |
 | Disque presque plein (alerte dès 85 %) | `df -h /srv/fildeau /var/lib/docker /` pour voir lequel. Ne rien supprimer dans `data/` ni `backups/`. Agrandir le disque ou réduire la rétention avec l'accord de JP. |
 | Diagnostic dans le conteneur de l'application | L'image n'a ni shell ni outils système (T112) : pas de `sh`. Utiliser `fildeau compose exec app python manage.py shell -c "…"` ou `fildeau compose exec app python -c "…"`, `fildeau compose logs --tail 100 app` pour les journaux et `fildeau compose cp` pour copier un fichier. |

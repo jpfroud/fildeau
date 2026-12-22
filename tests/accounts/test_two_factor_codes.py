@@ -7,7 +7,7 @@ import pytest
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.accounts import two_factor
+from apps.accounts import two_factor, waiting
 from apps.accounts.models import RecoveryCode, TwoFactor
 from apps.core.models import AuditEntry
 from tests.locks import wait_until_a_connection_waits_for_a_lock
@@ -141,11 +141,11 @@ def test_recovery_code_of_another_account_is_refused(enroll, bureau, direction):
         (30000, timedelta(hours=24)),
     ],
 )
-def test_wait_doubles_after_five_wrong_codes_up_to_a_day(failures, wait):
+def test_wait_doubles_after_five_wrong_tries_up_to_a_day(failures, wait):
+    """Même règle pour les codes et pour le mot de passe actuel (D-165, D-555)."""
     last = timezone.now()
-    record = TwoFactor(failures=failures, last_failure_at=last)
     expected = None if wait is None else last + wait
-    assert two_factor._wait_until(record) == expected
+    assert waiting.wait_until(failures, last) == expected
 
 
 def test_fifth_wrong_code_starts_the_wait_and_a_right_code_is_then_not_examined(

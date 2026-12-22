@@ -149,7 +149,7 @@ def test_a_technician_member_cannot_manage_the_group(
     assert group.memberships.count() == 3
 
 
-@pytest.mark.parametrize("value", ["abc", "²", "", "12abc"])
+@pytest.mark.parametrize("value", ["abc", "²", "", "12abc", "9" * 5000])
 def test_a_malformed_person_to_remove_is_refused_without_error(login_client, bureau, group, value):
     """Formulaire « Retirer » trafiqué : refus (400), jamais une erreur 500 (revue GStack)."""
     response = login_client(bureau).post(

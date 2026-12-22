@@ -159,6 +159,42 @@ def test_role_change_is_logged_with_before_and_after(direction, bureau, login_cl
     assert entry.actor == direction
 
 
+@pytest.mark.parametrize("role", ["bureau", "direction"])
+def test_an_office_role_is_used_after_a_new_login(direction, technicien, login_client, role):
+    """D-551 : le nouveau rôle s'ouvre par une connexion, qui suit les règles du bureau ; la
+    page le dit avant et après le changement."""
+    phone, client = login_client(technicien), login_client(direction)
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "déconnecte la personne de tous ses appareils" in page
+    page = client.post(
+        f"/comptes/{technicien.pk}/",
+        {"first_name": "Tom", "last_name": "Terrain", "role": role, "is_field_worker": "on"},
+        follow=True,
+    ).content.decode()
+    assert "Compte enregistré et sessions fermées." in page
+    response = phone.get("/")
+    assert response.status_code == 302 and response.url.startswith("/connexion/")
+    technicien.refresh_from_db()
+    assert technicien.role == role
+    assert login_client(technicien).get("/interventions/").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"role": "technicien"}, {"role": "bureau", "first_name": "Bastien"}],
+    ids=["moins de droits", "même rôle"],
+)
+def test_other_account_changes_keep_the_sessions(direction, bureau, login_client, changes):
+    desk = login_client(bureau)
+    page = login_client(direction).post(
+        f"/comptes/{bureau.pk}/",
+        {"first_name": "Basile", "last_name": "Bureau", **changes},
+        follow=True,
+    )
+    assert "Compte enregistré." in page.content.decode()
+    assert desk.get("/").status_code == 200
+
+
 def test_field_worker_flag_can_be_changed(direction, bureau, login_client):
     login_client(direction).post(
         f"/comptes/{bureau.pk}/",

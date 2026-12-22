@@ -30,7 +30,7 @@ Réponses communes : bon inconnu → 404 ; action sur un bon déjà traité → 
 | `--check` | connexion et ouverture de la boîte en lecture seule, sans rien relever ni écrire |
 | `--disable` | note la relève comme arrêtée (`MailboxState.enabled` faux) |
 
-Sortie : une ligne `RESULT intake <état> <nombres>` (jamais d'adresse, d'objet ni de texte). Codes de sortie : 0 relève faite (même sans e-mail nouveau) ; 3 configuration absente ; 4 identifiant refusé ; 5 serveur injoignable ou certificat refusé ; 6 limite du jour atteinte ; 7 autre relève en cours ; 1 autre erreur.
+Sortie : une ligne `RESULT intake <état> <nombres>` (jamais d'adresse, d'objet ni de texte) ; quand un e-mail est signalé sans être lu (D-553), le type de l'erreur suit l'état entre parenthèses, par exemple `RESULT intake ok (DataError) emails=2 bons=1 lignes=1`. Codes de sortie : 0 relève faite (même sans e-mail nouveau) ; 3 configuration absente ; 4 identifiant refusé ; 5 serveur injoignable ou certificat refusé ; 6 limite du jour atteinte ; 7 autre relève en cours ; 1 autre erreur.
 
 ## Commandes du serveur (`deploy/bin/fildeau.py`, compte deploy)
 

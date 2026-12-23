@@ -143,11 +143,15 @@ def test_a_line_of_a_signed_visit_is_refused_with_the_v1_reason(technicien, item
     assert stock(item) == Decimal("8") and line_of(movement).removed_at is None
 
 
-def test_a_closed_intervention_gives_the_v1_message(technicien, item, job):
+@pytest.mark.parametrize("status", ["a_poursuivre", "facturee"])
+def test_a_closed_intervention_gives_the_v1_message(technicien, item, job, status):
     movement = take(technicien, item, intervention=job)
-    factories.force_status(job, "terminee")
+    factories.force_status(job, status)
     job.refresh_from_db()
-    refused(fieldwork.locked_message(job), movement, technicien)
+    message = fieldwork.CLOSED_BY_OFFICE  # sans un mot de la facture (D-809)
+    if status == "a_poursuivre":
+        message = fieldwork.locked_message(job)
+    refused(message, movement, technicien)
     assert stock(item) == Decimal("8") and line_of(movement).removed_at is None
 
 

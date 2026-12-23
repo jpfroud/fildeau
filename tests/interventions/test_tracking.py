@@ -261,8 +261,8 @@ def test_columns(office, world):
 
 def test_the_page_reads_like_the_plan(office, world):
     """Liste t1 n° 5 et 10 (N-G11) : « Nouvelle intervention » en tête, une seule recherche
-    (le champ des filtres, dans la barre de la liste et hors de « Filtrer », V8), « En cours et à
-    venir » par défaut, la date dit rendez-vous ou réception, l'intervenant à la place de la
+    (le champ des filtres, dans la barre de la liste et hors de « Filtrer », V8), « À suivre »
+    par défaut, la date dit rendez-vous ou réception, l'intervenant à la place de la
     référence de facture."""
     page = office.get(URL, {"etat": "toutes"}).content.decode()
     assert f'<a class="button i-plus" href="{reverse("interventions:create")}">' in page
@@ -270,7 +270,7 @@ def test_the_page_reads_like_the_plan(office, world):
     # Visible sans rien ouvrir : dans la barre de la liste, avant le pli « Filtrer » (V8).
     bar = page.index('<div class="list-bar">')
     assert bar < page.index('name="q"') < page.index('<details class="filters-fold"')
-    assert '<option value="a_traiter">En cours et à venir</option>' in page
+    assert '<option value="a_traiter">À suivre</option>' in page
     assert page.count('<span class="hint">Rendez-vous</span></td>') == 4
     assert '<td class="row-when">21.11.2026<span class="hint">Réception</span></td>' in page
     assert page.count('<td class="row-end">Tom Terrain<') == 4
@@ -479,7 +479,7 @@ def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau
             "/suivi/?etat=terminee&amp;demandeur=R%C3%A9gie+Exemple",
         ),
     ]
-    # « En cours et à venir » est l'état par défaut : aucune ligne, aucun filtre compté.
+    # « À suivre » est l'état par défaut : aucune ligne, aucun filtre compté.
     page = office.get(URL, {"etat": "a_traiter"}).content.decode()
     assert "shown-filters" not in page
     # Un filtre invalide : la liste n'est pas montrée, ses lignes non plus.

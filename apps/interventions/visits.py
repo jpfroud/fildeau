@@ -477,6 +477,17 @@ def corrections(intervention) -> dict[int, Correction]:
     return found
 
 
+def after(last_visit) -> str:
+    """Depuis quand une ligne est un ajout, comme le disent ses marques : « après la signature »
+    quand le dernier passage a terminé le travail et qu'il est signé (recette R60-1, D-809),
+    sinon « après le dernier passage » (R14) ; vide sans passage."""
+    if last_visit is None:
+        return ""
+    if last_visit.outcome == VisitOutcome.TERMINEE and last_visit.is_signed:
+        return "après la signature"
+    return "après le dernier passage"
+
+
 def added_after_last_visit(line, has_visits: bool) -> bool:
     """« Ajouté après le dernier passage » (R14) : ligne active qu'aucun passage ne couvre
     encore, dans une intervention qui en a au moins un."""

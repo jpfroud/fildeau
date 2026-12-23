@@ -31,7 +31,6 @@ BILLING = (
     "Prix",
     "CHF",
     "status--off",
-    "status--check",
     "status--due",
     "Régie Facture SA",
     "BT-4521",
@@ -272,4 +271,4 @@ def test_no_phone_screen_shows_billing(field, mine, status):
         pages.assert_absent(_page(field, url), BILLING, url)
     if status in ("terminee", "facturee", "non_facturable"):
         detail = _page(field, _url("detail", mine))
-        assert '<span class="status status--ok">Terminée</span>' in detail
+        assert '<span class="status status--ok status--check">Terminée</span>' in detail

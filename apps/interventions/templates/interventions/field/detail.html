@@ -10,7 +10,7 @@
     <h1><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
-  {% if not intervention.is_field_open %}
+  {% if locked_message and not intervention.is_field_open %}
     <p class="notice">{{ locked_message }}</p>
   {% endif %}
   {# Encadrés inscrits par les apps du dessus (spec 004 : l'urgence envoyée et ses réponses). #}
@@ -42,28 +42,16 @@
 
     {# Sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne chacun, pour que la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont. #}
     {% if intervention.onsite_contact %}
-    <section class="info-card i-user" aria-labelledby="contact">
-      <div class="info-body">
-        <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
-        <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
-      </div>
-      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
-    </section>
+      {% include "interventions/field/_call_card.html" with card_id="contact" label=intervention|contact_label person=intervention.onsite_contact %}
     {% else %}
     <section class="info-card info-card--line i-user" aria-labelledby="contact">
-      <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %} : <span class="info-value">aucun</span></h2>
+      <h2 id="contact" class="info-label">{{ intervention|contact_label }} : <span class="info-value">aucun</span></h2>
     </section>
     {% endif %}
 
     {# Concierge de l'immeuble (spéc. 023, FR-026, maquette s1-08) : même carte que le contact, jamais deux fois la même personne. #}
     {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
-    <section class="info-card i-user" aria-labelledby="concierge">
-      <div class="info-body">
-        <h2 id="concierge" class="info-label">Concierge</h2>
-        <p>{{ concierge.name }}{% if concierge.phone %}<br>{{ concierge.phone|phone_link }}{% endif %}</p>
-      </div>
-      {% if concierge.phone %}<a class="button call i-phone" href="{{ concierge.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ concierge.name }}</span></a>{% endif %}
-    </section>
+      {% include "interventions/field/_call_card.html" with card_id="concierge" label="Concierge" person=concierge %}
     {% endif %}{% endwith %}
 
     <section class="info-card i-file" aria-labelledby="description">
@@ -114,6 +102,15 @@
       </nav>
     {% endif %}
 
+    {% if forgotten %}
+      {# Terminée (recette R60-1, D-809) : un siphon ou une photo oubliés s'ajoutent encore ; le rapport signé ne change pas, et la carte reste la même quoi que le bureau ait fait depuis. #}
+      <section class="forgotten" aria-labelledby="oubli">
+        <h2 id="oubli">Un oubli ?</h2>
+        <p>Ajoutez-le ici, le bureau le verra{% if visits %} : le rapport envoyé ne change pas{% endif %}. Pour les heures, dites-le au bureau.</p>
+        <div class="actions"><a class="button secondary i-box" href="{% url 'field:material' intervention.number %}">Ajouter du matériel</a><a class="button secondary i-camera" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></div>
+      </section>
+    {% endif %}
+
     {% if not intervention.is_field_open %}
     {# Fermée : plus de tuiles, ce qui a été saisi reste lisible ici (T-E3). #}
     <section aria-labelledby="heures">
@@ -132,7 +129,7 @@
     <section aria-labelledby="materiel">
       <h2 id="materiel">Matériel</h2>
       {% if material %}
-        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}</li>{% endfor %}</ul>
+        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}{% if after and not line.visit_id %}<span class="hint">{% dot %}ajouté {{ after }} par {{ line.added_by.display_name }}, le {{ line.created_at|date:"d.m.Y à H:i" }}</span>{% endif %}</li>{% endfor %}</ul>
       {% else %}
         <p>Aucun matériel noté.</p>
       {% endif %}

@@ -264,11 +264,16 @@ def test_a_forged_intervention_is_refused_without_saying_if_it_exists(field, ite
     assert not MaterialLine.objects.exists()
 
 
-def test_a_closed_intervention_gives_the_v1_message(field, item, job):
-    factories.force_status(job, "terminee")
+@pytest.mark.parametrize("status", ["a_poursuivre", "facturee"])
+def test_a_closed_intervention_gives_the_v1_message(field, item, job, status):
+    factories.force_status(job, status)
     job.refresh_from_db()
     html = page(post(field, item, pour=f"intervention-{job.number}"))
-    assert escape(fieldwork.locked_message(job)) in html
+    said = fieldwork.CLOSED_BY_OFFICE  # sans un mot de la facture (D-809)
+    if status == "a_poursuivre":
+        said = fieldwork.locked_message(job)
+    assert escape(said) in html
+    assert not MaterialLine.objects.exists()
 
 
 def test_a_unit_changed_meanwhile_is_refused_next_to_the_quantity(field, item):

@@ -450,7 +450,7 @@ def test_day_page(office, bureau, technicien):
     assert "chip--blue" in page and "Tom Terrain" in page
     assert "En intervention 08:00–10:00" in page
     assert "Horaires non renseignés" in page
-    assert "La Direction les saisit dans « Paramètres »." in page
+    assert "La Direction les saisit dans «&nbsp;Paramètres&nbsp;»." in page
     assert f'href="{reverse("working_hours")}"' not in page
     # Même barre que la semaine et le tableau de bord (D-137) : rouge et alerte si urgente.
     assert '<span class="bar visit-bar bar--urgent"><a class="bar-link i-alert"' in page

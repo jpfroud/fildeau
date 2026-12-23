@@ -24,13 +24,14 @@ from .models import Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
-# « En cours et à venir » (N-G11, ancien « À traiter ») : tout sauf ce qui est clos (D-050) ;
-# la page le signale. La valeur de l'adresse reste « a_traiter » (liens et favoris gardés).
+# « À suivre » : tout sauf ce qui est clos (D-050), les terminées pas encore facturées comprises
+# (R06-10, D-808) ; la page dit ce qui est masqué. La valeur de l'adresse reste « a_traiter »
+# (liens et favoris gardés).
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
 # « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
 _SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
 STATES = [
-    (TO_PROCESS, "En cours et à venir"),
+    (TO_PROCESS, "À suivre"),
     (ALL, "Toutes"),
     *Status.choices[:_SPLIT],
     (overdue.STATE, overdue.LABEL),
@@ -295,8 +296,8 @@ class Tracking:
 
 
 def active_filters(params) -> int:
-    """Filtres remplis dans l'adresse ; l'état par défaut (« En cours et à venir ») ne compte
-    pas, et la période (« Du », « Au ») compte pour un, comme son étiquette (R22-11)."""
+    """Filtres remplis dans l'adresse ; l'état par défaut (« À suivre ») ne compte pas, et
+    la période (« Du », « Au ») compte pour un, comme son étiquette (R22-11)."""
     filled = {name for name in TrackingForm.base_fields if (params.get(name) or "").strip()}
     if (params.get("etat") or "").strip() == TO_PROCESS:
         filled.discard("etat")
@@ -323,7 +324,7 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
     """Chaque filtre choisi d'un formulaire valide, dans son ordre, avec sa valeur en clair
     (relecture du Safari d'iPhone, R-20) : « Filtrer (2) » ne disait pas lesquels, et le nom
     d'une régie venue par « Voir toutes » n'était écrit nulle part. L'état par défaut
-    (« En cours et à venir ») n'en est pas un, comme pour ``active_filters`` ; la recherche non
+    (« À suivre ») n'en est pas un, comme pour ``active_filters`` ; la recherche non
     plus : elle reste écrite dans la barre de la liste (liste t1, V8)."""
     shown = []
     start, end = form.cleaned_data.get("du"), form.cleaned_data.get("au")

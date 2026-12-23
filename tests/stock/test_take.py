@@ -15,7 +15,7 @@ from apps.interventions.models import MaterialLine
 from apps.stock import notify, services
 from apps.stock.models import Article, Kind, Movement, StockSettings
 from apps.worksites import services as worksite_services
-from tests import factories
+from tests import factories, field_ends
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -116,14 +116,32 @@ def test_an_archived_article_is_refused(technicien, bureau, item):
     nothing_recorded(item)
 
 
-@pytest.mark.parametrize("status", ["terminee", "a_poursuivre"])
+@pytest.mark.parametrize("status", ["a_poursuivre", "facturee", "non_facturable"])
 def test_an_intervention_still_his_but_closed_gives_the_v1_message(technicien, item, job, status):
+    """Close par le bureau : un refus neutre, jamais un mot de la facture (D-809)."""
     factories.force_status(job, status)
     job.refresh_from_db()
     with pytest.raises(fieldwork.FieldLockedError) as caught:
         take(technicien, item, intervention=job)
-    assert caught.value.messages == [fieldwork.locked_message(job)]
+    expected = fieldwork.CLOSED_BY_OFFICE
+    if status == "a_poursuivre":
+        expected = fieldwork.locked_message(job)
+    assert caught.value.messages == [expected]
     nothing_recorded(item)
+
+
+def test_a_forgotten_take_is_noted_on_a_finished_intervention(technicien, item, job):
+    """Recette R60-1 (D-809) : le stock baisse et la ligne s'ajoute, à part du rapport signé ;
+    annulée le jour même, la prise revient au dépôt."""
+    field_ends.finish(job, actor=technicien, token=uuid.uuid4())
+    summary = job.visits.get().summary
+    movement = take(technicien, item, "2", intervention=job).movement
+    line = MaterialLine.objects.get()
+    assert (stock(item), line.visit_id, line.pk) == (Decimal("8"), None, movement.material_line_id)
+    services.cancel_take(movement.pk, actor=technicien)
+    line.refresh_from_db()
+    assert stock(item) == Decimal("10") and line.is_removed
+    assert job.visits.get().summary == summary
 
 
 def test_a_cancelled_intervention_is_no_longer_among_his(technicien, item, job):

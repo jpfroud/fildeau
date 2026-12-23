@@ -269,14 +269,14 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     expect(phone.locator(".tabbar")).to_be_visible()  # menu masqué pour la seule signature
     phone.get_by_label(_label("Remarque (facultatif)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
+    _message(phone, "Rapport envoyé au bureau. L'intervention est terminée.")
     expect(_line(phone, "Intervention terminée Client absent, le ")).to_be_visible()
 
     phone.goto(_field_url(refusal, "terminer/"))
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Refus de signer", exact=True).check()
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
+    _message(phone, "Rapport envoyé au bureau. L'intervention est terminée.")
     expect(_line(phone, "Intervention terminée Refus de signer, le ")).to_be_visible()
 
     phone.goto(_field_url(later, "terminer/"))
@@ -287,7 +287,7 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     _sign(phone)
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
+    _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
     expect(_line(phone, f"À poursuivre Signé par {SIGNER} le ")).to_be_visible()
 
 
@@ -305,4 +305,4 @@ def test_without_javascript_the_two_mentions_remain(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
+    _message(phone, "Rapport envoyé au bureau. L'intervention est terminée.")

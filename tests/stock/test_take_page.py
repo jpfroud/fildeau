@@ -7,13 +7,14 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
 from apps.stock import forms, queries, services
 from apps.stock.models import Article, Kind, Movement
-from tests import factories
+from tests import factories, field_ends
 from tests.pages import as_read
 from tests.worksites import make
 
@@ -126,6 +127,59 @@ def test_without_work_today_no_group_is_named(field, bureau, technicien, item):
     assert escape("Aujourd'hui") not in html and "Autres travaux" not in html
 
 
+def finished(job, worker, *, yesterday=False):
+    field_ends.finish(job, actor=worker, token=uuid.uuid4())
+    if yesterday:  # un passage ne se modifie pas par le code (D-191) : la date, en base seulement
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE interventions_visit SET recorded_at = recorded_at - interval '1 day' "
+                "WHERE intervention_id = %s",
+                [job.pk],
+            )
+    return job
+
+
+def test_a_job_finished_today_is_offered_with_its_state(
+    field, bureau, technicien, technicien_b, item
+):
+    """Recette R60-1 (D-809) : le siphon pris et oublié se note encore, après la signature. Ni
+    celui d'hier, ni celui d'un collègue seul, ni une fin faite au bureau."""
+    today = timezone.localdate()
+    mine = finished(factories.planned(bureau, [technicien], today), technicien)
+    # Prévu hier, signé aujourd'hui par le collègue du même travail : du jour aussi.
+    late = factories.planned(bureau, [technicien, technicien_b], today - timedelta(days=1))
+    finished(late, technicien_b)
+    still_open = factories.planned(bureau, [technicien], today, slot="apres_midi")
+    old = factories.planned(bureau, [technicien], today - timedelta(days=1))
+    finished(old, technicien, yesterday=True)
+    finished(factories.planned(bureau, [technicien_b], today), technicien_b)
+    factories.force_status(factories.planned(bureau, [technicien], today), "terminee")
+    html = page(field.get(URL, {"article": item.pk}))
+    offered = sorted((mine, late), key=lambda job: job.number)
+    assert choices(html) == [
+        f"intervention-{still_open.number}",
+        *(f"intervention-{job.number}" for job in offered),
+        forms.NOTHING,
+    ]
+    assert target(html).count("<span>Terminée</span>") == 2
+    said = page(send(field, item, pour=f"intervention-{mine.number}", follow=True))
+    assert escape(f"d'essai 40 mm, pour l'intervention {mine.number}.") in said
+
+
+@pytest.mark.parametrize("status", ["facturee", "non_facturable"])
+def test_the_list_never_tells_that_the_office_closed_the_job(
+    field, bureau, technicien, item, status
+):
+    job = finished(factories.planned(bureau, [technicien], timezone.localdate()), technicien)
+    before = target(page(field.get(URL, {"article": item.pk})))
+    factories.force_status(job, status)
+    assert target(page(field.get(URL, {"article": item.pk}))) == before
+    html = page(send(field, item, pour=f"intervention-{job.number}"))
+    assert "Cette intervention est close : dites-le au bureau." in html
+    assert "factur" not in html.lower() and "CHF" not in html
+    assert not Movement.objects.filter(kind=Kind.TAKE).exists()
+
+
 # Refus (R50-3) ----------------------------------------------------------------------------------
 
 
@@ -151,7 +205,7 @@ def test_a_refusal_is_red_with_the_common_banner(field, item, values, message):
 
 def test_a_refused_target_shows_the_whole_list(field, item, job):
     """Le message est dans la liste : elle s'ouvre, même si un travail était choisi."""
-    factories.force_status(job, "terminee")
+    factories.force_status(job, "a_poursuivre")
     html = page(send(field, item, pour=f"intervention-{job.number}"))
     assert target(html).startswith('<details class="take-for has-error" open>')
     assert 'class="errorlist"' in target(html)

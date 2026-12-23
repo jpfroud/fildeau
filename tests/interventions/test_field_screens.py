@@ -23,6 +23,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFile
 
 from apps.core import decoding
 from apps.core.submissions import ALREADY
+from apps.directory.models import Person
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
@@ -178,9 +179,13 @@ def test_status_is_shown_without_billing(field, planned):
     factories.force_status(planned, Status.FACTUREE)
     page = _page(field.get(reverse("field:planning")))
     assert "Terminée" in page
-    # La pastille garde aussi la teinte de « Terminée » (D-087).
-    assert '<span class="status status--ok">Terminée</span>' in page
-    pages.assert_absent(page, ("Factur", "status--off", "status--check", "status--due"))
+    # La pastille garde aussi la teinte et la coche de « Terminée » (D-087, recette R10-14).
+    assert '<span class="status status--ok status--check">Terminée</span>' in page
+    pages.assert_absent(page, ("Factur", "status--off", "status--due"))
+    factories.force_status(planned, Status.TERMINEE)
+    assert '<span class="status status--ok status--check">Terminée</span>' in _page(
+        field.get(reverse("field:planning"))
+    )
 
 
 def test_home_of_a_field_worker_is_my_planning(field, planned):
@@ -268,7 +273,7 @@ def test_home_offers_no_start_once_the_day_is_done(field, planned):
     factories.force_status(planned, Status.TERMINEE)
     page = _page(field.get("/"))
     assert "Démarrer l'intervention" not in page
-    assert '<span class="status status--ok">Terminée</span>' in page
+    assert '<span class="status status--ok status--check">Terminée</span>' in page
 
 
 def test_cards_show_the_short_subject_kind_and_street(field, bureau, technicien, today):
@@ -302,6 +307,19 @@ def test_detail_offers_the_actions_while_open(field, planned):
         assert f'href="{_url(name, planned)}"' in page, name
     assert 'href="tel:0002222222"' in page
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
+
+
+def test_the_contact_number_is_plain_and_the_button_calls(field, planned):
+    """Recette R10-17 (maquette s1-08) : le numéro se lit en blanc sous le nom ; un seul lien
+    appelle, « Appeler ». Un numéro sans chiffre n'a pas de bouton."""
+    contact = planned.onsite_contact
+    page = _page(field.get(_url("detail", planned)))
+    assert f"<p>{contact.name}<br>{contact.phone}</p>" in page
+    assert page.count('href="tel:') == 1 and 'class="tel"' not in page
+    Person.objects.filter(pk=contact.pk).update(phone="voir la loge")
+    page = _page(field.get(_url("detail", planned)))
+    assert f"<p>{contact.name}<br>voir la loge</p>" in page
+    assert ">Appeler" not in page
 
 
 def test_an_absent_contact_and_no_file_take_one_line_each(field, planned, bureau):
@@ -627,12 +645,19 @@ def _forbid_decoding(monkeypatch):
     monkeypatch.setattr(ImageFile.ImageFile, "load", load)
 
 
-def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch):
-    factories.force_status(planned, Status.TERMINEE)
+@pytest.mark.parametrize(
+    ("status", "said"),
+    [
+        (Status.A_POURSUIVRE, "vous ne pouvez plus la modifier"),
+        (Status.FACTUREE, "Cette intervention est close : dites-le au bureau."),  # D-809
+    ],
+)
+def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch, status, said):
+    factories.force_status(planned, status)
     _forbid_decoding(monkeypatch)
     response = _post(field, "photos", planned, {"camera": _jpeg()})
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert said in _messages(field, response)
     assert not Attachment.objects.exists()
 
 
@@ -811,10 +836,13 @@ def test_end_page_warns_then_finishes(field, planned):
     assert response.status_code == 302
     assert _status(planned) == Status.TERMINEE
     detail = _messages(field, response)
-    assert "Rapport envoyé au bureau." in detail
+    assert f"Rapport envoyé au bureau. {escape("L'intervention est terminée.")}" in detail
     assert _url("hours", planned) not in detail
     assert _url("start", planned) not in detail
-    assert "vous ne pouvez plus la modifier" in detail
+    # Une seule bonne nouvelle, sans avertissement dessous (recette R10-14) ; la carte
+    # « Un oubli ? » dit ce qui s'ajoute encore (recette R60-1, D-809).
+    assert "notice" not in detail and "ce qui doit changer" not in detail
+    assert "Un oubli ?" in detail
 
 
 def test_end_page_fills_the_hours_of_a_colleague_who_started(
@@ -893,11 +921,13 @@ def test_to_continue_with_a_reason(field, planned):
     assert re.search(found, detail)
 
 
-WRITES = ["start", "hours", "material", "photos", "report", "visit"]
+WRITES = ["start", "hours", "report", "visit"]
 
 
 @pytest.mark.parametrize("name", WRITES)
 def test_nothing_is_editable_after_the_end(field, technicien, planned, today, name):
+    """Le matériel et les photos oubliés font exception (recette R60-1, D-809) : leurs essais sont
+    dans ``test_forgotten.py``."""
     _post(field, "material", planned, {"quantity": "1", "unit": "pce", "label": "Joint"})
     _end(field, planned, {"outcome": "terminee"})
     before = (TimeEntry.objects.count(), MaterialLine.objects.count())
@@ -923,7 +953,7 @@ def test_nothing_is_editable_after_the_end(field, technicien, planned, today, na
     }
     response = _post(field, name, planned, data)
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert "dites au bureau ce qui doit changer." in _messages(field, response)
     assert (TimeEntry.objects.count(), MaterialLine.objects.count()) == before
     assert not Attachment.objects.exists()
     assert _status(planned) == Status.TERMINEE

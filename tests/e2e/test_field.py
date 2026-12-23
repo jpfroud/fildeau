@@ -97,7 +97,11 @@ def _finish(page: Page, *, kind: str = "", reason: str = "", proof: str = "Clien
         page.get_by_label(_label("Précision")).fill(reason)
     page.get_by_label(proof, exact=True).check()
     page.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    _message(page, "Rapport envoyé au bureau.")
+    # Une seule bonne nouvelle (recette R10-14) : ce que devient l'intervention, sans avertissement.
+    then = "L'intervention attend une nouvelle date." if kind else "L'intervention est terminée."
+    _message(page, f"Rapport envoyé au bureau. {then}")
+    expect(page.get_by_text("vous ne pouvez plus la modifier")).to_have_count(0)
+    expect(page.get_by_text("ce qui doit changer")).to_have_count(0)
 
 
 def _send_error(page: Page):
@@ -238,7 +242,9 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     _accessible(phone)
     phone.goto(_field_url(first, "heures/"))
     expect(phone).to_have_url(_field_url(first))
-    _message(phone, f"L'intervention {first} est « Terminée » : vous ne pouvez plus la modifier.")
+    _message(
+        phone, f"L'intervention {first} est « Terminée » : dites au bureau ce qui doit changer."
+    )
 
     # Seconde : sa propre suggestion de matériel ; réseau coupé, puis réponse perdue.
     _open(phone, second)

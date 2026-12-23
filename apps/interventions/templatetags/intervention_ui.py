@@ -2,14 +2,14 @@
 
 Une teinte par état, jamais seule : le libellé de l'état est toujours écrit à côté.
 Le terrain voit « Terminée » pour une intervention facturée ou non facturable (D-031) : il
-reçoit aussi la teinte de « Terminée », pour qu'aucune couleur ne trahisse la facturation.
+reçoit aussi la teinte et la coche de « Terminée », pour que rien ne trahisse la facturation.
 """
 
 from django import template
 
 from .. import overdue
 from ..colors import known_colors
-from ..models import BILLING_STATUSES, Status
+from ..models import BILLING_STATUSES, ContactRole, Status
 
 register = template.Library()
 
@@ -56,6 +56,14 @@ def billing_status_class(intervention) -> str:
 
 
 @register.filter
+def contact_label(intervention) -> str:
+    """« Contact occupant », « Contact concierge », sinon « Contact sur place » (maquette s1-08)."""
+    if intervention.onsite_contact_role in (ContactRole.OCCUPANT, ContactRole.CONCIERGE):
+        return f"Contact {intervention.get_onsite_contact_role_display().lower()}"
+    return "Contact sur place"
+
+
+@register.filter
 def overdue_label(intervention) -> str:
     """« Date passée » quand le rendez-vous est passé (N-B1, D-440), sinon rien : le même
     calcul que le filtre « État » du suivi."""
@@ -93,9 +101,12 @@ def person_ring(context, person) -> str:
 
 @register.filter
 def field_status_class(intervention) -> str:
-    """Classes de la pastille montrée au terrain : celle de « Terminée » après la facturation."""
+    """Classes de la pastille montrée au terrain : « Terminée » en vert avec sa coche (recette
+    R10-14), exactement la même après la facturation."""
     status = intervention.status
-    return _classes(Status.TERMINEE if status in BILLING_STATUSES else status)
+    if status == Status.TERMINEE or status in BILLING_STATUSES:
+        return f"{_classes(Status.TERMINEE)} status--check"
+    return _classes(status)
 
 
 @register.simple_tag(takes_context=True)

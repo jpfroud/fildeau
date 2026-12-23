@@ -249,7 +249,7 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     phone.get_by_label("Clé non disponible", exact=True).check()
     phone.get_by_label(_label("Photo (facultatif)")).set_input_files(door)
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    _message(phone, "Rapport envoyé au bureau.")
+    _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
     expect(phone.get_by_text("accès impossible (clé non disponible).")).to_be_visible()  # R12-1
     photo_link = phone.get_by_role("link", name="Voir la photo du motif")
     expect(photo_link).to_be_visible()

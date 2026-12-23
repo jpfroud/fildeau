@@ -3857,7 +3857,7 @@ dl.details dd { margin: 0; }
      texte de l'autre. Les numéros du demandeur et du contact, dans la ligne pâle qui suit leur nom,
      aussi (ils faisaient 16 px, relevé par l'E2E des cibles du téléphone). Un lien seul sous son
      libellé a sa règle avec les cartes (`.info-body`) : elle n'agrandit pas la carte. Chez le
-     technicien, « Appeler » double déjà le numéro : sa carte reste celle de la maquette. */
+     technicien, le numéro n'est pas un lien : « Appeler » appelle (R10-17). */
   dl.details dd > a:not(.button), dl.details dd > .hint > a.tel, .ws-facts dd > a:not(.button),
   .info-body > p:not(.info-label + p:last-child) > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
@@ -4708,7 +4708,7 @@ table.planning td.lane { position: relative; }
 /* 44 px au doigt au téléphone et sur tout écran tactile, l'iPad compris (D-357, D-409 ; relecture
    de f4 n° 15). */
 @media (max-width: 47.99rem), (pointer: coarse) {
-  .availability a.free-add { width: 2.75rem; height: 2.75rem; margin-block: -0.5rem; }
+  .availability a.free-add { width: var(--touch); height: var(--touch); margin-left: 0; }
 }
 /* Les barres d'un intervenant qui se croisent passent l'une sous l'autre (placement « dense »). */
 .bars {
@@ -5533,16 +5533,24 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 .people li > .chip, .availability .who > .chip { flex: none; }
 .people li { max-width: 100%; }
 .availability li a { white-space: nowrap; }
+.availability .who { margin: 0; font-weight: 700; }
+/* A-F18 : les lignes d'une personne sans puce. Recette P43-11 : celles d'une même phrase se
+   suivent de près, un espace sépare un travail du suivant. */
+.availability ul { margin: 0.35rem 0 0; padding: 0; list-style: none; }
+.availability ul > li + li { margin-top: 0.5rem; }
+/* Chaque plage libre garde son « + » à côté d'elle, même à la ligne (R24-4). */
+.availability .available { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.35rem; color: var(--green-text); font-weight: 700; }
+.availability .free-span { display: inline-flex; align-items: center; white-space: nowrap; }
 @media (max-width: 47.99rem), (pointer: coarse) {
   /* I-21 : au téléphone et sur tout écran tactile (D-409, relecture de f4 n° 15), le numéro d'un
-     rendez-vous ou d'un chantier se touche du doigt (44 px de haut, D-357) ; sa ligne grandit avec
-     lui, deux numéros ne se chevauchent jamais. */
-  .availability li a:not(.free-add) { display: inline-flex; align-items: center; min-height: 2.75rem; }
+     rendez-vous ou d'un chantier se touche du doigt (44 px de haut, D-357) : sa cible déborde de sa
+     ligne sans l'agrandir (P43-11), dans l'espace entre deux travaux ; deux numéros ne se
+     chevauchent jamais. */
+  .availability ul > li + li { margin-top: 0; }
+  .availability ul > li:not(:has(a)) { padding-block: 0.25rem; }
+  .availability ul > li:has(> a:not(.free-add)) { padding-block: calc((var(--touch) - 1.5em) / 2); }
+  .availability li a:not(.free-add) { display: inline-block; margin-block: calc((1.5em - var(--touch)) / 2); padding-block: calc((var(--touch) - 1.5em) / 2); }
 }
-.availability .who { font-weight: 700; }
-/* A-F18 : les lignes d'une personne sans puce. */
-.availability ul { margin: 0.35rem 0 0; padding: 0; list-style: none; }
-.availability .available { color: var(--green-text); font-weight: 700; }
 
 /* Horaires de l'entreprise : jours ouverts en pastilles, horaires habituels saisis une fois,
    autres horaires d'un jour repliés (retour de JP du 14.12.2026). */
@@ -5986,6 +5994,11 @@ details.fold.bon-view[open] { padding-bottom: 0.6rem; }
   -webkit-mask: var(--i-clock) center / contain no-repeat;
   mask: var(--i-clock) center / contain no-repeat;
 }
+/* « Terminée » : une coche à la place de l'horloge (recette R10-14). */
+.job-meta .status--check::before {
+  -webkit-mask-image: var(--i-check);
+  mask-image: var(--i-check);
+}
 .job-note { margin: 0.7rem 0 0; color: var(--muted); }
 .job-people { display: flex; align-items: center; gap: 0.5rem; margin: 0.55rem 0 0; color: var(--muted); font-size: 0.9375rem; }
 .job-people::before { width: 1.15rem; height: 1.15rem; background-color: var(--label); }
@@ -6078,6 +6091,11 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .media-card--line h2#documents { margin: 0; }
 .content .media-card--line > .media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
 .media-add::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
+/* Fiche « Terminée » (recette R60-1, D-809) : « Un oubli ? », ses deux ajouts côte à côte quand ils
+   tiennent, l'un sous l'autre sur un petit écran. */
+.forgotten p { margin: 0.3rem 0 0; }
+.forgotten .actions { gap: 0.6rem; margin: 0.75rem 0 0.15rem; }
+.forgotten .actions .button { flex: 1 1 10rem; justify-content: center; }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
   display: grid;

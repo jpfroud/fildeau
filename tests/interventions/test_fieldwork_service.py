@@ -483,10 +483,11 @@ def _never_decoded():
     raise AssertionError("photo décodée pour une intervention close (D-065)")
 
 
-def _every_write(intervention, actor, entry, line, photo):
+def _every_write(intervention, actor, entry, line, photo, *, finished=False):
+    """``finished`` : « Terminée » accepte encore un oubli, matériel ou photo (D-809) : ses règles
+    ont leurs propres essais (``test_forgotten.py``)."""
     yield lambda: fieldwork.start(intervention, actor=actor, token=_token())
     yield lambda: _hours(intervention, actor, "14:00", "15:00")
-    yield lambda: _material(intervention, actor)
     yield lambda: _report(intervention, actor, "Encore un mot.")
     yield lambda: field_ends.finish(intervention, actor=actor, token=_token())
     yield lambda: field_ends.to_continue(
@@ -501,8 +502,11 @@ def _every_write(intervention, actor, entry, line, photo):
         reason="Vanne",
     )
     yield lambda: fieldwork.remove_time_entry(intervention, entry.pk, actor=actor)
-    yield lambda: fieldwork.remove_material(intervention, line.pk, actor=actor)
-    yield lambda: fieldwork.remove_photo(intervention, photo.pk, actor=actor)
+    yield lambda: fieldwork.set_photo_label(intervention, photo.pk, "apres", actor=actor)
+    if not finished:
+        yield lambda: _material(intervention, actor)
+        yield lambda: fieldwork.remove_material(intervention, line.pk, actor=actor)
+        yield lambda: fieldwork.remove_photo(intervention, photo.pk, actor=actor)
 
 
 @pytest.mark.parametrize("ending", ["terminee", "a_poursuivre", "facturee", "annulee"])
@@ -525,7 +529,8 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
         factories.force_status(planned, ending)
     journal = len(_journal(planned))
     expected = Http404 if ending == "annulee" else fieldwork.FieldLockedError
-    for write in _every_write(planned, technicien, entry, line, photo):
+    finished = ending == "terminee"
+    for write in _every_write(planned, technicien, entry, line, photo, finished=finished):
         with pytest.raises(expected):
             write()
     assert len(_journal(planned)) == journal

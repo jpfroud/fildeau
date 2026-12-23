@@ -161,7 +161,8 @@
       <p class="hint absent-said">Occupant absent : pas de signature à demander.</p>
 
       {% include "interventions/field/_send.html" %}
-      <button type="submit" class="cta i-send">Terminer et envoyer le rapport</button>
+      {# Le bouton dit ce que l'envoi fait (recette R12-5, D-811) : « Terminer » s'en va dès que le travail n'est pas fini (site.css) ; sans `:has`, le premier texte seul. #}
+      <button type="submit" class="cta i-send"><span class="send-done">Terminer et envoyer le rapport</span><span class="send-more">Envoyer le rapport</span></button>
     </form>
   </div>
 {% endblock %}

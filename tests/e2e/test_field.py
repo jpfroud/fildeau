@@ -96,7 +96,9 @@ def _finish(page: Page, *, kind: str = "", reason: str = "", proof: str = "Clien
     if reason:
         page.get_by_label(_label("Précision")).fill(reason)
     page.get_by_label(proof, exact=True).check()
-    page.get_by_role("button", name="Terminer et envoyer le rapport").click()
+    # Le bouton dit ce que l'envoi fait (recette R12-5, D-811).
+    send = "Envoyer le rapport" if kind else "Terminer et envoyer le rapport"
+    page.get_by_role("button", name=send, exact=True).click()
     # Une seule bonne nouvelle (recette R10-14) : ce que devient l'intervention, sans avertissement.
     then = "L'intervention attend une nouvelle date." if kind else "L'intervention est terminée."
     _message(page, f"Rapport envoyé au bureau. {then}")
@@ -307,7 +309,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     _accessible(phone)
     phone.get_by_label("À poursuivre", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
     # Sous le titre du groupe refusé (D-609), et dans le bandeau en lien vers la carte (R-97).
     expect(
         phone.get_by_role("radiogroup", name="Motif").get_by_text("Choisissez le motif.")

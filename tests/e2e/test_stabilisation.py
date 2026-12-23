@@ -239,7 +239,7 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     assert _no_horizontal_scroll(phone)
     _accessible(phone)
     phone.get_by_label("Client absent", exact=True).check()
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
     # Sous le titre du groupe refusé (D-609), et dans le bandeau en lien vers la carte (R-97).
     missing = "Choisissez pourquoi l'accès est impossible."
     reasons = phone.get_by_role("radiogroup", name="Pourquoi l'accès est impossible")
@@ -248,7 +248,7 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     expect(link).to_have_attribute("href", "#resultat")
     phone.get_by_label("Clé non disponible", exact=True).check()
     phone.get_by_label(_label("Photo (facultatif)")).set_input_files(door)
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
     _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
     expect(phone.get_by_text("accès impossible (clé non disponible).")).to_be_visible()  # R12-1
     photo_link = phone.get_by_role("link", name="Voir la photo du motif")
@@ -297,3 +297,20 @@ def test_the_tab_icon_is_served(page: Page):
         response = page.request.get(urljoin(f"{BASE_URL}/", href))
         assert response.ok and response.headers["content-type"].startswith(kind)
     assert re.search(r"/static/core/icons/favicon", page.content())
+
+
+def test_a_closed_door_takes_three_taps(new_context):
+    """« Personne sur place ? », « Occupant absent », envoyer : rien à signer (R13-5, D-810)."""
+    number = _planned_today(new_context, _token())
+    phone = _phone(new_context)
+    phone.goto(_field_url(number))
+    phone.get_by_role("link", name="Personne sur place ?").click()
+    expect(phone.get_by_label("Accès impossible", exact=True)).to_be_checked()
+    expect(phone.locator(".visit-proof")).to_be_visible()
+    phone.get_by_label("Occupant absent", exact=True).check()
+    expect(phone.locator(".visit-proof")).to_be_hidden()
+    assert _no_horizontal_scroll(phone)
+    _accessible(phone)
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
+    _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
+    expect(phone.get_by_text("accès impossible (occupant absent).")).to_be_visible()

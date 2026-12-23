@@ -232,6 +232,18 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     expect(shown).to_be_in_viewport()
     assert _no_horizontal_scroll(page)
     _accessible(page)
+    # Le champ où l'on écrit n'est jamais sous la photo, même quand le clavier déplace la page.
+    page.locator("#id_street").focus()
+    page.evaluate(
+        """() => {
+          window.scrollBy(0, document.activeElement.getBoundingClientRect().top - 100);
+          window.visualViewport.dispatchEvent(new Event('resize'));
+        }"""
+    )
+    page.wait_for_function(
+        """() => document.activeElement.getBoundingClientRect().top
+          > document.querySelector('.bon-view').getBoundingClientRect().bottom"""
+    )
     page.get_by_text("Voir le bon", exact=True).click()
     expect(shown).to_be_hidden()
     page.go_back()

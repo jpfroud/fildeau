@@ -51,3 +51,23 @@ document.querySelectorAll("[data-bon-view]").forEach((view) => {
   wide.addEventListener("change", load);
   load();
 });
+
+// « Voir le bon » reste en haut de l'écran pendant la saisie : le champ où l'on écrit et son nom ne
+// restent jamais dessous, même quand le clavier du téléphone déplace la page.
+const held = document.querySelector(".bon-view");
+if (held) {
+  const LABEL = 40;
+  const uncover = () => {
+    const field = document.activeElement;
+    const { height, bottom } = held.getBoundingClientRect();
+    if (!height || !field.matches("input, select, textarea") || !held.parentElement.contains(field)) {
+      return;
+    }
+    const under = bottom + LABEL - field.getBoundingClientRect().top;
+    if (under > 0) {
+      window.scrollBy(0, -under);
+    }
+  };
+  held.parentElement.addEventListener("focusin", () => window.setTimeout(uncover, 300));
+  window.visualViewport?.addEventListener("resize", uncover);
+}

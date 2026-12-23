@@ -1377,8 +1377,7 @@ jusqu'à `61b83e03` ; la suite, depuis `8c77d65c`, reste à réunir. Aucune migr
   la recherche : 23, dans les polices de la CI. 19 images à 440 et 1280 px regardées (Chromium, données inventées, hors
   dépôt). ruff ; aucune migration manquante.
 - **Reste** : les images à 375, 820 et 1440 px, et dans Safari d'iOS ; un bon au nom d'un nouvel occupant, du dépôt jusqu'à
-  « … y habite maintenant » (vérifié par les essais seulement) ; la suite entière et Gitleaks. Vu, laissé : dans
-  « Demandes », à 360 px, l'état reste à côté du titre (la recette ne parlait que des fiches).
+  « … y habite maintenant » (vérifié par les essais seulement) ; la suite entière et Gitleaks.
 - **Un essai rouge d'un autre lot**, à adapter sur la branche commune, où son texte est le même : dans
   `tests/interventions/test_planning_views.py`, `test_office_home_shows_the_summary_before_the_week` cherche la semaine de
   l'accueil sans sa classe `lines-…` (D-726).
@@ -1386,8 +1385,9 @@ jusqu'à `61b83e03` ; la suite, depuis `8c77d65c`, reste à réunir. Aucune migr
   `end_date` (un essai le refuse) ; un numéro tapé se cherche avec `directory.search.phone_matches` ; une liste de
   personnes, d'immeubles ou de demandeurs prend `objects.listed()`, et `search.with_roles` dit qui est chaque personne ;
   un nouveau lien vers une personne, un lieu, un immeuble ou un demandeur est `PROTECT`, sinon « Supprimer cette fiche »
-  l'emporterait. `tests/interventions/test_create.py` : l'essai du concierge de plusieurs immeubles a été adapté des deux
-  côtés, garder une seule des deux versions.
+  l'emporterait. Deux conflits attendus avec la branche commune (`69e6c8ca`), garder les deux côtés chaque fois :
+  `apps/directory/forms.py` (son libellé « N° », notre clavier des chiffres pour le NPA) et `site.css` (sa règle des
+  listes d'interventions au petit téléphone, la nôtre pour les fiches jusqu'à 440 px, chacune avec son accolade).
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

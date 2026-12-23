@@ -756,6 +756,34 @@ def _change(entry: AuditEntry) -> str:
     return f"{FIELD_NAMES.get(entry.field, entry.field)} : {_from_to(entry)}"
 
 
+# Une case d'un document qui change, dite d'un trait (R34-4), jamais « oui → non ».
+DOCUMENT_SAYS = {
+    ("team_visible", "oui"): "montré à l'équipe",
+    ("team_visible", "non"): "n'est plus montré à l'équipe",
+    ("has_prices", "oui"): "contient des prix",
+    ("has_prices", "non"): "ne contient plus de prix",
+}
+
+
+def _document_text(entry: AuditEntry) -> str:
+    """Document corrigé (R34-4) : le journal garde « titre : valeur » avant et après, l'historique
+    n'écrit le titre qu'une fois. Une entrée d'une autre forme se lit comme elle est."""
+    if entry.field == "label":
+        # Après un changement de titre, la valeur est le titre lui-même, ou rien s'il est effacé.
+        new = entry.new_value
+        title = new.removesuffix(" : ") if new.endswith(" : ") else new[: (len(new) - 3) // 2]
+        if title and new in (f"{title} : ", f"{title} : {title}"):
+            old = entry.old_value.removeprefix(f"{title} : ")
+            return f"Document {f'« {old} » ' if old else ''}renommé « {title} »"
+    title, _, new = entry.new_value.rpartition(" : ")
+    if said := DOCUMENT_SAYS.get((entry.field, new)):
+        return f"{title} : {said}"
+    if entry.field == "kind" and title:
+        old = entry.old_value.removeprefix(f"{title} : ")
+        return f"Document « {title} », {FIELD_NAMES['kind']} : {old} → {new}"
+    return f"Document modifié, {_change(entry)}"
+
+
 EXTRA_ACTIONS = ("worksite.extra_add", "worksite.extra_classify", "worksite.extra_remove")
 
 
@@ -783,6 +811,8 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         return _announce_history(entry, step.label if step else "étape")
     if action in EXTRA_ACTIONS:
         return _extra_text(entry, works or {})
+    if action == "worksite.document_update":
+        return _document_text(entry)
     if action in STEP_ACTIONS:
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         label = step.label if step else (entry.new_value or entry.old_value)
@@ -810,7 +840,6 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         "worksite.observation_add": "Observation ajoutée",
         "worksite.observation_remove": "Observation retirée",
         "worksite.document_add": f"Document ajouté : {entry.new_value}",
-        "worksite.document_update": f"Document modifié, {_change(entry)}",
         "worksite.document_remove": f"Document retiré : {entry.old_value}",
         "worksite.document_withdraw": f"Document retiré par son auteur : {entry.old_value}",
         "worksite.deposit_add": f"Acompte ajouté : {entry.new_value}",

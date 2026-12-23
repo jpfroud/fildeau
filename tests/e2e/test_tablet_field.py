@@ -324,7 +324,9 @@ def test_entries_depot_and_profile_fit_the_tablet(new_context):
     for family in (f"Tubes {token}", f"Robinetterie sanitaire et chauffage {token}"):
         _family(office, family)
         _article(office, family, f"Article {family}", start="5", threshold="1")
-    page = new_context(viewport={"width": 820, "height": 1180}).new_page()
+    # Un vrai écran tactile : à la souris, « Prendre une photo » se cache (D-819).
+    tablet = {"viewport": {"width": 820, "height": 1180}, "has_touch": True, "is_mobile": True}
+    page = new_context(**tablet).new_page()
     _login(page, "technicien.demo")
     for entry in ("heures", "materiel", "photos"):
         page.goto(f"{BASE_URL}/mes-interventions/{number}/{entry}/")

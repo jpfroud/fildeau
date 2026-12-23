@@ -199,7 +199,7 @@ def test_he_adds_material_and_photos_then_takes_back_his_own(field, signed, tech
     assert "Matériel retiré." in page and "ajouté après la signature" not in page
 
     page = _page(field.get(_url("photos", signed)))
-    assert "Confirmer le retrait" not in page
+    assert "Retirer la photo" not in page
     assert "Changer<span" not in page  # aucune étiquette ne change plus
     data = {"token": uuid.uuid4(), "gallery": [files.image("oubli.jpg", "JPEG", (64, 48))]}
     page = _page(field.post(_url("photos", signed), data, follow=True))
@@ -273,7 +273,7 @@ def test_an_addition_of_another_day_asks_the_office(field, signed, technicien):
     MaterialLine.objects.filter(pk=line.pk).update(created_at=yesterday)
     Attachment.objects.filter(pk=photo.pk).update(uploaded_at=yesterday)
     assert "Confirmer le retrait" not in _page(field.get(_url("material", signed)))
-    assert "Confirmer le retrait" not in _page(field.get(_url("photos", signed)))
+    assert "Retirer la photo" not in _page(field.get(_url("photos", signed)))
     for name, pk in (("material_remove", line.pk), ("photo_remove", photo.pk)):
         assert fieldwork.NOT_TODAY in _page(field.post(_url(name, signed, pk), follow=True))
     line.refresh_from_db()

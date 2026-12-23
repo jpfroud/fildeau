@@ -3901,7 +3901,7 @@ dl.details dd { margin: 0; }
   .emp-leave .emp-after:has(> a) + .emp-after:has(> a) { margin-top: 8px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
      l'écart avec un bouton « Retirer » passé à la ligne, et la rangée ne grandit que de 4 px. */
-  .attachments a.name:not(.photo-name) { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }
+  .attachments a.name { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }
   /* À la largeur de son texte : étiré par « Urgent » et la date, un numéro passait sous la flèche de
      sa rangée à 320 px. */
   table.row-table td.number a, .row-name a { align-self: flex-start; min-height: 44px; margin-block: -6px; }
@@ -4003,9 +4003,6 @@ dl.details dd { margin: 0; }
 /* « Corriger » et « Retirer » (heures et matériel au bureau) : au téléphone, côte à côte sous le
    texte ; à côté de lui, le second passait seul à la ligne. */
 @media (max-width: 47.99rem) { .attachments > li:has(> .button + details.remove) > .name { flex-basis: 100%; } }
-/* Photos du terrain (T026) : la vignette devant le nom, comme sur le rapport (s1-09). */
-.attachments .photo-name { display: flex; align-items: center; gap: 0.75rem; }
-.photo-row-img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--edge-strong); border-radius: 10px; }
 /* Photo au bureau (liste t1, V4) : la vignette à gauche, le nom et les détails à droite, les
    commandes dessous, sur une rangée quand la place suffit. */
 .attachments > li.att-photo { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.2rem 0.75rem; }
@@ -8282,16 +8279,34 @@ p > .fin-recap-link { padding-inline: 0; }
 .picked-name { grid-area: 1 / 1; align-self: end; max-height: 2.6em; margin: 0.4rem; overflow: hidden; color: var(--muted); font-size: 0.75rem; line-height: 1.3; overflow-wrap: anywhere; }
 .picked-item--drawn .picked-name { display: none; }
 /* 44 px pour le doigt, dans le coin ; à l'œil, un petit rond sombre qui laisse voir la photo. */
-button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 0.84375rem, transparent 0.90625rem); border: 0; border-radius: 0; box-shadow: none; }
+:is(button, summary).picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 0.84375rem, transparent 0.90625rem); border: 0; border-radius: 0; box-shadow: none; }
 .picked-remove::before { width: 1.15rem; height: 1.15rem; background-color: #ffffff; }
-button.picked-remove:focus-visible { outline-offset: -3px; }
+:is(button, summary).picked-remove:focus-visible { outline-offset: -3px; }
 .picked-item--refused { border: 2px solid var(--danger-text); }
 .picked-item--refused .picked-name { align-self: center; margin-top: 1.6rem; }
 .picked-item--refused::after { content: "Refusée"; position: absolute; right: 0; bottom: 0; left: 0; padding: 0.1rem 0.25rem; color: #ffffff; font-size: 0.8rem; font-weight: 700; text-align: center; background: rgba(120, 12, 12, 0.92); }
 .file-pair:has(+ .picked .picked-item) .file-tile-status { display: none; }
 .file-pair:has(+ .picked .picked-item) .file-tile { min-height: 5rem; }
 .file-pair > .field:not(.touch-only):has(> .errorlist) { display: contents; }
-.file-pair > .field:has(> .errorlist) > .file-tile { align-self: start; }
+/* Page « Photos » d'une intervention (R10-11, D-819) : les photos envoyées, trois par rangée au
+   téléphone, avec la croix des photos choisies ; ouvertes, l'étiquette et la question du retrait
+   prennent la largeur de la vignette, dessous. */
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.6rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+@media (min-width: 64rem) { .photo-grid { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); } }
+.photo-grid > li { position: relative; min-width: 0; }
+.photo-grid .picked-item { color: var(--text); text-decoration: none; }
+.photo-grid .picked-item:not(.picked-item--drawn) { --icon: var(--i-image); place-items: center; }
+.photo-tag > summary { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: var(--touch); color: var(--cyan); font-size: 0.875rem; font-weight: 600; list-style: none; cursor: pointer; }
+.photo-tag > summary::-webkit-details-marker { display: none; }
+.photo-tag > summary::before { flex: none; width: 0.95rem; height: 0.95rem; background-color: currentColor; }
+@media (max-width: 22.5rem) { .photo-tag > summary { font-size: 0.8125rem; } .photo-tag > summary::before { display: none; } }
+.photo-tag-text { margin: 0.35rem 0; font-size: 0.875rem; font-weight: 600; text-align: center; }
+.photo-tag > .photo-label { display: grid; margin: 0 0 0.5rem; }
+.photo-tag > .photo-label > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.photo-tag > .photo-label > :is(select, button) { width: 100%; min-width: 0; padding-inline: 0.4rem; font-size: 0.9rem; }
+.photo-grid .thumb-remove[open] > summary { background: radial-gradient(circle, #8b1a28 0 0.84375rem, transparent 0.90625rem); }
+@media (max-width: 22.5rem) { .photo-tag > .photo-label > select { padding: 0 1.3rem 0 0.35rem; font-size: 0.8125rem; background-position: right 0.2rem center; } }
+.photo-grid .thumb-remove .button.secondary { width: 100%; margin-top: 0.4rem; padding-inline: 0.4rem; font-size: 0.9rem; }
 .file-pair > .field > .errorlist { grid-column: 1 / -1; }
 /* Équipe d'une étape (R46-2, D-684) : les sous-traitants à part, sous leur titre. */
 .pick-title { margin: 0.8rem 0 0.1rem; color: var(--label); font-weight: 600; }

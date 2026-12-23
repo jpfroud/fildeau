@@ -733,7 +733,7 @@
     var tiles = [];
     var before = [];  // déjà choisis quand on rouvre le choix : ils restent, les nouveaux s'ajoutent
     var removing = false;
-    var drawing = Promise.resolve();
+    var small = window.fildeauSmallPhoto;  // core/photo_pick.js : le même dessin que dans les chantiers
 
     var inField = function () {
       return Array.prototype.slice.call(files.files);
@@ -749,34 +749,6 @@
       } catch (error) {
         return false;
       }
-    };
-
-    /* Petite image carrée d'une photo ; refusée si le navigateur ne sait pas la lire. */
-    var preview = function (file) {
-      return new Promise(function (resolve, reject) {
-        var reader = new FileReader();
-        reader.onerror = reject;
-        reader.onload = function () {
-          var image = new Image();
-          image.onerror = reject;
-          image.onload = function () {
-            var side = Math.min(image.naturalWidth, image.naturalHeight);
-            var canvas = document.createElement("canvas");
-            canvas.width = canvas.height = PREVIEW;
-            var context = canvas.getContext("2d");
-            context.fillStyle = "#ffffff";  // transparence sur fond blanc, comme la photo envoyée
-            context.fillRect(0, 0, PREVIEW, PREVIEW);
-            context.drawImage(
-              image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side,
-              0, 0, PREVIEW, PREVIEW
-            );
-            resolve(canvas.toDataURL("image/jpeg", 0.8));
-            canvas.width = canvas.height = 0;  // mémoire rendue tout de suite (Safari)
-          };
-          image.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-      });
     };
 
     /* « Retirer photo-2.jpg » ; deux fichiers du même nom (« image.jpg » sur un iPhone) disent leur
@@ -822,16 +794,14 @@
       var photo = Boolean(file.type) && file.type.indexOf("image/") === 0;
       var video = Boolean(file.type) && file.type.indexOf("video/") === 0;
       var item = element("li", "chat-chosen-file " + (photo ? "chat-chosen-file--photo i-image" : video ? "i-video" : "i-file"));
-      if (photo) {
-        drawing = drawing.then(function () {  // l'une après l'autre : la mémoire du téléphone
-          return tiles.indexOf(tile) < 0 ? null : preview(file).then(function (source) {
-            var image = new Image();
-            image.alt = file.name;
-            image.src = source;
-            item.insertBefore(image, item.firstChild);
-          });
+      if (photo && small) {
+        small(file, PREVIEW).then(function (source) {
+          var image = new Image();
+          image.alt = file.name;
+          image.src = source;
+          item.insertBefore(image, item.firstChild);
         }).catch(function () { return null; });  // illisible ici : la case garde l'icône
-      } else {
+      } else if (!photo) {
         var name = element("span", "chat-doc-name");
         var letters = Array.from(file.name.normalize("NFC"));  // jamais au milieu d'une lettre
         var cut = Math.max(0, letters.length - NAME_END);
@@ -841,7 +811,7 @@
         item.appendChild(name);
         item.appendChild(element("span", "chat-doc-size", video ? "Vidéo" : /\.pdf$/i.test(file.name) ? "PDF" : "Fichier"));
       }
-      var clear = element("button", "chat-chosen-clear");
+      var clear = element("button", "picked-remove i-x");
       clear.type = "button";
       clear.appendChild(element("span", "visually-hidden"));
       item.appendChild(clear);

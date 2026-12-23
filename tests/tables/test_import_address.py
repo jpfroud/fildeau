@@ -80,7 +80,7 @@ def test_an_address_already_written_is_kept_and_the_preview_says_so(direction):
     assert preview.announced == [
         "Ligne 2 : le client a déjà une adresse sur sa fiche, elle n'est pas changée."
     ]
-    assert _import(content, direction).summary == "1 ligne du répertoire créée, 0 déjà présentes"
+    assert _import(content, direction).summary == "1 ligne du répertoire créée, 0 déjà présente"
     assert _address("Mme Exemple") == "Rue Gardée 1\n1200 Genève"
 
 

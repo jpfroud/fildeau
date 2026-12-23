@@ -172,6 +172,8 @@ TEMPLATES = [
                 # Cloche et pastille des groupes de discussion, en une lecture (spec 012).
                 "apps.notifications.context_processors.bell",
             ],
+            # « 0 article » : le pluriel du français remplace celui de Django (D-770).
+            "builtins": ["apps.core.templatetags.french"],
         },
     },
 ]

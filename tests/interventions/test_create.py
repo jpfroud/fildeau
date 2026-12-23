@@ -310,7 +310,17 @@ def test_concierge_of_the_building_is_reused_for_its_other_places(office):
     )
     elsewhere = _created(_post(office, contact_name="Concierge Fictif", contact_role="concierge"))
     assert second.onsite_contact == first.onsite_contact
-    assert elsewhere.onsite_contact != first.onsite_contact
+    # Même nom et même numéro : la même personne, dans un autre immeuble aussi (D-782).
+    assert elsewhere.onsite_contact == first.onsite_contact
+    namesake = _created(
+        _post(
+            office,
+            contact_name="Concierge Fictif",
+            contact_phone="022 000 00 98",
+            contact_role="concierge",
+        )
+    )
+    assert namesake.onsite_contact != first.onsite_contact
 
 
 def test_longest_entries_are_recognised_the_second_time(office):

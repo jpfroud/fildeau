@@ -123,7 +123,7 @@ def test_a_client_already_there_without_an_address_receives_it_once(direction):
     ]
     done = _import(content, direction)
     assert done.summary == (
-        "0 lignes du répertoire créées, 1 déjà présente, 1 fiche complétée par son adresse"
+        "0 ligne du répertoire créée, 1 déjà présente, 1 fiche complétée par son adresse"
     )
     assert _address("Mme Exemple") == WRITTEN
     # Le journal note l'élément changé, jamais l'adresse (D-027).

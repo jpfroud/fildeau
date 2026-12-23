@@ -42,8 +42,9 @@ ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobil
 IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Mobile"
 SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
-# Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
-MAX_QUERIES = 16
+# Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042). Dont une pour toute
+# l'équipe, lue une seule fois par page : les mêmes initiales partout (D-768).
+MAX_QUERIES = 17
 # Lot F5 (plan 011, T028) : deux de plus pour les étapes de chantier (étapes de la période avec
 # leurs équipes ; étapes actives de leurs chantiers, pour « Étape n sur N »), quel que soit leur
 # nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et

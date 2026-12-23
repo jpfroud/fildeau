@@ -90,6 +90,7 @@
       {% if plannable %}<a class="sheet-cancel" href="{% url 'interventions:status' intervention.number %}#action-cancel">Annuler l'intervention</a>{% endif %}
     </div>
     <p class="hint send-report-status desk-report" id="envoi-rapport-haut" role="status" data-send-report-status></p>
+    {% include "interventions/_report_sent.html" with extra=" desk-report" %}
     <script src="{% static 'exports/send_report.js' %}" defer></script>
     </div>
     {% if detail_boxes %}<div class="sheet-urgency">
@@ -209,6 +210,7 @@
         <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
       </div>
       <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>
+      {% include "interventions/_report_sent.html" with extra="" %}
     </section>
     </div>
 

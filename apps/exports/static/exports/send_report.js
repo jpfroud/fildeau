@@ -5,6 +5,23 @@
 (function () {
   "use strict";
 
+  // La fiche garde « Rapport envoyé le … par … » (R20-1, D-699) : relu au serveur, qui en a
+  // l'heure, une fois l'envoi fini. Sans réponse sûre, la phrase affichée reste.
+  function refresh(url) {
+    fetch(url, { credentials: "same-origin" })
+      .then(function (response) {
+        return response.ok && !response.redirected ? response.text() : "";
+      })
+      .then(
+        function (line) {
+          Array.prototype.forEach.call(document.querySelectorAll("[data-report-sent]"), function (place) {
+            place.textContent = line || place.textContent;
+          });
+        },
+        function () {}
+      );
+  }
+
   // Un bouton en haut de la fiche (ordinateur) et un dans la carte « Rapport » (téléphone, relecture
   // de la PR 77) : chacun a sa ligne d'état, nommée par « data-status ».
   function setup(button) {
@@ -127,6 +144,7 @@
     function idle() {
       busy = false;
       button.disabled = false;
+      refresh(button.dataset.sentUrl);
     }
 
     button.hidden = false;

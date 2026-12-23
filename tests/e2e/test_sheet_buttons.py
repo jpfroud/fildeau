@@ -77,6 +77,16 @@ def _done_without_hours(page: Page) -> str:
     return NUMBER.search(page.url).group(1)
 
 
+def done_with_a_report(page: Page) -> str:
+    """Le même, avec un compte rendu : son rapport peut partir (R20-2, D-699)."""
+    number = _done_without_hours(page)
+    page.goto(f"{BASE_URL}/interventions/{number}/compte-rendu/")
+    page.get_by_label("Compte rendu").fill("Robinet d'essai réparé, joint neuf.")
+    page.get_by_role("button", name="Enregistrer le compte rendu").click()
+    expect(page).to_have_url(NUMBER)
+    return number
+
+
 def _sheet(page: Page, screen: str) -> None:
     send = page.get_by_role("button", name="Envoyer le rapport")
     expect(send).to_be_visible()  # montré par son script
@@ -84,7 +94,7 @@ def _sheet(page: Page, screen: str) -> None:
     assert not any(box["cut"] for box in top), top
     if screen == "1280":
         assert [box["text"] for box in top] == ["Facturer", "Modifier"]
-        _after_the_main_buttons(page, top)
+        _after_the_main_buttons(page, top, ["Rapport PDF", "Envoyer le rapport", "Journal"])
         expect(page.locator(".phone-report")).to_be_hidden()
         return
     assert [box["text"] for box in top] == ["Facturer", "Modifier"]
@@ -108,11 +118,11 @@ def _sheet(page: Page, screen: str) -> None:
     assert abs(pdf["top"] - journal["top"]) < 1 and abs(pdf["width"] - journal["width"]) <= 1
 
 
-def _after_the_main_buttons(page: Page, main: list[dict]) -> list[dict]:
+def _after_the_main_buttons(page: Page, main: list[dict], names: list[str]) -> list[dict]:
     """Relecture du 22.12.2026 : « Rapport PDF », « Envoyer le rapport » et « Journal », plus
     discrets, d'un bloc sur une rangée, après les boutons principaux (à côté ou dessous)."""
     tools = _boxes(page, ".sheet-tools > .button")
-    assert [box["text"] for box in tools] == ["Rapport PDF", "Envoyer le rapport", "Journal"]
+    assert [box["text"] for box in tools] == names
     assert not any(box["cut"] for box in tools), tools
     assert len({round(box["top"]) for box in tools}) == 1, tools
     last = main[-1]
@@ -172,7 +182,7 @@ def _invoice_row(page: Page, screen: str, number: str) -> None:
 @pytest.mark.parametrize("screen", SCREENS)
 def test_sheet_buttons_and_the_invoice_button_keep_their_place(page: Page, screen: str):
     _login(page, "bureau.demo")
-    number = _done_without_hours(page)
+    number = done_with_a_report(page)
     page.goto(f"{BASE_URL}/interventions/{number}/")
     _sheet(page, screen)
     _no_side_scroll(page)
@@ -272,17 +282,18 @@ def _planned(page: Page, subject: str = "") -> str:
 @pytest.mark.parametrize("width", [1280, 1440])
 def test_at_the_desk_the_main_buttons_come_first_then_the_report_then_cancel(new_context, width):
     """Relecture du 22.12.2026 : « Changer le rendez-vous », « Marquer « Terminée » »,
-    « Modifier » ; puis, plus discrets, « Rapport PDF », « Envoyer le rapport », « Journal » ;
-    « Annuler l'intervention » en dernier, à part, au bout à droite."""
+    « Modifier » ; puis, plus discrets, « Rapport PDF » et « Journal » (« Envoyer le rapport »
+    attend un passage fini, R20-2) ; « Annuler l'intervention » en dernier, à part, au bout à
+    droite."""
     page = new_context(viewport={"width": width, "height": 800}).new_page()
     _login(page, "bureau.demo")
     _planned(page)
-    expect(page.get_by_role("button", name="Envoyer le rapport")).to_be_visible()
+    expect(page.get_by_role("button", name="Envoyer le rapport")).to_have_count(0)
     main = _boxes(page, ".sheet-actions > .button")
     names = ["Changer le rendez-vous", "Marquer « Terminée »", "Modifier"]
     assert [box["text"] for box in main] == names
     assert len({round(box["top"]) for box in main}) == 1, main
-    tools = _after_the_main_buttons(page, main)
+    tools = _after_the_main_buttons(page, main, ["Rapport PDF", "Journal"])
     cancel = page.locator(".sheet-actions > .sheet-cancel")
     expect(cancel).to_have_text("Annuler l'intervention")
     box = cancel.bounding_box()

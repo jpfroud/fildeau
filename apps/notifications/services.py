@@ -39,6 +39,7 @@ from .models import (
     MAX_TEXT,
     OFFICE_KINDS,
     RETENTION_DAYS,
+    SUPERSEDES,
     TO_CHAT,
     TO_HOURS_REVIEW,
     TO_INTERVENTION,
@@ -198,10 +199,36 @@ def notify(
             )
             for user in users
         )
+        _supersede(created)
     if created:
         pks = [note.pk for note in created]
         transaction.on_commit(lambda: push.start(pks))
     return created
+
+
+def _supersede(created: list[Notification]) -> None:
+    """La plus récente sur un même travail fait foi (FR-003, constat R60-6) : les précédentes de la
+    même personne, encore non lues, passent en « lue », dans la même transaction. Rien ne s'efface.
+    Une ligne que la personne est en train de lire est laissée : le planning n'attend pas après."""
+    if not created or created[0].kind not in SUPERSEDES:
+        return
+    subject, kinds = SUPERSEDES[created[0].kind]
+    target = getattr(created[0], f"{subject}_id")
+    if target is None:
+        return
+    older = (
+        Notification.objects.select_for_update(skip_locked=True, of=("self",))
+        .filter(
+            recipient_id__in=[note.recipient_id for note in created],
+            kind__in=kinds,
+            read_at__isnull=True,
+            **{f"{subject}_id": target},
+        )
+        .exclude(pk__in=[note.pk for note in created])
+    )
+    pks = list(older.values_list("pk", flat=True))
+    if pks:
+        Notification.objects.filter(pk__in=pks).update(read_at=timezone.now())
 
 
 # Groupes de discussion (spec 012) ---------------------------------------------------------------

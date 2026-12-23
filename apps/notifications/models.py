@@ -240,6 +240,27 @@ KINDS = {
 CREW_KINDS = frozenset(
     {Kind.CREW_ADDED, Kind.CREW_REMOVED, Kind.CREW_MOVED, Kind.SITE_CANCELLED, Kind.SITE_RESTORED}
 )
+# Sur un même travail, la dernière alerte fait foi (constat R60-6) : pour chaque sorte, l'objet qui
+# les relie et les sortes, plus anciennes, qu'elle rend dépassées (``services.notify``). Une étape
+# n'en dépasse pas une autre : seul le chantier entier, annulé ou réactivé, dépasse ses messages.
+# Les alertes du bureau (OFFICE_KINDS) attendent un geste : elles restent à part.
+WORK_KINDS = frozenset(
+    {
+        Kind.ASSIGNED,
+        Kind.REMOVED,
+        Kind.MOVED,
+        Kind.CANCELLED,
+        Kind.REOPENED,
+        Kind.URGENT,
+        Kind.URGENT_OFFER,
+    }
+)
+MEETING_KINDS = frozenset({Kind.MEETING_ADDED, Kind.MEETING_MOVED, Kind.MEETING_REMOVED})
+SUPERSEDES = {
+    **dict.fromkeys(WORK_KINDS, ("intervention", WORK_KINDS)),
+    **dict.fromkeys(MEETING_KINDS, ("meeting", MEETING_KINDS)),
+    **dict.fromkeys((Kind.SITE_CANCELLED, Kind.SITE_RESTORED), ("worksite", CREW_KINDS)),
+}
 # Types qu'un seul rôle reçoit (lot L6, D-549) : un compte qui quitte ce rôle perd ces lignes
 # (``services.forget_reserved``). Tous les autres s'adressent à la personne elle-même ; un type
 # ajouté se range d'un côté ou de l'autre (tests/notifications/test_role_change.py).

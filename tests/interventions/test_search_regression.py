@@ -4,9 +4,10 @@
 Listes d'interventions qui cherchent avec ``tracking.searched`` ou le suivi (demandes, suivi,
 à facturer, à reprogrammer, à planifier, rattachement d'un bon), liste des employés et liste
 des bons reçus. Les assertions sont des inclusions : une recherche peut trouver davantage
-(objet, description, accents ignorés), jamais moins. Seule exception voulue : « Demandes » ne
+(objet, description, accents ignorés), jamais moins. Deux exceptions voulues : « Demandes » ne
 montre plus que ce qui n'est pas encore planifié (décision 27 du plan du bureau, 22.12.2026) ;
-le reste se cherche dans « Suivi ». Données fictives seulement.
+le reste se cherche dans « Suivi » ; un ancien occupant ne trouve plus ce qui s'est fait chez ses
+successeurs (D-794, ``test_search_tenant.py``). Données fictives seulement.
 """
 
 import re
@@ -38,11 +39,7 @@ def world(bureau):
     location = factories.location(building)
     contact = factories.person("Dominique Contact")
     current = factories.person("Noé Courant")
-    past = factories.person("Camille Ancienne")
     Occupancy.objects.create(location=location, person=current, start_date=date(2025, 1, 1))
-    Occupancy.objects.create(
-        location=location, person=past, start_date=date(2019, 1, 1), end_date=date(2024, 6, 30)
-    )
 
     def make(status):
         intervention = factories.intervention(
@@ -83,8 +80,8 @@ LISTS = [
     ("rattachement d'un bon", "intake:attach", {}, EVERYTHING),
 ]
 # Ce que ces listes trouvaient avant le lot F8 (``tracking._search``) : références par un
-# morceau, sans casse ; demandeur, contact, occupants actuels et anciens, adresse par début
-# de mot, accents et abréviations des rues ignorés, mots dans le désordre.
+# morceau, sans casse ; demandeur, contact, occupant, adresse par début de mot, accents et
+# abréviations des rues ignorés, mots dans le désordre.
 TYPED = [
     "BT-4242",
     "bt-4242",
@@ -94,7 +91,6 @@ TYPED = [
     "gerances helvetia",
     "dominique",
     "noe",
-    "camille",
     "av des pins",
     "pins 12",
 ]

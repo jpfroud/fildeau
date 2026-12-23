@@ -328,8 +328,12 @@ class OccupancyQuerySet(models.QuerySet):
 
     def on(self, day):
         """Entré ce jour-là au plus tard, pas encore sorti."""
-        still_there = Q(end_date__isnull=True) | Q(end_date__gt=day)
-        return self.filter(still_there, start_date__lte=day)
+        return self.during(day, day)
+
+    def during(self, first, last):
+        """Y habitait au moins un de ces jours, le premier et le dernier compris (D-794)."""
+        still_there = Q(end_date__isnull=True) | Q(end_date__gt=first)
+        return self.filter(still_there, start_date__lte=last)
 
     def entered(self, day):
         """Occupants du jour et anciens occupants."""

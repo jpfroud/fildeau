@@ -31,7 +31,7 @@
             <tr>
               <td class="iv-cell">{% include "interventions/_card.html" with when_label="Dernier rendez-vous" extra="interventions/billing/_card_reschedule.html" extra_icon="i-alert-circle" %}</td>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span> {% include "interventions/_urgent_state.html" %}</span>{% endif %}</span></div></td>
-              <td class="row-work"><span class="clamp-2">{{ intervention.title }}</span></td>
+              <td class="row-work"><span class="clamp-2">{{ intervention.title }}</span>{% if intervention.signed_by %}{% include "interventions/_signed_by.html" %}{% endif %}</td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span>{% if intervention.location.place %}<span class="hint">{{ intervention.location.place }}</span>{% endif %}</td>
               <td><span class="clamp-2">{{ intervention.continue_reason_display }}</span>{% include "interventions/_continue_photo.html" %}</td>
               <td class="row-when">{{ intervention.appointment.label|capfirst|default:"Sans date" }}<span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun intervenant{% endfor %}</span></td>

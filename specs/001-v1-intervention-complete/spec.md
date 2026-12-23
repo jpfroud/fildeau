@@ -240,7 +240,7 @@ Le bureau exporte une liste filtrée (à facturer, période, demandeur) en fichi
 - **FR-043**: La saisie d'une référence de facture bexio DOIT faire passer l'intervention à « Facturée » ; « Non facturable » et « Annulée » exigent un motif.
 - **FR-044**: Le bureau DOIT pouvoir corriger toute information d'une intervention (demande, heures, matériel, compte rendu, pièces jointes, statut) ; chaque modification est journalisée avec qui, quand, l'élément, l'ancienne et la nouvelle valeur (CA-6).
 - **FR-045**: Aucune intervention NE DOIT être supprimée ; les interventions terminées, facturées ou annulées sont masquées par les filtres mais restent consultables et recherchables (B-77).
-- **FR-046**: La vue de suivi DOIT lister toutes les interventions avec numéro, date, demandeur, adresse, état et référence de facture, et permettre de filtrer par état, demandeur, période, priorité et adresse, et de rechercher par numéro, adresse, demandeur, occupant ou référence du bon (B-79).
+- **FR-046**: La vue de suivi DOIT lister toutes les interventions avec numéro, date, demandeur, adresse, état et référence de facture, et permettre de filtrer par état, intervenant (prévu, ou qui a des heures ; D-796), demandeur, période, priorité et adresse, et de rechercher par numéro, adresse, demandeur, occupant ou référence du bon (B-79).
 - **FR-047**: Deux modifications simultanées d'une même intervention NE DOIVENT pas s'écraser en silence.
 
 **Exports (L5)**

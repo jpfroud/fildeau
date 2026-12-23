@@ -12,13 +12,11 @@ seulement : l'aide lit les demandeurs, les occupants et les régies.
 from dataclasses import dataclass
 
 from django.db.models import Q
-from django.utils import timezone
 
-from apps.core.search import full_text, matching
 from apps.core.templatetags.texts import long_date
-from apps.directory import normalize
+from apps.directory import normalize, ordering
 from apps.directory import search as directory
-from apps.directory.models import Building, Occupancy, Person
+from apps.directory.models import Building
 from apps.directory.pickers import parse_id
 from apps.directory.search import starting_with
 from apps.interventions import tracking
@@ -114,13 +112,12 @@ def describe(target) -> Place:
 
 def _buildings(typed: str):
     """L'adresse ou la régie ; chaque mot commence un mot de l'une ou de l'autre."""
-    found = Building.objects.select_related("managing_agency").listed()
-    for word in normalize.tokens(typed):
+    found = Building.objects.select_related("managing_agency")
+    for word in directory.typed_words(typed):
         found = found.filter(
-            starting_with("normalized_key", normalize.address_tokens(word))
-            | starting_with("managing_agency__name_key", [word])
+            Q(normalized_key__regex=word.address) | Q(managing_agency__name_key__regex=word.name)
         )
-    return found
+    return found.order_by(*directory.street_first("normalized_key", typed), *ordering.addresses())
 
 
 def _worksites(user, typed: str):
@@ -136,22 +133,10 @@ def _worksites(user, typed: str):
 
 
 def _jobs(user, typed: str):
-    """Numéro, adresse, demandeur, occupant, contact sur place, objet ou description ; dans
-    l'ordre du suivi : aujourd'hui, puis les plus proches."""
-    found = tracking.filter_interventions(interventions_visible_to(user), {"etat": tracking.ALL})
-    for word in normalize.tokens(typed):
-        people = Person.objects.filter(starting_with("name_key", [word]))
-        entered = Occupancy.objects.entered(timezone.localdate())
-        lived_there = entered.filter(person__in=people).values("location")
-        found = found.filter(
-            Q(number__contains=word)
-            | starting_with("location__building__normalized_key", normalize.address_tokens(word))
-            | starting_with("requester__name_key", [word])
-            | Q(onsite_contact__in=people)
-            | Q(location__in=lived_there)
-            | matching(full_text("subject", "description"), [word])
-        )
-    return found
+    """La règle et l'ordre du suivi (D-793) : aujourd'hui, puis les plus proches."""
+    return tracking.filter_interventions(
+        interventions_visible_to(user), {"etat": tracking.ALL, "q": typed}
+    )
 
 
 def _shared(groups: list[list], size: int) -> list:

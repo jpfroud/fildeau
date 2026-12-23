@@ -5,22 +5,45 @@ L'export de la liste filtrée (L5) reprend ``TrackingForm``, ``filter_interventi
 Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
+import functools
+import operator
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
-from django.db.models import Case, DateField, F, IntegerField, Q, Value, When
-from django.db.models.functions import Coalesce, TruncDate
+from django.contrib.auth import get_user_model
+from django.db.models import (
+    Case,
+    DateField,
+    Exists,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Value,
+    When,
+)
+from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
+from django.utils.choices import flatten_choices
 
 from apps.core import search
 from apps.directory import normalize
-from apps.directory.models import Building, Location, Occupancy, Person
-from apps.directory.search import phone_matches, starting_with
+from apps.directory.models import Building, Location, Occupancy, Person, Requester
+from apps.directory.search import (
+    Word,
+    at_address,
+    phone_matches,
+    starting_the_street,
+    starting_with,
+    street_first,
+    typed_words,
+)
 
 from . import overdue
-from .models import Priority, Status
+from .models import Assignment, Intervention, Priority, Status, TimeEntry, Visit
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
@@ -45,7 +68,7 @@ PERSON_GONE = "Cette personne n'est plus au répertoire : effacez les filtres."
 
 # Filtres repliés sous « Plus de filtres » au bureau (N-G11) : ouverts dès que l'un a une valeur
 # ou une erreur.
-MORE_FIELDS = ("demandeur", "priorite", "adresse")
+MORE_FIELDS = ("intervenant", "demandeur", "adresse", "priorite")
 
 # « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
 COLUMNS = (
@@ -70,6 +93,29 @@ URGENT_FIRST = Case(
 )
 
 
+def workers() -> list:
+    """Le choix « Intervenant » (R22-1, D-796) : l'équipe du terrain, et quiconque est prévu ou a
+    des heures sur une intervention ; à la fin, sous « Partis », ceux dont le compte est fermé. Un
+    sous-traitant ne travaille que sur les chantiers : il n'y est que s'il a une intervention."""
+    planned = Assignment.objects.filter(worker=OuterRef("pk"))
+    timed = TimeEntry.objects.filter(worker=OuterRef("pk"), removed_at__isnull=True)
+    people = get_user_model().objects.filter(
+        Q(is_active=True, is_field_worker=True) | Exists(planned) | Exists(timed)
+    )
+    here, left = [], []
+    for worker in people.order_by("last_name", "first_name", "username"):
+        still_here = worker.is_active and worker.access_open()
+        (here if still_here else left).append((worker.pk, worker.display_name))
+    return [("", "Tous"), *here, *([("Partis", left)] if left else [])]
+
+
+def of_worker(worker) -> Q:
+    """Les travaux d'une personne : elle y est prévue, ou y a des heures."""
+    planned = Assignment.objects.filter(worker=worker).values("intervention")
+    timed = TimeEntry.objects.filter(worker=worker, removed_at__isnull=True).values("intervention")
+    return Q(pk__in=planned) | Q(pk__in=timed)
+
+
 def _date_field(label):
     return forms.DateField(
         label=label,
@@ -86,6 +132,11 @@ class TrackingForm(forms.Form):
     etat = forms.ChoiceField(
         label="État",
         choices=STATES,
+        required=False,
+        error_messages={"invalid_choice": UNKNOWN_CHOICE},
+    )
+    intervenant = forms.ChoiceField(
+        label="Intervenant",
         required=False,
         error_messages={"invalid_choice": UNKNOWN_CHOICE},
     )
@@ -108,8 +159,8 @@ class TrackingForm(forms.Form):
         label="Rechercher",
         required=False,
         max_length=100,
-        help_text="Numéro, adresse, demandeur, occupant, contact sur place, téléphone, objet, "
-        "description, référence du bon ou de la facture.",
+        help_text="Numéro, adresse, demandeur, occupant, contact sur place, personne qui a signé, "
+        "téléphone, objet, description, référence du bon ou de la facture.",
     )
     # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble, d'un lieu ou d'une personne
     # (R09-6). Filtre exact (le champ « Adresse » prend aussi les numéros voisins, un nom ses
@@ -136,6 +187,10 @@ class TrackingForm(forms.Form):
         error_messages={"invalid_choice": PERSON_GONE},
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["intervenant"].choices = workers()
+
     def clean(self):
         cleaned = super().clean()
         start, end = cleaned.get("du"), cleaned.get("au")
@@ -144,44 +199,122 @@ class TrackingForm(forms.Form):
         return cleaned
 
 
+# Encore à faire, en partie ou en entier : ce sera chez qui habite là aujourd'hui.
+_OPEN = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE)
+
+
+def _at_home(people):
+    """Celles du logement d'une de ces personnes, pendant qu'elle y habitait (R22-4, D-794) : les
+    jours du rendez-vous, sinon celui de la réception ; encore ouverte, jusqu'à aujourd'hui. Pas
+    celles de l'occupant d'avant : « nous sommes déjà venus chez elle » serait faux."""
+    end = Coalesce("appointment_end_date", TruncDate("created_at"))
+    until_today = Greatest(end, Value(timezone.localdate(), output_field=DateField()))
+    dated = Intervention.objects.alias(
+        first_day=INTERVENTION_DATE,
+        last_day=Case(When(status__in=_OPEN, then=until_today), default=end),
+    )
+    stays = Occupancy.objects.during(OuterRef("first_day"), OuterRef("last_day"))
+    theirs = stays.filter(location=OuterRef("location"), person__in=people)
+    return dated.filter(Exists(theirs)).values("pk")
+
+
+def _of_people(people) -> Q:
+    """Celles où l'une de ces personnes est le contact sur place, et celles de leur logement."""
+    return Q(onsite_contact__in=people) | Q(pk__in=_at_home(people))
+
+
 def of_person(person) -> Q:
-    """Celles où elle est le contact sur place, et celles du logement qu'elle habite (R09-6)."""
-    homes = Occupancy.objects.on(timezone.localdate()).filter(person=person)
-    return Q(onsite_contact=person) | Q(location__in=homes.values("location"))
+    """Celles d'une personne : sa fiche (R09-6) et « Voir toutes »."""
+    return _of_people(Person.objects.filter(pk=person.pk))
+
+
+# Ce que la recherche lit dans l'intervention elle-même, par début de mot et sans accents.
+_READ = ("subject", "description", "work_order_ref", "invoice_ref")
+
+
+def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
+    """Chaque mot tapé, et où il se trouve hors de l'adresse : le nom du demandeur, du contact sur
+    place, de l'occupant ou de qui a signé (R60-3), l'objet, la description, une référence ; un
+    nombre d'au moins quatre chiffres, aussi un morceau du numéro. Les petits mots sont ignorés dès
+    qu'un autre est tapé. Le plus long d'abord : le plus rare, il épargne aux autres presque toutes
+    les lignes."""
+    typed = typed_words(text)
+    read = [word.text for word in typed]
+    written = search.each_matching(search.full_text(*_READ), read)
+    signed = search.each_matching("signer_name", read)
+    found = []
+    for word, in_text, signer in zip(typed, written, signed, strict=True):
+        named = Q(name_key__regex=word.name)
+        places = Q(requester__in=Requester.objects.filter(named)) | in_text
+        places |= Q(pk__in=Visit.objects.filter(signer).values("intervention"))
+        places |= _of_people(Person.objects.filter(named))
+        if len(word.text) >= 4 and word.text.isdigit():
+            places |= Q(number__contains=word.text)
+        found.append((word, places))
+    kept = [item for item in found if not item[0].small] or found
+    return sorted(kept, key=lambda item: -len(item[0].text))
+
+
+def _at(**address) -> Q:
+    return Q(location__building__in=Building.objects.filter(**address))
+
+
+def _each_word(text: str) -> Q:
+    """Chaque mot tapé commence un mot quelque part dans l'intervention, adresse comprise (R22-3,
+    D-793) : « Truelle avenue des Démos 12 » trouve le travail de cette personne à cette adresse."""
+    words = _outside_the_address(text)
+    each = (places | _at(normalized_key__regex=word.address) for word, places in words)
+    return functools.reduce(operator.and_, each)
+
+
+def _street_first(text: str) -> list:
+    """La rue tapée d'abord (R22-2, D-795) ; à la fin, ce que seule la commune a fait trouver : ni
+    la rue, ni un nom, ni l'objet. Un nom ou un objet sans commune ne change rien à l'ordre."""
+    by_town = []
+    for word, places in _outside_the_address(text):
+        if word.street:
+            towns = Building.objects.filter(normalized_key__regex=word.address)
+            towns = towns.exclude(normalized_key__regex=word.street)
+            elsewhere = Case(When(places, then=0), default=1, output_field=IntegerField())
+            by_town.append(Case(When(location__building__in=towns, then=elsewhere), default=0))
+    order = starting_the_street("location__building__normalized_key", text)
+    return [*order, *([functools.reduce(operator.add, by_town)] if by_town else [])]
 
 
 def _search(text: str) -> Q:
-    """Numéro, références, demandeur, occupant (actuel ou ancien), contact ou adresse ; objet
-    et description par début de mot, sans accents (lot F8, R7) : le prédicat des listes et du
-    groupe « Interventions » de la recherche globale (revue technique, R5). Un numéro de
-    téléphone trouve celles des mêmes personnes (D-781)."""
+    """Le prédicat des listes et du groupe « Interventions » de la recherche globale (revue
+    technique, R5) : un morceau du numéro ou d'une référence, un numéro de téléphone (D-781), ou
+    chaque mot tapé, où qu'il soit (``_each_word``)."""
     condition = (
         Q(number__icontains=text)
         | Q(work_order_ref__icontains=text)
         | Q(invoice_ref__icontains=text)
+        | phone_matches("requester__phone", text)
     )
-    if words := normalize.tokens(text):
-        people = Person.objects.filter(
-            starting_with("name_key", words) | phone_matches("phone", text)
-        )
-        entered = Occupancy.objects.entered(timezone.localdate())
-        lived_there = entered.filter(person__in=people).values("location")
-        condition |= (
-            starting_with("requester__name_key", words)
-            | phone_matches("requester__phone", text)
-            | Q(onsite_contact__in=people)
-            | Q(location__in=lived_there)
-            | search.matching(search.full_text("subject", "description"), words)
-        )
-    if words := normalize.address_tokens(text):
-        condition |= starting_with("location__building__normalized_key", words)
+    if normalize.phone_parts(text):
+        condition |= _of_people(Person.objects.filter(phone_matches("phone", text)))
+    if normalize.tokens(text):
+        condition |= _each_word(text)
     return condition
+
+
+def _found(queryset, text: str):
+    """La liste réduite à ce qui est cherché. ``signed_by`` : qui a signé, quand son nom a un des
+    mots tapés ; la ligne trouvée le dit (« Signé par … »), les autres n'en disent rien (D-797)."""
+    found = queryset.filter(_search(text))
+    words = [word.text for word in typed_words(text) if not word.small]
+    if not words:
+        return found
+    named = functools.reduce(operator.or_, search.each_matching("signer_name", words))
+    signed = Visit.objects.filter(named, intervention=OuterRef("pk"))
+    last = signed.order_by("-recorded_at", "-pk").values("signer_name")[:1]
+    return found.annotate(signed_by=Subquery(last))
 
 
 def searched(queryset, params) -> tuple:
     """Liste réduite à la recherche « q » (M5, D-140) : la même recherche que le suivi."""
     text = (params.get("q") or "").strip()[:100]
-    return (queryset.filter(_search(text)) if text else queryset), text
+    return (_found(queryset, text) if text else queryset), text
 
 
 def search_context(text: str) -> dict:
@@ -216,8 +349,8 @@ def today_first(today: date) -> tuple:
 
 
 def filter_interventions(queryset, filters: dict):
-    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) : une seule fonction
-    pour l'écran, l'export et la recherche (CA-8)."""
+    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) ; la rue cherchée, avant
+    les autres (D-795). Une seule fonction pour l'écran, l'export et la recherche (CA-8)."""
     state = filters.get("etat") or TO_PROCESS
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
@@ -226,6 +359,8 @@ def filter_interventions(queryset, filters: dict):
         found = overdue.of(found)
     elif state != ALL:
         found = found.filter(status=state)
+    if worker := filters.get("intervenant"):
+        found = found.filter(of_worker(worker))
     if words := normalize.tokens(filters.get("demandeur")):
         found = found.filter(starting_with("requester__name_key", words))
     if start := filters.get("du"):
@@ -234,8 +369,10 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(intervention_date__lte=end)
     if priority := filters.get("priorite"):
         found = found.filter(priority=priority)
-    if words := normalize.address_tokens(filters.get("adresse")):
-        found = found.filter(starting_with("location__building__normalized_key", words))
+    order = []
+    if address := filters.get("adresse"):
+        found = found.filter(at_address("location__building__normalized_key", address))
+        order += street_first("location__building__normalized_key", address)
     if building := filters.get("immeuble"):
         found = found.filter(location__building=building)
     if location := filters.get("lieu"):
@@ -243,10 +380,10 @@ def filter_interventions(queryset, filters: dict):
     if person := filters.get("personne"):
         found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
-        found = found.filter(_search(text))
-    return found.select_related("requester", "location__building").order_by(
-        *today_first(timezone.localdate())
-    )
+        found = _found(found, text)
+        order += _street_first(text)
+    order += today_first(timezone.localdate())
+    return found.select_related("requester", "location__building").order_by(*order)
 
 
 def row(intervention) -> tuple[str, ...]:
@@ -339,7 +476,8 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
             label, text = _period(start, end)
             dropped = ("du", "au", "page")
         elif isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField):
-            text = str(dict(field.choices).get(raw, raw))
+            chosen = {str(value): label for value, label in flatten_choices(field.choices)}
+            text = str(chosen.get(raw, raw))
         else:
             text = str(value)
         rest = params.copy()

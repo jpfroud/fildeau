@@ -24,6 +24,7 @@ from apps.core.sections import (
     section_of,
     tab_named,
 )
+from apps.core.templatetags.french import count_text
 
 register = template.Library()
 
@@ -92,7 +93,7 @@ def section_tabs(context) -> dict:
         if tab.view in TAB_ALERTS:
             tabs.append((reverse(tab.view), tab.label, current, count or 0))
             continue
-        label = f"{tab.label} ({count})" if count else tab.label
+        label = f"{tab.label} ({count_text(count)})" if count else tab.label
         tabs.append((reverse(tab.view), label, current, 0))
     return {
         "tabs": tabs,

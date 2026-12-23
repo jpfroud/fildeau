@@ -29,9 +29,9 @@
       <h2 id="resume-vehicules" class="visually-hidden">Résumé du parc</h2>
       <ul class="summary vehicle-tiles">
         {# Tuiles qui filtrent la liste (G4) ; celle du parc la montre entière. #}
-        <li><a class="tile vehicle-tile--fleet" href="{% url 'fleet:vehicles' %}"{% if not chosen %} aria-current="true"{% endif %}><span class="count">{{ tiles.fleet }}</span> <span class="label">Véhicules du parc</span></a></li>
-        <li><a class="tile vehicle-tile--soon" href="?echeances=proches"{% if chosen == "proches" %} aria-current="true"{% endif %}><span class="count">{{ tiles.soon }}</span> <span class="label">Échéances proches</span><span class="visually-hidden"> : véhicules dont la plus proche échéance tombe dans 30 jours ou moins</span></a></li>
-        <li><a class="tile vehicle-tile--overdue" href="?echeances=depassees"{% if chosen == "depassees" %} aria-current="true"{% endif %}><span class="count">{{ tiles.overdue }}</span> <span class="label">Échéances dépassées</span><span class="visually-hidden"> : véhicules dont une échéance est passée</span></a></li>
+        <li><a class="tile vehicle-tile--fleet" href="{% url 'fleet:vehicles' %}"{% if not chosen %} aria-current="true"{% endif %}><span class="count">{{ tiles.fleet|count_text }}</span> <span class="label">Véhicules du parc</span></a></li>
+        <li><a class="tile vehicle-tile--soon" href="?echeances=proches"{% if chosen == "proches" %} aria-current="true"{% endif %}><span class="count">{{ tiles.soon|count_text }}</span> <span class="label">Échéances proches</span><span class="visually-hidden"> : véhicules dont la plus proche échéance tombe dans 30 jours ou moins</span></a></li>
+        <li><a class="tile vehicle-tile--overdue" href="?echeances=depassees"{% if chosen == "depassees" %} aria-current="true"{% endif %}><span class="count">{{ tiles.overdue|count_text }}</span> <span class="label">Échéances dépassées</span><span class="visually-hidden"> : véhicules dont une échéance est passée</span></a></li>
       </ul>
     </section>
     {% if chosen %}<p class="vehicle-filter">{{ chosen_heading }} : {{ rows|length }} véhicule{{ rows|length|pluralize }}{% dot %}<a href="{% url 'fleet:vehicles' %}">Tous les véhicules</a></p>{% endif %}

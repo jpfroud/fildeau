@@ -21,6 +21,7 @@ from django.template.defaultfilters import floatformat
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
+from apps.core.templatetags.french import count_text
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.models import Status
 from apps.timesheets import days, rules
@@ -295,11 +296,6 @@ SHORT_MONTHS = (
 )  # fmt: skip
 NO_HOURS = "Aucune heure dans cette période."
 NO_SITE = "Aucun chantier terminé dans cette période."
-
-
-def count_text(value: int) -> str:
-    """« 2'891 » : groupé par milliers, comme les heures des tableaux (R-89)."""
-    return f"{value:,}".replace(",", "'")
 
 
 def days_text(value: Decimal) -> str:

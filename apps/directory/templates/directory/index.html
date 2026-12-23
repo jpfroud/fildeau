@@ -15,48 +15,48 @@
 
   {% if results.found %}
     {% if results.requesters %}
-      <h2>Clients et régies{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.requesters_total }})</h2>
+      <h2>Clients et régies{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.requesters_total|count_text }})</h2>
       {% if results.browse == "clients" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="clients" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for requester in results.requesters %}
           <li><a class="row-card" href="{% url 'directory:requester' requester.pk %}"><span class="row-icon i-users" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ requester.name }}</span>{% if results.by_phone and requester.phone %} <span class="hint">{{ requester.phone }}</span>{% endif %} <span class="hint">{{ requester.get_kind_display }}</span></span></a></li>
         {% endfor %}
       </ul>
-      {% if results.browse == "clients" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="clients" %}{% elif results.requesters_total > results.requesters|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=clients">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.requesters|length }} premiers sur {{ results.requesters_total }} : précisez la recherche.</p>{% endif %}{% endif %}
+      {% if results.browse == "clients" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="clients" %}{% elif results.requesters_total > results.requesters|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=clients">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.requesters|length }} premiers sur {{ results.requesters_total|count_text }} : précisez la recherche.</p>{% endif %}{% endif %}
     {% endif %}
 
     {% if results.buildings %}
-      <h2>Immeubles{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.buildings_total }})</h2>
+      <h2>Immeubles{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.buildings_total|count_text }})</h2>
       {% if results.browse == "immeubles" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="immeubles" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for building in results.buildings %}
           <li><a class="row-card" href="{% url 'directory:building' building.pk %}"><span class="row-icon i-building" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ building }}</span>{% if building.managing_agency %} <span class="hint">Régie : {{ building.managing_agency }}</span>{% endif %}</span></a></li>
         {% endfor %}
       </ul>
-      {% if results.browse == "immeubles" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="immeubles" %}{% elif results.buildings_total > results.buildings|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=immeubles">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.buildings|length }} premiers sur {{ results.buildings_total }} : précisez la recherche.</p>{% endif %}{% endif %}
+      {% if results.browse == "immeubles" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="immeubles" %}{% elif results.buildings_total > results.buildings|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=immeubles">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.buildings|length }} premiers sur {{ results.buildings_total|count_text }} : précisez la recherche.</p>{% endif %}{% endif %}
     {% endif %}
 
     {% if results.persons %}
-      <h2>Personnes{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.persons_total }})</h2>
+      <h2>Personnes{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.persons_total|count_text }})</h2>
       {% if results.browse == "personnes" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="personnes" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for person in results.persons %}
           <li><a class="row-card" href="{% url 'directory:person' person.pk %}"><span class="row-icon i-user" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ person.name }}</span>{% if results.by_phone and person.phone %} <span class="hint">{{ person.phone }}</span>{% endif %}{% for role in person.roles %} <span class="hint">{{ role }}</span>{% endfor %}</span></a></li>
         {% endfor %}
       </ul>
-      {% if results.browse == "personnes" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="personnes" %}{% elif results.persons_total > results.persons|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=personnes">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.persons|length }} premières sur {{ results.persons_total }} : précisez la recherche.</p>{% endif %}{% endif %}
+      {% if results.browse == "personnes" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="personnes" %}{% elif results.persons_total > results.persons|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=personnes">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.persons|length }} premières sur {{ results.persons_total|count_text }} : précisez la recherche.</p>{% endif %}{% endif %}
     {% endif %}
 
     {# Entreprises des sous-traitants (lot F11, FR-006) : début d'un mot du nom ou du métier. « Sous-traitantes » : jamais la nôtre (C-G12). #}
     {% if results.companies %}
-      <h2>Entreprises sous-traitantes{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.companies_total }})</h2>
+      <h2>Entreprises sous-traitantes{% if results.letter %} : {{ results.letter }}{% endif %} ({{ results.companies_total|count_text }})</h2>
       {% if results.browse == "entreprises" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="entreprises" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for company in results.companies %}
           <li><a class="row-card" href="{% url 'directory:company' company.pk %}"><span class="row-icon i-helmet" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ company.name }}</span>{% if results.by_phone and company.phone %} <span class="hint">{{ company.phone }}</span>{% endif %}{% if company.trade %} <span class="hint">{{ company.trade }}</span>{% endif %}</span></a></li>
         {% endfor %}
       </ul>
-      {% if results.browse == "entreprises" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="entreprises" %}{% elif results.companies_total > results.companies|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=entreprises">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.companies|length }} premières sur {{ results.companies_total }} : précisez la recherche.</p>{% endif %}{% endif %}
+      {% if results.browse == "entreprises" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="entreprises" %}{% elif results.companies_total > results.companies|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=entreprises">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.companies|length }} premières sur {{ results.companies_total|count_text }} : précisez la recherche.</p>{% endif %}{% endif %}
     {% endif %}
     {% if results.empty %}<p class="hint dir-empty">Rien trouvé parmi : {{ results.empty }}.</p>{% endif %}
   {% elif results.browsing %}

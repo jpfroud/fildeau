@@ -78,7 +78,7 @@
                   </tbody>
                 </table>
               </div>
-              {% if group.is_cut %}<p class="hint group-cut">{{ group.rows|length }} sur {{ group.total }} : cherchez par numéro, adresse ou travail.</p>{% endif %}
+              {% if group.is_cut %}<p class="hint group-cut">{{ group.rows|length }} sur {{ group.total|count_text }} : cherchez par numéro, adresse ou travail.</p>{% endif %}
             {% endfor %}
           </fieldset>
           {# La référence du bon et le bouton toujours visibles, collés en bas de la fenêtre (N-B2, décision 27) ; le bouton dit le numéro choisi (son script). #}

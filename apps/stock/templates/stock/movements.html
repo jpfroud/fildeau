@@ -16,13 +16,13 @@
   {# G14 : depuis un chantier, son numéro une fois ; il n'est pas répété à chaque ligne. #}
   {% if worksite %}<p class="stock-move-scope">Mouvements du chantier {{ worksite.number }}{% dot %}<a href="{{ all_url }}">Tous les mouvements</a></p>{% endif %}
   <nav class="filter-links stock-filters stock-move-filters" aria-label="Type de mouvement">
-    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
   </nav>
   {# Téléphone, jusqu'à 767 px (R51-9) : les six filtres tiennent dans une liste plutôt que sur trois rangées ; elle agit au choix (décision 16, D-399) et garde le chantier et la recherche ; « Afficher » ne se montre que sans script. Dès 768 px, les liens ci-dessus. #}
   <form method="get" action="{% url 'stock:movements' %}" class="stock-move-type" hx-get="{% url 'stock:movements' %}" hx-trigger="change, submit" hx-target="#contenu" hx-select="#contenu" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     {% if worksite %}<input type="hidden" name="chantier" value="{{ worksite.number }}">{% endif %}
     {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
-    <div class="field"><label for="stock-move-type">Type de mouvement</label><select id="stock-move-type" name="type">{% for name, label, count in type_choices %}<option value="{{ name }}"{% if name == type_key %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}</select></div>
+    <div class="field"><label for="stock-move-type">Type de mouvement</label><select id="stock-move-type" name="type">{% for name, label, count in type_choices %}<option value="{{ name }}"{% if name == type_key %} selected{% endif %}>{{ label }} ({{ count|count_text }})</option>{% endfor %}</select></div>
     <button type="submit" class="button secondary filter-submit">Afficher</button>
   </form>
   {% if page.rows %}

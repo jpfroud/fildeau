@@ -17,7 +17,7 @@
     <a class="button i-plus" href="{% url 'subcontractors:create' %}">Ajouter<span class="visually-hidden"> un sous-traitant</span></a>
   </div>
   <nav class="filter-links" aria-label="Filtrer les sous-traitants">
-    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
   </nav>
   {% if rows %}
     {% include "interventions/billing/_pages.html" with query=page_query at_top=True %}

@@ -13,6 +13,8 @@ from datetime import date
 from django.http import HttpRequest
 from django.utils import timezone
 
+from apps.core.templatetags.french import count_text
+
 from . import columns
 from .columns import Column, Ordering, Table
 from .forms import FilterForm
@@ -51,7 +53,7 @@ class Listing:
     def count_text(self, count: int, noun: tuple[str, str] | None = None) -> str:
         """« 0 ligne », « 1 ligne », « 2 lignes » (singulier jusqu'à un, en français)."""
         noun = noun or self.noun
-        return f"{count} {noun[1] if count > 1 else noun[0]}"
+        return f"{count_text(count)} {noun[1] if count > 1 else noun[0]}"
 
 
 LISTINGS: dict[str, Listing] = {

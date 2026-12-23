@@ -21,7 +21,7 @@
           <span class="person-avatar stock-icon i-box" aria-hidden="true"></span>
           <span class="person-name">
             <span class="person-title"><a href="{% url 'stock:index' %}?famille={{ family.pk }}">{{ family.name }}</a></span>
-            <span class="person-role">{{ family.active_total }} article{% if family.active_total > 1 %}s{% endif %}{% if family.articles_total != family.active_total %}, et {{ family.articles_total }} au total avec les archivés{% endif %}</span>
+            <span class="person-role">{{ family.active_total|count_text }} article{% if family.active_total > 1 %}s{% endif %}{% if family.articles_total != family.active_total %}, et {{ family.articles_total|count_text }} au total avec les archivés{% endif %}</span>
           </span>
           <span class="stock-family-actions">
             {% if not family.articles_total %}<details class="remove"><summary class="button secondary">Retirer<span class="visually-hidden"> {{ family.name }}</span></summary><form method="post" action="{% url 'stock:family_remove' family.pk %}">{% csrf_token %}<p>Retirer la famille «&nbsp;{{ family.name }}&nbsp;»&nbsp;? Elle ne contient aucun article.</p><div class="actions"><button type="submit" class="danger">Retirer la famille<span class="visually-hidden"> {{ family.name }}</span></button>{% include "core/_cancel.html" with cancel_label="Garder la famille" %}</div></form></details>{% endif %}

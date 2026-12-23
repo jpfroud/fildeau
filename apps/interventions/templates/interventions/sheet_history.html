@@ -1,7 +1,7 @@
 {% load intervention_ui %}
 {# Les interventions d'une fiche du répertoire : un immeuble ou un lieu (FR-029, CA-9), un client ou une régie (D-490), une personne (R09-6). Dans les rangées de la liste des demandes, une carte par demande au téléphone (lot L5, I-4, C-G8) : les 20 plus récentes, puis « Voir toutes » vers le suivi filtré de même. #}
 <section class="history" aria-labelledby="history-title">
-  <h2 id="history-title">Interventions ({{ total }})</h2>
+  <h2 id="history-title">Interventions ({{ total|count_text }})</h2>
   {% if interventions %}
     {% if more %}<p class="hint">Les {{ shown }} plus récentes.</p>{% endif %}
     <div class="table-wrap">
@@ -31,7 +31,7 @@
         </tbody>
       </table>
     </div>
-    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} interventions de {{ of_what }}</span></a>{% endif %}
+    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total|count_text }} interventions de {{ of_what }}</span></a>{% endif %}
   {% else %}
     <p class="hint">Aucune intervention pour {{ of_what }}.</p>
   {% endif %}

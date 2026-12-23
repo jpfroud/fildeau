@@ -12,7 +12,7 @@
   {% if sites.invoice_box %}{% include sites.invoice_box.template with box=sites.invoice_box %}{% endif %}
   {% invoice_header %}
   {# Relecture de l'iPhone (R-136) : un titre comme celui des chantiers, pour ne pas croire que les cartes du bas en sont encore. #}
-  <h2 id="interventions-a-facturer" class="card-title i-wrench">Interventions terminées ({{ page.paginator.count }})</h2>
+  <h2 id="interventions-a-facturer" class="card-title i-wrench">Interventions terminées ({{ page.paginator.count|count_text }})</h2>
   <p class="hint">Les interventions terminées qui attendent leur facture. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
   {% if rows %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>

@@ -27,9 +27,13 @@
     return /flex|grid/.test(getComputedStyle(element).display);
   }
 
+  function breakable(node) {
+    return NUMBER.test(node.data) && !node.parentElement.closest(".nobr, .whole") && !inRow(node.parentElement);
+  }
+
   function keepNumber(node) {
     var found = NUMBER.exec(node.data);
-    if (!found || node.parentElement.closest(".nobr, .whole") || inRow(node.parentElement)) {
+    if (!found) {
       return;
     }
     var number = found.index ? node.splitText(found.index) : node;
@@ -43,22 +47,31 @@
     }
   }
 
+  function readable(node) {
+    return node.parentElement && !node.parentElement.closest(SKIP);
+  }
+
   function bind(node) {
-    if (!node.parentElement || node.parentElement.closest(SKIP)) {
-      return;
-    }
     var text = RULES.reduce(function (words, rule) {
       return words.replace(rule[0], rule[1]);
     }, node.data);
     if (text !== node.data) {
       node.data = text;
     }
-    keepNumber(node);
+  }
+
+  // Tout se lit d'abord, tout s'écrit ensuite : lire l'aspect entre deux retouches ferait recalculer
+  // la page à chaque numéro, long sur un planning rempli.
+  function bindNodes(nodes) {
+    var texts = nodes.filter(readable);
+    var numbers = texts.filter(breakable);
+    texts.forEach(bind);
+    numbers.forEach(keepNumber);
   }
 
   function bindAll(root) {
     if (root.nodeType === Node.TEXT_NODE) {
-      bind(root);
+      bindNodes([root]);
       return;
     }
     if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP)) {
@@ -71,7 +84,7 @@
         nodes.push(walker.currentNode);
       }
     }
-    nodes.forEach(bind);
+    bindNodes(nodes);
   }
 
   bindAll(document.body);

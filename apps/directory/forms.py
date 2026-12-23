@@ -56,6 +56,12 @@ class RequesterForm(SeenMixin, forms.ModelForm):
         }
 
 
+def _already(text: str, kind: str, same):
+    """Un doublon : ce qui existe déjà, avec le lien vers sa fiche (R09-13)."""
+    url = reverse(f"directory:{kind}", args=[same.pk])
+    return format_html('{} : <a href="{}">{}</a>.', text, url, getattr(same, "place", "") or same)
+
+
 class BuildingForm(SeenMixin, forms.ModelForm):
     optional_fields = ("managing_agency",)
     # Concierge de l'immeuble (demande A10, D-617) : choisi ou écrit, comme le contact sur place.
@@ -92,9 +98,10 @@ class BuildingForm(SeenMixin, forms.ModelForm):
         parts = [cleaned.get(name, "") for name in ("street", "number", "postal_code", "city")]
         if all(parts[i] for i in (0, 2, 3)):
             key = normalize.building_key(*parts)
-            if Building.objects.filter(normalized_key=key).exclude(pk=self.instance.pk).exists():
+            known = Building.objects.filter(normalized_key=key).exclude(pk=self.instance.pk)
+            if same := known.first():
                 raise forms.ValidationError(
-                    "Cette adresse existe déjà dans le répertoire : corrigez plutôt cet immeuble."
+                    _already("Cette adresse existe déjà dans le répertoire", "building", same)
                 )
         self._clean_concierge(cleaned)
         return cleaned
@@ -151,16 +158,18 @@ class LocationForm(SeenMixin, forms.ModelForm):
         elif not floor_key and not designation_key:
             self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
         elif (
-            Location.objects.filter(
-                building=self.instance.building,
+            same := Location.objects.filter(
+                building=self.instance.building_id,
                 kind=self.instance.kind,
                 floor_key=floor_key,
                 designation_key=designation_key,
             )
             .exclude(pk=self.instance.pk)
-            .exists()
+            .first()
         ):
-            raise forms.ValidationError("Ce lieu existe déjà dans cet immeuble.")
+            raise forms.ValidationError(
+                _already("Ce lieu existe déjà dans cet immeuble", "location", same)
+            )
         return cleaned
 
 

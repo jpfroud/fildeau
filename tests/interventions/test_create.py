@@ -308,18 +308,13 @@ def test_concierge_of_the_building_is_reused_for_its_other_places(office):
             contact_role="concierge",
         )
     )
-    elsewhere = _created(_post(office, contact_name="Concierge Fictif", contact_role="concierge"))
     assert second.onsite_contact == first.onsite_contact
-    # Même nom et même numéro : la même personne, dans un autre immeuble aussi (D-782).
+    # Dans un autre immeuble : le même numéro, la même personne (R09-5) ; un autre, un homonyme.
+    concierge = {"contact_name": "Concierge Fictif", "contact_role": "concierge"}
+    elsewhere = _created(_post(office, **concierge))
     assert elsewhere.onsite_contact == first.onsite_contact
-    namesake = _created(
-        _post(
-            office,
-            contact_name="Concierge Fictif",
-            contact_phone="022 000 00 98",
-            contact_role="concierge",
-        )
-    )
+    away = {"street": "Rue des Homonymes", "contact_phone": "000 000 00 98"}
+    namesake = _created(_post(office, **concierge, **away))
     assert namesake.onsite_contact != first.onsite_contact
 
 

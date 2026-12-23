@@ -56,7 +56,7 @@ def test_the_requester_sheet_shows_its_kind_and_contact_details_in_cards(office)
     assert 'href="tel:0220000000"' in page and "022 000 00 00" in page
     assert 'href="mailto:contact@example.com"' in page
     assert "Rue de l&#x27;Exemple 1<br>1200 Genève" in page
-    assert 'name="name"' not in page and "<form" not in page.split("<main", 1)[1]
+    assert 'name="name"' not in page and 'name="phone"' not in page  # sa correction a sa page
     assert reverse("directory:requester_update", args=[regie.pk]) in page
 
 

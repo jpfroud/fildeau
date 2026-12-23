@@ -81,6 +81,23 @@ def test_the_office_page_and_my_hours_show_the_site_line(clock, login_client, si
     assert login_client(worker).get(url).status_code == 200
 
 
+def test_a_shared_day_says_where_its_parts_come_from(clock, login_client, site, bureau, worker):
+    """Constat R60-2 : un ouvrier lisait « 31 min » sur un chantier où il n'était pas allé. Sous les
+    chantiers d'une journée partagée, « Mes heures » dit d'où vient la part, une fois ; rien pour un
+    seul chantier, rien sur la page du bureau (ce n'est pas son planning)."""
+    said = "Réparti d'après votre planning."
+    own, office = f"/profil/heures/?semaine={WEEK:%Y-%m-%d}", f"/heures/{worker.pk}/"
+    assert said not in _page(login_client(worker).get(own))
+    workshop = make.worksite(bureau, name="Atelier du Pont")
+    make.step(workshop, bureau, start=MONDAY, end=MONDAY, team=[worker])
+    fictitious_week(worker, bureau)
+    page = _page(login_client(worker).get(own))
+    assert page.count(said) == 1
+    monday = page[: page.index("Mardi")]
+    assert monday.index("Atelier du Pont") < monday.index("Villa des Heures") < monday.index(said)
+    assert said not in _page(login_client(bureau).get(office))
+
+
 def test_no_site_line_before_the_tracking_start_nor_on_a_day_off(clock, site, bureau, worker):
     """Une journée qui ne compte pas (congé, avant le suivi des heures) ne donne aucune ligne."""
     from apps.core.models import SiteSettings

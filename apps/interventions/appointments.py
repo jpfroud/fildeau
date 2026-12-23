@@ -276,6 +276,12 @@ class StepMoment:
         return AppointmentSlot(self.slot).label
 
     @property
+    def spaced(self) -> str:
+        """``when`` avec des espaces autour du tiret des heures, comme les cartes d'intervention
+        du téléphone (« 10:00 – 15:30 », s1-07)."""
+        return self.when.replace("–", " – ") if self.precise else self.when
+
+    @property
     def short(self) -> str:
         """« matin », « après-midi », « 10:00–15:30 » (mois, infobulles) ; rien pour la journée."""
         if self.precise:

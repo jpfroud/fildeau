@@ -247,20 +247,27 @@ class MaterialForm(FieldForm, MaterialFields):
     """Matériel noté sur le terrain."""
 
 
+# ``hx-preserve`` : quand la page revient avec un refus, HTMX y garde le champ et ses fichiers.
+_PHOTOS = {"accept": PHOTO_TYPES, "data-reduce": "", "hx-preserve": "true"}
+
+
 class PhotoForm(FieldForm):
-    """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs) (D-038)."""
+    """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs) (D-038).
+
+    Comme celles d'un chantier (D-682, D-819), la page les montre avant l'envoi et les garde après
+    un refus (core/photo_pick.js) ; ``refused_photos`` : le rang des refusées dans l'envoi."""
+
+    refused_photos: tuple[int, ...] = ()
 
     camera = forms.FileField(
         label="Prendre une photo",
         required=False,
-        widget=forms.FileInput(
-            attrs={"accept": PHOTO_TYPES, "capture": "environment", "data-reduce": ""}
-        ),
+        widget=forms.FileInput(attrs={**_PHOTOS, "capture": "environment"}),
     )
     gallery = MultipleFileField(
         label="Choisir des photos",
         required=False,
-        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        widget=MultipleFileInput(attrs=dict(_PHOTOS)),
     )
     # F1 (D-197, FR-023) : facultative, la même pour les photos de cet envoi.
     label = forms.ChoiceField(
@@ -283,10 +290,11 @@ class PhotoForm(FieldForm):
             return cleaned
         if len(uploads) > attachments.MAX_FILES:
             raise ValidationError(f"Envoyez {attachments.MAX_FILES} photos au plus à la fois.")
-        for name, uploaded in uploads:
+        for rank, (name, uploaded) in enumerate(uploads, 1):
             try:
                 photos.check(uploaded)  # contenu et en-tête seulement : rien n'est décodé
             except ValidationError as error:
+                self.refused_photos += (rank,)
                 self.add_error(name, error)
         cleaned["uploads"] = uploads
         return cleaned
@@ -299,21 +307,17 @@ class PhotoForm(FieldForm):
         occupé (un décodage à la fois, D-065) : les photos suivantes ne sont pas essayées.
         """
         reduced, errors = [], {}
-        for name, uploaded in self.cleaned_data["uploads"]:
+        for rank, (name, uploaded) in enumerate(self.cleaned_data["uploads"], 1):
             try:
                 reduced.append(photos.reduce(uploaded))
             except ValidationError as error:
                 errors.setdefault(name, []).extend(error.error_list)
                 if getattr(error, "code", None) == photos.BUSY:
                     break  # serveur occupé : chaque photo suivante attendrait autant
+                self.refused_photos += (rank,)
         if errors:
             raise ValidationError(errors)
         return reduced
-
-    @property
-    def sent_files(self) -> bool:
-        """Des photos ont été envoyées : le navigateur ne les garde pas si la page revient."""
-        return self.is_bound and bool(self.files)
 
 
 class ReportForm(FieldForm):

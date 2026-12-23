@@ -34,7 +34,7 @@
         <h2 id="mes-chantiers">Mes chantiers du jour</h2>
         {% if lists.sites_today %}
           <ul class="field-list">
-            {% for card in lists.today_items %}{% include "interventions/field/_site_card.html" with anchor=True %}{% endfor %}
+            {% for card in lists.today_items %}{% include "interventions/field/_site_card.html" with in_day=True anchor=True %}{% endfor %}
           </ul>
         {% else %}
           <p>Rien de prévu aujourd'hui.</p>

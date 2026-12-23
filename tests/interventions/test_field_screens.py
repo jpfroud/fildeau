@@ -760,7 +760,10 @@ def test_own_photo_is_removed(field, technicien, planned, django_capture_on_comm
     photo = Attachment.objects.get()
     page = _page(field.get(_url("photos", planned)))
     assert f'action="{_url("photo_remove", planned, photo.pk)}"' in page
-    assert reverse("attachments:serve", args=[photo.pk]) in page
+    assert reverse("attachments:photo_open", args=[photo.pk]) in page
+    # Une grille de vignettes (R10-11, D-819) : ni nom de fichier, ni taille.
+    assert photo.original_name not in page and "Kio" not in page
+    assert "Photo 1 sur 1, ajoutée par" in page
     with django_capture_on_commit_callbacks(execute=True):
         response = field.post(_url("photo_remove", planned, photo.pk))
     assert response.status_code == 302
@@ -774,7 +777,9 @@ def test_a_photo_hidden_by_the_office_is_gone_from_the_field(field, bureau, plan
     _post(field, "photos", planned, {"camera": _jpeg("cachee.jpg")})
     photo = Attachment.objects.get()
     attachments.set_visibility(photo, False, actor=bureau)
-    assert "cachee.jpg" not in _page(field.get(_url("photos", planned)))
+    shown = reverse("attachments:photo_open", args=[photo.pk])
+    page = _page(field.get(_url("photos", planned)))
+    assert shown not in page and "Aucune photo." in page
     end = _page(field.get(_url("visit", planned)))
     assert "Photos (0)" in end and "cachee.jpg" not in end
     response = field.post(_url("photo_remove", planned, photo.pk))

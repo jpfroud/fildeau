@@ -94,7 +94,7 @@ def test_any_assigned_worker_changes_the_label_and_it_is_journalised(
     assert (entry.old_value, entry.new_value, entry.actor) == ("Aucune", "Après", technicien_b)
     page = pages.as_read(colleague.get(response.url).content.decode())
     assert "Étiquette enregistrée." in page
-    assert "Après · ajoutée par" in page
+    assert '<summary class="i-pen"><span>Après</span>' in page
     # Retour à « aucune », journalisé lui aussi.
     colleague.post(_label_url(planned, photo), {"label": ""})
     photo.refresh_from_db()

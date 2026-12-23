@@ -108,8 +108,9 @@ def _file_size(page: Page, link) -> tuple[int, int]:
         return stored.size
 
 
-def _stored_size(page: Page, name: str) -> tuple[int, int]:
-    return _file_size(page, page.get_by_role("link", name=name, exact=True).first)
+def _stored_size(page: Page) -> tuple[int, int]:
+    """La seule photo de l'intervention : sa vignette ne dit pas le nom du fichier (D-819)."""
+    return _file_size(page, page.get_by_role("link", name=re.compile("^Photo 1 sur 1, ")))
 
 
 def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
@@ -166,21 +167,23 @@ def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
     # gstack-timing-ok: le budget de temps est le critère SC-001 lui-même (environ 7 s mesurés).
     assert elapsed < PHOTO_BUDGET_S, f"{elapsed:.1f} s"
     phone.goto(_field_url(number, "photos/"))
-    assert max(_stored_size(phone, photo.name)) == 2048
+    assert max(_stored_size(phone)) == 2048
 
 
 def test_a_choice_emptied_during_preparation_stays_empty(new_context, tmp_path):
-    """Choix vidé pendant la préparation : la photo préparée n'y revient pas (revue de T1)."""
+    """Choix vidé pendant la préparation : la photo préparée n'y revient pas (revue de T1). Ici, la
+    photo d'un rapport « À poursuivre », un champ sans vignettes."""
     token = _token()
     photo = tmp_path / f"videe-{token}.jpg"
     photo.write_bytes(_big_photo())
     number = _planned_today(new_context, token)
     phone = _phone(new_context)
-    phone.goto(_field_url(number, "photos/"))
+    phone.goto(_field_url(number, "terminer/"))
+    phone.get_by_label("À poursuivre", exact=True).check()
     cdp = phone.context.new_cdp_session(phone)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})  # téléphone lent : préparation longue
-    gallery = phone.get_by_label(_label("Choisir des photos"))
-    send = phone.get_by_role("button", name="Envoyer les photos")
+    gallery = phone.locator("input[type=file][name=photo]")
+    send = phone.locator("form.visit-form button.cta")
     gallery.set_input_files(photo)
     expect(send).to_be_disabled()  # préparation en cours
     gallery.set_input_files([])
@@ -189,6 +192,39 @@ def test_a_choice_emptied_during_preparation_stays_empty(new_context, tmp_path):
     cdp.detach()
     assert gallery.evaluate("input => input.files.length") == 0
     expect(phone.get_by_role("status").filter(has_text="Préparation des photos")).to_be_hidden()
+
+
+def test_a_chosen_photo_is_seen_and_taken_out_before_sending(new_context, tmp_path):
+    """Page « Photos » d'une intervention (recette R10-11, R10-9 ; D-819) : les photos choisies se
+    voient et se retirent ; après un refus, le message a toute la largeur, sous les deux tuiles, et
+    les autres restent ; une photo envoyée se retire par la croix de sa vignette."""
+    token = _token()
+    good, other, bad = (tmp_path / f"{name}-{token}.jpg" for name in ("mur", "sol", "abimee"))
+    good.write_bytes(files.image_bytes("JPEG", (400, 300)))
+    other.write_bytes(files.image_bytes("JPEG", (300, 400)))
+    bad.write_bytes(b"\xff\xd8\xff\xe0" + b"pas une photo" * 50)
+    number = _planned_today(new_context, token)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "photos/"))
+    gallery = phone.get_by_label(_label("Choisir des photos"))
+    gallery.set_input_files([good, bad, other])
+    expect(phone.locator(".picked-item")).to_have_count(3)
+    phone.get_by_role("button", name="Retirer la photo 3").click()
+    expect(phone.get_by_text("2 photos choisies")).to_be_visible()
+    phone.get_by_role("button", name="Envoyer les photos").click()
+    expect(phone.locator(".picked-item--refused .picked-name")).to_have_text(bad.name)
+    error, pair = phone.locator("#id_gallery_error"), phone.locator(".file-pair")
+    assert abs(error.bounding_box()["width"] - pair.bounding_box()["width"]) < 2
+    phone.get_by_role("button", name="Retirer la photo 2").click()
+    expect(error).to_have_count(0)
+    phone.get_by_role("button", name="Envoyer les photos").click()
+    _message(phone, "Photo ajoutée.")
+    phone.goto(_field_url(number, "photos/"))
+    expect(phone.locator(".photo-grid > li")).to_have_count(1)
+    expect(phone.get_by_text(good.name)).to_have_count(0)
+    phone.locator(".photo-grid .picked-remove").click()
+    phone.locator(".photo-grid button.danger").click()
+    _message(phone, "Photo retirée.")
 
 
 def test_a_photo_the_phone_reads_but_the_server_refuses_leaves_as_jpeg(new_context, tmp_path):
@@ -204,7 +240,7 @@ def test_a_photo_the_phone_reads_but_the_server_refuses_leaves_as_jpeg(new_conte
     phone.get_by_role("button", name="Envoyer les photos").click()
     _message(phone, "Photo ajoutée.")
     phone.goto(_field_url(number, "photos/"))
-    assert _stored_size(phone, f"plan-{token}.jpg") == (1200, 900)
+    assert _stored_size(phone) == (1200, 900)
 
 
 def test_a_photo_the_phone_cannot_read_leaves_as_it_is(new_context, tmp_path):

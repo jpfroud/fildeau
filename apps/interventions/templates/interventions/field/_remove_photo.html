@@ -1,10 +1,10 @@
-{# Corbeille sur la vignette (s1-09, D-147, D-392) : retrait en deux gestes, sans JavaScript ; l'encadré demande, « Annuler » le referme ; on revient au rapport. #}
+{# Corbeille sur la vignette (s1-09, D-147, D-392) : retrait en deux gestes, sans JavaScript ; l'encadré demande, « Annuler » le referme ; on revient au rapport. Page « Photos » (cross, D-819) : la croix des photos choisies, et l'on revient d'où l'on venait. #}
 <details class="thumb-remove">
-  <summary class="i-trash"><span class="visually-hidden">Retirer la photo {{ label }}</span></summary>
+  <summary class="{% if cross %}picked-remove i-x{% else %}i-trash{% endif %}"><span class="visually-hidden">Retirer la photo {{ label }}</span></summary>
   <form method="post" action="{{ url }}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
     {% csrf_token %}
-    <input type="hidden" name="retour" value="fin">
-    <p>Retirer cette photo ?</p>
+    {% if cross %}{% include "interventions/field/_return.html" %}{% else %}<input type="hidden" name="retour" value="fin">{% endif %}
+    <p>Retirer cette photo&nbsp;?</p>
     <button type="submit" class="danger">Retirer<span class="visually-hidden"> la photo {{ label }}</span></button>
     {% include "core/_cancel.html" %}
     {% include "interventions/field/_send.html" %}

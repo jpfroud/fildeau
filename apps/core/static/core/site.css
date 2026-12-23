@@ -3484,7 +3484,7 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 
 /* Deux tuiles côte à côte : « Prendre une photo » et « Choisir des photos » (D-367). */
 .file-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; }
-.file-pair > .field .file-tile { max-width: none; }
+.file-pair > .field .file-tile { justify-content: flex-start; max-width: none; } /* icônes à la même hauteur (R10-8) */
 /* Une rangée de tuiles, puis une rangée d'aides : la même hauteur dans une rangée, qu'un titre ou
    une aide prenne une ligne ou trois (recette). */
 .file-pair > .field { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
@@ -3901,7 +3901,7 @@ dl.details dd { margin: 0; }
   .emp-leave .emp-after:has(> a) + .emp-after:has(> a) { margin-top: 8px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
      l'écart avec un bouton « Retirer » passé à la ligne, et la rangée ne grandit que de 4 px. */
-  .attachments a.name:not(.photo-name) { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }
+  .attachments a.name { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }
   /* À la largeur de son texte : étiré par « Urgent » et la date, un numéro passait sous la flèche de
      sa rangée à 320 px. */
   table.row-table td.number a, .row-name a { align-self: flex-start; min-height: 44px; margin-block: -6px; }
@@ -4003,9 +4003,6 @@ dl.details dd { margin: 0; }
 /* « Corriger » et « Retirer » (heures et matériel au bureau) : au téléphone, côte à côte sous le
    texte ; à côté de lui, le second passait seul à la ligne. */
 @media (max-width: 47.99rem) { .attachments > li:has(> .button + details.remove) > .name { flex-basis: 100%; } }
-/* Photos du terrain (T026) : la vignette devant le nom, comme sur le rapport (s1-09). */
-.attachments .photo-name { display: flex; align-items: center; gap: 0.75rem; }
-.photo-row-img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--edge-strong); border-radius: 10px; }
 /* Photo au bureau (liste t1, V4) : la vignette à gauche, le nom et les détails à droite, les
    commandes dessous, sur une rangée quand la place suffit. */
 .attachments > li.att-photo { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.2rem 0.75rem; }
@@ -5388,6 +5385,8 @@ table.month .closed-label.emp-holiday { display: block; overflow: visible; -webk
   table.month .closed-long { display: none; }
   table.month .closed-short { display: inline; }
 }
+/* « Fermé » entier dans sa case à 320 px. */
+@media (max-width: 22.5rem) { table.month .closed-label { font-size: 0.625rem; letter-spacing: -0.02em; white-space: nowrap; overflow-wrap: normal; } }
 table.month td.other { background: rgba(0, 0, 0, 0.25); }
 table.month td.other .day-number { color: var(--muted); font-weight: 400; }
 table.month td.closed {
@@ -5527,6 +5526,12 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   .appointments .visit-bar .visit-num { grid-row: 1; grid-column: 3; }
 }
 .appointments .people { margin: 0; }
+/* Très petit téléphone (320 px) : la nature et le numéro tiennent sur leur ligne, sans mot coupé. */
+@media (max-width: 22.5rem) {
+  .appointments .visit-bar a.bar-link { gap: 0.15rem 0.3rem; padding-inline: 0.5rem; }
+  .appointments .visit-bar .bar-kind { white-space: nowrap; }
+  .appointments .visit-bar .visit-num { font-size: 0.8125rem; }
+}
 /* R-32 (relecture sur iPhone) : sous 64rem, l'état et les intervenants d'un rendez-vous sur la
    même rangée, sous l'heure et la barre : trois rangées au lieu de quatre. Les intervenants
    gardent au moins 8rem (l'état passe à la ligne avant eux), rien ne déborde. */
@@ -5534,6 +5539,8 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   ol.appointments > li { grid-template-columns: minmax(0, max-content) minmax(min(100%, 8rem), 1fr); }
   ol.appointments > li > :is(.when, .visit-bar) { grid-column: 1 / -1; }
 }
+/* À 320 px, la pastille d'état passait sur les initiales et les noms : les personnes dessous. */
+@media (max-width: 22.5rem) { ol.appointments > li { grid-template-columns: minmax(0, 1fr); } }
 /* R-33 (relecture sur iPhone) et R-118 (sur le vrai iPad) : les absences listées d'abord ; la
    saisie s'ouvre par « Ajouter une absence », à droite des onglets, à toutes les tailles. */
 .add-absence { margin: 0 0 1.5rem; }
@@ -6149,6 +6156,7 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .field-menu .button {
   --icon: var(--i-dot);
   flex-direction: column;
+  justify-content: flex-start; /* icônes et noms à la même hauteur dans une rangée (R10-8) */
   gap: 0.35rem;
   min-height: 4.75rem;
   padding: 0.6rem 0.35rem;
@@ -6334,6 +6342,7 @@ form.htmx-request .sending { display: block; }
 .job-addr { display: flex; align-items: flex-start; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; line-height: 1.3; }
 .job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.08rem; }
 .job-start, .job-photo, .job-running { position: relative; z-index: 1; margin: 0.4rem 0 0; }
+.job-start { margin-inline: -0.25rem; } /* presque la largeur de la carte, comme s1-07 */
 /* Travail en cours, le temps tourne (recette R14-2) : depuis quand, et « Terminer » à côté. */
 .job-running { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
 .job-running-since { display: flex; flex: 1 1 9rem; align-items: center; gap: 0.35rem; min-width: 0; margin: 0; color: var(--green-text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -6345,19 +6354,19 @@ form.htmx-request .sending { display: block; }
 /* « Ajouter des photos » dans la carte d'une intervention en cours (T-E1, D-359). */
 .job-photo .button { width: 100%; }
 .job-photo .button::before { background-color: var(--cyan); }
-/* Vert vif de la maquette en haut et en bas ; plus sombre derrière le texte blanc, qui reste lisible
-   (contraste 4,5:1, WCAG AA). */
+/* Le vert et les bouts ronds de la maquette (R10-16, D-820). Le texte, gras et d'au moins 18,7 px,
+   est un grand texte (WCAG AA : 3:1) ; derrière lui, le vert donne au moins 3,5:1. */
 .job-start .go {
   width: 100%;
   min-height: var(--touch);
   color: #ffffff;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.1875rem;
+  font-weight: 700;
   background:
-    linear-gradient(180deg, #6fbf0f 0, #5aa50c 10%, #48900e 21%, #3b7e0c 32%, #35760b 66%, #3d850a 84%, #52a306) padding-box,
+    linear-gradient(180deg, #72c617 0, #62b007 10%, #4f9a10 26%, #469300 66%, #4c9a0c 88%, #5aab05) padding-box,
     linear-gradient(180deg, #cbe6a0, #a4e048 22%, #9ae02c 72%, #aef018) border-box;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 999px;
   box-shadow: 0 0 12px rgba(120, 230, 50, 0.32);
 }
 @media (hover: hover) { .job-start .go:hover { box-shadow: 0 0 18px rgba(120, 230, 50, 0.5); } }
@@ -7258,6 +7267,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media (max-width: 26rem) {
   .person--pick .status { grid-column: 1 / -1; }
 }
+/* À 320 px, les noms ont la place du vide autour du portrait. */
+@media (max-width: 22.5rem) { .person--pick { column-gap: 0.7rem; padding-left: 0.6rem; } }
 .urg-one { margin: 0 0 0.4rem; font-weight: 600; }
 @media (max-width: 47.99rem) {
   .urg-form > .actions { position: sticky; z-index: 5; bottom: calc(4.6rem + env(safe-area-inset-bottom)); margin: 1rem -0.9rem 0; padding: 0.9rem 0.9rem 0.5rem; background: linear-gradient(180deg, transparent, var(--bg) 0.8rem); }
@@ -8281,16 +8292,34 @@ p > .fin-recap-link { padding-inline: 0; }
 .picked-name { grid-area: 1 / 1; align-self: end; max-height: 2.6em; margin: 0.4rem; overflow: hidden; color: var(--muted); font-size: 0.75rem; line-height: 1.3; overflow-wrap: anywhere; }
 .picked-item--drawn .picked-name { display: none; }
 /* 44 px pour le doigt, dans le coin ; à l'œil, un petit rond sombre qui laisse voir la photo. */
-button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 0.84375rem, transparent 0.90625rem); border: 0; border-radius: 0; box-shadow: none; }
+:is(button, summary).picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 0.84375rem, transparent 0.90625rem); border: 0; border-radius: 0; box-shadow: none; }
 .picked-remove::before { width: 1.15rem; height: 1.15rem; background-color: #ffffff; }
-button.picked-remove:focus-visible { outline-offset: -3px; }
+:is(button, summary).picked-remove:focus-visible { outline-offset: -3px; }
 .picked-item--refused { border: 2px solid var(--danger-text); }
 .picked-item--refused .picked-name { align-self: center; margin-top: 1.6rem; }
 .picked-item--refused::after { content: "Refusée"; position: absolute; right: 0; bottom: 0; left: 0; padding: 0.1rem 0.25rem; color: #ffffff; font-size: 0.8rem; font-weight: 700; text-align: center; background: rgba(120, 12, 12, 0.92); }
 .file-pair:has(+ .picked .picked-item) .file-tile-status { display: none; }
 .file-pair:has(+ .picked .picked-item) .file-tile { min-height: 5rem; }
 .file-pair > .field:not(.touch-only):has(> .errorlist) { display: contents; }
-.file-pair > .field:has(> .errorlist) > .file-tile { align-self: start; }
+/* Page « Photos » d'une intervention (R10-11, D-819) : les photos envoyées, trois par rangée au
+   téléphone, avec la croix des photos choisies ; ouvertes, l'étiquette et la question du retrait
+   prennent la largeur de la vignette, dessous. */
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.6rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+@media (min-width: 64rem) { .photo-grid { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); } }
+.photo-grid > li { position: relative; min-width: 0; }
+.photo-grid .picked-item { color: var(--text); text-decoration: none; }
+.photo-grid .picked-item:not(.picked-item--drawn) { --icon: var(--i-image); place-items: center; }
+.photo-tag > summary { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: var(--touch); color: var(--cyan); font-size: 0.875rem; font-weight: 600; list-style: none; cursor: pointer; }
+.photo-tag > summary::-webkit-details-marker { display: none; }
+.photo-tag > summary::before { flex: none; width: 0.95rem; height: 0.95rem; background-color: currentColor; }
+@media (max-width: 22.5rem) { .photo-tag > summary { font-size: 0.8125rem; } .photo-tag > summary::before { display: none; } }
+.photo-tag-text { margin: 0.35rem 0; font-size: 0.875rem; font-weight: 600; text-align: center; }
+.photo-tag > .photo-label { display: grid; margin: 0 0 0.5rem; }
+.photo-tag > .photo-label > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.photo-tag > .photo-label > :is(select, button) { width: 100%; min-width: 0; padding-inline: 0.4rem; font-size: 0.9rem; }
+.photo-grid .thumb-remove[open] > summary { background: radial-gradient(circle, #8b1a28 0 0.84375rem, transparent 0.90625rem); }
+@media (max-width: 22.5rem) { .photo-tag > .photo-label > select { padding: 0 1.3rem 0 0.35rem; font-size: 0.8125rem; background-position: right 0.2rem center; } }
+.photo-grid .thumb-remove .button.secondary { width: 100%; margin-top: 0.4rem; padding-inline: 0.4rem; font-size: 0.9rem; }
 .file-pair > .field > .errorlist { grid-column: 1 / -1; }
 /* Équipe d'une étape (R46-2, D-684) : les sous-traitants à part, sous leur titre. */
 .pick-title { margin: 0.8rem 0 0.1rem; color: var(--label); font-weight: 600; }

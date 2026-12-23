@@ -471,9 +471,10 @@ def test_the_day_of_a_technician_follows_the_order_of_the_day(
     assert _names(other.items) == ["Pose du jour", job.number, "Raccords tardifs"]
     page = _home(login_client(technicien))
     assert page.index(job.number) < page.index("Pose du jour") < page.index("Raccords tardifs")
-    # Le moment, après le point de « {% dot %} » (D-407) ; rien pour toute la journée.
-    assert page.count('class="ws-job-moment"') == 1
-    assert '<span class="dot"> </span><span class="ws-job-moment">13:30–16:00</span>' in page
+    # Sous son jour, l'horloge et l'heure comme un dépannage ; les dates sont lues (R10-15, D-820).
+    assert page.count("ws-job-moment") == 1
+    clock = '<span class="job-when i-clock"><span><span class="job-time ws-job-moment">'
+    assert f"{clock}13:30 – 16:00</span>" in page
 
 
 def test_a_step_comes_before_a_job_of_the_same_moment(monday, bureau, technicien):

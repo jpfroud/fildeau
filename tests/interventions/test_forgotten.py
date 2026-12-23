@@ -199,7 +199,7 @@ def test_he_adds_material_and_photos_then_takes_back_his_own(field, signed, tech
     assert "Matériel retiré." in page and "ajouté après la signature" not in page
 
     page = _page(field.get(_url("photos", signed)))
-    assert "Confirmer le retrait" not in page
+    assert "Retirer la photo" not in page
     assert "Changer<span" not in page  # aucune étiquette ne change plus
     data = {"token": uuid.uuid4(), "gallery": [files.image("oubli.jpg", "JPEG", (64, 48))]}
     page = _page(field.post(_url("photos", signed), data, follow=True))
@@ -219,8 +219,17 @@ def test_an_addition_from_the_report_comes_back_to_the_sheet(field, signed):
     assert _url("visit", signed) not in page
 
 
-@pytest.mark.parametrize("name", ["start", "hours", "report", "visit"])
-def test_everything_else_stays_closed(field, signed, technicien, today, name):
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [
+        ("start", "L'intervention {} est « Terminée » : dites au bureau ce qui doit"),
+        # Ce qui était saisi n'est pas gardé : la phrase le dit d'abord (R11-1, D-817).
+        ("hours", "gardées : l'intervention {} est déjà « Terminée », dites au bureau ce qui doit"),
+        ("report", "gardé : l'intervention {} est déjà « Terminée », dites au bureau ce qui doit"),
+        ("visit", "l'intervention {} est déjà « Terminée », dites au bureau ce qui doit"),
+    ],
+)
+def test_everything_else_stays_closed(field, signed, technicien, today, name, said):
     before = (_attested(signed), signed.report, signed.version)
     data = {
         "token": uuid.uuid4(),
@@ -234,7 +243,7 @@ def test_everything_else_stays_closed(field, signed, technicien, today, name):
         "shown": field_ends.shown(signed),
     }
     page = _page(field.post(_url(name, signed), data, follow=True))
-    assert f"L'intervention {signed.number} est « Terminée » : dites au bureau ce qui doit" in page
+    assert said.format(signed.number) in page
     signed.refresh_from_db()
     assert (_attested(signed), signed.report, signed.version) == before
     assert signed.status == Status.TERMINEE and signed.time_entries.count() == 1
@@ -264,7 +273,7 @@ def test_an_addition_of_another_day_asks_the_office(field, signed, technicien):
     MaterialLine.objects.filter(pk=line.pk).update(created_at=yesterday)
     Attachment.objects.filter(pk=photo.pk).update(uploaded_at=yesterday)
     assert "Confirmer le retrait" not in _page(field.get(_url("material", signed)))
-    assert "Confirmer le retrait" not in _page(field.get(_url("photos", signed)))
+    assert "Retirer la photo" not in _page(field.get(_url("photos", signed)))
     for name, pk in (("material_remove", line.pk), ("photo_remove", photo.pk)):
         assert fieldwork.NOT_TODAY in _page(field.post(_url(name, signed, pk), follow=True))
     line.refresh_from_db()

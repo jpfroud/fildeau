@@ -346,3 +346,5 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
 details.restore > summary { list-style: none; }
 details.restore > summary::-webkit-details-marker { display: none; }
 details.restore[open] > summary { margin-bottom: 0.5rem; }
+/* À 320 px, « Échéance dépassée » et « Échéance proche » tiennent sur une ligne. */
+@media (max-width: 22.5rem) { .vehicle-state .status { padding: 0 0.55rem 0 0.5rem; font-size: 0.8125rem; white-space: nowrap; } }

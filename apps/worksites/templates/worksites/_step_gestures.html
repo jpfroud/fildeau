@@ -1,0 +1,34 @@
+{# « ⋯ » d'une étape (D-803) : tous les gestes permis, sauf celui de sa ligne (« leads »). Il s'ouvre dans la carte, sans script ; « Retirer » y pose encore sa question. #}
+<details class="ws-gestures">
+  <summary class="i-more"><span class="visually-hidden">Autres gestes de l'étape {{ step.position }}</span></summary>
+  <div class="ws-gestures-list">
+    {% if step.can_act and not step.leads %}
+      {% if step.is_done %}
+        <form method="post" action="{% url 'worksites:step_reopen' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary i-refresh">Rouvrir<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+      {% else %}
+        <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary i-check">Terminer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+      {% endif %}
+    {% endif %}
+    {% if step.can_announce and not step.leads %}
+      <a class="button secondary i-calendar" href="{% url 'worksites:step_announce' number step.pk %}">Annoncer la fin<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
+    {% endif %}
+    <a class="button secondary i-camera" href="{% url 'worksites:photo_add' number %}?etape={{ step.pk }}">Photo<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
+    <a class="button secondary i-pen" href="{% url 'worksites:observation_add' number %}?etape={{ step.pk }}">Observation<span class="visually-hidden"> sur l'étape {{ step.position }}</span></a>
+    {% if office %}
+      <a class="button secondary i-edit" href="{% url 'worksites:step_edit' number step.pk %}">Modifier<span class="visually-hidden"> l'étape {{ step.position }}</span></a>
+      {% if not step.is_done %}
+        <a class="button secondary i-calendar" href="{% url 'worksites:steps_shift' number %}?etape={{ step.pk }}">Décaler la suite<span class="visually-hidden"> dès l'étape {{ step.position }}</span></a>
+        {% if not step.photos and not step.observations and not step.has_extras %}
+          <details class="remove">
+            <summary class="button secondary i-trash">Retirer<span class="visually-hidden"> l'étape {{ step.position }}</span></summary>
+            <form method="post" action="{% url 'worksites:step_remove' number step.pk %}">
+              {% csrf_token %}
+              <p>Retirer l'étape {{ step.position }} « {{ step.label }} » ? Elle serait à ressaisir.</p>
+              <div class="actions"><button type="submit" class="danger">Retirer l'étape</button>{% include "core/_cancel.html" %}</div>
+            </form>
+          </details>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  </div>
+</details>

@@ -115,29 +115,26 @@ def _step_block(page, step_):
     return page[start : page.index("</li>", start)]
 
 
-def test_only_the_working_step_keeps_its_row_of_gestures(field, office, site, bureau, technicien):
-    """Comme la maquette s1-10 : au terrain, l'étape en cours garde sa rangée de gestes ;
-    une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer » en un mot. Le bureau
-    garde tous ses gestes."""
+def test_only_the_working_step_has_its_own_button(field, office, site, bureau, technicien):
+    """Comme la maquette s1-10 (D-803) : l'étape en cours a « Terminer » sur sa ligne ; une étape
+    terminée ou à venir n'a que « ⋯ », avec « Rouvrir » ou « Terminer », au terrain comme au
+    bureau."""
     done = make.step(site, bureau, label="Dépose", team=[technicien])
     make.finish(done, technicien)
     current = make.step(site, bureau, label="Colonnes", team=[technicien])
     later = make.step(site, bureau, label="Finitions", start=make.workday(7), team=[technicien])
-    page = field.get(_detail(site)).content.decode()
-    done_block, current_block, later_block = (
-        _step_block(page, step_) for step_ in (done, current, later)
-    )
-    assert 'class="link-button">Rouvrir<' in done_block
-    assert 'class="link-button">Terminer<' in later_block
-    for quiet in (done_block, later_block):
-        assert "ws-step-actions" not in quiet and "?etape=" not in quiet
-    assert 'class="ws-done i-check">Terminer<' in current_block
-    assert f"?etape={current.pk}" in current_block
-    office_page = office.get(_detail(site)).content.decode()
-    for step_ in (done, current, later):
-        assert "ws-step-actions" in _step_block(office_page, step_)
-    assert 'class="link-button">Rouvrir<' not in office_page
-    assert 'class="link-button">Terminer<' not in office_page
+    for client in (field, office):
+        page = client.get(_detail(site)).content.decode()
+        done_block, current_block, later_block = (
+            _step_block(page, step_) for step_ in (done, current, later)
+        )
+        assert 'class="secondary i-refresh">Rouvrir<' in done_block
+        assert 'class="secondary i-check">Terminer<' in later_block
+        for quiet in (done_block, later_block):
+            assert "ws-step-bar" not in quiet and "ws-done" not in quiet
+        assert "ws-step-bar" in current_block
+        assert 'class="ws-done i-check">Terminer<' in current_block
+        assert f"?etape={current.pk}" in current_block
 
 
 def test_invoiced_refusal_never_names_the_invoice(field, site, step, bureau, technicien):
@@ -470,7 +467,7 @@ def test_three_tiles_on_the_phone_of_the_team_four_at_the_office(field, office, 
     # Au bureau, la même rangée à ses deux places, dont une seule se montre (D-610).
     assert _tiles(page) == ["photo", "doc", "note", "extra"] * 2
     url = reverse("worksites:extra_add", args=[site.number])
-    assert f'href="{url}">Travaux supplé&shy;mentaires</a>' in page
+    assert f'href="{url}">Travaux supplémentaires</a>' in page
     services.cancel(site, actor=bureau)
     assert _tiles(office.get(_detail(site)).content.decode()) == []
 

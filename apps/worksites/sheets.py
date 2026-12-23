@@ -280,15 +280,18 @@ class StepView:
     outsiders: tuple = ()  # bureau seulement : les sous-traitants, un par ligne (``crew.Outsider``)
     shut: str = ""  # tous ses jours sont fermés (R28-2, D-684), pour tous ceux qui voient la fiche
     moment: str = ""  # spec 024 : vide pour « Toute la journée »
-    done_by: str = ""  # bureau seulement
+    # Étape terminée : quand et par qui pour le bureau ; ailleurs, le jour, à la place d'une fin
+    # annoncée (R38-7, D-803).
+    finished: str = ""
+    was_announced: bool = False  # la fin annoncée que ``finished`` remplace
     # Début et fin, pour la ligne « En cours : …, jusqu'au … » de la carte (lot L5, C-B1).
     start: date | None = None
     end: date | None = None
-    # Rangée de gestes (photo, observation…) : le bureau partout, le terrain sur l'étape en
-    # cours, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
+    # Ses gestes (« ⋯ », D-803) : le bureau partout, l'ouvrier sur l'étape où l'on travaille et sur
+    # les siennes, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
     gestures: bool = False
     # Fin annoncée par un sous-traitant (lot F11, FR-025), montrée à tous ceux qui voient la
-    # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe, dans la rangée de gestes.
+    # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe.
     announced: str = ""
     announced_note: str = ""
     # Écart d'une fin annoncée après la fin prévue (V7, D-534) : « 3 jours après la fin prévue ».
@@ -304,8 +307,14 @@ class StepView:
 
     @property
     def working(self) -> bool:
-        """Étape en cours ou en retard : celle où l'on travaille, avec tous ses gestes."""
+        """Étape en cours ou en retard : celle où l'on travaille."""
         return self.state in (states.CURRENT, states.LATE)
+
+    @property
+    def leads(self) -> bool:
+        """Son bouton principal a sa ligne sous la carte : « Terminer », ou « Annoncer la fin »
+        pour un sous-traitant ; tous les autres gestes sont dans « ⋯ » (D-803)."""
+        return self.gestures and self.working and (self.can_act or self.can_announce)
 
     @property
     def tone(self) -> str:
@@ -651,6 +660,16 @@ def step_moment(step: Step) -> str:
     return "" if moment.all_day else moment.when
 
 
+def finished_text(step: Step, *, office: bool) -> str:
+    """Une étape terminée ne dit plus la fin annoncée, mais le jour où elle l'a été (R38-7) ; le
+    bureau lit toujours l'heure et la personne."""
+    if step.done_at is None:
+        return ""
+    if office:
+        return f"Terminée {_when(step.done_at, step.done_by)}"
+    return done_on(step) if step.announced_end else ""
+
+
 def done_on(step: Step) -> str:
     """« Terminée le 26.01.2027 » ; vide tant qu'elle ne l'est pas."""
     if step.done_at is None:
@@ -659,9 +678,12 @@ def done_on(step: Step) -> str:
 
 
 def _announced(step: Step) -> date | None:
-    """Fin annoncée, tant qu'elle vaut encore : une étape déplacée après elle (« Modifier »,
-    « Décaler la suite ») n'a plus de fin annoncée ; l'historique la garde (D-685, D-801)."""
-    if step.announced_end is None or step.announced_end < step.start_date:
+    """Fin annoncée, tant qu'elle vaut encore : une étape terminée, ou déplacée après elle
+    (« Modifier », « Décaler la suite »), n'a plus de fin annoncée ; l'historique la garde
+    (D-685, D-801, D-803)."""
+    if step.done_at is not None or step.announced_end is None:
+        return None
+    if step.announced_end < step.start_date:
         return None
     return step.announced_end
 
@@ -998,13 +1020,14 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
             end_date=step.end_date,
             today=today,
         )
+        can_act = can_act_on_step(user, step, worksite=worksite)
         if office:
             gestures = not frozen
         elif user.is_subcontractor:
             in_team = any(member.pk == user.pk for member in step.team.all())
             gestures = not frozen and in_team and state != states.DONE
         else:
-            gestures = not frozen and state in (states.CURRENT, states.LATE)
+            gestures = not frozen and (can_act or state in (states.CURRENT, states.LATE))
         shown = by_step.get(step.pk, [])
         team = list(step.team.all()) if office else []
         step_views.append(
@@ -1021,7 +1044,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 photos=tuple(shown[:THUMBS_SHOWN]),
                 more=max(0, len(shown) - THUMBS_SHOWN),
                 observations=tuple(notes.get(step.pk, ())),
-                can_act=can_act_on_step(user, step, worksite=worksite),
+                can_act=can_act,
                 team=team_names(person for person in team if not person.is_subcontractor),
                 outsiders=tuple(
                     crew.outsider(person, step, today, moving=not frozen)
@@ -1029,7 +1052,8 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                     if person.is_subcontractor
                 ),
                 shut=closed_steps.get(step.pk, ""),
-                done_by=_when(step.done_at, step.done_by) if office else "",
+                finished=finished_text(step, office=office),
+                was_announced=step.done_at is not None and step.announced_end is not None,
                 gestures=gestures,
                 announced=announced_text(step),
                 announced_gap=announced_gap(step),

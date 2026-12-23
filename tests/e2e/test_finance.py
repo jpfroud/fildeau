@@ -187,7 +187,10 @@ def _set_rate(page: Page, amount: str) -> None:
 def _finish(page: Page, sheet: str, rank: int) -> None:
     """« Terminer l'étape n » ; le rappel sans photo, s'il vient, est confirmé (FR-012)."""
     page.goto(f"{BASE_URL}{sheet}")
-    page.get_by_role("button", name=f"Terminer l'étape {rank}").click()
+    finish = page.get_by_role("button", name=f"Terminer l'étape {rank}")
+    if not finish.is_visible():  # une étape à venir : dans « ⋯ » (D-803)
+        page.locator(".ws-step").nth(rank - 1).locator(".ws-gestures > summary").click()
+    finish.click()
     reminder = page.get_by_role("button", name="Terminer quand même")
     finished = page.get_by_text(re.compile(r"^Étape « .+ » terminée\.$"))
     expect(reminder.or_(finished)).to_be_visible()

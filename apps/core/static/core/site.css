@@ -3713,6 +3713,11 @@ details.list-exports > summary::-webkit-details-marker { display: none; }
 /* Compte, exports et ordre d'une liste sur une ligne. */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.5rem; }
 .list-head p, .list-head .actions { margin: 0; }
+/* Au doigt, un lien de cette phrase (« Effacer les filtres », « Voir tous ») se touche sur 44 px,
+   sans pousser les lignes voisines. */
+@media (pointer: coarse) {
+  .list-head p a { display: inline-block; margin-block: -0.75rem; padding-block: 0.75rem; }
+}
 /* « Suivi » (décision 27) : entre les onglets et la première carte, une seule ligne, le nombre
    d'interventions à gauche et « Filtrer » à droite, dans la même case de grille (le pli ouvert
    s'étend dessous) ; les phrases d'aide et les exports viennent sous la liste. Au bureau, les
@@ -5251,9 +5256,11 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
 }
 .planning-card { padding-top: 0.85rem; }
 .planning-card .table-wrap { margin: 0 -0.35rem; border: 0; background: none; box-shadow: none; }
-/* Au téléphone, la semaine commence aussi avant 300 px (retouche 1 de look-c). */
+/* Au téléphone, chaque jour est déjà une carte : pas de second cadre autour de la semaine, qui
+   garde la largeur du mois et du jour (vu sur l'iPhone le 23.12.2026). */
 @media (max-width: 47.99rem) {
-  .planning-card { padding-top: 0.7rem; }
+  .card.planning-card { padding: 0; border: 0; background: none; box-shadow: none; }
+  .card.planning-card::before, .card.planning-card::after { content: none; }
 }
 
 /* Repères des intervenants (FR-009, FR-010, D-073) : couleur claire et texte sombre, jamais la

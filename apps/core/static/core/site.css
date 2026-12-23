@@ -3583,14 +3583,18 @@ details.list-exports > summary::-webkit-details-marker { display: none; }
 @media (min-width: 48.01rem) {
   table.row-table td.row-where { min-width: 7.5rem; }
 }
-/* Filtres choisis du Suivi (relecture du Safari d'iPhone, R-20) : un par ligne, le filtre et sa
-   valeur, puis « Retirer » (46 px) ; la valeur longue passe à la ligne, le bouton reste. Au
-   bureau, les champs sont ouverts sous les yeux : seul le filtre venu d'une fiche (« Voir
-   toutes », lot L5), qui n'a pas de champ, reste écrit. */
-.shown-filters { list-style: none; display: grid; gap: 0.4rem; padding: 0; margin: 0 0 0.9rem; }
-.shown-filters > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0.2rem 0.2rem 0.85rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
-.shown-filters > li > span { min-width: 0; overflow-wrap: anywhere; }
-.shown-filters > li > .button { flex: none; }
+/* Filtres choisis du Suivi (R-20 ; recette, R22-11) : de petites étiquettes, plusieurs par ligne,
+   avec une croix ; toute l'étiquette enlève son filtre (44 px au doigt, 32 px à l'œil). Champs
+   ouverts, ils disent déjà les filtres : les étiquettes se cachent. Seul reste écrit le filtre
+   venu d'une fiche (« Voir toutes », lot L5), qui n'a pas de champ. */
+.shown-filters { list-style: none; display: flex; flex-wrap: wrap; gap: 0 0.4rem; padding: 0; margin: 0 0 0.4rem; }
+.shown-filters > li { min-width: 0; }
+.shown-filters a { display: flex; align-items: center; min-height: var(--touch); color: var(--text); text-decoration: none; }
+.shown-filter { display: flex; align-items: center; gap: 0.4rem; min-width: 0; min-height: 2rem; padding: 0.2rem 0.6rem 0.2rem 0.75rem; font-size: 0.875rem; line-height: 1.2; background: var(--card); border: 1px solid var(--edge-strong); border-radius: 1rem; }
+.shown-filter-text { min-width: 0; overflow-wrap: anywhere; }
+.shown-filter::after { content: ""; flex: none; width: 0.9rem; height: 0.9rem; background-color: var(--accent); -webkit-mask: var(--i-x) center / contain no-repeat; mask: var(--i-x) center / contain no-repeat; }
+@media (hover: hover) { .shown-filters a:hover .shown-filter { border-color: rgba(34, 211, 245, 0.6); } }
+.list-top:has(> .filters-fold[open]) ~ #tracking-results .shown-filters > li:not(.shown-filter--place) { display: none; }
 @media (min-width: 64rem) {
   @supports selector(::details-content) {
     .shown-filters > li:not(.shown-filter--place) { display: none; }
@@ -5064,8 +5068,9 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   }
   .list-bar > .tabs, .planning-bar > .tabs { flex: 1 1 100%; min-width: 0; }
 }
+/* Petit téléphone : « À facturer (728) » reste entier à côté des deux autres (recette, R22-12). */
 @media (max-width: 23.99rem) {
-  .tabs a { padding: 0 0.25rem; }
+  .tabs a { padding: 0 0.25rem; font-size: 0.875rem; }
 }
 /* Une seule taille d'onglets au bureau (décision 16, N-F9) : partout celle des listes, un
    groupe de 40 px (liens de 32 px dans le cadre de 3 px), les vues du planning et les
@@ -9256,8 +9261,19 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .search-field .search-line { display: flex; align-items: stretch; gap: 0.6rem; }
 .search-field .search-line input[type="search"] { flex: 1 1 auto; min-width: 0; }
 .search-field .search-line button { flex: none; }
+.search-field .search-line button::before { display: none; }
+/* Petit téléphone (recette, R09-20) : le bouton devient une loupe, celle du champ s'efface, et
+   « Nom, adresse, numéro… » se lit en entier. */
+@media (max-width: 25rem) {
+  .search-field.i-search::before { display: none; }
+  .search-field .search-line input[type="search"] { padding-left: 0.85rem; }
+  .search-field .search-line button { width: 3.25rem; padding-inline: 0; }
+  .search-field .search-line button::before { display: block; }
+  .search-field .search-line button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .search-group { margin: 0 0 1rem; }
-.search-group .card-head { flex-wrap: wrap; }
+/* « Voir tout » reste sur la ligne du titre : le nombre passe dessous s'il le faut (recette, R22-12). */
+.search-group .card-head { align-items: flex-start; }
 .search-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; min-width: 0; margin: 0; font-size: 1.15rem; }
 .search-group-name { overflow-wrap: anywhere; }
 .search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }

@@ -381,6 +381,9 @@ def test_active_filters_count_what_was_chosen():
     assert tracking.active_filters({"etat": "toutes", "adresse": " Rue "}) == 2
     assert tracking.active_filters({"priorite": "inconnue"}) == 1  # invalide, mais choisi
     assert tracking.active_filters({"page": "2", "autre": "x"}) == 0  # hors des filtres
+    # « Du » et « Au » : une seule période, comme son étiquette (recette, R22-11).
+    assert tracking.active_filters({"du": "01.12.2026", "au": "21.12.2026"}) == 1
+    assert tracking.active_filters({"au": "21.12.2026"}) == 1
 
 
 def test_search_is_written_in_the_bar_not_under_filtrer(office, world):
@@ -435,8 +438,9 @@ def test_a_building_from_its_sheet_is_an_exact_filter(office, bureau):
     assert sorted(found) == sorted([here.number, common.number])
     page = office.get(URL, {"etat": "toutes", "immeuble": one.pk}).content.decode()
     assert (
-        f'<li class="shown-filter--place"><span>Immeuble : <strong>{escape(str(one))}</strong>'
-        '</span> <a class="button secondary" href="/suivi/?etat=toutes">Retirer'
+        '<li class="shown-filter--place"><a href="/suivi/?etat=toutes">'
+        '<span class="visually-hidden">Retirer le filtre </span><span class="shown-filter">'
+        f'<span class="shown-filter-text">Immeuble : <strong>{escape(str(one))}</strong>'
     ) in page
     # Gardé quand on change un autre filtre, et dans les fichiers exportés.
     assert f'name="immeuble" value="{one.pk}"' in page
@@ -449,36 +453,57 @@ def test_a_place_from_its_sheet_is_an_exact_filter(office, bureau):
     _, flat, here, _, _ = _neighbours(bureau)
     assert _found(office, etat="toutes", lieu=flat.pk) == [here.number]
     page = office.get(URL, {"etat": "toutes", "lieu": flat.pk}).content.decode()
-    assert (
-        f'<li class="shown-filter--place"><span>Lieu : <strong>{escape(str(flat))}</strong>' in page
-    )
+    assert f'<span class="shown-filter-text">Lieu : <strong>{escape(str(flat))}</strong>' in page
+    assert page.count('<li class="shown-filter--place">') == 1
 
 
 def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau):
     """Relecture du Safari d'iPhone (R-20) : « Filtrer (3) » ne disait pas lesquels, et le nom
-    d'une régie venue par « Voir toutes » n'était écrit nulle part. Chaque filtre a sa ligne et
-    son « Retirer », qui garde les autres ; l'état par défaut n'en est pas un."""
+    d'une régie venue par « Voir toutes » n'était écrit nulle part. Chaque filtre a son
+    étiquette ; la toucher l'enlève et garde les autres (recette, R22-11) ; l'état par défaut
+    n'en est pas un."""
     query = {"etat": "terminee", "demandeur": "Régie Exemple", "du": "01.12.2026", "page": "2"}
     page = office.get(URL, query).content.decode()
-    shown = re.findall(r'<li><span>(.*?)</span> <a class="button secondary" href="(.*?)">', page)
-    assert shown == [
+    label = (
+        r'<li><a href="(.*?)"><span class="visually-hidden">Retirer le filtre </span>'
+        r'<span class="shown-filter"><span class="shown-filter-text">(.*?)</span></span></a></li>'
+    )
+    assert [(text, link) for link, text in re.findall(label, page)] == [
         (
             "État : <strong>Terminée</strong>",
             "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
         ),
         ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),
         (
-            "Du : <strong>01.12.2026</strong>",
+            "Dès le <strong>01.12.2026</strong>",
             "/suivi/?etat=terminee&amp;demandeur=R%C3%A9gie+Exemple",
         ),
     ]
-    assert page.count('<span class="visually-hidden"> le filtre ') == 3
     # « En cours et à venir » est l'état par défaut : aucune ligne, aucun filtre compté.
     page = office.get(URL, {"etat": "a_traiter"}).content.decode()
     assert "shown-filters" not in page
     # Un filtre invalide : la liste n'est pas montrée, ses lignes non plus.
     page = office.get(URL, {"du": "hier", "demandeur": "Régie Exemple"}).content.decode()
     assert "corrigez le filtre signalé" in page and "shown-filters" not in page
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "written"),
+    [
+        ("01.12.2026", "21.12.2026", "Du <strong>01.12 au 21.12.2026</strong>"),
+        ("15.12.2026", "10.01.2027", "Du <strong>15.12.2026 au 10.01.2027</strong>"),
+        ("21.12.2026", "21.12.2026", "Le <strong>21.12.2026</strong>"),
+        ("", "21.12.2026", "Jusqu&#x27;au <strong>21.12.2026</strong>"),
+    ],
+)
+def test_a_period_is_one_label(office, bureau, start, end, written):
+    """Recette, R22-11 : « Du » et « Au » faisaient deux étiquettes pour une seule période ; la
+    toucher enlève les deux dates et garde le reste."""
+    page = office.get(URL, {"etat": "toutes", "du": start, "au": end}).content.decode()
+    assert f'<span class="shown-filter-text">{written}</span>' in page
+    assert page.count('<span class="shown-filter">') == 2  # l'état et la période
+    [link] = re.findall(r'<li><a href="([^"]*)">(?:(?!</a>).)*' + re.escape(written), page)
+    assert link == "/suivi/?etat=toutes"
 
 
 @pytest.mark.parametrize("value", ["999999", "abc"])

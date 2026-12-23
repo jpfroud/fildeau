@@ -50,7 +50,7 @@ def test_a_long_name_is_shown_whole_under_clients_and_agencies(bureau, login_cli
     assert "Clients et régies" in page and "Demandeurs" not in page
     assert f'<span class="row-card-title clamp-2">{name}</span>' in page
     assert len(name) > 100
-    assert '<button type="submit">Rechercher</button>' in page
+    assert '<button type="submit" class="i-search"><span>Rechercher</span></button>' in page
 
 
 def test_people_with_their_current_place(bureau, django_assert_max_num_queries):

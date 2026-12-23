@@ -3154,6 +3154,12 @@ table.row-table td.iv-cell { display: none; }
 .iv-card a.row-go { right: 0; }
 .iv-card--alone { padding: 0.55rem 3.4rem 0.55rem 0.9rem; background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96)); border: 1px solid var(--edge); border-radius: 12px; }
 .iv-card--alone a.row-go { right: 0.4rem; }
+/* Petit téléphone : l'objet prend toute la largeur et l'état passe dessous ; « Remplacement » ne se
+   coupe plus au milieu du mot. */
+@media (max-width: 23.99rem) {
+  .iv-card { grid-template-areas: "title title" "state state" "when when" "where where" "meta meta" "extra extra"; }
+  .iv-state { flex-flow: row wrap; align-items: center; justify-self: start; }
+}
 @media (max-width: 63.99rem) {
   table.row-table tbody tr:has(> td.iv-cell) > td:not(.iv-cell, .row-action) { display: none; }
   table.row-table tbody tr > td.iv-cell { display: block; padding: 0.2rem 0.9rem; }
@@ -9436,6 +9442,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .search-group { margin: 0 0 1rem; }
 /* « Voir tout » reste sur la ligne du titre : le nombre passe dessous s'il le faut (recette, R22-12). */
 .search-group .card-head { align-items: flex-start; }
+.search-group .card-head > .see-all { flex: none; margin-block: calc((var(--touch) - 1.5rem) / -2); white-space: nowrap; }
 .search-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; min-width: 0; margin: 0; font-size: 1.15rem; }
 .search-group-name { overflow-wrap: anywhere; }
 .search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }

@@ -1594,7 +1594,8 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
   étaient des essais en retard sur l'application, corrigés un sujet par commit ; `test_intake` est laissé à l'agent des
   bons. Rejoués avec les polices de la CI : `test_kept_input` et `test_requests` verts ;
   `test_finance`, `test_stabilisation`, `test_phone_forms` et `test_phone_targets`, 59 réussis et 2 échecs : joué avant
-  tout mouvement de dépôt, `test_phone_targets` trouve un journal vide, sans rien à mesurer (vert dans l'ordre habituel).
+  tout mouvement de dépôt, `test_phone_targets` trouvait un journal vide, sans rien à mesurer ; il fait depuis son propre
+  mouvement.
 - **Autres parcours joués ensuite**, 24 fichiers : 145 réussis et 5 échecs, plus 12 vus juste avant (`test_chat`,
   `test_bexio`, `test_chat_phone`) ; tous venaient des essais, corrigés et rejoués verts. `test_phone_shell` : 37 réussis.
 - **Reste** : les parcours pas encore joués sur la version commune (`test_shell`, `test_home_phone`, `test_search`,
@@ -1603,8 +1604,12 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
   `test_exports`, `test_fleet`, `test_tablet_field`) ; vrai Safari d'iPhone (feuille de partage des codes de secours) ;
   mêmes mots « Aucune modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la
   passe finale des textes. Rien n'est poussé.
-- **Repris de deux sessions arrêtées**, sur `ff333cf8`, un commit par point : P43-14, R48-5 (D-644), R60-6, R60-2, R57-12
-  avec R21-6. **Pas commencés** : R25-11, P44-1 (D-667), R05-4 (D-668), R45-7 et R44-12 (D-670), `test_phone_targets`, R52-3.
+- **Repris de deux sessions arrêtées**, un commit par point : P43-14, R48-5 (D-644), R60-6 (D-813), R60-2 (D-814), R57-12
+  avec R21-6 (D-815) ; puis, sur `5157cbb0`, R25-11, P44-1 (D-667), R52-3, `test_phone_targets`, la place des deux
+  messages de D-662 au bureau et R44-12 (« Écrou » avec les E, `planning.name_order`) ; R05-4 (D-668) était déjà réglé.
+  **Pas commencé** : R45-7 (D-670), l'ordre par nom de famille aussi dans l'équipe d'une étape
+  (`worksites/forms.py`, WRITTEN_ORDER), les groupes (`chat/forms.py`), les intervenants habituels d'un entretien
+  (`maintenance/forms.py`) et « Tableaux › Heures par mois ».
 - **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
 
 ## Recherche et « Suivi » : recette finale, partie R (23.12.2026, D-793 à D-799) — branche locale `recette-recherche`, sans PR

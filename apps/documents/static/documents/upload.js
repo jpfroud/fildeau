@@ -1,8 +1,9 @@
 // Ajout de documents (lot F8, FR-004) : additionne la taille des fichiers choisis et rend le
 // bouton inactif au-delà de 200 Mo, ou dès qu'un fichier dépasse sa limite (constat R52-1 :
 // une vidéo de 50 Mo au plus, un autre fichier de 20 Mo au plus), avec un message, avant tout
-// envoi. Le serveur refait le contrôle ; sans ce script, le formulaire marche pareil (refus
-// clair après l'envoi).
+// envoi. Les phrases sont celles du serveur, écrites dans le formulaire (constat R52-3) : elles
+// disent aussi quoi faire. Le serveur refait le contrôle ; sans ce script, le formulaire marche
+// pareil (refus clair après l'envoi).
 (function () {
   "use strict";
   var form = document.querySelector("form[data-max-total]");
@@ -34,7 +35,10 @@
     if (!most || file.size <= most) {
       return "";
     }
-    return (video ? "La vidéo « " : "Le fichier « ") + file.name + " » dépasse " + fileSize(most) + ".";
+    var words = form.getAttribute(video ? "data-too-large-video" : "data-too-large-file");
+    return (words || "Le fichier « {name} » est trop lourd.").replace("{name}", function () {
+      return file.name; // nom tel quel, « $& » compris
+    });
   }
   function update() {
     var sum = 0;
@@ -55,7 +59,7 @@
       total.classList.add("upload-total--over");
       button.disabled = true;
     } else if (sum > limit) {
-      total.textContent = chosen + " : 200 Mo au plus par envoi, envoyez-les en plusieurs fois.";
+      total.textContent = chosen + ". " + (form.getAttribute("data-too-large-total") || "Envoi trop lourd.");
       total.classList.add("upload-total--over");
       button.disabled = true;
     } else {

@@ -133,7 +133,7 @@ Sur la fiche, le bureau voit chaque passage : date et heure, intervenant qui l'a
 
 **Objet de l'intervention (US2)**
 
-- **FR-001**: Le bureau DOIT pouvoir saisir un objet facultatif d'au plus 80 caractères à la création d'une demande et le modifier ensuite, à tout statut ; un objet fait seulement d'espaces compte comme vide ; chaque changement passe au journal.
+- **FR-001**: Le bureau DOIT pouvoir saisir un objet facultatif d'au plus 80 caractères à la création d'une demande et le modifier ensuite, à tout statut ; un objet fait seulement d'espaces compte comme vide ; chaque changement passe au journal. À la limite, le champ DOIT le dire sous lui, « 80 lettres au plus. », jamais couper un mot en silence (recette du 22.12.2026, P44-1, D-667).
 - **FR-002**: L'objet DOIT servir de titre dans les listes du bureau, le planning, la fiche, les écrans du téléphone et le rapport PDF ; sans objet, le titre est le début de la description (la première phrase de sa première ligne), coupé à 80 caractères au dernier mot entier, avec « … » (même règle que les libellés du tableau de bord, revue technique R6).
 - **FR-003**: Le technicien DOIT voir l'objet de ses interventions, sans pouvoir le modifier.
 

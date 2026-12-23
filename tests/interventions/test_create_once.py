@@ -626,6 +626,24 @@ def test_invoice_is_folded_until_it_has_a_value_or_an_error(office):
     assert '<details class="section fold invoice" open>' in response.content.decode()
 
 
+@pytest.mark.parametrize(
+    ("sent", "opened"),
+    [
+        ({"city": ""}, False),  # la localité oubliée
+        ({"requester_kind": ""}, False),  # le type du demandeur : un seul « Type » à l'écran
+        ({"invoice_email": "client@exemple"}, True),
+        ({"invoice_id": "999999"}, True),  # disparu du répertoire : une erreur, rien d'écrit
+    ],
+)
+def test_a_mistake_elsewhere_leaves_the_invoice_part_folded(office, sent, opened):
+    """Constat R25-11 : ouverte avec quatre champs vides et sans erreur, elle fait croire qu'il
+    faut les remplir ; seul le champ oublié attire l'œil."""
+    response = _post(office, **sent)
+    page = response.content.decode()
+    assert response.status_code == 200 and 'class="errorlist"' in page
+    assert ('<details class="section fold invoice" open>' in page) is opened
+
+
 def test_attachments_fold_on_a_phone_only_when_empty(office):
     """Ouvertes dans la page (sans script, et dès 1024 px) ; le script les replie au téléphone,
     sauf si elles reviennent avec une erreur ou des fichiers à joindre à nouveau."""

@@ -62,6 +62,9 @@ HOME_MEETING_QUERIES = 2
 # son lieu et de son immeuble, en une lecture quel que soit leur nombre
 # (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
 DOCUMENTS_ON_DETAIL = 1
+# Recette, D-768 : une de plus là où des collègues sont nommés (fiche, passage, planning) :
+# l'équipe, lue une fois par page, pour des initiales et des noms courts jamais pareils.
+TEAM_QUERIES = 1
 
 
 @pytest.fixture(autouse=True)
@@ -1162,6 +1165,7 @@ def test_each_screen_reads_few_queries(
         planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
     )
     budget = MAX_QUERIES + (DOCUMENTS_ON_DETAIL if name == "detail" else 0)
+    budget += TEAM_QUERIES if name in {"detail", "visit"} else 0
     with django_assert_max_num_queries(budget):
         assert field.get(_url(name, planned)).status_code == 200
 
@@ -1171,7 +1175,7 @@ def test_planning_reads_few_queries(
 ):
     for offset in range(-2, 6):
         factories.planned(bureau, [technicien], today + timedelta(days=offset))
-    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES):
+    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES + TEAM_QUERIES):
         assert field.get(reverse("field:planning")).status_code == 200
 
 

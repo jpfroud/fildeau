@@ -48,6 +48,7 @@ Ajout et retrait au journal (`closure.add`, `closure.remove`) ; un retrait effac
 | `year` | entier | de 2000 à 2100 |
 | `days` | décimal (5, 1) | de 0 à 365, par demi-journée |
 | `carryover` | décimal (5, 1), 0 par défaut | de −365 à 365, par demi-journée |
+| `taken_before` | décimal (5, 1), 0 par défaut, aussi dans la base | de 0 à 365, par demi-journée ; « Déjà pris avant Fildeau », compté dans « Pris » (D-790, migration d'ajout `0004_taken_before`) |
 | `updated_by` | → compte, `PROTECT` | |
 | `updated_at` | date et heure | |
 

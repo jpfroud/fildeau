@@ -520,15 +520,20 @@ def _leave_aid(person, data) -> LeaveAid:
 
 
 def _entitlement_values(row: LeaveEntitlement | None) -> dict:
-    """Droit et report d'un formulaire, sans zéro inutile (« 25 », pas « 25,0 »)."""
+    """Droit, report et jours d'avant Fildeau d'un formulaire, sans zéro inutile (« 25 », pas
+    « 25,0 »)."""
     if row is None:
         return {}
-    return {"days": balance.plain(row.days), "carryover": balance.plain(row.carryover)}
+    return {
+        "days": balance.plain(row.days),
+        "carryover": balance.plain(row.carryover),
+        "taken_before": balance.plain(row.taken_before),
+    }
 
 
 def _entitlement_form(user, year: int, data=None) -> EntitlementForm:
     row = LeaveEntitlement.objects.filter(employee=user, year=year).first()
-    initial = {"year": year, "carryover": 0, **_entitlement_values(row)}
+    initial = {"year": year, "carryover": 0, "taken_before": 0, **_entitlement_values(row)}
     form = EntitlementForm(data, initial=initial)
     form.latest_url = f"{reverse('staff:employee_leave', args=[user.pk])}?annee={year}"
     return form
@@ -581,7 +586,12 @@ def entitlement(request, pk):
         return _employee_leave_page(request, user, year, form=form)
     data = form.cleaned_data
     if leave.save_entitlement(
-        user, data["year"], data["days"], data["carryover"], actor=request.user
+        user,
+        data["year"],
+        data["days"],
+        data["carryover"],
+        data["taken_before"] or 0,
+        actor=request.user,
     ):
         messages.success(request, f"Droit annuel {data['year']} enregistré.")
     else:
@@ -784,6 +794,7 @@ def entitlements(request):
                 year,
                 line.form.cleaned_data["days"],
                 line.form.cleaned_data["carryover"] or 0,
+                line.form.cleaned_data["taken_before"] or 0,
                 actor=request.user,
             )
             for line in lines

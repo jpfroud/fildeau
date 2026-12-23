@@ -299,17 +299,23 @@ def withdraw(leave_id: int, *, actor, note: str = "") -> LeaveRequest:
 
 
 @transaction.atomic
-def save_entitlement(employee, year: int, days, carryover, *, actor) -> bool:
-    """Droit annuel et report d'une année (FR-017) ; faux si rien n'a changé. Le compte est
-    verrouillé : deux saisies simultanées de la même année ne créent pas deux lignes."""
+def save_entitlement(employee, year: int, days, carryover, before=0, *, actor) -> bool:
+    """Droit annuel, report et « Déjà pris avant Fildeau » d'une année (FR-017, recette P50-6) ;
+    faux si rien n'a changé. Le compte est verrouillé : deux saisies simultanées de la même
+    année ne créent pas deux lignes. Au journal « droit/report », puis « /avant » s'il y en a."""
     check_direction(actor)
     employee = get_user_model().objects.select_for_update().get(pk=employee.pk)
     row = LeaveEntitlement.objects.filter(employee=employee, year=year).first()
-    if row is not None and row.days == days and row.carryover == carryover:
+    if (
+        row is not None
+        and row.days == days
+        and row.carryover == carryover
+        and row.taken_before == before
+    ):
         return False
-    old = f"{row.days}/{row.carryover}" if row is not None else ""
+    old = _entitlement_text(row.days, row.carryover, row.taken_before) if row is not None else ""
     row = row or LeaveEntitlement(employee=employee, year=year)
-    row.days, row.carryover, row.updated_by = days, carryover, actor
+    row.days, row.carryover, row.taken_before, row.updated_by = days, carryover, before, actor
     row.full_clean()
     row.save()
     record(
@@ -319,9 +325,13 @@ def save_entitlement(employee, year: int, days, carryover, *, actor) -> bool:
         object_id=employee.pk,
         field=str(year),
         old_value=old,
-        new_value=f"{days}/{carryover}",
+        new_value=_entitlement_text(days, carryover, before),
     )
     return True
+
+
+def _entitlement_text(days, carryover, before) -> str:
+    return f"{days}/{carryover}" + (f"/{before}" if before else "")
 
 
 def absence_labels(absences) -> dict[int, str]:

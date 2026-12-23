@@ -12,7 +12,7 @@
     <div class="week-head emp-year-head">
       {% include "staff/_year_nav.html" with title="Droits" anchor="droits" %}
     </div>
-    <p class="hint">En jours, demi-journées comprises (0,5). Le report vient de l'année précédente ; il est négatif si des jours ont été pris d'avance. {{ part_time }}</p>
+    <p class="hint">En jours, demi-journées comprises (0,5). Le report vient de l'année précédente ; il est négatif si des jours ont été pris d'avance. {{ part_time }} «&nbsp;Déjà pris avant Fildeau&nbsp;»&nbsp;: pour une entreprise qui commence en cours d'année ; ces jours comptent dans «&nbsp;Pris&nbsp;» et sont retirés du solde.</p>
     <form method="post" action="{% url 'staff:entitlements' %}" class="emp-rights-form" novalidate>
       {% csrf_token %}
       <input type="hidden" name="year" value="{{ year }}">
@@ -24,6 +24,7 @@
             <th scope="col" role="columnheader" class="emp-num">Restant {{ previous_year }}</th>
             <th scope="col" role="columnheader">Droit {{ year }}</th>
             <th scope="col" role="columnheader">Report</th>
+            <th scope="col" role="columnheader" class="emp-wrap">Déjà pris avant Fildeau</th>
           </tr>
         </thead>
         <tbody role="rowgroup">

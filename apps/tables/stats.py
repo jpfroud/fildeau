@@ -15,8 +15,8 @@ from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from statistics import median
 
-from django.db.models import Q
-from django.db.models.functions import Coalesce
+from django.db.models import CharField, OuterRef, Q, Subquery
+from django.db.models.functions import Cast, Coalesce
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
 
@@ -39,6 +39,9 @@ STARTED = "assignment.start"
 STATUS = "intervention.status"
 # Lot L7 : une intervention importée est fermée dès l'import, sans jour de demande connu (D-656).
 IMPORTED = "intervention.import"
+# Recette R55-1, suite : « Travail déjà fait » donne à la demande le jour du travail (D-639) ; la
+# création au journal garde le vrai moment de la saisie.
+CREATED = "intervention.create"
 TENTH = Decimal("0.1")
 DAY_SECONDS = 86_400
 
@@ -133,6 +136,19 @@ class Month:
 WORK_DAY = Coalesce("appointment_end_date", "appointment_start_date")
 
 
+def _noted() -> Subquery:
+    """Le moment de la saisie, lu à la création au journal (dans la même requête)."""
+    return Subquery(
+        AuditEntry.objects.filter(
+            action=CREATED,
+            object_type="intervention",
+            object_id=Cast(OuterRef("pk"), output_field=CharField()),
+        )
+        .order_by("at", "pk")
+        .values("at")[:1]
+    )
+
+
 def _not_after(day: date, work: date | None) -> date:
     """Le jour noté, ou celui du travail s'il est plus tôt : un travail saisi après coup compte
     le jour où il a été fait (recette R56-3, D-656)."""
@@ -161,7 +177,11 @@ def series(user, chosen: Period) -> tuple[list[Month], Whole]:
     passé, « Travail déjà fait ») ou fermé plus tard au bureau compte le jour de son rendez-vous ;
     une intervention importée, demandée et terminée le jour de son travail. Ni l'un ni l'autre
     n'entre dans les délais : leur jour de demande n'est pas connu. Quatre lectures, quel que
-    soit le nombre (R14)."""
+    soit le nombre (R14).
+
+    Recette R55-1, suite : depuis D-639, un « Travail déjà fait » porte le jour du travail comme
+    date de réception ; le jour de la saisie se lit donc à sa création au journal, et le travail
+    reste hors des délais."""
     start, end = _bounds(chosen)
     imported = _firsts(IMPORTED)
     done = _firsts(STATUS, new_value=Status.TERMINEE.label)
@@ -169,20 +189,20 @@ def series(user, chosen: Period) -> tuple[list[Month], Whole]:
     ended_here = [pk for pk, moment in done.items() if start <= moment < end]
     rows = (
         interventions_visible_to(user)
-        .annotate(work_day=WORK_DAY)
+        .annotate(work_day=WORK_DAY, noted=_noted())
         .filter(
             Q(created_at__gte=start, created_at__lt=end)
             | Q(work_day__gte=chosen.first, work_day__lte=chosen.last)
             | Q(pk__in=ended_here)
         )
-        .values_list("pk", "created_at", "work_day")
+        .values_list("pk", "created_at", "work_day", "noted")
     )
     requested: Counter[date] = Counter()
     finished: Counter[date] = Counter()
     to_start: dict[date, list[float]] = defaultdict(list)
     to_end: dict[date, list[float]] = defaultdict(list)
-    for pk, created, work in rows:
-        received = timezone.localtime(created).date()
+    for pk, created, work, noted in rows:
+        received = timezone.localtime(noted or created).date()  # le jour de la saisie
         asked = _not_after(received, work)
         if chosen.first <= asked <= chosen.last:
             requested[asked.replace(day=1)] += 1

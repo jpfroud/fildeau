@@ -50,9 +50,11 @@ def test_the_same_number_of_queries_for_two_and_eight_people(
     ]
     for person in people:
         fictitious_week(person, bureau)
-    with django_assert_num_queries(9):
+    # Recette P50-1 (D-788) : deux de plus, la date choisie puis, sans elle, la plus ancienne
+    # journée notée ; toujours le même nombre.
+    with django_assert_num_queries(11):
         days.read(people[:2], WEEK, SUNDAY, now=AFTER_WEEK)
-    with django_assert_num_queries(9):
+    with django_assert_num_queries(11):
         days.read(people, WEEK, SUNDAY, now=AFTER_WEEK)
 
 

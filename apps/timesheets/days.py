@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from apps.core.working_hours import company_hours
+from apps.core.working_hours import company_hours, hours_since
 from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.availability import DayHours, minutes
 from apps.interventions.models import Absence, AbsenceReason, TimeEntry, duration_label
@@ -84,12 +84,17 @@ class Employment:
     first: date
     last: date | None = None
     dated: bool = field(default=True, compare=False)
+    # Recette P50-1 (D-788) : « Heures suivies depuis le » de « Horaires », vide sinon.
+    since: date | None = field(default=None, compare=False)
 
     def outside(self, monday: date) -> str:
-        """« Avant l'entrée » ou « Après le départ » : la semaine entière est hors de ce temps, et
-        personne n'a à la valider (D-611). "" pour les autres, même à cheval sur l'entrée."""
+        """« Avant l'entrée », « Avant le suivi des heures » ou « Après le départ » : la semaine
+        entière est hors de ce temps, et personne n'a à la valider (D-611, P50-1). "" pour les
+        autres, même à cheval sur l'entrée."""
         if monday + timedelta(days=6) < self.first:
             return rules.BEFORE_START_LABEL
+        if self.since is not None and monday + timedelta(days=6) < self.since:
+            return rules.BEFORE_TRACKING_LABEL
         if self.last is not None and monday > self.last:
             return AFTER_LEAVING_LABEL
         return ""
@@ -103,7 +108,11 @@ class Employment:
 
 
 def _employment(
-    user, start_date: date | None, inactive_since: date | None, today: date | None = None
+    user,
+    start_date: date | None,
+    inactive_since: date | None,
+    today: date | None = None,
+    since: date | None = None,
 ) -> Employment:
     """Premier jour compté : l'entrée en fonction, sinon la création du compte. ``inactive_since``
     est posé par la purge de la nuit qui suit la désactivation (D-423) : le dernier jour est la
@@ -115,12 +124,41 @@ def _employment(
             inactive_since - timedelta(days=1) if inactive_since else today or timezone.localdate()
         )
     first = start_date or timezone.localdate(user.date_joined)
-    return Employment(first, last, dated=start_date is not None)
+    return Employment(first, last, dated=start_date is not None, since=since)
 
 
 def employment(user) -> Employment:
     card = Employee.objects.filter(user=user).values_list("start_date", "inactive_since").first()
-    return _employment(user, *(card or (None, None)))
+    return _employment(user, *(card or (None, None)), since=tracking_start())
+
+
+def _first(rows, field: str):
+    return rows.order_by(field).values_list(field)[:1]
+
+
+def saved_since() -> date | None:
+    """Plus ancienne journée notée : heures, heures supplémentaires, semaine validée ou absence
+    gardées (recette P50-1, D-788) ; une requête. Inscrite dans « Horaires » : la date proposée
+    ne la dépasse jamais."""
+    found = _first(TimeEntry.objects.filter(removed_at__isnull=True), "day").union(
+        _first(Overtime.objects.filter(removed_at__isnull=True), "day"),
+        _first(WeekValidation.objects.all(), "monday"),
+        _first(Absence.objects.filter(removed_at__isnull=True), "start_date"),
+        all=True,
+    )
+    return min((day for (day,) in found), default=None)
+
+
+def tracking_start() -> date | None:
+    """Premier jour des heures (recette P50-1, D-788) : « Heures suivies depuis le », choisi dans
+    « Horaires » ; sans lui (une base déjà en service), le premier du mois de la plus ancienne
+    journée notée, comme la date que la page propose : rien de noté ne disparaît, et un mois ou
+    une semaine déjà validée n'est pas coupé avant elle. Rien de noté : aucune limite, jusqu'au
+    premier enregistrement de « Horaires », qui garde la date proposée."""
+    if (since := hours_since()) is not None:
+        return since
+    saved = saved_since()
+    return saved.replace(day=1) if saved else None
 
 
 def first_day(user) -> date:
@@ -325,8 +363,9 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
             frozen[worker_id, date.fromisoformat(item["day"])] = item
 
     now_minutes = now.hour * 60 + now.minute
+    since = tracking_start()
     for user in users:
-        employed = _employment(user, *cards.get(user.pk, (None, None)), today=today)
+        employed = _employment(user, *cards.get(user.pk, (None, None)), today=today, since=since)
         sheet.employments[user.pk] = employed
         day = start
         while day <= end:
@@ -341,6 +380,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
                 absence=absence,
                 absence_label=absence_label,
                 before_start=day < employed.first,
+                before_tracking=since is not None and day < since,
                 tracked=counts(user, employed, day),
                 entries=tuple(entries.get(key, ())),
                 overtime=overtime.get(key, 0),

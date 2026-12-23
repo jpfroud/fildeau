@@ -49,9 +49,10 @@ MAX_QUERIES = 16
 # nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et
 # fermetures) seulement s'il a une étape ces jours-là.
 MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
-# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
-# le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
-HOME_HOURS_QUERIES = 8
+# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, dix de plus pour
+# le compteur « Heures du jour » : la journée comptée, lue en onze requêtes au lieu d'une (dont
+# deux pour le premier jour des heures, recette P50-1, D-788).
+HOME_HOURS_QUERIES = 10
 # Spécification 025 (R12) : les rendez-vous simples de la personne, une requête pour la période
 # (« Ma semaine », planning du technicien) ; deux à l'accueil (ceux du jour, puis « À venir »),
 # quel que soit leur nombre.

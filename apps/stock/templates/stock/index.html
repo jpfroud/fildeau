@@ -5,10 +5,11 @@
 {% block content %}
   <h1 class="page-title i-box">Dépôt</h1>
   {# Liste du dépôt au style « Employés » (s1-16, FR-004) : onglets de la rubrique (Articles, Familles, Mouvements, D-144), recherche en tête (la recherche du haut s'efface, D-140), « Nouvel article », « J'ai pris » pour qui va aussi sur le terrain ; filtres avec leur nombre ; rangées par famille. Aucun prix (FR-027). #}
-  <div class="list-bar">
+  <div class="list-bar stock-list-bar">
     {% section_tabs %}
     {% include "core/_list_search.html" with label="Rechercher un article" placeholder="Rechercher un article…" %}
-    <a class="button i-plus" href="{% url 'stock:article_new' %}">Nouvel article</a>
+    {# Depuis une famille, elle est déjà choisie dans le formulaire (R51-8). #}
+    <a class="button i-plus" href="{% url 'stock:article_new' %}{% if family %}?famille={{ family.pk }}{% endif %}">Nouvel article</a>
     {% if field %}<a class="button secondary i-box" href="{% url 'stock:take' %}">J'ai pris</a>{% endif %}
   </div>
   {% if family %}<p class="stock-family-chosen">Famille « {{ family.name }} »{% dot %}<a href="{{ all_families_url }}">Toutes les familles</a></p>{% endif %}
@@ -34,7 +35,7 @@
   {% elif filter != "tous" %}
     <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>{% if filter == "a-racheter" %}Aucun article à racheter.{% elif filter == "negatif" %}Aucun article en stock négatif.{% else %}Aucun article archivé.{% endif %}</p><a class="button secondary" href="{{ all_filters_url }}">Voir tous les articles</a></div>
   {% elif family %}
-    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article dans la famille « {{ family.name }} ».</p><a class="button secondary" href="{% url 'stock:article_new' %}">Nouvel article</a></div>
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article dans la famille « {{ family.name }} ».</p><a class="button secondary" href="{% url 'stock:article_new' %}?famille={{ family.pk }}">Nouvel article</a></div>
   {% else %}
     <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article pour l'instant.</p><a class="button secondary" href="{% url 'stock:article_new' %}">Nouvel article</a></div>
   {% endif %}

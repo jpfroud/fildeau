@@ -36,10 +36,11 @@ ROW = """(row) => {
     return [box.left - from.left, box.top - from.top, box.width].map(Math.round);
   };
   const form = row.querySelector('details[open] > form');
+  const {paddingLeft, paddingRight} = getComputedStyle(row);
   return {
     buttons: [...row.querySelectorAll('.stock-family-actions > a, summary')].map(place),
     question: form && form.getBoundingClientRect().width,
-    actions: row.querySelector('.stock-family-actions').getBoundingClientRect().width,
+    inside: row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
   };
 }"""
 
@@ -101,4 +102,4 @@ def test_a_question_opens_under_its_row_and_moves_no_button(new_context, width, 
     # À 3 px près : fermé, un bouton est posé sur une ligne de texte, avec sa petite marge.
     for old, new in zip(before["buttons"], after["buttons"], strict=True):
         assert new == pytest.approx(old, abs=3), (before, after)
-    assert after["question"] == pytest.approx(after["actions"], abs=2)
+    assert after["question"] == pytest.approx(after["inside"], abs=2)

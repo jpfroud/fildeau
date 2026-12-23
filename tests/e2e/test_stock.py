@@ -472,10 +472,13 @@ def _narrow(page: Page, path: str, wide: list) -> None:
         for size in ({"width": 390, "height": 844}, {"width": 820, "height": 1180}, DESKTOP)
     ],
 )
-def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
-    """Relecture du 22.12.2026 : jusqu'à 1023 px, une carte par mouvement, l'article en titre et
-    en entier, puis la sorte et la quantité, puis la date et la personne ; les six filtres dans une
-    liste avec « Afficher », qui garde la recherche. Dès 1024 px, le tableau et les liens."""
+def test_movements_are_cards_on_a_phone_and_a_table_from_768_px(
+    page: Page, new_context, size: dict
+):
+    """R51-9 : au téléphone, une carte par mouvement, l'article en titre et en entier, puis la sorte
+    et la quantité, puis la date et la personne ; les six filtres dans une liste, qui agit au choix
+    et garde la recherche. Dès 768 px, la tablette du dépôt a le tableau et les liens, sans défiler
+    de côté : la personne sous la date, le stock après sous la quantité."""
     token = _token()
     family, name = f"Famille {token}", f"Raccord {token} {WIDE}"
     office = _other(new_context, DESKTOP)
@@ -488,10 +491,21 @@ def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
     page.goto(f"{BASE_URL}/depot/mouvements/?q={token}")
     move = page.locator("main tr.stock-move").first
     expect(move).to_contain_text("Stock de départ")
-    if size["width"] >= 1024:
+    if size["width"] >= 768:
         expect(page.locator(".stock-move-table thead")).to_be_visible()
         expect(page.locator("nav.stock-move-filters")).to_be_visible()
         expect(page.locator("form.stock-move-type")).to_be_hidden()
+        assert _no_horizontal_scroll(page), _sideways(page)
+        frame = page.locator(".stock-move-frame")
+        assert frame.evaluate("frame => frame.scrollWidth <= frame.clientWidth + 1")
+        places = {
+            name: move.locator(f".stock-move-{name}").bounding_box()
+            for name in ("when", "who", "qty", "after")
+        }
+        under = size["width"] < 1024
+        for above, below in (("when", "who"), ("qty", "after")):
+            assert (places[below]["y"] >= places[above]["y"] + 10) is under, places
+        _accessible(page)
         return
     expect(page.locator("nav.stock-move-filters")).to_be_hidden()
     title = move.locator(".stock-move-article > a")
@@ -510,10 +524,10 @@ def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
     )
     assert _no_horizontal_scroll(page), _sideways(page)
     _accessible(page)
+    expect(page.get_by_role("button", name="Afficher")).to_be_hidden()
     page.get_by_role("combobox", name="Type de mouvement").select_option(
         label="Stock de départ (1)"
     )
-    page.get_by_role("button", name="Afficher").click()
     expect(page).to_have_url(re.compile(rf"\?q={token}&type=depart$"))
     expect(page.locator("main tr.stock-move")).to_have_count(1)
 

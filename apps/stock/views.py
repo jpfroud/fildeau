@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import back
 from apps.core.policies import access_policy
 from apps.core.seen import locked_row
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
@@ -29,6 +30,7 @@ office = access_policy("office")
 direction = access_policy("direction")
 
 SEARCH_LENGTH = 100
+BACK_LABEL = "Retour au dépôt"
 
 
 def _number(value) -> int:
@@ -60,7 +62,7 @@ def _form(
     article=None,
     show_stock=False,
     stock_mode="",
-    back_label="Retour au dépôt",
+    back_label=BACK_LABEL,
     template="stock/form.html",
 ):
     context = {
@@ -133,6 +135,8 @@ def index(request):
         "field": request.user.allows("field"),
         **_page_query(q=search, famille=kept, filtre=chosen),
     }
+    # « ‹ » de la fiche d'un article et de « Nouvel article » : la même liste (R51-8).
+    back.remember(request, f"Retour à la famille « {shown.name} »" if shown else BACK_LABEL)
     return render(request, "stock/index.html", context)
 
 
@@ -142,9 +146,11 @@ def index(request):
 @office
 @require_http_methods(["GET", "POST"])
 def article_new(request):
+    back_url, back_label = back.back_to(request, reverse("stock:index"), BACK_LABEL)
     page = {
         "title": "Nouvel article",
-        "back_url": reverse("stock:index"),
+        "back_url": back_url,
+        "back_label": back_label,
         "submit": "Enregistrer l'article",
     }
     if request.method != "POST":
@@ -186,12 +192,15 @@ def article(request, pk):
         page = queries.article_movements(item, _number(request.GET.get("page")))
     else:
         page = queries.latest_article_movements(item)
+    back_url, back_label = back.back_to(request, reverse("stock:index"), BACK_LABEL)
     context = {
         "article": item,
         "page": page,
         "everything": everything,
         "all_url": base + "#stock-moves-title",
         "query": "mouvements=tout",
+        "back_url": back_url,
+        "back_label": back_label,
     }
     return render(request, "stock/article.html", context)
 
@@ -432,6 +441,7 @@ def count(request, pk):
 
 @office
 @require_GET
+@back.remembered("Retour aux mouvements")
 def movements(request):
     """Tous les mouvements (FR-020) : filtres par type et par chantier, 50 par page."""
     types = {key: (kind, label) for key, kind, label in queries.MOVEMENT_TYPES}
@@ -467,7 +477,7 @@ def movements(request):
     context = {
         "page": page,
         "filters": filters,
-        # Jusqu'à 1023 px, les mêmes filtres dans une liste (relecture du 22.12.2026).
+        # Au téléphone, les mêmes filtres dans une liste (R51-9).
         "type_choices": [("", "Tous", sum(counts.values()))]
         + [(name, label, counts.get(value, 0)) for name, (value, label) in types.items()],
         "type_key": key,

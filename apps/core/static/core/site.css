@@ -9603,11 +9603,11 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-list-bar .list-search--bar input[type="search"],
   .doc-list-bar .list-search-clear { min-height: 44px; }
 }
-/* Tablette (R52-6, D-698) : onglets, recherche avec son texte d'aide entier et « Ajouter un
-   document » sur la même rangée, comme s1-16 ; le bouton passait seul dessous. */
+/* Tablette (R52-6, R51-7, D-698) : onglets, recherche avec son texte d'aide entier et « Ajouter un
+   document » ou « Nouvel article » sur la même rangée, comme s1-16 ; le bouton passait seul dessous. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
-  .doc-list-bar { --search-text: 12.5rem; column-gap: 0.75rem; }
-  .doc-list-bar .tabs a { padding-inline: 0.7rem; }
+  :is(.doc-list-bar, .stock-list-bar) { --search-text: 12.5rem; column-gap: 0.75rem; }
+  :is(.doc-list-bar, .stock-list-bar) .tabs a { padding-inline: 0.7rem; }
 }
 /* Ajout, modification, retrait : un nom ou une adresse d'un seul long mot passe à la ligne
    (titre, retour, choix du rattachement) au lieu de faire défiler la page de côté à 320 px. */
@@ -9814,9 +9814,14 @@ button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; li
    famille et emplacement, stock et unité, état, chevron), une famille après l'autre sans carte
    autour, comme les rangées de la maquette. Aucune maquette du dépôt (D-290). */
 .stock-filters { flex-wrap: wrap; max-width: 100%; margin: 0 0 1.1rem; }
+@media (max-width: 47.99rem) { .stock-filters a { padding-inline: 0.45rem; } }
 .content section.stock-family { margin: 0 0 1.1rem; padding: 0; background: none; border: 0; box-shadow: none; }
 .stock-family-title { margin: 0 0 0.45rem 0.2rem; color: var(--label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; }
-.stock-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content 9.2rem; padding-right: 3rem; }
+/* Trois colonnes de même place sur toutes les rangées (R51-7) : la quantité, la pastille, le chevron ;
+   « .staff-list .person » : la colonne de la pastille des employés ne s'y applique pas. */
+.staff-list .person.stock-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content 9.2rem; padding-right: 3rem; }
+.stock-row > .person-name { padding-block: 0.3rem; }
+.stock-row .person-title { text-wrap: balance; }
 .stock-icon { color: #9fe6ff; }
 .stock-icon::before { width: 1.45rem; height: 1.45rem; }
 /* Quantité et seuil calés à droite de la rangée, leur texte aussi : les quantités finissent
@@ -9839,7 +9844,7 @@ button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; li
   .content:has(.stock-list, .stock-move-table) > .list-bar { display: none; }
   /* « .content » : une feuille A4 est plus étroite qu'une tablette, les règles du téléphone, plus
      bas, s'y appliquent aussi. */
-  .content .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
+  .content .staff-list .person.stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding: 0.1rem 1rem; }
   .content .stock-row .stock-qty { grid-column: 2; }
   .content .stock-row .status { grid-column: 3; }
   .content > section.stock-sheet { margin: 0; padding: 0; border: 0; }
@@ -9853,28 +9858,53 @@ button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; li
   .stock-sheet tr { break-inside: avoid; }
   .stock-sheet tr:has(> th[scope="rowgroup"]) { break-after: avoid; }
 }
-/* Familles : la rangée n'est pas un lien (pas de chevron) ; « Renommer » et « Retirer » au bout. */
-/* Ajout d'une famille sur la ligne des onglets, avant la liste (F7) : champ et bouton alignés en bas. */
-.list-bar:has(> .stock-family-add) { align-items: flex-end; }
-.list-bar > .stock-family-add { display: flex; flex: 1 1 22rem; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; max-width: 36rem; margin: 0; }
-.stock-family-add > .field { flex: 1 1 14rem; min-width: 0; margin: 0; }
+/* Familles (F7, R51-3). Ajout d'une famille sur la ligne des onglets : le champ et le bouton à la
+   hauteur des autres barres, le bouton au même endroit que « Nouvel article » ; un refus s'écrit
+   sous le champ, sans rien décaler. */
+.list-bar:has(> .stock-family-add) { align-items: flex-start; }
+.list-bar > .stock-family-add { display: flex; flex: 1 1 22rem; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.75rem; max-width: 36rem; margin: 0 0 0 auto; }
+.stock-family-add > .field { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.stock-family-add > .field > input { min-height: 2.5rem; padding-block: 0.35rem; font-size: 0.9375rem; border-radius: 10px; }
+.stock-family-add > button { flex: none; min-height: 2.5rem; padding: 0.35rem 1.05rem; font-size: 0.9375rem; font-weight: 600; border-radius: 12px; }
+.stock-family-add > button::before { width: 1.5rem; height: 1.5rem; margin: 0 -0.15rem; }
 .stock-family-add > .errors { flex-basis: 100%; margin: 0; }
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .stock-family-add > .field > input { min-height: var(--touch); font-size: 1rem; }
+  .stock-family-add > button { min-height: var(--touch); }
+}
+/* Des onglets plus hauts de 8 px que le champ : le champ reste au milieu d'eux. */
+@media (min-width: 48rem) and (max-width: 63.99rem), (min-width: 64rem) and (pointer: coarse) { .list-bar > .stock-family-add { margin-top: 0.25rem; } }
+@media (max-width: 47.99rem) {
+  .list-bar > .stock-family-add { max-width: none; }
+  .stock-family-add > :is(.field, button) { flex: 1 1 100%; }
+}
 /* Liste d'une seule famille (lien de la page « Familles ») et retour à toutes. */
 .stock-family-chosen { margin: -0.3rem 0 0.9rem; color: var(--muted); }
-/* « Créer une famille » dans le texte : 44 px au doigt, la ligne ne bouge pas (D-357, lot L7). */
-@media (max-width: 47.99rem), (pointer: coarse) { .stock-no-family > a { padding-block: calc((44px - 1.1em) / 2); } }
-.stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr) auto; padding-right: 1rem; }
-.stock-family-row::after { content: none; }
-@media (hover: hover) { .stock-family-row:hover { border-color: rgba(150, 190, 215, 0.32); } }
-.stock-family-row .person-title a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(150, 190, 215, 0.55); text-underline-offset: 0.18em; }
-/* Le nom mène aux articles de la famille : un lien souligné (F7), plus net au survol et au focus. */
-.stock-family-row .person-title a:focus-visible { text-decoration-color: currentColor; }
-/* 44 px au doigt, sans agrandir la rangée (D-357). */
-@media (max-width: 47.99rem), (pointer: coarse) { .stock-family-row .person-title a { padding-block: calc((44px - 1.1em) / 2); } }
-@media (hover: hover) { .stock-family-row .person-title a:hover { text-decoration-color: currentColor; } }
-.stock-family-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
-.stock-family-actions form { margin: 0; }
-.stock-family-actions .button, .stock-family-actions button { min-height: var(--touch); }
+/* « Créer une famille » dans le texte : une cible au doigt, la ligne ne bouge pas (D-357, lot L7). */
+@media (max-width: 47.99rem), (pointer: coarse) { .stock-no-family > a { padding-block: calc((var(--touch) - 1.1em) / 2); } }
+/* Rangée d'une famille (R51-3) : toute la rangée mène à ses articles, comme celle d'un employé (le
+   lien du nom la couvre) ; « Renommer » toujours au bout, « Retirer » d'une famille vide avant lui.
+   La question s'ouvre dessous, sur toute la largeur, et rien d'autre ne bouge (R51-2, D-767). */
+.staff-list > .person.stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr) auto auto 2rem; column-gap: 0.75rem; padding: 0.3rem 0.55rem 0.3rem 1.3rem; }
+.stock-family-row > .person-name { margin-left: 0.55rem; }
+.stock-family-row::after { position: static; grid-area: 1 / -2; margin: 0; }
+.stock-family-row .person-title a { color: inherit; text-decoration: none; }
+.stock-family-row .person-title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.stock-family-row .person-title a:focus-visible { outline: none; }
+.stock-family-row .person-title a:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }
+.stock-family-actions { display: contents; }
+.stock-family-actions > * { grid-row: 1; }
+.stock-family-actions > .button { grid-column: 4; }
+.stock-family-actions > details.remove { grid-column: 3; }
+.stock-family-actions > details.remove > summary { display: flex; grid-area: 1 / 3; justify-content: center; }
+.stock-family-actions :is(.button, summary) { position: relative; z-index: 1; min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; font-weight: 600; }
+.stock-family-actions > details.remove[open] { grid-area: 2 / 1 / auto / -1; }
+.stock-family-actions > details.remove[open] > form { position: relative; z-index: 1; margin: 0 0.75rem 0.4rem 0; }
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .stock-family-actions :is(.button, summary) { min-height: var(--touch); }
+  /* La cible du nom, sans agrandir la rangée (D-357). */
+  .stock-family-row .person-title a { padding-block: calc((var(--touch) - 1.1em) / 2); }
+}
 /* Fiche d'un article : carte d'en-tête, stock en grand (jamais la couleur seule : « Stock
    négatif » est écrit), gestes ; mouvements en rangées. */
 /* Titres qui portent un nom saisi (article, chantier) : un mot très long passe à la ligne
@@ -9894,24 +9924,21 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-actions .button, .stock-actions button { min-height: var(--touch); }
 .stock-form-current { margin: 0; }
 /* Mouvements en tableau (G14) : des lignes d'environ 45 px, le type en pastille, les nombres
-   alignés à droite ; le tableau défile dans son cadre sur un petit écran. */
+   alignés à droite. */
 .stock-move-frame { margin: 0 0 0.6rem; }
 .stock-move-table th, .stock-move-table td { padding: 0.5rem 0.6rem; vertical-align: middle; }
 .stock-move-table .status { white-space: nowrap; }
 .stock-move-when, .stock-move-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stock-move-table .stock-move-num { text-align: right; }
-:is(th, td).stock-move-num + :is(th, td):not(.stock-move-num) { padding-left: 2rem; }
 /* Article et chantier : 10 à 18 rem, deux lignes au plus (le nom entier en bulle) ; un mot
-   très long se coupe plutôt que d'élargir le tableau. Au bureau, un lien garde la hauteur de la
-   ligne (pas les 44 px du doigt). */
+   très long se coupe plutôt que d'élargir le tableau. Le lien garde la hauteur de la ligne, pas
+   celle du doigt, qui a sa règle plus bas. */
 .stock-move-article, .stock-move-target { min-width: 10rem; }
 :is(.stock-move-article, .stock-move-target) > a {
   display: -webkit-box; max-width: 18rem; overflow: hidden; overflow-wrap: anywhere;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
-@media (min-width: 64rem) {
-  .stock-move-table td a { min-height: 0; }
-}
+.stock-move-table td a { min-height: 0; }
 .stock-move-number { white-space: nowrap; }
 .stock-move-note { display: block; color: var(--muted); font-size: 0.875rem; font-style: italic; overflow-wrap: break-word; }
 /* Prise annulée (D-686) : l'article et la quantité barrés, la ligne en retrait ; la pastille
@@ -9919,32 +9946,64 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-move--undone :is(.stock-move-article > a, .stock-move-qty, .stock-move-after) { color: var(--muted); }
 .stock-move--undone s { text-decoration-thickness: 2px; }
 .stock-move-scope { margin: 0 0 0.75rem; }
-/* Téléphone et tablette, jusqu'à 1023 px (relecture du 22.12.2026 ; même limite que les listes
-   en cartes, décision 13 et R-113) : une carte par mouvement au lieu d'un tableau qui défile dans
-   son cadre et coupe l'article. L'article en titre, en entier ; puis la sorte, la quantité et le
-   stock après ; puis la date et la personne ; puis le chantier ou l'intervention. Les six filtres
-   passent dans une liste avec « Afficher ». Le tableau reste au bureau. */
+/* Tablette, et bureau étroit à côté du menu (R51-9) : le même tableau, sans défiler de côté. La
+   personne et sa note viennent sous la date et le type, le stock après sous la quantité, leurs titres
+   aussi : l'article et le chantier se partagent la place qui reste. Mesuré sur la largeur du tableau,
+   pas de l'écran : une feuille imprimée est de celles-là. */
+.stock-move-frame { container: moves / inline-size; }
+@container moves (min-width: 62.51rem) { .stock-move-table .stock-move-who { padding-left: 2rem; } }
+@media print, (min-width: 48rem) {
+  @container moves (max-width: 62.5rem) {
+    .stock-move-table { --move-num: 4; --move-target: 5; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr); }
+    .stock-move-table:not(:has(.stock-move-target)) { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+    .stock-move-table:not(:has(.stock-move-article)) { --move-num: 3; --move-target: 4; grid-template-columns: auto auto auto minmax(0, 1fr); }
+    .stock-move-table :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+    .stock-move-table tr { align-items: center; gap: 0.1rem 1rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+    .stock-move-table thead { background: rgba(13, 35, 51, 0.85); }
+    .stock-move-table tbody tr:last-child { border-bottom: 0; }
+    .stock-move-table tr > * { grid-row: 1 / span 2; min-width: 0; padding: 0; background: none; border: 0; }
+    .stock-move-table tr > .stock-move-when { grid-area: 1 / 1; }
+    .stock-move-table tr > .stock-move-kind { grid-area: 1 / 2; }
+    .stock-move-table tr > .stock-move-who { grid-area: 2 / 1 / auto / span 2; align-self: start; width: 0; min-width: 100%; overflow-wrap: anywhere; }
+    .stock-move-table tr > .stock-move-qty { grid-area: 1 / var(--move-num); }
+    .stock-move-table tr > .stock-move-after { grid-area: 2 / var(--move-num); align-self: start; }
+    .stock-move-table tr > .stock-move-target { grid-column: var(--move-target); }
+    .stock-move-table td:is(.stock-move-who, .stock-move-after) { color: var(--muted); }
+    .stock-move-table td.stock-move-qty { font-weight: 700; }
+    :is(.stock-move-article, .stock-move-target) > a { max-width: none; text-wrap: balance; }
+  }
+}
+/* Au doigt, l'article et le chantier se touchent sur toute la hauteur de la ligne, 44 px au moins. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  :is(.stock-move-article, .stock-move-target) > a { display: block; overflow: visible; padding-block: 0.65rem; margin-block: -0.65rem; }
+  @container moves (min-width: 62.51rem) { .stock-move-table tbody td { padding-block: 0.65rem; } }
+  @container moves (max-width: 62.5rem) { .stock-move-table tbody tr { padding-block: 0.65rem; } }
+}
+/* Téléphone, jusqu'à 767 px (R51-9) : une carte par mouvement au lieu d'un tableau qui défile dans
+   son cadre et coupe l'article. L'article en titre, en entier ; puis la sorte et la quantité ; le
+   stock après, sur sa ligne ; la date et la personne ; puis le chantier ou l'intervention. Les six
+   filtres tiennent dans une liste, qui agit au choix. La tablette du dépôt a le tableau et les liens
+   du bureau. */
 .stock-move-type { display: none; }
-@media (max-width: 63.99rem) {
+@media screen and (max-width: 47.99rem) {
   .stock-move-filters { display: none; }
   .stock-move-type { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin: 0 0 1rem; }
   .stock-move-type .field { flex: 1 1 13rem; margin: 0; }
-  .stock-move-type .button { min-height: 44px; }
   .content .stock-move-frame { overflow: visible; background: none; border: 0; box-shadow: none; }
   .stock-move-table { display: block; }
   .stock-move-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .stock-move-table tbody { display: grid; gap: 0.6rem; }
   .stock-move-table tr.stock-move {
-    display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "article article article" "kind qty after" "when who who" "target target target";
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "article article" "kind qty" "after after" "when who" "target target";
     align-items: center; column-gap: 0.65rem; padding: 0.75rem 0.9rem;
     background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow);
   }
-  .stock-move-table tr.stock-move > td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
+  .stock-move-table tr.stock-move > td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; }
   .stock-move-table td.stock-move-article { grid-area: article; margin-bottom: 0.4rem; }
   .stock-move-table .stock-move-article > a { display: block; max-width: none; padding-block: 0.65rem; margin-block: -0.65rem; overflow: visible; font-size: 1.0625rem; font-weight: 700; -webkit-line-clamp: none; line-clamp: none; }
   .stock-move-table td.stock-move-kind { grid-area: kind; }
   .stock-move-table td.stock-move-qty { grid-area: qty; font-weight: 700; }
-  .stock-move-table td.stock-move-after { grid-area: after; justify-self: end; color: var(--muted); white-space: normal; text-align: right; }
+  .stock-move-table td.stock-move-after { grid-area: after; margin-top: 0.3rem; color: var(--muted); }
   .stock-move-table td.stock-move-after::before { content: attr(data-label) " : "; }
   .stock-move-table td.stock-move-when { grid-area: when; margin-top: 0.4rem; color: var(--muted); }
   .stock-move-table td.stock-move-who { grid-area: who; margin-top: 0.4rem; overflow-wrap: anywhere; }
@@ -9952,15 +10011,6 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   /* Sans chantier ni intervention : rien sous la carte (le « — » reste dans le tableau). */
   .stock-move-table tr.stock-move > td.stock-move-target--none { display: none; }
   .stock-move-table td.stock-move-target > a { display: block; max-width: none; padding-block: 0.65rem; margin-block: -0.65rem; -webkit-line-clamp: none; line-clamp: none; }
-}
-/* Au téléphone, le stock après sur sa ligne, sous la sorte et la quantité : à côté d'elles, il
-   se coupait entre le nombre et son unité (« Stock après : 2 » puis « pce »). */
-@media (max-width: 47.99rem) {
-  .stock-move-table tr.stock-move { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "article article" "kind qty" "after after" "when who" "target target"; }
-  .stock-move-table td.stock-move-after { justify-self: start; margin-top: 0.3rem; text-align: left; }
-}
-@media print {
-  .stock-move-type { display: none; }
 }
 /* Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028). */
 .stock-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-bottom: 0.6rem; }
@@ -10108,14 +10158,47 @@ legend + .take-group { margin-top: 0; }
   .take-done:first-child > .take-cancel[open] > summary { top: 0; }
 }
 .take-empty { margin: 0; color: var(--muted); }
-@media (max-width: 48rem) {
-  .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
-  .stock-row .stock-qty, .stock-row .status { grid-column: 2; justify-self: start; }
-  .stock-row .stock-qty, .stock-row .stock-threshold { text-align: left; }
-  .stock-row .person-title, .stock-row .person-role { white-space: normal; overflow-wrap: anywhere; }
-  .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 0.8rem; }
-  .stock-family-row .person-title { white-space: normal; overflow-wrap: anywhere; }
-  .stock-family-actions { grid-column: 1 / -1; justify-content: flex-start; }
+/* Liste du bureau au téléphone (R51-7) : comme celle de l'ouvrier, le nom à gauche, ce qu'il reste à
+   droite ; la pastille sous le nom. L'icône, la même partout, laisse sa place au nom sur un petit
+   écran. */
+@media screen and (max-width: 48rem) {
+  .staff-list .person.stock-row { grid-template-columns: 3.05rem minmax(0, 1fr) fit-content(45%); column-gap: 0.75rem; row-gap: 0.25rem; padding: 0.4rem 2.4rem 0.4rem 0.8rem; }
+  .stock-row .person-title { font-size: 1.05rem; }
+  .stock-row .stock-qty { white-space: normal; }
+  .stock-row .status { grid-area: 2 / 2 / auto / -1; margin-bottom: 0.2rem; }
+}
+@media screen and (max-width: 25.99rem) {
+  .staff-list .person.stock-row { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
+  .stock-row > .stock-icon { display: none; }
+  .stock-row .status { grid-column: 1 / -1; }
+}
+/* Familles au téléphone : « Retirer » d'une famille vide sous « Renommer » ; sur un petit écran,
+   les deux boutons sous le nom, qui garde toute la largeur. */
+@media screen and (max-width: 48rem) {
+  .staff-list > .person.stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr) auto 2rem; padding: 0.4rem 0.3rem 0.4rem 0.8rem; }
+  .stock-family-row > .person-name { margin-left: 0; }
+  .stock-family-actions > .button { grid-column: 3; }
+  .stock-family-actions > details.remove { grid-area: 2 / 3; }
+  .stock-family-actions > details.remove > summary { grid-area: 2 / 3; justify-self: stretch; }
+  .stock-family-list .stock-family-actions > details.remove[open] > summary { justify-self: stretch; }
+  .stock-family-actions > details.remove[open] { grid-area: 3 / 1 / auto / -1; }
+  .stock-family-row .person-title { font-size: 1.05rem; }
+}
+@media screen and (max-width: 25.99rem) {
+  .staff-list > .person.stock-family-row { grid-template-columns: minmax(0, 1fr) auto 2rem; }
+  .stock-family-row > .stock-icon { display: none; }
+  .stock-family-actions > .button { grid-column: 2; }
+  .stock-family-actions > details.remove, .stock-family-actions > details.remove > summary { grid-column: 2; }
+}
+@media screen and (max-width: 22.49rem) {
+  .staff-list > .person.stock-family-row { grid-template-columns: auto auto minmax(0, 1fr) 2rem; row-gap: 0.5rem; }
+  .stock-family-row > .person-name { grid-column: 1 / -2; }
+  .stock-family-actions > .button { grid-area: 2 / 1; }
+  .stock-family-actions > details.remove, .stock-family-actions > details.remove > summary { grid-area: 2 / 2; }
+}
+/* Tablette : la quantité et la pastille laissent au nom le plus de place possible. */
+@media screen and (min-width: 48.01rem) and (max-width: 63.99rem) {
+  .staff-list .person.stock-row { column-gap: 0.9rem; padding-left: 0.8rem; padding-right: 2.7rem; }
 }
 @media (forced-colors: active) {
   .take-item, .take-choice, .take-family { border: 1px solid CanvasText; }

@@ -1,9 +1,9 @@
-{% load texts %}{# Retrait en deux gestes, sans JavaScript (D-392) : « Retirer… », puis l'encadré : ce qui part, « Confirmer le retrait » en rouge, « Annuler ». #}
+{% load texts %}{# Retrait en deux gestes, sans JavaScript (D-392) : « Retirer… », puis l'encadré : ce qui part, « Confirmer le retrait » en rouge, « Annuler ». « asks » (facultatif) : ce que ce retrait change ailleurs (le stock du dépôt, D-689). #}
 <details class="remove">
   <summary>Retirer<span class="visually-hidden"> {{ label }}</span></summary>
   <form method="post" action="{{ url }}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
     {% csrf_token %}{% include "interventions/field/_return.html" %}
-    <p>Retirer «&nbsp;{{ label|unbroken }}&nbsp;»&nbsp;?</p>
+    <p>Retirer «&nbsp;{{ label|unbroken }}&nbsp;»&nbsp;?{% if asks %} {{ asks }}{% endif %}</p>
     <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ label }}</span></button>{% include "core/_cancel.html" %}</div>
     {% include "interventions/field/_send.html" %}
   </form>

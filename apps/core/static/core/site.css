@@ -3941,6 +3941,8 @@ dl.details dd { margin: 0; }
 .attachments > li form { margin: 0; }
 .attachments .removed { color: var(--muted); }
 .attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; font-weight: 600; }
+/* Sous une ligne qui ne se retire plus ici : pourquoi (R50-5, D-689). */
+.attachments .name > .hint { display: block; margin: 0.15rem 0 0; font-weight: 400; }
 /* Heures par jour et par personne (recette R14-4, D-764) : le total du jour en tête, les morceaux
    en petit dessous, chacun avec son « Retirer » ; sur le rapport et la fiche du bureau, comme
    le PDF. */

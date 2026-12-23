@@ -692,14 +692,14 @@ def update_settings(*, actor, notify_each_take: bool) -> bool:
 #                               │                  on_material_removed (verrou de l'article,
 #                               │                  « Prise annulée ») ; rien de noté : tout défait
 #                               └─ chantier ou rien ─► verrou de l'article seul, « Prise annulée »
-#   Retrait sur l'écran « Matériel » ─► le même auditeur, sans limite de jour ; il ne lève jamais :
-#   la V1 n'est jamais bloquée par le dépôt (FR-017). Corrections du bureau : aucun auditeur, le
-#   stock ne change pas et la prise ne s'annule plus (D-292).
+#   Retrait sur l'écran « Matériel » ─► le même auditeur, le jour même aussi : une prise d'un autre
+#   jour ne se retire plus, « demandez au bureau » (D-689). Corrections du bureau : aucun auditeur,
+#   le stock ne change pas et la prise ne s'annule plus (D-292).
 
 LINE_GONE = "Cette ligne a déjà été retirée ou corrigée : le stock ne change pas."
 UNIT_CHANGED_SINCE = "L'unité de l'article a changé depuis la prise : le stock ne change pas."
 GONE_TO_CANCEL = "Cette intervention n'est pas ou plus parmi les vôtres : rien ne change."
-NOT_TODAY = "Seules les prises du jour s'annulent : rien ne change."
+NOT_TODAY = "Cette prise n'est pas d'aujourd'hui : demandez au bureau. Rien ne change."
 ALREADY_CANCELLED = "Cette prise est déjà annulée."
 CANCELS_UNIQUE = "stock_movement_cancels_unique"
 
@@ -734,15 +734,23 @@ def _note_cancel(locked: Article, take: Movement, actor) -> Movement:
     return movement
 
 
+def is_from_today(take: Movement) -> bool:
+    """Prise du jour suisse : la seule que son auteur annule ou retire (FR-016, FR-017)."""
+    start, end = day_bounds()
+    return start <= take.created_at < end
+
+
 def cancel_for_line(line, actor) -> Movement | None:
     """Auditeur du retrait d'une ligne par son auteur (``fieldwork.remove_material``), dans sa
     transaction, sous le verrou de l'intervention puis celui de l'article (R2) : annule la prise
-    de cette ligne si elle vient du dépôt et n'est pas encore annulée. Ne note rien, et ne lève
-    jamais, si l'unité a changé ou si la remise sortirait le stock des bornes : la ligne est
-    retirée, la prise reste « Prise » (FR-017)."""
+    de cette ligne si elle vient du dépôt et n'est pas encore annulée. Refuse une prise d'un autre
+    jour, et la ligne reste (D-689). Ne note rien, sans refuser, si l'unité a changé ou si la
+    remise sortirait le stock des bornes : la ligne est retirée, la prise reste (FR-017)."""
     take = Movement.objects.filter(material_line_id=line.pk, kind=Kind.TAKE).first()
     if take is None:
         return None
+    if not is_from_today(take):
+        raise ValidationError(NOT_TODAY)
     locked = Article.objects.select_for_update().get(pk=take.article_id)
     if Movement.objects.filter(cancels=take).exists() or _cancel_refusal(locked, take):
         return None
@@ -760,8 +768,7 @@ def cancel_take(take_id: int, *, actor) -> Movement:
     )
     if take is None:
         raise Http404("Prise introuvable.")
-    start, end = day_bounds()
-    if not start <= take.created_at < end:
+    if not is_from_today(take):
         raise ValidationError(NOT_TODAY)
     if Movement.objects.filter(cancels=take).exists():
         raise ValidationError(ALREADY_CANCELLED)

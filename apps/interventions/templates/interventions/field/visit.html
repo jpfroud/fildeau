@@ -35,19 +35,20 @@
           <p class="outcome-line"><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span>{% if next_day %}<span class="outcome-continue">Travaux à continuer {{ next_day|date:"d.m" }}, comme prévu</span>{% endif %}</p>
         </div>
         {# Sans heure, « À saisir » mène à la saisie (T-E16) : toute la case est le lien. #}
-        {% if summary.total_minutes %}<p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>{% else %}<a class="duration duration-add" href="{% url 'field:hours' intervention.number %}?retour=fin"><span class="duration-label i-clock">Durée</span> <span class="duration-value">À saisir</span><span class="visually-hidden"> : saisir des heures</span></a>{% endif %}
+        {% if summary.total_minutes %}<p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>{% else %}<a class="duration duration-add" href="{% url 'field:hours' intervention.number %}?retour=fin" data-worker-only><span class="duration-label i-clock">Durée</span> <span class="duration-value">À saisir</span><span class="visually-hidden"> : saisir des heures</span></a>{% endif %}
       </section>
 
-      <section class="report-card" aria-labelledby="travaux">
+      {# « Le client signe » (recette R13-3, R13-4, D-761) : [data-worker-only] part sans laisser de trou (site.css) : rappels et liens de l'ouvrier, cartes vides. #}
+      <section class="report-card" aria-labelledby="travaux"{% if not summary.report %} data-worker-only{% endif %}>
         {# « Travaux effectués » comme s1-09 : ce que lit le client qui signe ; la tuile et la page de saisie restent « Compte rendu » (D-404). #}
         <h2 id="travaux" class="card-title i-pen">Travaux effectués</h2>
         <div class="report-row">
           <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
-          <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>
+          <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin" data-worker-only><span class="visually-hidden">Modifier le compte rendu</span></a>
         </div>
       </section>
 
-      <section class="report-card" aria-labelledby="photos-passage">
+      <section class="report-card" aria-labelledby="photos-passage"{% if not photos %} data-worker-only{% endif %}>
         <h2 id="photos-passage" class="card-title i-camera">Photos ({{ summary.photos }})</h2>
         <ul class="media-tiles">
           {% for photo, removable in photos %}
@@ -60,11 +61,11 @@
               {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
             </li>
           {% endfor %}
-          <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}?retour=fin">Ajouter une photo</a></li>
+          <li data-worker-only><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}?retour=fin">Ajouter une photo</a></li>
         </ul>
       </section>
 
-      <section class="report-plain" aria-labelledby="materiel">
+      <section class="report-plain" aria-labelledby="materiel"{% if not summary.material %} data-worker-only{% endif %}>
         <h2 id="materiel">Matériel utilisé</h2>
         {% if summary.material %}
           <ul class="rows rows--links">
@@ -79,10 +80,10 @@
       </section>
 
       {# Heures du passage (F1) : carte comme « Travaux effectués » (T026), une ligne par saisie ; après le matériel, comme l'ordre de s1-09 (récapitulatif, travaux, photos, matériel ; la durée est déjà en haut, D-404). #}
-      <section class="report-card visit-hours" aria-labelledby="heures">
+      <section class="report-card visit-hours" aria-labelledby="heures"{% if not summary.hours and not report_timer %} data-worker-only{% endif %}>
         <div class="card-head">
           <h2 id="heures" class="card-title i-clock">Heures</h2>
-          <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin">Saisir<span class="visually-hidden"> des heures</span></a>
+          <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin" data-worker-only>Saisir<span class="visually-hidden"> des heures</span></a>
         </div>
         {% if summary.hours %}
           <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }}{% dot %}{{ row.label }}</li>{% endfor %}</ul>
@@ -95,7 +96,7 @@
         {% if report_timer %}
           {# Recette R10-5 : le travail tourne encore. Ses heures, déjà remplies depuis « Démarrer » et corrigeables, partent avec le rapport, pour toute l'équipe comme « Terminer » ; plus de rappel jaune. #}
           <div class="report-hours" id="heures-rapport" data-hours-box data-hours-day="{{ report_timer.started_at|date:'Y-m-d' }}">
-            <p class="hint">Démarré à {{ report_timer.started_at|time:"H:i" }} : ces heures partent avec le rapport{% if report_team %}, pour {{ report_team }} (<a href="{{ finish_link }}">changer</a>){% endif %}.</p>
+            <p class="hint" data-worker-only>Démarré à {{ report_timer.started_at|time:"H:i" }} : ces heures partent avec le rapport{% if report_team %}, pour {{ report_team }} (<a href="{{ finish_link }}">changer</a>){% endif %}.</p>
             {{ form.hours_timer }}
             <div class="report-hours-pair">
               <div class="field{% if form.hours_start.errors %} has-error{% endif %}">{{ form.hours_start.as_field_group }}</div>
@@ -108,7 +109,7 @@
 
       {# Ce qui manque au récapitulatif (heures, compte rendu) : sous lui, dans sa colonne sur une tablette ; l'issue, la signature et le bouton restent ensemble à l'écran à côté (TAB-G15). #}
       {% if warnings %}
-        <div class="notice end-reminders" role="note">
+        <div class="notice end-reminders" role="note" data-worker-only>
           <p class="end-reminders-title">À compléter avant d'envoyer</p>
           <ul class="plain-list">{% for warning, link in warnings %}<li><a href="{{ link }}">{{ warning }}</a></li>{% endfor %}</ul>
         </div>

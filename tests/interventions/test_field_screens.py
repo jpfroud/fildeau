@@ -855,7 +855,9 @@ def test_to_continue_with_a_reason(field, planned):
     response = _end(field, planned, data)
     assert _status(planned) == Status.A_POURSUIVRE
     detail = _messages(field, response)
-    assert "Accès impossible (accès refusé) : Porte fermée" in detail
+    # En tête de la fiche, avec la date du passage (recette R12-1, D-759).
+    found = r"À poursuivre depuis le \d\d\.\d\d : accès impossible \(accès refusé\), Porte fermée\."
+    assert re.search(found, detail)
 
 
 WRITES = ["start", "hours", "material", "photos", "report", "visit"]

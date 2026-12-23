@@ -190,8 +190,48 @@ def test_material_and_duration_lead_to_their_entry_when_empty(field, planned):
     row = f'<a class="row-link" href="{material}">Aucun matériel noté<span class="row-add">'
     assert row in page
     hours = _url("hours", planned) + "?retour=fin"
-    assert f'<a class="duration duration-add" href="{hours}">' in _recap(page)
+    assert f'<a class="duration duration-add" href="{hours}" data-worker-only>' in _recap(page)
     assert "À saisir" in _recap(page) and "Aucune" not in _recap(page)
+
+
+def _worker_only(page: str) -> list[str]:
+    """Les balises que « Le client signe » cache (site.css) : leur nom, leur id ou leur classe."""
+    tags = re.findall(r"<(\w+)([^>]*\bdata-worker-only\b[^>]*)>", page)
+    names = []
+    for tag, attributes in tags:
+        found = re.search(r'aria-labelledby="([^"]+)"', attributes) or re.search(
+            r'class="([^"]+)"', attributes
+        )
+        names.append(found.group(1) if found else tag)
+    return names
+
+
+def test_the_client_page_leaves_out_what_only_the_worker_needs(field, planned, technicien, today):
+    """Recette R13-3, R13-4 (D-761) : pendant que le client signe, ni rappel ni lien de l'ouvrier
+    (durée « À saisir », crayon, « Saisir », « Ajouter une photo », « À compléter avant
+    d'envoyer ») ni carte vide ; une carte remplie reste, sans son lien."""
+    empty = _worker_only(field.get(_url("visit", planned)).content.decode())
+    assert empty == [
+        "duration duration-add",
+        "travaux",
+        "report-edit i-pen",
+        "photos-passage",
+        "li",
+        "materiel",
+        "heures",
+        "see-all",
+        "notice end-reminders",
+    ]
+    _hours(planned, technicien, today)
+    fieldwork.save_report(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        text="Joint changé.",
+        base=fieldwork.fingerprint(""),
+    )
+    filled = _worker_only(field.get(_url("visit", planned)).content.decode())
+    assert filled == ["report-edit i-pen", "photos-passage", "li", "materiel", "see-all"]
 
 
 def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, today):

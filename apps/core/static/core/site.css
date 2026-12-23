@@ -6469,15 +6469,23 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .visit-outcome > .field, .proof-signature > .field { margin-bottom: 0; }
 .visit-outcome .continue-fields { margin-top: 1rem; }
 /* Téléphone tendu au client pour signer (TM-019, D-194) : dès « Le client signe », ni menu, ni
-   cloche, ni onglets, ni retour, ni bouton de modification, et le logo ne mène plus à l'accueil ;
-   le client lit le récapitulatif, signe et envoie. Choisir une autre preuve rend tout ; sans
-   `:has`, rien n'est masqué. */
+   cloche, ni onglets, ni retour, et le logo ne mène plus à l'accueil ; le client lit le
+   récapitulatif, signe et envoie. Choisir une autre preuve rend tout ; sans `:has`, rien n'est
+   masqué. Une page faite pour lui (recette R13-3, R13-4, D-761) : son travail, les photos s'il y
+   en a, la signature ; ce qui ne sert qu'à l'ouvrier ([data-worker-only] : rappels, saisies,
+   cartes vides), la corbeille des photos et « Ajouter » partent sans laisser de trou, et plus
+   rien ne quitte la page (vignettes et matériel inertes, sans chevron). Le motif de « À
+   poursuivre » n'est pas montré au client, sauf refusé. Rien ne bouge sous le doigt (D-404) :
+   core/signature.js fait défiler la page d'autant que ce qui part au-dessus ; un premier trait
+   qui choisit lui-même « Le client signe » (.is-steady) laisse tout à sa place, invisible,
+   jusqu'au doigt levé. */
 @supports selector(:has(*)) {
-  body:has(input[name="proof"][value="signature"]:checked) :is(.menu-button, .site-nav, .topbar, .tabbar, .field-head .back, .report-edit, .visit-hours .see-all, .thumb-remove) { visibility: hidden; }
-  /* « Ajouter une photo » invisible mais à sa place : rien ne bouge sous le doigt au premier trait
-     (Safari d'iPhone ne compense pas un bloc qui disparaît au-dessus, D-404). */
-  body:has(input[name="proof"][value="signature"]:checked) .media-tiles > li:has(> .media-tile--add) { visibility: hidden; }
-  body:has(input[name="proof"][value="signature"]:checked) :is(.brand, .report-plain .row-link, .duration-add) { pointer-events: none; }
+  body:has(input[name="proof"][value="signature"]:checked) :is(.menu-button, .site-nav, .topbar, .tabbar) { visibility: hidden; }
+  body:has(input[name="proof"][value="signature"]:checked):not(:has(.signature-pad.is-steady)) :is([data-worker-only], .field-head .back, .thumb-remove, .report-plain .row-add) { display: none; }
+  body:has(input[name="proof"][value="signature"]:checked):not(:has(.signature-pad.is-steady)) .continue-fields:not(:has(.has-error)) { display: none; }
+  body:has(.signature-pad.is-steady) :is([data-worker-only], .field-head .back, .thumb-remove, .report-plain .row-add, .continue-fields) { visibility: hidden; }
+  body:has(input[name="proof"][value="signature"]:checked) .report-plain .rows > li::after { display: none; }
+  body:has(input[name="proof"][value="signature"]:checked) :is(.brand, .report-plain .row-link, .media-tiles a) { pointer-events: none; }
 }
 /* « Résultat » et « Signature du client » : la taille et l'icône des autres titres du rapport (s1-09). */
 .visit-outcome > .field legend { margin-bottom: 0; font-size: 0.9375rem; }

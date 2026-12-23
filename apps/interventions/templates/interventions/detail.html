@@ -133,7 +133,7 @@
             <tbody>
               {# Une ligne par jour et par personne avec son total, les morceaux en petit dessous, comme le PDF (recette R14-4, D-764). #}
               {% for row in hour_days %}
-                <tr><td class="hc-who">{{ row.worker }}</td><td class="hc-day">{{ row.day_label }}</td><td class="hc-hours"><span class="hc-total">{{ row.total|unbroken }}</span>{% if row.spans %}<span class="hc-spans">{% for span in row.spans %}{% if not forloop.first %}{% dot %}{% endif %}{{ span|unbroken }}{% endfor %}</span>{% endif %}{% if has_visits and row.added_after %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ row.entered_by }}</td></tr>
+                <tr><td class="hc-who">{{ row.worker }}</td><td class="hc-day">{{ row.day_label }}</td><td class="hc-hours"><span class="hc-total">{{ row.total|unbroken }}</span>{% if row.spans %}<span class="hc-spans">{% for span in row.spans %}{% if not forloop.first %}{% dot %}{% endif %}{{ span|unbroken }}{% endfor %}</span>{% endif %}{% if after and row.added_after %} <span class="badge after-visit">Ajouté {{ after }}</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ row.entered_by }}</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -166,7 +166,7 @@
       <h2 id="materiel">Matériel</h2>
       <p><a href="{% url 'interventions:material' intervention.number %}">Corriger le matériel</a></p>
       {% if material %}
-        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}<span class="hint">{% dot %}noté par {{ line.added_by.display_name }}</span>{% if has_visits and not line.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</li>{% endfor %}</ul>
+        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}<span class="hint">{% dot %}noté par {{ line.added_by.display_name }}{% if after and not line.visit_id %}, le {{ line.created_at|date:"d.m.Y à H:i" }}{% endif %}</span>{% if after and not line.visit_id %} <span class="badge after-visit">Ajouté {{ after }}</span>{% endif %}</li>{% endfor %}</ul>
       {% else %}
         <p>Aucun matériel noté.</p>
       {% endif %}
@@ -274,7 +274,9 @@
               <li{% if attachment.has_thumbnail %} class="att-photo"{% endif %}>
                 {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% if attachment.kind == "photo" %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
                 <a class="name" href="{% if attachment.kind == "photo" %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}">{{ attachment.original_name }}</a>
-                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|file_size }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}{% if attachment.has_prices %}{% dot %}Contient des prix{% endif %}</span>
+                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% if attachment|added_after:last_visit %}, le {{ attachment.uploaded_at|date:"d.m.Y à H:i" }}{% endif %}{% endif %}{% dot %}{{ attachment.size|file_size }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}{% if attachment.has_prices %}{% dot %}Contient des prix{% endif %}</span>
+                {# Une photo oubliée, ajoutée après le rapport (recette R60-1, D-809) : le récapitulatif signé ne la compte pas. #}
+                {% if attachment|added_after:last_visit %}<span class="badge after-visit">Ajoutée {{ after }}</span>{% endif %}
                 <div class="att-commands">
                 {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
                 {% if attachment.visible_to_field or not attachment.has_prices %}

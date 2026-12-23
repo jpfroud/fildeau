@@ -21,7 +21,7 @@ from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
 from apps.core.seen import sentences
 
-from . import billing, corrections, extensions, fieldwork, services, sites, tracking
+from . import billing, corrections, extensions, fieldwork, services, sites, tracking, visits
 from .access import interventions_visible_to
 from .counted import billable
 from .forms_billing import (
@@ -64,7 +64,11 @@ def to_invoice(request):
     page = _page(request, interventions, PAGE_SIZE)
     # Heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020).
     found = billing.invoice_rows(page.object_list)
-    rows = [(row.intervention, row.total, row.hours) for row in found]
+    # Du matériel ou une photo ajoutés après la signature (recette R60-1, D-809) : une marque.
+    added = visits.added_since(page.object_list)
+    rows = [
+        (row.intervention, row.total, row.hours, added.get(row.intervention.pk)) for row in found
+    ]
     context = {"page": page, "rows": rows, **tracking.search_context(text)}
     if not text and page.number == 1:
         # Chantiers terminés sans référence de facture, en tête (lot F5, FR-060).
@@ -144,6 +148,8 @@ def _status_page(request, intervention, posted=None, lost=None):
         "forms": forms,
         "lost": lost,
         "reschedule": intervention.status == Status.A_POURSUIVRE,
+        # Ce qui s'est ajouté au rapport signé (D-809) ; un refus le dit déjà dans sa phrase.
+        "added": billing.added_to_invoice(intervention) if posted is None else None,
         # Pourquoi « Facturée » n'est pas encore là (N-G15, D-596).
         "billing_later": intervention.status
         in {Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE},

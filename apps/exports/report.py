@@ -10,7 +10,8 @@ techniques. Le logo, dans sa version pour le papier, vient de ``apps.core.logo``
 
 Passages signés (F1, FR-026) : date et heure, issue, image de la signature et nom, ou « Client
 absent » / « Refus de signer », et la marque de correction ; jamais la remarque ni le motif.
-Les lignes qu'aucun passage ne couvre portent « Ajouté après le dernier passage » (FR-016).
+Les lignes et les photos qu'aucun passage ne couvre portent « Ajouté après la signature », avec
+leur auteur et leur heure, ou « après le dernier passage » s'il n'est pas signé (FR-016, D-809).
 """
 
 import io
@@ -80,22 +81,29 @@ def _company() -> tuple[str, bytes | None]:
     return settings.company_name, logo
 
 
-def _hours(intervention, has_visits: bool):
+def _by(user, at) -> str:
+    """« par Camille Exemple, le 23.12.2026 à 17:20 » ; un compte du bureau seul : « par le
+    bureau », comme la marque d'une correction (D-047)."""
+    name = user.display_name if user.is_field_worker or not user.is_office else "le bureau"
+    return f"par {name}, le {timezone.localtime(at):%d.%m.%Y à %H:%M}"
+
+
+def _hours(intervention, after: str):
     """Une ligne par jour et par intervenant (lignes actives), puis les totaux (D-055) ; les
     lignes ajoutées après le dernier passage ont leur propre ligne, marquée (F1, FR-016)."""
     entries = intervention.time_entries.filter(removed_at__isnull=True).select_related("worker")
     days: dict[tuple, list] = defaultdict(list)
     workers = {}
     for entry in entries:
-        after = visits.added_after_last_visit(entry, has_visits)
-        days[(entry.day, entry.worker_id, after)].append(entry)
+        late = visits.added_after_last_visit(entry, bool(after))
+        days[(entry.day, entry.worker_id, late)].append(entry)
         workers[entry.worker_id] = entry.worker
     rows = []
     totals: dict[int, int] = defaultdict(int)
-    for day, worker_id, after in sorted(
+    for day, worker_id, late in sorted(
         days, key=lambda key: (key[0], name_order(workers[key[1]]), key[2])
     ):
-        found = days[(day, worker_id, after)]
+        found = days[(day, worker_id, late)]
         timed = sorted((entry for entry in found if entry.start_time), key=lambda e: e.start_time)
         minutes = sum(entry.minutes for entry in found)
         totals[worker_id] += minutes
@@ -106,7 +114,7 @@ def _hours(intervention, has_visits: bool):
                 workers[worker_id].display_name,
                 spans or "—",
                 duration_label(minutes),
-                added_after=after,
+                added_after=f"Ajouté {after}" if late else "",
             )
         )
     ordered = sorted(totals, key=lambda worker_id: name_order(workers[worker_id]))
@@ -124,17 +132,18 @@ def _shown_photos(intervention):
     )
 
 
-def _photos(intervention) -> tuple[pdf.Photo, ...]:
-    """Les photos du rapport, dans l'ordre d'ajout."""
+def _photos(intervention, last_visit) -> tuple[pdf.Photo, ...]:
+    """Les photos du rapport, dans l'ordre d'ajout ; celles d'après le rapport le disent (D-809)."""
     shown = _shown_photos(intervention).select_related("uploaded_by")
     photos = []
     for number, attachment in enumerate(shown.order_by("uploaded_at", "pk"), start=1):
         added = timezone.localtime(attachment.uploaded_at)
         label = f"{attachment.get_label_display()} · " if attachment.label else ""
-        caption = (
-            f"Photo {number} · {label}ajoutée le {added:%d.%m.%Y} par "
-            f"{attachment.uploaded_by.display_name}"
-        )
+        how = f"ajoutée le {added:%d.%m.%Y} par {attachment.uploaded_by.display_name}"
+        if visits.photo_added_after(attachment, last_visit):
+            by = _by(attachment.uploaded_by, attachment.uploaded_at)
+            how = f"ajoutée {visits.after(last_visit)} {by}"
+        caption = f"Photo {number} · {label}{how}"
         photos.append(pdf.Photo(caption, *(_photo(attachment) or (None, 0, 0))))
     return tuple(photos)
 
@@ -158,9 +167,9 @@ def _signature(visit) -> tuple[bytes, int, int] | None:
     return data, width, height
 
 
-def _visits(intervention) -> tuple[tuple[pdf.Visit, ...], bool]:
+def _visits(intervention) -> tuple[tuple[pdf.Visit, ...], bool, object]:
     """Passages dans l'ordre (FR-026) ; images lues avec les passages, en une requête. Et si
-    le compte rendu a changé depuis le dernier passage (FR-016)."""
+    le compte rendu a changé depuis le dernier passage (FR-016), et ce dernier passage."""
     found = list(intervention.visits.select_related("signature"))
     marks = visits.corrections(intervention) if found else {}
     blocks = []
@@ -198,7 +207,7 @@ def _visits(intervention) -> tuple[tuple[pdf.Visit, ...], bool]:
             )
         )
     last = found[-1] if found else None
-    return tuple(blocks), visits.report_changed_after(last, intervention.report)
+    return tuple(blocks), visits.report_changed_after(last, intervention.report), last
 
 
 def is_filled(intervention) -> bool:
@@ -217,9 +226,9 @@ def is_filled(intervention) -> bool:
 def build(intervention, *, produced_at) -> pdf.Report:
     """Le rapport d'une intervention, établi à ``produced_at`` (heure de Zurich)."""
     company, logo = _company()
-    passages, report_changed = _visits(intervention)
-    has_visits = bool(passages)
-    hours, hour_totals, hours_total = _hours(intervention, has_visits)
+    passages, report_changed, last_visit = _visits(intervention)
+    after = visits.after(last_visit)
+    hours, hour_totals, hours_total = _hours(intervention, after)
     location = intervention.location
     assignments = intervention.assignments.select_related("worker")
     workers = tuple(
@@ -252,12 +261,16 @@ def build(intervention, *, produced_at) -> pdf.Report:
                 line.quantity_display,
                 unit_text(line.quantity, line.unit),
                 line.label,
-                added_after=visits.added_after_last_visit(line, has_visits),
+                added_after=f"Ajouté {after} {_by(line.added_by, line.created_at)}"
+                if visits.added_after_last_visit(line, bool(after))
+                else "",
             )
-            for line in intervention.material_lines.filter(removed_at__isnull=True)
+            for line in intervention.material_lines.filter(removed_at__isnull=True).select_related(
+                "added_by"
+            )
         ),
         report=intervention.report,
-        photos=_photos(intervention),
+        photos=_photos(intervention, last_visit),
         visits=passages,
         report_changed=report_changed,
     )

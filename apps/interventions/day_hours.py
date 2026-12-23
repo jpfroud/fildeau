@@ -48,7 +48,7 @@ class DayHours:
 
     @property
     def added_after(self) -> bool:
-        """Lignes d'heures qu'aucun passage ne couvre (« Ajouté après le dernier passage »)."""
+        """Lignes d'heures qu'aucun passage ne couvre (« Ajouté après la signature »)."""
         return any(getattr(item, "visit_id", 0) is None for item in self.items)
 
 
@@ -63,7 +63,7 @@ def piece(start, end, minutes) -> str:
 
 def group(rows) -> list[DayHours]:
     """``rows`` : (jour, nom, début, fin, minutes, ligne, clé) ; la clé sépare deux lignes du
-    même jour et de la même personne (« Ajouté après le dernier passage », comme le PDF)."""
+    même jour et de la même personne (« Ajouté après la signature », comme le PDF)."""
     days: dict[tuple, DayHours] = {}
     for day, worker, start, end, minutes, item, key in rows:
         row = days.setdefault((day, worker, key), DayHours(day, worker))

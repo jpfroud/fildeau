@@ -61,6 +61,10 @@ def office(login_client, bureau):
 
 @pytest.fixture
 def signed(bureau, technicien, technicien_b, today):
+    return _signed(bureau, technicien, technicien_b, today)
+
+
+def _signed(bureau, technicien, technicien_b, today):
     """Une heure et un joint, puis le rapport signé par le client : « Terminée »."""
     request_ = factories.intervention(
         bureau,
@@ -412,7 +416,82 @@ def test_a_subcontractor_or_an_office_account_never_adds_from_the_field(
     assert _state(signed) == before
 
 
-# Bureau : « Facturer » ouvert avant l'ajout -------------------------------------------------------
+# Bureau : la marque avant de facturer ------------------------------------------------------------
+
+
+def _read_by_the_office(office, job) -> tuple[str, str, str]:
+    """La fiche, « À facturer » et « État et facturation »."""
+    args = [job.number]
+    return (
+        _page(office.get(reverse("interventions:detail", args=args))),
+        _page(office.get(reverse("billing:to_invoice"))),
+        _page(office.get(reverse("interventions:status", args=args))),
+    )
+
+
+def test_the_office_reads_what_was_added_before_it_invoices(office, signed, technicien):
+    assert not [page for page in _read_by_the_office(office, signed) if "après la sig" in page]
+    line = _material(signed, technicien)
+    _add_photo(signed, technicien)
+    sheet, to_invoice, status = _read_by_the_office(office, signed)
+    at = f"{timezone.localtime(line.created_at):%d.%m.%Y à %H:%M}"
+    by = f"noté par {technicien.display_name}, le {at}"
+    assert re.search(rf"Siphon[^§]*?{re.escape(by)}[^§]*?Ajouté après la signature", sheet)
+    assert sheet.count("Ajouté après la signature") == 1  # le siphon, jamais le joint signé
+    assert sheet.count("Ajoutée après la signature") == 1  # une photo sur les deux
+    assert "Ajouté après la signature" in to_invoice
+    assert "Ajouté après la signature : Siphon × 2, 1 photo." in status
+
+
+def test_an_addition_taken_back_leaves_no_mark(office, signed, technicien):
+    line, photo = _material(signed, technicien), _add_photo(signed, technicien)
+    fieldwork.remove_material(signed, line.pk, actor=technicien)
+    fieldwork.remove_photo(signed, photo.pk, actor=technicien)
+    assert not [page for page in _read_by_the_office(office, signed) if "après la sig" in page]
+
+
+def test_a_photo_the_office_shows_later_is_not_an_addition(office, bureau, technicien, today):
+    """Cachée au moment du passage, elle n'est pas couverte ; elle existait pourtant déjà."""
+    job = factories.planned(bureau, [technicien], today)
+    photo = _add_photo(job, technicien)
+    Attachment.objects.filter(pk=photo.pk).update(visible_to_field=False)
+    field_ends.finish(job, actor=technicien, token=uuid.uuid4())
+    Attachment.objects.filter(pk=photo.pk).update(visible_to_field=True)
+    assert Attachment.objects.get(pk=photo.pk).visit_id is None
+    assert visits.added_since([job]) == {}
+
+
+def test_the_marks_of_a_page_cost_the_same_for_one_or_three_jobs(
+    signed, bureau, technicien, technicien_b, today, django_assert_num_queries
+):
+    jobs = [signed, *(_signed(bureau, technicien, technicien_b, today) for _ in range(2))]
+    for job in jobs:
+        _material(job, technicien)
+        _add_photo(job, technicien)
+    for page in (jobs[:1], jobs):
+        with django_assert_num_queries(3):
+            found = visits.added_since(page)
+        assert [found[job.pk].what for job in page] == ["Siphon × 2, 1 photo"] * len(page)
+
+
+def test_a_refused_invoice_says_what_was_added(office, signed, technicien):
+    """« Facturer » ouvert avant l'ajout : refusé une fois, la phrase nomme le siphon ; la référence
+    tapée reste."""
+    url = reverse("interventions:status", args=[signed.number])
+    data = {"action": billing.INVOICE, "invoice-reference": "FA-2026-1"}
+    seen = {"invoice-version": signed.version}
+    _material(signed, technicien)
+    page = _page(office.post(url, data | seen))
+    assert (
+        "rien n'est enregistré. Ajouté après la signature : Siphon × 2. Votre saisie est gardée"
+        in page
+    )
+    assert page.count("Ajouté après la signature") == 1  # la phrase du refus, sans la redire
+    assert 'value="FA-2026-1"' in page
+    signed.refresh_from_db()
+    assert office.post(url, data | {"invoice-version": signed.version}).status_code == 302
+    signed.refresh_from_db()
+    assert signed.status == Status.FACTUREE
 
 
 def test_an_invoice_form_opened_before_the_addition_is_refused_once(signed, bureau, technicien):

@@ -7,7 +7,7 @@ reçoit aussi la teinte et la coche de « Terminée », pour que rien ne trahiss
 
 from django import template
 
-from .. import overdue
+from .. import overdue, visits
 from ..colors import known_colors
 from ..models import BILLING_STATUSES, ContactRole, Status
 
@@ -29,6 +29,12 @@ TONES = {
 
 def _classes(status: str) -> str:
     return f"status {TONES.get(status, '')}".strip()
+
+
+@register.filter
+def added_after(photo, last_visit) -> bool:
+    """Photo ajoutée depuis le dernier passage (recette R60-1, D-809) : la fiche du bureau."""
+    return visits.photo_added_after(photo, last_visit)
 
 
 @register.filter

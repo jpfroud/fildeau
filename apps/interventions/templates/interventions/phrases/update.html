@@ -7,20 +7,18 @@
     <h1 class="page-title i-gear">Modifier une phrase type</h1>
   </div>
   <form method="post" class="stack" novalidate>
-    {% csrf_token %}
-    {% if form.errors %}
-      <div class="errors" role="alert"><p>La phrase n'est pas modifiée : corrigez l'élément signalé.</p></div>
-    {% endif %}
+    {% csrf_token %}{{ form.seen }}
+    {% include "core/_form_refused.html" with told="La phrase n'est pas modifiée : corrigez l'élément signalé." %}
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
     <p class="hint">Les comptes rendus déjà écrits gardent l'ancienne phrase.</p>
     <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button> <a class="button secondary" href="{% url 'phrases:list' %}">Annuler</a></div>
   </form>
   <div class="section emp-short-form phrase-card">
     {% if phrase.active %}
-      <p>Désactivée, elle n'est plus proposée au compte rendu ; vous pourrez la réactiver.</p>
+      <p>Désactivée, elle n'est plus proposée au compte rendu&nbsp;; vous pourrez la réactiver.</p>
       <form method="post" action="{% url 'phrases:deactivate' phrase.pk %}">{% csrf_token %}<button type="submit" class="secondary">Désactiver la phrase</button></form>
     {% else %}
-      <p>Cette phrase est désactivée : elle n'est plus proposée au compte rendu.</p>
+      <p>Cette phrase est désactivée&nbsp;: elle n'est plus proposée au compte rendu.</p>
       <form method="post" action="{% url 'phrases:reactivate' phrase.pk %}">{% csrf_token %}<button type="submit" class="secondary">Réactiver la phrase</button></form>
     {% endif %}
   </div>

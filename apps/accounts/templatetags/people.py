@@ -13,18 +13,17 @@ FULL_SIZE = 3
 
 @register.filter
 def framed(mark) -> str:
-    """Une pastille dans son rond : plus de trois signes, écrits plus petit."""
-    return format_html("<small>{}</small>", mark) if len(mark) > FULL_SIZE else mark
+    """Une pastille dans son rond : trois signes (« DDr », « DT2 »), plus petits dans les petits
+    ronds seulement (D-768) ; au-delà, plus petits partout."""
+    if len(mark) > FULL_SIZE:
+        return format_html("<small>{}</small>", mark)
+    if len(mark) == FULL_SIZE:
+        return format_html('<span class="three">{}</span>', mark)
+    return mark
 
 
-@register.simple_tag(takes_context=True)
-def person_initials(context, person) -> str:
-    """Pastille d'un collègue, la même que sur les autres pages ; l'équipe se lit une fois par
-    page. Sa propre pastille, en haut de l'écran et dans « Profil » : ``user|initials``."""
-    request = context.get("request")
-    team = getattr(request, "team_initials", None)
-    if team is None:
-        team = team_initials()
-        if request is not None:
-            request.team_initials = team
-    return framed(team[person.pk])
+@register.simple_tag
+def person_initials(person) -> str:
+    """Pastille d'une personne, la même sur toutes les pages, et la sienne en haut de l'écran
+    (D-768) ; l'équipe se lit une fois par page."""
+    return framed(team_initials([person])[person.pk])

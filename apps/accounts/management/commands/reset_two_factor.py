@@ -7,7 +7,7 @@ from apps.accounts.models import User, normalize_username
 class Command(BaseCommand):
     help = (
         "Réinitialise la double authentification d'un compte et ferme ses sessions : secours "
-        "quand aucune personne de la direction ne peut le faire depuis l'application (D-166). "
+        "quand aucune personne de la Direction ne peut le faire depuis l'application (D-166). "
         "Journalisé « commande du serveur »."
     )
 

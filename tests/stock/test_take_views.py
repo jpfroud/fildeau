@@ -230,7 +230,7 @@ def test_a_form_used_for_another_take_asks_to_reload(field, bureau, item):
     token = uuid.uuid4()
     post(field, item, pour=forms.NOTHING, token=token)
     html = page(post(field, other, pour=forms.NOTHING, token=token))
-    assert escape(services.FORM_USED) in html
+    assert str(services.FORM_USED) in html  # avec son lien vers la dernière version
 
 
 # « Mes prises du jour » ---------------------------------------------------------------------

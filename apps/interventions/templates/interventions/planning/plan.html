@@ -22,6 +22,8 @@
     {{ form.version }}
     <fieldset class="section">
       <legend>Rendez-vous</legend>
+      {# « Reprogrammer » (recette R12-2) : les jours sont vides, l'ancien rendez-vous est écrit ici. #}
+      {% if form.previous %}<p class="hint previous-appointment i-calendar">Était prévu {{ form.previous }}</p>{% endif %}
       {% include "interventions/planning/_appointment.html" %}
     </fieldset>
     <div class="section">

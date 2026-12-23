@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
 
 from apps.accounts import lockout, two_factor
-from apps.accounts.models import Company, Role, User
+from apps.accounts.models import END_ACCESS, Company, Role, User
 from apps.core.audit import record
 from apps.notifications.models import Device
 from apps.worksites.models import Step
@@ -131,7 +131,7 @@ def end_access(person, *, actor) -> bool:
     current.save(update_fields=["access_ends_on", "sessions_revoked_at"])
     Device.objects.filter(user=current).delete()
     record(
-        "subcontractor.end_access",
+        END_ACCESS,
         actor=actor,
         object_type="account",
         object_id=current.pk,
@@ -192,6 +192,18 @@ def worksite_counts(people) -> dict[int, int]:
     )
     totals = links.values("user_id").annotate(total=Count("step__worksite", distinct=True))
     return {row["user_id"]: row["total"] for row in totals}
+
+
+def short_accesses(people) -> set[int]:
+    """Ceux dont une étape finit après leur accès (R40-4, D-684), sur un chantier pas encore
+    facturé : ``crew.ends_early`` en base, en une lecture."""
+    waiting = open_steps().filter(done_at__isnull=True, worksite__invoice_reference="")
+    links = Step.team.through.objects.filter(
+        user_id__in=[person.pk for person in people],
+        step__in=waiting,
+        step__end_date__gt=F("user__access_ends_on"),
+    )
+    return set(links.values_list("user_id", flat=True))
 
 
 def steps_of(person):

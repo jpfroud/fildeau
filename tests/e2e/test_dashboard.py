@@ -102,6 +102,12 @@ MEASURE = """() => {
     }),
   };
 }"""
+# Le rappel de la double authentification reste à l'accueil jusqu'à l'activation (D-720) ; un compte
+# du bureau l'active dans ses premiers jours : « un seul écran » (D-138) se mesure donc sans lui.
+WITHOUT_REMINDER = """() => {
+  const link = document.querySelector('ul.messages a[href="/profil/double-authentification/"]');
+  if (link) link.closest('[role="status"]').remove();
+}"""
 # Urgente envoyée, sans réponse : le rendez-vous le plus long à côté de la pastille la plus longue.
 LONGEST_URGENT = """(list) => {
   for (const row of list.querySelectorAll('.dash-row--urgent')) {
@@ -242,6 +248,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     _document(page, f"/chantiers/{number}/", token)
 
     page.goto(f"{BASE_URL}/")
+    page.evaluate(WITHOUT_REMINDER)
     # Celles du navigateur d'essai, plus larges, mettent le titre des urgentes sur deux lignes
     # (D-730) : la page ne tient dans 1280 × 720 qu'avec les lettres d'un vrai écran.
     page.evaluate(REAL_LETTERS)

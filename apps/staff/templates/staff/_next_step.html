@@ -1,0 +1,10 @@
+{# Sous le message d'un réglage enregistré, ouvert depuis « À faire pour démarrer » (D-721) : le point suivant et le retour à la liste ; tout fait, la fin de la liste. #}
+<nav class="start-next" aria-label="À faire pour démarrer">
+  {% if step %}
+    <a class="button" href="{% url 'staff:start_step' step.key %}">Suivant&nbsp;: {{ line }}</a>
+    <a class="button secondary" href="{% url 'home' %}">Revenir à la liste</a>
+  {% else %}
+    <p>Tout est réglé&nbsp;: la liste est finie.</p>
+    <a class="button secondary" href="{% url 'home' %}">Revenir à l'accueil</a>
+  {% endif %}
+</nav>

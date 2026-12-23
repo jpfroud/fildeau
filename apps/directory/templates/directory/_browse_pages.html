@@ -1,9 +1,9 @@
-{# « Voir tout » d'une sorte du répertoire (V15, D-533) : pages de cinquante, précédente et suivante ; avec at_top, au-dessus de la liste aussi (décision 9), sans « Tout le répertoire ». #}
-{% if page.has_other_pages %}
-  <nav class="dir-pages" aria-label="{% if at_top %}Pages, en haut de la liste{% else %}Pages{% endif %}">
-    {% if page.has_previous %}<a href="?tout={{ kind }}&amp;page={{ page.previous_page_number }}">← Précédents</a>{% endif %}
-    <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a href="?tout={{ kind }}&amp;page={{ page.next_page_number }}">Suivants →</a>{% endif %}
+{# « Voir tout » d'une sorte du répertoire (V15, D-533) : les pages communes des listes (D-606), au-dessus et au-dessous. Au-delà de dix pages, les lettres au-dessus (R56-13, D-769). « Tout le répertoire » en bas seulement. #}
+{% if at_top and results.letters %}
+  <nav class="tabs dir-letters" aria-label="Aller à une lettre">
+    <a href="?tout={{ kind }}"{% if not results.letter %} aria-current="page"{% endif %}>Tout</a>
+    {% for letter in results.letters %}<a href="?tout={{ kind }}&amp;lettre={{ letter|lower }}"{% if letter == results.letter %} aria-current="page"{% endif %}>{{ letter }}</a>{% endfor %}
   </nav>
 {% endif %}
+{% include "interventions/billing/_pages.html" with query=results.browse_query %}
 {% if not at_top %}<p class="dir-more"><a href="{% url 'directory:index' %}">Tout le répertoire</a></p>{% endif %}

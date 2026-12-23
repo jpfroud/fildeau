@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% load shell texts %}
+{% load people shell texts %}
 {% block title %}Profil{% endblock %}
 {% block content %}
   <h1 class="i-user">Profil</h1>
   <section class="card profile-card" aria-labelledby="mon-compte">
     <div class="profile-head">
-      <span class="avatar avatar--lg" aria-hidden="true">{{ user|initials }}</span>
+      <span class="avatar avatar--lg" aria-hidden="true">{% person_initials user %}</span>
       <div>
         <h2 id="mon-compte" class="profile-name">{{ user.display_name }}</h2>
         {% if user.is_subcontractor %}

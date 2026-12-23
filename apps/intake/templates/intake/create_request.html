@@ -1,24 +1,21 @@
 {% extends "interventions/request_form.html" %}
 {% load texts %}
 {# Formulaire de la V1, prérempli d'après le bon (FR-016, R3) : le bon devient la pièce jointe #}
-{# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. Une ligne #}
-{# « aucune pièce jointe » n'a pas de fichier : le texte de l'e-mail est au-dessus (spéc. 026). #}
+{# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. Le texte de #}
+{# l'e-mail est au-dessus des champs, avec ou sans fichier (D-746). #}
 {% block back_link %}<a class="back" href="{% url 'intake:detail' order.pk %}"><span class="visually-hidden">Retour au bon {{ order.title }}</span></a>{% endblock %}
 {% block form_intro %}
   {% include "intake/_already.html" with creating=True %}
+  {# Un seul lien : le bon dans un nouvel onglet, la saisie reste ici (R01-16). #}
   <div class="notice" role="note">
-    {% if order.has_file %}
-      <p>Prérempli d'après le bon <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.
-        <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>
-    {% else %}
-      <p>Prérempli d'après l'e-mail <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.</p>
-    {% endif %}
+    <p>Prérempli d'après {% if order.has_file %}le bon{% else %}l'e-mail{% endif %} <strong>{{ order.title }}</strong> : vérifiez chaque champ, puis complétez ce qui manque.{% if order.has_file %}
+      <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a>{% endif %}</p>
+    {% if order.left_out %}<p>{{ order.left_out }}</p>{% endif %}
   </div>
-  {% if not order.has_file and order.message_text %}
+  {% if order.message_text %}
     <details class="fold" open>
-      <summary id="message-summary">Texte de l'e-mail</summary>
-      <div class="message-text" tabindex="0" role="region" aria-labelledby="message-summary">{{ order.message_text }}</div>
-      {% if order.message_cut %}<p class="hint">Texte coupé à 5 000 caractères : la suite est dans la boîte des bons.</p>{% endif %}
+      <summary>Texte de l'e-mail</summary>
+      {% include "intake/_message.html" %}
     </details>
   {% endif %}
 {% endblock %}
@@ -26,5 +23,5 @@
 {% block form %}{% if order.has_file %}<div class="with-document">{{ block.super }}{% include "intake/_document_pane.html" %}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block cancel_link %}<a class="button secondary" href="{% url 'intake:detail' order.pk %}">Annuler</a>{% endblock %}
 {% block work_order_field %}
-  {% if order.has_file %}<p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong><span class="hint">{% dot %}joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>{% endif %}
+  {% if order.has_file %}<p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong>{% with extra=order.companion_count %}{% if extra %} et {{ extra }} photo{{ extra|pluralize }}{% endif %}{% endwith %}<span class="hint">{% dot %}joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>{% endif %}
 {% endblock %}

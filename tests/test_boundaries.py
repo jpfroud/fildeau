@@ -540,8 +540,12 @@ BEXIO_LINKS = {
 # Liens des autres apps vers les pages des sous-traitants (lot F11) : l'onglet « Sous-traitants »
 # de la rubrique « Chantiers » et la rubrique de son accueil (D-304) ; la route ``home`` mène à
 # son accueil par l'intergiciel de la liste fermée (apps/subcontractors). Le bloc de la fiche
-# d'une entreprise vient de l'app du dessus (apps/directory/history.py).
-SUBCONTRACTOR_LINKS = {"core/sections.py": ["subcontractors:home", "subcontractors:list"]}
+# d'une entreprise vient de l'app du dessus (apps/directory/history.py). « Prolonger l'accès », sur
+# une étape qui finit après lui (R40-4, D-684), mène à la page qui en change la date.
+SUBCONTRACTOR_LINKS = {
+    "core/sections.py": ["subcontractors:home", "subcontractors:list"],
+    "worksites/crew.py": ["subcontractors:edit"],
+}
 
 
 def _imports(path: Path):

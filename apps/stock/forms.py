@@ -361,15 +361,13 @@ class CountForm(_MovementForm):
 # Réglage de la Direction (US3) ----------------------------------------------------------------
 
 
-class SettingsForm(forms.Form):
+class SettingsForm(SeenMixin, forms.Form):
     """Paramètres › Dépôt (FR-023, D-293)."""
 
     notify_each_take = forms.BooleanField(
         label="Prévenir la Direction à chaque prise",
         required=False,
         help_text=(
-            "Chaque prise prévient la Direction. Plusieurs prises de suite : une seule "
-            "notification, tant qu'elle n'est pas lue. Les alertes « À racheter » et "
-            "« Stock négatif » partent toujours."
+            "Plusieurs prises de suite\u00a0: une seule notification, tant qu'elle n'est pas lue."
         ),
     )

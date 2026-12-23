@@ -179,14 +179,17 @@ def test_a_one_day_appointment_leaves_the_last_day_empty(bureau, technicien):
 
 def test_rescheduling_a_one_day_appointment_to_a_later_day(office, bureau, technicien):
     """« À poursuivre » : seul le premier jour change, comme le bureau remplit l'écran affiché
-    (QA de L6, ISSUE-001 : le dernier jour gardait l'ancienne date, l'envoi était refusé)."""
+    (QA de L6, ISSUE-001 : le dernier jour gardait l'ancienne date, l'envoi était refusé).
+    Depuis la recette R12-2, les deux jours sont vides et l'ancien rendez-vous est écrit
+    au-dessus ; le nouveau jour est à venir (un jour passé est refusé)."""
     intervention = factories.planned(bureau, [technicien], MONDAY)
     factories.force_status(intervention, Status.A_POURSUIVRE)
     page = office.get(_plan_url(intervention)).content.decode()
     assert "Reprogrammer l'intervention" in page  # texte du gabarit, non échappé
-    assert 'name="start_date" value="2026-12-14"' in page
+    assert "Était prévu lundi 14.12, " in page
+    assert 'name="start_date" value=' not in page
     assert 'name="end_date" value=' not in page
-    later = MONDAY + timedelta(days=7)
+    later = planning.today() + timedelta(days=7)
     response = _post(office, intervention, start_date=later.isoformat(), workers=[technicien.pk])
     assert response.status_code == 302
     intervention.refresh_from_db()

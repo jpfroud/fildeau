@@ -21,7 +21,7 @@ from apps.intake.models import (
     ReceivedOrder,
     Source,
 )
-from apps.intake.views import FILE_POLICY, created_message, initial_for, subject_for
+from apps.intake.views import FILE_POLICY, created_message, initial_for
 from apps.interventions.models import (
     Attachment,
     AttachmentKind,
@@ -313,7 +313,7 @@ def test_inbox_lists_to_process_first_with_filters_and_search(office, bureau):
     found = office.get(reverse("intake:inbox") + "?q=autre-regie").content.decode()
     assert "Bon récent" in found and "Bon ancien" not in found
     assert newest.pk
-    assert '<th scope="col">Lu dans le PDF</th>' in page
+    assert '<th scope="col">Lu sur le bon</th>' in page
 
 
 def test_the_inbox_says_the_work_of_the_intervention_made(office, bureau):
@@ -378,37 +378,13 @@ def test_the_bon_sits_beside_the_fields_of_the_new_intervention(office, deposit)
     assert "with-document" not in page and "data-document-pane" not in page
 
 
-@pytest.mark.parametrize(
-    ("subject", "reference", "expected"),
-    [
-        ("Fuite sous l'évier", "", "Fuite sous l'évier"),
-        ("RE: TR : Fwd: Fuite sous l'évier", "", "Fuite sous l'évier"),
-        ("Réf. BT-12 : Fuite sous l'évier", "BT-12", "Fuite sous l'évier"),
-        ("TR: BT-12", "BT-12", ""),
-        ("Retour : chauffage", "", "Retour : chauffage"),
-        ("", "", ""),
-    ],
-)
-def test_the_subject_of_the_email_becomes_the_object(subject, reference, expected):
-    order = ReceivedOrder(subject=subject, proposed_reference=reference)
-    assert subject_for(order) == expected
-    assert initial_for(order).get("subject", "") == expected
-
-
-def test_a_long_subject_is_cut_between_two_words():
-    subject = "Fuite " + " ".join(["importante"] * 12)
-    short = subject_for(ReceivedOrder(subject=subject))
-    assert len(short) <= 80 and subject.startswith(short) and short.endswith("importante")
-    word = subject_for(ReceivedOrder(subject="x" * 120))
-    assert word == "x" * 80
-
-
 def test_line_without_file_has_no_file_and_only_dismiss(office):
     line = services.store_problem("heic", envelope=services.Envelope(message_key="h" * 64))
     assert office.get(reverse("intake:file", args=[line.pk])).status_code == 404
     page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
     assert "Photo illisible : demandez un PDF ou un JPEG à la régie." in page
     assert "Classer sans suite" in page and "with-document" not in page
+    assert "Texte de l'e-mail" not in page
     inbox = office.get(reverse("intake:inbox")).content.decode()
     assert "Photo illisible : demandez un PDF ou un JPEG à la régie</span>" in inbox
     assert reverse("intake:create_request", args=[line.pk]) not in page
@@ -493,9 +469,10 @@ def test_the_success_message_follows_the_file_of_the_bon(others, with_bon, text)
     assert created_message("2026-0001", others, with_bon) == text
 
 
-def test_a_dropped_attachment_is_neither_created_nor_attached(office):
-    """D-449 : une ligne dont la pièce a été écartée ne peut être que classée sans suite ; une
-    ligne « aucune pièce jointe » ne se rattache pas : elle se crée. Création forgée : rien."""
+def test_a_dropped_attachment_without_text_is_neither_created_nor_attached(office):
+    """D-746 : une ligne sans texte dont la pièce a été écartée ne peut être que classée sans
+    suite ; une ligne « aucune pièce jointe » ne se rattache pas : elle se crée. Création
+    forgée : rien."""
     heic = _line(Problem.HEIC, "h", body="")
     for name in ("intake:create_request", "intake:attach"):
         response = office.get(reverse(name, args=[heic.pk]), follow=True)
@@ -571,10 +548,11 @@ def test_technician_never_sees_the_text_of_an_email(login_client, technicien):
 
 
 def test_the_inbox_does_not_load_the_text(office):
-    """R3 : la liste ne charge ni le texte de l'e-mail ni le problème proposé."""
+    """R3 : la liste ne charge pas le texte de l'e-mail ; elle montre le problème lu (R01-15)."""
     _line(key="l")
-    page = office.get(reverse("intake:inbox")).context["page"]
-    assert {"message_text", "proposed_problem"} <= page.object_list[0].get_deferred_fields()
+    response = office.get(reverse("intake:inbox"))
+    assert "message_text" in response.context["page"].object_list[0].get_deferred_fields()
+    assert "Porte du garage bloquée" in response.content.decode()
 
 
 def test_processed_bon_is_never_changed_again(office, deposit, bureau):
@@ -749,11 +727,22 @@ def test_the_empty_inbox_names_the_mailbox_only_when_it_runs(office):
     assert "Les bons envoyés à la boîte des bons arrivent ici" in page
 
 
-def test_a_long_text_fits_the_description_once_sent():
+def test_a_long_problem_fits_the_description_once_sent():
     """Revue GStack (I1) : le navigateur envoie chaque saut de ligne en CR LF ; la description
     préremplie tient dans ses 5 000 caractères une fois envoyée."""
-    text = "\n".join(f"Ligne fictive {n:03d} du message de la gérance." for n in range(140))
-    line = _line(key="w", body="", message_text=text[:5000])
+    text = "\n".join(f"Fuite au radiateur fictif {n:03d} du salon." for n in range(140))
+    line = _line(key="w", body="", proposed_problem=text[:5000])
     description = initial_for(line)["description"]
     assert len(description.replace("\n", "\r\n")) <= 5000
     assert text.startswith(description)
+
+
+def test_the_raw_text_of_an_email_never_fills_the_description(office):
+    """R04-2 (D-743, remplace la fin de D-449) : l'e-mail dont rien n'est lu laisse la description
+    vide ; son texte est à côté. Sous « Description », ce que le technicien voit est dit."""
+    line = _line(key="q", body="Bonjour, merci de passer dès que possible. Budget CHF 450.-")
+    assert "description" not in initial_for(line)
+    page = office.get(reverse("intake:create_request", args=[line.pk])).content.decode()
+    field = page[page.index('name="description"') :]
+    assert "Budget" not in field and "Budget CHF 450.-" in page
+    assert "Le technicien lit ce texte." in field

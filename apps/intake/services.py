@@ -31,7 +31,7 @@ from apps.interventions.models import (
 
 from . import notify, proposals, reading
 from .body import clean
-from .models import FOLDER, OrderStatus, Problem, Reading, ReceivedOrder, SenderMemory, Source
+from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
 
 RETENTION = timedelta(days=90)
 # Fichier écrit sans ligne (processus tué entre les deux) : effacé après ce délai (R5).
@@ -39,8 +39,8 @@ ORPHAN_AGE = timedelta(days=2)
 OBJECT_TYPE = "received_order"
 PROCESSED = "processed"
 NO_FILE = "no_file"
-# Bon sans fichier (D-449) : une ligne « aucune pièce jointe » devient une intervention, une
-# ligne dont la pièce a été écartée (le vrai bon) ne peut être que classée sans suite.
+# Bon sans fichier (D-746) : avec le texte de l'e-mail, il devient une intervention ; sans texte et
+# sa pièce écartée, il ne peut être que classé sans suite.
 NO_FILE_MESSAGE = "Ce bon n'a pas de fichier : créez l'intervention ou classez-le sans suite."
 ONLY_DISMISS_MESSAGE = "Ce bon n'a pas de fichier : il ne peut être que classé sans suite."
 ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
@@ -57,7 +57,7 @@ ATTACHMENT_NAME = 120
 
 @dataclass(frozen=True)
 class Envelope:
-    """En-têtes gardés d'un e-mail (FR-004) : jamais le corps du message."""
+    """En-têtes gardés d'un e-mail (FR-004)."""
 
     sender: str = ""
     sender_name: str = ""
@@ -112,8 +112,15 @@ def prepare(
     return Prepared(photo.as_file(), photo.checked, checked.sha256)
 
 
-def _create(item: Prepared, name: str, *, source, actor, envelope, body="") -> ReceivedOrder:
-    proposal = proposals.propose(item.text, envelope.sender, body=body)
+def _create(
+    item: Prepared, name: str, *, source, actor, envelope, message, read: bool, problem="", photos=0
+) -> ReceivedOrder:
+    """Ligne d'un bon avec son fichier. ``message`` : le texte gardé de l'e-mail, montré au bureau ;
+    ``read`` : il donne aussi des propositions, l'e-mail n'apportant que ce bon (D-447)."""
+    text, cut = message
+    proposal = proposals.propose(
+        item.text, envelope.sender, body=text if read else "", sender_name=envelope.sender_name
+    )
     order = ReceivedOrder.objects.create(
         source=source,
         file=name,
@@ -122,18 +129,100 @@ def _create(item: Prepared, name: str, *, source, actor, envelope, body="") -> R
         size=item.checked.size,
         sha256=item.sha256,
         reading=item.reading,
+        problem=problem,
+        message_text=text,
+        message_cut=cut,
         uploaded_by=actor if source == Source.DEPOT else None,
         **envelope.fields(),
         **proposal.fields(),
     )
+    more = f", avec {photos} photo{'s' if photos > 1 else ''}" if photos else ""
     record(
         "bon.receive",
         actor=actor,
         object_type=OBJECT_TYPE,
         object_id=order.pk,
-        new_value=f"{order.get_source_display()} : {order.original_name}",
+        new_value=f"{order.get_source_display()} : {order.original_name}{more}",
     )
     return order
+
+
+def _accompany(order: ReceivedOrder, item: Prepared, name: str) -> ReceivedOrder:
+    """Photo reçue avec un bon (R03-2) : une ligne à elle pour son fichier, sans rien de lu ; elle
+    suit le bon partout et n'est dans aucune liste."""
+    return ReceivedOrder.objects.create(
+        main=order,
+        source=order.source,
+        received_at=order.received_at,
+        file=name,
+        original_name=item.checked.original_name,
+        content_type=item.checked.content_type,
+        size=item.checked.size,
+        sha256=item.sha256,
+        message_key=order.message_key,
+    )
+
+
+def _line(problem: str, *, envelope: Envelope, message, read: bool) -> ReceivedOrder:
+    """E-mail sans fichier utilisable, ou pièce écartée à côté de plusieurs bons (FR-005)."""
+    text, cut = message
+    proposal = proposals.propose(
+        "", envelope.sender, body=text if read else "", sender_name=envelope.sender_name
+    )
+    order = ReceivedOrder.objects.create(
+        source=Source.EMAIL,
+        problem=problem,
+        message_text=text,
+        message_cut=cut,
+        **envelope.fields(),
+        **proposal.fields(),
+    )
+    record(
+        "bon.receive",
+        object_type=OBJECT_TYPE,
+        object_id=order.pk,
+        new_value=f"{order.get_source_display()} : {order.get_problem_display()}",
+    )
+    return order
+
+
+# Ce qu'un e-mail peut compléter sur un bon déjà reçu : chaque valeur avec sa provenance.
+READINGS = (
+    ("proposed_requester", "proposed_from"),
+    ("proposed_reference",),
+    (
+        "proposed_street",
+        "proposed_number",
+        "proposed_postal_code",
+        "proposed_city",
+        "proposed_building",
+        "address_read_from",
+    ),
+    ("proposed_contact_name", "proposed_contact_role", "contact_read_from"),
+    ("proposed_contact_phone", "phone_read_from"),
+    ("proposed_concierge_name", "proposed_concierge_phone", "concierge_read_from"),
+    ("proposed_floor", "floor_read_from"),
+    ("proposed_problem", "problem_read_from"),
+)
+
+
+def _complete_earlier(order: ReceivedOrder) -> None:
+    """Le même PDF, déjà reçu et encore à traiter : il reçoit aussi le texte de cet e-mail, et ce
+    qui s'y lit pour chaque champ resté vide (R03-5)."""
+    if not order.sha256 or not order.message_text:
+        return
+    earlier = ReceivedOrder.objects.select_for_update().filter(
+        main=None, status=OrderStatus.A_TRAITER, sha256=order.sha256, message_text=""
+    )
+    for other in earlier.exclude(pk=order.pk):
+        other.message_text, other.message_cut = order.message_text, order.message_cut
+        changed = ["message_text", "message_cut"]
+        for names in READINGS:
+            if not getattr(other, names[0]) and getattr(order, names[0]):
+                for name in names:
+                    setattr(other, name, getattr(order, name))
+                changed += names
+        other.save(update_fields=changed)
 
 
 def announce(orders: list[ReceivedOrder], actor=None) -> None:
@@ -146,64 +235,89 @@ def announce(orders: list[ReceivedOrder], actor=None) -> None:
         transaction.on_commit(lambda: notify.orders_received(received, actor))
 
 
+def _grouped(prepared: list[Prepared], source) -> list[list[Prepared]]:
+    """Fichiers de chaque bon, le bon lui-même d'abord (R03-2, D-746). Un dépôt : un bon par
+    fichier. Un e-mail : un bon par PDF ; ses photos vont avec son seul PDF, sinon elles font
+    ensemble un seul bon."""
+    if source != Source.EMAIL:
+        return [[item] for item in prepared]
+    pdfs = [[item] for item in prepared if item.checked.content_type == PDF]
+    images = [item for item in prepared if item.checked.content_type != PDF]
+    if images and len(pdfs) == 1:
+        return [[*pdfs[0], *images]]
+    return [*pdfs, images] if images else pdfs
+
+
 def store(
-    prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE, body=""
+    prepared: list[Prepared],
+    *,
+    source,
+    actor=None,
+    envelope=NO_ENVELOPE,
+    body: str = "",
+    problem: str = "",
 ) -> list[ReceivedOrder]:
     """Fichiers écrits sous un nom tiré au hasard, puis lignes et journal en une transaction.
+    Rend les bons de la liste, sans les photos qui les accompagnent.
 
     Un échec (dont un e-mail déjà reçu : contrainte unique, FR-006) efface les fichiers écrits.
     La réception (le dépôt, ou toute la relève) prévient le bureau ensuite : ``announce``.
-    ``body`` : corps de l'e-mail, pour les propositions d'un bon seul (D-447) ; jamais gardé.
-    """
-    if body and len(prepared) != 1:
-        raise ValueError("Le corps d'un e-mail ne sert qu'à un e-mail qui n'apporte qu'un bon.")
-    written: list[str] = []
+
+    D'un e-mail, ``body`` est le texte et ``problem`` la raison d'une pièce écartée ou absente
+    (R03-1, D-746). Le texte est toujours gardé et montré (5 000 caractères au plus) ; il ne donne
+    des propositions que si l'e-mail n'apporte qu'un bon (D-447). La pièce écartée est dite sur ce
+    seul bon ; sinon elle a sa ligne."""
+    message = clean(body) if body else ("", False)
+    groups = _grouped(prepared, source)
+    alone = len(groups) == 1
+    written: list[list[str]] = []
     try:
-        for item in prepared:
-            written.append(save_upload(generated_name(FOLDER, item.checked), item.content))
+        for group in groups:
+            written.append([])
+            for item in group:
+                name = save_upload(generated_name(FOLDER, item.checked), item.content)
+                written[-1].append(name)
         with transaction.atomic():
-            return [
-                _create(item, name, source=source, actor=actor, envelope=envelope, body=body)
-                for item, name in zip(prepared, written, strict=True)
-            ]
+            orders = []
+            for group, names in zip(groups, written, strict=True):
+                order = _create(
+                    group[0],
+                    names[0],
+                    source=source,
+                    actor=actor,
+                    envelope=envelope,
+                    message=message,
+                    read=alone,
+                    problem=problem if alone else "",
+                    photos=len(group) - 1,
+                )
+                for item, name in zip(group[1:], names[1:], strict=True):
+                    _accompany(order, item, name)
+                orders.append(order)
+            if problem and not alone:
+                orders.append(_line(problem, envelope=envelope, message=message, read=not groups))
+            if alone:
+                _complete_earlier(orders[0])
+            return orders
     except BaseException:
-        for name in written:
-            default_storage.delete(name)
+        for names in written:
+            for name in names:
+                default_storage.delete(name)
         raise
 
 
 def store_problem(problem: str, *, envelope: Envelope, body: str = "") -> ReceivedOrder:
-    """E-mail sans pièce jointe utilisable : une ligne à traiter sans fichier (FR-005).
-
-    Pour un e-mail sans aucune pièce jointe (D-445, D-449), ``body`` est son corps : le texte
-    gardé pour le bureau (nettoyé, 5 000 caractères au plus) et ses propositions, lues dans ce
-    texte gardé, que le bureau voit. Une autre raison n'a jamais de texte."""
-    if body and problem != Problem.NO_ATTACHMENT:
-        raise ValueError("Seul un e-mail sans pièce jointe garde son texte (D-449).")
-    text, cut = clean(body) if body else ("", False)
-    with transaction.atomic():
-        order = ReceivedOrder.objects.create(
-            source=Source.EMAIL,
-            problem=problem,
-            message_text=text,
-            message_cut=cut,
-            **envelope.fields(),
-            **proposals.propose("", envelope.sender, body=text).fields(),
-        )
-        record(
-            "bon.receive",
-            object_type=OBJECT_TYPE,
-            object_id=order.pk,
-            new_value=f"{order.get_source_display()} : {order.get_problem_display()}",
-        )
-    return order
+    """E-mail sans fichier utilisable : une ligne à traiter, avec son texte (FR-005, D-746)."""
+    return store([], source=Source.EMAIL, envelope=envelope, body=body, problem=problem)[0]
 
 
 # Traitement ------------------------------------------------------------------------------
 
 
 def _locked(order: ReceivedOrder, *expected: str) -> ReceivedOrder:
-    current = ReceivedOrder.objects.select_for_update().get(pk=order.pk)
+    """Le bon sous verrou, encore dans l'état attendu ; jamais une photo qui en accompagne un
+    autre : elle suit le sien (R03-2)."""
+    current = ReceivedOrder.objects.select_for_update().get(pk=order.pk, main=None)
     if current.status not in expected:
         status = current.get_status_display().lower()
         raise ValidationError(ALREADY_PROCESSED.format(status=status), code=PROCESSED)
@@ -226,7 +340,7 @@ def _require_file(order: ReceivedOrder) -> None:
 
 
 def _require_creatable(order: ReceivedOrder) -> None:
-    """« Créer l'intervention » : un fichier, ou une ligne « aucune pièce jointe » (D-449)."""
+    """« Créer l'intervention » : un fichier, ou le texte de l'e-mail (D-746)."""
     if not order.can_create:
         raise ValidationError(ONLY_DISMISS_MESSAGE, code=NO_FILE)
 
@@ -239,6 +353,10 @@ GIVEN = (
     "replaced_contact",
     "replaced_contact_role",
 )
+
+
+# Ce qu'une photo reçue avec un bon garde pareil que lui.
+FOLLOWED = ("status", "processed_at", "processed_by", "intervention", "dismiss_reason")
 
 
 def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reason="") -> None:
@@ -257,6 +375,12 @@ def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reaso
             setattr(order, name, value)
         fields += ReceivedOrder.PERSONAL_FIELDS
     order.save(update_fields=fields)
+    _follow(order)
+
+
+def _follow(order: ReceivedOrder) -> None:
+    """Les photos reçues avec un bon ont toujours son état (R03-2) : même purge, mêmes droits."""
+    order.companions.update(**{name: getattr(order, name) for name in FOLLOWED})
 
 
 def remember_sender(order: ReceivedOrder, requester) -> None:
@@ -282,43 +406,48 @@ def _sha256(handle) -> str:
 
 
 def _copy_to_attachment(order: ReceivedOrder, intervention, *, actor):
-    """Le bon devient la pièce jointe « Bon de travail », non visible par le technicien (D-020)."""
+    """Le bon devient la pièce jointe « Bon de travail », non visible par le technicien (D-020) ;
+    une photo reçue avec lui, un document « Bureau seulement » (D-643) : le bureau la montre s'il
+    le veut, elle peut porter le nom de la régie."""
     with default_storage.open(order.file.name, "rb") as handle:
         name = order.original_name
         if len(name) > ATTACHMENT_NAME:
             suffix = PurePosixPath(name).suffix
             name = f"{name[: ATTACHMENT_NAME - len(suffix)]}{suffix}"
         checked = CheckedFile(order.content_type, order.size, _sha256(handle), name)
+        kind = AttachmentKind.DOCUMENT if order.main_id else AttachmentKind.BON
         return attachments.add_attachment(
-            intervention, handle, kind=AttachmentKind.BON, actor=actor, checked=checked
+            intervention, handle, kind=kind, actor=actor, checked=checked
         )
 
 
-def _move_file(
+def _move_files(
     order: ReceivedOrder, intervention, *, actor, documents=(), shown=None, has_prices=False
 ) -> list:
-    """Copie du bon et des autres documents en pièces jointes, après les écritures de la base.
+    """Copie du bon, des photos reçues avec lui et des autres documents en pièces jointes, après
+    les écritures de la base.
 
-    Une seule copie du bon reste (FR-022) : son fichier de « bons reçus » est effacé après la
+    Une seule copie de chacun reste (FR-022) : les fichiers de « bons reçus » sont effacés après la
     validation de la transaction. Une erreur efface les copies déjà écrites (R5)."""
-    stored = order.file.name
-    written: list[str] = []
+    stored: list[str] = []
+    added = []
     try:
-        attachment = _copy_to_attachment(order, intervention, actor=actor)
-        written.append(attachment.file.name)
-        others = attachments.add_all(
+        for row in [order, *order.companions.exclude(file="").order_by("pk")]:
+            attachment = _copy_to_attachment(row, intervention, actor=actor)
+            added.append(attachment)
+            stored.append(row.file.name)
+            row.attachment = attachment
+            row.file = ""
+            row.save(update_fields=["attachment", "file"])
+        added += attachments.add_all(
             intervention, documents, actor=actor, shown=shown, has_prices=has_prices
         )
-        written += [other.file.name for other in others]
-        order.attachment = attachment
-        order.file = ""
-        order.save(update_fields=["attachment", "file"])
     except BaseException:
-        for name in written:
-            default_storage.delete(name)
+        for attachment in added:
+            default_storage.delete(attachment.file.name)
         raise
-    transaction.on_commit(lambda: default_storage.delete(stored))
-    return [attachment, *others]
+    transaction.on_commit(lambda: [default_storage.delete(name) for name in stored])
+    return added
 
 
 @transaction.atomic
@@ -328,8 +457,8 @@ def create_request(
     """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes ;
     « Montré au technicien » et « Contient des prix » valent pour les autres documents (D-643).
 
-    Retourne la demande et les pièces jointes ajoutées (le bon d'abord, s'il a un fichier ; une
-    ligne « aucune pièce jointe » n'en a pas, D-449)."""
+    Retourne la demande et les pièces jointes ajoutées : le bon d'abord, s'il a un fichier, puis
+    les photos reçues avec lui (D-746)."""
     order = _locked(order, OrderStatus.A_TRAITER)
     _require_creatable(order)
     intervention = interventions.submit_request(data, actor=actor)
@@ -346,7 +475,9 @@ def create_request(
     chosen = {"shown": shown, "has_prices": has_prices}
     if not order.has_file:
         return intervention, attachments.add_all(intervention, documents, actor=actor, **chosen)
-    return intervention, _move_file(order, intervention, actor=actor, documents=documents, **chosen)
+    return intervention, _move_files(
+        order, intervention, actor=actor, documents=documents, **chosen
+    )
 
 
 @dataclass(frozen=True)
@@ -405,7 +536,7 @@ def attach(
         object_id=order.pk,
         new_value=intervention.number,
     )
-    return _move_file(order, intervention, actor=actor)[0]
+    return _move_files(order, intervention, actor=actor)[0]
 
 
 @transaction.atomic
@@ -432,6 +563,7 @@ def restore(order: ReceivedOrder, *, actor) -> ReceivedOrder:
     order.processed_by = None
     order.dismiss_reason = ""
     order.save(update_fields=["status", "processed_at", "processed_by", "dismiss_reason"])
+    _follow(order)
     record(
         "bon.restore", actor=actor, object_type=OBJECT_TYPE, object_id=order.pk, old_value=reason
     )
@@ -530,11 +662,32 @@ def _undo(order: ReceivedOrder, actor) -> None:
         )
 
 
+def _photos_back(order: ReceivedOrder, stored: list[str]) -> list:
+    """Les photos reçues avec le bon reviennent avec lui ; celles retirées à la main de
+    l'intervention restent retirées. Rend les pièces à retirer de l'intervention."""
+    joined = []
+    for photo in order.companions.select_for_update(of=("self",)).order_by("pk"):
+        attachment = (
+            Attachment.objects.select_for_update()
+            .filter(pk=photo.attachment_id, removed_at__isnull=True)
+            .first()
+        )
+        if attachment is None:
+            photo.delete()
+            continue
+        photo.file = _copy_back(photo, attachment)
+        stored.append(photo.file.name)
+        photo.attachment = None
+        photo.save(update_fields=["file", "attachment"])
+        joined.append(attachment)
+    return joined
+
+
 def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
     # L'intervention d'abord : deux bons de la même intervention se détachent l'un après l'autre.
     intervention = Intervention.objects.select_for_update().filter(pk=order.intervention_id)
     intervention = intervention.first()
-    order = ReceivedOrder.objects.select_for_update(of=("self",)).get(pk=order.pk)
+    order = ReceivedOrder.objects.select_for_update(of=("self",)).get(pk=order.pk, main=None)
     joined = order.status in (OrderStatus.RATTACHE, OrderStatus.DEMANDE)
     if not joined or intervention is None or order.intervention_id != intervention.pk:
         raise ValidationError(NOT_ATTACHED_MESSAGE, code=NOT_ATTACHED)
@@ -545,11 +698,12 @@ def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
     )
     if attachment is None:
         raise ValidationError(FILE_REMOVED, code=NOT_ATTACHED)
-    stored = _copy_back(order, attachment)
+    stored = [_copy_back(order, attachment)]
     try:
         _undo(order, actor)
         if text is not None:
-            for name, value in proposals.propose(text.text, order.sender).fields().items():
+            read = proposals.propose(text.text, order.sender, sender_name=order.sender_name)
+            for name, value in read.fields().items():
                 setattr(order, name, value)
         order.status = OrderStatus.A_TRAITER
         order.processed_at = None
@@ -558,9 +712,11 @@ def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
         order.attachment = None
         order.given_reference = order.replaced_reference = order.replaced_contact_role = ""
         order.given_contact = order.replaced_contact = None
-        order.file = stored
+        order.file = stored[0]
         order.save()
-        attachments.remove_attachment(attachment, actor=actor)
+        for piece in [attachment, *_photos_back(order, stored)]:
+            attachments.remove_attachment(piece, actor=actor)
+        _follow(order)
         record(
             "bon.detach",
             actor=actor,
@@ -569,7 +725,8 @@ def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
             old_value=intervention.number,
         )
     except BaseException:
-        default_storage.delete(stored)
+        for name in stored:
+            default_storage.delete(name)
         raise
     return order
 
@@ -614,11 +771,13 @@ def purge(now: datetime | None = None) -> str:
         rows = list(
             ReceivedOrder.objects.select_for_update()
             .filter(status=OrderStatus.SANS_SUITE, processed_at__lt=now - RETENTION)
-            .values_list("pk", "file")
+            .values_list("pk", "file", "main")
         )
-        files = [name for _, name in rows if name]
-        count = ReceivedOrder.objects.filter(pk__in=[pk for pk, _ in rows]).delete()[0]
-        if count:
+        files = [name for _, name, _ in rows if name]
+        # Les photos reçues avec un bon partent avec lui, sans être comptées comme des bons.
+        count = sum(1 for _, _, main in rows if main is None)
+        ReceivedOrder.objects.filter(pk__in=[pk for pk, _, _ in rows]).delete()
+        if rows:
             record("bon.purge", object_type=OBJECT_TYPE, new_value=count)
             transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
         emptied = _empty_processed()

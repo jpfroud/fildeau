@@ -30,6 +30,7 @@ ORDER = (
     "immeubles",
     "demandeurs",
     "personnes",
+    "entreprises",
     "employes",
     "depot",
     "bons",

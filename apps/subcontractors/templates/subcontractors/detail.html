@@ -60,7 +60,7 @@
               <li>
                 <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a>{% dot %}{{ step.label }}
                 <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %}{% dot %}Terminée{% elif step.announced_end and step.announced_by_id == person.pk %}{% dot %}Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
-                {% if late %}<span class="status status--warn">Finit après la fin de son accès</span>{% endif %}
+                {% if late %}<span class="sub-step-late"><span class="status status--warn">Finit après la fin de son accès</span> <a href="{% url 'subcontractors:edit' person.pk %}">Prolonger l'accès</a></span>{% endif %}
               </li>
             {% endfor %}
           </ul>
@@ -86,7 +86,7 @@
     </details>
     {% if is_open %}
       <details class="remove">
-        <summary class="button danger">Mettre fin à l'accès</summary>
+        <summary class="button danger i-x">Mettre fin à l'accès</summary>
         <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
           {% csrf_token %}
           <p>Mettre fin à l'accès {{ person.display_name|de }} ? Ses sessions sont fermées tout de suite et la connexion lui est refusée ; une nouvelle date de fin, dans «&nbsp;Modifier&nbsp;», la rétablit.</p>

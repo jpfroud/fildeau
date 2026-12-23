@@ -765,6 +765,13 @@ def _step_visit(span, team: list, *, stranded: bool) -> Visit:
 def _away(visit: Visit, sources: _DaySources, day: date) -> tuple:
     """Les personnes du rendez-vous absentes à ce moment-là, ou qui ne travaillent pas ce
     moment-là (recette R28-6, D-626) : ``(identifiant, phrase)``, dans l'ordre du rendez-vous."""
+    if visit.site:
+        # Une étape de son équipe : seulement un jour où il ne travaille pas du tout (R28-21).
+        return tuple(
+            (marker.worker.pk, f"{marker.name} ne travaille pas ce jour-là")
+            for marker in visit.people
+            if sources.worked.of(marker.worker.pk, day).none
+        )
     span = visit.meeting.span() if visit.meeting else Appointment.of(visit.intervention)
     found = []
     for marker in visit.people:
@@ -833,11 +840,7 @@ def day(day: date, *, today: date | None = None) -> DayView:
     clashing = _clashing(taken)
     visits = sorted(
         (
-            visit
-            if visit.site
-            else replace(
-                visit, clashes=clashing.get(key, frozenset()), away=_away(visit, sources, day)
-            )
+            replace(visit, clashes=clashing.get(key, frozenset()), away=_away(visit, sources, day))
             for key, visit in keyed
         ),
         key=lambda visit: visit.order,

@@ -3,6 +3,7 @@
 <h1 class="hello" data-phone-head>Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
 <p class="page-date">{{ today|full_day|capfirst }}</p>
 {% for box in home_boxes %}{% include box.template with box=box place="phone" %}{% endfor %}
+{% if field_lists.away_today %}<p class="notice away-today i-calendar" role="status">{{ field_lists.away_today }}</p>{% endif %}
 {% if summary %}
   {# Mêmes quatre compteurs que le tableau de bord (FR-053, D-220). #}
   <ul class="mini-tiles" aria-label="Chiffres du bureau">

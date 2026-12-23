@@ -299,7 +299,8 @@ def test_on_site_keeps_the_absence_and_the_intervention_lines(site, bureau, tech
     ]
     texts = [line.text for line in worker.lines]
     assert "Sur chantier : Villa des Essais – Dépose" in texts
-    assert any("formation" in text for text in texts), texts
+    # « Absent » sans son motif, au planning (recette R28-8, D-830).
+    assert "Absent l'après-midi" in texts, texts
     assert len(texts) >= 3, texts
 
 

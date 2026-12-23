@@ -23,6 +23,7 @@ from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
     NOON,
+    SHORT,
     WEEKDAYS,
     Appointment,
     AppointmentSlot,
@@ -31,7 +32,7 @@ from .appointments import (
     split,
 )
 from .availability import DayHours
-from .away import first_off, on_day
+from .away import first_off, off_periods, on_day
 from .colors import markers
 from .models import (
     FIELD_OPEN,
@@ -867,6 +868,9 @@ class Row:
     bars: list[Bar] = field(default_factory=list)
     presence: object = None  # état du jour (D-181), lu pour le tableau de bord seulement
     absences: tuple = ()  # ses absences de la semaine (D-626), pour la semaine au téléphone
+    # Ses demi-journées non travaillées des jours montrés (D-831), à partir de 1 : hachurées.
+    off_halves: tuple = ()
+    off_days: str = ""  # les mêmes, lues : « vendredi », « mercredi après-midi »
 
     @property
     def lines(self) -> int:
@@ -918,6 +922,7 @@ class DaySite:
     span: sites.SiteSpan
     people: tuple
     closed: bool = False  # tous ses jours fermés : « Fermé », à déplacer (R28-2, D-629)
+    away: tuple = ()  # « Noé Exemple ne travaille pas ce jour-là » (R28-21, D-831)
 
 
 @dataclass(frozen=True)
@@ -1126,7 +1131,10 @@ class OfficeWeek:
                         if sentence:
                             found_meeting[2].append(sentence)
                     elif bar.site and day in _bar_days(bar, self.occupied, self.shown):
-                        steps.setdefault(bar.site.key, (bar.site, []))[1].append(row.marker)
+                        found_step = steps.setdefault(bar.site.key, (bar.site, [], []))
+                        found_step[1].append(row.marker)
+                        if self.worked and self.worked.of(row.worker.pk, day).none:
+                            found_step[2].append(f"{row.marker.name} ne travaille pas ce jour-là")
                     elif bar.away and bar.away.span.covers(day) and day not in self.holidays:
                         # Un jour fermé ne dit pas qui est absent : personne n'y travaille.
                         absent.append(DayAway(row.marker, bar.away))
@@ -1156,8 +1164,8 @@ class OfficeWeek:
                     sites=tuple(
                         sorted(
                             (
-                                DaySite(span, tuple(people), span.key in self.stranded)
-                                for span, people in steps.values()
+                                DaySite(span, tuple(people), span.key in self.stranded, tuple(gone))
+                                for span, people, gone in steps.values()
                             ),
                             key=lambda found: (found.span.number, found.span.position),
                         )
@@ -1286,6 +1294,7 @@ def office_week(
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.absences = tuple(away.get(row.worker.pk, ()))
+        row.off_halves, row.off_days = _off_halves(row.worker.pk, week)
         row.bars = [
             _with_absence(bar, row, week)
             for bar in _bars(
@@ -1303,6 +1312,25 @@ def office_week(
     # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
     week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]
     return week
+
+
+def _off_halves(worker_id: int, week: OfficeWeek) -> tuple[tuple, str]:
+    """Les demi-journées que la personne ne travaille pas (temps partiel, recette R44-1, D-831),
+    parmi les jours montrés où l'entreprise est ouverte : leurs places dans la grille, puis les
+    mots lus."""
+    places, words = [], []
+    for column, day in enumerate(week.shown):
+        if day not in week.occupied.days:
+            continue
+        for period in off_periods(week.worked.of(worker_id, day)):
+            first = 2 * column + 1
+            if period != AppointmentSlot.APRES_MIDI:
+                places.append(first)
+            if period != AppointmentSlot.MATIN:
+                places.append(first + 1)
+            when = "" if period == AppointmentSlot.JOURNEE else f" {SHORT[period]}"
+            words.append(f"{WEEKDAYS[day.weekday()].lower()}{when}")
+    return tuple(places), ", ".join(words)
 
 
 def _bar_span(bar: Bar) -> Appointment:
@@ -1545,6 +1573,27 @@ def _day_notes(worker, first: date, last: date, closed: closures.ClosedDays) -> 
     return notes
 
 
+_AWAY_TODAY = {
+    AbsenceReason.CONGE: "Vous êtes en congé",
+    AbsenceReason.FORMATION: "Vous êtes en formation",
+    AbsenceReason.AUTRE: "Votre absence est notée",
+}
+TODAY = "aujourd'hui"
+_AWAY_WHEN = {AppointmentSlot.MATIN: "ce matin", AppointmentSlot.APRES_MIDI: "cet après-midi"}
+
+
+def _away_today(worker, day: date) -> str:
+    """En tête de l'accueil et de « Jour » de l'intervenant (recette R28-12, D-831)."""
+    found = Absence.objects.filter(
+        worker=worker, removed_at__isnull=True, start_date__lte=day, end_date__gte=day
+    ).order_by("start_date", "pk")
+    return ". ".join(
+        f"{_AWAY_TODAY.get(absence.reason, _AWAY_TODAY[AbsenceReason.AUTRE])} "
+        f"{_AWAY_WHEN.get(absence.period, TODAY)}"
+        for absence in found
+    )
+
+
 # Minute de début de chaque jour du rendez-vous, calculée par la base (ordre de « À venir »).
 START_MINUTE = Case(
     When(appointment_slot=AppointmentSlot.APRES_MIDI, then=Value(NOON)),
@@ -1572,6 +1621,7 @@ class WorkerLists:
     coming: list = field(default_factory=list)
     # Rendez-vous simples d'aujourd'hui (spécification 025, FR-010), à leur heure.
     meetings_today: list[MeetingCard] = field(default_factory=list)
+    away_today: str = ""  # « Vous êtes en congé aujourd'hui » (recette R28-12, D-831)
     sites_url: str = ""  # liste de ses chantiers : tuile « Chantier » de l'accueil (T-A13)
 
     @property
@@ -1629,6 +1679,7 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
     )
     _with_sites(lists, sites.provider().field(worker, day), day)
     _with_meetings(lists, worker, day)
+    lists.away_today = _away_today(worker, day)
     return lists
 
 

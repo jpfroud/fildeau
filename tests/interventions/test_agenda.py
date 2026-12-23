@@ -315,7 +315,8 @@ def _works_only(person, author, valid_from, *worked):
 
 def test_day_follows_the_work_days_of_part_timers(bureau, direction, technicien, technicien_b):
     """Lot F6 (US6, D-268) : « Disponible » seulement dans les demi-journées travaillées ;
-    « Ne travaille pas » un jour sans demi-journée, sauf s'il a une intervention ce jour-là."""
+    « Ne travaille pas » un jour sans demi-journée, dit aussi avant une intervention ce jour-là
+    (recette R28-21, D-831)."""
     set_hours()
     _works_only(technicien, direction, DAY - timedelta(days=7), "tuesday_morning")
     _works_only(technicien_b, direction, DAY, "monday_morning")
@@ -332,7 +333,7 @@ def test_day_follows_the_work_days_of_part_timers(bureau, direction, technicien,
         worker.marker.name: [line.text for line in worker.lines]
         for worker in agenda.day(DAY).workers
     }
-    assert lines["Tom Terrain"] == ["En intervention 18:00–19:00"]
+    assert lines["Tom Terrain"] == ["Ne travaille pas", "En intervention 18:00–19:00"]
     # Avant le réglage de Lou : toutes ses demi-journées.
     before = DAY - timedelta(days=7)
     lines = {

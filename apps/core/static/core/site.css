@@ -4739,6 +4739,14 @@ table.planning td.lane { position: relative; }
    rangée, et une barre de défilement se posait sur le planning. */
 .slots a { display: block; height: 100%; min-height: 0; }
 .lane .bars { position: relative; pointer-events: none; }
+/* Demi-journée non travaillée d'un temps partiel (recette R44-1, D-831) : hachures claires d'un jour
+   fermé ; au-dessus des barres, elles se lisent aussi sur un chantier qui la couvre. */
+.off-halves { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: repeat(var(--halves), minmax(0, 1fr)); pointer-events: none; }
+.off-half { grid-row: 1; background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.11) 6px 12px); }
+@media (max-width: 47.99rem) { .off-halves { display: none; } }
+/* « Vous êtes en congé aujourd'hui » (recette R28-12, D-831). */
+.notice.away-today { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
+.away-today::before { flex: none; width: 1.3rem; height: 1.3rem; background-color: currentColor; }
 .lane .bars > .bar { pointer-events: auto; }
 @media (hover: hover) {
   .slots a:hover { background: rgba(0, 150, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(34, 211, 245, 0.45); }

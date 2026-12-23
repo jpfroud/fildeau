@@ -330,7 +330,7 @@ def _too_big_video():
 @pytest.mark.parametrize(
     ("upload", "expected"),
     [
-        (_too_big_video, "La vidéo « longue.mp4 » dépasse 50 Mo."),
+        (_too_big_video, "La vidéo « longue.mp4 » dépasse 50 Mo : raccourcissez-la"),
         (lambda: SimpleUploadedFile("faux.mp4", factories.FICTITIOUS_PDF), "faux.mp4"),
         (lambda: videos.upload(videos.mp4(), "visite.mov"), "visite.mov"),
         (

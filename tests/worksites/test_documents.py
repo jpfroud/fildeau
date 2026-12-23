@@ -188,7 +188,7 @@ def test_both_add_forms_ask_the_same_things_in_the_same_order(office, site):
         assert "Un document qui contient des prix reste au bureau." in page
         assert f'data-office-only="{group}"' in page
         # Les mêmes fichiers des deux côtés, en une ligne (D-409, D-694).
-        assert "PDF, photo, tableur, ou vidéo de 50 Mo au plus." in page
+        assert "PDF, photo, tableur : 20 Mo ; vidéo : 50 Mo." in page  # R52-3
     assert "Classer dans" not in on_site
 
 

@@ -33,7 +33,9 @@ UNKNOWN = (
     "Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "
     "vidéo MP4 ou MOV."
 )
-TOO_LARGE_VIDEO = "La vidéo « {name} » dépasse 50 Mo."
+TOO_LARGE_VIDEO = (
+    "La vidéo « {name} » dépasse 50 Mo : raccourcissez-la, ou filmez en qualité plus basse."
+)
 
 MP4_BRANDS = frozenset(
     {b"isom", b"iso2", b"iso3", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V "}

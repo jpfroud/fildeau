@@ -42,10 +42,11 @@
 
     {# Sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne chacun, pour que la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont. #}
     {% if intervention.onsite_contact %}
-      {% include "interventions/field/_call_card.html" with card_id="contact" label=intervention|contact_label person=intervention.onsite_contact %}
+      {% include "interventions/field/_call_card.html" with card_id="contact" label=intervention|contact_label person=intervention.onsite_contact door=closed_door %}
     {% else %}
     <section class="info-card info-card--line i-user" aria-labelledby="contact">
       <h2 id="contact" class="info-label">{{ intervention|contact_label }} : <span class="info-value">aucun</span></h2>
+      {% if closed_door %}<a class="nobody-there" href="{{ closed_door }}">Personne sur place ?</a>{% endif %}
     </section>
     {% endif %}
 

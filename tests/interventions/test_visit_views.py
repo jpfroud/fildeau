@@ -504,6 +504,52 @@ def test_a_colleague_who_finished_first_closes_the_screen(field, planned, techni
     assert Visit.objects.count() == 1
 
 
+# Personne sur place (recette R13-5, D-810) ---------------------------------------------------
+
+DOOR = {"outcome": "a_poursuivre", "kind": "acces_impossible", "access": "occupant_absent"}
+
+
+def _checked(page, name) -> list[str]:
+    inputs = re.findall(rf'<input type="radio" name="{name}"[^>]*>', page)
+    return [re.search(r'value="([^"]*)"', item).group(1) for item in inputs if " checked" in item]
+
+
+def test_a_closed_door_is_said_from_the_sheet_before_starting(field, planned, technicien):
+    """Un lien, puis la seule raison à choisir ; il s'en va dès que le travail a commencé."""
+    door = f"{_url('visit', planned)}?acces=1"
+    link = f'href="{door}#resultat">Personne sur place ?</a>'
+    assert link in field.get(_url("detail", planned)).content.decode()
+    page = field.get(door).content.decode()
+    assert (_checked(page, "outcome"), _checked(page, "kind"), _checked(page, "access")) == (
+        ["a_poursuivre"],
+        ["acces_impossible"],
+        [],
+    )
+    assert _checked(field.get(_url("visit", planned)).content.decode(), "outcome") == []
+    fieldwork.start(planned, actor=technicien, token=uuid.uuid4())
+    assert "Personne sur place ?" not in field.get(_url("detail", planned)).content.decode()
+
+
+@pytest.mark.parametrize("left", [{"proof": ""}, {"proof": "signature"}])
+def test_an_absent_occupant_is_an_absent_client(field, planned, left):
+    """La signature n'est pas redemandée ; une signature commencée avant n'est pas gardée."""
+    response = field.post(_url("visit", planned), _signed(planned, **DOOR, **left))
+    assert response.status_code == 302
+    visit = Visit.objects.get()
+    assert (visit.proof, visit.signer_name) == (VisitProof.ABSENT, "")
+    assert not VisitSignature.objects.exists()
+    assert _status(planned) == Status.A_POURSUIVRE
+    assert planned.continue_access == "occupant_absent"
+
+
+@pytest.mark.parametrize("access", ["cle_indisponible", "acces_refuse"])
+def test_another_closed_door_still_asks_for_the_proof(field, planned, access):
+    data = _signed(planned, **DOOR | {"access": access}, proof="")
+    page = pages.as_read(field.post(_url("visit", planned), data).content.decode())
+    assert fieldwork.PROOF_REQUIRED in page
+    assert not Visit.objects.exists()
+
+
 # Après le passage (FR-010, FR-016) ----------------------------------------------------------
 
 

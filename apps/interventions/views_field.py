@@ -58,6 +58,8 @@ from .views import with_workers
 field = access_policy("field")
 
 NO_CHANGE = "Aucune modification."
+# « Personne sur place ? » (recette R13-5, D-810) : le rapport, ses deux premiers choix déjà faits.
+CLOSED_DOOR = {"outcome": VisitOutcome.A_POURSUIVRE, "kind": ContinueReason.ACCES_IMPOSSIBLE}
 
 
 # Planning -----------------------------------------------------------------------------------
@@ -335,6 +337,11 @@ def detail(request, number):
             extensions.field_actions(request, intervention) if intervention.is_field_open else []
         ),
     }
+    started = context["timer"] or context["open_hours"] or intervention.status == Status.EN_COURS
+    if intervention.is_field_open and not started:
+        # Porte fermée (recette R13-5, D-810) : avant de démarrer, dit depuis la fiche.
+        report = reverse("field:visit", args=[intervention.number])
+        context["closed_door"] = f"{report}?acces=1#resultat"
     return render(request, "interventions/field/detail.html", context)
 
 
@@ -947,7 +954,7 @@ def visit(request, number):
     if not team:
         timer = None  # chacun a déjà ses heures : le démarrage s'efface à l'envoi, comme avant
     next_day = planning.next_planned_day(intervention, now.date())
-    form = VisitForm(next_day=next_day)
+    form = VisitForm(next_day=next_day, initial=CLOSED_DOOR if "acces" in request.GET else None)
     if request.method == "POST":
         form = VisitForm(request.POST, request.FILES or None, next_day=next_day)
         if posted and (timer is None or posted != timer.reference):

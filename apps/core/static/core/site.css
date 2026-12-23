@@ -2604,33 +2604,6 @@ a.row-card::after {
   border-radius: var(--radius);
   box-shadow: var(--card-shadow), var(--tile-glow);
 }
-/* Au bureau, à la souris (D-F4, D-608) : quand l'équipe dépasse l'écran, la liste défile dans son cadre
-   et les quatre tuiles restent sous elle, à l'écran, comme sur s1-16 ; toujours des rangées entières,
-   cinq au moins (huit à 1280 × 720). Au doigt, la page défile comme les autres. La barre se loge dans la
-   marge de la page ; les rangées gardent la largeur des tuiles (« 100cqw », la largeur de leur boîte,
-   qui n'a pas de classe pendant une recherche), avec elle ou sans elle. */
-@media screen and (min-width: 64rem) and (hover: hover) and (pointer: fine) {
-  div:has(> .staff-list + .staff-tiles) { container-type: inline-size; margin-bottom: -0.85rem; }
-  .staff-list:has(+ .staff-tiles) {
-    --row: 3.705rem; /* une rangée et l'espace qui la suit */
-    grid-template-columns: 100cqw;
-    max-height: max(18.3rem, 100vh - 16.5rem);
-    max-height: calc(max(5 * var(--row), round(down, 100vh - 15.3rem, var(--row))) - 0.33rem + 1px);
-    margin-right: -0.5rem;
-    overflow: hidden auto;
-  }
-  .staff-list:has(+ .staff-tiles)::-webkit-scrollbar { width: 0.5rem; }
-  .staff-list:has(+ .staff-tiles)::-webkit-scrollbar-thumb {
-    background: rgba(140, 195, 222, 0.45) padding-box;
-    border: 2px solid transparent;
-    border-radius: 999px;
-  }
-  .staff-list:has(+ .staff-tiles) .person:focus-visible { outline-offset: -3px; }
-  /* Firefox : sa propre barre fine. */
-  @supports not selector(::-webkit-scrollbar) {
-    .staff-list:has(+ .staff-tiles) { scrollbar-color: rgba(140, 195, 222, 0.5) transparent; scrollbar-width: thin; }
-  }
-}
 .staff-tile::before { width: 2.1rem; height: 2.1rem; background-color: var(--cyan); }
 @media (hover: hover) { .staff-tile:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); } }
 @media (max-width: 48rem) {
@@ -3012,6 +2985,10 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-feast--weekend { color: var(--muted); }
 .emp-feast-why { display: inline-block; }
 @media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
+/* « Ajouter un employé » : le taux seulement à temps partiel (R45-2). */
+.request-form:has(input[name="working_time"][value="plein"]:checked) .emp-part-rate { display: none; }
+.emp-to-complete { margin-block: 1rem; }
+.profile-photo > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .emp-short-form > :first-child { margin-top: 0; }
 /* Ce qui se déplie (jours fériés, code QR) : le chevron des autres pages, pas le triangle du
    navigateur. */

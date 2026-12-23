@@ -54,6 +54,10 @@ PHONE_HELP = (
 )
 
 
+# Sous l'aide, jamais la même phrase deux fois (constat R45-3).
+PHONE_WRONG = "Ce numéro contient une lettre ou un signe de trop : corrigez-le."
+
+
 class CardFields(forms.Form):
     """Champs de la fiche, les mêmes en ajoutant un employé et en modifiant sa fiche (D-427)."""
 
@@ -82,7 +86,7 @@ class CardFields(forms.Form):
     def clean_work_phone(self):
         phone = " ".join(self.cleaned_data["work_phone"].split())
         if not PHONE.fullmatch(phone):
-            raise ValidationError(PHONE_HELP)
+            raise ValidationError(PHONE_WRONG)
         return phone
 
     def clean_job_title(self):
@@ -165,7 +169,32 @@ class EmployeeForm(SeenMixin, CardFields):
 
 
 class NewEmployeeForm(AccountCreateForm, CardFields):
-    """« Ajouter un employé » : la personne et sa connexion, d'une page (E-G11, D-427)."""
+    """« Ajouter un employé » : la personne et sa connexion, d'une page (E-G11, D-427) ; plein
+    temps ou temps partiel (constat R45-2, D-843) : les jours de travail se cochent ensuite."""
+
+    optional_fields = (*CardFields.optional_fields, "activity_rate")
+    FULL, PART = "plein", "partiel"
+
+    working_time = forms.ChoiceField(
+        label="Temps de travail",
+        choices=[(FULL, "Plein temps"), (PART, "Temps partiel")],
+        initial=FULL,
+        required=False,  # une page ouverte avant la mise à jour ne l'envoie pas (D-071)
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
+    )
+    activity_rate = forms.TypedChoiceField(
+        label="Taux d'activité d'un temps partiel",
+        coerce=int,
+        empty_value=None,
+        required=False,
+        choices=[("", "Choisir le taux")]
+        + [(rate, f"{rate} %") for rate in reversed(ACTIVITY_RATES) if rate < 100],
+        help_text="Les jours de travail se cochent à la page suivante.",
+    )
+
+    @property
+    def is_part_time(self) -> bool:
+        return self.cleaned_data.get("working_time") == self.PART
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -175,7 +204,12 @@ class NewEmployeeForm(AccountCreateForm, CardFields):
 
     def clean(self):
         fill_username(self, "username", "first_name", "last_name")
-        return super().clean()
+        cleaned = super().clean()
+        if cleaned.get("working_time") != self.PART:
+            cleaned["activity_rate"] = 100
+        elif not cleaned.get("activity_rate") and "activity_rate" not in self.errors:
+            self.add_error("activity_rate", "Choisissez le taux d'activité.")
+        return cleaned
 
 
 class DocumentForm(forms.Form):
@@ -503,6 +537,12 @@ def year_from(value, *, today: date | None = None) -> int:
     return today.year
 
 
+NO_HALF_DAY = (
+    "Cochez au moins une demi-journée : sans jour de travail, aucune heure ni aucune vacance ne se "
+    "compterait. Pour un départ, désactivez le compte."
+)
+
+
 class WorkScheduleForm(SeenMixin, forms.Form):
     """Jours de travail d'une personne à partir d'une date (Direction, FR-030, D-268) :
     « à partir du » et quatorze cases, cochées comme le réglage en vigueur."""
@@ -530,6 +570,15 @@ class WorkScheduleForm(SeenMixin, forms.Form):
         if not YEARS[0] <= day.year <= YEARS[1]:
             raise ValidationError(f"Choisissez une date entre {YEARS[0]} et {YEARS[1]}.")
         return day
+
+    def clean(self):
+        """Aucune demi-journée cochée parmi celles où l'entreprise ouvre : refusé (R44-5) ; une
+        demi-journée fermée garde sa valeur sans compter ici."""
+        cleaned = super().clean()
+        opened = schedules.opened_fields() or schedules.FIELDS
+        if not any(cleaned.get(name) for name in opened):
+            self.add_error(None, NO_HALF_DAY)
+        return cleaned
 
     def rows(self):
         """Une ligne par jour : son nom, puis le matin et l'après-midi, chacun avec sa case et

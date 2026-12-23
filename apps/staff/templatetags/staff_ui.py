@@ -5,7 +5,9 @@ from django.utils.text import capfirst
 
 from apps.core.templatetags.texts import period_text
 
+from .. import photos
 from ..balance import days_label, days_number
+from ..employees import employee_of
 from ..models import KIND_LABELS, LeaveStatus
 
 register = template.Library()
@@ -30,6 +32,12 @@ def days(value) -> str:
 def number_of_days(value) -> str:
     """« 4,5 », sans l'unité quand elle vient d'être écrite."""
     return days_number(value)
+
+
+@register.filter
+def photo_url(user) -> str:
+    """L'adresse protégée de la photo de sa fiche ; vide sans photo ou pour un sous-traitant."""
+    return "" if user.is_subcontractor else photos.url(employee_of(user))
 
 
 @register.filter

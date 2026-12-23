@@ -17,7 +17,7 @@ from django.utils import timezone
 from apps.core.models import AuditEntry
 from apps.interventions.models import WorkerColor
 from apps.staff import holidays, hours, leave
-from apps.staff.forms import PHONE_HELP
+from apps.staff.forms import PHONE_HELP, PHONE_WRONG
 from apps.staff.models import Closure, Employee, LeaveRequest
 from tests import factories, pages
 from tests.staff.conftest import leave_data
@@ -153,7 +153,7 @@ def test_what_is_missing_on_the_card_is_said(login_client, direction, bureau, te
         user=technicien, defaults={"work_phone": "000 000 00 00", "start_date": date(2020, 1, 1)}
     )
     page = login_client(direction).get(detail).content.decode()
-    assert "à compléter" not in page.lower() and "01.01.2020" in page
+    assert "emp-missing" not in page and "01.01.2020" in page
 
 
 def test_the_hours_tile_and_card_come_from_the_hours_app(login_client, bureau, technicien):
@@ -322,7 +322,8 @@ def test_a_bad_phone_stays_on_the_form(login_client, direction, technicien):
         {"job_title": "", "work_phone": "appelez-moi", "activity_rate": "100"},
     )
     assert response.status_code == 200
-    assert PHONE_HELP in response.content.decode()
+    page = response.content.decode()
+    assert PHONE_WRONG in page and page.count(PHONE_HELP) == 1  # l'aide, puis l'erreur (R45-3)
     assert not AuditEntry.objects.filter(action="employee.update").exists()
 
 

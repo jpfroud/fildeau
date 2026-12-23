@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts import lockout
 from apps.accounts.forms import ProvisionalPasswordForm
-from apps.accounts.models import Company, User, access_end_days
+from apps.accounts.models import Company, User, access_end_days, provisional_change
 from apps.core import sections
 from apps.core.policies import access_policy
 from apps.core.search import MAX_LENGTH, full_text, matching, words
@@ -135,8 +135,8 @@ def create(request):
         messages.success(
             request,
             f"Sous-traitant « {person.username} » ajouté. Communiquez-lui le mot de passe "
-            "provisoire de vive voix : il le changera à sa première connexion, puis activera "
-            "la double authentification.",
+            f"provisoire de vive voix : {provisional_change(person.provisional_since)} ; il "
+            "activera ensuite la double authentification.",
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/form.html", {"form": form, "person": None})

@@ -24,6 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.accounts.models import provisional_change
 from apps.core.audit import record
 from apps.core.policies import access_policy
 from apps.core.seen import locked, locked_row
@@ -71,6 +72,7 @@ from .models import (
     LeaveRequest,
     LeaveStatus,
     StaffSettings,
+    WorkSchedule,
 )
 from .search import employees_for, searched
 
@@ -166,6 +168,7 @@ def employee_detail(request, pk):
     employee = employee_of(user)
     today = _today()
     pending = LeaveRequest.objects.filter(employee=user, status=LeaveStatus.PENDING)
+    right = balance.balance(user.pk, today.year)
     return render(
         request,
         "staff/employee_detail.html",
@@ -176,7 +179,8 @@ def employee_detail(request, pk):
             "state": presence.presence(user, today, at=timezone.localtime()),
             "note": readiness.notes([user]).get(user.pk, ""),
             "direction": _is_direction(request),
-            "balance": balance.balance(user.pk, today.year),
+            "balance": right,
+            "to_complete": _to_complete(user, employee, right) if _is_direction(request) else [],
             "pending_rows": _rows(
                 pending.select_related("employee").order_by("start_date", "pk"), office=True
             ),
@@ -186,6 +190,23 @@ def employee_detail(request, pk):
             "hours_card": hours.month_card(user, timezone.now()),
         },
     )
+
+
+def _to_complete(user, employee, right: balance.Balance) -> list[tuple[str, str]]:
+    """Ce qui manque à la fiche d'un employé (constat R45-2, D-843) : ses jours de travail à temps
+    partiel, son droit aux vacances, sa photo ; chaque ligne part une fois faite."""
+    if not user.is_active:
+        return []
+    found = []
+    part_time = employee.activity_rate < 100
+    if part_time and not WorkSchedule.objects.filter(employee=user).exists():
+        found.append(("Jours de travail", reverse("staff:schedule", args=[user.pk])))
+    if right.entitlement is None:
+        url = reverse("staff:employee_leave", args=[user.pk])
+        found.append((f"Droit aux vacances {right.year}", f"{url}?annee={right.year}#droit"))
+    if not employee.photo:
+        found.append(("Photo", reverse("staff:edit", args=[user.pk]) + "#id_photo"))
+    return found
 
 
 def _color_of(user) -> str:
@@ -211,8 +232,10 @@ def employee_new(request):
         messages.success(
             request,
             f"Compte « {account.username} » créé. Communiquez le mot de passe provisoire de vive "
-            "voix : il devra être changé à la première connexion.",
+            f"voix : {provisional_change(account.provisional_since)}.",
         )
+        if form.is_part_time:
+            return redirect("staff:schedule", pk=account.pk)
         return redirect("staff:detail", pk=account.pk)
     return render(request, "staff/employee_new.html", {"form": form})
 
@@ -1128,7 +1151,11 @@ def schedule(request, pk):
         else:
             messages.info(request, "Aucune modification.")
         return redirect("staff:schedule", pk=user.pk)
-    rows = [(row, schedules.summary(schedules.values_of(row))) for row in schedules.history(user)]
+    opened = schedules.opened_fields()
+    rows = [
+        (row, schedules.shown_summary(schedules.values_of(row), opened))
+        for row in schedules.history(user)
+    ]
     return render(request, "staff/schedule.html", {"person": user, "form": form, "rows": rows})
 
 

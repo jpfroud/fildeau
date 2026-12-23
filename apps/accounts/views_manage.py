@@ -16,7 +16,7 @@ from apps.core.seen import locked
 
 from . import lockout, open_work, roles, two_factor
 from .forms import AccountUpdateForm, ProvisionalPasswordForm
-from .models import OFFICE_ROLES, User
+from .models import OFFICE_ROLES, User, provisional_change
 
 direction_only = access_policy("direction")
 SAVED = "Compte enregistré."
@@ -116,6 +116,7 @@ def account_open_work(request, pk):
     groups = sorted(
         open_work.of(account), key=lambda group: not (account.is_active and group.reads)
     )
+    open_work.remember(request, account if groups else None)
     return render(
         request, "accounts/account_open_work.html", {"account": account, "open_work": groups}
     )
@@ -210,7 +211,7 @@ def account_password_reset(request, pk):
         messages.success(
             request,
             "Mot de passe provisoire enregistré, sessions fermées et appareils retirés des "
-            "notifications. Il devra être changé à la prochaine connexion.",
+            f"notifications. Il est {provisional_change(account.provisional_since)}.",
         )
         return redirect("accounts:detail", pk=account.pk)
     return render(

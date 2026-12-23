@@ -7704,6 +7704,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-extra .hint { overflow-wrap: anywhere; }
 .ws-extra-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; margin-top: 0.5rem; }
 .ws-extra-actions > form { margin: 0; }
+/* « Retirer » sous une observation, un travail, une photo ou un acompte (R35-6) : à la distance des
+   autres lignes. Sa cible garde 44 px : elle déborde sur le vide autour du mot, jamais sur les
+   petites photos juste au-dessus ; ouvert, le mot reste en place. */
+.ws-extra-actions:not(:has(> form)) { margin-top: 0; }
+:is(.ws-note, .ws-gallery-item, .fin-deposit) details.remove > summary.link-button { margin-top: -0.5rem; }
+:is(.ws-note, .ws-gallery-item, .fin-deposit) details.remove:not([open]) > summary.link-button { margin-bottom: -0.5rem; }
+.ws-note-photos + :is(details.remove, .ws-extra-actions) summary.link-button { margin-top: 0; }
 .fin-extra-state { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.35rem; }
 .fin-frozen { margin: 0 0 0.5rem; }
 

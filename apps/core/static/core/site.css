@@ -216,6 +216,7 @@
   --i-chevron-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14.5 5.5-6.5 6.5 6.5 6.5'/%3E%3C/svg%3E");
   --i-chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
   --i-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 9.5 6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+  --i-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='4.5' cy='12' r='2.2'/%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Ccircle cx='19.5' cy='12' r='2.2'/%3E%3C/svg%3E");
   --i-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3C/svg%3E");
   /* Rubriques du menu final (M5) et tuiles de la rubrique Employés : casque (chantiers), bulles
      (groupes de discussion), cloche, avion (congés), trousse (absences), dossier (documents). */
@@ -7031,6 +7032,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   --ws-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23041019' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E");
 }
 .i-check { --icon: var(--i-check); }
+.i-more { --icon: var(--i-more); }
 
 /* En-tête de la fiche (s1-10) : retour carré, casque cyan et « Chantier », état à droite. */
 /* Sur le plus petit téléphone (320 px), l'état passe sous le titre plutôt que de déborder. */
@@ -7077,23 +7079,25 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 .ws-card-text { min-width: 0; }
 .ws-card-text h2 { margin: 0; font-size: 1.3rem; line-height: 1.2; overflow-wrap: anywhere; }
-.ws-number { margin: 0.1rem 0 0.35rem; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 /* Le texte d'une ligne est un élément flex : sans « anywhere », un mot long (rue, lieu) ne se
    coupe pas et déborde à 320 px. */
 .ws-line { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
 .ws-line::before { width: 1.15rem; height: 1.15rem; background-color: #c9d6e0; }
-/* Lot L5 (rang 12, D-487) : contact sur place (son mot, puis le nom et le numéro, qui passent à
-   la ligne s'ils ne tiennent pas), puis « Itinéraire » et « Appeler », 44 px de haut, côte à
-   côte tant qu'ils tiennent. */
-.ws-reach { display: grid; gap: 0.5rem; margin-top: 0.7rem; }
+/* Le numéro et « Itinéraire » (D-487) sur une ligne sous les dates, sans rangée à eux (D-803) ; 44 px
+   pour le doigt, pris sur les lignes voisines. Le contact sur place : son mot, son nom et son numéro, qui passent à
+   la ligne s'ils ne tiennent pas, puis « Appeler » sur la même rangée. */
+.ws-way { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin: 0.2rem 0 0; font-size: 0.9rem; line-height: 1.3; }
+.ws-way a { margin-block: -0.85rem; padding-block: 0.85rem; color: #9fe0ff; font-weight: 600; }
+.ws-number { color: var(--muted); font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.7rem; }
+.ws-reach > .button { flex: none; min-height: var(--touch); padding: 0.3rem 1rem; font-size: 0.95rem; }
+.ws-reach > .button::before { width: 1.15rem; height: 1.15rem; }
+.ws-reach > .ws-contact { flex: 1 1 11rem; }
 .ws-contact { display: flex; align-items: flex-start; gap: 0.45rem; margin: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
 .ws-contact::before { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; background-color: #c9d6e0; }
 .ws-contact-label { flex: none; color: var(--muted); }
 .ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
 .ws-contact-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ws-reach-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.ws-reach-actions .button { flex: 0 1 auto; min-height: var(--touch); padding: 0.3rem 1rem; font-size: 0.95rem; }
-.ws-reach-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Libellé puis barre sur une ligne ; la barre passe dessous quand la place manque : à 320 px, avec
    des polices larges (celles de la CI), la barre et son pourcentage ne tenaient plus à côté. */
 .ws-overall { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
@@ -7108,19 +7112,20 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-outlook-late { display: flex; align-items: center; gap: 0.45rem; color: var(--danger-text); font-weight: 600; }
 .ws-outlook-late::before { flex: none; width: 1rem; height: 1rem; background-color: #ff4b4b; }
 /* Trois faits du bureau (C-B1) : devis, reste à facturer, heures, comme l'en-tête de s1-14. */
-/* R-38 (D-539) : un montant et une référence d'un seul tenant ; trois cases quand chacune a
-   9,5 rem, sinon deux par rangée (téléphone, colonne de l'iPad). Les traits sont ceux des cases
+/* R-38 (D-539) : un montant et une référence d'un seul tenant ; trois cases sur une ligne, sinon
+   deux, et la troisième sur toute la largeur dessous (R31-4, D-803). Les traits sont ceux des cases
    (bord gauche et haut décalés d'un pixel, coupés par le cadre) : justes à chaque rangée. Fond et
    traits de la lumière de L8. */
-.ws-key-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); margin: 0.75rem 0 0; overflow: hidden; background: var(--frame); border: 1px solid transparent; border-radius: 10px; }
-.ws-key-facts > div { min-width: 0; margin: -1px 0 0 -1px; padding: 0.5rem 0.55rem; text-align: center; border-top: 1px solid rgba(126, 170, 196, 0.36); border-left: 1px solid rgba(126, 170, 196, 0.36); }
+.ws-key-facts { display: flex; flex-wrap: wrap; margin: 0.75rem 0 0; overflow: hidden; background: var(--frame); border: 1px solid transparent; border-radius: 10px; }
+.ws-key-facts > div { flex: 1 1 auto; min-width: 0; margin: -1px 0 0 -1px; padding: 0.5rem 0.55rem; text-align: center; border-top: 1px solid rgba(126, 170, 196, 0.36); border-left: 1px solid rgba(126, 170, 196, 0.36); }
 .ws-key-facts dt { color: #d4e0e9; font-size: 0.8rem; }
-.ws-key-facts dd { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ws-key-facts dd { margin: 0.15rem 0 0; font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ws-key-alert { display: flex; justify-content: center; align-items: center; gap: 0.3rem; margin-top: 0.2rem; color: var(--danger-text); font-size: 0.8rem; font-weight: 600; }
 .ws-key-alert::before { flex: none; width: 0.9rem; height: 0.9rem; background-color: #ff4b4b; }
 @media (min-width: 48rem) {
+  .ws-key-facts > div { flex-basis: 9.5rem; }
   .ws-key-facts dt { font-size: 0.875rem; }
-  .ws-key-facts dd { font-size: 1.1rem; }
+  .ws-key-facts dd { margin-top: 0.25rem; font-size: 1.1rem; }
 }
 
 /* Avancement : barre <progress> vert lime (rouge si une étape est en retard), pourcentage écrit. */
@@ -7232,15 +7237,15 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   margin: 0 0 0.9rem;
   padding: 0;
 }
-/* Le rond, le texte de l'étape et ses photos sur la même ligne ; ses gestes et ses observations
-   dessous, sur toute la largeur (le corps de l'étape s'efface de la grille). */
+/* Le rond, le texte de l'étape et ses photos sur la même ligne ; ce qu'il faut savoir, ses gestes et
+   ses observations dessous. */
 .ws-step {
   position: relative;
   display: grid;
   grid-template-columns: 1.9rem minmax(0, 1fr) auto;
-  grid-auto-rows: min-content;
+  grid-template-rows: auto auto 1fr;
   column-gap: 0.5rem;
-  padding: var(--step-top) 0.6rem 0.75rem 0.4rem;
+  padding: var(--step-top) 0.6rem 0.7rem 0.4rem;
   background: var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
@@ -7290,80 +7295,105 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: 0 0 12px rgba(0, 110, 230, 0.6);
 }
 .ws-step--late { border-color: rgba(255, 90, 90, 0.75); }
-.ws-step-body { display: contents; }
-.ws-step-body > * { grid-column: 2; min-width: 0; }
-.ws-step-mark { grid-column: 1; grid-row: 1; }
-/* R-39 (D-539) : les photos à côté du titre seulement ; dates, équipe, fin annoncée et gestes
-   dessous, sur toute la largeur (comme les gestes et les observations avant). */
-.ws-step-photos { grid-column: 3; grid-row: 1; }
-.ws-step-body > :not(.ws-step-title) { grid-column: 2 / -1; }
-.ws-step-title { margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
-.ws-step-rank { display: block; font-size: 1.1rem; font-weight: 700; }
+/* Comme s1-10 (R31-5, R31-8, R33-8, D-803) : rang, nom, dates et état serrés à gauche ; les photos à
+   droite, sur la hauteur de ce texte. Chaque morceau a sa place, la même sur toutes les cartes. */
+.ws-step-mark { grid-area: 1 / 1; }
+.ws-step-body { grid-area: 1 / 2; min-width: 0; }
+.ws-step-photos { grid-area: 1 / 3; }
+.ws-step-facts { grid-area: 2 / 2 / auto / -1; min-width: 0; }
+.ws-step > :is(.ws-step-bar, .ws-gestures) { grid-area: 3 / 2 / auto / -1; min-width: 0; }
+.ws-step-notes { grid-area: 4 / 2 / auto / -1; min-width: 0; }
+.ws-step-title { margin: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.2; }
+.ws-step-rank { display: block; font-size: 1rem; font-weight: 700; }
 .ws-step--done .ws-step-rank { color: var(--lime); }
 .ws-step--current .ws-step-rank { color: var(--cyan); }
 .ws-step--late .ws-step-rank { color: var(--danger-text); }
 .ws-step-label { display: block; overflow-wrap: anywhere; }
-.ws-step-body > .ws-line { gap: 0.35rem; font-size: 0.85rem; }
-.ws-step-body > .ws-line::before { width: 1rem; height: 1rem; }
+.ws-step .ws-line { gap: 0.35rem; margin: 0.15rem 0 0; font-size: 0.85rem; }
+.ws-step .ws-line::before { flex: none; width: 1rem; height: 1rem; }
+.ws-step-facts > .hint { margin: 0.2rem 0 0; }
 /* Écart d'une fin annoncée après la fin prévue (V7, D-534) : en ambre, comme une alerte. */
 .ws-line.ws-announced-gap { color: var(--amber-text); }
 .ws-line.ws-announced-gap::before { background-color: var(--amber); }
-.ws-step-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin: 0.4rem 0 0; }
-.ws-step-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
-.ws-step-body > .hint { margin: 0.35rem 0 0; }
-.ws-step-actions form { margin: 0; }
-.ws-step-actions :is(.button, button) { min-height: var(--touch); padding: 0 0.65rem; font-size: 0.85rem; }
-/* Gestes secondaires de l'étape : le mot seul, pour tenir sur une ligne au téléphone. */
-.ws-step-actions .secondary::before { display: none; }
-/* Au téléphone, une rangée ou deux rangées pleines, jamais un bouton seul à la ligne (D-610) :
-   quatre gestes 2 × 2, cinq avec le premier sur toute la largeur ; sur un grand téléphone, quatre
-   sur une rangée et cinq en trois et deux. « Retirer », ouvert, a toute la largeur pour sa
-   question. */
+.ws-step-state { margin: 0.35rem 0 0; }
+/* Deux photos de la même taille sur toutes les cartes, au milieu de la hauteur du texte, « +n » sur la
+   seconde ; une seule photo ne laisse pas la place vide de l'autre. « --photos » : la place qu'elles
+   prennent, pour poser « ⋯ » à leur gauche. */
+.ws-step { --photo: 5rem; --photos: 0rem; }
+.ws-step:has(> .ws-step-photos) { --photos: calc(2 * var(--photo) + 0.85rem); }
+.ws-step:has(> .ws-step-photos > :only-child) { --photos: calc(var(--photo) + 0.5rem); }
+.ws-step-photos { display: grid; grid-auto-flow: column; grid-auto-columns: var(--photo); align-content: center; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.ws-step-photos > li { display: grid; height: min(5.2rem, calc(var(--photo) + 0.8rem)); }
+.ws-step-photos img { position: absolute; inset: 0; height: 100%; }
+/* « ⋯ » : trois points à droite du rang, 44 px pour le doigt ; ouvert, les gestes se posent dans la
+   carte, sous le texte. */
+.ws-gestures > summary { position: absolute; top: calc(var(--step-top) + 0.6rem - var(--touch) / 2); right: calc(0.25rem + var(--photos)); display: grid; place-items: center; width: var(--touch); height: var(--touch); border-radius: 12px; list-style: none; cursor: pointer; }
+.ws-gestures > summary::-webkit-details-marker { display: none; }
+.ws-gestures > summary::before { width: 1.5rem; height: 1.5rem; background-color: #d6e0e8; }
+.ws-gestures[open] > summary::before { background-color: var(--cyan); }
+@media (hover: hover) { .ws-gestures > summary:hover::before { background-color: var(--cyan); } }
+.ws-step:has(> .ws-gestures) .ws-step-rank { padding-right: 2rem; }
+/* L'étape où l'on travaille : « Terminer » et « ⋯ » sur une ligne, sous le texte et les photos. */
+.ws-step-bar { position: relative; margin-top: 0.55rem; }
+.ws-step-bar > form { margin: 0; }
+.ws-step-bar > .button, .ws-step-bar > form > button { width: calc(100% - var(--touch) - 0.5rem); min-height: var(--touch); padding-block: 0.3rem; font-size: 1rem; }
+.ws-step-bar > .ws-gestures > summary { top: 0; right: 0; background: var(--frame); border: 1px solid var(--edge); }
+.ws-gestures-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.55rem; }
+.ws-gestures-list > form { margin: 0; }
+.ws-gestures-list > .button, .ws-gestures-list > form > button, .ws-gestures-list > .remove > summary { width: 100%; min-height: var(--touch); padding: 0.3rem 0.5rem; font-size: 0.875rem; }
+.ws-gestures-list > .remove > summary { display: flex; justify-content: center; }
+.ws-gestures-list > :last-child:nth-child(odd), .ws-gestures-list > .remove[open] { grid-column: 1 / -1; }
+/* Observations d'une étape : au téléphone, repliées sur une ligne, leur nombre et la dernière. */
+.ws-step-notes { margin-top: 0.35rem; }
+.ws-step-notes > summary { display: flex; align-items: center; gap: 0.35rem; min-height: var(--touch); margin-block: -0.4rem -0.6rem; color: #c3d0da; font-size: 0.875rem; list-style: none; cursor: pointer; }
+.ws-step-notes > summary::-webkit-details-marker { display: none; }
+.ws-step-notes > summary::before { flex: none; width: 1rem; height: 1rem; background-color: currentColor; }
+.ws-step-notes[open] > summary::before { transform: rotate(90deg); }
+.ws-step-notes-count { flex: none; font-weight: 600; }
+.ws-step-notes-last { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.ws-step-notes[open] .ws-step-notes-last { display: none; }
+.ws-step-notes > .ws-notes { margin-top: 0.5rem; }
+@media (hover: hover) { .ws-step-notes > summary:hover { color: #ffffff; } }
+/* Au téléphone, l'équipe se lit avec « ⋯ » : la carte reste courte, comme la maquette. */
 @media (max-width: 47.99rem) {
-  .ws-step-actions:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ws-step-actions:has(> :nth-child(4)) > .button,
-  .ws-step-actions:has(> :nth-child(4)) > form > button,
-  .ws-step-actions:has(> :nth-child(4)) > details > summary { width: 100%; padding-inline: 0.4rem; }
-  .ws-step-actions > :first-child:nth-last-child(5), .ws-step-actions > details[open] { grid-column: 1 / -1; }
+  .ws-step:has(.ws-gestures:not([open])) .ws-step-quiet { display: none; }
 }
-@media (min-width: 27rem) and (max-width: 47.99rem) {
-  .ws-steps--office .ws-step-actions:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, auto); }
-  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(-n + 3) { grid-column: span 2; }
-  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(n + 4):not([open]),
-  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > details[open] > summary { grid-column: span 3; }
+/* Entre 360 et 432 px, des photos plus étroites ; plus petit encore, sous le texte. */
+@media (max-width: 26.99rem) {
+  .ws-step { --photo: 4rem; }
 }
-.ws-step-photos { list-style: none; display: grid; grid-template-columns: repeat(2, 4.35rem); align-self: start; gap: 0.35rem; margin: 0; padding: 0; }
-@media (max-width: 23rem) {
-  .ws-step-photos { grid-column: 2 / -1; grid-row: auto; margin-top: 0.5rem; }
+@media (max-width: 24.36rem) {
+  .ws-step { --photo: 3.5rem; }
 }
-@media (min-width: 64rem) {
-  .ws-step-photos { grid-template-columns: repeat(2, 7.5rem); }
+@media (max-width: 22.49rem) {
+  .ws-step, .ws-step:has(> .ws-step-photos), .ws-step:has(> .ws-step-photos > :only-child) { --photo: 5rem; --photos: 0rem; grid-template-rows: auto auto auto 1fr; }
+  .ws-step-photos { grid-area: 2 / 2 / auto / -1; margin-top: 0.5rem; }
+  .ws-step-facts { grid-row: 3; }
+  .ws-step > :is(.ws-step-bar, .ws-gestures) { grid-row: 4; }
+  .ws-step-notes { grid-row: 5; }
 }
-/* Lot L5 (C-G3) : au bureau, dès 768 px, une étape serrée : rang, nom, dates et état sur une
-   ligne, l'équipe dessous, les gestes ensuite ; petites photos (3,2 rem) à droite. Tous les
-   gestes restent (D-276) ; à la souris, des boutons de 36 px (44 px au doigt, décision 17). */
+/* Dès la tablette, la même carte sur deux lignes : rang et nom ; dates, état. Les photos ont toute la
+   hauteur de la carte, « ⋯ » en haut à droite du texte sur toutes. À la souris, des boutons de
+   36 px (44 px au doigt, décision 17). */
 @media (min-width: 48rem) {
-  .ws-steps--office { --step-top: 0.5rem; --step-gap: 0.5rem; }
-  .ws-steps--office .ws-step { padding-bottom: 0.55rem; }
-  .ws-steps--office .ws-step-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; grid-column: 2; grid-row: 1; min-width: 0; }
-  .ws-steps--office .ws-step-body > * { flex: 0 1 auto; margin: 0; }
-  .ws-steps--office .ws-step-title { display: flex; flex: 1 1 12rem; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
-  .ws-steps--office .ws-step-rank { display: inline; font-size: 1rem; }
-  .ws-steps--office .ws-step-label { display: inline; }
-  .ws-steps--office .ws-step-body > :is(.hint, .ws-step-actions, .ws-notes, .ws-announced-note) { flex: 1 1 100%; }
-  .ws-steps--office .ws-step-actions { margin-top: 0.3rem; gap: 0.35rem; }
-  .ws-steps--office .ws-step-body > .ws-notes { margin-top: 0.35rem; }
-  /* Une observation passe sous les photos (deux de 3,2 rem et leurs écarts), sur toute la largeur de
-     l'étape, comme au téléphone et chez le technicien (D-610). */
-  .ws-steps--office .ws-step:has(> .ws-step-photos) .ws-notes { margin-right: -7.2rem; }
-  .ws-steps--office .ws-step-actions :is(.button, button) { padding: 0 0.55rem; }
-  .ws-steps--office .ws-step-photos { grid-row: 1; grid-template-columns: repeat(2, 3.2rem); gap: 0.3rem; }
-  .ws-steps--office .ws-thumb { border-radius: 8px; }
-  .ws-steps--office .ws-more { right: 0.15rem; bottom: 0.15rem; padding: 0 0.3rem; font-size: 0.8rem; }
+  .ws-step { --photo: 6.5rem; padding-bottom: 0.6rem; }
+  .ws-step-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+  .ws-step-title { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; padding-right: calc(var(--touch) - 0.35rem); }
+  .ws-step:has(> .ws-gestures) .ws-step-rank { padding-right: 0; }
+  .ws-step-body > .ws-step-dates { min-width: 12rem; margin: 0; }
+  .ws-step-state { margin: 0; }
+  .ws-step-photos { grid-area: 1 / 3 / span 3 / auto; align-content: stretch; }
+  .ws-step-photos > li { height: auto; min-height: 4.4rem; max-height: 5.4rem; }
+  .ws-step-facts, .ws-step > :is(.ws-step-bar, .ws-gestures) { grid-column: 2; }
+  .ws-step-bar { position: static; margin-top: 0.45rem; }
+  .ws-step-bar > .button, .ws-step-bar > form > button { width: auto; min-width: 10rem; }
+  .ws-step-bar > .ws-gestures > summary { top: calc(var(--step-top) + 0.6rem - var(--touch) / 2); right: calc(0.25rem + var(--photos)); background: none; border-color: transparent; }
+  .ws-gestures-list { display: flex; flex-wrap: wrap; }
+  .ws-gestures-list > .button, .ws-gestures-list > form > button, .ws-gestures-list > .remove > summary { width: auto; padding-inline: 0.75rem; }
 }
 @media (min-width: 48rem) and (pointer: fine) {
-  .ws-steps--office .ws-step-actions :is(.button, button) { min-height: 2.25rem; }
+  .ws-step-bar > .button, .ws-step-bar > form > button,
+  .ws-gestures-list > .button, .ws-gestures-list > form > button, .ws-gestures-list > .remove > summary { min-height: 2.25rem; }
 }
 
 /* Vignettes : l'image remplit la case, « +n » posé en bas à droite. */
@@ -7398,38 +7428,23 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: none;
 }
 @media (hover: hover) { .ws-inline-form .link-button:hover { color: #9fe0ff; background: none; box-shadow: none; } }
-/* I-15 (s1-10), au téléphone, vue du terrain : le seul geste d'une étape terminée ou à venir
-   (« Rouvrir », « Terminer ») passe sur la rangée de sa pastille, à droite (sous les photos), avec
-   sa cible de 44 px ; l'étape en cours garde sa rangée de gestes. Une étape sans geste visible
-   perd la marge restée sous sa pastille. Le haut de la carte ne bouge pas : le trait entre les
-   marques en dépend. */
-@media (max-width: 47.99rem) {
-  .ws-steps:not(.ws-steps--office) .ws-step-state { display: contents; }
-  .ws-steps:not(.ws-steps--office) .ws-step-state > :is(.status, .ws-inline-form) { align-self: center; margin-top: 0.3rem; }
-  .ws-steps:not(.ws-steps--office) .ws-step-state > .status { grid-column: 2; justify-self: start; }
-  .ws-steps:not(.ws-steps--office) .ws-step-state > .ws-inline-form { grid-column: 3; justify-self: end; }
-  .ws-steps:not(.ws-steps--office) .ws-step:not(:has(.ws-step-actions, .ws-inline-form)) { padding-bottom: 0.45rem; }
-}
-/* Les photos laissent la rangée de la pastille au geste ; à 368 px et moins, elles passent
-   déjà sous le texte (règle plus haut). */
-@media (min-width: 23.01rem) and (max-width: 47.99rem) {
-  .ws-steps:not(.ws-steps--office) .ws-step:has(.ws-inline-form) .ws-step-photos { grid-row: 1 / span 2; }
-}
 .ws-add-step { margin: 0 0 0.9rem; }
 
 /* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et
    travaux supplémentaires en bleu, observation en vert. */
-.ws-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
+.ws-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.9rem; }
 .ws-action {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-height: 5.1rem;
-  padding: 0.55rem 0.4rem;
+  gap: 0.3rem;
+  flex: 1 1 0;
+  min-width: min-content;
+  min-height: 4.6rem;
+  padding: 0.5rem 0.2rem;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
@@ -7443,7 +7458,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border: 1.5px solid transparent;
   border-radius: 12px;
 }
-.ws-action::before { width: 1.8rem; height: 1.8rem; }
+.ws-action::before { width: 1.6rem; height: 1.6rem; }
 .ws-action--photo, .ws-action--extra {
   background:
     linear-gradient(180deg, #06466c 0, #063959 5%, #073450 11%, #072f49 16%, #05283e 27%, #042135 38%, #021c2d 49%, #001727 62%, #001928 70%, #002034 80%, #002137 90%, #002946 96%, #00365c 100%) padding-box,
@@ -7463,11 +7478,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: 0 0 8px rgba(20, 130, 10, 0.35), inset 0 0 6px rgba(10, 120, 20, 0.35);
 }
 @media (hover: hover) { .ws-action:hover { border-color: #8cc8ff; } }
-/* Lot L5 (I-5, vu dans le vrai Safari d'iPhone) : au téléphone, deux tuiles par rangée, pour
-   qu'aucun mot ne soit coupé (à quatre par rangée, « do-cument » et « supplémen-taires », lot
-   F7) ; une tuile seule sur sa rangée en prend toute la largeur (terrain : trois tuiles). Dès la
-   tablette, toutes sur une rangée ; au bureau dès 1024 px, une par rangée à droite (plus bas). */
-.ws-action:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Les quatre sur une rangée, comme s1-10 (R33-9, D-803) : aucun mot n'est coupé, une tuile est au
+   moins large comme son mot le plus long (« supplémentaires ») ; si le texte est trop grand pour
+   quatre, la dernière passe dessous sur toute la largeur. Sous 360 px, deux par deux. Dès la
+   tablette, des tuiles plus grandes ; au bureau dès 1024 px, une par rangée à droite (plus bas). */
+@media (max-width: 22.49rem) {
+  .ws-action { flex-basis: 40%; font-size: 0.875rem; }
+}
 
 /* Une seule colonne jusqu'à 1024 px (D-610, comme les formulaires et les cartes de lecture, D-405) :
    sur une tablette tenue droite, la colonne de droite prenait 40 % de l'écran et restait vide sous
@@ -7478,8 +7495,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    écrite aux deux places, une seule est affichée. */
 .ws-main, .ws-side { min-width: 0; }
 @media (min-width: 48rem) {
-  .ws-main .ws-actions { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-  .ws-main .ws-action:last-child:nth-child(odd) { grid-column: auto; }
+  .ws-main .ws-action { min-height: 5.1rem; padding-inline: 0.4rem; font-size: 0.9rem; }
+  .ws-main .ws-action::before { width: 1.8rem; height: 1.8rem; }
 }
 @media (max-width: 63.99rem) {
   .ws-side > .ws-actions { display: none; }
@@ -7492,8 +7509,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-layout:has(> .ws-side) > .ws-main .ws-actions { display: none; }
   /* Ajouts à droite : l'icône à côté du mot, 44 px de haut (C-F4) ; une tuile par rangée, car
      à deux, « supplémentaires » s'y coupait aussi (I-5). */
-  .ws-side .ws-actions { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
-  .ws-side .ws-action { flex-direction: row; justify-content: flex-start; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.6rem; font-size: 0.85rem; text-align: left; }
+  .ws-side .ws-actions { flex-direction: column; gap: 0.45rem; }
+  .ws-side .ws-action { flex: none; flex-direction: row; justify-content: flex-start; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.6rem; font-size: 0.85rem; text-align: left; }
   .ws-side .ws-action::before { flex: none; width: 1.3rem; height: 1.3rem; }
   /* Cartes étroites : moins de marge, pour qu'un mot et son montant tiennent sur une ligne
      (C-G4, TAB-G14). */
@@ -8013,7 +8030,7 @@ button.picked-remove:focus-visible { outline-offset: -3px; }
 .ws-shift-notes a { color: #9fe0ff; font-weight: 600; }
 
 /* « Votre étape » (R39-3, D-802) : au terrain, à côté du rang de la sienne. */
-.ws-step-mine { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.5rem; color: #ffffff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; background: rgba(0, 104, 214, 0.35); border: 1px solid var(--cyan); border-radius: 999px; }
+.ws-step-mine { display: inline-block; margin-left: 0.2rem; padding: 0.05rem 0.4rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; white-space: nowrap; background: rgba(0, 104, 214, 0.35); border: 1px solid var(--cyan); border-radius: 999px; }
 
 /* « Étape sans photo » (R33-6) : une carte, deux boutons sur toute la largeur, l'un sous l'autre. */
 .ws-reminder { max-width: 34rem; }
@@ -8267,7 +8284,7 @@ html:has(> .viewer) { background: #000000; }
   /* Ni bouton, ni lien en bouton, ni champ de recherche ; un numéro ou une adresse e-mail en bouton
      se lit encore. Des filtres d'une liste, celui qui est choisi : il dit ce que montre la feuille. */
   .content :is(button, .button, .link-button, .sheet-cancel, form[role="search"]):not(a[href^="tel:"], a[href^="mailto:"]) { display: none; }
-  .filter-links a:not([aria-current]), .ws-actions, .ws-more, .ws-history-more, .content form:has(.file-tile), #ajouter-un-fichier, #ajouter-un-fichier + .hint { display: none; }
+  .filter-links a:not([aria-current]), .ws-actions, .ws-step-bar, .ws-gestures, .ws-more, .ws-history-more, .content form:has(.file-tile), #ajouter-un-fichier, #ajouter-un-fichier + .hint { display: none; }
   /* La semaine au mur (P44-2) : un nom entier, jamais coupé ; une personne ne se partage pas entre deux
      feuilles ; un rendez-vous dont le texte dépasse sa durée garde le cadre de celle-ci, ouvert à
      droite : aucun trait ne traverse le texte. */
@@ -10529,36 +10546,43 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .stp-plan-moment:not(:has(option[value="heure"]:checked)) .stp-plan-times:not(:has(.has-error)) { display: none; }
 
 /* Haut de la fiche d'un chantier au téléphone, rapproché de s1-10 (mesures de la maquette
-   ramenées à 390 px, 22.12.2026) : carte de 130 px environ (marges de 12 px, photo de 4 rem de
-   haut, nom à 18 px, adresse et dates serrées, numéro en petit sous la photo), onglets de 56 px
-   au plus sur une ligne, 10 px entre les blocs, étapes aux lignes serrées (cibles de 44 px
-   gardées). Mesure : à 440 × 956, l'étape en cours se voit en entier à l'arrivée quand elle est
-   la deuxième ; à 390 × 844, son titre, ses dates et sa pastille. */
+   ramenées à 390 px, 22.12.2026) : carte de 140 px environ (marges de 12 px, photo haute comme les
+   quatre lignes à côté : nom à 18 px, adresse, dates, numéro et itinéraire), onglets de 56 px au
+   plus sur une ligne, 10 px entre les blocs, étapes aux lignes serrées (cibles de 44 px gardées).
+   Mesure : à 440 × 956, trois étapes et les quatre tuiles se voient à l'arrivée ; à 390 × 844,
+   l'étape en cours quand elle est la deuxième. */
 @media (max-width: 47.99rem) {
   .ws-head { margin-bottom: 0.625rem; }
   .content section.ws-card { margin-bottom: 0.625rem; padding: 0.75rem; }
-  .ws-card-top { position: relative; grid-template-columns: 5.35rem minmax(0, 1fr); align-items: start; gap: 0.75rem; min-height: calc(5.35rem * 3 / 4 + 1.1rem); }
+  .ws-card-top { grid-template-columns: 6.2rem minmax(0, 1fr); align-items: start; gap: 0.75rem; }
   .ws-card-text h2 { font-size: 1.15rem; }
-  .ws-card .ws-number { position: absolute; top: calc(5.35rem * 3 / 4 + 0.2rem); left: 0; width: 5.35rem; margin: 0; font-size: 0.72rem; line-height: 1.2; text-align: center; }
   .ws-card .ws-line { margin: 0.1rem 0; font-size: 0.85rem; line-height: 1.25; }
+  .ws-way { margin-top: 0.1rem; font-size: 0.85rem; }
+  .ws-number { font-size: 0.8rem; }
+  .ws-key-facts { margin-top: 0.6rem; }
+  .ws-key-facts > div { padding: 0.35rem 0.5rem; }
   .ws-card .ws-line::before { width: 1rem; height: 1rem; }
   .ws-reach { margin-top: 0.5rem; }
   .ws-overall { margin-top: 0.5rem; padding-top: 0.4rem; }
   .ws-tabs { margin-bottom: 0.625rem; }
   .ws-tab { min-height: 0; gap: 0.15rem; padding: 0.4rem 0.1rem 0.35rem; white-space: nowrap; }
   .ws-tab::before { width: 1.25rem; height: 1.25rem; }
-  .ws-steps { gap: 0.625rem; }
-  .ws-step:not(:last-child)::after { bottom: calc(-0.625rem - 2.1rem); }
-  .ws-step-title { margin-bottom: 0.1rem; line-height: 1.2; }
-  .ws-step-rank { font-size: 1rem; }
-  .ws-step-body > .ws-line { margin: 0.05rem 0; }
-  .ws-step-photos { grid-template-columns: repeat(2, 4rem); }
+  /* Trois étapes et les quatre tuiles tiennent dans l'écran d'un iPhone (R31-5, D-803). */
+  .ws-steps { --step-top: 0.55rem; --step-gap: 0.55rem; margin-bottom: 0.6rem; }
+  .ws-step { padding-bottom: 0.55rem; }
+  .ws-step-state { margin-top: 0.3rem; }
+  .ws-step-state .status { min-height: 1.55rem; padding-block: 0; font-size: 0.85rem; }
 }
 /* Onglets sur une ligne : chacun au moins aussi large que son texte, le reste partagé à parts
-   égales (« Documents (n) » ne tient pas dans un quart de 390 px avec une police large). Les
-   deux rangées de deux onglets restent sous 360 px. */
+   égales (« Documents (n) » ne tient pas dans un quart de 390 px avec une police large) ; sous
+   432 px, c'est l'air autour des mots qui est le même (« Documents (10) », R34-5). Les deux rangées
+   de deux onglets restent sous 360 px. */
 @media (min-width: 22.5rem) and (max-width: 47.99rem) {
   .ws-tabs { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+}
+@media (min-width: 22.5rem) and (max-width: 26.99rem) {
+  .ws-tabs { grid-template-columns: repeat(4, auto); }
+  .ws-card-top { grid-template-columns: 5.35rem minmax(0, 1fr); }
 }
 @media (min-width: 22.5rem) and (max-width: 29.99rem) {
   .ws-tab { font-size: 0.75rem; }
@@ -10568,7 +10592,7 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 @media (max-width: 47.99rem) {
   .ws-outlook > li:not(.ws-outlook-late) { display: none; }
   .ws-outlook:not(:has(.ws-outlook-late)) { display: none; }
-  .ws-step-body > .ws-line { font-size: 0.8rem; }
+  .ws-step .ws-line { font-size: 0.8rem; }
 }
 
 /* bexio (lot F13, spec 022) : onglet de Paramètres, contact d'un demandeur, préparation d'un

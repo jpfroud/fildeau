@@ -298,7 +298,11 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     phone.get_by_role("button", name="Enregistrer l'observation").click()
     expect(phone.get_by_text("Observation enregistrée.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")
-    phone.get_by_role("link", name=re.compile("^Annoncer la fin")).first.click()
+    announce = phone.get_by_role("link", name=re.compile("^Annoncer la fin")).first
+    if not announce.is_visible():  # une étape à venir : dans « ⋯ » (D-803)
+        his = phone.locator(".ws-step", has_text=f"Carrelage {token}")
+        his.locator(".ws-gestures > summary").click()
+    announce.click()
     expect(phone.get_by_role("heading", name="Annoncer la fin")).to_be_visible()
     _accessible(phone)
     end = _today() + timedelta(days=10)

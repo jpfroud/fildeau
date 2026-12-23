@@ -2,8 +2,8 @@
 {# Accueil du téléphone (structure de la maquette s1-07 ; D-119, FR-040 à FR-042) : les chiffres du jour, les actions, « Mes interventions du jour » de qui intervient, l'« Accès rapide » de ses seules rubriques ; au bureau, « Nouvelle intervention » et les dernières activités. Les blocs du bureau ne sont produits que pour le bureau (FR-042). Les identifiants diffèrent de ceux du tableau de bord, produit dans la même page pour le bureau. #}
 <h1 class="hello" data-phone-head>Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
 <p class="page-date">{{ today|full_day|capfirst }}</p>
+{% for box in home_boxes %}{% include box.template with box=box place="phone" %}{% endfor %}
 {% if summary %}
-  {% for box in home_boxes %}{% include box.template with box=box place="phone" %}{% endfor %}
   {# Mêmes quatre compteurs que le tableau de bord (FR-053, D-220). #}
   <ul class="mini-tiles" aria-label="Chiffres du bureau">
     <li><a class="mini-tile is-on i-calendar" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span>{% if summary.urgentes_du_jour %} <span class="tile-flag"><span class="visually-hidden">dont </span>{{ summary.urgentes_du_jour }} urgente{{ summary.urgentes_du_jour|pluralize }}</span>{% endif %}</a></li>

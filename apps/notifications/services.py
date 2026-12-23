@@ -9,6 +9,7 @@ validation (``push.start``, revue technique R12).
 encore (FR-003, FR-013) ; sinon la notification garde son texte, sans lien.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -83,6 +84,18 @@ def with_devices(people) -> set[int]:
     """Comptes de ``people`` qui ont au moins un appareil inscrit : leurs alertes sonnent
     (constats R16-2, P50-2) ; une lecture, quel que soit le nombre de personnes."""
     return set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
+
+
+def device_digest(endpoint: str) -> str:
+    """Empreinte d'une adresse d'envoi : les pages la donnent, jamais l'adresse (constat R58-1)."""
+    return hashlib.sha256(endpoint.encode()).hexdigest()
+
+
+def device_digests(user) -> str:
+    """Empreintes des appareils de la personne, pour ``data-endpoints`` : devices.js reconnaît
+    l'appareil qu'on tient (constats R58-1, R58-4, R48-5)."""
+    mine = Device.objects.filter(user=user).values_list("endpoint", flat=True)
+    return " ".join(device_digest(endpoint) for endpoint in mine)
 
 
 def name_of(user) -> str:

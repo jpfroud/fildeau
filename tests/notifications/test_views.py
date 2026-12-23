@@ -256,6 +256,43 @@ def test_the_lists_name_the_device_in_hand(login_client, technicien, technicien_
         assert mine.endpoint not in page and other.endpoint not in page
 
 
+def test_home_reminds_a_phone_that_gets_no_alerts(
+    login_client, technicien, technicien_b, push_keys
+):
+    """Constat R48-5 (D-644) : en haut de l'accueil de qui intervient, une ligne cachée que
+    devices.js montre quand l'appareil qu'on tient ne reçoit pas les alertes ; « Activer » ouvre
+    « Notifications sur mes appareils ». Les empreintes de ses appareils seulement."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    assert page.count(f'id="ntf-reminder" data-endpoints="{digest}" hidden') == 1
+    assert "Les alertes n'arrivent pas sur" in page
+    devices = reverse("notifications:devices")
+    assert f'<a class="button" href="{devices}">Activer' in page
+    assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+    assert mine.endpoint not in page and other.endpoint not in page
+
+
+def test_no_reminder_while_devices_cannot_receive(login_client, technicien):
+    """Sans les clés du serveur, les appareils ne reçoivent rien : rien à activer."""
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    assert 'id="ntf-reminder"' not in page
+
+
+def test_the_reminder_is_only_on_the_home_of_whoever_intervenes(
+    login_client, technicien, bureau, direction, push_keys
+):
+    """Ni sur « Mon planning », ni à l'accueil du bureau seul ; une seule fois à l'accueil d'une
+    personne de la Direction qui intervient aussi (téléphone et ordinateur dans la même page)."""
+    planning = login_client(technicien).get(reverse("field:planning")).content.decode()
+    assert 'id="ntf-reminder"' not in planning
+    assert 'id="ntf-reminder"' not in login_client(bureau).get(reverse("home")).content.decode()
+    direction.is_field_worker = True
+    direction.save(update_fields=["is_field_worker"])
+    home = login_client(direction).get(reverse("home")).content.decode()
+    assert home.count('id="ntf-reminder"') == 1
+
+
 def test_subscribe_creates_the_device_and_sends_a_test(
     login_client, technicien, push_service, django_capture_on_commit_callbacks
 ):

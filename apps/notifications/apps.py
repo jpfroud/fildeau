@@ -48,6 +48,7 @@ class NotificationsConfig(AppConfig):
         extensions.register_urgent_states(urgent.states)
         extensions.register_field_listener(urgent.on_field_work)
         extensions.register_detail_box(boxes.detail_boxes)
+        extensions.register_home_box(boxes.reminder_boxes)
         notify.register(leave.on_leave_event)
         # Absence notée ou retirée au planning (constat R28-11, D-642) : la personne est prévenue.
         absences.register_absence_listener(leave.on_absence_event)

@@ -5706,16 +5706,15 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-/* Jusqu'à 1440 px (recette, R16-6), la rangée se resserre pour rester entière ; le lien suit les
-   boutons, et une deuxième rangée commence à gauche. Au-delà, il va au bout de la rangée. */
+/* Jusqu'à 1440 px (recette, R16-6), la rangée se resserre pour rester entière. « Rapport PDF »,
+   « Envoyer le rapport » et « Journal » prennent la place libre : le lien va au bout de la rangée,
+   ou commence la suivante à gauche s'il ne tient pas. */
 @media (min-width: 64rem) and (max-width: 89.99rem) {
   .sheet-actions, .sheet-tools { gap: 0.4rem; }
   .sheet-actions .button { padding-inline: 0.7rem; }
 }
-@media (min-width: 90rem) {
-  .sheet-actions > .sheet-cancel { margin-left: auto; }
-}
 @media (min-width: 48rem) {
+  .sheet-actions > .sheet-tools { flex: 1 1 auto; }
   .phone-report { display: none; }
 }
 /* Choix de la demande : toute la case du numéro est une cible de 44 px au moins ; elle déborde dans

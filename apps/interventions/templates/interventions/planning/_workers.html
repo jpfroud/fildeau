@@ -6,6 +6,7 @@ gardées) ; sans script, c'est celle du jour affiché à l'ouverture. Le nom est
 case, la journée sa description.
 {% endcomment %}{% load texts %}{% with rows=form.worker_rows day=form.shown_day %}
 <div id="workers-day" class="field workers-day{% if form.workers.errors %} has-error{% endif %}" hx-get="{% url 'interventions:workers_day' %}{% if intervention %}?intervention={{ intervention.number|urlencode }}{% endif %}" hx-trigger="change from:#id_start_date" hx-include="#id_start_date, #workers-day input[name='workers']:checked" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace">
+  {% with words=form.closed_words %}{% if words %}<p class="notice" role="status">{{ words }}</p>{% endif %}{% endwith %}
   {% if rows %}
     <fieldset aria-describedby="workers-day-hint">
       <legend>Intervenants</legend>

@@ -1357,8 +1357,8 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 .soon-card p { margin: 0; }
 .soon-card .hint { margin-bottom: 0.6rem; }
 .soon-card .button { justify-self: start; }
-/* Ligne de contexte facultative de l'en-tête (N-G16, D-365) : travail, rue, état, sous le titre et
-   alignés sur lui ; discrète, elle dit de quoi parle la page. */
+/* Ligne de contexte facultative de l'en-tête (N-G16, D-365) : travail, rue, état, sous le titre,
+   au bord comme l'état de la fiche (D-827) ; discrète, elle dit de quoi parle la page. */
 .page-head:has(> .head-context) { flex-wrap: wrap; row-gap: 0.2rem; }
 /* Le titre reste à côté du bouton « ‹ » : trop long, il passe à la ligne dans sa place. */
 .page-head:has(> .head-context) > h1 { flex-basis: 60%; }
@@ -1367,7 +1367,6 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
 .head-context-line { min-width: 0; }
 .head-context-line > span:not(.dot, .status) { display: inline-block; max-width: 100%; }
 .head-context-line > .status { margin: 0.1rem 0 0.1rem 0.25rem; vertical-align: middle; }
-.page-head > .back ~ .head-context { padding-left: calc(var(--touch) + 0.75rem); }
 /* Ligne de titre avec bouton retour carré (M1, M2). */
 /* Téléphone et tablette : un titre seul à la même place qu'à côté du bouton « ‹ » (même ligne de
    44 px, même écart dessous, D-365) ; le titre ne saute plus d'une page à l'autre. */
@@ -3766,6 +3765,13 @@ details.list-exports > summary::-webkit-details-marker { display: none; }
     .list-top { display: block; }
     .list-top > .list-count { min-height: 0; margin: 0 0 0.5rem; }
   }
+}
+/* « Documents » et « Tableaux » comme « Suivi » (D-827) : « Filtrer » à droite, le nombre à gauche sur
+   la même ligne ; filtres ouverts, le nombre vient dessous. */
+@media (max-width: 63.99rem) {
+  .filters-fold:has(+ :is(#doc-results, #tbl-results)) { text-align: right; }
+  .filters-fold:has(+ :is(#doc-results, #tbl-results)) > form { text-align: left; }
+  .filters-fold:not([open]) + :is(#doc-results, #tbl-results) > :is(.doc-count, .list-head):first-child { display: flex; align-items: center; min-height: var(--touch); margin-top: calc(-1rem - var(--touch)); margin-right: 9.5rem; }
 }
 .list-note { margin: 0.4rem 0 0; }
 /* Pages d'erreur : une carte avec son icône ronde (D-133). */

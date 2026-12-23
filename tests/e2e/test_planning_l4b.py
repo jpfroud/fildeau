@@ -316,13 +316,18 @@ def test_the_day_bars_write_the_whole_address_at_text_size(
     ]
     assert not overlaps, f"numéros qui se chevauchent à {width} px : {overlaps[:2]}"
     assert found["rows"], "aucun rendez-vous dans le jour fictif"
-    # Sur la même rangée : leurs hauteurs se recouvrent (la rangée les centre).
+    # Sur la même rangée : leurs hauteurs se recouvrent (la rangée les centre) ; jusqu'à 360 px,
+    # l'un sous l'autre, dans cet ordre.
     apart = [
         row
         for row in found["rows"]
-        if not (row["state"][0] < row["people"][1] and row["people"][0] < row["state"][1])
+        if (
+            row["people"][0] < row["state"][1]
+            if width <= 360
+            else not (row["state"][0] < row["people"][1] and row["people"][0] < row["state"][1])
+        )
     ]
-    assert not apart, f"état et intervenants sur deux rangées à {width} px : {apart[:3]}"
+    assert not apart, f"état et intervenants mal rangés à {width} px : {apart[:3]}"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 

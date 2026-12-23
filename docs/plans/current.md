@@ -1595,6 +1595,8 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
   `test_exports`, `test_fleet`, `test_tablet_field`) ; vrai Safari d'iPhone (feuille de partage des codes de secours) ;
   mêmes mots « Aucune modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la
   passe finale des textes. Rien n'est poussé.
+- **Repris de deux sessions arrêtées**, sur `ff333cf8`, un commit par point : P43-14, R48-5 (D-644), R60-6, R60-2, R57-12
+  avec R21-6. **Pas commencés** : R25-11, P44-1 (D-667), R05-4 (D-668), R45-7 et R44-12 (D-670), `test_phone_targets`, R52-3.
 - **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
 
 ## Entretiens et occupants : recette finale, partie M (22 et 23.12.2026, D-776 à D-785) — branche locale `recette-entretiens`, sans PR

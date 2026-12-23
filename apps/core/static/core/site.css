@@ -5507,6 +5507,36 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(1, 10, 18, 0.55); border: 1px solid var(--edge); border-radius: 12px; }
 .document-pane:has(> img + img) { overflow-y: auto; }
 .document-pane:has(> img + img) > img { height: auto; }
+.intake-file > p { margin: 0; }
+/* « Voir le bon » en haut du formulaire, au téléphone et à la tablette (R02-1, D-755) : il reste en
+   haut de l'écran pendant la saisie ; dès 1280 px, le bon est à droite. Un champ qui reçoit le
+   focus s'arrête sous lui. */
+details.fold.bon-view { position: sticky; z-index: 4; top: 0.5rem; }
+details.fold.bon-view[open] { padding-bottom: 0.6rem; }
+.bon-view[hidden] { display: none; }
+.bon-view-page { max-height: 36dvh; overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
+.bon-view-page > a { display: block; }
+.bon-view-page > a + a { margin-top: 0.5rem; }
+.bon-view-page img { display: block; width: 100%; height: auto; }
+.bon-view-page iframe { display: block; width: 100%; height: 36dvh; background: #fff; border: 0; }
+@media (max-width: 79.99rem) {
+  html:has(.bon-view:not([hidden])) { scroll-padding-top: 5rem; }
+  html:has(.bon-view[open]:not([hidden])) { scroll-padding-top: calc(36dvh + 5.5rem); }
+}
+@media (min-width: 80rem) and (scripting: enabled) {
+  details.fold.bon-view { display: none; }
+}
+/* Fiche d'un bon (R01-17, R01-22, R04-10) : au téléphone, ses boutons l'un sous l'autre, sur toute la
+   largeur ; les liens gardent leur cible de doigt sans écarter leur ligne des autres. */
+@media (max-width: 47.99rem) {
+  .intake-actions > .button { flex: 1 1 100%; }
+}
+@media (max-width: 47.99rem), (pointer: coarse) {
+  dl.intake-facts dd > a:not(.button) { margin-block: calc((1.5em - var(--touch)) / 2); }
+  dl.intake-facts dt:has(+ dd > a:first-child:not(.button)) { padding-top: 0.15rem; }
+  /* Liste des bons (R01-18) : même écart sous un titre d'une ligne ou de deux. */
+  table.intake-table .row-name a { padding-block: calc((var(--touch) - 1.5em) / 2); }
+}
 /* « Envoyer le rapport » (rang 9, D-469) : le bouton n'apparaît qu'avec son script ; la ligne
    d'état, vide, ne prend pas de place. */
 .actions [data-send-report][hidden] { display: none; }

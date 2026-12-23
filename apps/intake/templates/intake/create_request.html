@@ -23,8 +23,8 @@
     </details>
   {% endif %}
 {% endblock %}
-{# Le bon à droite des champs dès 1280 px (N-G8, N-G13 ; liste t1 n° 7, D-594). #}
-{% block form %}{% if order.has_file %}<div class="with-document">{{ block.super }}{% include "intake/_document_pane.html" %}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{# Le bon à droite des champs dès 1280 px (N-G8, N-G13 ; liste t1 n° 7, D-594), au-dessus d'eux en dessous (R02-1). #}
+{% block form %}{% if order.has_file %}<div class="with-document">{% include "intake/_bon_view.html" %}{{ block.super }}{% include "intake/_document_pane.html" %}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block last_question %}
   {# L'e-mail écrit une autre demande : il reste dans la liste, avec son texte (R04-7, D-752). #}
   {% if left %}

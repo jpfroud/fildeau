@@ -55,6 +55,7 @@ PHOTO_BOX = (8.1 * cm, 6.4 * cm)
 # Signature d'un passage (F1) : l'image du serveur (500 × 200 points) tient dans 6 × 2,4 cm.
 SIGNATURE_BOX = (6 * cm, 2.4 * cm)
 REPORT_CHANGED = "Modifié après le dernier passage."
+REPORT_TAIL = 3  # lignes du compte rendu qui restent avec les signatures (R10-4)
 
 GREY = colors.HexColor("#555555")
 LINE = colors.HexColor("#B8B8B8")
@@ -71,8 +72,9 @@ TITLE = ParagraphStyle(
     "title", parent=BODY, fontName=BOLD, fontSize=16, leading=20, spaceBefore=6, spaceAfter=8
 )
 HEADING = ParagraphStyle(
-    "heading", parent=BODY, fontName=BOLD, fontSize=12, leading=15, spaceBefore=12, spaceAfter=5
+    "heading", parent=BODY, fontName=BOLD, fontSize=12, leading=15, spaceBefore=9, spaceAfter=4
 )
+NONE = ParagraphStyle("none", parent=SMALL, spaceBefore=6)
 TOTAL = ParagraphStyle("total", parent=BODY, spaceBefore=4)
 TOTAL_ALL = ParagraphStyle("total_all", parent=TOTAL, fontName=BOLD)
 
@@ -86,7 +88,7 @@ GRID = [
     ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ("LINEBELOW", (0, 0), (-1, -1), 0.5, LINE),
     ("TOPPADDING", (0, 0), (-1, -1), 3),
-    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ("LEFTPADDING", (0, 0), (-1, -1), 4),
     ("RIGHTPADDING", (0, 0), (-1, -1), 4),
 ]
@@ -322,11 +324,8 @@ PHOTO_ROW = TableStyle(
 )
 
 
-def _photos(report: Report) -> list:
-    """Deux photos par ligne ; chaque ligne est un bloc : la section commence sur la page en
-    cours dès que sa première ligne y tient, et une photo n'est jamais coupée."""
-    if not report.photos:
-        return _section("Photos", _paragraph("Aucune photo."))
+def _photo_rows(report: Report) -> list:
+    """Deux photos par ligne ; chaque ligne est un bloc : une photo n'est jamais coupée."""
     cells = [_photo_cell(photo) for photo in report.photos]
     if len(cells) % 2:
         cells.append("")
@@ -335,7 +334,7 @@ def _photos(report: Report) -> list:
         row = Table([cells[index : index + 2]], colWidths=[WIDTH / 2, WIDTH / 2])
         row.setStyle(PHOTO_ROW)
         rows.append(row)
-    return _section("Photos", *rows)
+    return rows
 
 
 def _visit(visit: Visit) -> list:
@@ -349,22 +348,46 @@ def _visit(visit: Visit) -> list:
         parts.append(_paragraph(visit.mention, CELL))
     if visit.correction:
         parts.append(_paragraph(visit.correction, SMALL))
-    parts.append(Spacer(1, 8))
     return parts
 
 
-def _visits(report: Report) -> list:
-    """Section « Passages et signatures » (FR-026) : seulement s'il y a au moins un passage."""
-    if not report.visits:
-        return []
-    first, *others = (_visit(visit) for visit in report.visits)
-    # Le titre et le premier passage forment un seul bloc, à plat : un bloc gardé ensemble
-    # placé dans un autre se dit toujours trop haut pour la page, et la section partait sur une
-    # nouvelle page même quand elle tenait sur la page en cours (constat R10-4).
-    return [
-        KeepTogether([_paragraph("Passages et signatures", HEADING), *first]),
-        *(KeepTogether(parts) for parts in others),
-    ]
+def _work_report(report: Report) -> tuple[list, list]:
+    """Compte rendu en deux parties : ce qui peut se couper, et sa fin, que les signatures
+    suivent. Court, il reste entier ; long, il se coupe entre deux lignes, sans que cela se voie."""
+    heading = _paragraph("Compte rendu", HEADING)
+    body = _paragraph(report.report or "Pas de compte rendu.")
+    end = [_paragraph(REPORT_CHANGED, SMALL)] if report.report_changed else []
+    lines = round(body.wrap(WIDTH, PAGE_HEIGHT)[1] / BODY.leading)
+    if lines <= REPORT_TAIL + 2:
+        return [], [heading, body, *end]
+    start, tail = body.split(WIDTH, (lines - REPORT_TAIL) * BODY.leading + 0.1)
+    return [heading, start], [tail, *end]
+
+
+def _closing(report: Report) -> list:
+    """Compte rendu, photos, puis « Passages et signatures » (FR-026). La signature ne part jamais
+    seule sur la feuille suivante (R10-4, D-818) : le titre et le premier passage restent avec ce
+    qui les précède, la dernière rangée de photos, ou la fin du compte rendu sans photo.
+
+    Chaque bloc est à plat : ReportLab dit toujours trop haut un bloc gardé ensemble placé dans un
+    autre, et la section partait sur une nouvelle page même quand elle tenait sur la page en
+    cours."""
+    start, end = _work_report(report)
+    story = [KeepTogether(start)] if start else []
+    photos = _paragraph("Photos", HEADING)
+    if report.photos:
+        story.append(KeepTogether(end))
+        *rows, last = _photo_rows(report)
+        if rows:
+            story += [KeepTogether([photos, rows[0]]), *rows[1:]]
+        end = [last] if rows else [photos, last]
+    else:
+        # Une ligne, sans titre : un petit travail sans photo tient sur une feuille (R10-4).
+        end.append(_paragraph("Aucune photo.", NONE))
+    first, *others = [_visit(visit) for visit in report.visits] or [[]]
+    if first:
+        end += [_paragraph("Passages et signatures", HEADING), *first]
+    return [*story, KeepTogether(end), *(KeepTogether([Spacer(1, 8), *parts]) for parts in others)]
 
 
 def _story(report: Report) -> list:
@@ -378,13 +401,7 @@ def _story(report: Report) -> list:
         *_section("Description", _paragraph(report.description)),
         *_hours(report),
         *_material(report),
-        *_section(
-            "Compte rendu",
-            _paragraph(report.report or "Pas de compte rendu."),
-            *([_paragraph(REPORT_CHANGED, SMALL)] if report.report_changed else []),
-        ),
-        *_photos(report),
-        *_visits(report),
+        *_closing(report),
     ]
 
 
@@ -420,8 +437,8 @@ def render(report: Report) -> bytes:
         pagesize=A4,
         leftMargin=MARGIN,
         rightMargin=MARGIN,
-        topMargin=1.8 * cm,
-        bottomMargin=2.2 * cm,
+        topMargin=1.3 * cm,
+        bottomMargin=1.6 * cm,
         title=f"Rapport d'intervention {report.number}",
         author=report.company or "Fildeau",
         creator="Fildeau",

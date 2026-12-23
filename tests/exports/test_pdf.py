@@ -327,6 +327,48 @@ def test_the_visits_follow_on_the_same_page_when_they_fit():
     assert "Signé par Camille Exemple" in reader.pages[0].extract_text()
 
 
+def _signature_page(reader: PdfReader) -> str:
+    pages = [" ".join(page.extract_text().split()) for page in reader.pages]
+    return next(page for page in pages if "Passages et signatures" in page)
+
+
+@pytest.mark.parametrize("lines", range(0, 60, 2))
+def test_without_photos_the_signature_stays_with_the_end_of_the_report(lines):
+    """R10-4 (D-818) : à toute longueur, la signature suit la fin du compte rendu, et rien ne
+    manque ni ne se répète."""
+    words = "\n".join(f"Ligne n{n:02d}." for n in range(lines)) or "Joint changé."
+    reader = read(pdf.render(report(photos=(), report=words, visits=(SIGNED,))))
+    page = _signature_page(reader)
+    assert "Signé par Camille Exemple" in page
+    assert page.index(words.splitlines()[-1]) < page.index("Passages et signatures")
+    whole = text(reader)
+    assert all(whole.count(f"n{n:02d}.") == 1 for n in range(lines))
+    if lines <= 8:
+        assert len(reader.pages) == 1
+
+
+def test_a_small_job_without_photos_fits_on_one_sheet():
+    """R10-4 (D-818) : logo, deux ouvriers, trois articles, cinq lignes et la signature."""
+    small = report(
+        logo=jpeg((900, 360)),
+        photos=(),
+        material=BASE.material * 3,
+        report="\n".join(["Ligne de compte rendu."] * 5),
+        visits=(SIGNED,),
+    )
+    assert len(read(pdf.render(small)).pages) == 1
+
+
+@pytest.mark.parametrize("many", range(1, 8))
+def test_with_photos_the_signature_stays_with_the_last_ones(many):
+    photos = tuple(photo(number) for number in range(1, many + 1))
+    reader = read(pdf.render(report(photos=photos, visits=(SIGNED, ABSENT))))
+    page = _signature_page(reader)
+    assert f"Photo {many} ·" in page
+    assert "Signé par Camille Exemple" in page
+    assert len(images(reader)) == many + 1
+
+
 def test_a_visit_is_never_cut_between_two_pages():
     visits = tuple(
         dataclasses.replace(SIGNED, recorded=f"14.12.2026 à 11:{n:02d}", signer=f"Personne {n}")

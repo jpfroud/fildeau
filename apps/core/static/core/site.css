@@ -8733,12 +8733,13 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 
 /* Lot L5 (rang 10, D-485, D-413) : étapes habituelles de « Nouveau chantier », une carte par
    étape : nom, puis début et fin. Les morceaux passent à la ligne quand la place manque (deux
-   colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel. */
+   colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel. Alignés par
+   le haut : le message d'une date refusée ne fait plus descendre le nom de l'étape (R31-2). */
 .ws-plan-rows { display: grid; gap: 0.6rem; margin: 0.4rem 0 0.75rem; padding: 0; list-style: none; }
 .ws-plan-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0 0.75rem;
   padding: 0.55rem 0.75rem 0;
   background: var(--frame);
@@ -8747,10 +8748,11 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 }
 .ws-plan-row .field { min-width: 0; margin-bottom: 0.6rem; }
 .ws-plan-label { flex: 1 1 14rem; }
-/* Début et fin côte à côte dès qu'ils tiennent (téléphone compris), l'un sous l'autre sinon. */
+/* Début et fin côte à côte dès qu'ils tiennent (téléphone compris), l'un sous l'autre sinon ;
+   à côté du nom seulement s'ils y tiennent tous les deux (deux fois 9 rem et leur écart). */
 .ws-plan-dates {
   display: grid;
-  flex: 1 1 17rem;
+  flex: 1 1 18.75rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 0 0.75rem;
   min-width: 0;
@@ -10829,7 +10831,7 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0 0.75rem;
   min-width: 0;
 }

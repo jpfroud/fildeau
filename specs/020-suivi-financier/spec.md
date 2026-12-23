@@ -209,6 +209,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **FR-027** (R38-3, R38-6): Une référence de facture vide sur un chantier pas encore facturé DOIT être refusée, l'erreur sous son champ, sans quitter le récapitulatif. Une référence déjà prise par un autre chantier DOIT être enregistrée et le message DOIT nommer cet autre chantier *(D-677, 22.12.2026)*.
 - **FR-028** (R35-1): La liste des chantiers et la tête d'« À facturer » DOIVENT dire au bureau et à la Direction combien de travaux supplémentaires attendent leur décision, chantier par chantier, sans ouvrir la fiche ; jamais au terrain ni à un sous-traitant *(D-805, 23.12.2026)*.
 - **FR-029** (R35-2, précise FR-006): Quand son auteur ne peut plus retirer un travail supplémentaire, sa ligne DOIT lui dire « Demandez au bureau pour le retirer. », sans dire l'état ni la décision du bureau.
+- **FR-030** (R37-3, précise FR-017): Le coût horaire est un seul montant, sans date (D-334) : l'onglet DOIT dire « Ce coût vaut pour tous les chantiers, aussi ceux déjà facturés. », et un autre montant DOIT poser d'abord la question, avec l'ancien et le nouveau montant et la même phrase ; rien n'est enregistré avant la réponse. Le premier montant et un montant inchangé ne posent pas de question.
 
 ### Key Entities *(include if feature involves data)*
 

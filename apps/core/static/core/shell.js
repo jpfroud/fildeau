@@ -92,11 +92,15 @@
     }
   }
 
-  // Phase de capture : « toggle » ne remonte pas jusqu'au document.
+  // Phase de capture : « toggle » ne remonte pas jusqu'au document. data-bring : une partie sans
+  // question (« ⋯ » d'une étape, D-803) ; son bouton reste en vue.
   document.addEventListener("toggle", function (event) {
-    var form = event.target.open && event.target.querySelector(":scope > form");
+    var part = event.target;
+    var form = part.open && part.querySelector(":scope > form");
     if (form && form.querySelector("[data-close]")) {
       bringUp(form, form);
+    } else if (part.open && part.matches("details[data-bring]")) {
+      bringUp(part.lastElementChild, part.firstElementChild);
     }
   }, true);
 

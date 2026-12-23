@@ -1,5 +1,5 @@
-{# « ⋯ » d'une étape (D-803) : tous les gestes permis, sauf celui de sa ligne (« leads »). Il s'ouvre dans la carte, sans script ; « Retirer » y pose encore sa question. #}
-<details class="ws-gestures">
+{# « ⋯ » d'une étape (D-803) : tous les gestes permis, sauf celui de sa ligne (« leads »). Il s'ouvre dans la carte, sans script ; en bas de l'écran, core/shell.js l'amène en vue (data-bring) ; « Retirer » y pose encore sa question. #}
+<details class="ws-gestures" data-bring>
   <summary class="i-more"><span class="visually-hidden">Autres gestes de l'étape {{ step.position }}</span></summary>
   <div class="ws-gestures-list">
     {% if step.can_act and not step.leads %}

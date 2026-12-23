@@ -1580,16 +1580,21 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
 - **Accueil** (D-721, D-725) : « À faire pour démarrer » mène d'un point au suivant ; la date de la double
   authentification ne s'y lit qu'une fois (l'avis du haut reste au Bureau).
 - **Vérifié**, en local : toute la suite hors navigateur sur `572e9315` (version commune `683bcd52` comprise), 8 609
-  réussis et 6 échecs, dont un d'ici, corrigé (`bc191fac`) ; quatre sont réglés dans `e8b0f349`, un échoue encore et un
-  nouveau est venu avec elle (nom et cause dans le suivi de la recette, hors dépôt). Depuis, seulement les essais des
-  écrans touchés. Parcours dans le navigateur (polices de la CI), onze fichiers : double authentification, session
-  terminée, comptes, employés, sous-traitants, en-tête, téléphone, tableau de bord, dépôt, notifications. Tous réussis,
-  sauf `test_the_bell_changes_in_place_and_urgent_screens_stay_quick` : l'essai ouvre l'accueil sans attendre la fin de
-  « Tout marquer comme lu » ; pas repris ici.
-- **Reste** : la suite complète et les autres parcours (équipe, chantiers, planning, heures, bexio, envois renvoyés) sur
-  la version commune refaite ; vrai Safari d'iPhone (feuille de partage des codes de secours) ; mêmes mots « Aucune
-  modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la passe finale des
-  textes. Rien n'est poussé.
+  réussis et 6 échecs, tous expliqués depuis (nom et cause dans le suivi de la recette, hors dépôt).
+- **Parcours rouges de la version commune** (`7136edcf`, 16 sur 134), repris sur `b9e8ecc2` : un défaut de l'application,
+  « Annuler » qui laissait revenir la saisie quand une proposition arrivait après lui (D-662, `025c5727`) ; les autres
+  étaient des essais en retard sur l'application, corrigés un sujet par commit ; `test_intake` est laissé à l'agent des
+  bons. Rejoués avec les polices de la CI : `test_kept_input` et `test_requests` verts ;
+  `test_finance`, `test_stabilisation`, `test_phone_forms` et `test_phone_targets`, 59 réussis et 2 échecs : joué avant
+  tout mouvement de dépôt, `test_phone_targets` trouve un journal vide, sans rien à mesurer (vert dans l'ordre habituel).
+- **Autres parcours joués ensuite**, 24 fichiers : 145 réussis et 5 échecs, plus 12 vus juste avant (`test_chat`,
+  `test_bexio`, `test_chat_phone`) ; tous venaient des essais, corrigés et rejoués verts. `test_phone_shell` : 37 réussis.
+- **Reste** : les parcours pas encore joués sur la version commune (`test_shell`, `test_home_phone`, `test_search`,
+  `test_list_cards`, `test_sheet_buttons`, `test_phone_fields`, `test_tracking_search`, `test_staff_documents`,
+  `test_field_controls`, `test_large_screen`, `test_meetings`, `test_step_moment`, `test_planning_month`,
+  `test_exports`, `test_fleet`, `test_tablet_field`) ; vrai Safari d'iPhone (feuille de partage des codes de secours) ;
+  mêmes mots « Aucune modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la
+  passe finale des textes. Rien n'est poussé.
 - **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
 
 ## Entretiens et occupants : recette finale, partie M (22 et 23.12.2026, D-776 à D-785) — branche locale `recette-entretiens`, sans PR

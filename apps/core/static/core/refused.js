@@ -4,7 +4,9 @@
    écrite sous son champ et le message en haut du formulaire. Pages revenues d'un envoi sans HTMX
    ou « boosté » ; un message qui a déjà ses liens (rapport du technicien, R-97) les garde.
    Un champ corrigé perd aussitôt son message, son cadre rouge et son lien en haut (R13-2), la
-   signature au doigt comprise. Sans HTML injecté. */
+   signature au doigt comprise, un choix dans un tableau aussi ; quand plus rien n'est à corriger,
+   le message du haut part s'il ne disait que cela (R06-9). Un refus sans champ à corriger amène à
+   son message (P43-5). Sans HTML injecté. */
 (function () {
   "use strict";
 
@@ -163,14 +165,31 @@
     holder.appendChild(items);
   }
 
+  // Plus rien à corriger : le message du haut part s'il ne disait que « corrigez… » (R06-9) ; un
+  // autre message (une version plus récente, par exemple) reste.
+  function settled(holder) {
+    if (!holder || !holder.parentNode || !holder.matches(BANNER)) {
+      return;
+    }
+    var rest = holder.children;
+    for (var index = 0; index < rest.length; index += 1) {
+      if (rest[index].tagName !== "P" || !/corrigez/i.test(rest[index].textContent)) {
+        return;
+      }
+    }
+    holder.parentNode.removeChild(holder);
+  }
+
   function count(items) {
     var left = items.querySelectorAll("li").length;
     var lead = items.previousElementSibling;
     if (!left) {
+      var holder = items.parentNode;
       if (lead && lead.tagName === "P") {
         lead.parentNode.removeChild(lead);
       }
-      items.parentNode.removeChild(items);
+      holder.removeChild(items);
+      settled(holder);
     } else if (lead && lead.tagName === "P") {
       lead.textContent = left === 1 ? "1\u00a0élément à corriger\u00a0:" : left + "\u00a0éléments à corriger\u00a0:";
     }
@@ -178,13 +197,14 @@
 
   function unmark(element, gone) {
     var described = (element.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    // Le message lié au champ (« id_x_error » de Django, « x-error » d'un gabarit) part avec lui.
     described.forEach(function (id) {
-      if (/_error$/.test(id)) {
+      if (/[_-]error$/.test(id)) {
         gone.push(id);
       }
     });
     var rest = described.filter(function (id) {
-      return !/_error$/.test(id);
+      return !/[_-]error$/.test(id);
     });
     if (rest.length) {
       element.setAttribute("aria-describedby", rest.join(" "));
@@ -228,7 +248,10 @@
     }
     gone.forEach(function (id) {
       var list = document.getElementById(id);
-      if (list && list.classList.contains("errorlist")) {
+      // Le message d'un champ : la liste de Django, ou l'encadré d'un gabarit (jamais celui du haut).
+      var own = list && (list.classList.contains("errorlist") ||
+        (list.classList.contains("errors") && list.getAttribute("role") !== "alert"));
+      if (own) {
         list.parentNode.removeChild(list);
       }
     });
@@ -245,9 +268,19 @@
     }
   }
 
+  // Les photos choisies ont leur propre règle (photo_pick.js : le message part quand une photo
+  // est là et qu'aucune refusée ne reste) : une photo de plus n'y efface rien.
+  function ownRule(target) {
+    return Boolean(
+      target && target.type === "file" && target.closest && target.closest("form[data-photo-pick]")
+    );
+  }
+
   ["input", "change"].forEach(function (type) {
     document.addEventListener(type, function (event) {
-      corrected(event.target);
+      if (!ownRule(event.target)) {
+        corrected(event.target);
+      }
     }, true);
   });
   // La signature tracée au doigt : son champ caché est rempli à la fin du trait.
@@ -264,9 +297,29 @@
     }
   }, true);
 
+  // P43-5 : refus sans champ à corriger (règle d'ensemble, version plus récente) : la page va à
+  // son message, même quand le formulaire est en bas de la page.
+  function reveal() {
+    for (var index = 0; index < document.forms.length; index += 1) {
+      var form = document.forms[index];
+      var holder = (form.getAttribute("method") || "").toLowerCase() === "post" ? banner(form) : null;
+      if (holder && holder.getClientRects().length) {
+        holder.setAttribute("tabindex", "-1");
+        holder.scrollIntoView({ block: "center" });
+        try {
+          holder.focus({ preventScroll: true });
+        } catch (error) {
+          holder.focus();
+        }
+        return;
+      }
+    }
+  }
+
   function run() {
     var fields = refused(document);
     if (!fields.length) {
+      reveal();
       return;
     }
     links(banner(owner(fields[0])), fields);

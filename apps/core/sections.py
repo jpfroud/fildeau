@@ -281,14 +281,14 @@ class Quick:
 # (FR-042) ; les tests ouvrent chaque lien avec le rôle qui le voit. Les traits d'union
 # conditionnels (\u00ad) coupent les mots longs dans les tuiles étroites, comme la maquette (s1-17).
 QUICK = (
-    Quick("intake:inbox", "Bons régie / Demandes", "i-clipboard", "office"),
+    Quick("intake:inbox", "Bons\u00a0régie\u00a0/ Demandes", "i-clipboard", "office"),
     Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
     Quick("worksites:list", "Chantiers", "i-helmet", "authenticated"),
     Quick("planning:month", "Planning", "i-calendar", "office"),
     Quick("field:planning", "Mon planning", "i-calendar", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
-    Quick("documents:list", "Documents", "i-folder", "authenticated", unless="subcontractor"),
+    Quick("documents:list", "Docu\u00adments", "i-folder", "authenticated", unless="subcontractor"),
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
@@ -299,7 +299,7 @@ QUICK = (
     Quick("chat:groups", "Groupes", "i-chat", "authenticated"),
     # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
     Quick("tables:index", "Tableaux", "i-chart", "office"),
-    Quick("site_settings", "Paramètres", "i-gear", "direction"),
+    Quick("site_settings", "Para\u00admètres", "i-gear", "direction"),
 )
 
 

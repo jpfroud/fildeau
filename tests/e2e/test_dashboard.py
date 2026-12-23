@@ -115,6 +115,34 @@ WITHOUT_REMINDER = """() => {
   const link = document.querySelector('ul.messages a[href="/profil/double-authentification/"]');
   if (link) link.closest('[role="status"]').remove();
 }"""
+# Les lignes que « core/dash_fill.js » ajoute selon la place (D-829) dépendent des données : la page
+# pleine se mesure sans elles ; elles ont leur parcours.
+WITHOUT_FILL = """() => {
+  document.querySelector('.home-desk .dash-side').classList.remove('is-filled');
+  document.querySelectorAll('.home-desk .dash-others').forEach((link) => { link.hidden = true; });
+  document.querySelectorAll('.home-desk .dash-side .see-all').forEach((link) => {
+    link.hidden = false;
+  });
+}"""
+MANY_ROWS = """(list) => {
+  while (list.children.length < 60) list.append(list.lastElementChild.cloneNode(true));
+  list.dataset.fill = '60';
+}"""
+# Ce que montre la colonne de droite : les lignes vues, le total, le compte écrit et les bas.
+RIGHT_COLUMN = """() => {
+  const seen = (row) => getComputedStyle(row).display !== 'none';
+  const bottom = (name) =>
+    document.querySelector('.home-desk ' + name).getBoundingClientRect().bottom;
+  return {
+    lists: [...document.querySelectorAll('.home-desk .dash-side ul[data-fill]')].map((list) => {
+      const others = list.parentElement.querySelector('.dash-others');
+      return [[...list.children].filter(seen).length, Number(list.dataset.fill),
+              others.hidden ? '' : others.textContent];
+    }),
+    side: bottom('.dash-side'),
+    planning: bottom('.dash-planning'),
+  };
+}"""
 # Urgente envoyée, sans réponse : le rendez-vous le plus long à côté de la pastille la plus longue.
 LONGEST_URGENT = """(list) => {
   for (const row of list.querySelectorAll('.dash-row--urgent')) {
@@ -262,6 +290,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     # Celles du navigateur d'essai, plus larges, mettent le titre des urgentes sur deux lignes
     # (D-730) : la page ne tient dans 1280 × 720 qu'avec les lettres d'un vrai écran.
     page.evaluate(REAL_LETTERS)
+    page.evaluate(WITHOUT_FILL)
     desk = page.locator(".home-desk")
     expect(desk.locator(".dash-urgent .dash-see-all")).to_be_attached()
     heading = re.compile(r"^Interventions urgentes \(\d+\)$")
@@ -330,6 +359,39 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     _accessible(page)
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page), _sideways(page)
+
+
+def test_the_right_column_shows_all_that_fits_and_counts_the_rest(page: Page):
+    """R23-7 (D-829) : toutes les urgentes et toutes les échéances tant qu'il y a la place à côté du
+    planning ; ce qui manque se dit (« et 2 autres »)."""
+    page.set_viewport_size({"width": 1440, "height": 760})
+    token = _token()
+    _login(page, "bureau.demo")
+    for suffix in "abcd":
+        _urgent_request(page, token + suffix)
+    _create(page, token, f"Villa {token}")
+    for days in range(4):
+        _add_step(page, f"Pose {days} {token}", _day(), _day() + timedelta(days=days))
+    page.goto(f"{BASE_URL}/")
+    page.evaluate(WITHOUT_REMINDER)
+    # Peu d'employés : la hauteur du planning suit celle de la fenêtre.
+    page.locator(".home-desk .dash-planning table.planning tbody").evaluate(FILL_PLANNING, 3)
+    # Plus d'échéances qu'aucun écran n'en montre.
+    page.locator(".home-desk ul.ws-deadline-rows").evaluate(MANY_ROWS)
+    seen = {}
+    for height in (1600, 760):  # la page est ouverte à 760 : chaque taille recompte la colonne
+        page.set_viewport_size({"width": 1440, "height": height})
+        found = page.evaluate(RIGHT_COLUMN)
+        assert found["side"] == pytest.approx(found["planning"], abs=1), (height, found)
+        for shown, total, words in found["lists"]:
+            left = total - shown
+            assert left >= 0, found
+            if words:
+                assert words == f"et {left} autre{'s' if left > 1 else ''}", found
+            else:
+                assert left == 0 or height == 760, found
+        seen[height] = sum(shown for shown, _, _ in found["lists"])
+    assert seen[1600] > seen[760] >= 5, seen
 
 
 @pytest.mark.browser_context_args(viewport=DESK_720)

@@ -1343,9 +1343,11 @@ def _away_on(row: Row, span: Appointment, day: date, worked) -> str:
 
 
 def with_presences(week: OfficeWeek) -> OfficeWeek:
-    """Ajoute à chaque ligne l'état du jour de l'employé (point vert du tableau de bord), lu en
-    une fois pour toute la semaine : jamais une requête par personne."""
-    states = extensions.presences([row.worker for row in week.rows], week.today)
+    """Ajoute à chaque ligne l'état du moment de l'employé (point vert du tableau de bord), lu en
+    une fois pour toute la semaine : jamais une requête par personne. Le même qu'à « Employés » :
+    plus de point vert quand la journée est finie (recette R23-16)."""
+    workers = [row.worker for row in week.rows]
+    states = extensions.presences(workers, week.today, at=timezone.localtime())
     for row in week.rows:
         row.presence = states.get(row.worker.pk)
     return week
@@ -1723,6 +1725,8 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
 # comme s1-13 : à côté du planning, la colonne de droite tient sur 1280 × 720 (D-207, D-138).
 URGENT_ROWS = 2
 URGENT_SCAN = 200
+# Au plus huit urgentes envoyées : la page en montre autant qu'il y a de place (R23-7, D-829).
+URGENT_READ = 8
 TODAY_ROWS = 5
 
 
@@ -1761,6 +1765,7 @@ class DashLine:
     label: str = ""  # début de la description, devant la rue (urgentes)
     urgent_state: object = None  # état de l'urgence ouverte (spec 004, FR-023), sinon rien
     extra: bool = False  # une des deux lignes de plus d'un écran assez haut (décision 30)
+    rest: bool = False  # au-delà : montrée seulement quand la colonne a la place (D-829)
 
 
 DONE = (Status.TERMINEE, Status.FACTUREE, Status.NON_FACTURABLE)
@@ -1780,8 +1785,9 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
     puis en attente, puis urgentes sans envoi, puis prises (états lus par
     ``extensions.urgent_states``) ; à rang égal, sans rendez-vous d'abord, puis dans l'ordre
     des rendez-vous. Les urgentes ouvertes sont peu nombreuses : lues en entier (au plus
-    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_ROWS``, et deux de plus marquées
-    pour un écran assez haut (``extensions.MORE_ROWS``, décision 30)."""
+    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_READ`` : ``URGENT_ROWS`` toujours
+    montrées, deux de plus marquées pour un écran assez haut (``extensions.MORE_ROWS``, décision
+    30), le reste montré par « core/dash_fill.js » quand la colonne a la place (D-829)."""
     day = today or _current_day()
     found = list(
         interventions.filter(priority=Priority.URGENT, status__in=OPEN)
@@ -1803,8 +1809,9 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
             label=headline(i.title, HEADLINE_CHARS),
             urgent_state=states.get(i.pk),
             extra=index >= URGENT_ROWS,
+            rest=index >= URGENT_ROWS + extensions.MORE_ROWS,
         )
-        for index, i in enumerate(found[: URGENT_ROWS + extensions.MORE_ROWS])
+        for index, i in enumerate(found[:URGENT_READ])
     ]
 
 

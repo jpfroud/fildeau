@@ -14,6 +14,7 @@ EXTRA = f"{ONE}/travaux-supplementaires/<int:work_id>"
 urlpatterns = [
     path("", views.worksite_list, name="list"),
     path("nouveau/", views.create, name="create"),
+    path("echeances/", views.deadline_list, name="deadlines"),
     path(f"{ONE}/", views.detail, name="detail"),
     path(f"{ONE}/modifier/", views.edit, name="edit"),
     path(f"{ONE}/annuler/", views.cancel, name="cancel"),

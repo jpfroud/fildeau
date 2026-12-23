@@ -2,7 +2,8 @@
 
 Les dix derniers événements des interventions, lus dans le journal (D-051) : demande reçue,
 changements de statut (planifiée, démarrée, terminée, mise « À poursuivre », facturée…) et
-passages enregistrés avec leur preuve (F1, D-191). La vue ne les calcule que pour le bureau :
+passages enregistrés avec leur preuve (F1, D-191), factures passées par bexio comprises
+(R23-17). La vue ne les calcule que pour le bureau :
 un technicien n'en reçoit aucune (FR-042). Une demande créée avec son rendez-vous fait une seule
 carte, « Reçue et planifiée » (R-137 de la relecture de l'iPhone).
 """
@@ -23,7 +24,10 @@ SIZE = 10
 # une intervention créée avec son rendez-vous (« Nouvelle intervention »), une seule carte.
 RECEIVED_AND_PLANNED = ("Reçue et planifiée", "i-calendar-check")
 SAME_MOMENT = timedelta(minutes=1)
-ACTIONS = ("intervention.create", "intervention.status", "visit.record")
+ACTIONS = ("intervention.create", "intervention.status", "visit.record", "bexio.invoiced")
+# Sortie de « Facturée » ou « Non facturable » : elle revient dans « À facturer » (R23-17).
+BILLED = (Status.FACTUREE.label, Status.NON_FACTURABLE.label)
+TO_INVOICE = ("Remise à facturer", "i-receipt")
 # Le journal note le libellé du nouveau statut ; chacun a sa phrase et son icône.
 STATUS_TEXT = {
     Status.A_PLANIFIER.label: ("Remise à planifier", "i-calendar-plus"),
@@ -59,6 +63,8 @@ def _text(entry: AuditEntry) -> tuple[str, str]:
         parts = entry.new_value.split(" · ")
         proof = next((PROOF_TEXT[part] for part in parts if part in PROOF_TEXT), None)
         return proof or "Passage enregistré", "i-pen"
+    if entry.new_value == Status.TERMINEE.label and entry.old_value in BILLED:
+        return TO_INVOICE
     return STATUS_TEXT.get(entry.new_value, ("Changement d'état", "i-refresh"))
 
 

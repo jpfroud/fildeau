@@ -96,6 +96,8 @@ class OfficeSites:
     running: int = 0  # chantiers « En cours » (retards compris)
     running_url: str = ""  # liste des chantiers filtrée sur « En cours »
     to_invoice: int = 0  # chantiers terminés sans référence de facture
+    late: int = 0  # chantiers en retard (accueil du téléphone, R23-4)
+    deadlines_url: str = ""  # toutes les échéances
     deadlines_box: Box | None = None  # « Échéances chantiers » (colonne de droite)
     running_box: Box | None = None  # « Chantiers en cours (n) » (rangée du bas)
     invoice_box: Box | None = None  # « Chantiers terminés (n) » en tête de « À facturer »

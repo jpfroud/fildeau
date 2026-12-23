@@ -83,7 +83,9 @@ def test_the_block_shows_the_three_last_with_their_place(office, bureau):
     assert box.index('<li class="dash-more">') < box.index("Le plus ancien")
     assert "Plan des colonnes" in box
     assert box.count('<span class="doc-recent-place">Entreprise</span>') == 4
-    assert "Ajouté" not in box
+    # Et le moment de l'ajout (R23-3).
+    added = '<span class="doc-recent-added">Ajouté </span>'
+    assert added + "aujourd&#x27;hui – 10:14" in box and added + "hier – 16:32" in box
     assert f'href="{reverse("documents:list")}"' in box
     assert box.index("Plan des colonnes") < box.index("Devis") < box.index("Schéma")
 
@@ -174,7 +176,6 @@ def test_the_block_says_the_worksite_or_the_street(office, bureau, technicien):
     ) in box
     assert f'<span class="doc-recent-place">{street}</span>' in box
     assert '<span class="doc-recent-place">Entreprise</span>' in box
-    assert "Ajouté" not in box
 
 
 def test_latest_reads_the_place_of_each_kind(bureau, technicien):

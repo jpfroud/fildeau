@@ -4229,7 +4229,15 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
    tablette et sur un écran bas, elles restent cachées ; « Voir tout » mène à toutes. Au-delà de
    1440 px de large, la page grandit (D-726) et ses rangées avec : la hauteur demandée aussi, de
    10 % jusqu'à 1680 px, de 20 % ensuite. */
-.dash-more { display: none; }
+.dash-more, .dash-rest { display: none; }
+/* Avec « core/dash_fill.js » (recette R23-7, D-829) : la colonne de droite montre ses lignes tant
+   qu'elles tiennent à côté du planning (« is-fit »), puis « et 2 autres ». Le temps de la mesure,
+   chaque carte a sa hauteur propre. */
+.dash-others { display: flex; align-items: center; min-height: 1.5rem; padding: 0 0.6rem; color: var(--cyan); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
+.dash-others[hidden], .dashboard .see-all[hidden] { display: none; }
+@media (hover: hover) { .dash-others:hover { text-decoration: underline; } }
+.dash-planning.is-measured, .dash-side.is-measured { align-self: start; }
+.dashboard .dash-side.is-measured > * { flex: none; }
 @media (min-width: 64rem) and (max-width: 90rem) and (min-height: 55rem), (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 60.5rem), (min-width: 105.01rem) and (min-height: 66rem) {
   .dash-side .dash-more { display: block; }
   .dash-side .see-all.dash-short-only { display: none; }
@@ -4240,17 +4248,21 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
      et la page défilait de 102 px (réunion des lots). */
   .dashboard .dash-planning { min-height: calc(max(13rem, 100vh - 36.25rem) + 3.375rem); }
 }
+@media (min-width: 64rem) {
+  .dash-side.is-filled :is(.dash-more, .dash-rest) { display: none; }
+  .dash-side.is-filled li.is-fit { display: block; }
+}
 /* Dès que l'écran est plus haut que la maquette, « Échéances chantiers » ne finit plus par un vide à côté
    du planning (D-726) : ses deux lignes de plus se montrent dès qu'elles tiennent sous deux urgentes
    (sauf avec « Mes rendez-vous » dessous, et sauf au doigt, où une ligne est plus haute), puis ses
    lignes prennent la hauteur qui reste, jusqu'à 3,2 rem chacune. */
 @media screen and (min-width: 64rem) and (max-width: 90rem) and (min-height: 51rem) and (pointer: fine), screen and (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 54rem), screen and (min-width: 105.01rem) and (min-height: 57rem) {
-  .dash-side:not(:has(> .my-meetings)) .ws-deadlines .dash-more { display: block; }
+  .dash-side:not(.is-filled, :has(> .my-meetings)) .ws-deadlines .dash-more { display: block; }
 }
 @media screen and (min-width: 64rem) and (min-height: 46rem) {
   .dash-side > .ws-deadlines { display: flex; flex-direction: column; }
   .dash-side .ws-deadline-rows { flex: 1 0 auto; grid-auto-rows: auto; max-height: calc(var(--lines, 5) * 3.2rem); }
-  .dash-side .ws-deadline-rows > li { min-height: 2rem; }
+  .dash-side .ws-deadline-rows > li { min-height: 2.1rem; }
 }
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }
@@ -6567,14 +6579,14 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
   justify-content: flex-start;
   gap: 0.1rem;
   min-height: 4.3rem;
-  padding: 0.4rem 0.1rem;
+  padding: 0.4rem 0.5rem;
   text-align: center;
 }
 .mini-tile::before { width: 1.4rem; height: 1.4rem; margin: -0.05rem 0 0.1rem; }
 .mini-tile .count { font-size: 1.3rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 12 px au moins (décision 10, T-A35, D-607) ; serrés d'un rien, « Heures du jour » et « Pas
    terminées » restent sur une ligne dès 390 px, comme sur s1-07. */
-.mini-tile .label { font-size: 0.75rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; }
+.mini-tile .label { max-width: 100%; font-size: 0.75rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
 .mini-tile.i-calendar { --icon: var(--i-calendar-days); }
 .mini-tile.is-on {
   background:
@@ -6605,11 +6617,13 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
 /* Une tuile lien reste dans sa colonne (D-359) : sans min-width à 0, « Interventions » l'élargissait
    et elle couvrait sa voisine à 320 px ; à cette taille, le nom se coupe dans sa tuile. */
 a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration: none; }
+/* 8 px de marge de chaque côté, un mot ne se coupe qu'à son trait d'union ; sous 352 px, deux
+   tuiles par rangée plutôt que des mots coupés (recette R23-9 à R23-14, R30-3). */
 @media (max-width: 22rem) {
-  .mini-tile .label { overflow-wrap: anywhere; hyphens: auto; }
+  .mini-tiles:not(.mini-tiles--fit) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (hover: hover) { a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); } }
-.mini-tile .tile-flag { margin-top: 0.15rem; padding: 0 0.35rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
+.mini-tile .tile-flag { margin: 0.15rem -0.35rem 0; padding: 0 0.35rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
 /* R-112 (relecture sur le vrai iPad ; décision 13, TAB-G6 ; D-527) : de 768 à 1023 px, l'accueil du
    bureau et de la Direction montre sous les chiffres les urgences et les interventions du jour côte à
    côte, avec les lignes du tableau de bord, hautes de 44 px au doigt ; « Accès rapide » ensuite, sans
@@ -6630,12 +6644,18 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   .home-phone .quick-grid:has(> li:nth-child(11)) > li { flex-basis: calc((100% - 5 * 0.75rem) / 6); }
 }
 /* Actions de l'accueil : « Nouvelle intervention » (bureau), « Ajouter des photos » (en cours). */
+/* Ce qui presse, en rouge au-dessus de l'« Accès rapide » (recette R23-4, D-829). */
+.home-alerts { list-style: none; display: grid; gap: 0.5rem; margin: 0 0 1.1rem; padding: 0; }
+.home-alerts a { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); padding: 0.4rem 0.9rem; color: var(--danger-text); font-weight: 700; text-decoration: none; background: rgba(200, 30, 42, 0.18); border: 1px solid rgba(255, 90, 90, 0.6); border-radius: var(--radius); }
+.home-alerts a::before { flex: none; width: 1.3rem; height: 1.3rem; background-color: currentColor; }
+@media (min-width: 48rem) { .home-alerts { grid-auto-flow: column; } .home-alert-urgent { display: none; } }
 .home-actions { display: grid; gap: 0.5rem; margin: 0 0 1.1rem; }
 /* « Accès rapide » (comme l'accueil du téléphone de la Direction, s1-17) : quatre tuiles par
    ligne, l'icône cyan au-dessus du nom, à la même hauteur dans toutes ; une pastille rouge pour les
    bons à traiter. */
 .quick-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
-.quick-grid > li { display: flex; }
+.quick-grid > li { display: flex; min-width: 0; }
+.quick-link { min-width: 0; }
 /* Répertoire parcouru sans recherche (V15, R-9, D-533) : « Voir tout » et pages d'une sorte. */
 .dir-more { margin: 0.4rem 0 1rem; }
 /* Une lettre du répertoire (R56-13, D-769) : la barre d'onglets, plus serrée ; elle défile de côté au
@@ -6660,7 +6680,7 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   justify-content: flex-start;
   gap: 0.4rem;
   min-height: 5.2rem;
-  padding: 0.85rem 0.25rem 0.4rem;
+  padding: 0.85rem 0.5rem 0.4rem;
   color: var(--text);
   font-size: 0.75rem;
   font-weight: 600;
@@ -6672,11 +6692,12 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 }
 .quick-link::before { width: 1.7rem; height: 1.7rem; background-color: var(--cyan); }
 /* Plus petits téléphones (lot F9) : « Géolocalisation », en quatrième colonne depuis la tuile du
-   dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, à 12 px comme ailleurs
-   (décision 10, D-607), les lettres un peu plus serrées. */
+   dépôt, débordait de l'écran à 320 px ; trois tuiles par rangée y laissent chaque nom entier, à
+   12 px comme ailleurs (décision 10, D-607 ; recette R23-10). */
 @media (max-width: 22rem) {
-  .quick-link { padding-inline: 0; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .quick-grid:not(.quick-grid--fit) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (max-width: 39.99rem) { .quick-link { letter-spacing: -0.02em; } }
 /* Cinq tuiles (technicien) : une seule rangée au téléphone aussi (R-104, D-409) ; aux plus petits
    écrans, trois puis deux, comme les onglets (D-406). */
 @media (max-width: 39.99rem) {
@@ -8165,6 +8186,9 @@ p > .fin-recap-link { padding-inline: 0; }
 @media (hover: hover) { .dash-row.ws-deadline:hover { background-color: rgba(34, 120, 180, 0.18); } }
 .ws-deadline .dash-row-title { font-size: 0.8125rem; }
 .ws-deadline-icon { display: inline-flex; flex: none; }
+/* La page de toutes les échéances : des lignes à toucher, le texte à sa taille courante. */
+.ws-deadline-page .dash-row.ws-deadline { min-height: 3rem; padding: 0.4rem 0.8rem; }
+.ws-deadline-page :is(.dash-row-title, .ws-deadline-end) { font-size: 0.9375rem; }
 .ws-deadline-icon::before { width: 1.45rem; height: 1.45rem; background-color: #96ff0a; }
 /* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
    de droite du tableau de bord (D-207). Il n'y prend que 24 px à côté du titre : le reste de la
@@ -8178,15 +8202,16 @@ p > .fin-recap-link { padding-inline: 0; }
 .ws-deadline-end .status::before { display: none; }
 .dash-row.ws-deadline--late { --row-mark: linear-gradient(90deg, #ff2622, #fa0c0e 45%, #ff1613); }
 .ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.05; }
-/* N-G6 (look-c n° 7) : l'étape toujours lisible, le nom du chantier coupé d'abord (il cède mille
-   fois plus vite), avec son tiret ; l'étape coupée seulement quand le nom n'a plus de place. */
-.ws-deadline-what { display: flex; }
+/* Recette R23-1 (D-829, qui remplace N-G6) : le nom du chantier se lit toujours ; l'étape passe
+   dessous quand elle ne tient pas à côté, et le nom ne se coupe que s'il dépasse sa ligne. */
+.ws-deadline-what { display: flex; flex-wrap: wrap; line-height: 1.15; }
 /* Le casque au milieu de la rangée, plus posé sur la ligne du texte (4 px trop haut, notes de
    L4b) ; « En retard » ne touche plus le bas de sa rangée. */
 .ws-deadline-icon { display: flex; flex: none; }
 .dash-row.ws-deadline--late { padding-block: 0.15rem; }
-.ws-deadline-site { flex: 0 1000 auto; min-width: 0; margin-right: 0.3em; overflow: hidden; text-overflow: ellipsis; }
-.ws-deadline-step { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ws-deadline-site { flex: 0 1 auto; max-width: 100%; margin-right: 0.3em; white-space: normal; }
+.ws-deadline .dash-row-title:not(.ws-deadline-what) { display: -webkit-box; line-height: 1.15; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ws-deadline-step { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* Planning : barre verte d'une étape (semaine, tableau de bord) ; pastille verte au mois ; « Sur
    chantier » au jour. */
@@ -10088,7 +10113,11 @@ button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; li
 }
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.doc-recent-place { overflow: hidden; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* Le lieu cède sa place au moment de l'ajout, toujours entier (recette R23-3). */
+.doc-recent-sub { display: flex; gap: 0.6rem; min-width: 0; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; }
+.doc-recent-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.doc-recent-when { flex: none; margin-left: auto; }
+@media (max-width: 105rem) { .doc-recent-added { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Dépôt (lot F9, spec 017) : classes propres « stock- » (bureau) et « take- » (téléphone).  */
@@ -10806,7 +10835,6 @@ form.htmx-request .tbl-import-other { visibility: hidden; }
   .dashboard :is(.ws-running-name, .ws-running-row .ws-percent) { font-size: 0.945rem; font-weight: 500; letter-spacing: -0.035em; }
   .dashboard .ws-running-row .ws-percent { letter-spacing: 0; }
   .dashboard .doc-recent-title { font-size: 1rem; font-weight: 450; letter-spacing: -0.027em; line-height: 1.35; }
-  .dashboard .doc-recent-when { color: #ffffff; font-size: 0.8775rem; font-weight: 400; }
   /* De 1024 à 1160 px (iPad couché) : les titres des cartes suivent la largeur de l'écran, comme une
      maquette réduite, et tiennent sur une ligne au lieu de se couper (« Interventions ur… »). */
   @media (max-width: 72.49rem) {

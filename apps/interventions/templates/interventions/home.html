@@ -12,19 +12,19 @@
       <section class="dash-tiles" aria-labelledby="resume">
         <h2 id="resume" class="visually-hidden">Résumé</h2>
         <ul class="summary">
-          <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span></a></li>
+          <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui|count_text }}</span> <span class="label">Interventions du jour</span></a></li>
           {% if sites.active %}
-            <li><a class="tile ws-tile" href="{{ sites.running_url }}"><span class="count">{{ sites.running }}</span> <span class="label">Chantiers en cours</span></a></li>
+            <li><a class="tile ws-tile" href="{{ sites.running_url }}"><span class="count">{{ sites.running|count_text }}</span> <span class="label">Chantiers en cours</span></a></li>
             {% if library.active %}
-              <li><a class="tile docs-tile" href="{{ library.recent_url }}"><span class="count">{{ library.recent }}</span> <span class="label">Documents récents</span><span class="visually-hidden"> : rangés ces sept derniers jours</span></a></li>
+              <li><a class="tile docs-tile" href="{{ library.recent_url }}"><span class="count">{{ library.recent|count_text }}</span> <span class="label">Documents récents</span><span class="visually-hidden"> : rangés ces sept derniers jours</span></a></li>
             {% else %}
-              <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+              <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier|count_text }}</span> <span class="label">À planifier</span></a></li>
             {% endif %}
-            <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
+            <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice|count_text }}</span> <span class="label">À facturer</span></a></li>
           {% else %}
-            <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-            <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-            <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+            <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier|count_text }}</span> <span class="label">À planifier</span></a></li>
+            <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer|count_text }}</span> <span class="label">À reprogrammer</span></a></li>
+            <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer|count_text }}</span> <span class="label">À facturer</span></a></li>
           {% endif %}
         </ul>
       </section>

@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
+from apps.core.templatetags import french
 from apps.core.templatetags.texts import chf
 
 from . import crew, finance, states
@@ -503,7 +504,7 @@ def with_to_decide(item: Card, count: int) -> Card:
 
 def count_text(count: int) -> str:
     """« 1 chantier », « 12 chantiers » : le total au-dessus de la liste (C-G6)."""
-    return f"{count} chantier{'s' if count > 1 else ''}"
+    return f"{french.count_text(count)} chantier{'s' if count > 1 else ''}"
 
 
 # Le dessin de chaque sorte de fichier : celui de la rubrique « Documents » (D-615).

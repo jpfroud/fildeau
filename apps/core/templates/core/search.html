@@ -24,7 +24,7 @@
   {% for group in groups %}
     <section class="card search-group" aria-labelledby="groupe-{{ group.key }}">
       <div class="card-head">
-        <h2 class="search-group-title" id="groupe-{{ group.key }}"><span class="search-group-name">{{ group.title }}</span> <span class="search-count">{{ group.total }} résultat{{ group.total|pluralize }}</span></h2>
+        <h2 class="search-group-title" id="groupe-{{ group.key }}"><span class="search-group-name">{{ group.title }}</span> <span class="search-count">{{ group.total|count_text }} résultat{{ group.total|pluralize }}</span></h2>
         {% if group.more_url %}<a class="see-all" href="{{ group.more_url }}">Voir tout<span class="visually-hidden"> : {{ group.title|lower }}</span></a>{% endif %}
       </div>
       <ul class="row-list">

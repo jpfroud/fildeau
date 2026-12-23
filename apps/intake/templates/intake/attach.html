@@ -72,13 +72,13 @@
                         <td class="row-work"><span class="clamp-2" id="travail-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ intervention.title }}</span></td>
                         <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place|keep_number }}</span></td>
                         <td class="row-who"><span class="clamp-2">{{ intervention.requester.name }}</span></td>
-                        <td class="row-end"><span class="pills"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}</span>{% if intervention.work_order_ref %}<span class="hint row-ref">réf. {{ intervention.work_order_ref }}</span>{% endif %}</td>
+                        <td class="row-end"><span class="pills"><span class="{{ intervention|status_class }}">{{ intervention.office_label }}</span>{% include "interventions/_overdue.html" %}</span>{% if intervention.work_order_ref %}<span class="hint row-ref">réf. {{ intervention.work_order_ref }}</span>{% endif %}</td>
                       </tr>
                     {% endfor %}
                   </tbody>
                 </table>
               </div>
-              {% if group.is_cut %}<p class="hint group-cut">{{ group.rows|length }} sur {{ group.total }} : cherchez par numéro, adresse ou travail.</p>{% endif %}
+              {% if group.is_cut %}<p class="hint group-cut">{{ group.rows|length }} sur {{ group.total|count_text }} : cherchez par numéro, adresse ou travail.</p>{% endif %}
             {% endfor %}
           </fieldset>
           {# La référence du bon et le bouton toujours visibles, collés en bas de la fenêtre (N-B2, décision 27) ; le bouton dit le numéro choisi (son script). #}

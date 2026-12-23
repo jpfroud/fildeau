@@ -1,8 +1,10 @@
 """Pastilles d'état du look « Noir Premium » (docs/design/look-noir-premium.md, D-087).
 
 Une teinte par état, jamais seule : le libellé de l'état est toujours écrit à côté.
-Le terrain voit « Terminée » pour une intervention facturée ou non facturable (D-031) : il
-reçoit aussi la teinte et la coche de « Terminée », pour que rien ne trahisse la facturation.
+Au bureau, une intervention terminée pas encore facturée est « À facturer », en jaune (R22-6,
+D-798 ; libellé : ``Intervention.office_label``). Le terrain voit « Terminée » pour elle comme pour
+une intervention facturée ou non facturable (D-031), en vert avec sa coche : rien ne trahit la
+facturation, pas même la couleur.
 """
 
 from django import template
@@ -18,7 +20,8 @@ TONES = {
     Status.A_PLANIFIER: "status--warn",
     Status.PLANIFIEE: "",
     Status.EN_COURS: "status--live",
-    Status.TERMINEE: "status--ok",
+    # Le jaune de la liste et de la tuile « À facturer » : au bureau seulement.
+    Status.TERMINEE: "status--due",
     Status.A_POURSUIVRE: "status--warn",
     # Rang 21 (décision 19 précisée) : « Facturée » en vert, une coche à la place du point.
     Status.FACTUREE: "status--ok status--check",
@@ -39,26 +42,8 @@ def added_after(photo, last_visit) -> bool:
 
 @register.filter
 def status_class(intervention) -> str:
-    """Classes de la pastille de l'état réel (bureau et direction)."""
+    """Classes de la pastille de ``office_label`` (bureau et direction)."""
     return _classes(intervention.status)
-
-
-# « Sa demande » d'un entretien (rang 21, décision 19 précisée) : l'état lu du côté de la
-# facturation, « À facturer » en vert-jaune comme la tuile « À facturer » de l'accueil. Les autres
-# états gardent leur libellé et leur pastille. Bureau seulement : le terrain n'a pas ces pages.
-BILLING_READING = {Status.TERMINEE: ("À facturer", "status--due")}
-
-
-@register.filter
-def billing_status_label(intervention) -> str:
-    reading = BILLING_READING.get(intervention.status)
-    return reading[0] if reading else intervention.get_status_display()
-
-
-@register.filter
-def billing_status_class(intervention) -> str:
-    reading = BILLING_READING.get(intervention.status)
-    return f"status {reading[1]}" if reading else _classes(intervention.status)
 
 
 @register.filter
@@ -111,7 +96,7 @@ def field_status_class(intervention) -> str:
     R10-14), exactement la même après la facturation."""
     status = intervention.status
     if status == Status.TERMINEE or status in BILLING_STATUSES:
-        return f"{_classes(Status.TERMINEE)} status--check"
+        return "status status--ok status--check"
     return _classes(status)
 
 

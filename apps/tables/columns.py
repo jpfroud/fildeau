@@ -19,6 +19,7 @@ from decimal import Decimal
 from django.core.paginator import Page, Paginator
 from django.http import QueryDict
 
+from apps.core.templatetags.french import count_text
 from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
@@ -217,7 +218,7 @@ def minutes_text(minutes: int) -> str:
     hours, rest = divmod(minutes, 60)
     if hours < 1000:
         return duration_label(minutes)
-    grouped = f"{hours:,}".replace(",", "'")
+    grouped = count_text(hours)
     return f"{grouped} h {rest:02d}" if rest else f"{grouped} h"
 
 
@@ -225,7 +226,7 @@ def days_text(days: int) -> str:
     """« Aujourd'hui » pour zéro jour (F12), « 1 jour », « 12 jours »."""
     if days == 0:
         return "Aujourd'hui"
-    return f"{days} jour" if abs(days) == 1 else f"{days} jours"
+    return f"{days} jour" if abs(days) == 1 else f"{count_text(days)} jours"
 
 
 def steps_text(done: int, total: int) -> str:

@@ -7,7 +7,7 @@
 {% if result %}
   <h3 id="apercu-titre" tabindex="-1" autofocus>{{ result.heading }}</h3>
   <p class="hint tbl-import-name">Fichier «&nbsp;{{ result.name }}&nbsp;»{% dot %}{{ result.kind.title }}</p>
-  <ul class="summary tbl-import-counts">{% for color, count, label in result.counts %}<li><span class="tile tbl-tile--{{ color }}"><span class="count">{{ count }}</span> <span class="label">{{ label }}</span></span></li>{% endfor %}</ul>
+  <ul class="summary tbl-import-counts">{% for color, count, label in result.counts %}<li><span class="tile tbl-tile--{{ color }}"><span class="count">{{ count|count_text }}</span> <span class="label">{{ label }}</span></span></li>{% endfor %}</ul>
   {# R56-12 : ce que le fichier a de plus que l'import, dit avant d'importer. #}
   {% if result.ignored or result.left %}<div class="notice tbl-import-left">{% if result.ignored %}<p>{{ result.ignored_text|unbroken }}</p>{% endif %}{% for line in result.left %}<p>{{ line|unbroken }}</p>{% endfor %}</div>{% endif %}
   {% for line in result.announced %}<p>{{ line|unbroken }}</p>{% endfor %}

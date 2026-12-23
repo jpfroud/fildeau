@@ -49,7 +49,7 @@
     <script src="{% static 'interventions/more_filters.js' %}" defer></script>
     </details>
   {% endwith %}
-  <p class="list-count" id="tracking-count" role="status">{% if listed %}<strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% endif %}</p>
+  <p class="list-count" id="tracking-count" role="status">{% if listed %}<strong>{{ page.paginator.count|count_text }} intervention{{ page.paginator.count|pluralize }}</strong>{% endif %}</p>
   </div>
   {# Décision 16 (D-399) : un choix met à jour cette région seule (formulaire intact, aucune saisie perdue) ; une erreur s'y annonce avec son champ. #}
   <div id="tracking-results">
@@ -102,7 +102,7 @@
             <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter vers Excel</a>
             <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
           </div>
-          <p class="hint">Excel garde chaque valeur telle quelle ; le CSV est un format brut, pour d'autres logiciels.{% if page.paginator.num_pages > 1 %} Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.{% endif %}</p>
+          <p class="hint">Excel garde chaque valeur telle quelle ; le CSV est un format brut, pour d'autres logiciels.{% if page.paginator.num_pages > 1 %} Le fichier contient toute la liste filtrée ({{ page.paginator.count|count_text }} interventions), pas seulement cette page.{% endif %}</p>
         </div>
       </details>
     {% else %}

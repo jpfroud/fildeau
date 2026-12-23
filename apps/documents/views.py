@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core import back, office_files, ranges, video
 from apps.core.policies import access_policy
 from apps.core.seen import locked
+from apps.core.templatetags.french import count_text
 from apps.directory.models import Building, Location
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.converters import NumberConverter
@@ -201,7 +202,7 @@ def documents(request):
         "natures": natures,
         "targets": list(catalog.TARGETS.items()),
         "periods": [(key, label) for key, (label, _) in catalog.PERIODS.items()],
-        "count_label": f"{found.total} {word}{'s' if found.total > 1 else ''}",
+        "count_label": f"{count_text(found.total)} {word}{'s' if found.total > 1 else ''}",
         "clear_url": filters.query(nature="", rattachement="", periode="", q=""),
         "clear_search_url": filters.query(q=""),
         # Filtres sans « ? » ni page, pour le gabarit commun des pages (D-606).

@@ -187,8 +187,9 @@ def find(user, key: str):
 
 
 def exact(user, typed: str):
-    """Ce que désigne sans aucun doute le texte tapé : le numéro entier d'une intervention ou d'un
-    chantier, ou l'adresse entière d'un seul immeuble ; None sinon."""
+    """Ce que désigne sans aucun doute le texte tapé : le numéro entier d'une intervention, même
+    sans son tiret (P43-8), ou d'un chantier, ou l'adresse entière d'un seul immeuble ; None
+    sinon."""
     if not user.allows("office"):
         return None
     typed = str(typed or "")[:MAX_TYPED]
@@ -197,7 +198,8 @@ def exact(user, typed: str):
         return None
     jobs = interventions_visible_to(user).select_related("location__building")
     sites = worksites_visible_to(user).select_related("building")
-    if found := jobs.filter(number=number).first() or sites.filter(number__iexact=number).first():
+    job = jobs.filter(number=tracking.dashed(number)).first()
+    if found := job or sites.filter(number__iexact=number).first():
         return found
     words = normalize.address_tokens(typed)
     same = [row for row in directory.buildings(typed)[:SAME_ADDRESS] if _is_whole(row, words)]

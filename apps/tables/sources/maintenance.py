@@ -98,7 +98,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         for occurrence in requests[rule.pk]:
             request = occurrence.intervention
             tone = TONES.get(request.status, "").removeprefix("status--")
-            state = Pill(request.get_status_display(), tone)
+            state = Pill(request.office_label, tone)
             lines.append(
                 same
                 | {

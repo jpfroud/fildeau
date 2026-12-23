@@ -466,7 +466,7 @@ def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau
     )
     assert [(text, link) for link, text in re.findall(label, page)] == [
         (
-            "État : <strong>Terminée</strong>",
+            "État : <strong>À facturer</strong>",
             "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
         ),
         ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),

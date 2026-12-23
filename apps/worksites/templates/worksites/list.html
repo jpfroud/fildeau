@@ -17,7 +17,7 @@
     {% if is_office %}<a class="button i-plus" href="{% url 'worksites:create' %}">Nouveau chantier</a>{% endif %}
   </div>
   <nav class="filter-links" aria-label="Filtrer les chantiers par état">
-    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
   </nav>
   {% if cards %}
     {# Lot L5 (C-G6) : le total, comme la liste des documents ; sur chaque rangée, l'étape à suivre et son retard en mots (le rouge n'est jamais seul). Au téléphone (B-G16), l'état à côté du nom, l'adresse sur deux lignes au besoin, le client derrière son icône. #}

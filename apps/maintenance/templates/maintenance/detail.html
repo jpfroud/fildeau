@@ -66,7 +66,7 @@
     <h2 id="demandes-creees" class="card-title">Demandes créées</h2>
     {% if occurrences %}
       <ul class="rule-requests">
-        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Intervention {{ occurrence.intervention.number }}</a>{% dot %}échéance du {{ occurrence.due_date|date:"d.m.Y" }}{% dot %}créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }}{% dot %}<span class="{{ occurrence.intervention|billing_status_class }}">{{ occurrence.intervention|billing_status_label }}</span></li>{% endfor %}
+        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Intervention {{ occurrence.intervention.number }}</a>{% dot %}échéance du {{ occurrence.due_date|date:"d.m.Y" }}{% dot %}créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }}{% dot %}<span class="{{ occurrence.intervention|status_class }}">{{ occurrence.intervention.office_label }}</span></li>{% endfor %}
       </ul>
       {# Décision 9 : les dix dernières, puis « Voir tout ». #}
       {% if more_occurrences %}<p class="rule-more"><a class="see-all" href="{{ all_requests_url }}">Voir tout<span class="visually-hidden"> : les demandes créées</span></a></p>{% endif %}

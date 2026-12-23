@@ -7,6 +7,7 @@ Casse, accents et abréviations des rues ne comptent pas (D-023).
 
 import functools
 import operator
+import re
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlencode
@@ -43,7 +44,15 @@ from apps.directory.search import (
 )
 
 from . import overdue
-from .models import Assignment, Intervention, Priority, Status, TimeEntry, Visit
+from .models import (
+    OFFICE_STATES,
+    Assignment,
+    Intervention,
+    Priority,
+    Status,
+    TimeEntry,
+    Visit,
+)
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
@@ -52,13 +61,13 @@ ALL = "toutes"
 # (liens et favoris gardés).
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
 # « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
-_SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
+_SPLIT = [value for value, _ in OFFICE_STATES].index(Status.EN_COURS) + 1
 STATES = [
     (TO_PROCESS, "À suivre"),
     (ALL, "Toutes"),
-    *Status.choices[:_SPLIT],
+    *OFFICE_STATES[:_SPLIT],
     (overdue.STATE, overdue.LABEL),
-    *Status.choices[_SPLIT:],
+    *OFFICE_STATES[_SPLIT:],
 ]
 UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
@@ -232,6 +241,13 @@ def of_person(person) -> Q:
 _READ = ("subject", "description", "work_order_ref", "invoice_ref")
 
 
+def dashed(typed: str) -> str:
+    """Un numéro d'intervention tapé sans son tiret, que le clavier à chiffres d'un téléphone n'a
+    pas : « 20260309 » est « 2026-0309 » (P43-8). Tout autre texte revient tel quel."""
+    whole = len(typed) > 4 and typed.isascii() and typed.isdigit()
+    return f"{typed[:4]}-{typed[4:]}" if whole else typed
+
+
 def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
     """Chaque mot tapé, et où il se trouve hors de l'adresse : le nom du demandeur, du contact sur
     place, de l'occupant ou de qui a signé (R60-3), l'objet, la description, une référence ; un
@@ -249,7 +265,7 @@ def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
         places |= Q(pk__in=Visit.objects.filter(signer).values("intervention"))
         places |= _of_people(Person.objects.filter(named))
         if len(word.text) >= 4 and word.text.isdigit():
-            places |= Q(number__contains=word.text)
+            places |= Q(number__contains=word.text) | Q(number__startswith=dashed(word.text))
         found.append((word, places))
     kept = [item for item in found if not item[0].small] or found
     return sorted(kept, key=lambda item: -len(item[0].text))
@@ -259,11 +275,35 @@ def _at(**address) -> Q:
     return Q(location__building__in=Building.objects.filter(**address))
 
 
+# Un numéro d'intervention tapé avec son tiret est une seule chose, jamais deux mots : « 2016 » et
+# « 0001 » trouvaient chaque travail de 2016 dont la facture commence par « RE-0001 ».
+_NUMBER = re.compile(r"(?<![\w-])[0-9]{4}-[0-9]+(?![\w-])")
+
+
+def _with_number(number: str) -> Q:
+    """L'intervention de ce numéro, ou celles dont un texte ou une référence le cite."""
+    cited = (Q(**{f"{name}__icontains": number}) for name in _READ)
+    return functools.reduce(operator.or_, cited, Q(number__startswith=number))
+
+
+def _number_first(text: str) -> list:
+    """Le numéro entier tapé : l'intervention qui le porte passe avant celles qui le citent."""
+    number = dashed("".join(text.split()))
+    if not _NUMBER.fullmatch(number):
+        return []
+    return [Case(When(number=number, then=0), default=1, output_field=IntegerField())]
+
+
 def _each_word(text: str) -> Q:
     """Chaque mot tapé commence un mot quelque part dans l'intervention, adresse comprise (R22-3,
     D-793) : « Truelle avenue des Démos 12 » trouve le travail de cette personne à cette adresse."""
-    words = _outside_the_address(text)
-    each = (places | _at(normalized_key__regex=word.address) for word, places in words)
+    each = [_with_number(number) for number in _NUMBER.findall(text)]
+    rest = _NUMBER.sub(" ", text)
+    if normalize.tokens(rest):
+        each += [
+            places | _at(normalized_key__regex=word.address)
+            for word, places in _outside_the_address(rest)
+        ]
     return functools.reduce(operator.and_, each)
 
 
@@ -381,7 +421,7 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
         found = _found(found, text)
-        order += _street_first(text)
+        order += _number_first(text) or _street_first(text)
     order += today_first(timezone.localdate())
     return found.select_related("requester", "location__building").order_by(*order)
 
@@ -395,7 +435,7 @@ def row(intervention) -> tuple[str, ...]:
         intervention.title,
         intervention.requester.name,
         "\n".join(part for part in (str(location.building), location.place) if part),
-        intervention.get_status_display(),
+        intervention.office_label,
         intervention.invoice_ref,
     )
 

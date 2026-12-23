@@ -24,7 +24,7 @@
   {% endif %}
   {# « Tous » (lot F8) n'a pas d'onglet : c'est la liste du « Voir tout » de la recherche globale. #}
   <nav class="filter-links intake-states" aria-label="État des bons">
-    {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+    {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
   </nav>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons urgents, puis les plus anciens d'abord.{% elif state == "tous" %}es bons de tous les états, les plus récents d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>

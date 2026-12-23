@@ -6,25 +6,25 @@
 {% if summary %}
   {# Mêmes quatre compteurs que le tableau de bord (FR-053, D-220). #}
   <ul class="mini-tiles" aria-label="Chiffres du bureau">
-    <li><a class="mini-tile is-on i-calendar" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span>{% if summary.urgentes_du_jour %} <span class="tile-flag"><span class="visually-hidden">dont </span>{{ summary.urgentes_du_jour }} urgente{{ summary.urgentes_du_jour|pluralize }}</span>{% endif %}</a></li>
+    <li><a class="mini-tile is-on i-calendar" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui|count_text }}</span> <span class="label">Interventions du jour</span>{% if summary.urgentes_du_jour %} <span class="tile-flag"><span class="visually-hidden">dont </span>{{ summary.urgentes_du_jour }} urgente{{ summary.urgentes_du_jour|pluralize }}</span>{% endif %}</a></li>
     {% if sites.active %}
-      <li><a class="mini-tile i-helmet" href="{{ sites.running_url }}"><span class="count">{{ sites.running }}</span> <span class="label">Chantiers en cours</span></a></li>
-      <li><a class="mini-tile i-calendar-plus" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
+      <li><a class="mini-tile i-helmet" href="{{ sites.running_url }}"><span class="count">{{ sites.running|count_text }}</span> <span class="label">Chantiers en cours</span></a></li>
+      <li><a class="mini-tile i-calendar-plus" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier|count_text }}</span> <span class="label">À planifier</span></a></li>
+      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice|count_text }}</span> <span class="label">À facturer</span></a></li>
     {% else %}
-      <li><a class="mini-tile i-calendar-plus" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-      <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+      <li><a class="mini-tile i-calendar-plus" href="{% url 'interventions:list' %}"><span class="count">{{ summary.a_planifier|count_text }}</span> <span class="label">À planifier</span></a></li>
+      <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer|count_text }}</span> <span class="label">À reprogrammer</span></a></li>
+      <li><a class="mini-tile i-report" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer|count_text }}</span> <span class="label">À facturer</span></a></li>
     {% endif %}
   </ul>
 {% else %}
   {# « Chantier » à la place de « À venir » (s1-07, D-119, FR-023) : chantiers distincts dont une de ses étapes occupe aujourd'hui ; « Pas terminées » compte aussi ses étapes en retard (D-272). Chaque tuile mène à ce qu'elle compte (T-A13) : la liste du jour, ses chantiers, « Mes heures », « Pas encore terminées » quand il y en a. #}
   <ul class="mini-tiles" aria-label="Mes chiffres du jour">
     <li><a class="mini-tile is-on i-calendar" href="{% url 'home' %}#mes-interventions"><span class="count">{{ field_lists.today|length }}</span> <span class="label">Interventions</span></a></li>
-    {% if field_lists.sites_url %}<li><a class="mini-tile i-helmet" href="{{ field_lists.sites_url }}">{% else %}<li class="mini-tile i-helmet">{% endif %}<span class="count">{{ field_lists.site_count }}</span> <span class="label">Chantier{% if field_lists.site_count > 1 %}s{% endif %}</span>{% if field_lists.sites_url %}</a>{% endif %}</li>
+    {% if field_lists.sites_url %}<li><a class="mini-tile i-helmet" href="{{ field_lists.sites_url }}">{% else %}<li class="mini-tile i-helmet">{% endif %}<span class="count">{{ field_lists.site_count|count_text }}</span> <span class="label">Chantier{% if field_lists.site_count > 1 %}s{% endif %}</span>{% if field_lists.sites_url %}</a>{% endif %}</li>
     {# « Heures du jour » (lot F6, FR-007) : heures comptées jusqu'à l'instant ; un lien vers « Mes heures » quand le fournisseur des heures en donne l'adresse. #}
-    {% if hours_url %}<li><a class="mini-tile i-clock" href="{{ hours_url }}"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></a></li>{% else %}<li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>{% endif %}
-    {% if field_lists.late_count %}<li><a class="mini-tile i-check-circle" href="{% url 'home' %}#pas-terminees">{% else %}<li class="mini-tile i-check-circle">{% endif %}<span class="count">{{ field_lists.late_count }}</span> <span class="label">Pas terminées</span>{% if field_lists.late_count %}</a>{% endif %}</li>
+    {% if hours_url %}<li><a class="mini-tile i-clock" href="{{ hours_url }}"><span class="count">{{ hours_today|count_text }}</span> <span class="label">Heures du jour</span></a></li>{% else %}<li class="mini-tile i-clock"><span class="count">{{ hours_today|count_text }}</span> <span class="label">Heures du jour</span></li>{% endif %}
+    {% if field_lists.late_count %}<li><a class="mini-tile i-check-circle" href="{% url 'home' %}#pas-terminees">{% else %}<li class="mini-tile i-check-circle">{% endif %}<span class="count">{{ field_lists.late_count|count_text }}</span> <span class="label">Pas terminées</span>{% if field_lists.late_count %}</a>{% endif %}</li>
   </ul>
 {% endif %}
 {% if summary %}

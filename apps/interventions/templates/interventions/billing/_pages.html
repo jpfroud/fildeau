@@ -3,7 +3,7 @@
 que la page 1 garde sa première carte tout en haut (liste t1 n° 12).{% endcomment %}{% if page.has_other_pages %}
   <nav class="pagination{% if at_top %} pagination--top{% if not page.has_previous %} pagination--first{% endif %}{% endif %}" aria-label="{% if at_top %}Pages, en haut de la liste{% else %}Pages{% endif %}">
     {% if page.has_previous %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
-    <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+    <span>Page {{ page.number|count_text }} sur {{ page.paginator.num_pages|count_text }}</span>
     {% if page.has_next %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">Suivante →</a>{% endif %}
   </nav>
 {% endif %}

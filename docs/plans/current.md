@@ -1607,10 +1607,10 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
   avec R21-6. **Pas commencés** : R25-11, P44-1 (D-667), R05-4 (D-668), R45-7 et R44-12 (D-670), `test_phone_targets`, R52-3.
 - **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
 
-## Recherche et « Suivi » : recette finale, partie R (23.12.2026, D-793 à D-797) — branche locale `recette-recherche`, sans PR
+## Recherche et « Suivi » : recette finale, partie R (23.12.2026, D-793 à D-799) — branche locale `recette-recherche`, sans PR
 
 - **Fait** (partie de `ff333cf8`, un commit par point, aucune migration) : un nom et une rue ensemble trouvent le travail (D-793) ; l'occupante du jour du travail (D-794) ; la rue tapée avant sa commune (D-795) ; filtre « Intervenant » de « Suivi » (D-796) ; nom de la personne qui a signé, « Signé par … » sur la ligne trouvée (D-797).
-- **Reste, dans cet ordre** (numéros réservés D-798 à D-800) : une intervention terminée en jaune « À facturer » au bureau (R22-6) ; les grands nombres avec l'apostrophe (R22-9) ; « 20260309 » tapé sans tiret (P43-8) ; le temps de chaque recherche, à mesurer puis à corriger (R22-5). Pas encore lancés sur ces commits : la suite entière et les parcours de la recherche générale dans le navigateur.
+- **Fait ensuite**, sur la version commune `5157cbb0` : « 20260309 » tapé sans tiret (P43-8, D-692) ; une intervention terminée en jaune « À facturer » au bureau, dans le filtre et dans les fichiers (R22-6, D-798) ; les grands nombres avec l'apostrophe (R22-9, D-799). Un numéro entier (« 2016-0001 ») n'est plus coupé en deux mots : depuis D-793, il trouvait aussi dix factures, et la bonne intervention passait après elles. **Mesuré** sur la grande base fictive (25 000 interventions, 20 209 signatures ajoutées pour la mesure, poste occupé) : la lecture des signatures fait passer le groupe « Interventions » de 128 à 147 ms en médiane (p95 de 155 à 223), « Suivi » de 216 à 280 ms (p95 de 293 à 419) : pas d'index. **Reste** (R22-5, numéro réservé D-800) : la page entière de la recherche générale prend 1,0 s en médiane, 1,3 s au p95, 1,9 s au pire, au-dessus de la seconde visée ; « Documents » en fait l'essentiel (734 ms en médiane, 1,2 s au pire). Pas lancée sur ces commits : la suite entière.
 
 ## Entretiens et occupants : recette finale, partie M (22 et 23.12.2026, D-776 à D-785) — branche locale `recette-entretiens`, sans PR
 

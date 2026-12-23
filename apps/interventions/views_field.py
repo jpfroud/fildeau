@@ -11,12 +11,14 @@ HX-Redirect ; en cas d'erreur, la page revient avec la saisie gardée, et l'adre
 (en-tête HX-Push-Url). Sans JavaScript, ce sont de simples envois suivis d'une redirection.
 """
 
+from datetime import timedelta
 from functools import partial
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -41,9 +43,11 @@ from .forms_field import (
 from .models import (
     IN_PLANNING,
     MAX_DAY_MINUTES,
+    Assignment,
     AttachmentKind,
     ContinueReason,
     Status,
+    TimeEntry,
     VisitOutcome,
     continue_reason_text,
     duration_label,
@@ -165,13 +169,14 @@ def _already(intervention, tile="") -> str:
 
 def _done(request, intervention, outcome, message, *, saved_anyway=False, to=""):
     """``saved_anyway`` : un envoi sans changement dit tout de même ``message`` (le compte rendu,
-    déjà gardé par une phrase type : constat R10-3)."""
+    déjà gardé par une phrase type : constat R10-3). ``message`` peut se lire dans ce qui est
+    enregistré : une fonction de ``outcome``."""
     if outcome.replayed:
         on_sheet = not _return_to(request)
         tile = DETAIL_IN_TILE.get(request.resolver_match.url_name, "") if on_sheet else ""
         messages.info(request, _already(intervention, tile))
     elif outcome.changed or saved_anyway:
-        messages.success(request, message)
+        messages.success(request, message(outcome) if callable(message) else message)
     else:
         messages.info(request, NO_CHANGE)
     return _back(request, intervention, to=to)
@@ -383,8 +388,69 @@ def _report_team(intervention, user) -> list:
 
 def _names(people) -> str:
     """« Noé Exemple », « Noé Exemple et Rose Fictif », « A, B et C »."""
-    names = [person.display_name for person in people]
+    return _joined([person.display_name for person in people])
+
+
+def _joined(names) -> str:
     return " et ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def _last_team(intervention, user, now) -> list[int] | None:
+    """Recette R14-3 (D-763) : les personnes encore affectées cochées à sa dernière saisie d'heures
+    du jour sur ce travail, pour la suivante (l'après-midi après le matin, à cause de la pause de
+    midi) ; None sans saisie aujourd'hui. Une saisie écrit d'un coup, pour chacun, les mêmes
+    heures (les mêmes deux morceaux si la pause en est retirée) : les lignes de sa dernière
+    ligne, au même jour et aux mêmes heures, écrites dans les secondes d'avant. Une lecture."""
+    rows = list(
+        TimeEntry.objects.filter(
+            intervention=intervention,
+            entered_by=user,
+            removed_at__isnull=True,
+            created_at__gte=now.replace(hour=0, minute=0, second=0, microsecond=0),
+        )
+        .annotate(
+            assigned=Exists(
+                Assignment.objects.filter(intervention=intervention, worker=OuterRef("worker"))
+            )
+        )
+        .order_by("-created_at", "-pk")
+        .values_list(
+            "day",
+            "start_time",
+            "end_time",
+            "duration_minutes",
+            "created_at",
+            "worker_id",
+            "assigned",
+        )[:60]
+    )
+    if not rows:
+        return None
+    piece, written = rows[0][:4], rows[0][4]
+    team = [
+        worker
+        for *same, at, worker, assigned in reversed(rows)
+        if assigned and tuple(same) == piece and at >= written - timedelta(seconds=10)
+    ]
+    return list(dict.fromkeys(team))
+
+
+def _hours_saved(user):
+    """Recette R14-3 (D-763) : pour qui, avec la durée de chacun : « Heures enregistrées : 3 h
+    pour vous et Démo Technicien. », « … 3 h pour vous seulement. ». Un collègue décoché ne
+    l'est plus sans un mot."""
+
+    def message(outcome) -> str:
+        workers = list(dict.fromkeys(entry.worker for entry in outcome.added))
+        minutes = sum(entry.minutes for entry in outcome.added if entry.worker == workers[0])
+        others = [worker.display_name for worker in workers if worker.pk != user.pk]
+        if len(others) == len(workers):
+            whom = _joined(others)
+        else:
+            whom = _joined(["vous", *others]) if others else "vous seulement"
+        return f"Heures enregistrées : {duration_label(minutes)} pour {whom}."
+
+    return message
 
 
 def _report_hours(data, timer, team) -> dict | None:
@@ -473,6 +539,9 @@ def hours(request, number):
     if finishing and not form.is_bound:
         # Toute l'équipe active, cochée : les mêmes heures pour chacun, décochables (D-036).
         form.initial["workers"] = [worker.pk for worker in form.fields["workers"].queryset]
+    elif not form.is_bound and (team := _last_team(intervention, request.user, now)) is not None:
+        # Recette R14-3 : les cochés de sa dernière saisie du jour, encore affectés.
+        form.initial["workers"] = team or [request.user.pk]
     if request.method == "POST":
         if form.is_valid():
             # « Terminer » mène au rapport, la suite du travail (recette R10-1) : l'ouvrier ne
@@ -484,7 +553,7 @@ def hours(request, number):
             elif finishing:
                 message, to = FINISHED_HOURS, "field:visit"
             else:
-                message, to = "Heures enregistrées.", ""
+                message, to = _hours_saved(request.user), ""
             response = _write(
                 request,
                 intervention,

@@ -272,7 +272,7 @@
             {% else %}
               {# Une photo montre sa vignette à gauche, le nom et les détails à droite, ses commandes dessous (liste t1, V4) ; la vignette double le lien du nom, hors du clavier. #}
               <li{% if attachment.has_thumbnail %} class="att-photo"{% endif %}>
-                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% url 'attachments:photo_open' attachment.pk %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
+                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% if attachment.kind == "photo" %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
                 <a class="name" href="{% if attachment.kind == "photo" %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}">{{ attachment.original_name }}</a>
                 <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|file_size }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}{% if attachment.has_prices %}{% dot %}Contient des prix{% endif %}</span>
                 <div class="att-commands">

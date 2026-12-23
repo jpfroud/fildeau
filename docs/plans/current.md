@@ -890,6 +890,24 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   (« Statut » dans les listes et les filtres) est revenu sur « État » le même jour (bulle suivante). Fusion : le bloc « À facturer » de
   `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
   fiche se place après la `</div>` de `sheet-trio`.
+### Recette finale, parties P et F (23.12.2026, session look-c, branche locale `recette-planning`)
+
+État au 23.12.2026, vers 0 h 40 UTC, pause au quota hebdomadaire de 93 % (rien de poussé ; commits réunis par la
+session principale jusqu'à `8108881a`, puis `2c5411a2` à prendre). Partie P : les numéros en gras, les barres,
+R33-10, R39-8, R24-2 et R25-2 faits. Partie F faite : R18-1, R18-2, R10-1, R10-5, R10-6, R10-7, R12-4, R12-1,
+R12-2, R13-4, R13-3, R19-1, R14-1, R14-2, R14-3, R14-4, R10-13 (décisions D-756 à D-765, toutes prises).
+Chaque numéro a sa ligne dans le suivi de la recette (dossier de notes, hors Git).
+
+- Reste de la partie F : R10-14 à R10-17, R06-10, P43-11, puis R10-2, R13-5, R12-5, R15-1, R15-2, R12-3, R11-1,
+  R10-4, R10-8, R10-9, R10-11, R13-2 ; il faut de nouveaux numéros de décision.
+- Reste de la partie P : R24-3, R25-4, R23-1, R26-3, R23-3, R23-4, R26-1, R26-13, R26-16, R27-1, R28-5, R28-8,
+  R44-1, le groupe « comme écrit dans Attendu », les tuiles du téléphone et les couleurs.
+- Pas encore fait : les images avant et après de la partie F (440, 375, 820, 1180, 1280 et 1440 px) et la
+  vérification « décidé et fait » par un agent neuf.
+- Essais : les unitaires des applications touchées sont verts (267 pour R10-13, 258 pour R14-4) ; E2E de la
+  signature, de la facture et des exports verts avant les dernières reprises des lectures (couvertes par les
+  unitaires). Deux essais rouges venaient de la version commune et y sont réparés.
+
 ## Lot L7 : tableaux, import, dépôt et groupes (22.12.2026, D-430 à D-439, D-470 à D-479, D-510 à D-519, D-570 à D-574, D-586 et D-587) — PR en brouillon
 
 Demandé par la session principale d'après le plan des manques de la recette finale et les relectures de JP (hors dépôt). Branche `l7-depot-tableaux`, depuis `affichage-groupe` (`ab29343`), avec les commits de L1 et L2 fusionnés. Le 22.12.2026, `affichage-groupe-2` (`db43d97`) y est repris et la PR 83 vise désormais `affichage-groupe-2` ; `l4a-ios` y est aussi fusionnée jusqu'à `25d5bbd` seulement (règle commune des listes jusqu'à 1023 px) : la PR 83 porte ses six commits tant que la PR 82 n'est pas fusionnée. La suite de `l4a-ios` (le lot L4a entier, depuis `3f8847c`) n'est pas reprise.

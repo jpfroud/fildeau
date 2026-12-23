@@ -20,6 +20,11 @@ from tests.worksites import make
 pytestmark = pytest.mark.django_db
 
 
+def _seen(response) -> str:
+    """La page comme on la lit : l'espace insécable d'un guillemet y est une espace."""
+    return response.content.decode().replace("\u00a0", " ")
+
+
 def _template(client, kind, fmt):
     return client.get(reverse("tables:import_template", kwargs={"kind": kind, "fmt": fmt}))
 
@@ -83,14 +88,14 @@ def test_the_import_page_shows_each_kind_and_its_templates(boss):
             assert reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}) in page
     # D-646 : sous le formulaire, la limite plus courte des interventions.
     assert (
-        "Au plus 5\u202f000 lignes (2\u202f000 pour « Interventions sans bon ») et 5 Mo, "
+        "Au plus 5\u202f000 lignes (2\u202f000 pour «\u00a0Interventions sans bon\u00a0») et 5 Mo, "
         "un fichier Excel ou CSV."
     ) in page
 
 
 def test_check_shows_each_error_and_no_import_button(boss):
     response = _check(boss, ("Joints", "Joint", "pièce", "-1"))
-    page = response.content.decode()
+    page = _seen(response)
     assert response.status_code == 200
     assert "Stock de départ « -1 » : la quantité doit être 0 ou plus</li>" in page
     assert "formaction" not in page and 'name="jeton"' not in page
@@ -208,14 +213,14 @@ def test_the_waiting_line_appears_only_after_a_worksite_import(boss, bureau):
 def test_an_import_without_its_preview_imports_nothing(boss):
     data = {"sorte": "articles", "fichier": _articles(*ROWS)}
     response = boss.post(reverse("tables:import_run"), data)
-    assert response.status_code == 200 and escape(flow.NOT_VERIFIED) in response.content.decode()
+    assert response.status_code == 200 and escape(flow.NOT_VERIFIED) in _seen(response)
     assert not Article.objects.exists()
 
 
 def test_a_file_over_5_mb_is_refused_with_a_message(boss):
     big = files.upload(b"x" * int(5.1 * 1024 * 1024), "articles.csv")
     response = boss.post(reverse("tables:import_check"), {"sorte": "articles", "fichier": big})
-    assert response.status_code == 200 and escape(uploads.TOO_BIG) in response.content.decode()
+    assert response.status_code == 200 and escape(uploads.TOO_BIG) in _seen(response)
 
 
 def test_the_csrf_token_is_required_on_both_posts(direction):

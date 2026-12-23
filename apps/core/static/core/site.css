@@ -10437,7 +10437,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-zero { stroke: var(--text); stroke-width: 1.5; }
 .tbl-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tbl-legend-key { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -2px; }
-.tbl-figures caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
+:is(.tbl-figures, .tbl-import-first) caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
 
 
 /* Import (US6) : les trois sortes en cartes, puis le formulaire et l'aperçu. Tout message,
@@ -10460,10 +10460,10 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 /* Le résultat d'un fichier (constats R56-9 et R56-11, D-736) : trois tuiles serrées à gauche, trois
    par rangée à toutes les tailles ; vert pour ce qui est prêt, rouge pour les erreurs. Les dessins et
    la lumière des tuiles du tableau de bord (« --tile-… », lot L8), plus petites au téléphone. */
-#apercu { scroll-margin-top: 1.25rem; } /* l'écran y va : son titre ne touche pas le haut */
+#apercu { scroll-margin-top: 0.5rem; } /* l'écran y va : ni titre coupé, ni bout de la phrase d'avant */
 .tbl-import-name { max-width: none; margin: 0.25rem 0 0; }
 /* En cartes sous 1024 px, le tableau n'en est plus un : son titre s'écrivait une lettre par ligne. */
-@media (max-width: 63.99rem) { .tbl-import-first > caption { display: block; text-align: left; } }
+@media (max-width: 63.99rem) { .tbl-import-first > caption { display: block; } }
 .summary.tbl-import-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: var(--form-width); margin: 0.75rem 0 1rem; }
 .summary :is(.tbl-tile--new, .tbl-tile--ready) { --icon: var(--i-plus-circle); }
 .summary .tbl-tile--known { --icon: var(--i-check-circle); }

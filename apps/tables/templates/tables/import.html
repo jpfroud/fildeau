@@ -16,7 +16,7 @@
         <div class="field{% if form.sorte.errors %} has-error{% endif %}">{{ form.sorte.as_field_group }}</div>
         <div class="field{% if form.fichier.errors %} has-error{% endif %}" id="champ-fichier">{{ form.fichier.as_field_group }}</div>
       </div>
-      <p class="tbl-hint">{{ limits }}</p>
+      <p class="tbl-hint">{{ limits|unbroken }}</p>
       <div id="apercu">{% include "tables/_preview.html" %}</div>
     </form>
   </section>
@@ -26,7 +26,7 @@
       {% for card in cards %}
         <li class="card tbl-import-card">
           <h3>{{ card.kind.title }}</h3>
-          <ul>{% for note in card.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+          <ul>{% for note in card.notes %}<li>{{ note|unbroken }}</li>{% endfor %}</ul>
           <p class="tbl-models">Modèle à remplir : {% for url, name in card.links %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}</p>
         </li>
       {% endfor %}

@@ -2,21 +2,21 @@
 {% if again %}<div class="field{% if form.fichier.errors %} has-error{% endif %}" id="champ-fichier" hx-swap-oob="true">{{ form.fichier.as_field_group }}</div>{% endif %}
 {% if request.htmx %}{% for reason in form.sorte.errors %}<div class="errors" role="alert"><p>{{ reason }}</p></div>{% endfor %}{% endif %}
 {% if refusals %}
-  <div class="errors" role="alert"{% if not result %} tabindex="-1" autofocus{% endif %}>{% for reason in refusals %}<p>{{ reason }}</p>{% endfor %}{% if models %}<p>Recopiez vos lignes dans le modèle : {% for url, name in models %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}</p>{% endif %}</div>
+  <div class="errors" role="alert"{% if not result %} tabindex="-1" autofocus{% endif %}>{% for reason in refusals %}<p>{{ reason|unbroken }}</p>{% endfor %}{% if models %}<p>Recopiez vos lignes dans le modèle : {% for url, name in models %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}</p>{% endif %}</div>
 {% endif %}
 {% if result %}
   <h3 id="apercu-titre" tabindex="-1" autofocus>{{ result.heading }}</h3>
-  <p class="hint tbl-import-name">Fichier « {{ result.name }} »{% dot %}{{ result.kind.title }}</p>
+  <p class="hint tbl-import-name">Fichier «&nbsp;{{ result.name }}&nbsp;»{% dot %}{{ result.kind.title }}</p>
   <ul class="summary tbl-import-counts">{% for color, count, label in result.counts %}<li><span class="tile tbl-tile--{{ color }}"><span class="count">{{ count }}</span> <span class="label">{{ label }}</span></span></li>{% endfor %}</ul>
   {# R56-12 : ce que le fichier a de plus que l'import, dit avant d'importer. #}
-  {% if result.ignored or result.left %}<div class="notice tbl-import-left">{% if result.ignored %}<p>{{ result.ignored_text }}</p>{% endif %}{% for line in result.left %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
-  {% for line in result.announced %}<p>{{ line }}</p>{% endfor %}
+  {% if result.ignored or result.left %}<div class="notice tbl-import-left">{% if result.ignored %}<p>{{ result.ignored_text|unbroken }}</p>{% endif %}{% for line in result.left %}<p>{{ line|unbroken }}</p>{% endfor %}</div>{% endif %}
+  {% for line in result.announced %}<p>{{ line|unbroken }}</p>{% endfor %}
   {% if result.stopped %}<p>{{ stopped_text }}</p>{% endif %}
   {% if result.errors %}
     {# R56-7 : la ligne, la personne et la valeur lue, à retrouver dans le fichier ; l'encadré rouge commun. #}
     <div class="errors tbl-import-errors">
       <p>Corrigez votre fichier, puis choisissez-le de nouveau. Rien n'est importé tant qu'il reste une erreur.</p>
-      <ul>{% for item in result.shown %}<li>{{ item.text|dotted }}</li>{% endfor %}</ul>
+      <ul>{% for item in result.shown %}<li>{{ item.text|unbroken|dotted }}</li>{% endfor %}</ul>
       {% if result.errors|length > result.shown|length %}<p>{{ result.shown|length }} erreurs montrées sur {{ result.errors|length }}.</p>{% endif %}
     </div>
   {% elif result.ready %}
@@ -33,6 +33,9 @@
     {% if not request.htmx %}<p>{{ choose_again }}</p>{% endif %}
   {% endif %}
 {% endif %}
+{# L'attente se dit au-dessus du bouton : au petit téléphone, ce qui le suit passe sous la barre du bas. #}
+<p class="sending" data-sending="{% if start %}Vérification{% else %}Import{% endif %} en cours… {{ wait }}" role="status"></p>
+<p class="send-error" data-send-error role="alert" hidden></p>
 {% if start %}
   {# F15 : on ose vérifier, rien n'est enregistré à cette étape. #}
   <div class="actions"><button type="submit" class="cta i-check" aria-describedby="import-safe">Vérifier</button><p class="hint tbl-import-safe" id="import-safe">Rien n'est encore enregistré à cette étape.</p></div>
@@ -40,5 +43,3 @@
   <div class="actions">{% if result.ready %}<button type="submit" class="cta i-check" formaction="{% url 'tables:import_run' %}">Importer {{ result.lines_text }}</button>{% endif %}<a class="button secondary tbl-import-other" href="{% url 'tables:import' %}?sorte={{ result.kind.slug }}#champ-fichier" hx-get="{% url 'tables:import' %}?autre=1" hx-target="#apercu" hx-swap="innerHTML show:#champ-fichier:top" hx-sync="closest form:abort" hx-disabled-elt="unset">Vérifier un autre fichier</a></div>
 {% endif %}
 {% if result or refusals %}<div hidden hx-get="{% url 'tables:import' %}" hx-trigger="change from:closest form" hx-target="#apercu" hx-swap="innerHTML" hx-sync="closest form:abort" hx-disabled-elt="unset"></div>{% endif %}
-<p class="sending" data-sending="{% if start %}Vérification{% else %}Import{% endif %} en cours… {{ wait }}" role="status"></p>
-<p class="send-error" data-send-error role="alert" hidden></p>

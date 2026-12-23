@@ -34,10 +34,15 @@ def _data(*rows, name="stock.csv", **extra):
     return {"sorte": "articles", "fichier": files.upload(content, name), **extra}
 
 
+def _seen(response) -> str:
+    """La page comme on la lit : l'espace insécable d'un guillemet y est une espace."""
+    return response.content.decode().replace("\u00a0", " ")
+
+
 def _check(client, *rows, headers=HTMX, **extra) -> str:
     response = client.post(CHECK, _data(*rows, **extra), headers=headers)
     assert response.status_code == 200
-    return response.content.decode()
+    return _seen(response)
 
 
 def _title(page: str) -> str:
@@ -110,7 +115,7 @@ def test_nothing_to_create_offers_no_import(boss, direction):
 
 def test_the_result_names_the_file_cut_and_escaped(boss):
     page = _check(boss, _article(count="x"), name=f"<b>stock<i>{'x' * 60}.csv")
-    assert "Fichier « &lt;b&gt;stock&lt;i&gt;x" in page and "x" * 41 not in page
+    assert "Fichier «&nbsp;&lt;b&gt;stock&lt;i&gt;x" in page and "x" * 41 not in page
 
 
 # Un refus -----------------------------------------------------------------------------------------
@@ -118,7 +123,7 @@ def test_the_result_names_the_file_cut_and_escaped(boss):
 
 def test_a_file_that_cannot_be_read_is_refused_in_the_red_box(boss):
     data = {"sorte": "articles", "fichier": files.upload(b"PK pas un classeur", "stock.xlsx")}
-    page = boss.post(CHECK, data, headers=HTMX).content.decode()
+    page = _seen(boss.post(CHECK, data, headers=HTMX))
     box = re.search(r'<div class="errors" role="alert"[^>]*>(.*?)</div>', page, re.S)
     assert escape(reading.BROKEN) in box[1] and "tbl-empty" not in page
     assert _blue(page) == ["Vérifier"] and "apercu-titre" not in page and TILE in page
@@ -129,7 +134,7 @@ def test_a_file_too_big_is_refused_once(boss):
 
     def answer(**extra) -> str:
         big = files.upload(b"x" * (uploads.MAX_BYTES + 1), "stock.csv")
-        return boss.post(CHECK, {"sorte": "articles", "fichier": big}, **extra).content.decode()
+        return _seen(boss.post(CHECK, {"sorte": "articles", "fichier": big}, **extra))
 
     page = answer(headers=HTMX)
     assert escape(uploads.TOO_BIG) in page and "Choisissez un fichier." not in page
@@ -148,7 +153,7 @@ def test_a_check_without_a_file_never_moves_the_page(boss):
 
 
 def test_a_refused_import_shows_the_preview_up_to_date(boss):
-    page = boss.post(RUN, _data(_article(), jeton="faux"), headers=HTMX).content.decode()
+    page = _seen(boss.post(RUN, _data(_article(), jeton="faux"), headers=HTMX))
     assert '<div class="errors" role="alert"' in page and escape(flow.INVALID_PREVIEW) in page
     assert _title(page) == "Prêt à importer : 1 ligne" and not Article.objects.exists()
 
@@ -167,6 +172,9 @@ def test_the_wait_is_told_and_the_button_is_off(boss):
     assert re.search(waiting.format("Import en cours"), _check(boss, _article()))
     for shown in (page, _check(boss, _article())):
         assert shown.count("data-sending=") == shown.count("data-send-error") == 1
+        # Avant le bouton : au petit téléphone, ce qui le suit passe sous la barre du bas.
+        assert shown.index("data-sending=") < shown.index("data-send-error")
+        assert shown.index("data-send-error") < shown.index('<button type="submit" class="cta')
 
 
 def test_another_file_erases_the_result(boss):

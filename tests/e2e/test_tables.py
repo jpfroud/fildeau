@@ -93,6 +93,8 @@ FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })
 ROWS_ARE_CARDS = "(() => { const r = document.querySelector('.tbl-cards tbody tr'); return !!r "
 ROWS_ARE_CARDS += "&& getComputedStyle(r).display === 'flex' "
 ROWS_ARE_CARDS += "&& !!r.querySelector('td[data-label]'); })()"
+ON_TOP = "e => { const r = e.getBoundingClientRect(); return e.contains("
+ON_TOP += "document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"
 # « Heures par mois », un tableau de chiffres : sa première colonne reste en vue (R-113).
 FIRST_COLUMN_FIXED = "(() => { const c = document.querySelector('.tbl tbody td'); return !!c "
 FIRST_COLUMN_FIXED += "&& getComputedStyle(c).position === 'sticky'; })()"
@@ -340,7 +342,8 @@ def test_the_result_of_a_file_shows_itself(page: Page, screen):
     verify.click()
     waiting = "Vérification en cours… Jusqu'à une minute pour 5\u202f000 lignes."
     expect(page.locator("[data-sending]")).to_have_text(waiting)
-    expect(page.locator("[data-sending]")).to_be_in_viewport()
+    # À l'écran, et pas sous la barre du bas du téléphone : c'est elle qu'on touche en son milieu.
+    assert page.locator("[data-sending]").evaluate(ON_TOP)
     for off in (verify, kind, files):
         expect(off).to_be_disabled()
     held[0].continue_()
@@ -362,6 +365,9 @@ def test_the_result_of_a_file_shows_itself(page: Page, screen):
     shown("Prêt à importer : 1 ligne")
     expect(blue).to_have_text(["Importer 1 ligne"])
     expect(zone.locator(".tbl-tile--ready")).to_have_text("1 À créer")
+    # Le titre des premières lignes s'écrit en largeur, même quand le tableau est en cartes.
+    first = zone.locator(".tbl-import-first caption").bounding_box()
+    assert first and first["width"] > 200 > first["height"]
     _accessible(page)
     _fits(page, back)
 

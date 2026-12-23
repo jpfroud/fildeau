@@ -1368,8 +1368,9 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
   (D-738), `d4091cd7` (deux parcours qui échouaient au hasard), `8e410ec1` (un parcours des Tableaux), `756cd738` (« Changer d'immeuble » garde le clavier),
   `0d65cc8f` (l'occupant du jour, la régie de l'immeuble et « qui et où » : R09-7, R09-12, R09-14, R09-22, D-740).
 - **À revoir avant de réunir**, `a8ce6a43` (« wip ») : le résultat d'un import montré seul, l'attente dite, un seul
-  bouton bleu (R56-8, R56-9, R56-11, P43-4, D-736). Reste à regarder : la marge au-dessus du titre au téléphone
-  (`#apercu`, `site.css`), l'écran « Prêt à importer » aux cinq largeurs, une attente vraiment lente.
+  bouton bleu (R56-8, R56-9, R56-11, P43-4, D-736). Regardé : les erreurs, un refus et « Prêt à
+  importer » (bureau) sont bons. **À revérifier** : sous 1024 px, « Les 5 premières lignes… » s'écrivait une lettre par
+  ligne (défaut né avec R56-6, déjà réuni) ; la règle `.tbl-import-first > caption` est écrite, pas regardée.
 - **Pas commencé** (décidé) :
   - R56-14, seconde moitié : colonnes facultatives « Étage », « Logement » et « Occupant » du modèle des
     interventions sans bon (`apps/tables/imports/interventions.py`, puis `record_occupant`) ; sur la fiche, « Reprise

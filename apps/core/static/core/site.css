@@ -10002,6 +10002,8 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
    la lumière des tuiles du tableau de bord (« --tile-… », lot L8), plus petites au téléphone. */
 #apercu { scroll-margin-top: 1.25rem; } /* l'écran y va : son titre ne touche pas le haut */
 .tbl-import-name { max-width: none; margin: 0.25rem 0 0; }
+/* En cartes sous 1024 px, le tableau n'en est plus un : son titre s'écrivait une lettre par ligne. */
+@media (max-width: 63.99rem) { .tbl-import-first > caption { display: block; text-align: left; } }
 .summary.tbl-import-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: var(--form-width); margin: 0.75rem 0 1rem; }
 .summary :is(.tbl-tile--new, .tbl-tile--ready) { --icon: var(--i-plus-circle); }
 .summary .tbl-tile--known { --icon: var(--i-check-circle); }

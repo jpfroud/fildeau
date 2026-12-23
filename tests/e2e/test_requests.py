@@ -198,6 +198,8 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     start_request()
     own = page.locator("#own-address")
     expect(own).to_be_empty()
+    # « Annuler » : rien de cette demande ne revient à la prochaine ouverture (saisie gardée).
+    page.locator("main").get_by_role("link", name="Annuler").click()
 
     # Son adresse écrite sur sa fiche, puis « Nouvelle intervention » depuis elle.
     page.goto(f"{BASE_URL}/repertoire/?q={token}")

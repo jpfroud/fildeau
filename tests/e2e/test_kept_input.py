@@ -153,6 +153,8 @@ def test_a_new_intervention_comes_back_whole_after_the_menu_and_back(page: Page)
         "Fuite sous l'évier."
     )
     expect(page.locator("#picker-requester.chosen")).to_contain_text(f"Régie Planning {token}")
+    # Le choix revient sans ouvrir de liste de propositions (core/suggestions.js, D-740).
+    expect(page.locator("#suggest-requester li:visible")).to_have_count(0)
     expect(page.locator("#picker-building.chosen")).to_contain_text(f"Rue {token}")
     expect(page.locator("#picker-location.chosen")).to_contain_text("App. 12")
     # La journée des intervenants revient avec son premier jour (chargée à part).

@@ -40,6 +40,7 @@ UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 PLACE_GONE = "Cet immeuble ou ce lieu n'existe plus : effacez les filtres."
+PERSON_GONE = "Cette personne n'est plus au répertoire : effacez les filtres."
 
 # Filtres repliés sous « Plus de filtres » au bureau (N-G11) : ouverts dès que l'un a une valeur
 # ou une erreur.
@@ -109,9 +110,9 @@ class TrackingForm(forms.Form):
         help_text="Numéro, adresse, demandeur, occupant, contact sur place, téléphone, objet, "
         "description, référence du bon ou de la facture.",
     )
-    # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu. Filtre exact (le
-    # champ « Adresse » prend aussi les numéros voisins), gardé en champ caché et écrit au-dessus
-    # de la liste.
+    # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble, d'un lieu ou d'une personne
+    # (R09-6). Filtre exact (le champ « Adresse » prend aussi les numéros voisins, un nom ses
+    # homonymes), gardé en champ caché et écrit au-dessus de la liste.
     immeuble = forms.ModelChoiceField(
         queryset=Building.objects.all(),
         label="Immeuble",
@@ -126,6 +127,13 @@ class TrackingForm(forms.Form):
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PLACE_GONE},
     )
+    personne = forms.ModelChoiceField(
+        queryset=Person.objects.all(),
+        label="Personne",
+        required=False,
+        widget=forms.HiddenInput,
+        error_messages={"invalid_choice": PERSON_GONE},
+    )
 
     def clean(self):
         cleaned = super().clean()
@@ -133,6 +141,12 @@ class TrackingForm(forms.Form):
         if start and end and end < start:
             self.add_error("au", "La fin de la période doit suivre son début.")
         return cleaned
+
+
+def of_person(person) -> Q:
+    """Celles où elle est le contact sur place, et celles du logement qu'elle habite (R09-6)."""
+    homes = Occupancy.objects.on(timezone.localdate()).filter(person=person)
+    return Q(onsite_contact=person) | Q(location__in=homes.values("location"))
 
 
 def _search(text: str) -> Q:
@@ -225,6 +239,8 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(location__building=building)
     if location := filters.get("lieu"):
         found = found.filter(location=location)
+    if person := filters.get("personne"):
+        found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
     return found.select_related("requester", "location__building").order_by(

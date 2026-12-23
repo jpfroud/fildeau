@@ -14,16 +14,12 @@
   {% endif %}
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
-    {% if form.initial.person %}
-      <p>Nouvel occupant : <strong>{{ form.initial.person.name }}</strong></p>
-      <input type="hidden" name="person" value="{{ form.initial.person.pk }}">
-      {% for field in form.visible_fields %}{% if field.name == "start_date" %}
-        <div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>
-      {% endif %}{% endfor %}
-      {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-    {% else %}
-      {% include "core/form.html" %}
-    {% endif %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    {# Le sélecteur du contact d'une intervention (R09-5) ; le lieu, pour ses propositions. #}
+    <div id="picker-location"><input type="hidden" name="location_id" value="{{ location.pk }}"></div>
+    {% include picker.template with picker=picker %}
+    <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
+    {% if form.previous %}<div class="field{% if form.previous_start.errors %} has-error{% endif %}">{{ form.previous_start.as_field_group }}</div>{% endif %}
     <div class="actions">
       <button type="submit" class="cta i-check">Enregistrer le nouvel occupant</button>
       <a class="button secondary" href="{% url 'directory:location' location.pk %}">Annuler</a>

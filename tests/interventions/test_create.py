@@ -224,7 +224,7 @@ def test_existing_occupant_is_never_replaced_by_a_call(office, bureau):
     _created(response)
     assert logement.occupancies.get().person == occupant
     follow = office.get(response.url).content.decode()
-    assert "Nouvel occupant" in follow
+    assert "Autre Personne y habite maintenant" in follow  # la question est au bureau (D-782)
 
 
 def test_existing_building_is_not_changed_by_a_request(office):

@@ -103,7 +103,8 @@ def _link_account(page: Page) -> list[str]:
     search.fill("Main")
     search.press("Enter")
     page.get_by_label(re.compile("MO-01")).check()
-    page.get_by_role("button", name="Choisir cet article").click()
+    with page.expect_navigation():  # « MO-01 » se lit déjà dans la liste, avant l'envoi (D-662)
+        page.get_by_role("button", name="Choisir cet article").click()
     expect(page.locator(".bx-article").get_by_text("MO-01", exact=False).first).to_be_visible()
     return refusals
 

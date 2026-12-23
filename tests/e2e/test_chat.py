@@ -131,7 +131,8 @@ def _browser(browser: Browser, username: str, viewport=DESK) -> Iterator[Page]:
 def _create_group(page: Page, name: str, *members: str) -> str:
     """« Nouveau groupe » : nom et membres ; la conversation s'ouvre. Rend son adresse."""
     page.goto(f"{BASE_URL}/discussions/")
-    page.locator("main").get_by_role("link", name="Nouveau groupe").click()
+    # En tête de la page ; une liste vide le propose aussi dans sa carte (D-606).
+    page.locator("main").get_by_role("link", name="Nouveau groupe").first.click()
     page.get_by_label(_label("Nom du groupe")).fill(name)
     for member in members:
         page.get_by_label(member, exact=True).check()

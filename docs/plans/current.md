@@ -1597,6 +1597,11 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
   passe finale des textes. Rien n'est poussé.
 - **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
 
+## Recherche et « Suivi » : recette finale, partie R (23.12.2026, D-793 à D-797) — branche locale `recette-recherche`, sans PR
+
+- **Fait** (partie de `ff333cf8`, un commit par point, aucune migration) : un nom et une rue ensemble trouvent le travail (D-793) ; l'occupante du jour du travail (D-794) ; la rue tapée avant sa commune (D-795) ; filtre « Intervenant » de « Suivi » (D-796) ; nom de la personne qui a signé, « Signé par … » sur la ligne trouvée (D-797).
+- **Reste, dans cet ordre** (numéros réservés D-798 à D-800) : une intervention terminée en jaune « À facturer » au bureau (R22-6) ; les grands nombres avec l'apostrophe (R22-9) ; « 20260309 » tapé sans tiret (P43-8) ; le temps de chaque recherche, à mesurer puis à corriger (R22-5). Pas encore lancés sur ces commits : la suite entière et les parcours de la recherche générale dans le navigateur.
+
 ## Entretiens et occupants : recette finale, partie M (22 et 23.12.2026, D-776 à D-785) — branche locale `recette-entretiens`, sans PR
 
 Demandé par la session principale (partie M de `corrections-tour-1.md`, hors dépôt). Branche depuis

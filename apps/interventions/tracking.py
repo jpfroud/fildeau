@@ -13,7 +13,18 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.db.models import Case, DateField, Exists, F, IntegerField, OuterRef, Q, Value, When
+from django.db.models import (
+    Case,
+    DateField,
+    Exists,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
 from django.utils.choices import flatten_choices
@@ -32,7 +43,7 @@ from apps.directory.search import (
 )
 
 from . import overdue
-from .models import Assignment, Intervention, Priority, Status, TimeEntry
+from .models import Assignment, Intervention, Priority, Status, TimeEntry, Visit
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
@@ -147,8 +158,8 @@ class TrackingForm(forms.Form):
         label="Rechercher",
         required=False,
         max_length=100,
-        help_text="Numéro, adresse, demandeur, occupant, contact sur place, téléphone, objet, "
-        "description, référence du bon ou de la facture.",
+        help_text="Numéro, adresse, demandeur, occupant, contact sur place, personne qui a signé, "
+        "téléphone, objet, description, référence du bon ou de la facture.",
     )
     # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble, d'un lieu ou d'une personne
     # (R09-6). Filtre exact (le champ « Adresse » prend aussi les numéros voisins, un nom ses
@@ -222,15 +233,19 @@ _READ = ("subject", "description", "work_order_ref", "invoice_ref")
 
 def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
     """Chaque mot tapé, et où il se trouve hors de l'adresse : le nom du demandeur, du contact sur
-    place ou de l'occupant, l'objet, la description, une référence ; un nombre d'au moins quatre
-    chiffres, aussi un morceau du numéro. Les petits mots sont ignorés dès qu'un autre est tapé. Le
-    plus long d'abord : le plus rare, il épargne aux autres presque toutes les lignes."""
+    place, de l'occupant ou de qui a signé (R60-3), l'objet, la description, une référence ; un
+    nombre d'au moins quatre chiffres, aussi un morceau du numéro. Les petits mots sont ignorés dès
+    qu'un autre est tapé. Le plus long d'abord : le plus rare, il épargne aux autres presque toutes
+    les lignes."""
     typed = typed_words(text)
-    written = search.each_matching(search.full_text(*_READ), [word.text for word in typed])
+    read = [word.text for word in typed]
+    written = search.each_matching(search.full_text(*_READ), read)
+    signed = search.each_matching("signer_name", read)
     found = []
-    for word, in_text in zip(typed, written, strict=True):
+    for word, in_text, signer in zip(typed, written, signed, strict=True):
         named = Q(name_key__regex=word.name)
         places = Q(requester__in=Requester.objects.filter(named)) | in_text
+        places |= Q(pk__in=Visit.objects.filter(signer).values("intervention"))
         places |= _of_people(Person.objects.filter(named))
         if len(word.text) >= 4 and word.text.isdigit():
             places |= Q(number__contains=word.text)
@@ -282,10 +297,23 @@ def _search(text: str) -> Q:
     return condition
 
 
+def _found(queryset, text: str):
+    """La liste réduite à ce qui est cherché. ``signed_by`` : qui a signé, quand son nom a un des
+    mots tapés ; la ligne trouvée le dit (« Signé par … »), les autres n'en disent rien (D-797)."""
+    found = queryset.filter(_search(text))
+    words = [word.text for word in typed_words(text) if not word.small]
+    if not words:
+        return found
+    named = functools.reduce(operator.or_, search.each_matching("signer_name", words))
+    signed = Visit.objects.filter(named, intervention=OuterRef("pk"))
+    last = signed.order_by("-recorded_at", "-pk").values("signer_name")[:1]
+    return found.annotate(signed_by=Subquery(last))
+
+
 def searched(queryset, params) -> tuple:
     """Liste réduite à la recherche « q » (M5, D-140) : la même recherche que le suivi."""
     text = (params.get("q") or "").strip()[:100]
-    return (queryset.filter(_search(text)) if text else queryset), text
+    return (_found(queryset, text) if text else queryset), text
 
 
 def search_context(text: str) -> dict:
@@ -351,7 +379,7 @@ def filter_interventions(queryset, filters: dict):
     if person := filters.get("personne"):
         found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
-        found = found.filter(_search(text))
+        found = _found(found, text)
         order += _street_first(text)
     order += today_first(timezone.localdate())
     return found.select_related("requester", "location__building").order_by(*order)

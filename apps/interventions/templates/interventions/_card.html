@@ -7,6 +7,7 @@ la réception), l'adresse, et en petit le numéro et le demandeur. De 768 à 102
 (site.css). Dès 1024 px, les listes reprennent leurs colonnes et la carte s'efface ; la recherche la
 garde (« alone »).
 L'état d'une urgence ouverte (« Sans réponse ») suit l'état, quand la page donne ``urgent_states``.
+« Signé par … » seulement quand la recherche l'a trouvée par ce nom (R60-3, ``signed_by``).
 Paramètres : intervention ; when_label, mot devant la date (« Dernier rendez-vous ») ; extra,
 gabarit de la ligne en plus selon la page, et extra_icon, son icône ; alone, carte hors d'un
 tableau.
@@ -15,7 +16,7 @@ tableau.
   <span class="iv-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_urgent_state.html" %}{% include "interventions/_overdue.html" %}</span>
   <span class="iv-when i-calendar">{% with appointment=intervention.appointment %}<span>{% if when_label %}{{ when_label }} : {% endif %}{% if appointment %}{{ appointment.short }}{% elif intervention.is_maintenance and intervention.due_date %}{% include "interventions/_due_date.html" %}{% elif when_label %}aucun{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span>{% endwith %}</span>
   <span class="iv-where i-pin"><span class="clamp-2">{{ intervention.location.building.street_line }}{% if intervention.location.place %}, {{ intervention.location.place }}{% endif %}</span></span>
-  <span class="iv-meta">{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %}{% endif %}<span class="iv-num">{{ intervention.number }}</span><span class="iv-who">{{ intervention.requester.name }}</span></span>
+  <span class="iv-meta">{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %}{% endif %}<span class="iv-num">{{ intervention.number }}</span><span class="iv-who">{{ intervention.requester.name }}</span>{% if intervention.signed_by %}<span class="iv-signer">Signé par {{ intervention.signed_by }}</span>{% endif %}</span>
   {% if extra %}<span class="iv-extra{% if extra_icon %} {{ extra_icon }}{% endif %}"><span>{% include extra %}</span></span>{% endif %}
   {% include "interventions/_row_go.html" %}
 </div>

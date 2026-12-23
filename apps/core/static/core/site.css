@@ -3180,6 +3180,8 @@ table.row-table td.iv-cell { display: none; }
 :is(.iv-when, .iv-where, .iv-extra)::before { width: 1rem; height: 1rem; margin-top: 0.15rem; background-color: var(--cyan); }
 .iv-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
 .iv-num { font-weight: 600; }
+/* Trouvée par le nom de qui a signé (R60-3) : la raison, un peu plus claire que le reste. */
+.iv-signer { color: var(--text); }
 .iv-extra { grid-area: extra; font-size: 0.85rem; }
 .iv-extra::before { margin-top: 0.05rem; }
 .iv-extra > span { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; }
@@ -3226,6 +3228,7 @@ table.row-table td.iv-cell { display: none; }
   .iv-where { order: 5; flex: 1 1 0; }
   .iv-when { order: 6; flex: none; }
   .iv-who { order: 7; flex: 0 1 auto; max-width: 13rem; overflow: hidden; color: var(--muted); font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+  .iv-signer { order: 8; flex-basis: 100%; font-size: 0.85rem; }
   .iv-extra { order: 8; flex-basis: 100%; }
   /* « Dernier rendez-vous : du 04.01 au 06.01.2027, journée » ne laissait que onze lettres à
      l'adresse : elle a sa rangée (R12-6). */

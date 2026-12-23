@@ -80,7 +80,7 @@
                   <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
                   {# La date dit si c'est le rendez-vous ou la réception, comme la carte (N-G11). #}
                   <td class="row-when">{{ cells.1 }}<span class="hint">{% if intervention.appointment_start_date %}Rendez-vous{% else %}Réception{% endif %}</span></td>
-                <td><span class="clamp-2">{{ cells.2 }}</span></td>
+                <td><span class="clamp-2">{{ cells.2 }}</span>{% if intervention.signed_by %}{% include "interventions/_signed_by.html" %}{% endif %}</td>
                 <td>{{ cells.3 }}</td>
                 <td class="row-where">{{ cells.4|linebreaksbr }}</td>
                 <td><span class="pills"><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_urgent_state.html" %}{% include "interventions/_overdue.html" %}</span></td>

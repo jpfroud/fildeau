@@ -491,7 +491,10 @@ def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, o
     }
     response = login_client(bureau).post(url, data)
     assert response.status_code == 302
-    said = [message.message for message in get_messages(response.wsgi_request)]
+    shown = list(get_messages(response.wsgi_request))
+    # La confirmation d'abord : une alerte avant elle se lit comme un envoi raté (R15-1, D-812).
+    assert [message.level_tag for message in shown][:2] == ["success", "warning"]
+    said = [message.message for message in shown]
     busy = f"Attention : {technicien.display_name} a déjà l'intervention {other.number} le "
     assert any(text.startswith(busy) for text in said), said
     for text in said:

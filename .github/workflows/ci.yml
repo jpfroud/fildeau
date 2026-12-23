@@ -153,8 +153,9 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-24.04
-    # 30 min depuis le 22.12.2026 (20 avant) : 255 parcours en 15 min, trois lots en ajoutent.
-    timeout-minutes: 30
+    # 45 min depuis le 23.12.2026 (30 avant), comme les essais unitaires : 400 parcours en 25 min
+    # environ, et chaque échec attend ses 30 s ; coupé à 30 min, le job ne nommait aucun échec.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328

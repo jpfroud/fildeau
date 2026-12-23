@@ -3403,6 +3403,9 @@ fieldset.choices { margin-bottom: 1rem; }
   font-weight: 400;
   cursor: pointer;
 }
+/* Choix impossible (R34-1) : grisé, sa raison dans l'aide du groupe. */
+.radios label:has(> input:disabled) { color: #7f93a1; cursor: default; }
+.radios input:disabled { opacity: 0.45; }
 /* Pas la marge d'un libellé posé au-dessus de son champ : les rangées de choix se touchent (D-405). */
 .field .radios label { margin-bottom: 0; }
 input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }

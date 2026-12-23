@@ -613,6 +613,36 @@ def test_the_gestures_come_into_view_and_the_notes_stay_folded(page: Page):
     logout(page)
 
 
+def test_a_priced_document_says_why_the_team_cannot_see_it(page: Page):
+    """Recette R34-1 : « Contient des prix » coché, « Montré à l'équipe » est grisé et la raison
+    est écrite avec les deux choix ; décochée, l'aide du groupe revient."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Atelier {token}")
+    page.goto(f"{BASE_URL}/chantiers/{number}/documents/ajouter/")
+    choices = page.get_by_role("group", name="Visibilité")
+    prices = page.get_by_label(_label("Contient des prix"))
+    office, team = (
+        choices.get_by_label(name, exact=True) for name in ("Bureau seulement", "Montré à l'équipe")
+    )
+    usual = "Montré à l'équipe : l'équipe du chantier le voit au téléphone."
+    why = "Montré à l'équipe : impossible avec des prix."
+    colour = "(input) => getComputedStyle(input.closest('label')).color"
+    expect(choices).to_contain_text(usual)
+    assert team.evaluate(colour) == office.evaluate(colour)
+    prices.check()
+    expect(team).to_be_disabled()
+    expect(choices).to_contain_text(why)
+    expect(choices).not_to_contain_text(usual)
+    assert team.evaluate(colour) != office.evaluate(colour)
+    _accessible(page)
+    prices.uncheck()
+    expect(team).to_be_enabled()
+    expect(choices).to_contain_text(usual)
+    expect(choices).not_to_contain_text(why)
+    logout(page)
+
+
 def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
     """Relecture iOS R-127 (D-539) : « Modifier la liste des étapes habituelles », dans « Nouveau
     chantier », s'ouvre dans un nouvel onglet ; ce qui est déjà tapé reste dans le premier. La

@@ -56,14 +56,18 @@ FULL = {
 # décision 30, look-c n° 11) : la page tient encore.
 DESK_TALL = {"width": 1440, "height": 1000}
 FULL_TALL = {selector: count + 2 for selector, count in FULL.items()}
-# Copie les lignes montrées d'une liste jusqu'à ``count`` ; rend le nombre de lignes montrées
-# (celles d'un écran plus haut restent cachées).
+# 1920 × 1080, moins le haut du navigateur : les échéances d'abord, à côté du planning (D-726).
+DESK_WIDE = {"width": 1920, "height": 950}
+FULL_WIDE = FULL | {"ul.ws-deadline-rows": 5}
+# Copie les lignes montrées d'une liste jusqu'à ``count`` (et le dit à la feuille de style) ; rend
+# le nombre de lignes montrées (celles d'un écran plus haut restent cachées).
 FILL = """(list, count) => {
   const shown = () => [...list.children].filter((row) => getComputedStyle(row).display !== 'none');
   const rows = shown();
   while (rows.length && shown().length < count) {
     list.append(rows[shown().length % rows.length].cloneNode(true));
   }
+  list.className = list.className.replace(/lines-\\d+/, `lines-${list.children.length}`);
   return shown().length;
 }"""
 # Le planning de même : ``count`` lignes copiées ou retirées, un rendez-vous chacune.
@@ -232,7 +236,9 @@ def _urgent_request(page: Page, token: str) -> str:
     return NUMBER.search(page.url).group(1)
 
 
-@pytest.mark.parametrize(("size", "full"), [(DESK_720, FULL), (DESK_TALL, FULL_TALL)])
+@pytest.mark.parametrize(
+    ("size", "full"), [(DESK_720, FULL), (DESK_TALL, FULL_TALL), (DESK_WIDE, FULL_WIDE)]
+)
 def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     page: Page, size: dict, full: dict
 ):
@@ -263,7 +269,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     planning.evaluate(FILL_PLANNING, PLANNING_ROWS)
     sizes = page.evaluate(MEASURE)
     # Rien ne défile sur 1280 × 720 (D-138), ni sur un écran haut avec ses deux lignes de plus par
-    # bloc, et les six employés se voient en entier (D-454).
+    # bloc, ni sur un grand écran, et les six employés se voient en entier (D-454).
     assert sizes["page"][0] <= size["width"], sizes
     assert sizes["page"][1] <= size["height"], sizes
     assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
@@ -283,9 +289,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     # planning grandissent d'autant, aucune échéance n'est coupée (I-18, D-454).
     desk.locator(".dash-urgent ul.dash-rows").evaluate(LONGEST_URGENT)
     longer = page.evaluate(MEASURE)
-    # Sur l'écran haut de 1 440 px (décision 30 de look-c), la colonne de droite est assez large
-    # pour garder ces textes sur une ligne : rien n'a à grandir, rien n'est coupé.
-    assert size == DESK_TALL or longer["side"][1] > sizes["side"][1], longer
+    # Dès 1 440 px (décision 30 de look-c), la colonne de droite est assez large pour garder ces
+    # textes sur une ligne : rien n'a à grandir, rien n'est coupé.
+    assert size != DESK_720 or longer["side"][1] > sizes["side"][1], longer
     assert longer["deadlines"] <= longer["side"][1], longer
     assert longer["side"] == pytest.approx(longer["planning"], abs=1), longer
     # Plus d'employés : la carte grandit et la page défile, aucune ligne coupée ni cachée (D-454).

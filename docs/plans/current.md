@@ -1356,6 +1356,30 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
     `0011_meetings` (spécification 025) dépendent toutes de `0008_vehicles` ; les mettre à la suite, chacune avec les
     types des précédentes, et ranger les types neufs dans `tests/notifications/test_role_change.py`.
 
+## Recette des chantiers, `recette-chantiers` (22 et 23.12.2026) — branche locale, sans PR
+
+Corrections de la recette sur les chantiers (constats R17, R28, R31 à R40, R46), dans la copie `fildeau-chantiers`,
+partie de `1b0e2577` et réunie plusieurs fois avec `affichage-groupe-3` (dernière fois : `e8b0f349`, par `bb1d596d`).
+Décisions D-671 à D-685, D-801 à D-803 ; exigences 011 FR-096 à FR-102, 012 FR-032, 015 FR-045, 018 FR-034 à FR-036.
+Aucune migration ajoutée par cette branche.
+
+- **Fait** : deux personnes qui corrigent le même chantier ; dernier jour d'une étape finie ; chantier facturé (travaux
+  en plus, devis) ; récapitulatif et impression ; photos en grand et choix des photos ; équipe d'une étape ; « Voir les
+  jours » ; « Décaler la suite » (D-801) ; « Votre étape » (D-802) ; carte d'une étape comme s1-10 (D-803).
+- **Reste, dans cet ordre** : R34-2 (l'ouvrier retire son document le jour même ; D-804, essais négatifs par rôle, le
+  bureau doit pouvoir le retrouver) ; R35-1 (travaux en plus à classer, dans la liste et « À facturer » ; D-805) ;
+  R35-2, R34-3 ; puis R31-2, R31-6, R31-10, R34-1, R34-4, R35-5, R35-6, R37-3, R37-4, R37-5, R39-8.
+- **Reste sur la carte d'une étape** : amener le menu « ⋯ » dans l'écran quand il s'ouvre en bas (`shell.js`), replier
+  de nouveau les observations au téléphone après un échange HTMX (`field.js`).
+- **Essais** : sur `6b809dff`, essai large hors navigateur, 4588 réussis et 3 échecs : un essai de cette branche, adapté ;
+  `tests/directory/test_suggestions.py`, corrigé dans `e8b0f349` ; `test_a_thousand_interventions_in_under_30_seconds`,
+  64 s sur un PC chargé, **à relancer seul**. Sur la carte (`0e96f7f9`) : 347 réussis (les fichiers qui la lisent) ;
+  navigateur, polices de la CI : chantiers 6, suivi financier 3, sous-traitants 2, réussis ; un passage du suivi
+  financier avait échoué parce que l'essai n'attendait pas la réponse de « Coût horaire » : attente corrigée, relancé.
+  ruff et `makemigrations --check` propres.
+- **Pas vérifié** : la suite entière depuis `bb1d596d` ; Bandit et `migration_safety` depuis les réunions ; parcours
+  « Documents », terrain et stabilisation ; la feuille imprimée d'un chantier avec la nouvelle carte ; vrai iPhone.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

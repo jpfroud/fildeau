@@ -17,7 +17,7 @@ from django.utils.html import escape
 
 from apps.directory.models import Building
 from apps.interventions import billing, meetings
-from apps.interventions.models import Absence, Status
+from apps.interventions.models import Absence, Intervention, Priority, Status
 from apps.interventions.planning import find_conflicts
 from apps.notifications import services, urgent, views, views_urgent
 from apps.notifications.models import (
@@ -420,6 +420,23 @@ def test_the_office_reads_who_will_not_be_alerted(login_client, bureau, technici
     assert silent in client.get(detail).content.decode()
     _device(technicien_b, 99)
     assert silent not in client.get(detail).content.decode()
+
+
+def test_an_urgent_request_to_plan_leads_with_the_urgency(login_client, bureau, open_request):
+    """Constat R16-3 : une intervention urgente pas encore planifiée met la carte « Urgence » en
+    tête, « Envoyer en urgence » en bouton bleu ; « Planifier » vient en second."""
+    detail = reverse("interventions:detail", args=[open_request.number])
+    send = reverse("notifications:dispatch", args=[open_request.number])
+    client = login_client(bureau)
+    page = client.get(detail).content.decode()
+    assert 'class="button sheet-plan"' in page
+    assert page.index('class="sheet-facts"') < page.index(f'href="{send}"')
+    Intervention.objects.filter(pk=open_request.pk).update(priority=Priority.URGENT)
+    page = client.get(detail).content.decode()
+    assert 'class="button secondary sheet-plan"' in page
+    assert f'<a class="button" href="{send}">Envoyer en urgence</a>' in page
+    assert page.index(f'href="{send}"') < page.index('class="sheet-facts"')
+    assert page.count(f'href="{send}"') == 1
 
 
 def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):

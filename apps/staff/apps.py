@@ -16,6 +16,7 @@ class StaffConfig(AppConfig):
 
         from . import (
             getting_started,
+            readiness,
             signals,  # noqa: F401  (une fiche pour chaque compte créé)
         )
         from .holidays import closed_days
@@ -42,6 +43,10 @@ class StaffConfig(AppConfig):
         # suite sous le message d'un réglage enregistré (D-721).
         extensions.register_home_box(getting_started.home_box)
         follow_up.register(getting_started.follow_up)
+        # Qui n'a pas activé ses alertes, à la fin de « À faire pour démarrer » (constat P50-2).
+        getting_started.register(
+            getting_started.Step("alertes", "staff:list", readiness.alerts_step)
+        )
         # Demandes en attente d'une personne qui part (lot L6, D-540).
         open_work.register(open_work.LEAVES, waiting_leaves)
 

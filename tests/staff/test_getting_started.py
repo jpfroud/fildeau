@@ -18,6 +18,7 @@ from django.utils import timezone
 from apps.accounts import two_factor
 from apps.accounts.models import TwoFactor
 from apps.core.models import SiteSettings, WorkingDay
+from apps.notifications.models import Device
 from apps.staff import getting_started
 from apps.staff.models import LeaveEntitlement, StaffSettings
 from tests.accounts.conftest import TWO_FACTOR_URL, code_for, pending_secret
@@ -70,6 +71,19 @@ def _name_the_company(client):
     )
 
 
+def _ready(employee) -> None:
+    """L'employé du terrain s'est connecté et a activé ses alertes (constat P50-2)."""
+    employee.last_login = timezone.now()
+    employee.save(update_fields=["last_login"])
+    Device.objects.create(
+        user=employee,
+        endpoint=f"https://fcm.googleapis.com/fcm/send/appareil-fictif-{employee.pk}",
+        p256dh="BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+        auth="A" * 22,
+        name="Chrome sur Android",
+    )
+
+
 def _everything_set(employee, direction) -> None:
     SiteSettings.objects.update_or_create(
         pk=1, defaults={"company_name": "Exemple Sanitaire SA", "absences_tracked": True}
@@ -79,6 +93,7 @@ def _everything_set(employee, direction) -> None:
     LeaveEntitlement.objects.create(
         employee=employee, year=2026, days=Decimal("25"), updated_by=direction
     )
+    _ready(employee)
 
 
 def test_the_direction_sees_what_is_missing_in_order_with_a_link(login_client, direction):
@@ -144,6 +159,7 @@ def test_the_next_one_comes_after_it_then_the_list_starts_again(
     LeaveEntitlement.objects.create(
         employee=technicien, year=2026, days=Decimal("25"), updated_by=direction
     )
+    _ready(technicien)
     SiteSettings.objects.create(pk=1, absences_tracked=True)
     StaffSettings.objects.all().delete()
     saved = client.post(reverse("staff:holidays"), holidays, follow=True)
@@ -246,6 +262,7 @@ def test_the_card_shrinks_then_goes_away_once_everything_is_set(
     LeaveEntitlement.objects.create(
         employee=technicien, year=2026, days=Decimal("25"), updated_by=direction
     )
+    _ready(technicien)
     SiteSettings.objects.filter(pk=1).update(absences_tracked=True)
     page = _home(client)
     assert CARD not in page and "À faire pour démarrer" not in page

@@ -15,6 +15,10 @@
   <p class="detail-received">{% if intervention.is_maintenance and intervention.due_date %}Créée automatiquement le {{ intervention.created_at|date:"d.m.Y" }} pour l'échéance du {{ intervention.due_date|date:"d.m.Y" }}{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}{% endif %}</p>
   {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait ; les passages à gauche sous l'urgence et les pièces jointes sur toute la largeur, dessous (liste t1, V3) ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
   <div class="sheet-grid">
+    {% if urgent_first %}<div class="sheet-urgency sheet-urgency--first">
+      {# Urgente pas encore planifiée (constat R16-3) : la carte « Urgence » en tête, à l'ordinateur comme au téléphone ; « Envoyer en urgence » y est le bouton bleu. #}
+      {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
+    </div>{% endif %}
     <div class="sheet-facts">
     <dl class="details">
       <dt>Rendez-vous</dt>
@@ -72,7 +76,7 @@
     {# Les boutons après les faits (R-133) ; dès 1280 px, au-dessus des deux colonnes. Au téléphone, « Planifier », « Changer le rendez-vous » ou « Reprogrammer » sur toute la largeur, puis « Marquer « Terminée » », « Facturer » ou « État et facturation » et « Modifier » côte à côte ; « Annuler l'intervention », plus discret, au bout de la rangée (sa ligne au téléphone), tant que l'intervention n'est pas finie ; le journal, le rapport et son envoi passent dans la carte « Rapport », sous le compte rendu (relecture de la PR 77). Sur ordinateur et tablette, la carte est cachée : d'abord les boutons principaux, puis, plus discrets et d'un bloc, « Rapport PDF », « Envoyer le rapport » et « Journal », enfin « Annuler l'intervention », à part (relecture du 22.12.2026). #}
     <div class="sheet-buttons">
     <div class="actions sheet-actions">
-      {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">{% if intervention.appointment %}Changer le rendez-vous{% else %}Planifier{% endif %}</a>{% endif %}
+      {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button{% if urgent_first %} secondary{% endif %} sheet-plan" href="{% url 'interventions:plan' intervention.number %}">{% if intervention.appointment %}Changer le rendez-vous{% else %}Planifier{% endif %}</a>{% endif %}
       {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer «&nbsp;Terminée&nbsp;»</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
       <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
       <span class="sheet-tools desk-report">
@@ -87,7 +91,7 @@
     <p class="hint send-report-status desk-report" id="envoi-rapport-haut" role="status" data-send-report-status></p>
     <script src="{% static 'exports/send_report.js' %}" defer></script>
     </div>
-    {% if detail_boxes %}<div class="sheet-urgency">
+    {% if detail_boxes and not urgent_first %}<div class="sheet-urgency">
       {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici ; après les faits et les boutons (R-133). #}
       {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
     </div>{% endif %}

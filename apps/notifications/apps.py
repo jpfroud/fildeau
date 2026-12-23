@@ -39,6 +39,7 @@ class NotificationsConfig(AppConfig):
 
         # Téléphone perdu (lot L6, D-541) : un compte dont on ferme les sessions perd ses appareils.
         devices.register(services.forget_devices)
+        devices.register_reader(services.with_devices)
         # Compte qui quitte le Bureau ou la Direction (D-549) : les lignes réservées à son rôle.
         roles.register(services.forget_reserved)
         extensions.register_planning_listener(planning.on_planning_changed)

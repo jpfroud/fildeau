@@ -28,7 +28,7 @@
   {% if week.state.detail %}<p class="hint ts-state-detail">{{ week.state.detail }}</p>{% endif %}
   {% if person %}
     {% if differs %}<p class="notice ts-differs">Écart avec le calcul du moment : {{ differs|join:", " }}. Le relevé validé reste ce qui est affiché et exporté.</p>{% endif %}
-    {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
+    {% if refusal and not refusal_told %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
     {% if pending %}<p class="hint ts-state-detail">{{ pending }} demande{{ pending|pluralize }} de correction en attente pour cette semaine. <a href="#ts-person-requests">Voir les demandes</a></p>{% endif %}
     {% if not direction and week.state.due and not week.validation and not refusal %}<p class="hint ts-state-detail">La Direction valide les semaines.</p>{% endif %}
   {% endif %}

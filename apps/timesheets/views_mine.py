@@ -48,18 +48,20 @@ def mine(request):
             else ""
         ),
     )
-    found = CorrectionRequest.objects.filter(worker=user).select_related("worker", "answered_by")
+    # En attente d'abord : le lien « Demande en attente » d'un jour les trouve toujours (R42-5).
+    found = views.pending_first(CorrectionRequest.objects.filter(worker=user))
     requests = [
         pages.request_row(
             item,
             withdraw_url=reverse("timesheets:my_request_withdraw", args=[item.pk]),
         )
-        for item in found.order_by("-created_at", "-pk")[:MY_REQUESTS]
+        for item in found[:MY_REQUESTS]
     ]
     context = {
         "week": week,
         "overtime": rows,
-        "overtime_add": reverse("timesheets:my_overtime_add"),
+        "timer": pages.running_timer(user, viewer=user, now=now),
+        "overtime_add": views.day_url(reverse("timesheets:my_overtime_add"), monday, week.today),
         "requests": requests,
         "request_url": reverse("timesheets:my_request_new"),
     }
@@ -75,7 +77,7 @@ def my_overtime_add(request):
         request,
         request.user,
         action=reverse("timesheets:my_overtime_add"),
-        back_url=reverse("timesheets:mine"),
+        back_url=views.back_week("timesheets:mine", request),
         title="Noter des heures supplémentaires",
         done=_mine_url,
     )
@@ -97,7 +99,7 @@ def my_request_new(request):
     la Direction est notifiée."""
     now = timezone.localtime()
     form = CorrectionForm(request.POST or None)
-    day = views.form_day(request, form, now.date())
+    day = views.form_day(request, now.date())
     form.initial["day"] = day
     if request.method == "POST" and form.is_valid():
         try:
@@ -115,6 +117,8 @@ def my_request_new(request):
     context = {
         "form": form,
         "counted": pages.day_view(request.user, day, viewer=request.user, now=now),
+        "timer": pages.running_timer(request.user, viewer=request.user, now=now),
+        "back_url": views.back_week("timesheets:mine", request),
     }
     return render(request, "timesheets/request_form.html", context)
 

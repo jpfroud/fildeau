@@ -42,6 +42,7 @@ class OvertimeForm(OnceForm):
         queryset=Worksite.objects.none(),
         empty_label="Aucun",
         help_text="Un chantier où vous travaillez ce jour-là.",
+        error_messages={"invalid_choice": "Ce chantier n'est pas prévu ce jour-là."},
     )
     note = forms.CharField(
         label="Remarque",

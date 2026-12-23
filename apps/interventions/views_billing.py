@@ -281,6 +281,9 @@ def hours(request, number):
     intervention = visible_intervention(request, number)
     done_work = request.GET.get("fait") == "1"
     initial = {"version": intervention.version}
+    first = intervention.appointment_start_date
+    if first is not None and first <= timezone.localdate():
+        initial["day"] = first  # le jour du rendez-vous, déjà mis (constat R42-3, D-841)
     if done_work and request.method == "GET":
         initial |= _done_work_initial(intervention)
     form = OfficeHoursForm(

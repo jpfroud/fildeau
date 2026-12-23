@@ -28,7 +28,7 @@ from apps.core.audit import record
 from apps.core.templatetags.texts import de
 from apps.interventions import fieldwork
 from apps.interventions.appointments import WEEKDAYS
-from apps.interventions.planning import name_order
+from apps.interventions.planning import TITLE_LEAD, monday_of, name_order, week_title
 from apps.staff.employees import check_direction
 
 from . import days, guard, notify, rules
@@ -392,6 +392,56 @@ class Week:
     def with_requests(self) -> tuple[Row, ...]:
         """Confirmation (D-377) : parmi elles, une demande de correction encore en attente."""
         return tuple(row for row in self._to_validate() if row.pending)
+
+
+@dataclass(frozen=True)
+class LateWeek:
+    """Une semaine finie où il reste des heures à valider, et pour combien de personnes."""
+
+    monday: date
+    count: int
+
+    @property
+    def dates(self) -> str:
+        return week_title(self.monday).removeprefix(TITLE_LEAD)
+
+
+# Au-delà, le nombre suffit : la plus ancienne se règle d'abord.
+LATE_SHOWN = 8
+
+
+@dataclass(frozen=True)
+class Late:
+    """Les semaines en retard, la plus ancienne d'abord ; ``more`` : celles qui suivent."""
+
+    weeks: tuple[LateWeek, ...] = ()
+    more: int = 0
+
+
+def late_weeks(today: date, *, shown: date) -> Late:
+    """Les semaines finies pas encore validées pour toute l'équipe, sauf celle que la page montre
+    (constat R41-1, D-841) : une semaine oubliée peut encore changer et ne se voyait qu'en
+    reculant. Depuis l'entrée de chacun et le début du suivi ; trois lectures."""
+    people = tracked_people()
+    employments = days.employments(people, today=today)
+    last = monday_of(today) - timedelta(days=7)
+    done = set(
+        WeekValidation.objects.filter(
+            worker__in=people, reopened_at__isnull=True, monday__lte=last
+        ).values_list("worker_id", "monday")
+    )
+    counts: dict[date, int] = {}
+    for person in people:
+        employment = employments[person.pk]
+        if employment.since is None:
+            return Late()  # rien n'est encore suivi
+        monday = monday_of(max(employment.first, employment.since))
+        while monday <= last:
+            if monday != shown and (person.pk, monday) not in done:
+                counts[monday] = counts.get(monday, 0) + 1
+            monday += timedelta(days=7)
+    found = tuple(LateWeek(monday, counts[monday]) for monday in sorted(counts))
+    return Late(found[:LATE_SHOWN], max(len(found) - LATE_SHOWN, 0))
 
 
 def week_rows(monday: date, *, now: datetime) -> Week:

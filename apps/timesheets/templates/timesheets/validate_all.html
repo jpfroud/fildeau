@@ -14,6 +14,8 @@
       {% if zero %}<p class="notice">Sans aucune heure notée&nbsp;: {% for row in zero %}{{ row.person.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
       {% if asked %}<p class="notice">Demande de correction en attente&nbsp;: {% for row in asked %}{{ row.person.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'timesheets:requests' %}">Voir les demandes</a></p>{% endif %}
     {% endwith %}
+    {# Constat R41-3 : les totaux se relisent ici, avant de valider tout le monde. #}
+    <ul class="ts-confirm-totals">{% for row in week.rows %}{% if row.to_validate %}<li><span>{{ row.person.display_name }}</span> <strong>{{ row.total }}</strong></li>{% endif %}{% endfor %}</ul>
     <p class="hint">Pour revenir en arrière, il faudra rouvrir la semaine de chaque personne.</p>
     <form method="post" action="{% url 'timesheets:validate_all' %}">
       {% csrf_token %}

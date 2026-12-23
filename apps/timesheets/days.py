@@ -132,6 +132,23 @@ def employment(user) -> Employment:
     return _employment(user, *(card or (None, None)), since=tracking_start())
 
 
+def employments(people, *, today: date) -> dict[int, Employment]:
+    """Le temps dans l'entreprise de chacune de ces personnes, en deux lectures."""
+    cards = {
+        user_id: dates
+        for user_id, *dates in Employee.objects.filter(
+            user_id__in=[person.pk for person in people]
+        ).values_list("user_id", "start_date", "inactive_since")
+    }
+    since = tracking_start()
+    return {
+        person.pk: _employment(
+            person, *cards.get(person.pk, (None, None)), today=today, since=since
+        )
+        for person in people
+    }
+
+
 def _first(rows, field: str):
     return rows.order_by(field).values_list(field)[:1]
 

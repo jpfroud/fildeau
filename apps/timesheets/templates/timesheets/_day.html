@@ -6,5 +6,5 @@
   <td role="cell" class="ts-day-items">{% include "timesheets/_day_items.html" %}</td>
   <td role="cell" class="ts-num ts-day-extra ts-plus">{{ day.extra_text }}</td>
   <td role="cell" class="ts-num ts-day-total">{% if day.count.total %}{{ day.count.total_text }}{% else %}—{% endif %}</td>
-  {% if request_url %}<td role="cell" class="ts-day-ask">{% if not day.future %}<a class="ts-day-request" href="{{ request_url }}?jour={{ day.day|date:'Y-m-d' }}">Demander une correction<span class="visually-hidden"> pour {{ day.name }}</span></a>{% endif %}</td>{% endif %}
+  {% if request_url %}<td role="cell" class="ts-day-ask">{% if day.asked %}<a class="ts-day-request" href="#demande-{{ day.asked }}">Demande en attente<span class="visually-hidden"> pour {{ day.name }}</span></a>{% elif not day.future %}<a class="ts-day-request" href="{{ request_url }}?jour={{ day.day|date:'Y-m-d' }}">Demander une correction<span class="visually-hidden"> pour {{ day.name }}</span></a>{% endif %}</td>{% endif %}
 </tr>

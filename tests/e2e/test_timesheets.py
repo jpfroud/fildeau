@@ -60,7 +60,7 @@ DESKTOP = {"width": 1280, "height": 800}
 NARROW = {"width": 320, "height": 700}
 TECHNICIAN, COLLEAGUE, DIRECTION = "Démo Technicien", "Démo Technicien 2", "Démo Direction"
 COLUMNS = ["Date", "Jour", "Type", "Journée de base", "Hors des heures"]
-HOURS_MISSING = "Les horaires de l'entreprise ne sont pas saisis"
+HOURS_MISSING = "Horaires de l'entreprise non saisis"
 # Entrée en fonction de l'intervenant le temps de la validation : bien avant la semaine passée.
 OLD_START = date(2020, 1, 6)
 LOCKED = re.compile(
@@ -383,7 +383,7 @@ def _ensure_company_hours(page: Page) -> None:
     """Les horaires de l'entreprise, s'ils manquent (ce fichier passé seul) : les mêmes que
     tests/e2e/test_planning_month.py, qui les trouve alors inchangés."""
     page.goto(f"{BASE_URL}/heures/")
-    if page.locator(".ts-refusal", has_text=HOURS_MISSING).count() == 0:
+    if page.locator(".notice", has_text=HOURS_MISSING).count() == 0:
         return
     section_tab(page, "Paramètres", "Horaires", "Paramètres")
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):

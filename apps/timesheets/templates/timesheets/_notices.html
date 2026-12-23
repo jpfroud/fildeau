@@ -1,2 +1,4 @@
-{# Avis des pages des heures (FR-008) : horaires de l'entreprise non saisis, canton non choisi. #}
+{# Avis des pages des heures (FR-008) : horaires de l'entreprise non saisis, canton non choisi ; au bureau, « settings » les donne avec le lien qui les règle, une phrase chacun (constat R41-2). « timer » : un chronomètre oublié un autre jour (constat R42-1). #}
 {% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}
+{% for notice in settings %}<p class="notice">{{ notice.text }}{% if notice.url %} <a href="{{ notice.url }}">{{ notice.link }}</a>{% endif %}</p>{% endfor %}
+{% if timer %}<p class="notice">{{ timer.text }}{% if timer.url %} <a href="{{ timer.url }}">Ouvrir l'intervention {{ timer.number }}</a>{% endif %}</p>{% endif %}

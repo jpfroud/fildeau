@@ -7,6 +7,7 @@
     <a class="back" href="{% url 'timesheets:requests' %}"><span class="visually-hidden">Retour aux demandes</span></a>
     <h1 class="page-title i-send">Répondre à {{ row.person }}</h1>
   </div>
+  {% include "timesheets/_notices.html" %}
   <div class="form-with-aid">
     <aside class="form-aid ts-aid ts-requests" aria-label="La demande">
       <ul class="ts-request-list">{% include "timesheets/_request.html" with show_person=False %}</ul>

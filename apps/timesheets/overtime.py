@@ -23,8 +23,6 @@ from apps.worksites.models import Step, Worksite
 from . import days, guard, notify
 from .models import MAX_NOTE, OVERTIME_MAX, OVERTIME_STEP, Overtime
 
-# Chantiers proposés : ceux d'une étape de la personne dans les 31 derniers jours (research.md).
-SITE_WINDOW = 31
 DURATION_INVALID = "Durée : de 5 min à 12 h, par 5 minutes."
 FUTURE_DAY = "Les heures supplémentaires se notent pour aujourd'hui ou un jour passé."
 BEFORE_START = "Ce jour est avant l'entrée en fonction {of_name} : rien n'est enregistré."
@@ -59,11 +57,13 @@ def _steps(person):
     )
 
 
-def site_choices(person, today: date) -> list[Worksite]:
-    """Chantiers proposés : une étape gardée de la personne, sur un chantier non annulé, dans
-    les 31 derniers jours (jusqu'au jour où elle a été terminée, D-672). Le jour choisi est
-    revérifié à l'envoi (``allowed_site``)."""
-    ids = _steps(person).occupying(today - timedelta(days=SITE_WINDOW), today)
+def site_choices(person, day: date) -> list[Worksite]:
+    """Chantiers proposés pour ce jour seulement (constat R43-3, D-841) : ceux dont une étape
+    gardée de la personne occupe ce jour (jusqu'au jour où elle a été terminée, D-672). Revérifié
+    à l'envoi (``allowed_site``)."""
+    if day not in open_days(day, day):
+        return []
+    ids = _steps(person).occupying(day, day)
     return list(Worksite.objects.filter(pk__in=ids.values("worksite_id")).order_by("number"))
 
 
@@ -75,17 +75,18 @@ def allowed_site(person, worksite: Worksite, day: date) -> bool:
     return _steps(person).occupying(day, day).filter(worksite=worksite).exists()
 
 
-def week_entries(person, monday: date) -> list[Overtime]:
-    """Les heures supplémentaires gardées de sa semaine, avec leur auteur et leur chantier."""
+def week_entries(person, monday: date, *, removed: bool = False) -> list[Overtime]:
+    """Les heures supplémentaires gardées de sa semaine, avec leur auteur et leur chantier ;
+    ``removed`` : aussi celles qui ont été retirées."""
+    rows = Overtime.objects.filter(
+        worker=person, day__gte=monday, day__lte=monday + timedelta(days=6)
+    )
+    if not removed:
+        rows = rows.filter(removed_at__isnull=True)
     return list(
-        Overtime.objects.filter(
-            worker=person,
-            day__gte=monday,
-            day__lte=monday + timedelta(days=6),
-            removed_at__isnull=True,
+        rows.select_related("entered_by", "removed_by", "worksite").order_by(
+            "day", "created_at", "pk"
         )
-        .select_related("entered_by", "worksite")
-        .order_by("day", "created_at", "pk")
     )
 
 

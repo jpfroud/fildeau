@@ -9721,6 +9721,13 @@ button.chat-head-action { box-shadow: none; }
 .ts-overtime-list > li > :only-child, .ts-overtime-list > li > details[open] { grid-column: 1 / -1; }
 .ts-overtime-list > li:first-child { border-top: 0; }
 .ts-overtime-text { min-width: 0; overflow-wrap: anywhere; }
+.ts-overtime-list > li.is-removed s { color: var(--muted); }
+.ts-late ul { margin: 0; padding: 0; list-style: none; }
+.ts-late li a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.ts-confirm-totals { max-width: 28rem; margin: 0.75rem 0; padding: 0; list-style: none; }
+.ts-confirm-totals li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-bottom: 1px solid var(--edge); }
+.ts-confirm-totals strong { white-space: nowrap; }
+.ts-request { scroll-margin-top: 6rem; }
 /* Durée comptée, heures facturables et dépassement : au bureau seulement (FR-019, FR-020). */
 .ts-billable { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0 0 1rem; }
 .ts-billable > div { min-width: 0; }

@@ -5,7 +5,8 @@ L'export de la liste filtrée (L5) reprend ``TrackingForm``, ``filter_interventi
 Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
-import re
+import functools
+import operator
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlencode
@@ -18,7 +19,15 @@ from django.utils import timezone
 from apps.core import search
 from apps.directory import normalize
 from apps.directory.models import Building, Location, Occupancy, Person, Requester
-from apps.directory.search import address_patterns, at_address, phone_matches, starting_with
+from apps.directory.search import (
+    Word,
+    at_address,
+    phone_matches,
+    starting_the_street,
+    starting_with,
+    street_first,
+    typed_words,
+)
 
 from . import overdue
 from .models import Intervention, Priority, Status
@@ -175,39 +184,51 @@ def of_person(person) -> Q:
 
 # Ce que la recherche lit dans l'intervention elle-même, par début de mot et sans accents.
 _READ = ("subject", "description", "work_order_ref", "invoice_ref")
-# Les petits mots de ce qu'on entend au téléphone (« chez Mme Truelle, à l'avenue des Démos ») : ils
-# ne trouvent rien, et rien ne s'écrit forcément avec eux. Ignorés dès qu'un autre mot est tapé.
-_SMALL = re.compile(
-    "a|au|aux|chez|d|de|des|du|en|et|l|la|le|les|m|madame|mlle|mm|mme|mmes|monsieur|mr"
-)
+
+
+def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
+    """Chaque mot tapé, et où il se trouve hors de l'adresse : le nom du demandeur, du contact sur
+    place ou de l'occupant, l'objet, la description, une référence ; un nombre d'au moins quatre
+    chiffres, aussi un morceau du numéro. Les petits mots sont ignorés dès qu'un autre est tapé. Le
+    plus long d'abord : le plus rare, il épargne aux autres presque toutes les lignes."""
+    typed = typed_words(text)
+    written = search.each_matching(search.full_text(*_READ), [word.text for word in typed])
+    found = []
+    for word, in_text in zip(typed, written, strict=True):
+        named = Q(name_key__regex=word.name)
+        places = Q(requester__in=Requester.objects.filter(named)) | in_text
+        places |= _of_people(Person.objects.filter(named))
+        if len(word.text) >= 4 and word.text.isdigit():
+            places |= Q(number__contains=word.text)
+        found.append((word, places))
+    kept = [item for item in found if not item[0].small] or found
+    return sorted(kept, key=lambda item: -len(item[0].text))
+
+
+def _at(**address) -> Q:
+    return Q(location__building__in=Building.objects.filter(**address))
 
 
 def _each_word(text: str) -> Q:
-    """Chaque mot tapé commence un mot quelque part dans l'intervention (R22-3, D-793) : le nom du
-    demandeur, du contact sur place ou de l'occupant, l'adresse, l'objet, la description, une
-    référence ; un nombre d'au moins quatre chiffres, aussi un morceau du numéro. « Truelle avenue
-    des Démos 12 » trouve le travail de cette personne à cette adresse."""
-    typed = normalize.tokens(text)
-    addresses = address_patterns(text)
-    written = search.each_matching(search.full_text(*_READ), typed)
-    kept = [place for place, word in enumerate(typed) if not _SMALL.fullmatch(word)]
-    found = Q()
-    # Le mot le plus long d'abord : le plus rare, il épargne aux autres presque toutes les lignes.
-    for place in sorted(kept or range(len(typed)), key=lambda place: -len(typed[place])):
-        word = typed[place]
-        named = starting_with("name_key", [word])
-        found &= (
-            Q(requester__in=Requester.objects.filter(named))
-            | _of_people(Person.objects.filter(named))
-            | Q(
-                location__building__in=Building.objects.filter(
-                    normalized_key__regex=addresses[place]
-                )
-            )
-            | (Q(number__contains=word) if len(word) >= 4 and word.isdigit() else Q(pk__in=[]))
-            | written[place]
-        )
-    return found
+    """Chaque mot tapé commence un mot quelque part dans l'intervention, adresse comprise (R22-3,
+    D-793) : « Truelle avenue des Démos 12 » trouve le travail de cette personne à cette adresse."""
+    words = _outside_the_address(text)
+    each = (places | _at(normalized_key__regex=word.address) for word, places in words)
+    return functools.reduce(operator.and_, each)
+
+
+def _street_first(text: str) -> list:
+    """La rue tapée d'abord (R22-2, D-795) ; à la fin, ce que seule la commune a fait trouver : ni
+    la rue, ni un nom, ni l'objet. Un nom ou un objet sans commune ne change rien à l'ordre."""
+    by_town = []
+    for word, places in _outside_the_address(text):
+        if word.street:
+            towns = Building.objects.filter(normalized_key__regex=word.address)
+            towns = towns.exclude(normalized_key__regex=word.street)
+            elsewhere = Case(When(places, then=0), default=1, output_field=IntegerField())
+            by_town.append(Case(When(location__building__in=towns, then=elsewhere), default=0))
+    order = starting_the_street("location__building__normalized_key", text)
+    return [*order, *([functools.reduce(operator.add, by_town)] if by_town else [])]
 
 
 def _search(text: str) -> Q:
@@ -265,8 +286,8 @@ def today_first(today: date) -> tuple:
 
 
 def filter_interventions(queryset, filters: dict):
-    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) : une seule fonction
-    pour l'écran, l'export et la recherche (CA-8)."""
+    """La liste de la vue de suivi, aujourd'hui d'abord (``today_first``) ; la rue cherchée, avant
+    les autres (D-795). Une seule fonction pour l'écran, l'export et la recherche (CA-8)."""
     state = filters.get("etat") or TO_PROCESS
     found = queryset.annotate(intervention_date=INTERVENTION_DATE)
     if state == TO_PROCESS:
@@ -283,8 +304,10 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(intervention_date__lte=end)
     if priority := filters.get("priorite"):
         found = found.filter(priority=priority)
+    order = []
     if address := filters.get("adresse"):
         found = found.filter(at_address("location__building__normalized_key", address))
+        order += street_first("location__building__normalized_key", address)
     if building := filters.get("immeuble"):
         found = found.filter(location__building=building)
     if location := filters.get("lieu"):
@@ -293,9 +316,9 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
-    return found.select_related("requester", "location__building").order_by(
-        *today_first(timezone.localdate())
-    )
+        order += _street_first(text)
+    order += today_first(timezone.localdate())
+    return found.select_related("requester", "location__building").order_by(*order)
 
 
 def row(intervention) -> tuple[str, ...]:

@@ -6,6 +6,7 @@
 """
 
 import re
+from html import unescape
 
 import pytest
 from django.urls import reverse
@@ -137,3 +138,53 @@ def test_the_places_of_a_building_follow_their_numbers_too(office):
         factories.location(building, floor=floor, designation=designation)
     shown = [(place.floor, place.designation) for place in search.locations(building)]
     assert shown == [("1", "11"), ("2", "3"), ("2", "21"), ("10", "101")]
+
+
+EXEMPLEVILLE = [
+    ("Rue de l'Exemple", "1"),
+    ("Rue de l'Exemple", "9"),
+    ("Rue de l'Exemple", "12"),
+    ("Petite Rue de l'Exemple", "3"),
+    ("Ancienne Rue de la Gare", "7"),
+    ("Rue de la Gare", "4"),
+    ("Chemin de l'Exemple", "5"),
+    ("Ruelle de l'Exemple", "2"),
+    ("Avenue du Lac", "8"),
+]
+
+
+@pytest.fixture
+def exempleville():
+    """Une rue qui porte le nom de sa commune, comme beaucoup à Genève."""
+    for name, number in sorted(EXEMPLEVILLE):
+        factories.building(street=name, number=number)
+
+
+def test_the_typed_street_comes_before_the_rest_of_its_town(office, exempleville):
+    """R22-2 (D-795) : sur dix immeubles montrés, neuf étaient d'une autre rue d'Exempleville."""
+
+    def found(rows) -> list[str]:
+        return [building.street_line for building in rows]
+
+    expected = [f"{name} {number}" for name, number in EXEMPLEVILLE[:6]]
+    assert found(search.buildings("Rue de l'Exemple")) == expected
+    assert found(places._buildings("Rue de l'Exemple")) == expected
+    page = _shown(office, reverse("directory:index") + "?q=Rue+de+l%27Exemple")
+    assert [unescape(name).split(",")[0] for name in page] == expected
+    # Le numéro entier avant ceux qu'il commence ; la rue suffit, la commune peut suivre.
+    assert found(search.buildings("rue de l'exemple 1"))[:2] == expected[::2][:2]
+    assert found(search.buildings("Rue de l'Exemple, 1000 Exempleville"))[:3] == expected[:3]
+
+
+def test_a_road_type_followed_by_a_word_is_a_whole_word(exempleville):
+    """« Rue » ne trouve pas « Ruelle », « Ch. » ne trouve que le chemin ; seul, un type de voie
+    n'est peut-être pas fini."""
+
+    def found(typed) -> set[str]:
+        return {building.street for building in search.buildings(typed)}
+
+    assert found("Ch. de l'Exemple") == {"Chemin de l'Exemple"} == found("chemin exemple")
+    assert found("av. lac") == {"Avenue du Lac"} == found("ave du lac")
+    assert "Ruelle de l'Exemple" not in found("rue exemple")
+    assert {"Ruelle de l'Exemple", "Rue de l'Exemple"} <= found("exemple rue")
+    assert found("ruelle") == {"Ruelle de l'Exemple"}

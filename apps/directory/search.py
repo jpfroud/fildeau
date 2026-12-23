@@ -9,13 +9,25 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
-from django.db.models import Count, Exists, Func, OuterRef, Q, TextField, Value, Window
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    Func,
+    IntegerField,
+    OuterRef,
+    Q,
+    TextField,
+    Value,
+    When,
+    Window,
+)
 from django.db.models.lookups import Contains
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Company, User
-from apps.core.search import SHOWN, Group, Hit, full_text, matching
+from apps.core.search import SHOWN, Group, Hit, full_text, key_patterns, matching
 from apps.core.search import words as search_words
 
 from . import normalize, ordering
@@ -83,6 +95,7 @@ def requesters(typed: str):
     ).listed()
 
 
+STREET_NAMES = frozenset(normalize.STREET_TYPES.values())
 # La clé d'un immeuble finit par son numéro, son NPA et sa localité. Un nombre de trois chiffres au
 # plus est un numéro, ou un mot de la rue ; jamais le début d'un NPA, qui commence par 12 dans tout
 # un canton (constat R04-9, D-740).
@@ -90,23 +103,90 @@ _SHORT_NUMBER = re.compile(r"[0-9]{1,3}[a-z]?")
 _POSTAL = "[0-9]{4,5}( |$)"
 
 
-def address_patterns(typed: str) -> list[str]:
-    """Le motif de chaque mot tapé dans la clé d'un immeuble : une seule règle pour ses listes et
-    pour celles des interventions (D-793)."""
-    return [
-        rf"(^| ){word}[0-9a-z]* ([0-9a-z]+ )*{_POSTAL}"
-        if _SHORT_NUMBER.fullmatch(word)
-        else f"(^| ){word}"
-        for word in normalize.address_tokens(typed)
-    ]
+# Les petits mots de ce qu'on entend au téléphone (« chez Mme Truelle, à l'avenue des Démos ») : ni
+# un nom, ni une rue, ni une commune.
+_SMALL = re.compile(
+    "a|au|aux|chez|d|de|des|du|en|et|l|la|le|les|m|madame|mlle|mm|mme|mmes|monsieur|mr"
+)
+
+
+@dataclass(frozen=True)
+class Word:
+    """Un mot tapé, et ses motifs dans les clés normalisées : une seule règle pour les immeubles,
+    les personnes et les interventions (D-793, D-795). ``street`` : dans la rue ou son numéro, donc
+    avant le NPA ; vide pour un mot qui ne peut pas être aussi celui d'une commune."""
+
+    text: str
+    name: str
+    address: str
+    street: str = ""
+
+    @property
+    def small(self) -> bool:
+        return bool(_SMALL.fullmatch(self.text))
+
+
+def typed_words(typed: str) -> list[Word]:
+    words, expanded = normalize.tokens(typed), normalize.address_tokens(typed)
+    read = []
+    patterns = zip(words, expanded, key_patterns(words), key_patterns(expanded), strict=True)
+    for word, address, in_name, in_address in patterns:
+        before_postal = rf"(^| ){address}[0-9a-z]* ([0-9a-z]+ )*{_POSTAL}"
+        if _SHORT_NUMBER.fullmatch(address):
+            read.append(Word(word, in_name, before_postal))
+        elif address.isdigit() or address in STREET_NAMES or _SMALL.fullmatch(address):
+            read.append(Word(word, in_name, in_address))
+        else:
+            read.append(Word(word, in_name, in_address, before_postal))
+    return read
 
 
 def at_address(key: str, typed: str) -> Q:
     """L'adresse ``key`` (la clé d'un immeuble) a chaque mot tapé."""
     condition = Q()
-    for pattern in address_patterns(typed):
-        condition &= Q(**{f"{key}__regex": pattern})
+    for word in typed_words(typed):
+        condition &= Q(**{f"{key}__regex": word.address})
     return condition
+
+
+def _streets(typed: str) -> list[str]:
+    """Le début d'adresse que désigne ce qui est tapé : tout, puis dès le premier type de voie
+    (« Truelle, avenue des Démos 12 ») ; jusqu'au numéro de la rue, jamais le NPA."""
+    words = normalize.address_tokens(typed)
+    road = next((place for place, word in enumerate(words) if word in STREET_NAMES), 0)
+    found = []
+    for start in dict.fromkeys((0, road)):
+        street = []
+        for word in words[start:]:
+            if word.isdigit() and not _SHORT_NUMBER.fullmatch(word):
+                break
+            street.append(word)
+            if _SHORT_NUMBER.fullmatch(word):
+                break
+        if any(word.isalpha() for word in street):
+            found.append(" ".join(street))
+    return found
+
+
+def starting_the_street(key: str, typed: str) -> list[Case]:
+    """D'abord les adresses qui commencent par les mots tapés, dans l'ordre : en entier (le « 1 »),
+    puis comme un début (« 12 »). Rien si ce qui est tapé n'a pas de mot."""
+    streets = _streets(typed)
+    starts = [f"^{street}( |$)" for street in streets] + [f"^{street}" for street in streets]
+    ranked = [When(**{f"{key}__regex": start}, then=rank) for rank, start in enumerate(starts)]
+    return [Case(*ranked, default=len(starts), output_field=IntegerField())] if ranked else []
+
+
+def street_first(key: str, typed: str) -> list:
+    """L'ordre d'une recherche par adresse (R22-2, D-795) : la rue qui commence par les mots tapés,
+    puis celles qui les ont tous, puis celles qui n'en ont un que par leur commune. « Rue de
+    l'Exemple » passe ainsi avant les autres rues d'Exempleville."""
+    in_town = [
+        Case(When(**{f"{key}__regex": word.street}, then=0), default=1, output_field=IntegerField())
+        for word in typed_words(typed)
+        if word.street
+    ]
+    return [*starting_the_street(key, typed), *([sum(in_town[1:], in_town[0])] if in_town else [])]
 
 
 def buildings(typed: str, *, number: str = "", postal_code: str = ""):
@@ -120,7 +200,8 @@ def buildings(typed: str, *, number: str = "", postal_code: str = ""):
         found = found.filter(normalized_key__regex=rf"(^| ){number}[0-9a-z]* {_POSTAL}")
     if digits := re.sub(r"\D", "", postal_code):
         found = found.filter(postal_code__startswith=digits)
-    return found.select_related("managing_agency").listed()
+    order = *street_first("normalized_key", typed), *ordering.addresses()
+    return found.select_related("managing_agency").order_by(*order)
 
 
 def persons(typed: str, *, location=None):

@@ -151,6 +151,26 @@ def test_the_rule_finds_exactly_what_fold_finds(make_user):
         assert set(found.values_list("username", flat=True)) == expected, word
 
 
+def test_a_road_type_followed_by_a_word_is_a_whole_word(make_user):
+    """R22-2 (D-795) : la même réponse que la règle écrite sur le texte ramené, pour chaque
+    écriture d'un type de voie ; le dernier mot tapé, lui, n'est peut-être pas fini."""
+    texts = ["Rue Démo", "Ruelle Démo", "Démo, RUE", "Av. Démo", "Avenue Démo", "Avant Démo"]
+    texts += ["Ch\u0301. Démo", "Cheminée Démo", "chemin Démo", "Charles Démo", "\u00c0-ch. démo"]
+    texts += [f"{char}rue{char} demo" for char in search.FOLDED_CHARACTERS[::25]]
+    users = {
+        make_user(f"voie{index}.test", first_name=text).username: text
+        for index, text in enumerate(texts)
+    }
+    rows = get_user_model().objects.filter(username__in=users)
+    for typed, whole in (("rue", "rue"), ("ch", "chemin|ch|chem"), ("avenue", "avenue|av|ave")):
+        rule = rf"(^|[^a-z0-9])({whole})($|[^a-z0-9])"
+        expected = {name for name, text in users.items() if re.search(rule, search.fold(text))}
+        found = rows.filter(search.matching("first_name", [typed, "demo"]))
+        assert set(found.values_list("username", flat=True)) == expected, typed
+        assert re.search(search.key_patterns([typed, "demo"])[0], "4 chemin rue avenue demo")
+    assert rows.filter(search.matching("first_name", ["demo", "rue"])).count() > len(expected)
+
+
 @pytest.mark.parametrize("typed", ["%", "_", "\\", "(", "*", '"', "<b>", "'", "%%", ".*"])
 def test_special_characters_are_text(people, typed):
     """Tout caractère est cherché comme du texte (FR-019) : ni joker, ni motif, ni erreur."""

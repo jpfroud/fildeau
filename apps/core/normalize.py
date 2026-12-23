@@ -1,4 +1,5 @@
-"""Règle des noms, commune au Répertoire et aux entreprises des comptes (D-023, D-305).
+"""Règle des noms et des types de voie, commune au Répertoire, aux entreprises des comptes et à la
+recherche (D-023, D-305, D-795).
 
 Minuscules, sans accents, ponctuation et espaces réduits : la clé reconnaît un nom déjà connu,
 quelle que soit sa saisie (« Sanitaire  Exemple » et « sanitaire exemple »). Elle est calculée à
@@ -11,6 +12,23 @@ import unicodedata
 
 # Lettres que la décomposition Unicode ne ramène pas à l'alphabet de base.
 _LIGATURES = str.maketrans({"œ": "oe", "Œ": "oe", "æ": "ae", "Æ": "ae", "ø": "o", "Ø": "o"})
+
+# Un type de voie et ses abréviations courantes : développées dans l'adresse d'un immeuble, et
+# trouvées comme des mots entiers par la recherche (« Rue » n'est pas « Ruelle », D-795).
+STREET_TYPES = {
+    "av": "avenue",
+    "ave": "avenue",
+    "bd": "boulevard",
+    "bld": "boulevard",
+    "boul": "boulevard",
+    "ch": "chemin",
+    "chem": "chemin",
+    "fbg": "faubourg",
+    "imp": "impasse",
+    "pl": "place",
+    "rte": "route",
+    "rue": "rue",
+}
 
 # Longueur des clés en base : « œ » devient « oe », une saisie très longue est donc coupée
 # ici, pour que la recherche d'un élément connu et l'enregistrement utilisent la même clé.

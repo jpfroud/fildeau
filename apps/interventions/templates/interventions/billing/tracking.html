@@ -90,7 +90,7 @@
         </table>
       </div>
       {% include "interventions/billing/_pages.html" %}
-      <p class="hint list-note">Aujourd'hui d'abord, puis les jours suivants, puis les plus anciennes (premier jour du rendez-vous, sinon jour de réception).</p>
+      <p class="hint list-note">{% if tracking.form.q.value or tracking.form.adresse.value %}Si vous cherchez une rue, elle passe en premier. Ensuite&nbsp;: aujourd'hui{% else %}Aujourd'hui{% endif %} d'abord, puis les jours suivants, puis les plus anciennes (premier jour du rendez-vous, sinon jour de réception).</p>
       <p class="hint list-note" id="tracking-q-hint">Recherche&nbsp;: {{ tracking.form.q.help_text|lower }}</p>
       {% if tracking.hides_closed %}<p class="hint list-note">Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.</p>{% endif %}
       {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : le serveur demande le téléchargement ; une session terminée mène à la connexion. Sous la liste (R-113), un seul « Exporter », replié, « Exporter vers Excel » d'abord (N-G11, décision 23). #}

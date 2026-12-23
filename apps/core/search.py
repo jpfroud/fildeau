@@ -22,6 +22,8 @@ from django.db.models import Case, F, Func, Q, TextField, Value, When
 from django.db.models.functions import Concat, Replace
 from django.db.models.lookups import Contains, Regex
 
+from .normalize import STREET_TYPES
+
 # Groupes de résultats, dans l'ordre de la page (D-283).
 ORDER = (
     "interventions",
@@ -184,6 +186,7 @@ _SOURCES = {
 _MARKS = f"[{_COMBINING[0]}-{_COMBINING[-1]}]*"
 _LETTERS = "".join(sorted({*"abcdefghijklmnopqrstuvwxyz0123456789", *_SINGLE}))
 _BOUNDARY = f"(^|[^{_LETTERS}{_COMBINING[0]}-{_COMBINING[-1]}]){_MARKS}"
+_END = f"($|[^{_LETTERS}{_COMBINING[0]}-{_COMBINING[-1]}])"
 _ANY_MULTIPLE = "[" + "".join(_MULTIPLE) + "]"
 
 
@@ -201,6 +204,31 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", fold(text))
 
 
+# « Av. », « ave » et « avenue » : les écritures d'un même type de voie.
+_SPELLINGS = {
+    word: tuple(dict.fromkeys((full, *(w for w, other in STREET_TYPES.items() if other == full))))
+    for short, full in STREET_TYPES.items()
+    for word in (short, full)
+}
+
+
+def street_types(typed_words: list[str]) -> list[tuple[str, ...]]:
+    """Pour chaque mot tapé, les écritures à trouver entières si c'est un type de voie suivi d'un
+    autre mot : « Rue de l'Exemple » n'est pas « Ruelle de l'Exemple », « Ch. » n'est pas
+    « Chauffage » (R22-2, D-795). Vide sinon : le dernier mot n'est peut-être pas fini."""
+    followed = len(typed_words) - 1
+    return [_SPELLINGS.get(w, ()) if i < followed else () for i, w in enumerate(typed_words)]
+
+
+def key_patterns(typed_words: list[str]) -> list[str]:
+    """Le motif de chaque mot tapé dans une clé normalisée (le nom d'une personne, l'adresse d'un
+    immeuble) : la même règle que ``matching``."""
+    return [
+        f"(^| )({'|'.join(spellings)})( |$)" if spellings else f"(^| ){re.escape(word)}"
+        for word, spellings in zip(typed_words, street_types(typed_words), strict=True)
+    ]
+
+
 def enough(text: str) -> bool:
     """Au moins deux lettres ou chiffres (FR-019)."""
     return len("".join(words(text))) >= MIN_CHARACTERS
@@ -215,7 +243,8 @@ def full_text(*names: str) -> Concat:
 
 
 def matching(expression, typed_words: list[str]) -> Q:
-    """Chaque mot tapé commence un mot du texte, dans n'importe quel ordre ; aucun mot : rien."""
+    """Chaque mot tapé commence un mot du texte, dans n'importe quel ordre ; un type de voie suivi
+    d'un autre mot en est un entier (``street_types``) ; aucun mot : rien."""
     if not typed_words:
         return Q(pk__in=[])
     return functools.reduce(operator.and_, each_matching(expression, typed_words))
@@ -236,8 +265,11 @@ def each_matching(expression, typed_words: list[str]) -> list[Q]:
         output_field=TextField(),
     )
     conditions = []
-    for word in typed_words:
-        if loose := _loose(word):
+    for word, spellings in zip(typed_words, street_types(typed_words), strict=True):
+        if spellings:
+            whole = "|".join(map(_loose, spellings))
+            conditions.append(Q(Regex(replaced, f"{_BOUNDARY}({whole}){_END}")))
+        elif loose := _loose(word):
             # Même réponse que ``(^|[^a-z0-9])mot`` sur ``folded`` (essai d'équivalence).
             conditions.append(Q(Regex(replaced, _BOUNDARY + loose)))
         else:

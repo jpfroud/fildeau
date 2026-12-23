@@ -7,26 +7,12 @@ reconnaître un élément déjà connu (pas de doublon) et à la recherche penda
 import re
 
 # Règle des noms dans le socle (lot F11, revue R1) : mêmes fonctions, réexportées ici.
-from apps.core.normalize import _LIGATURES, NAME_KEY_LENGTH, name_key, text
+from apps.core.normalize import _LIGATURES, NAME_KEY_LENGTH, STREET_TYPES, name_key, text
 
-__all__ = ["NAME_KEY_LENGTH", "_LIGATURES", "name_key", "text"]
+__all__ = ["NAME_KEY_LENGTH", "STREET_TYPES", "_LIGATURES", "name_key", "text"]
 
 # Abréviations courantes des rues (et des localités : « St-Imier »).
-_ADDRESS_WORDS = {
-    "av": "avenue",
-    "ave": "avenue",
-    "bd": "boulevard",
-    "bld": "boulevard",
-    "boul": "boulevard",
-    "ch": "chemin",
-    "chem": "chemin",
-    "fbg": "faubourg",
-    "imp": "impasse",
-    "pl": "place",
-    "rte": "route",
-    "st": "saint",
-    "ste": "sainte",
-}
+_ADDRESS_WORDS = {**STREET_TYPES, "st": "saint", "ste": "sainte"}
 
 _GROUND_FLOOR = {"rez", "rdc", "rez de chaussee"}
 _BASEMENT = {"ss", "sous sol", "sous sols"}

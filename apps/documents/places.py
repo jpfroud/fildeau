@@ -11,8 +11,10 @@ seulement : l'aide lit les demandeurs, les occupants et les régies.
 
 from dataclasses import dataclass
 
+from django.db.models import Q
+
 from apps.core.templatetags.texts import long_date
-from apps.directory import normalize
+from apps.directory import normalize, ordering
 from apps.directory import search as directory
 from apps.directory.models import Building
 from apps.directory.pickers import parse_id
@@ -110,13 +112,12 @@ def describe(target) -> Place:
 
 def _buildings(typed: str):
     """L'adresse ou la régie ; chaque mot commence un mot de l'une ou de l'autre."""
-    found = Building.objects.select_related("managing_agency").listed()
-    for word in normalize.tokens(typed):
+    found = Building.objects.select_related("managing_agency")
+    for word in directory.typed_words(typed):
         found = found.filter(
-            starting_with("normalized_key", normalize.address_tokens(word))
-            | starting_with("managing_agency__name_key", [word])
+            Q(normalized_key__regex=word.address) | Q(managing_agency__name_key__regex=word.name)
         )
-    return found
+    return found.order_by(*directory.street_first("normalized_key", typed), *ordering.addresses())
 
 
 def _worksites(user, typed: str):

@@ -208,6 +208,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **FR-026** (R38-1, R38-9): Le récapitulatif DOIT suffire pour facturer : avant les travaux supplémentaires, le numéro et le montant du devis, les étapes (nom, dates prévues, jour où elle a été terminée) et les heures (total, budget d'heures, par personne, jours pas comptés). Imprimé, chaque feuille DOIT porter le numéro et le nom du chantier, le jour et son propre numéro ; aucune feuille presque vide, aucun travail coupé en deux ; ni icône ni place vide à sa gauche, règle commune à toutes les pages imprimées *(D-676, 22.12.2026)*.
 - **FR-027** (R38-3, R38-6): Une référence de facture vide sur un chantier pas encore facturé DOIT être refusée, l'erreur sous son champ, sans quitter le récapitulatif. Une référence déjà prise par un autre chantier DOIT être enregistrée et le message DOIT nommer cet autre chantier *(D-677, 22.12.2026)*.
 - **FR-028** (R35-1): La liste des chantiers et la tête d'« À facturer » DOIVENT dire au bureau et à la Direction combien de travaux supplémentaires attendent leur décision, chantier par chantier, sans ouvrir la fiche ; jamais au terrain ni à un sous-traitant *(D-805, 23.12.2026)*.
+- **FR-029** (R35-2, précise FR-006): Quand son auteur ne peut plus retirer un travail supplémentaire, sa ligne DOIT lui dire « Demandez au bureau pour le retirer. », sans dire l'état ni la décision du bureau.
 
 ### Key Entities *(include if feature involves data)*
 

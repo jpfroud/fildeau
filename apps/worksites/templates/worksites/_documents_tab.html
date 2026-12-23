@@ -13,7 +13,7 @@
               {% if item.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}
             </p>
             {# Repris par l'ouvrier qui l'avait envoyé (R34-2, D-804) : le bureau le montre de nouveau par « Modifier », ou l'efface. #}
-            {% if item.withdrawn %}<p class="hint ws-doc-note">{{ item.withdrawn }}</p>{% endif %}
+            {% if item.withdrawn %}<p class="hint ws-line-note">{{ item.withdrawn }}</p>{% endif %}
             {% if not sheet.closed and not item.origin %}
               {# Un <div> : un formulaire dans un <p> en sortait, et les boutons passaient l'un sous l'autre. Le retrait passe par une page de confirmation (D-376). #}
               <div class="ws-doc-actions">
@@ -24,7 +24,7 @@
           {% elif item.can_withdraw %}
             <div class="ws-doc-actions"><a class="button secondary i-trash" href="{% url 'worksites:document_remove' number item.pk %}">Retirer<span class="visually-hidden"> {{ item.title }}</span></a></div>
           {% elif item.ask_office %}
-            <p class="hint ws-doc-note">Demandez au bureau pour le retirer.</p>
+            <p class="hint ws-line-note">Demandez au bureau pour le retirer.</p>
           {% endif %}
         </li>
       {% endfor %}

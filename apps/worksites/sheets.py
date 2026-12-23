@@ -226,7 +226,8 @@ class ObservationView:
 @dataclass(frozen=True)
 class ExtraWorkView:
     """Un travail supplémentaire tel que l'équipe le lit (spec 020, FR-006) : jamais son état
-    ni son classement ; ``can_remove`` dit seulement si son auteur peut encore le retirer."""
+    ni son classement ; ``can_remove`` dit seulement si son auteur peut encore le retirer, et
+    ``ask_office`` qu'il doit le demander au bureau (R35-2)."""
 
     pk: int
     text: str
@@ -235,6 +236,7 @@ class ExtraWorkView:
     step_label: str
     photos: tuple
     can_remove: bool
+    ask_office: bool
     remove_url: str
 
 
@@ -970,6 +972,7 @@ def _paper_view(paper, *, office: bool) -> DocumentView:
 def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: dict, *, office):
     """Vue d'un travail : celle du terrain n'a ni état ni classement (FR-006, D-330)."""
     step = steps.get(work.step_id)
+    can_remove = extra_works.removable(worksite, work, user)
     common = {
         "pk": work.pk,
         "text": work.text,
@@ -977,7 +980,8 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
         "at": timezone.localtime(work.created_at),
         "step_label": step.label if step else "",
         "photos": tuple(photos.get(work.pk, ())),
-        "can_remove": extra_works.removable(worksite, work, user),
+        "can_remove": can_remove,
+        "ask_office": not office and work.author_id == user.pk and not can_remove,
         "remove_url": reverse("worksites:extra_remove", args=[worksite.number, work.pk]),
     }
     if not office:

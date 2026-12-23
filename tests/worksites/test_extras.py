@@ -15,6 +15,7 @@ from apps.notifications.models import Notification
 from apps.worksites import extras, files, services
 from apps.worksites.models import ExtraWork, ExtraWorkState, Photo
 from tests import files as test_files
+from tests.pages import as_read
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -50,6 +51,11 @@ def _journal(action):
 
 def _detail(site):
     return reverse("worksites:detail", args=[site.number])
+
+
+def _words(page: str) -> str:
+    """Ce qui se lit, sans les balises."""
+    return re.sub(r"<[^>]*>", " ", page)
 
 
 # Noter (T009) -------------------------------------------------------------------------------
@@ -282,6 +288,28 @@ def test_the_author_is_refused_without_a_state_word(field, office, site, bureau,
     assert escape(extras.NO_LONGER_REMOVABLE) in page
     work.refresh_from_db()
     assert work.removed_at is None
+
+
+def test_once_classified_the_sheet_says_to_ask_the_office(
+    field, office, login_client, site, bureau, technicien, technicien_b
+):
+    """R35-2 : « Retirer » ne disparaît plus sans un mot ; l'état, lui, ne se dit jamais, et le
+    travail d'un collègue ne demande rien."""
+    site.team.add(technicien_b)
+    work = extras.add(site, actor=technicien, text="Percer un mur")
+    extras.add(site, actor=technicien, text="Reboucher la saignée")
+    ask = "Demandez au bureau pour le retirer."
+    assert ask not in field.get(_detail(site)).content.decode()
+    for choice in (BILLABLE, NOT_BILLABLE):
+        extras.classify(work, choice, actor=bureau)
+        page = as_read(field.get(_detail(site)).content.decode())
+        assert page.count(ask) == 1
+        line = page[page.index(f'id="travail-{work.pk}"') :]
+        line = line[: line.index("</li>")]
+        assert ask in line and "Retirer<" not in line
+        assert not re.search("factur|class|décider", _words(line), re.IGNORECASE)
+    for client in (login_client(technicien_b), office):
+        assert ask not in client.get(_detail(site)).content.decode()
 
 
 # Classer (T014) -----------------------------------------------------------------------------

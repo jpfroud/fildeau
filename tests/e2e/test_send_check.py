@@ -38,6 +38,21 @@ def test_the_form_stays_with_its_input_offline_or_signed_out(page: Page):
     expect(page).to_have_url(f"{BASE_URL}/interventions/nouvelle/")
 
 
+def test_the_phrase_is_above_the_buttons_at_the_desk_too(page: Page):
+    """D-662 : sur les deux colonnes du bureau aussi, « Pas de réseau » se lit juste au-dessus des
+    boutons, sans descendre dans la page."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/interventions/nouvelle/")
+    save = page.get_by_role("button", name="Enregistrer l'intervention")
+    page.context.set_offline(True)
+    save.click()
+    phrase = page.get_by_role("alert").filter(has_text="Pas de réseau")
+    expect(phrase).to_be_in_viewport()
+    line, buttons = phrase.bounding_box(), save.bounding_box()
+    assert line["y"] + line["height"] <= buttons["y"] + 1
+    page.context.set_offline(False)
+
+
 @PHONE
 def test_an_open_session_sends_the_form_as_before(page: Page):
     _login(page, "bureau.demo")

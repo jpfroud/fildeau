@@ -157,6 +157,9 @@ def test_a_new_intervention_comes_back_whole_after_the_menu_and_back(page: Page)
     page.go_back()
     expect(page).to_have_url(address)
     expect(_kept(page)).to_be_visible()
+    # En tête de la page, au bureau aussi : sous les deux colonnes, personne ne la voyait.
+    first = page.locator(".request-form > .request-who").bounding_box()
+    assert _kept(page).bounding_box()["y"] < first["y"]
     expect(page.get_by_label(_label("Description de la demande"))).to_have_value(
         "Fuite sous l'évier."
     )

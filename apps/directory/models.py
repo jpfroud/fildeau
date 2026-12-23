@@ -7,9 +7,9 @@ normalisées (D-023) sont recalculées à chaque enregistrement.
 import re
 
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import Case, F, Q, When
 
-from . import normalize
+from . import normalize, ordering
 
 
 def _with_keys(update_fields, sources, keys):
@@ -26,6 +26,15 @@ class RequesterKind(models.TextChoices):
     ADMINISTRATION = "administration", "Administration publique"
 
 
+class RequesterQuerySet(models.QuerySet):
+    def listed(self):
+        """Les régies et les administrations d'abord, à leur nom entier ; puis les propriétaires et
+        les particuliers, à leur nom de famille (R09-10, D-783)."""
+        offices = Q(kind__in=[RequesterKind.REGIE, RequesterKind.ADMINISTRATION])
+        rank = Case(When(offices, then=0), default=1)
+        return self.order_by(rank, *ordering.names(whole=offices))
+
+
 class Requester(models.Model):
     """Demandeur ou destinataire de la facture."""
 
@@ -38,6 +47,8 @@ class Requester(models.Model):
     email = models.EmailField("e-mail", blank=True)
     address = models.TextField("adresse", blank=True)
     notes = models.TextField("notes", blank=True)
+
+    objects = RequesterQuerySet.as_manager()
 
     class Meta:
         verbose_name = "demandeur"
@@ -56,6 +67,12 @@ class Requester(models.Model):
         self.name_key = normalize.name_key(self.name)
         kwargs["update_fields"] = _with_keys(kwargs.get("update_fields"), ["name"], ["name_key"])
         super().save(*args, **kwargs)
+
+
+class BuildingQuerySet(models.QuerySet):
+    def listed(self):
+        """Par rue, puis par numéro : 1, 9, 10, 12, 12 bis (R09-11, D-783)."""
+        return self.order_by(*ordering.addresses())
 
 
 class Building(models.Model):
@@ -89,6 +106,8 @@ class Building(models.Model):
         on_delete=models.PROTECT,
         related_name="concierge_of",
     )
+
+    objects = BuildingQuerySet.as_manager()
 
     class Meta:
         verbose_name = "immeuble"
@@ -254,6 +273,12 @@ class Location(models.Model):
         return f"Logement {details}"
 
 
+class PersonQuerySet(models.QuerySet):
+    def listed(self):
+        """Par nom de famille, puis par prénom (R09-10, D-783)."""
+        return self.order_by(*ordering.names())
+
+
 class Person(models.Model):
     """Occupant ou contact sur place. Coordonnées corrigeables ou effaçables (FR-053)."""
 
@@ -264,6 +289,8 @@ class Person(models.Model):
     phone = models.CharField("téléphone", max_length=50, blank=True)
     email = models.EmailField("e-mail", blank=True)
     notes = models.TextField("notes", blank=True)
+
+    objects = PersonQuerySet.as_manager()
 
     class Meta:
         verbose_name = "personne"

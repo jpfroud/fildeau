@@ -18,7 +18,7 @@ from apps.accounts.models import Company, User
 from apps.core.search import SHOWN, Group, Hit, full_text, matching
 from apps.core.search import words as search_words
 
-from . import normalize
+from . import normalize, ordering
 from .models import Building, Location, Occupancy, Person, Requester
 
 MIN_LETTERS = 2
@@ -80,7 +80,7 @@ def requesters(typed: str):
         return Requester.objects.none()
     return Requester.objects.filter(
         starting_with("name_key", words) | phone_matches("phone", typed)
-    ).order_by("name_key", "pk")
+    ).listed()
 
 
 # La clé d'un immeuble finit par son numéro, son NPA et sa localité. Un nombre de trois chiffres au
@@ -106,7 +106,7 @@ def buildings(typed: str, *, number: str = "", postal_code: str = ""):
         found = found.filter(normalized_key__regex=rf"(^| ){number}[0-9a-z]* {_POSTAL}")
     if digits := re.sub(r"\D", "", postal_code):
         found = found.filter(postal_code__startswith=digits)
-    return found.select_related("managing_agency").order_by("normalized_key")
+    return found.select_related("managing_agency").listed()
 
 
 def persons(typed: str, *, location=None):
@@ -117,10 +117,10 @@ def persons(typed: str, *, location=None):
         return Person.objects.none()
     found = Person.objects.filter(starting_with("name_key", words) | phone_matches("phone", typed))
     if location is None:
-        return found.order_by("name_key", "pk")
+        return found.listed()
     today = Occupancy.objects.on(timezone.localdate())
     lives_here = today.filter(person=OuterRef("pk"), location=location)
-    return found.annotate(lives_here=Exists(lives_here)).order_by("-lives_here", "name_key", "pk")
+    return found.annotate(lives_here=Exists(lives_here)).order_by("-lives_here", *ordering.names())
 
 
 def locations(building, *, floor: str = "", designation: str = ""):
@@ -131,7 +131,8 @@ def locations(building, *, floor: str = "", designation: str = ""):
         found = found.filter(floor_key__startswith=floor_key)
     if words := normalize.designation_key(designation).split():
         found = found.filter(starting_with("designation_key", words))
-    return found.order_by("kind", "floor_key", "designation_key", "pk")
+    order = ordering.numbered("floor_key"), ordering.numbered("designation_key")
+    return found.order_by("kind", *order, "pk")
 
 
 def current_places(people) -> dict[int, Location]:

@@ -47,13 +47,11 @@ BROWSE = {
 
 
 def _browsed() -> dict:
-    """Chaque sorte du répertoire dans l'ordre alphabétique de sa recherche."""
+    """Chaque sorte du répertoire, dans l'ordre de sa recherche."""
     return {
-        "requesters": Requester.objects.order_by("name_key", "pk"),
-        "buildings": Building.objects.select_related("managing_agency").order_by(
-            "normalized_key", "pk"
-        ),
-        "persons": Person.objects.order_by("name_key", "pk"),
+        "requesters": Requester.objects.listed(),
+        "buildings": Building.objects.select_related("managing_agency").listed(),
+        "persons": Person.objects.listed(),
         "companies": Company.objects.order_by("name_key", "pk"),
     }
 
@@ -165,7 +163,7 @@ def requester(request, pk):
     requester = get_object_or_404(Requester, pk=pk)
     context = {
         "requester": requester,
-        "buildings": list(requester.managed_buildings.order_by("normalized_key")),
+        "buildings": list(requester.managed_buildings.listed()),
         "blocks": history.requester_blocks(request, requester),
         "new_link": history.new_link(requester=requester),
     }
@@ -397,7 +395,7 @@ def person(request, pk):
         "occupancies": occupancies,
         "today": timezone.localdate(),
         # « Concierge de … » (demande A10, D-616).
-        "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
+        "concierge_of": person.concierge_of.listed(),
         "blocks": history.person_blocks(request, person),
         "new_link": history.new_link(person=person),
     }

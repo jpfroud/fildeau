@@ -7,9 +7,10 @@ import re
 import pytest
 from django.urls import reverse
 
-from apps.core.audit import record
 from apps.core.models import SiteSettings, WorkingDay
+from apps.staff import getting_started
 from apps.stock.models import Article, Family
+from tests.tables import files
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -82,6 +83,24 @@ def _new_company() -> None:
     WorkingDay.objects.all().delete()
 
 
+def _import_an_article(client) -> str:
+    """Un vrai import, vérifié puis fait ; rend la page qui le dit."""
+    rows = [("Famille", "Article", "Unité", "Stock de départ"), ("Joints", "Fictif", "pièce", "1")]
+
+    def sent(**extra):
+        return {
+            "sorte": "articles",
+            "fichier": files.upload(files.csv_bytes(rows), "stock.csv"),
+            **extra,
+        }
+
+    preview = client.post(f"{IMPORT}verifier/", sent()).content.decode()
+    token = re.search(r'name="jeton" value="([^"]+)"', preview)[1]
+    done = client.post(f"{IMPORT}importer/", sent(jeton=token), follow=True)
+    assert Article.objects.count() == 1
+    return done.content.decode()
+
+
 def test_the_start_list_ends_with_the_files_until_one_is_imported(login_client, direction):
     _new_company()
     client = login_client(direction)
@@ -91,9 +110,25 @@ def test_the_start_list_ends_with_the_files_until_one_is_imported(login_client, 
     lines = re.findall(r'<li><a href="([^"]+)">([^<]+)</a></li>', lines[: lines.index("</ol>")])
     assert lines[-1][1] == LINE
     assert client.get(lines[-1][0]).url == IMPORT
-    record("import.done", actor=direction, object_type="import", object_id="repertoire")
+    # Ouvert depuis la liste, l'import propose la suite comme les autres points (D-721).
+    done = _import_an_article(client)
+    strip = done[done.index('class="start-next"') :]
+    strip = strip[: strip.index("</nav>")]
+    assert "saisir le nom de l&#x27;entreprise</a>" in strip and "Revenir à la liste" in strip
     page = _start(client)
     assert LINE not in page and "À faire pour démarrer" in page
+
+
+def test_the_optional_line_never_keeps_the_list_open(login_client, direction, monkeypatch):
+    """Tous les réglages de l'entreprise faits, sans fichier à reprendre : la carte s'en va ; une
+    ligne qui n'est pas un réglage (alertes d'un employé) ne la ramène pas."""
+    client = login_client(direction)
+    alerts = getting_started.Step("alertes", "staff:list", lambda facts: "Une alerte à activer")
+    monkeypatch.setattr(getting_started, "missing", lambda user: [])
+    assert "À faire pour démarrer" not in _start(client)
+    monkeypatch.setattr(getting_started, "missing", lambda user: [(alerts, "Une alerte à activer")])
+    page = _start(client)
+    assert "Une alerte à activer" in page and LINE not in page
 
 
 @pytest.mark.parametrize("reader", ["bureau", "technicien"])

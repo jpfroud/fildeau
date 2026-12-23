@@ -252,6 +252,8 @@ def reduce(
 # Vignettes (D-147) : 480 px au plus sur le grand côté, assez pour une tuile de 125 px sur un
 # écran à trois points par pixel ; environ 30 ko.
 THUMB_SIDE = 480
+# Photo jointe par le bureau sans réduction : draft() la décode au huitième au plus (R10-13).
+LARGEST_SOURCE = 4 * LONGEST_SIDE
 THUMB_QUALITY = 70
 
 
@@ -260,19 +262,25 @@ class ThumbnailError(Exception):
 
 
 def thumbnail(stored) -> bytes:
-    """Vignette JPEG d'une photo enregistrée par ``reduce`` (JPEG de 2048 px au plus).
+    """Vignette JPEG d'une photo : celle du terrain, enregistrée par ``reduce`` (2048 px au
+    plus), ou celle que le bureau joint telle quelle (recette R10-13, D-765).
 
-    Sans tour de décodage : un tel fichier, décodé par draft() au quart de sa taille, demande
-    moins d'un mégaoctet. Un fichier plus grand que ce que ``reduce`` écrit n'est pas décodé.
+    Sans tour de décodage : draft() décode un JPEG au huitième de sa taille au plus, donc
+    jamais plus de 1024 px de côté (3 Mo) pour 8192 px au plus, de quoi couvrir un appareil de
+    48 mégapixels ; un fichier plus grand n'est pas décodé (sa tuile garde son texte), ni, au-delà
+    de 2048 px, un JPEG que draft() ne réduit pas en mémoire (progressif ou non entrelacé). La
+    photo du bureau, gardée telle quelle, est redressée selon son orientation comme à l'envoi.
     """
     buffer = io.BytesIO()
     try:
         with stored.open("rb") as handle, Image.open(handle, formats=["JPEG"]) as image:
-            if image.width > LONGEST_SIDE or image.height > LONGEST_SIDE:
+            side = max(image.size)
+            if side > LARGEST_SOURCE or (side > LONGEST_SIDE and _keeps_all_coefficients(handle)):
                 raise ThumbnailError
             profile = image.info.get("icc_profile")
             image.draft("RGB", (THUMB_SIDE, THUMB_SIDE))
             image.thumbnail((THUMB_SIDE, THUMB_SIDE), Image.Resampling.LANCZOS)
+            image = _upright(image)
             small = image if image.mode in JPEG_MODES else image.convert("RGB")
             options = {"icc_profile": profile} if profile else {}
             small.save(buffer, format="JPEG", quality=THUMB_QUALITY, optimize=True, **options)

@@ -22,7 +22,8 @@ from apps.core.policies import access_policy
 from apps.core.seen import locked
 from apps.core.templatetags.texts import de
 
-from . import history, normalize, pickers, search, services
+from . import history, normalize, ordering, pickers, removal, search, services
+from .closest import closest
 from .forms import (
     BuildingForm,
     CompanyForm,
@@ -32,7 +33,7 @@ from .forms import (
     PersonForm,
     RequesterForm,
 )
-from .models import Building, Location, Occupancy, Person, Requester
+from .models import OFFICES, Building, Location, Occupancy, Person, Requester
 
 office = access_policy("office")
 
@@ -54,30 +55,33 @@ DIGITS = "0-9"
 
 
 def _browsed() -> dict:
-    """Chaque sorte du répertoire dans l'ordre alphabétique de sa recherche."""
+    """Chaque sorte du répertoire, dans l'ordre de sa recherche, et la clé dont vient sa lettre :
+    celle de la rue, de l'entreprise, ou du nom de famille d'une personne (D-783)."""
+    buildings = Building.objects.select_related("managing_agency")
     return {
-        "requesters": Requester.objects.order_by("name_key", "pk"),
-        "buildings": Building.objects.select_related("managing_agency").order_by(
-            "normalized_key", "pk"
-        ),
-        "persons": Person.objects.order_by("name_key", "pk"),
-        "companies": Company.objects.order_by("name_key", "pk"),
+        "requesters": (Requester.objects.listed(), ordering.family(whole=OFFICES)),
+        "buildings": (buildings.listed(), "normalized_key"),
+        "persons": (Person.objects.listed(), ordering.family()),
+        "companies": (Company.objects.order_by("name_key", "pk"), "name_key"),
     }
 
 
-def _at_letter(rows, key: str, asked: str) -> tuple[Paginator, list[str], str]:
+def _at_letter(rows, key, asked: str) -> tuple[Paginator, list[str], str]:
     """Pages d'une sorte, et les premières lettres à proposer quand elle dépasse dix pages ; une
     lettre choisie ne garde que ses noms. ``key`` : la clé de tri, sans accents ni majuscules."""
     pages = Paginator(rows, BROWSE_PAGE)
     if pages.num_pages <= LETTER_PAGES:
         return pages, [], ""
-    first = rows.order_by().values_list(Substr(key, 1, 1), flat=True).distinct()
-    letters = sorted({DIGITS if sign.isdigit() else sign.upper() for sign in first if sign})
+    rows = rows.annotate(sign=Substr(key, 1, 1))
+    signs = rows.order_by().values_list("sign", flat=True).distinct()
+    letters = sorted(
+        {DIGITS if sign.isdigit() else sign.upper() for sign in signs if sign.isalnum()}
+    )
     letter = asked.upper()
     if letter not in letters:
         return pages, letters, ""
-    start = "^[0-9]" if letter == DIGITS else f"^{letter.lower()}"
-    return Paginator(rows.filter(**{f"{key}__regex": start}), BROWSE_PAGE), letters, letter
+    start = {"sign__in": "0123456789"} if letter == DIGITS else {"sign": letter.lower()}
+    return Paginator(rows.filter(**start), BROWSE_PAGE), letters, letter
 
 
 def _browse(request) -> dict:
@@ -88,8 +92,7 @@ def _browse(request) -> dict:
     kind = BROWSE.get(request.GET.get("tout", ""))
     page = None
     if kind is not None:
-        key = "normalized_key" if kind == "buildings" else "name_key"
-        pages, letters, letter = _at_letter(found[kind], key, request.GET.get("lettre", ""))
+        pages, letters, letter = _at_letter(*found[kind], request.GET.get("lettre", ""))
         page = pages.get_page(_page_number(request.GET.get("page")))
     # Une sorte vide (« ?tout=clients » sans client) montre tout le répertoire : jamais
     # « Le répertoire est vide » quand d'autres sortes ont des fiches.
@@ -106,10 +109,10 @@ def _browse(request) -> dict:
         }
     else:
         context = {}
-        for name, rows in found.items():
+        for name, (rows, _) in found.items():
             context[name], context[f"{name}_total"] = search.first(rows, BROWSE_SHOWN)
     if "persons" in context:
-        context["places"] = search.current_places(context["persons"])
+        search.with_roles(context["persons"])
     context["found"] = any(context.get(f"{name}_total") for name in found)
     context["browsing"] = True
     return context
@@ -156,9 +159,8 @@ def index(request):
             "requesters_total": requesters_total,
             "buildings": buildings,
             "buildings_total": buildings_total,
-            "persons": people,
+            "persons": search.with_roles(people),
             "persons_total": people_total,
-            "places": search.current_places(people),
             # Un numéro tapé (R09-8) : chaque ligne montre le sien, tel qu'il est enregistré.
             "by_phone": bool(normalize.phone_parts(query)),
             "companies": companies,
@@ -177,9 +179,10 @@ def index(request):
             ),
             "found": bool(requesters_total or buildings_total or people_total or companies_total),
         }
-    if not query:
-        results = _browse(request)
-    return render(request, "directory/index.html", {"query": query, "results": results})
+    context = {"query": query, "results": results or _browse(request)}
+    if query and search.enough(normalize.tokens(query)) and not results["found"]:
+        context["closest"] = closest(query)
+    return render(request, "directory/index.html", context)
 
 
 @office
@@ -191,9 +194,10 @@ def requester(request, pk):
     requester = get_object_or_404(Requester, pk=pk)
     context = {
         "requester": requester,
-        "buildings": list(requester.managed_buildings.order_by("normalized_key")),
+        "buildings": list(requester.managed_buildings.listed()),
         "blocks": history.requester_blocks(request, requester),
         "new_link": history.new_link(requester=requester),
+        "removal": removal.Removal(requester),
     }
     return render(request, "directory/requester.html", context)
 
@@ -202,10 +206,11 @@ def requester(request, pk):
 @require_http_methods(["GET", "POST"])
 def requester_update(request, pk):
     requester = locked(request, Requester.objects.all(), pk=pk)
-    form, saved = _edit(request, requester, RequesterForm, object_type="requester")
+    context = {"requester": requester, "removal": removal.Removal(requester)}
+    context["form"], saved = _edit(request, requester, RequesterForm, object_type="requester")
     if saved:
         return redirect("directory:requester", pk=requester.pk)
-    return render(request, "directory/requester_form.html", {"requester": requester, "form": form})
+    return render(request, "directory/requester_form.html", context)
 
 
 @office
@@ -225,6 +230,7 @@ def building(request, pk):
         "locations": places,
         "history": history.blocks(request, building=building),
         "new_link": history.new_link(building=building),
+        "removal": removal.Removal(building),
     }
     return render(request, "directory/building.html", context)
 
@@ -236,6 +242,7 @@ def building_update(request, pk):
     si elle effaçait la correction de quelqu'un d'autre, concierge compris (D-661)."""
     building = locked(request, Building.objects.select_related("concierge"), pk=pk)
     before = services.snapshot(building, BuildingForm.Meta.fields)
+    context = {"building": building, "removal": removal.Removal(building)}
     form = BuildingForm(request.POST or None, instance=building)
     if request.method == "POST":
         if form.is_valid():
@@ -252,7 +259,7 @@ def building_update(request, pk):
             return redirect("directory:building", pk=building.pk)
         # La validation a déjà recopié la saisie dans la fiche : la page montre l'enregistré.
         building.refresh_from_db()
-    context = {"building": building, "form": form, "concierge": form.concierge_picker()}
+    context |= {"form": form, "concierge": form.concierge_picker()}
     return render(request, "directory/building_form.html", context)
 
 
@@ -272,6 +279,7 @@ def location(request, pk):
         "occupancy": services.current_occupancy(location, today) if location.is_logement else None,
         "history": history.blocks(request, location=location),
         "new_link": history.new_link(location=location),
+        "removal": removal.Removal(location),
     }
     return render(request, "directory/location.html", context)
 
@@ -282,10 +290,11 @@ def location_update(request, pk):
     location = locked(request, Location.objects.select_related("building"), pk=pk)
     if location.is_unspecified and request.method == "GET":
         return redirect("directory:building", pk=location.building_id)
-    form, saved = _edit(request, location, LocationForm, object_type="location")
+    context = {"location": location, "removal": removal.Removal(location)}
+    context["form"], saved = _edit(request, location, LocationForm, object_type="location")
     if saved:
         return redirect("directory:location", pk=location.pk)
-    return render(request, "directory/location_form.html", {"location": location, "form": form})
+    return render(request, "directory/location_form.html", context)
 
 
 @office
@@ -423,9 +432,10 @@ def person(request, pk):
         "occupancies": occupancies,
         "today": timezone.localdate(),
         # « Concierge de … » (demande A10, D-616).
-        "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
+        "concierge_of": person.concierge_of.listed(),
         "blocks": history.person_blocks(request, person),
         "new_link": history.new_link(person=person),
+        "removal": removal.Removal(person),
     }
     return render(request, "directory/person.html", context)
 
@@ -435,10 +445,11 @@ def person(request, pk):
 def person_update(request, pk):
     """Correction d'une personne sur sa page (C-G7) : journalisée sans les valeurs."""
     person = locked(request, Person.objects.all(), pk=pk)
-    form, saved = _edit(request, person, PersonForm, object_type="person")
+    context = {"person": person, "removal": removal.Removal(person)}
+    context["form"], saved = _edit(request, person, PersonForm, object_type="person")
     if saved:
         return redirect("directory:person", pk=person.pk)
-    return render(request, "directory/person_form.html", {"person": person, "form": form})
+    return render(request, "directory/person_form.html", context)
 
 
 @office
@@ -448,6 +459,21 @@ def person_erase(request, pk):
     services.erase_person_details(person, actor=request.user)
     messages.success(request, "Coordonnées effacées : le nom et les interventions liées restent.")
     return redirect("directory:person", pk=person.pk)
+
+
+@office
+@require_POST
+def record_remove(request, pk, kind):
+    """Une fiche à laquelle rien ne se rattache, supprimée pour de bon (R09-13, D-784)."""
+    record = locked(request, removal.KINDS[kind].objects.all(), pk=pk)
+    name, building = str(record), getattr(record, "building_id", None)
+    if kept := removal.remove(record, actor=request.user):
+        many = "nt" if kept.several else ""
+        messages.error(request, f"Rien n'est supprimé : {kept.kept} s'y rattache{many}.")
+        return redirect(f"directory:{kind}", pk=pk)
+    messages.success(request, f"Fiche supprimée : {name}.")
+    # Un lieu ramène à son immeuble.
+    return redirect("directory:building", pk=building) if building else redirect("directory:index")
 
 
 @office

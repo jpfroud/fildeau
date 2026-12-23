@@ -1,5 +1,6 @@
-"""Vignettes des photos du terrain (D-147) : faites par le serveur, gardées en cache, servies
-avec les droits de la photo elle-même (FR-027, CA-4) ; rien pour les autres pièces jointes.
+"""Vignettes des photos (D-147) : faites par le serveur, gardées en cache, servies avec les
+droits de la photo elle-même (FR-027, CA-4) ; photos du terrain et photos JPEG jointes par le
+bureau (recette R10-13, D-765), rien pour les autres pièces jointes.
 """
 
 import io
@@ -99,14 +100,37 @@ def test_a_removed_photo_has_no_thumbnail(login_client, bureau, technicien, plan
         assert _thumb(login_client(user), photo).status_code == 404
 
 
-def test_other_files_and_unknown_ones_have_no_thumbnail(login_client, bureau, planned):
+def test_a_photo_joined_by_the_office_has_one_and_other_files_none(login_client, bureau, planned):
+    """Recette R10-13 (D-765) : une photo JPEG jointe par le bureau a sa vignette, quelle que
+    soit sa rubrique ; un PDF ou une image d'un autre format garde sa tuile."""
     client = login_client(bureau)
-    for name, kind in (("plan.jpg", "document"), ("bon.jpg", "bon")):
-        other = attachments.add_attachment(
-            planned, files.image(name, "JPEG"), kind=kind, actor=bureau
+    for name, kind in (("degat.jpg", "document"), ("bon.jpg", "bon")):
+        joined = attachments.add_attachment(
+            planned, files.image(name, "JPEG", (64, 48)), kind=kind, actor=bureau
         )
-        assert _thumb(client, other).status_code == 404, kind
+        assert _size(_thumb(client, joined).content) == (64, 48), kind
+    for upload in (files.image("plan.png"), files.pdf("note.pdf")):
+        other = attachments.add_attachment(planned, upload, kind="document", actor=bureau)
+        assert _thumb(client, other).status_code == 404, upload.name
     assert client.get(reverse("attachments:thumb", args=[999999])).status_code == 404
+
+
+def test_the_sheets_show_the_office_photos_as_thumbnails(login_client, bureau, technicien, planned):
+    photo = attachments.add_attachment(
+        planned, files.image("degat.jpg", "JPEG"), kind="document", actor=bureau, shown=True
+    )
+    note = attachments.add_attachment(
+        planned, files.pdf("note.pdf"), kind="document", actor=bureau, shown=True
+    )
+    thumb = reverse("attachments:thumb", args=[photo.pk])
+    sheet = login_client(technicien).get(reverse("field:detail", args=[planned.number]))
+    sheet = sheet.content.decode()
+    assert "Documents / Photos (2)</h2>" in sheet
+    opened, sheet_icon = (reverse("attachments:serve", args=[a.pk]) for a in (photo, note))
+    assert f'<a class="media-tile media-thumb" href="{opened}"><img src="{thumb}"' in sheet
+    assert f'<a class="media-tile i-file" href="{sheet_icon}">' in sheet  # le PDF garde sa feuille
+    office = login_client(bureau).get(reverse("interventions:detail", args=[planned.number]))
+    assert f'<img class="photo-row-img" src="{thumb}"' in office.content.decode()
 
 
 def test_a_missing_or_damaged_file_is_not_found(login_client, bureau, technicien, planned):
@@ -143,12 +167,36 @@ def test_thumbnail_reduces_a_stored_photo():
     assert _size(photos.thumbnail(_jpeg((2048, 1536)))) == (480, 360)
     # Plus petite que la vignette : gardée telle quelle.
     assert _size(photos.thumbnail(_jpeg((300, 200)))) == (300, 200)
+    # Photo du bureau gardée telle quelle, jusqu'à 8192 px (R10-13).
+    assert _size(photos.thumbnail(_jpeg((8192, 512)))) == (480, 30)
+
+
+def test_a_large_photo_has_a_thumbnail_only_when_it_is_reduced_while_read():
+    """Un JPEG progressif est lu en pleine taille : au-delà de 2048 px, sa tuile garde son texte."""
+
+    def progressive(size):
+        buffer = io.BytesIO()
+        Image.new("RGB", size, "white").save(buffer, format="JPEG", progressive=True)
+        return ContentFile(buffer.getvalue(), name="degat.jpg")
+
+    assert _size(photos.thumbnail(progressive((2048, 64)))) == (480, 15)
+    with pytest.raises(photos.ThumbnailError):
+        photos.thumbnail(progressive((2049, 64)))
+
+
+def test_the_thumbnail_of_an_office_photo_is_upright():
+    """Gardée telle quelle, la photo du bureau garde l'orientation notée par le téléphone."""
+    exif = Image.Exif()
+    exif[0x0112] = 6  # prise téléphone tourné : à faire pivoter de 90°
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), "white").save(buffer, format="JPEG", exif=exif)
+    assert _size(photos.thumbnail(ContentFile(buffer.getvalue(), name="degat.jpg"))) == (48, 64)
 
 
 @pytest.mark.parametrize(
     "stored",
     [
-        _jpeg((2049, 100)),  # Jamais une photo réduite à l'envoi : pas décodée.
+        _jpeg((8193, 10)),  # Plus grande qu'un appareil de 48 mégapixels : pas décodée.
         ContentFile(files.image_bytes("PNG"), name="photo.png"),
         ContentFile(b"\xff\xd8\xff pas une photo", name="photo.jpg"),
     ],

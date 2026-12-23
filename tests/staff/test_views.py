@@ -574,7 +574,7 @@ def test_a_chosen_canton_is_never_emptied(login_client, direction):
     url = f"{reverse('staff:holidays')}?annee=2026"
     # Rien de choisi encore : la liste vide ne change rien et n'est pas une erreur.
     page = client.post(url, {"canton": ""}, follow=True).content.decode()
-    assert "Rien n&#x27;a changé." in page and "Canton pas encore choisi" in page
+    assert "Aucune modification." in page and "Canton pas encore choisi" in page
     client.post(url, {"canton": "GE"}, follow=True)  # son message est lu ici
     entries = AuditEntry.objects.count()
     response = client.post(url, {"canton": ""})

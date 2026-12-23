@@ -19,11 +19,12 @@ from apps.core import back
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Person, Requester
 from apps.directory.search import current_places
-from apps.directory.services import record_occupant
+from apps.directory.services import current_occupants, record_occupant
 
 from . import (
     attachments,
     creation,
+    day_hours,
     extensions,
     fieldwork,
     occupants,
@@ -132,6 +133,9 @@ def from_sheet(query) -> dict:
         building = Location.objects.filter(pk=pk).values_list("building_id", flat=True).first()
         if building:
             initial |= {"location_id": pk, "building_id": building}
+            # L'occupant du jour vient avec son logement, comme par l'adresse (constat R09-7).
+            if living := current_occupants([pk]).get(pk):
+                initial["contact_id"] = living.person_id
     elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
         initial["building_id"] = pk
     elif pk := _sheet_id(query, SHEET_CONTACT):
@@ -306,6 +310,7 @@ def _nobody_to_call(request, intervention) -> bool:
 
 def detail_page(request, intervention, *, add_form=None, moved_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
+    boxes = extensions.detail_boxes(request, intervention)
     context = {
         "intervention": intervention,
         # Un appel ne remplace jamais l'occupant (D-024) : le bureau répond ici (D-782).
@@ -326,7 +331,12 @@ def detail_page(request, intervention, *, add_form=None, moved_form=None):
         # Commande arrivée par un e-mail sans pièce jointe (R06-7, D-778) : aucun bon à attendre.
         "email_order": extensions.email_order(intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
-        "detail_boxes": extensions.detail_boxes(request, intervention),
+        "detail_boxes": boxes,
+        # Urgente pas encore planifiée : la carte « Urgence » en tête, « Planifier » en second
+        # (constat R16-3).
+        "urgent_first": bool(boxes)
+        and intervention.is_urgent
+        and intervention.status == Status.A_PLANIFIER,
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».
         **_filed(request, intervention),
         "label_choices": list(attachments.LABELS.items()),
@@ -385,6 +395,8 @@ def fieldwork_summary(intervention) -> dict:
         totals.setdefault(entry.worker_id, [entry.worker, 0])[1] += entry.minutes
     return {
         "hours": entries,
+        # Une ligne par jour et par personne, comme le PDF (recette R14-4, D-764).
+        "hour_days": day_hours.from_entries(entries, name_order),
         # Lot F6 : heures facturables, dépassement (FR-019, FR-020) et chronomètre (FR-024).
         "billable": billable(entries, intervention.counted_minutes),
         "timer": fieldwork.running_timer(intervention),

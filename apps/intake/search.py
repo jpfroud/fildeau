@@ -1,42 +1,69 @@
 """Recherche des bons reçus (lot F8 ; R5, R7, FR-020) : une seule règle pour la liste « Bons
 reçus » et pour son groupe de la recherche globale.
 
-Le texte tapé est un morceau d'un des champs (expéditeur, objet, nom du fichier, propositions
-de rattachement), accents et majuscules ignorés. Le groupe cherche dans tous les bons, quel que
-soit leur état ; « Voir tout » ouvre la liste sur « Tous » (``ALL``), filtrée de même.
+Chaque mot tapé commence un mot de ce qui est lu sur le bon : l'adresse entière (« exemple 97 »),
+qui est sur place, la régie, la référence, le problème, l'objet, l'expéditeur, le nom du fichier
+(R01-14, R01-15) ; ou le texte tapé est un morceau d'un de ces champs, ou un numéro de téléphone,
+sur ses chiffres seuls. Accents et majuscules ignorés. Le groupe cherche dans tous les bons, quel
+que soit leur état ; « Voir tout » ouvre la liste sur « Tous » (``ALL``), filtrée de même.
 """
 
 from urllib.parse import urlencode
 
 from django.db.models import Count, Q, Window
+from django.db.models.lookups import Regex
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.search import SHOWN, Group, Hit, containing
-from apps.directory.models import Requester
+from apps.core.search import SHOWN, Group, Hit, containing, folded, full_text, matching, words
+from apps.directory.search import phone_matches
 
 from .models import ReceivedOrder
 
 ALL = "tous"
 SEARCHED = (
-    "sender",
-    "sender_name",
-    "subject",
-    "original_name",
-    "proposed_reference",
     "proposed_street",
+    "proposed_number",
+    "proposed_postal_code",
     "proposed_city",
+    "proposed_contact_name",
+    "proposed_requester__name",
+    "read_requester_name",
+    "proposed_reference",
+    "proposed_problem",
+    "subject",
+    "sender_name",
+    "sender",
+    "original_name",
 )
+PHONES = ("proposed_contact_phone", "proposed_concierge_phone", "read_requester_phone")
+
+
+def _each_word(text: str) -> Q:
+    """Chaque mot tapé commence un mot de ce qui est lu, où qu'il soit ; « l'exemple » ou
+    « BT-12 » : ses morceaux l'un après l'autre."""
+    read = full_text(*SEARCHED)
+    typed = [parts for piece in text.split() if (parts := words(piece))]
+    if not typed:
+        return Q(pk__in=[])
+    single = [parts[0] for parts in typed if len(parts) == 1]
+    found = matching(read, single) if single else Q()
+    for parts in typed:
+        if len(parts) > 1:
+            pattern = "(^|[^a-z0-9])" + "[^a-z0-9]{1,2}".join(parts)
+            found &= Q(Regex(folded(read), pattern))
+    return found
 
 
 def searched(orders, text: str):
-    """Bons dont un champ contient le texte ; la régie proposée est lue par une sous-requête
-    (un bon sans proposition reste trouvé par ses autres champs)."""
+    """Bons où se trouve ce qui est tapé (règle en tête du module)."""
     if not text:
         return orders
-    found = Q(proposed_requester__in=Requester.objects.filter(containing("name", text)))
+    found = _each_word(text)
     for name in SEARCHED:
         found |= containing(name, text)
+    for name in PHONES:
+        found |= phone_matches(name, text)
     return orders.filter(found)
 
 

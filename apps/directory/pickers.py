@@ -14,9 +14,11 @@ les fragments HTMX (views_suggest) les partagent. Noms des champs envoyés :
 from dataclasses import dataclass, field
 
 from django.urls import reverse
+from django.utils import timezone
 
-from . import search
-from .models import COMMON_PLACES, LocationKind, RequesterKind
+from . import normalize, search
+from .models import COMMON_PLACES, LocationKind, Occupancy, Requester, RequesterKind
+from .services import current_occupants
 
 REQUESTER_PREFIXES = ("requester", "invoice")
 # Personnes : le contact sur place et le concierge de l'immeuble (demande A10, D-617).
@@ -50,6 +52,60 @@ def parse_id(value) -> int | None:
     if text.isascii() and text.isdigit() and len(text) <= MAX_ID_DIGITS:
         return int(text)
     return None
+
+
+# Une ligne à choisir dit qui et où ---------------------------------------------------------------
+
+
+def place_suggestions(locations) -> list[search.Suggestion]:
+    """Lieux d'un immeuble, chacun avec son occupant du jour : on choisit en voyant qui habite là
+    (constat R09-12, D-740)."""
+    places = list(locations)
+    occupants = current_occupants(places)
+    return [
+        search.Suggestion(
+            place.pk,
+            place.place,
+            occupants[place.pk].person.name if place.pk in occupants else "",
+        )
+        for place in places
+    ]
+
+
+def person_suggestions(people, *, location=None) -> list[search.Suggestion]:
+    """Personnes, chacune avec sa rue puis son logement : deux homonymes se distinguent (constat
+    R09-14). Pour le lieu choisi, ou sans autre adresse, un ancien occupant et un futur le disent
+    (constat R09-22). Sans logement connu : le téléphone."""
+    people, today = list(people), timezone.localdate()
+    homes: dict[int, list[Occupancy]] = {}
+    rows = Occupancy.objects.filter(person__in=people).select_related("location__building")
+    for row in rows.order_by("start_date", "pk"):
+        homes.setdefault(row.person_id, []).append(row)
+    return [
+        search.Suggestion(
+            person.pk,
+            person.name,
+            _lives(homes.get(person.pk, []), location, today) or person.phone,
+        )
+        for person in people
+    ]
+
+
+def _lives(rows: list[Occupancy], location, today) -> str:
+    here = [row for row in rows if location is not None and row.location_id == location.pk]
+    rows = here or rows
+    entered = [row for row in rows if row.start_date <= today]
+    now = [row for row in entered if row.end_date is None or row.end_date > today]
+    announced = [row for row in rows if row.start_date > today]
+    if now:
+        return now[-1].location.street_and_place
+    if announced:
+        row, when = announced[0], f"à partir du {announced[0].start_date:%d.%m.%Y}"
+    elif entered:
+        row, when = entered[-1], f"ancien occupant, parti le {entered[-1].end_date:%d.%m.%Y}"
+    else:
+        return ""
+    return when if here else f"{row.location.street_and_place} · {when}"
 
 
 def choose_url(prefix: str) -> str:
@@ -109,6 +165,15 @@ class Picker:
         return ", ".join(" ".join(text.split()) for text in told if text and text.strip())
 
     @property
+    def other(self) -> bool:
+        """Quelqu'un d'autre est écrit à côté de la personne choisie : un bon nomme un autre
+        concierge que celui de l'immeuble (constat R01-13)."""
+        name = str(self.values.get("name") or "").strip()
+        if self.selected is None or not name:
+            return False
+        return normalize.name_key(name) != normalize.name_key(self.selected.name)
+
+    @property
     def who_kind(self) -> str:
         """Type du demandeur choisi ou écrit."""
         return self.selected.kind if self.selected else self.values.get("kind", "")
@@ -131,6 +196,28 @@ class SamePerson:
     template = "directory/pickers/same_person.html"
 
 
+@dataclass(frozen=True)
+class BuildingAgency:
+    """« Régie Exemple, régie de cet immeuble · Choisir », en tête de « Demandeur » encore vide
+    (constat R09-7, D-740) ; sans régie à proposer, le fragment vide efface celle d'avant."""
+
+    agency: Requester | None = None
+    oob: bool = False
+
+    template = "directory/pickers/building_agency.html"
+
+    @property
+    def choose_url(self) -> str:
+        return f"{choose_url('requester')}{self.agency.pk}" if self.agency else ""
+
+
+def building_agency(building, *, requester, oob=False) -> BuildingAgency:
+    """La régie de l'immeuble choisi, proposée et jamais choisie d'office ; ``requester`` : ce que
+    « Demandeur » contient déjà, choisi ou écrit."""
+    agency = building.managing_agency if building and not requester else None
+    return BuildingAgency(agency, oob)
+
+
 def requester_picker(prefix, *, selected=None, values=None, errors=None, oob=False) -> Picker:
     if prefix not in REQUESTER_PREFIXES:
         raise ValueError(prefix)
@@ -150,10 +237,7 @@ def location_picker(*, building=None, selected=None, values=None, errors=None, o
             selected, values = None, {}
     options = []
     if building is not None and selected is None:
-        options = [
-            search.Suggestion(location.pk, location.place)
-            for location in search.locations(building)[:OPTIONS_SHOWN]
-        ]
+        options = place_suggestions(search.locations(building)[:OPTIONS_SHOWN])
     return Picker("location", selected, values or {}, errors or {}, building, options, oob)
 
 

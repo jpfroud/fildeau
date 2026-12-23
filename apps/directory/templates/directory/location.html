@@ -48,4 +48,5 @@
   {% endif %}
 
   {% for block in history %}{{ block }}{% endfor %}
+  {% if not removal.kept %}{% include "directory/_remove.html" %}{% endif %}
 {% endblock %}

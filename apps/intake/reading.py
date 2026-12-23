@@ -34,6 +34,7 @@ class PdfText:
     status: str
     text: str = ""
     pages: int = 0
+    protected: bool = False  # un mot de passe l'ouvre (R01-20)
 
 
 NOT_READ = PdfText(UNREADABLE)
@@ -57,11 +58,12 @@ def _run(data: bytes, timeout: float) -> PdfText:
     try:
         answer = json.loads(completed.stdout)
         status, text, pages = answer["status"], answer["text"], answer["pages"]
+        protected = answer.get("protected") is True
     except ValueError, KeyError, TypeError:
         return NOT_READ
     if status not in STATUSES or not isinstance(text, str) or not isinstance(pages, int):
         return NOT_READ
-    return PdfText(status, text if status == FOUND else "", max(0, pages))
+    return PdfText(status, text if status == FOUND else "", max(0, pages), protected)
 
 
 def read_pdf(

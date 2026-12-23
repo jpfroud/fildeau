@@ -93,6 +93,10 @@ class SiteSettings(models.Model):
         db_default=False,
         help_text="La Direction confirme que les absences de l'équipe sont saisies (FR-016).",
     )
+    # Recette P50-1 (D-788) : avant ce jour, aucune heure attendue ni semaine à valider. Vide
+    # tant que la Direction ne l'a pas choisi dans « Horaires » : les heures partent alors de la
+    # plus ancienne journée notée (``apps/timesheets/days.tracking_start``, rien ne disparaît).
+    hours_since = models.DateField("heures suivies depuis le", null=True, blank=True)
 
     class Meta:
         verbose_name = "réglages"

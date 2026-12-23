@@ -19,7 +19,7 @@
     <span class="emp-portrait{% if not photo_url %} {% person_ring person %}{% endif %}">{% if photo_url %}<img src="{{ photo_url }}" alt="Photo {{ person.display_name|de }}" width="512" height="512">{% else %}<span aria-hidden="true">{% person_initials person %}</span>{% endif %}</span>
     <div class="emp-identity">
       <h2 id="fiche-nom">{{ person.display_name }}</h2>
-      <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>
+      <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}{% if note %}{% dot %}{{ note }}{% endif %}</p>
       {# Un numéro manquant se voit (E-G4) : la Direction le complète d'ici. #}
       <p class="emp-phone i-phone">{% if employee.work_phone %}<a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a>{% elif direction %}<a class="emp-missing" href="{% url 'staff:edit' person.pk %}#id_work_phone">Téléphone à compléter</a>{% else %}<span class="emp-missing">Téléphone à compléter</span>{% endif %}</p>
       {% if employee.work_email %}<p class="emp-email i-mail">{{ employee.work_email|mail_link }}</p>{% endif %}

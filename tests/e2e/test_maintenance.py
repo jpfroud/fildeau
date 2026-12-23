@@ -233,11 +233,18 @@ def _created(page: Page, rule: str) -> str:
 
 
 def _plan_today(page: Page, number: str) -> None:
-    """« Planifier » ce matin : l'intervenant habituel de l'entretien est coché d'avance."""
+    """« Planifier » ce matin : l'échéance est sous les yeux, et la page dit si le jour choisi est
+    après (R08-9) ; l'intervenant habituel de l'entretien est coché d'avance."""
     page.goto(f"{BASE_URL}/interventions/{number}/")
     page.get_by_role("link", name="Planifier", exact=True).click()
     expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
+    due = page.locator("#plan-due")
+    expect(due).to_contain_text("Échéance le")
+    after = "Le jour choisi est après l'échéance."
+    page.get_by_label(_label("Premier jour")).fill((_today() + timedelta(days=60)).isoformat())
+    expect(due).to_contain_text(after)
     page.get_by_label(_label("Premier jour")).fill(_today().isoformat())
+    expect(due).not_to_contain_text(after)
     page.get_by_label("Matin", exact=True).check()
     expect(page.get_by_label(WORKER, exact=True)).to_be_checked()
     page.get_by_role("button", name="Enregistrer le rendez-vous").click()
@@ -318,6 +325,22 @@ def test_a_rule_from_the_place_to_the_planning(page: Page, screen: str):
     expect(_rule_link(page, subject)).to_be_visible()
     assert _no_horizontal_scroll(page)
     assert not csp, csp
+
+
+def test_the_new_address_of_a_rule_can_be_read(page: Page):
+    """R08-1 : « Rue » et « N° » faisaient 29 px de large, hors de leur cadre. À toutes les
+    largeurs, chaque champ de l'adresse se lit, dans son cadre, sans défilement de côté."""
+    _login(page, "bureau.demo")
+    for width in (1440, 1280, 820, 440, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(f"{BASE_URL}/entretiens/nouveau/?nouvelle=1&adresse=Rue%20de%20l%27Essai%2012")
+        expect(page.get_by_label(_label("Rue"))).to_have_value("Rue de l'Essai")
+        card = page.locator("fieldset.section").first.bounding_box()
+        for name, least in (("Rue", 120), ("N°", 60), ("NPA", 60), ("Localité", 100)):
+            box = page.get_by_label(_label(name)).bounding_box()
+            assert box["width"] >= least, (width, name, box)
+            assert box["x"] + box["width"] <= card["x"] + card["width"], (width, name, box)
+        assert _no_horizontal_scroll(page), (width, _sideways(page))
 
 
 @pytest.mark.browser_context_args(viewport=PHONE)

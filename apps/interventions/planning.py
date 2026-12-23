@@ -518,8 +518,10 @@ class Bar:
     # Étape dont tous les jours sont fermés (recette R28-2, D-629) : sur ses jours montrés,
     # « Fermé », à déplacer.
     closed: bool = False
-    # Libellé trop long pour la place, même rallongée : sur deux lignes (recette R25-1, D-633).
+    # Libellé trop long pour la place, même rallongée : sur deux lignes (recette R25-1, D-633) ;
+    # ``roomy`` : sur une seule, à sa taille, dès 1440 px de large (D-726).
     tight: bool = False
+    roomy: bool = False
     # Étape d'une partie du jour : les jours montrés de sa barre, un seul ou une suite de jours
     # entiers (recette R23-11, D-634) ; vide pour toute autre barre.
     run: tuple = ()
@@ -626,12 +628,15 @@ BAR_CHAR_PX = 6.0
 # de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé s'abrège.
 DASHBOARD_LANE_PX = 600
 WEEK_LANE_PX = 840
+# Dès 1440 px de large, les jours s'élargissent plus vite que le texte (D-726) : à taille de texte
+# égale, 1,22 fois ces largeurs dans le navigateur, puis jusqu'à 1,4 à 1920 px ; 1,2 par prudence.
+LARGE_SCREEN_LANE = 1.2
 # Une rue de 20 caractères tient dans une barre de 9,75 rem (site.css, « @container ») ; plus
 # longue, elle s'abrège dès 14 rem.
 LONG_STREET = 20
 
 
-def label_halves(label: str, days: int, lane_px: int) -> int:
+def label_halves(label: str, days: int, lane_px: float) -> int:
     """Demi-journées qu'il faut pour écrire ce libellé en entier dans une semaine de ``days``."""
     half = lane_px / (2 * days)
     return math.ceil((BAR_CHROME_PX + BAR_CHAR_PX * len(label)) / half)
@@ -807,12 +812,14 @@ def _bars(
         fill = length if width > length else 0
         # Faute de place, le libellé passe sur deux lignes dans la même hauteur (R25-1, D-633) :
         # seulement si son texte le plus court (sans la sorte, que la barre étroite cache) ne
-        # tient pas sur une ligne ; sinon il garde sa taille.
+        # tient pas sur une ligne ; sinon il garde sa taille. ``roomy`` : il y tient dès 1440 px de
+        # large (D-726).
         if entry is not None:
             short = entry.intervention.location.building.street_line
         else:
             short = meeting.title if meeting else label
         tight = label_halves(short, len(shown), lane_px) > width
+        roomy = tight and label_halves(short, len(shown), lane_px * LARGE_SCREEN_LANE) <= width
         if meeting:
             bars.append(
                 Bar(
@@ -825,6 +832,7 @@ def _bars(
                     meeting=meeting,
                     fill=fill,
                     tight=tight,
+                    roomy=roomy,
                 )
             )
             continue
@@ -843,6 +851,7 @@ def _bars(
                 day=run[0] if len(run) == 1 else None,
                 closed=span is not None and span.key in stranded,
                 tight=tight,
+                roomy=roomy,
                 run=run,
             )
         )
@@ -1038,8 +1047,8 @@ class OfficeWeek:
 
     @property
     def lines(self) -> int:
-        """Lignes de barres des intervenants : sur un grand écran, elles se partagent la hauteur
-        (« lines-N » de site.css, D-726)."""
+        """Lignes de barres des intervenants : au bureau, elles se partagent la hauteur de la carte
+        ou de l'écran (« lines-N » de site.css, D-726)."""
         return sum(row.lines for row in self.rows)
 
     @property

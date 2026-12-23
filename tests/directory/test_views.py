@@ -100,6 +100,14 @@ def test_building_address_correction_is_journaled_with_values(office, bureau):
     )
 
 
+def test_the_building_form_reads_like_a_new_intervention(office):
+    """« N° » sur la même ligne que « Rue », même au téléphone (constat R09-17)."""
+    url = reverse("directory:building_update", args=[factories.building().pk])
+    page = office.get(url).content.decode()
+    assert '<label for="id_number">N°' in page
+    assert "Numéro" not in page and page.count('class="field-row pair"') == 3
+
+
 def test_building_corrected_to_a_known_address_is_refused(office):
     factories.building(street="Rue des Essais", number="4")
     typo = factories.building(street="Rue des Esais", number="4")
@@ -268,7 +276,7 @@ def test_location_corrected_to_an_existing_place_is_refused(office):
         reverse("directory:location_update", args=[other.pk]), {"floor": "2e", "designation": "21"}
     )
     assert response.status_code == 200
-    assert "Ce lieu existe déjà dans cet immeuble." in response.content.decode()
+    assert "Ce lieu existe déjà dans cet immeuble : " in response.content.decode()
     other.refresh_from_db()
     assert other.designation == "22"
 

@@ -167,7 +167,7 @@ def test_the_concierge_named_beside_the_tenant_shows_on_the_bon(office, deposit)
 
 def test_initial_for_fills_the_contact_the_floor_and_the_description():
     """data-model.md « Formulaire prérempli » : rôle lu, sinon « Occupant » ; description : le
-    problème lu, sinon, pour un bon sans fichier, la partie du message de son texte."""
+    problème lu, jamais le texte brut de l'e-mail (R04-2, D-743)."""
     order = ReceivedOrder(
         proposed_contact_name="M. Jean Fictif",
         proposed_contact_role=ContactRole.CONCIERGE,
@@ -188,14 +188,14 @@ def test_initial_for_fills_the_contact_the_floor_and_the_description():
     )
     initial = initial_for(line)
     assert initial["contact_role"] == ContactRole.OCCUPANT
-    assert initial["description"] == "Bonjour,\nLa porte du garage reste bloquée."
+    assert "description" not in initial
     assert "floor" not in initial and "contact_phone" not in initial
     assert "description" not in initial_for(ReceivedOrder())
 
 
 def test_the_provenance_of_the_body_is_said_on_the_bon(office):
     """Un e-mail sans pièce jointe : propositions « lu dans l'e-mail » ; rien de lu : « Aucun »,
-    et la description reprendra le texte de l'e-mail."""
+    et rien ne promet que la description reprendra le texte (D-743)."""
     line = services.store_problem(
         Problem.NO_ATTACHMENT,
         envelope=services.Envelope(message_key="t" * 64),
@@ -205,11 +205,12 @@ def test_the_provenance_of_the_body_is_said_on_the_bon(office):
     detail = pages.as_read(office.get(reverse("intake:detail", args=[line.pk])).content.decode())
     assert "M. Paul Fictif" in detail and "079 000 00 03" in detail
     assert detail.count(escape("· lu dans l'e-mail")) == 2
-    assert "Aucun : la description reprendra le texte de l" in detail
+    assert re.search(r"<dt>Problème</dt>\s*<dd>Aucun</dd>", detail)
+    assert "la description reprendra" not in detail
 
 
 def test_a_proposal_without_its_source_ends_without_a_separator(office, regie):
-    """D-407 : « Régie proposée » et les autres propositions ne finissent jamais par « · » quand
+    """D-407 : « Demandeur proposé » et les autres propositions ne finissent jamais par « · » quand
     rien ne dit d'où elles viennent."""
     line = services.store_problem(
         Problem.NO_ATTACHMENT, envelope=services.Envelope(message_key="u" * 64)
@@ -223,7 +224,7 @@ def test_a_proposal_without_its_source_ends_without_a_separator(office, regie):
         proposed_problem="Fuite sous l'évier.",
     )
     detail = pages.as_read(office.get(reverse("intake:detail", args=[line.pk])).content.decode())
-    facts = detail[detail.index("Régie proposée") : detail.index("</dl>")]
+    facts = detail[detail.index("Demandeur proposé") : detail.index("</dl>")]
     assert regie.name in facts and "M. Paul Fictif" in facts and "Fuite sous l" in facts
     assert "·" not in facts
 
@@ -249,12 +250,13 @@ def test_the_bon_page_says_only_what_helps(office, deposit):
     assert order.reading == Reading.FOUND
     page = office.get(reverse("intake:detail", args=[order.pk])).content.decode()
     assert '<div class="with-document"><div class="document-main">' in page
-    assert f'data-document-pane data-src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert "data-document-pane" in page
+    assert f'data-src="{reverse("intake:file", args=[order.pk])}"' in page
     assert "Lecture du PDF" not in page and "Texte lu" not in page
     assert not re.search(r"\d\s?(octets|Ko|Mo)\b", page)
     scanned = deposit(samples.text_pdf())
     page = office.get(reverse("intake:detail", args=[scanned.pk])).content.decode()
-    assert "<dt>Lecture du PDF</dt>" in page and scanned.get_reading_display() in page
+    assert "Ce PDF est une image : il n&#x27;est pas lu, recopiez le bon." in page
 
 
 def test_several_files_make_several_bons(office):
@@ -371,7 +373,8 @@ def test_the_bon_sits_beside_the_fields_of_the_new_intervention(office, deposit)
     order = deposit()
     page = office.get(reverse("intake:create_request", args=[order.pk])).content.decode()
     assert '<div class="with-document"><form method="post" class="request-form"' in page
-    assert f'data-document-pane data-src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert "data-document-pane" in page
+    assert f'data-src="{reverse("intake:file", args=[order.pk])}"' in page
     assert 'data-kind="pdf"' in page and "intake/document_pane" in page
     line = _line()
     page = office.get(reverse("intake:create_request", args=[line.pk])).content.decode()

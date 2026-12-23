@@ -8,9 +8,10 @@
   </div>
     {# Le bon à droite de sa fiche dès 1280 px (N-G13 ; liste t1 n° 13, D-595). #}
     {% if order.has_file %}<div class="with-document"><div class="document-main">{% endif %}
-    <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
+    <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% if order.urgent and order.is_open %} <span class="badge urgent">Urgent</span>{% endif %}{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}{% if order.in_pdf %}{% dot %}{{ order.in_pdf }}{% endif %}</p>
 
   {% include "intake/_already.html" %}
+  {% include "intake/_offers.html" %}
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
   {# Le texte d'un e-mail suffit pour créer une intervention ; sans fichier, rien à rattacher (D-746). #}
   {% if order.is_open %}
@@ -43,6 +44,9 @@
 
   {% if duplicate and not already.first %}
     <div class="notice" role="note"><p>Ce fichier a déjà été reçu le {{ duplicate.received_at|date:"d.m.Y à H:i" }} : <a href="{% url 'intake:detail' duplicate.pk %}">voir ce bon</a> ({{ duplicate.get_status_display|lower }}).</p></div>
+  {% endif %}
+  {% if order.maybe_several and order.is_open %}
+    <div class="notice" role="note"><p>Ce PDF contient peut-être plusieurs bons : ouvrez-le pour vérifier.</p></div>
   {% endif %}
   {# Ce qui reste à vérifier, seulement tant que le bon est à traiter (R04-8). #}
   {% if order.left_out %}
@@ -112,16 +116,20 @@
       <dt>Envoyé le</dt>
       <dd>{{ order.sent_at|date:"d.m.Y à H:i"|default:"Date inconnue" }}</dd>
     {% endif %}
-    {# Rien quand la lecture a réussi (liste t1 n° 13) : seulement ce qui empêche de proposer. #}
-    {% if order.is_pdf and order.reading != "found" %}
-      <dt>Lecture du PDF</dt>
-      <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %}<span class="hint">{% dot %}rien n'est proposé : lisez le bon</span>{% endif %}</dd>
-    {% endif %}
-    {% if order.is_open %}
-      <dt>Régie proposée</dt>
-      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a>{% if order.proposed_from %}<span class="hint">{% dot %}{{ order.get_proposed_from_display }}</span>{% endif %}{% else %}Aucune{% endif %}</dd>
+    {% if order.is_open and order.nothing_read %}
+      {# Une phrase au lieu de sept « Aucun » (R01-20, R02-4). #}
+      <dt>Lu sur le bon</dt>
+      <dd>{% if order.unread %}{{ order.unread }}{% elif order.has_file %}Rien n'est lu sur ce bon : recopiez-le.{% else %}Rien n'est lu dans cet e-mail : recopiez ce qui compte.{% endif %}</dd>
+    {% elif order.is_open %}
+      {% if order.unread %}
+        <dt>Lu sur le bon</dt>
+        <dd>{{ order.unread }}</dd>
+      {% endif %}
+      {# Connu, ou lu sur le bon et proposé comme nouveau (R01-7, R04-6, D-751). #}
+      <dt>Demandeur proposé</dt>
+      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a>{% if order.proposed_from %}<span class="hint">{% dot %}{% if order.proposed_requester.kind == "regie" %}{{ order.get_proposed_from_display }}{% else %}Même adresse e-mail que sa fiche{% endif %}</span>{% endif %}{% elif order.read_requester_name %}{{ order.read_requester_name }}<span class="hint">{% if order.read_requester_phone %}{% dot %}{{ order.read_requester_phone }}{% endif %}{% dot %}nouveau : à ajouter au répertoire</span>{% else %}Aucun{% endif %}</dd>
       <dt>Adresse proposée</dt>
-      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a><span class="hint">{% dot %}immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }}<span class="hint">{% dot %}nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
+      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a><span class="hint">{% dot %}immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }}<span class="hint">{% dot %}nouvel immeuble{% if order.needs_postal_code %}{% dot %}NPA à compléter{% endif %}</span>{% elif offers %}À choisir parmi {{ offers|length }}{% else %}Aucune{% endif %}</dd>
       <dt>Référence du bon</dt>
       <dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
       {# Lus dans le PDF ou dans l'e-mail (spéc. 026, D-444) : de simples propositions. #}
@@ -136,6 +144,10 @@
       {% endif %}
       <dt>Étage</dt>
       <dd>{% if order.proposed_floor %}{{ order.proposed_floor }}{% if order.floor_read_from %}<span class="hint">{% dot %}{{ order.get_floor_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
+      {% if order.proposed_lodging %}
+        <dt>Logement</dt>
+        <dd>{{ order.proposed_lodging }}</dd>
+      {% endif %}
       <dt>Problème</dt>
       <dd>{% if order.proposed_problem %}<span class="message-text">{{ order.proposed_problem }}</span>{% if order.problem_read_from %}<span class="hint">{% dot %}{{ order.get_problem_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
     {% endif %}

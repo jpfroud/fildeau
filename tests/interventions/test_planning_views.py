@@ -429,7 +429,7 @@ def test_office_home_shows_the_summary_before_the_week(office, bureau, technicie
     factories.intervention(bureau)
     today_planned = factories.planned(bureau, [technicien], planning.today())
     page = office.get("/").content.decode()
-    assert page.index('class="summary"') < page.index('class="planning planning--compact"')
+    assert page.index('class="summary"') < page.index('class="planning planning--compact ')
     assert today_planned.number in page
     # Tableau de bord (M4, D-131 ; s1-13, D-220) : quatre tuiles ; les urgentes ont leur carte.
     for label in ("Interventions du jour", "Chantiers en cours", "À planifier", "À facturer"):

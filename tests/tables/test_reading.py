@@ -166,12 +166,14 @@ def test_empty_files_and_too_many_rows():
 
 
 def test_columns_are_matched_by_their_heading():
-    declared, required = ("Famille", "Article", "Seuil d'alerte"), ("Famille", "Article")
-    found = reading.match(("ARTICLE", " famille ", "", "Seuil d’alerte"), declared, required)
-    assert found == {"Article": 0, "Famille": 1, "Seuil d'alerte": 3}
-    with pytest.raises(reading.Unreadable, match="obligatoire absente : « Article »"):
-        reading.match(("Famille",), declared, required)
-    with pytest.raises(reading.Unreadable, match="Colonne inconnue : « Prix »"):
-        reading.match(("Famille", "Article", "Prix"), declared, required)
+    names = {"Famille": (), "Article": ("Désignation",), "Seuil d'alerte": ()}
+    required = [("Famille",), ("Article",)]
+    found = reading.match(("ARTICLE", " famille ", "", "Seuil d’alerte *"), names, required)
+    assert found == {"Article": [0], "Famille": [1], "Seuil d'alerte": [3]}
+    # Deux colonnes pour un titre : celle du modèle d'abord (R56-12) ; une inconnue ne gêne pas.
+    both = ("Désignation", "Famille", "Article", "Prix")
+    assert reading.match(both, names, required) == {"Article": [2, 0], "Famille": [1]}
+    with pytest.raises(reading.Missing, match="obligatoire absente : « Article »"):
+        reading.match(("Famille",), names, required)
     with pytest.raises(reading.Unreadable, match="deux fois"):
-        reading.match(("Famille", "famille", "Article"), declared, required)
+        reading.match(("Famille", "famille", "Article"), names, required)

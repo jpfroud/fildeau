@@ -1,0 +1,2 @@
+{# « Vouliez-vous dire : … ? » (R09-9, D-783) : la même recherche, avec le nom ou la rue du répertoire. #}{% if closest %}
+<p class="closest"><span>Vouliez-vous dire :</span> {% for name in closest %}<a href="?q={{ name|urlencode }}">{{ name }}</a>{% if forloop.last %} ?{% endif %} {% endfor %}</p>{% endif %}

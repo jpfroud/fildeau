@@ -24,7 +24,7 @@ Un document retiré : 404 sur la fiche, le fichier, la modification ; il n'appar
 
 | Route | Adresse | Méthodes | Qui | Contrat |
 |---|---|---|---|---|
-| `search` | `recherche/` | GET | bureau (403 au terrain) | `q` (coupé à 100 caractères) ; moins de deux lettres ou chiffres : « Tapez au moins deux lettres ou chiffres », aucune recherche ; sinon groupes dans l'ordre de `ORDER` (D-283), chacun avec son nombre (celui de sa liste « Voir tout », même prédicat), dix résultats au plus et « Voir tout » quand une liste filtrée existe ; aucun résultat : « Aucun résultat pour « … » » |
+| `search` | `recherche/` | GET | bureau (403 au terrain) | `q` (coupé à 100 caractères) ; moins de deux lettres ou chiffres : « Tapez au moins deux lettres ou chiffres », aucune recherche ; sinon groupes dans l'ordre de `ORDER` (D-283), chacun avec son nombre (celui de sa liste « Voir tout », même prédicat), dix résultats au plus et « Voir tout » quand une liste filtrée existe ; aucun résultat : « Aucun résultat pour « … » », et au plus cinq noms ou rues du répertoire à une ou deux lettres près (D-783) |
 
 ## Adresses existantes qui changent
 

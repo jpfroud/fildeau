@@ -100,9 +100,10 @@ def test_the_page_grows_with_a_large_screen_and_the_menu_still_fits(page: Page):
     assert page.evaluate(MEASURE)["base"] == 16, "le papier garde sa taille"
 
 
-def test_the_rows_of_the_planning_share_the_height_of_a_large_screen(page: Page):
+def test_the_rows_of_the_planning_share_the_height_of_the_screen(page: Page):
     """Comme s1-13, le planning remplit sa carte au tableau de bord, et l'écran à sa page, jusqu'à
-    3,6 rem par ligne ; toutes ses barres ont la même hauteur, et rien ne défile dans son cadre."""
+    3,6 rem par ligne ; toutes ses barres ont la même hauteur, et rien ne défile dans son cadre. À
+    1280 × 720, la taille de la maquette, ses rangées la remplissent déjà."""
     _login(page, "direction.demo")
     far = date.today() + timedelta(weeks=12)  # une semaine sans barres : une ligne par personne
     for path, under, room in [
@@ -110,14 +111,15 @@ def test_the_rows_of_the_planning_share_the_height_of_a_large_screen(page: Page)
         ("/planning/", "screen", 5),  # celles de la carte et de la page
         (f"/planning/?semaine={far.isoformat()}", "screen", 7),  # et la phrase d'une semaine vide
     ]:
-        for size in ({"width": 1280, "height": 720}, FULL_HD):
-            page.set_viewport_size(size)
+        for width, height in [(1280, 720), (1440, 900), (1920, 950)]:
+            page.set_viewport_size({"width": width, "height": height})
             page.goto(f"{BASE_URL}{path}")
             found = page.evaluate(ROWS)
-            where = f"{path} à {size['width']} px : {found}"
+            where = f"{path} à {width} × {height} : {found}"
             assert found["scrolls"] <= 0, f"le planning défile dans son cadre — {where}"
             assert found["bars"][1] - found["bars"][0] <= 1.5, f"barres inégales — {where}"
-        assert found[under] <= room or found["row"] >= 3.5, f"un vide sous le planning — {where}"
+            full = height == 720 or found[under] <= room or found["row"] >= 3.5
+            assert full, f"un vide sous le planning — {where}"
 
 
 def test_no_page_scrolls_sideways_on_a_large_screen(page: Page):

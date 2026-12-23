@@ -115,7 +115,7 @@ def test_the_places_show_while_typing(login_client, bureau, place, today):
 @pytest.mark.parametrize(
     ("changes", "field", "message"),
     [
-        ({"next_due": "2027-06-30"}, "next_due", "aujourd'hui ou plus tard"),
+        ({"next_due": "2027-06-30"}, "next_due", "Cette date est passée"),
         ({"next_due": "31.02.2027"}, "next_due", "Indiquez une date"),
         ({"ends_on": "2027-09-01"}, "ends_on", "La fin est le 15.09.2027 ou plus tard"),
         ({"every": "0"}, "every", "de 1 à 999"),
@@ -273,7 +273,7 @@ def test_a_double_click_on_suspend_does_nothing_more(login_client, bureau, rule,
 
 def test_a_late_rule_is_edited_without_changing_its_date(login_client, bureau, rule, monkeypatch):
     """Passage pas encore fait : l'échéance du 31.08 est passée et sans demande. Corriger l'objet
-    garde la série et sa date ; aucune erreur « aujourd'hui ou plus tard »."""
+    garde la série et sa date ; aucune erreur « Cette date est passée »."""
     from django.utils import timezone
 
     monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: D(2027, 9, 2))

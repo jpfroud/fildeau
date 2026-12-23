@@ -90,11 +90,13 @@ Bordure des champs : `--line: #2f86a3` (4,3 à 4,8:1, au-dessus de 3:1 requis). 
 
 Grille de 4 px ; espacements usuels 8, 12, 16, 20, 24, 32. Une phrase d'aide (`.hint`) garde 0,9 rem avant le bloc qu'elle annonce (D-607).
 
-**Grand écran** (D-726) : l'application grandit avec lui, comme une maquette qu'on agrandit ; à taille fixe, elle paraissait petite sur 1920 px. La taille de base (`html`) va, en continu, de 100 % (1440 px de large ou 720 px de haut) à 120 % (1920 × 950 et au-delà), jamais plus ; le plus petit des deux gagne, pour que le menu tienne toujours en entier. C'est un pourcentage de la taille choisie dans le navigateur. Rien ne change jusqu'à 1440 px, au téléphone, à la tablette ni sur le papier : les tailles en px de ce document valent à 100 %. Pour écrire une règle :
+**Grand écran** (D-726) : l'application grandit avec lui, comme une maquette qu'on agrandit ; à taille fixe, elle paraissait petite sur 1920 px. La taille de base (`html`) va, en continu, de 100 % (1440 px de large ou 720 px de haut) à 120 % (1920 × 950 et au-delà), jamais plus ; le plus petit des deux gagne, pour que le menu tienne toujours en entier. C'est un pourcentage de la taille choisie dans le navigateur. La taille ne change ni jusqu'à 1440 px, ni au téléphone, ni à la tablette, ni sur le papier : les tailles en px de ce document valent à 100 %. Pour écrire une règle :
 
 - ce qui porte un texte ou une icône s'écrit en rem (38 px = 2.375rem), jamais en px, sinon il reste petit à côté du reste ; les traits, les bords et les ombres restent en px ;
 - une cible tactile s'écrit `var(--touch)`, 44 px au moins ; une commande plus haute, `max(44px, 3rem)` ;
 - un rem garde la taille du navigateur dans une règle `@media`, mais grandit avec la page dans une règle `@container` : à 1920 px, la page se range comme sur un écran de 1600 px.
+
+**Pas de vide sous le planning** (D-726) : au bureau, dès que l'écran est plus haut que la maquette (46rem), les rangées du planning et les lignes de « Échéances chantiers » se partagent la hauteur de leur carte, jusqu'à 3,6 et 3,2 rem. Le gabarit dit combien il y en a (classe `lines-N`, jusqu'à 19), la feuille en tire la hauteur des barres : aucune mesure en JavaScript. Une carte qui prend place au-dessus ou au-dessous du planning change `--lines-h`, la hauteur à partager.
 
 **Très grand écran** (D-607) : au-delà de 1920 px, l'en-tête et le contenu gardent ensemble la largeur qu'ils ont à 1920 px, contre le menu. Seuls le planning et la carte du jour prennent toute la place : une page qui en a besoin aussi s'ajoute à la règle `(min-width: 1920.01px)`.
 

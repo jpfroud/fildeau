@@ -6,7 +6,8 @@
     <a class="see-all ws-see-all" href="{{ box.context.list_url }}"><span class="visually-hidden">Voir tout : la liste des chantiers</span></a>
   </div>
   {% if box.context.lines %}
-    <ul class="dash-rows ws-deadline-rows">
+    {# « lines-N » : au bureau, les lignes prennent la hauteur de la carte (D-726). #}
+    <ul class="dash-rows ws-deadline-rows lines-{{ box.context.lines|length }}">
       {% for line in box.context.lines %}
         <li{% if forloop.counter > box.context.shown %} class="dash-more"{% endif %}>
           <a class="dash-row ws-deadline{% if line.late %} ws-deadline--late{% endif %}" href="{{ line.url }}" title="{% if line.offer %}Offre à rendre – {{ line.title }}{% elif line.visits %}{{ line.title }}{% else %}Chantier {{ line.worksite }} – {{ line.step }}{% endif %}">

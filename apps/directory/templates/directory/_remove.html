@@ -1,0 +1,17 @@
+{# « Supprimer cette fiche » (R09-13, D-784) : la question, ou ce qui la garde. ``removal`` : removal.Removal. #}
+<section class="dir-block" aria-labelledby="record-remove">
+  <h2 id="record-remove">Supprimer cette fiche</h2>
+  {% if removal.kept %}
+    <p class="hint">Cette fiche reste : {{ removal.kept }} s'y rattache{% if removal.several %}nt{% endif %}.{% if removal.by_occupants %} Un occupant enregistré par erreur se retire avec « Modifier », à côté de son nom.{% endif %}</p>
+  {% else %}
+    <p>Créée par erreur ou en double ? Rien ne s'y rattache, elle peut disparaître.</p>
+    <details class="remove">
+      <summary class="button secondary">Supprimer cette fiche</summary>
+      <form method="post" action="{{ removal.url }}">
+        {% csrf_token %}
+        <p>Supprimer {{ removal.name }} du répertoire ?{% if removal.places %} Avec {% for place in removal.places %}{% if not forloop.first %}{% if forloop.last %} et {% else %}, {% endif %}{% endif %}{{ place.place }}{% endfor %}.{% endif %} La fiche ne pourra pas être retrouvée.</p>
+        <div class="actions"><button type="submit" class="danger">Supprimer définitivement</button>{% include "core/_cancel.html" %}</div>
+      </form>
+    </details>
+  {% endif %}
+</section>

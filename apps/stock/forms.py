@@ -135,6 +135,7 @@ class FamilyForm(forms.Form):
     name = forms.CharField(
         label="Nom de la famille",
         max_length=MAX_FAMILY,
+        widget=forms.TextInput(attrs={"placeholder": "Nom de la famille"}),
         error_messages={
             "required": "Indiquez le nom.",
             "max_length": f"Le nom de la famille fait {MAX_FAMILY} caractères au plus.",

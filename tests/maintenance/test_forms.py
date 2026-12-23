@@ -50,7 +50,7 @@ def test_an_unchanged_next_due_in_the_past_is_accepted_on_edit(rule):
     form = RuleForm(_data(rule), rule=rule, initial=initial, today=late)
     assert form.is_valid(), form.errors
     changed = RuleForm(_data(rule, next_due="2027-09-01"), rule=rule, initial=initial, today=late)
-    assert "aujourd'hui ou plus tard" in changed.errors["next_due"][0]
+    assert "mettez aujourd'hui pour une visite en retard" in changed.errors["next_due"][0]
 
 
 def test_office_and_inactive_accounts_are_never_usual_workers(rule, bureau, direction, make_user):

@@ -49,9 +49,10 @@ MAX_QUERIES = 16
 # nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et
 # fermetures) seulement s'il a une étape ces jours-là.
 MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
-# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
-# le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
-HOME_HOURS_QUERIES = 8
+# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, dix de plus pour
+# le compteur « Heures du jour » : la journée comptée, lue en onze requêtes au lieu d'une (dont
+# deux pour le premier jour des heures, recette P50-1, D-788).
+HOME_HOURS_QUERIES = 10
 # Spécification 025 (R12) : les rendez-vous simples de la personne, une requête pour la période
 # (« Ma semaine », planning du technicien) ; deux à l'accueil (ceux du jour, puis « À venir »),
 # quel que soit leur nombre.
@@ -61,6 +62,9 @@ HOME_MEETING_QUERIES = 2
 # son lieu et de son immeuble, en une lecture quel que soit leur nombre
 # (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
 DOCUMENTS_ON_DETAIL = 1
+# Recette, D-768 : une de plus là où des collègues sont nommés (fiche, passage, planning) :
+# l'équipe, lue une fois par page, pour des initiales et des noms courts jamais pareils.
+TEAM_QUERIES = 1
 
 
 @pytest.fixture(autouse=True)
@@ -502,6 +506,35 @@ def test_hours_for_a_colleague_then_removed(field, technicien, technicien_b, pla
     assert "Heures retirées." in _messages(field, response)
 
 
+def _ticked(page: str) -> set[int]:
+    return {int(pk) for pk in re.findall(r'name="workers" value="(\d+)"[^>]*checked', page)}
+
+
+def test_the_colleagues_of_the_last_entry_stay_ticked(field, technicien, technicien_b, planned):
+    """Recette R14-3 (D-763) : le matin à deux, puis l'après-midi (deux saisies à cause de la
+    pause de midi) : le collègue du matin est encore coché, et le message dit pour qui."""
+    day = timezone.localdate().isoformat()
+    both = [technicien.pk, technicien_b.pk]
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+    morning = {"day": day, "start_time": "07:40", "end_time": "12:00", "workers": both}
+    response = _post(field, "hours", planned, morning)
+    colleague = technicien_b.display_name
+    assert f"Heures enregistrées : 4 h 20 pour vous et {colleague}." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == set(both)
+    afternoon = {"day": day, "start_time": "13:00", "end_time": "16:00", "workers": both[:1]}
+    response = _post(field, "hours", planned, afternoon)
+    assert "Heures enregistrées : 3 h pour vous seulement." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+    evening = {"day": day, "start_time": "16:00", "end_time": "16:30", "workers": both[1:]}
+    response = _post(field, "hours", planned, evening)
+    assert f"Heures enregistrées : 30 min pour {colleague}." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien_b.pk}
+    # Les saisies d'hier ne comptent pas : le lendemain, « (vous) » seul, comme d'habitude.
+    yesterday = timezone.now() - timedelta(days=1)
+    TimeEntry.objects.filter(intervention=planned).update(created_at=yesterday)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+
+
 # Matériel -----------------------------------------------------------------------------------
 
 
@@ -855,7 +888,9 @@ def test_to_continue_with_a_reason(field, planned):
     response = _end(field, planned, data)
     assert _status(planned) == Status.A_POURSUIVRE
     detail = _messages(field, response)
-    assert "Accès impossible (accès refusé) : Porte fermée" in detail
+    # En tête de la fiche, avec la date du passage (recette R12-1, D-759).
+    found = r"À poursuivre depuis le \d\d\.\d\d : accès impossible \(accès refusé\), Porte fermée\."
+    assert re.search(found, detail)
 
 
 WRITES = ["start", "hours", "material", "photos", "report", "visit"]
@@ -1130,6 +1165,7 @@ def test_each_screen_reads_few_queries(
         planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
     )
     budget = MAX_QUERIES + (DOCUMENTS_ON_DETAIL if name == "detail" else 0)
+    budget += TEAM_QUERIES if name in {"detail", "visit"} else 0
     with django_assert_max_num_queries(budget):
         assert field.get(_url(name, planned)).status_code == 200
 
@@ -1139,7 +1175,7 @@ def test_planning_reads_few_queries(
 ):
     for offset in range(-2, 6):
         factories.planned(bureau, [technicien], today + timedelta(days=offset))
-    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES):
+    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES + TEAM_QUERIES):
         assert field.get(reverse("field:planning")).status_code == 200
 
 

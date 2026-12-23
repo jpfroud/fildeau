@@ -14,7 +14,7 @@ from django.urls import reverse
 
 import apps
 from apps.directory import normalize
-from apps.directory.forms import PhoneField
+from apps.directory.forms import BuildingForm, PhoneField
 from tests import factories
 
 
@@ -100,6 +100,14 @@ def test_every_phone_field_of_the_application_follows_the_rule():
     }
     assert len(found) >= 12
     assert {key for key, field in found.items() if not isinstance(field, PhoneField)} == set()
+    # P43-9 : et ouvre le clavier du téléphone.
+    wrong = {key for key, field in found.items() if field.widget.input_type != "tel"}
+    assert wrong == set()
+
+
+def test_a_postal_code_opens_the_digits():
+    """P43-9 : « NPA » de « Modifier l'immeuble », comme dans « Nouvelle intervention »."""
+    assert 'inputmode="numeric"' in str(BuildingForm()["postal_code"])
 
 
 def test_a_completed_number_must_fit_like_any_other():

@@ -170,8 +170,9 @@ def test_an_inventory_shows_its_gap_and_the_counted_stock_after(office, bureau, 
 
 
 def test_the_types_also_come_as_a_list_that_keeps_the_search(office, technicien, item):
-    """Relecture du 22.12.2026 : jusqu'à 1023 px, les six filtres dans une liste avec « Afficher »
-    (site.css) ; chaque type y dit son nombre, et la liste garde la recherche."""
+    """R51-9 : au téléphone (site.css), les six filtres dans une liste ; chaque type y dit son
+    nombre, et la liste garde la recherche. Elle agit au choix ; « Afficher » ne se montre que sans
+    script."""
     _take(technicien, item)
     html = page(office, type="prises", q="joint")
     form = html[html.index('class="stock-move-type"') :]
@@ -182,7 +183,8 @@ def test_the_types_also_come_as_a_list_that_keeps_the_search(office, technicien,
     assert '<option value="prises" selected>Prises (1)</option>' in form
     assert '<option value="depart">Stock de départ (1)</option>' in form
     assert 'name="chantier"' not in form
-    assert '<button type="submit" class="button secondary">Afficher</button>' in form
+    assert 'hx-trigger="change, submit"' in form
+    assert 'class="button secondary filter-submit">Afficher</button>' in form
 
 
 def test_a_movement_date_reads_like_every_other(office, technicien, item):

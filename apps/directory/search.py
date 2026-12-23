@@ -18,7 +18,7 @@ from apps.accounts.models import Company, User
 from apps.core.search import SHOWN, Group, Hit, full_text, matching
 from apps.core.search import words as search_words
 
-from . import normalize
+from . import normalize, ordering
 from .models import Building, Location, Occupancy, Person, Requester
 
 MIN_LETTERS = 2
@@ -80,7 +80,7 @@ def requesters(typed: str):
         return Requester.objects.none()
     return Requester.objects.filter(
         starting_with("name_key", words) | phone_matches("phone", typed)
-    ).order_by("name_key", "pk")
+    ).listed()
 
 
 # La clé d'un immeuble finit par son numéro, son NPA et sa localité. Un nombre de trois chiffres au
@@ -106,7 +106,7 @@ def buildings(typed: str, *, number: str = "", postal_code: str = ""):
         found = found.filter(normalized_key__regex=rf"(^| ){number}[0-9a-z]* {_POSTAL}")
     if digits := re.sub(r"\D", "", postal_code):
         found = found.filter(postal_code__startswith=digits)
-    return found.select_related("managing_agency").order_by("normalized_key")
+    return found.select_related("managing_agency").listed()
 
 
 def persons(typed: str, *, location=None):
@@ -117,10 +117,10 @@ def persons(typed: str, *, location=None):
         return Person.objects.none()
     found = Person.objects.filter(starting_with("name_key", words) | phone_matches("phone", typed))
     if location is None:
-        return found.order_by("name_key", "pk")
+        return found.listed()
     today = Occupancy.objects.on(timezone.localdate())
     lives_here = today.filter(person=OuterRef("pk"), location=location)
-    return found.annotate(lives_here=Exists(lives_here)).order_by("-lives_here", "name_key", "pk")
+    return found.annotate(lives_here=Exists(lives_here)).order_by("-lives_here", *ordering.names())
 
 
 def locations(building, *, floor: str = "", designation: str = ""):
@@ -131,7 +131,8 @@ def locations(building, *, floor: str = "", designation: str = ""):
         found = found.filter(floor_key__startswith=floor_key)
     if words := normalize.designation_key(designation).split():
         found = found.filter(starting_with("designation_key", words))
-    return found.order_by("kind", "floor_key", "designation_key", "pk")
+    order = ordering.numbered("floor_key"), ordering.numbered("designation_key")
+    return found.order_by("kind", *order, "pk")
 
 
 def current_places(people) -> dict[int, Location]:
@@ -146,6 +147,38 @@ def current_places(people) -> dict[int, Location]:
     for occupancy in current:
         places.setdefault(occupancy.person_id, occupancy.location)
     return places
+
+
+def with_roles(people) -> list[Person]:
+    """Les mêmes personnes, avec ``roles`` : ce qui se lit sous leur nom pour savoir qui c'est
+    (R09-21, D-785). Le logement de l'occupant du jour ou de demain, « Concierge de … » ; de qui
+    n'est plus ni l'un ni l'autre, « Ancien occupant de … ». Deux lectures."""
+    today = timezone.localdate()
+    here = Occupancy.objects.on(today).filter(pk=OuterRef("pk"))
+    homes = (
+        Occupancy.objects.filter(person__in=people)
+        .annotate(here=Exists(here))
+        .select_related("location__building")
+        .order_by("person_id", "-here", "-start_date", "-pk")
+        .distinct("person_id")
+    )
+    home = {row.person_id: row for row in homes}
+    watched: dict[int, list[str]] = {}
+    for building in Building.objects.filter(concierge__in=people).listed():
+        watched.setdefault(building.concierge_id, []).append(building.street_line)
+    for person in people:
+        row, streets = home.get(person.pk), watched.get(person.pk)
+        person.roles = []
+        if row and row.here:
+            person.roles.append(str(row.location))
+        elif row and row.start_date > today:
+            person.roles.append(f"À partir du {row.start_date:%d.%m.%Y} : {row.location}")
+        elif row and not streets:
+            person.roles.append(f"Ancien occupant de {row.location}")
+        if streets:
+            others = f" et {len(streets) - 2} de plus" if len(streets) > 2 else ""
+            person.roles.append(f"Concierge de {', '.join(streets[:2])}{others}")
+    return people
 
 
 def first(found, size: int) -> tuple[list, int]:
@@ -212,22 +245,21 @@ class RequesterSearch(_Search):
 
 
 class PersonSearch(_Search):
-    """Deux lectures : les personnes avec leur nombre, puis le logement actuel des dix montrées,
-    qui distingue les homonymes comme sur la page du répertoire."""
+    """Trois lectures : les personnes avec leur nombre, puis ce qui dit qui elles sont, comme sur
+    la page du répertoire (``with_roles``)."""
 
     title = "Personnes"
     found = staticmethod(persons)
 
     def hits(self, rows, *, by_phone: bool) -> list[Hit]:
-        places = current_places(rows)
         return [
             Hit(
                 person.name,
-                _detail(person, by_phone, str(places.get(person.pk, ""))),
+                _detail(person, by_phone, *person.roles),
                 reverse("directory:person", args=[person.pk]),
                 "i-user",
             )
-            for person in rows
+            for person in with_roles(rows)
         ]
 
 

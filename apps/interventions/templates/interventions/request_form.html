@@ -28,10 +28,11 @@
     </div>
     {% if intervention %}<input type="hidden" name="version" value="{{ form.version.value }}">{% endif %}
 
-    {# hx-vals et hx-include : chaque choix de ce groupe dit que la page montre « Son adresse » et quels client et immeuble sont choisis (R56-1, D-731). #}
+    {# hx-vals et hx-include : chaque choix de ce groupe dit que la page montre « Son adresse » et la régie de l'immeuble, et quels client et immeuble sont choisis (R56-1, D-731 ; R09-7, D-740). #}
     <div class="request-who" hx-vals='{"adresse": "1"}' hx-include="[name='requester_id'], [name='building_id']">
       <fieldset class="section">
         <legend>Demandeur</legend>
+        {% include pickers.agency.template with picker=pickers.agency %}
         {% include pickers.requester.template with picker=pickers.requester %}
       </fieldset>
 
@@ -79,8 +80,11 @@
             {{ form.token }}
             {% include "interventions/planning/_appointment.html" %}
             {% include "interventions/planning/_workers.html" %}
-            <div class="field narrow{% if form.counted.errors %} has-error{% endif %}">{{ form.counted.as_field_group }}</div>
-            <div class="field{% if form.already_done.errors %} has-error{% endif %}">{{ form.already_done.as_field_group }}</div>
+            {# Côte à côte dès que la carte a la place : la page reste courte (SC-008, D-792). #}
+            <div class="field-row counted-row">
+              <div class="field narrow{% if form.counted.errors %} has-error{% endif %}">{{ form.counted.as_field_group }}</div>
+              <div class="field{% if form.already_done.errors %} has-error{% endif %}">{{ form.already_done.as_field_group }}</div>
+            </div>
           </fieldset>
         {% endwith %}
       {% endif %}
@@ -90,7 +94,7 @@
         <details class="section fold attachments" open{% if not attachment_form.errors and not attachment_form.sent_files %} data-fold-below="64rem"{% endif %}>
           <summary>Pièces jointes <span class="optional">(facultatif)</span></summary>
           {# Les formats une seule fois, au-dessus des deux tuiles ; sous chacune, qui la voit (D-468, D-020). #}
-          <p class="hint">Elles peuvent aussi être ajoutées plus tard, sur la fiche de l'intervention. PDF ou images, 20 Mo au plus par fichier.</p>
+          <p class="hint">PDF ou images, 20 Mo au plus par fichier. Ou plus tard, sur la fiche.</p>
           <div class="file-pair">
             {% block work_order_field %}<div class="field{% if attachment_form.work_order_file.errors %} has-error{% endif %}">{{ attachment_form.work_order_file.as_field_group }}</div>{% endblock %}
             <div class="field{% if attachment_form.documents.errors %} has-error{% endif %}">{{ attachment_form.documents.as_field_group }}</div>
@@ -112,6 +116,8 @@
     </div>
 
     <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
+    {# Dernière question d'un gabarit qui étend celui-ci (bon reçu, R04-7). #}
+    {% block last_question %}{% endblock %}
     {# Bouton toujours visible, collé en bas de la fenêtre, au-dessus des onglets au téléphone (s1-09, D-468). #}
     <div class="actions request-actions">
       {# « Enregistrer », puis « Annuler » à sa droite, comme sur chaque formulaire (D-409, décision 29) : il ramène où mène « ‹ ». #}

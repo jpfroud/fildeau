@@ -89,7 +89,7 @@ def already(order: ReceivedOrder, visible) -> Already:
     if order.sha256:
         joined = _others(order).filter(sha256=order.sha256).exclude(intervention=None)
         same |= Q(pk__in=joined.values("intervention"))
-    found = visible.exclude(status=Status.ANNULEE)
+    found = visible.exclude(status=Status.ANNULEE).exclude(number__in=order.created_numbers)
     if key:
         found = found.annotate(reference_key=ReferenceKey(F("work_order_ref")))
         same |= Q(reference_key=key)
@@ -112,7 +112,11 @@ def already(order: ReceivedOrder, visible) -> Already:
 def known_references(orders) -> set[int]:
     """Bons d'une liste dont la référence est déjà celle d'une intervention pas annulée ou d'un
     bon reçu avant : « Déjà reçu » dans la liste, en deux requêtes."""
-    keys = {order.pk: reference_key(order.proposed_reference) for order in orders if order.is_open}
+    keys = {
+        order.pk: reference_key(order.proposed_reference)
+        for order in orders
+        if order.is_open and not order.created_numbers
+    }
     wanted = {key for key in keys.values() if key}
     if not wanted:
         return set()

@@ -22,8 +22,8 @@ from apps.worksites import services as sites
 from apps.worksites.models import MAX_HOURS_BUDGET, MAX_NAME, MAX_REFERENCE, Worksite
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem, address_text, same
-from .directory import NAMESAKES, client_kind, place, postal_code
+from .base import NEW, PRESENT, Column, Line, Problem, address_text, same
+from .directory import NAMESAKES, WithClient, address_columns, client_columns, place
 
 UNKNOWN_CLIENT = "Client inconnu : importez d'abord le répertoire."
 UNKNOWN_MANAGER = "Aucun compte actif ne porte ce nom."
@@ -68,22 +68,50 @@ def client_name(row: dict) -> str:
     return found.values_list("name", flat=True).first() or row["client"]
 
 
-class Worksites(Kind):
+class Worksites(WithClient):
     slug = "chantiers"
     title = "Chantiers"
     one, many = "chantier", "chantiers"
+    named = "Nom du chantier"
     columns = (
-        Column("Nom du chantier", "name", required=True, limit=MAX_NAME, example="Villa Exemple"),
-        Column("Type de client", "kind", required=True, read=client_kind, example="Particulier"),
-        Column("Nom du client", "client", required=True, limit=200, example="Camille Exemple"),
-        Column("Rue", "street", required=True, limit=200, example="Chemin des Essais"),
-        Column("Numéro", "number", limit=20, example="5"),
-        Column("NPA", "postal_code", required=True, read=postal_code, example="1200"),
-        Column("Localité", "city", required=True, limit=100, example="Genève"),
-        Column("Référence du devis", "quote_reference", limit=MAX_REFERENCE, example="D-001"),
-        Column("Montant du devis", "quote_amount", read=values.amount, example="48'500.50"),
-        Column("Budget d'heures", "hours_budget", read=values.whole, example="120"),
-        Column("Responsable", "manager_name", limit=150, example="Sacha Exemple"),
+        Column(
+            "Nom du chantier",
+            "name",
+            required=True,
+            limit=MAX_NAME,
+            example="Villa Exemple",
+            names=("Chantier", "Objet", "Projet"),
+        ),
+        *client_columns("client", example=("Particulier", "Camille Exemple")),
+        *address_columns(required=True, example=("Chemin des Essais", "5", "1200", "Genève")),
+        Column(
+            "Référence du devis",
+            "quote_reference",
+            limit=MAX_REFERENCE,
+            example="D-001",
+            names=("N° de devis", "N° du devis", "Devis n°", "Référence"),
+        ),
+        Column(
+            "Montant du devis",
+            "quote_amount",
+            read=values.amount,
+            example="48'500.50",
+            names=("Montant",),
+        ),
+        Column(
+            "Budget d'heures",
+            "hours_budget",
+            read=values.whole,
+            example="120",
+            names=("Heures prévues", "Heures"),
+        ),
+        Column(
+            "Responsable",
+            "manager_name",
+            limit=150,
+            example="Sacha Exemple",
+            names=("Responsable du chantier", "Chef de chantier"),
+        ),
     )
     notes = (
         "Le client doit être dans le répertoire : importez d'abord le répertoire.",

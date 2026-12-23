@@ -308,9 +308,14 @@ def test_concierge_of_the_building_is_reused_for_its_other_places(office):
             contact_role="concierge",
         )
     )
-    elsewhere = _created(_post(office, contact_name="Concierge Fictif", contact_role="concierge"))
     assert second.onsite_contact == first.onsite_contact
-    assert elsewhere.onsite_contact != first.onsite_contact
+    # Dans un autre immeuble : le même numéro, la même personne (R09-5) ; un autre, un homonyme.
+    concierge = {"contact_name": "Concierge Fictif", "contact_role": "concierge"}
+    elsewhere = _created(_post(office, **concierge))
+    assert elsewhere.onsite_contact == first.onsite_contact
+    away = {"street": "Rue des Homonymes", "contact_phone": "000 000 00 98"}
+    namesake = _created(_post(office, **concierge, **away))
+    assert namesake.onsite_contact != first.onsite_contact
 
 
 def test_longest_entries_are_recognised_the_second_time(office):

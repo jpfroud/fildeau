@@ -182,10 +182,11 @@ class TwoFactorPolicyMiddleware:
     """Délai de la double authentification d'un compte du bureau (D-162, ``two_factor``).
 
     Ne concerne que les sessions ouvertes par mot de passe pendant le délai (repère de
-    session) : le rappel reste à l'accueil jusqu'à l'activation (D-720), ailleurs il se lit une
-    fois par jour au plus, jamais dans une réponse partielle ; passé la date limite et toujours
-    sans application, seules l'activation, le changement de mot de passe, la déconnexion, le logo
-    de l'en-tête et les pages publiques restent ouverts.
+    session) : le rappel reste à l'accueil jusqu'à l'activation (D-720 ; à la Direction, la
+    première ligne de « À faire pour démarrer » en tient lieu, D-725), ailleurs il se lit une fois
+    par jour au plus, jamais dans une réponse partielle ; passé la date limite et toujours sans
+    application, seules l'activation, le changement de mot de passe, la déconnexion, le logo de
+    l'en-tête et les pages publiques restent ouverts.
     """
 
     def __init__(self, get_response):
@@ -209,7 +210,9 @@ class TwoFactorPolicyMiddleware:
             request, can_remind=request.method == "GET" and not quiet, always=name == "home"
         )
         if decision == "remind":
-            messages.warning(request, two_factor.reminder_text(deadline))
+            # L'accueil de la Direction le dit déjà, en tête de « À faire pour démarrer » (D-725).
+            if name != "home" or not user.allows("direction"):
+                messages.warning(request, two_factor.reminder_text(deadline))
             return None
         if decision != "restrict":
             return None

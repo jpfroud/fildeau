@@ -377,8 +377,9 @@ def test_reading_costs_the_same_whatever_the_number(
     _everything(leaving, direction, technicien_b)
     factories.chat_group(direction, leaving, technicien_b)
     short_name(leaving)  # l'équipe, lue une fois par page (D-768)
-    # Rendez-vous et demandes de correction (R48-3, D-652) : une lecture chacun.
-    with django_assert_num_queries(13):
+    # Rendez-vous et demandes de correction (R48-3, D-652) : une lecture chacun ; le premier jour
+    # des heures, deux (recette P50-1, D-788).
+    with django_assert_num_queries(15):
         open_work.of(leaving)
     site = Worksite.objects.get(name="Villa des Essais")
     for number in range(3):
@@ -391,7 +392,7 @@ def test_reading_costs_the_same_whatever_the_number(
         CorrectionRequest.objects.create(
             worker=leaving, day=TODAY - timedelta(days=1 + number), message=f"Demande {number}"
         )
-    with django_assert_num_queries(13):
+    with django_assert_num_queries(15):
         open_work.of(leaving)
 
 

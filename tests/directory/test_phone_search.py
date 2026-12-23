@@ -187,5 +187,9 @@ def test_a_number_costs_no_more_reads_than_a_name(
         agency = factories.requester(f"Régie {index}", phone="078 000 12 34")
         factories.company(direction, name=f"Entreprise {index}", phone="078 000 12 34")
         factories.intervention(bureau, agency, onsite_contact=person)
-    with django_assert_max_num_queries(2):
-        assert len(_hits(key, bureau, "078 000 12 34")) == 4
+    # Une personne : qui elle est, en une lecture de plus (R09-21), par le nom aussi.
+    reads = 3 if key == "personnes" else 2
+    names = {"entreprises": "Entreprise", "demandeurs": "Régie"}
+    for text in (names.get(key, "Personne"), "078 000 12 34"):
+        with django_assert_max_num_queries(reads):
+            assert len(_hits(key, bureau, text)) == 4

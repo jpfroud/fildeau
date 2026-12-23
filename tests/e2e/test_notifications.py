@@ -277,10 +277,12 @@ def test_alert_delay_and_devices_page(page: Page):
     expect(page.locator(".errors")).to_contain_text("Choisissez au plus 60 minutes.")
     _checked(page)
     delay = page.get_by_label(_label("Délai avant l'alerte au bureau (minutes)"))
-    delay.fill("10")
-    page.get_by_role("button", name="Enregistrer").click()
-    _message(page, "Délai d'alerte enregistré.")
-    expect(delay).to_have_value("10")
+    for minutes in ("12", "10"):  # puis comme au départ
+        delay.fill(minutes)
+        with page.expect_navigation():
+            page.get_by_role("button", name="Enregistrer").click()
+        _message(page, "Délai d'alerte enregistré.")
+        expect(delay).to_have_value(minutes)
 
     # Page des appareils : sans clés sur ce serveur, elle le dit ; la cloche reste (FR-005).
     page.locator(".account-chip").click()
@@ -315,7 +317,8 @@ def test_the_bell_changes_in_place_and_urgent_screens_stay_quick(page: Page):
         page.goto(f"{BASE_URL}/notifications/")
         read_all = page.get_by_role("button", name="Tout marquer comme lu")
         if read_all.count():
-            read_all.click()
+            with page.expect_navigation():  # l'envoi vérifie d'abord la session (D-662)
+                read_all.click()
         page.goto(f"{BASE_URL}/")
         dot = page.locator("a.bell .bell-dot")
         expect(dot).to_be_hidden()

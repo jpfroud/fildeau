@@ -19,4 +19,5 @@
       <a class="button secondary" href="{% url 'directory:person' person.pk %}">Annuler</a>
     </div>
   </form>
+  {% include "directory/_remove.html" %}
 {% endblock %}

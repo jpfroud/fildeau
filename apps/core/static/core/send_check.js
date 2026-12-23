@@ -12,7 +12,9 @@
       les choix des sélecteurs compris, redemandés au serveur (R05-1),
       dit « Votre saisie a été gardée. » et propose « Effacer ». Effacée dès que le serveur a
       enregistré ; un autre compte ne voit rien ; plus de 12 heures (une heure après une fin de
-      session) : effacée sans rien montrer. Session finie, avec ou sans HTMX : la page reste et
+      session) : effacée sans rien montrer. Page corrigée entre-temps par quelqu'un d'autre : seul
+      revient ce que la personne a écrit et que personne d'autre n'a changé ; le reste montre ce qui
+      est enregistré, et la page le dit. Session finie, avec ou sans HTMX : la page reste et
       « Se reconnecter » mène à la connexion, puis ramène à la page. */
 (function () {
   "use strict";
@@ -27,11 +29,13 @@
   // Champs cachés gardés : ce qui était montré, pour qu'une correction faite entre-temps soit vue
   // à l'envoi (D-661), et la signature ; jamais un jeton, qui serait déjà servi.
   var MARKS = /(^|-)(seen|version)$/;
+  var LATEST = "Ouvrir la dernière version"; // le lien d'un refus (core/seen.py, D-665)
   var MESSAGES = {
     network: "Pas de réseau, ou réseau trop faible\u00a0: rien n'est envoyé. Votre saisie est gardée\u00a0: réessayez.",
     ended: "Votre session est finie. Votre saisie est gardée sur cet appareil.",
     kept: "Votre saisie a été gardée.",
     back: "Votre saisie a été gardée\u00a0: relisez-la, puis enregistrez.",
+    changed: "Cette page a changé depuis que vous l'avez ouverte.", // comme core/seen.py
     photos: "Les photos sont à reprendre.",
     files: "Les fichiers sont à reprendre."
   };
@@ -143,9 +147,9 @@
       if (!keepable(field)) {
         return;
       }
-      var type = kind(field);
-      if (type === "checkbox" || type === "radio") {
-        fields.push({ name: field.name, value: field.value, checked: field.checked });
+      var was = shown(field);
+      if (choice(field)) {
+        fields.push({ name: field.name, value: field.value, checked: field.checked, was: was });
       } else if (field.tagName === "SELECT" && field.multiple) {
         var values = [];
         Array.prototype.forEach.call(field.options, function (option) {
@@ -153,15 +157,41 @@
             values.push(option.value);
           }
         });
-        fields.push({ name: field.name, values: values });
+        fields.push({ name: field.name, values: values, was: was });
       } else {
-        fields.push({ name: field.name, value: field.value });
+        fields.push({ name: field.name, value: field.value, was: was });
       }
     });
     return { fields: fields, files: files };
   }
 
-  // « sent » : envoyé, en attente de la réponse ; « ended » : la session a fini.
+  function choice(field) {
+    return /^(checkbox|radio)$/.test(kind(field));
+  }
+
+  // La saisie de ce champ parmi celles gardées : du même nom, dans l'ordre ; une case, sa valeur.
+  function matching(field, items, used) {
+    return next(items.filter(function (item) {
+      return item.name === field.name && (!choice(field) || item.value === field.value);
+    }), used);
+  }
+
+  // Une page refusée montre ce qui a été envoyé : ce qu'elle montrait avant vient de la saisie déjà
+  // gardée.
+  function inherit(form, items, old) {
+    var mine = new Set();
+    var theirs = new Set();
+    Array.prototype.forEach.call(form.elements, function (field) {
+      var item = keepable(field) ? matching(field, items, mine) : null;
+      var first = item ? matching(field, old, theirs) : null;
+      if (first) {
+        item.was = first.was;
+      }
+    });
+  }
+
+  // « sent » : envoyé, en attente de la réponse ; « ended » : la session a fini ; « latest » : la
+  // personne a touché « Ouvrir la dernière version ».
   function save(form, mark) {
     var box = storage();
     if (!box || !ACCOUNT || !posted(form)) {
@@ -170,13 +200,19 @@
     var key = keyOf(form);
     var old = read(box, key) || {};
     var taken = collect(form);
+    var refused = refusedForm(form);
+    if (refused && old.fields) {
+      inherit(form, taken.fields, old.fields);
+    }
     write(box, key, {
       account: ACCOUNT,
       at: Date.now(),
       fields: taken.fields,
       files: taken.files,
       ended: mark === "ended" || Boolean(old.ended),
-      sent: mark === "sent" ? Date.now() : 0
+      sent: mark === "sent" ? Date.now() : 0,
+      refused: refused, // la page a déjà dit que rien n'est enregistré, et pourquoi
+      latest: mark === "latest"
     });
     return key;
   }
@@ -259,6 +295,80 @@
     return Boolean(form.querySelector(REFUSED));
   }
 
+  function marks(form) {
+    return Array.prototype.filter.call(form.elements, function (field) {
+      return kind(field) === "hidden" && MARKS.test(field.name) && field.value !== "";
+    });
+  }
+
+  // La page a été corrigée depuis cette saisie. Remise avec sa marque d'avant, elle serait refusée à
+  // chaque envoi ; entière et sans elle, elle effacerait la correction de quelqu'un d'autre sans un
+  // mot (D-661).
+  function outdated(form, items) {
+    return marks(form).some(function (field) {
+      var kept = items.filter(function (item) {
+        return item.name === field.name;
+      });
+      return kept.length > 0 && !kept.some(function (item) {
+        return item.value === field.value;
+      });
+    });
+  }
+
+  function said(item) {
+    return "checked" in item ? item.checked : item.values ? item.values.join("\n") : item.value;
+  }
+
+  function typed(item) {
+    return "was" in item && said(item) !== item.was;
+  }
+
+  // D'une saisie faite sur une page corrigée depuis : ce que la personne a écrit, là où personne
+  // d'autre n'a rien changé. Le reste (« skip ») laisse voir ce qui est enregistré.
+  function merged(form, items) {
+    var used = new Set();
+    var changed = {};
+    Array.prototype.forEach.call(form.elements, function (field) {
+      var item = keepable(field) ? matching(field, items, used) : null;
+      if (item && item.was !== shown(field)) {
+        changed[field.name] = true;
+      }
+    });
+    return items.map(function (item) {
+      return typed(item) && !changed[item.name] ? item : { name: item.name, value: item.value, skip: true };
+    });
+  }
+
+  // Au « Retour » du navigateur, il remet lui-même, et après nous, tout ce qui était écrit : un champ
+  // passé reprend ce qui est enregistré, sauf si la personne écrit déjà.
+  function afterBrowser(form, kept, items) {
+    if (document.readyState === "complete") {
+      return;
+    }
+    window.addEventListener("pageshow", function () {
+      var used = new Set();
+      var back = [];
+      Array.prototype.forEach.call(later.has(form) ? form.elements : [], function (field) {
+        var item = keepable(field) && kind(field) !== "hidden" ? matching(field, kept, used) : null;
+        if (!item || !items[kept.indexOf(item)].skip) {
+          return;
+        }
+        var server = served(field);
+        if (said(item) === shown(field) || said(item) !== current(field)) {
+          return;
+        }
+        if (choice(field)) {
+          back.push({ field: field, checked: server });
+        } else if (field.tagName === "SELECT") {
+          back.push({ field: field, values: server });
+        } else {
+          back.push({ field: field, value: server });
+        }
+      });
+      revert(form, back);
+    }, { once: true });
+  }
+
   // Ce que le serveur a donné (le navigateur peut avoir déjà remis la saisie au rechargement).
   function served(field) {
     var type = kind(field);
@@ -277,6 +387,22 @@
       });
     }
     return type === "hidden" ? field.value : field.defaultValue;
+  }
+
+  function shown(field) {
+    var server = served(field);
+    return Array.isArray(server) ? server.join("\n") : server;
+  }
+
+  function current(field) {
+    if (field.tagName !== "SELECT") {
+      return choice(field) ? field.checked : field.value;
+    }
+    return Array.prototype.filter.call(field.options, function (option) {
+      return option.selected;
+    }).map(function (option) {
+      return option.value;
+    }).join("\n");
   }
 
   function pick(field, values) {
@@ -322,7 +448,7 @@
       var box = chooser(field);
       if (box) {
         var chosen = next(queue[field.name], used);
-        if (chosen && typeof chosen.value === "string" && chosen.value !== field.value) {
+        if (chosen && !chosen.skip && typeof chosen.value === "string" && chosen.value !== field.value) {
           loads.push({ id: box.id, name: field.name, value: chosen.value });
           undo.push({ picker: box.id, name: field.name, value: field.value });
         }
@@ -335,7 +461,7 @@
         })[0];
         if (match) {
           used.add(match);
-          if (Boolean(match.checked) !== server) {
+          if (!match.skip && Boolean(match.checked) !== server) {
             undo.push({ field: field, checked: server });
             field.checked = Boolean(match.checked);
           }
@@ -343,7 +469,7 @@
         return;
       }
       var item = next(queue[field.name], used);
-      if (!item) {
+      if (!item || item.skip) {
         return;
       }
       if (field.tagName === "SELECT") {
@@ -440,12 +566,17 @@
     });
   }
 
-  function notice(form, key, entry, undo) {
+  function tell(form, text) {
     var told = document.createElement("p");
     told.className = "notice send-kept";
     told.setAttribute("role", "status");
-    var text = entry.ended ? MESSAGES.back : MESSAGES.kept;
-    told.appendChild(document.createTextNode(text + (entry.files ? " " + MESSAGES[entry.files] : "") + " "));
+    told.textContent = text;
+    form.insertBefore(told, form.firstChild);
+    return told;
+  }
+
+  function notice(form, key, entry, undo, text) {
+    var told = tell(form, text + (entry.files ? " " + MESSAGES[entry.files] : "") + " ");
     var wipe = document.createElement("button");
     wipe.type = "button";
     wipe.className = "button secondary";
@@ -469,7 +600,6 @@
       told.parentNode.removeChild(told);
     });
     told.appendChild(wipe);
-    form.insertBefore(told, form.firstChild);
   }
 
   function restore(root) {
@@ -493,24 +623,46 @@
         save(form);
         return;
       }
+      var items = entry.fields;
+      var newer = entry.latest || outdated(form, items);
+      var lost = false; // écrit par la personne, changé aussi par quelqu'un d'autre
+      if (newer) {
+        items = merged(form, items);
+        lost = !entry.refused && entry.fields.some(function (item, index) {
+          return typed(item) && items[index].skip;
+        });
+      }
       var used = new Set();
       var undo = [];
       var loads = [];
-      apply(form.elements, entry.fields, used, undo, loads);
+      apply(form.elements, items, used, undo, loads);
+      if (newer) {
+        later.set(form, { items: items, used: used, undo: undo });
+        afterBrowser(form, entry.fields, items);
+      }
       if (!undo.length && !loads.length && !entry.files) {
         box.removeItem(key);
+        if (lost) {
+          tell(form, MESSAGES.changed);
+        }
         return;
       }
-      notice(form, key, entry, undo);
+      var text = entry.ended || newer ? MESSAGES.back : MESSAGES.kept;
+      notice(form, key, entry, undo, lost ? MESSAGES.changed + " " + text : text);
       if (form.matches(OWN)) {
         box.removeItem(key);
       } else {
         dirty.add(form);
-        entry.ended = false;
-        entry.at = Date.now();
-        write(box, key, entry);
+        if (newer) {
+          box.removeItem(key);
+          save(form); // avec la marque de la page
+        } else {
+          entry.ended = false;
+          entry.at = Date.now();
+          write(box, key, entry);
+        }
         // Ce qui n'est pas encore sur la page (le lieu, après son immeuble) revient quand il arrive.
-        later.set(form, { items: entry.fields, used: used, undo: undo });
+        later.set(form, { items: items, used: used, undo: undo });
       }
       // Après HTMX : une date remise recharge aussi la journée des intervenants (« change from »).
       whenHtmx(function () {
@@ -568,6 +720,7 @@
         box.removeItem(key);
       } else {
         entry.sent = 0;
+        entry.refused = true;
         write(box, key, entry);
       }
     }
@@ -835,18 +988,26 @@
     dirty.delete(form);
   });
 
-  // « Annuler » dans un formulaire : la personne renonce, sa saisie gardée part avec elle.
+  // « Annuler » dans un formulaire : la personne renonce, sa saisie gardée part avec elle. « Ouvrir la
+  // dernière version », après le refus d'une page corrigée entre-temps (D-661) : la page rouverte
+  // montre ce qui est enregistré, avec ce que personne d'autre n'a changé de sa saisie.
   document.addEventListener("click", function (event) {
     var control = event.target && event.target.closest ? event.target.closest("a, button") : null;
     var form = control ? formOf(control) : null;
     if (!form || !draftable(form) || (control.tagName === "BUTTON" && control.type !== "button")) {
       return;
     }
-    if (!control.hasAttribute("data-cancel") && control.textContent.trim() !== "Annuler") {
+    var words = control.textContent.trim();
+    var reopened = words === LATEST && refusedForm(form) && marks(form).length > 0;
+    if (!control.hasAttribute("data-cancel") && words !== "Annuler" && !reopened) {
       return;
     }
     forget(form);
     dirty.delete(form);
+    if (reopened) {
+      save(form, "latest");
+      return;
+    }
     var box = storage();
     if (box) {
       box.removeItem(keyOf(form));

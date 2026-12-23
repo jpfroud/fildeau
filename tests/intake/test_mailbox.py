@@ -128,7 +128,8 @@ def test_first_pass_reads_and_keeps_the_text_of_each_email_with_its_bon_only(
         for name, value in row.items()
         if samples.BODY_MARK in str(value)
     ]
-    assert kept == ["message_text"]
+    # Le texte de chaque e-mail, gardé une fois pour chacun des trois bons (D-746).
+    assert kept == ["message_text"] * 3
     assert Notification.objects.exists()
     journal = _journal_and_notifications()
     assert [marker for marker in MARKERS if marker in journal] == []

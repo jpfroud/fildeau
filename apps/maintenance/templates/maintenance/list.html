@@ -24,6 +24,6 @@
   {% elif state == "actifs" %}
     <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p><a class="button secondary" href="{% url 'maintenance:create' %}">Nouvel entretien</a></div>
   {% else %}
-    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>{% if state == "suspendus" %}Aucun entretien suspendu.{% else %}Aucun entretien arrêté.{% endif %}</p><a class="button secondary" href="{% url 'maintenance:list' %}">Voir les entretiens actifs</a></div>
+    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>{% if state == "suspendus" %}Aucun entretien suspendu.{% else %}Aucun entretien arrêté ni terminé.{% endif %}</p><a class="button secondary" href="{% url 'maintenance:list' %}">Voir les entretiens actifs</a></div>
   {% endif %}
 {% endblock %}

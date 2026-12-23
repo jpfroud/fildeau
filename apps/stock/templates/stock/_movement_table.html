@@ -1,16 +1,16 @@
 {% load stock_ui texts %}
-{# Mouvements en tableau (G14) au bureau, dès 1024 px ; jusqu'à 1023 px, une carte par mouvement, l'article en titre, puis la sorte et la quantité, puis la date et la personne (site.css, relecture du 22.12.2026) : fiche d'un article et page des mouvements. Une ligne courte par mouvement : date, type en pastille, article (page des mouvements), quantité signée, stock après, personne et sa note, chantier ou intervention (sauf quand la liste est celle d'un chantier). Un inventaire : son écart ; le compté est le « Stock après ». Une unité changée : le stock d'avant, dans l'ancienne (D-693). Une prise annulée est barrée et dit quand et par qui ; son annulation dit de quelle prise elle parle, avec le chantier ou l'intervention de cette prise (D-686). Aucun prix (FR-027). #}
+{# Mouvements en tableau (G14) au bureau et sur la tablette, dès 768 px (la personne sous la date et le stock après sous la quantité quand la place manque) ; au téléphone, une carte par mouvement, l'article en titre, puis la sorte et la quantité, puis la date et la personne (site.css, R51-9) : fiche d'un article et page des mouvements. Une ligne courte par mouvement : date, type en pastille, article (page des mouvements), quantité signée, stock après, personne et sa note, chantier ou intervention (sauf quand la liste est celle d'un chantier). Un inventaire : son écart ; le compté est le « Stock après ». Une unité changée : le stock d'avant, dans l'ancienne (D-693). Une prise annulée est barrée et dit quand et par qui ; son annulation dit de quelle prise elle parle, avec le chantier ou l'intervention de cette prise (D-686). Aucun prix (FR-027). #}
 <div class="table-wrap stock-move-frame" role="region" aria-labelledby="{{ labelled_by }}" tabindex="0">
   <table class="stock-move-table">
     <thead>
       <tr>
-        <th scope="col">Date</th>
-        <th scope="col">Type</th>
-        {% if show_article %}<th scope="col">Article</th>{% endif %}
-        <th scope="col" class="stock-move-num">Quantité</th>
-        <th scope="col" class="stock-move-num">Stock après</th>
-        <th scope="col">Personne</th>
-        {% if show_target %}<th scope="col">Chantier ou intervention</th>{% endif %}
+        <th scope="col" class="stock-move-when">Date</th>
+        <th scope="col" class="stock-move-kind">Type</th>
+        {% if show_article %}<th scope="col" class="stock-move-article">Article</th>{% endif %}
+        <th scope="col" class="stock-move-num stock-move-qty">Quantité</th>
+        <th scope="col" class="stock-move-num stock-move-after">Stock après</th>
+        <th scope="col" class="stock-move-who">Personne</th>
+        {% if show_target %}<th scope="col" class="stock-move-target">Chantier ou intervention</th>{% endif %}
       </tr>
     </thead>
     <tbody>

@@ -41,6 +41,11 @@ def line_numbers(numbers: list[int]) -> str:
     return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} et {shown[-1]}"
 
 
+def at_lines(numbers: list[int]) -> str:
+    """« Ligne 4 », « Lignes 2, 5 et 9 »."""
+    return f"Ligne{'s' if numbers[1:] else ''} {line_numbers(numbers)}"
+
+
 def address_text(row: dict) -> str:
     """L'adresse d'une ligne sur une seule ligne d'écran ; « » sans adresse."""
     if not row.get("street"):
@@ -62,6 +67,9 @@ class Column:
     read: Callable = values.text
     limit: int | None = None
     example: str = ""
+    # Les autres noms sous lesquels un fichier fait à la main l'écrit, le préféré d'abord (D-734).
+    names: tuple[str, ...] = ()
+    added: bool = False  # venue après les premiers modèles : un modèle d'avant ne l'a pas
 
 
 @dataclass(frozen=True)
@@ -72,17 +80,23 @@ class Problem:
 
 @dataclass
 class Line:
-    """Une ligne du fichier : son numéro, ses cellules par titre, ses valeurs, ses refus et ses
-    marques (ce que l'aperçu dit d'elle sans la refuser)."""
+    """Une ligne du fichier : son numéro, ses cellules par titre (``origins`` : le titre du fichier
+    d'où vient chacune), ses valeurs, ses refus, ses marques (ce que l'aperçu dit d'elle sans la
+    refuser) et ce qui n'en est pas repris (``left``, R56-12, D-734)."""
 
     number: int
     cells: dict
     values: dict = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
     marks: set[str] = field(default_factory=set)
+    origins: dict[str, str] = field(default_factory=dict)
+    left: list[str] = field(default_factory=list)
 
     def refuse(self, column: str, reason: str) -> None:
         self.problems.append(Problem(column, reason))
+
+    def leave(self, column: str, why: str) -> None:
+        self.left.append(f"la colonne « {column} » n'est pas reprise, {why}.")
 
 
 class Kind:
@@ -92,6 +106,11 @@ class Kind:
     many = ""  # « articles »
     feminine = False  # accord du résumé : « créées », « déjà présentes »
     columns: tuple[Column, ...] = ()
+    named = ""  # la colonne qui dit de qui ou de quoi parle une ligne (R56-7, D-734)
+    # Colonnes reconnues dans un fichier, absentes du modèle : titre et autres noms ; ``prepare`` en
+    # remplit celles du modèle. ``instead`` : celle qui peut en remplacer une obligatoire.
+    extras: dict[str, tuple[str, ...]] = {}
+    instead: dict[str, str] = {}
     notes: tuple[str, ...] = ()
     shown: tuple[str, ...] = ()  # titres des lignes montrées à l'aperçu (R56-6, D-733)
     # Après l'import : le lien vers la liste de ce qu'il a créé, ou seulement complété, sa route et
@@ -112,8 +131,25 @@ class Kind:
     def required(self) -> tuple[str, ...]:
         return tuple(column.title for column in self.columns if column.required)
 
+    @property
+    def names(self) -> dict[str, tuple[str, ...]]:
+        """Chaque titre reconnu dans un fichier, avec ses autres noms."""
+        return {column.title: column.names for column in self.columns} | self.extras
+
+    @property
+    def needed(self) -> list[tuple[str, ...]]:
+        """Chaque colonne obligatoire, avec celle qui peut la remplacer."""
+        return [
+            (title, self.instead[title]) if title in self.instead else (title,)
+            for title in self.required
+        ]
+
+    def prepare(self, line: Line) -> None:
+        """Les colonnes du modèle remplies d'après ``extras``, avant la lecture de chacune."""
+
     def check(self, line: Line) -> None:
         """Chaque colonne lue, obligatoire et longueur contrôlées, puis les règles de la sorte."""
+        self.prepare(line)
         for column in self.columns:
             try:
                 value = column.read(line.cells.get(column.title))
@@ -128,8 +164,16 @@ class Kind:
                 continue
             line.values[column.key] = value
         self.rules(line)
-        if all(values.text(line.cells.get(c.title)) == c.example for c in self.columns):
+        if self._is_example(line):
             line.refuse("", EXAMPLE)  # la ligne d'exemple du modèle n'est jamais importée
+
+    def _is_example(self, line: Line) -> bool:
+        """L'exemple du modèle d'aujourd'hui, ou d'un modèle d'avant sans ses nouvelles colonnes."""
+        return all(
+            values.text(line.cells.get(column.title)) == column.example
+            for column in self.columns
+            if not column.added or column.title in line.cells
+        )
 
     def rules(self, line: Line) -> None:
         """Règles entre colonnes, après la lecture de chacune."""

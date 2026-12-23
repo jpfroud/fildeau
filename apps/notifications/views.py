@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts import sessions
 from apps.core.policies import access_policy, public_view
 
-from . import push, services
+from . import audience, push, services
 from .context_processors import Bell
 from .forms import SubscribeForm
 from .models import Device, Notification
@@ -94,6 +94,8 @@ def devices(request):
         device.endpoint_digest = _digest(device.endpoint)
     context = {
         "devices": devices,
+        # Ce que cette personne recevra, d'après son rôle (constat P43-12).
+        "receives": audience.devices_sentence(request.user),
         "public_key": found.public if found else "",
         # Empreintes des adresses d'envoi, jamais les adresses : le script reconnaît l'appareil
         # qu'on tient déjà inscrit et le dit, sans le bouton « Activer » (constat R58-1).

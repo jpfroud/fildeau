@@ -638,8 +638,8 @@ def test_short_choices_and_helps(office):
     assert 'class="radios inline"' in page  # rôle du contact, à la suite
     assert 'class="radios two-columns"' in page  # créneau, deux colonnes au téléphone
     assert (
-        "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est prévenu. "
-        "Les heures de l'intervenant ne sont pas ajoutées à sa semaine : ajoutez-les ensuite."
+        "Elle est « Terminée », dans « À facturer » ; personne n'est prévenu. "
+        "Ajoutez ensuite les heures à la semaine de l'intervenant."
     ) in page
 
 

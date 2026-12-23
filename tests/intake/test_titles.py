@@ -102,7 +102,20 @@ def test_a_long_title_is_cut_between_two_words():
     assert len(short) <= 80 and subject.startswith(short) and short.endswith("importante")
 
 
-@pytest.mark.parametrize("piece", ["x" * 50_000, "a - " * 12_500, "12." * 16_000, "de " * 16_000])
+@pytest.mark.parametrize(
+    "piece",
+    [
+        "x" * 50_000,
+        "a - " * 12_500,
+        "12." * 16_000,
+        "de " * 16_000,
+        "1 " * 25_000,
+        "fr 1" * 12_000,
+        "fuite " + "a la " * 100 + "x",
+        "fuite " + "a la " * 10_000 + "x",
+        "a-z" * 16_000,
+    ],
+)
 def test_an_endless_subject_is_read_quickly(piece):
     started = time.monotonic()
     proposed_title(_order(piece))

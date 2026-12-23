@@ -278,6 +278,8 @@ class RequestForm(DirectoryChoices, forms.Form):
         )
         return {
             "requester": requester,
+            # La régie de l'immeuble, proposée tant que « Demandeur » est vide (R09-7, D-740).
+            "agency": pickers.building_agency(building, requester=requester.who),
             "invoice": self._requester_picker("invoice"),
             "building": self._building_picker(building),
             # L'adresse du client, proposée tant qu'aucun immeuble n'est choisi (R56-1, D-731).

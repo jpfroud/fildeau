@@ -75,8 +75,7 @@ def suggest(request, kind):
             if building
             else []
         )
-        items = [search.Suggestion(location.pk, location.place) for location in found]
-        return _suggestions(request, "location", items)
+        return _suggestions(request, "location", pickers.place_suggestions(found))
     if kind == "personnes":
         prefix = _person_prefix(request)
         location = (
@@ -85,13 +84,8 @@ def suggest(request, kind):
             else None
         )
         typed = params.get(f"{prefix}_name", "")
-        found = list(search.persons(typed, location=location)[:MAX_SUGGESTIONS])
-        places = search.current_places(found)
-        items = [
-            search.Suggestion(p.pk, p.name, places[p.pk].place if p.pk in places else "")
-            for p in found
-        ]
-        return _suggestions(request, prefix, items)
+        found = search.persons(typed, location=location)[:MAX_SUGGESTIONS]
+        return _suggestions(request, prefix, pickers.person_suggestions(found, location=location))
     raise Http404
 
 
@@ -104,14 +98,40 @@ def _pickers(request, *items):
     return render(request, "directory/pickers/fragment.html", {"pickers": items})
 
 
-def _own_address(request, requester, building_pk=None) -> list:
-    """« Son adresse » (R56-1, D-731), seulement pour la page qui la montre et le demande ; rien si
-    l'immeuble qui reste choisi est le sien."""
-    if request.GET.get("adresse") != "1":
+def _shows_proposals(request) -> bool:
+    """La page montre « Son adresse » et la régie de l'immeuble, et le demande (R56-1, R09-7)."""
+    return request.GET.get("adresse") == "1"
+
+
+def _from_requester(request, requester) -> list:
+    """Demandeur choisi ou « Changer » : son adresse (D-731), sauf si l'immeuble qui reste choisi
+    est le sien ; sans demandeur, la régie de cet immeuble (D-740)."""
+    if not _shows_proposals(request):
         return []
-    building = Building.objects.filter(pk=building_pk).first() if building_pk else None
+    pk = _int(request.GET.get("building_id"))
+    buildings = Building.objects.select_related("managing_agency")
+    building = buildings.filter(pk=pk).first() if pk else None
     place = building.normalized_key if building else ""
-    return [addresses.own_address(requester, place=place, oob=True)]
+    return [
+        addresses.own_address(requester, place=place, oob=True),
+        pickers.building_agency(building, requester=requester, oob=True),
+    ]
+
+
+def _from_building(request, building, *, filled) -> list:
+    """Immeuble choisi : sa régie, tant que « Demandeur » est vide ; « Changer » : l'adresse du
+    client est proposée de nouveau (``filled`` : non, elle vient de remplir les champs)."""
+    if not _shows_proposals(request):
+        return []
+    client = _int(request.GET.get("requester_id"))
+    owner = None
+    if client and not (building or filled):
+        owner = Requester.objects.filter(pk=client).first()
+    known = client or request.GET.get("requester_name", "").strip()
+    return [
+        addresses.own_address(owner, oob=True),
+        pickers.building_agency(building, requester=known, oob=True),
+    ]
 
 
 def _place(params, building):
@@ -132,12 +152,9 @@ def _place(params, building):
     }
     picker = pickers.location_picker(building=building, values=values, oob=True)
     if building:
-        listed = {option.pk: option for option in picker.options}
         matching = search.locations(building, floor=floor, designation=designation)
-        picker.options = [
-            listed.get(place.pk) or search.Suggestion(place.pk, place.place)
-            for place in matching[: pickers.OPTIONS_SHOWN]
-        ] or picker.options
+        found = pickers.place_suggestions(matching[: pickers.OPTIONS_SHOWN])
+        picker.options = found or picker.options
     return picker
 
 
@@ -164,7 +181,7 @@ def choose(request, kind):
         selected = Requester.objects.filter(pk=pk).first() if pk else None
         result = [pickers.requester_picker(prefix, selected=selected)]
         if prefix == "requester":
-            result += _own_address(request, selected, _int(request.GET.get("building_id")))
+            result += _from_requester(request, selected)
         return _pickers(request, *result)
     if kind == "immeubles":
         values = {}
@@ -173,9 +190,6 @@ def choose(request, kind):
             selected = buildings.filter(pk=pk).first()
         else:  # l'adresse du client, « Choisir » ; sans client, les champs vides
             selected, values = addresses.home(_int(request.GET.get("demandeur")))
-        # « Changer » : l'adresse du client est proposée de nouveau.
-        client = None if selected or values else _int(request.GET.get("requester_id"))
-        owner = Requester.objects.filter(pk=client).first() if client else None
         # Le lieu et le concierge dépendent de l'immeuble : leurs sélecteurs sont remplacés en
         # même temps (hors bande ; spéc. 023, FR-025), avec ce qui y est déjà écrit.
         return _pickers(
@@ -183,7 +197,7 @@ def choose(request, kind):
             pickers.building_picker(selected=selected, values=values),
             _place(request.GET, selected),
             _concierge(request.GET, selected),
-            *_own_address(request, owner),
+            *_from_building(request, selected, filled=bool(values)),
         )
     if kind == "lieux":
         selected = Location.objects.select_related("building").filter(pk=pk).first() if pk else None

@@ -276,6 +276,13 @@ class Location(models.Model):
             return details
         return f"Logement {details}"
 
+    @property
+    def street_and_place(self) -> str:
+        """La rue, puis le lieu, sur une ligne à choisir (constat R09-14) : « Chemin du Modèle 8,
+        étage 3 », « Chemin du Modèle 8, Logement 31, étage 3 »."""
+        place = self.place if self.designation.strip() else self.floor_label
+        return ", ".join(part for part in (self.building.street_line, place) if part)
+
 
 class PersonQuerySet(models.QuerySet):
     def listed(self):

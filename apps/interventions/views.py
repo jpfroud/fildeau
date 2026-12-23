@@ -19,7 +19,7 @@ from apps.core import back
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Person, Requester
 from apps.directory.search import current_places
-from apps.directory.services import record_occupant
+from apps.directory.services import current_occupants, record_occupant
 
 from . import (
     attachments,
@@ -133,6 +133,9 @@ def from_sheet(query) -> dict:
         building = Location.objects.filter(pk=pk).values_list("building_id", flat=True).first()
         if building:
             initial |= {"location_id": pk, "building_id": building}
+            # L'occupant du jour vient avec son logement, comme par l'adresse (constat R09-7).
+            if living := current_occupants([pk]).get(pk):
+                initial["contact_id"] = living.person_id
     elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
         initial["building_id"] = pk
     elif pk := _sheet_id(query, SHEET_CONTACT):

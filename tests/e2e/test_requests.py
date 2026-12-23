@@ -78,6 +78,12 @@ def _choose(page: Page, box: str, name: str) -> None:
     page.locator(f"#suggest-{box}").get_by_role("button", name=re.compile(re.escape(name))).click()
 
 
+def _fields_back(page: Page, box: str) -> None:
+    """Les champs d'un sélecteur sont revenus, et HTMX les écoute : il s'y branche un instant après
+    les avoir posés (20 ms), et une frappe plus rapide qu'une personne s'y perdait."""
+    expect(page.locator(f"#picker-{box}:not(.chosen):not(.htmx-added)")).to_be_visible()
+
+
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
@@ -132,6 +138,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(page.locator("#picker-building")).to_contain_text(f"{street} 5, 1000 Exempleville")
     expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
     page.locator("#picker-building").get_by_role("button", name=re.compile("^Changer")).click()
+    _fields_back(page, "building")
     expect(page.locator("#suggest-location")).to_have_count(0)
     expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
     page.get_by_label(_label("Rue")).fill(f"rue {token[:5]}")
@@ -232,7 +239,9 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     # nouveau. L'immeuble est connu : « Choisir » le prend, avec ses lieux ; « Changer » ramène la
     # ligne.
     new_request(page)
+    expect(page.locator("#picker-requester")).to_contain_text(client)
     page.locator(".send-kept").get_by_role("button", name="Effacer").click()
+    _fields_back(page, "requester")
     choose_client()
     expect(own.get_by_role("button")).to_contain_text(address)
     own.get_by_role("button").click()

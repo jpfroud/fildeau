@@ -267,13 +267,15 @@ def thumbnail(stored) -> bytes:
 
     Sans tour de décodage : draft() décode un JPEG au huitième de sa taille au plus, donc
     jamais plus de 1024 px de côté (3 Mo) pour 8192 px au plus, de quoi couvrir un appareil de
-    48 mégapixels ; un fichier plus grand n'est pas décodé (sa tuile garde son texte). La photo
-    du bureau, gardée telle quelle, est redressée selon son orientation comme à l'envoi.
+    48 mégapixels ; un fichier plus grand n'est pas décodé (sa tuile garde son texte), ni, au-delà
+    de 2048 px, un JPEG que draft() ne réduit pas en mémoire (progressif ou non entrelacé). La
+    photo du bureau, gardée telle quelle, est redressée selon son orientation comme à l'envoi.
     """
     buffer = io.BytesIO()
     try:
         with stored.open("rb") as handle, Image.open(handle, formats=["JPEG"]) as image:
-            if image.width > LARGEST_SOURCE or image.height > LARGEST_SOURCE:
+            side = max(image.size)
+            if side > LARGEST_SOURCE or (side > LONGEST_SIDE and _keeps_all_coefficients(handle)):
                 raise ThumbnailError
             profile = image.info.get("icc_profile")
             image.draft("RGB", (THUMB_SIDE, THUMB_SIDE))

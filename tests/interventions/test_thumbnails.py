@@ -171,6 +171,19 @@ def test_thumbnail_reduces_a_stored_photo():
     assert _size(photos.thumbnail(_jpeg((8192, 512)))) == (480, 30)
 
 
+def test_a_large_photo_has_a_thumbnail_only_when_it_is_reduced_while_read():
+    """Un JPEG progressif est lu en pleine taille : au-delà de 2048 px, sa tuile garde son texte."""
+
+    def progressive(size):
+        buffer = io.BytesIO()
+        Image.new("RGB", size, "white").save(buffer, format="JPEG", progressive=True)
+        return ContentFile(buffer.getvalue(), name="degat.jpg")
+
+    assert _size(photos.thumbnail(progressive((2048, 64)))) == (480, 15)
+    with pytest.raises(photos.ThumbnailError):
+        photos.thumbnail(progressive((2049, 64)))
+
+
 def test_the_thumbnail_of_an_office_photo_is_upright():
     """Gardée telle quelle, la photo du bureau garde l'orientation notée par le téléphone."""
     exif = Image.Exif()

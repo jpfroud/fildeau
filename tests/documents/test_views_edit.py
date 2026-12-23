@@ -7,9 +7,11 @@ en GET ; deux retraits : message « Ce document était déjà retiré », rien d
 import pytest
 from django.urls import reverse
 
+from apps.core.models import AuditEntry
 from apps.documents import services
 from apps.documents.models import Document
 from tests import factories
+from tests.seen import opened, second_one_is_told
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -120,3 +122,27 @@ def test_a_removed_document_is_404_in_get_and_a_message_in_post(office, bureau):
     response = office.post(reverse("documents:remove", args=[document.pk]), follow=True)
     assert "Ce document était déjà retiré." in response.content.decode()
     assert office.post(reverse("documents:remove", args=[999_999])).status_code == 404
+
+
+def test_two_people_edit_the_same_document(login_client, bureau, direction, mine):
+    """D-661 : la première remet le document au bureau ; la seconde, page ouverte avant, corrige le
+    titre : avertie, elle ne le remontre pas à l'équipe sans le savoir."""
+    document = factories.document(bureau, intervention=mine, label="Schéma", team_visible=True)
+    second_one_is_told(
+        login_client(bureau),
+        login_client(direction),
+        reverse("documents:edit", args=[document.pk]),
+        change={"visibilite": "bureau"},
+        other={"libelle": "Schéma corrigé"},
+        label="Visibilité",
+    )
+    document.refresh_from_db()
+    assert (document.team_visible, document.label) == (False, "Schéma")
+
+
+def test_saving_a_document_without_a_change_says_so(office, bureau, mine):
+    document = factories.document(bureau, intervention=mine, label="Schéma")
+    url = reverse("documents:edit", args=[document.pk])
+    response = office.post(url, opened(office, url), follow=True)
+    assert '<li class="message info">Aucune modification.</li>' in response.content.decode()
+    assert not AuditEntry.objects.filter(action="document.update").exists()

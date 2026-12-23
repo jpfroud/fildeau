@@ -38,6 +38,26 @@ def test_the_sheet_and_the_screen_offer_one_person_only(login_client, bureau, pl
     assert "Déjà planifiée, elle ne se propose pas à l'équipe" in " ".join(screen.split())
 
 
+def test_one_choice_is_a_sentence_and_names_the_replaced_appointment(
+    login_client, bureau, technicien, planned
+):
+    """Un seul choix : une phrase, pas un sélecteur à moitié vide (P43-14) ; le rendez-vous et
+    les personnes que l'envoi remplace se lisent avant d'envoyer (FR-015)."""
+    url = reverse("notifications:dispatch", args=[planned.number])
+    screen = unescape(login_client(bureau).get(url).content.decode())
+    assert "urg-switch" not in screen
+    assert f'<input type="hidden" name="mode" value="{Mode.DESIGNATED}">' in screen
+    assert (
+        "Son rendez-vous actuel (lundi 21.12.2026, le matin, avec "
+        f"{technicien.display_name}) est remplacé."
+    ) in screen
+
+
+def test_a_request_never_planned_replaces_nothing(login_client, bureau, open_request):
+    screen = login_client(bureau).get(reverse("notifications:dispatch", args=[open_request.number]))
+    assert "est remplacé" not in screen.content.decode()
+
+
 def test_a_forged_team_send_is_refused_in_a_plain_sentence(login_client, bureau, planned):
     response = login_client(bureau).post(
         reverse("notifications:dispatch", args=[planned.number]),

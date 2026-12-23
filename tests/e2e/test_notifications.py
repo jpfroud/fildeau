@@ -266,6 +266,52 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
 
 
 @DESK
+def test_the_state_of_each_worker_is_read_whole_before_sending(page: Page):
+    """P43-14 (vu dans le vrai Safari d'un iPad) : « Envoyer en urgence », la pastille d'état de
+    chaque personne tient sur deux lignes au plus, sans jamais couper un mot, du petit téléphone à
+    l'ordinateur, et un nom long se lit en entier. L'état le plus long est écrit dans la page :
+    celui du jour change avec l'heure de l'essai."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _new_request(page, token)
+    longest = """() => document.querySelectorAll('.urg-person .status').forEach((state) => {
+      state.className = 'status status--live status--moment';
+      state.innerHTML = '<span class="status-moment">Rendez-vous '
+        + '<small>aujourd\u2019hui, après-midi</small></span>';
+    })"""
+    # Une ligne de texte par rectangle : deux au plus dans la pastille, chaque mot sur une seule.
+    lines = """() => [...document.querySelectorAll('.urg-person .status-moment')].map((state) => {
+      const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const tops = new Set();
+      let cut = '';
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        for (const word of node.data.matchAll(/\\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const boxes = [...range.getClientRects()].filter((box) => box.width);
+          boxes.forEach((box) => tops.add(Math.round(box.top)));
+          if (new Set(boxes.map((box) => Math.round(box.top))).size > 1) cut += word[0] + ' ';
+        }
+      }
+      return { lines: tops.size, cut: cut };
+    })"""
+    names = """() => [...document.querySelectorAll('.urg-person .person-title')]
+      .filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => name.textContent)"""
+    page.goto(f"{BASE_URL}/urgences/{number}/envoyer/")
+    page.evaluate(longest)
+    for width in (320, 360, 440, 768, 820, 1024, 1280, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        found = page.evaluate(lines)
+        assert found, width
+        assert all(one["lines"] <= 2 and not one["cut"] for one in found), (width, found[:3])
+        assert not page.evaluate(names), width
+        _checked(page)
+    logout(page)
+
+
+@DESK
 def test_alert_delay_and_devices_page(page: Page):
     # La Direction règle le délai de l'alerte au bureau (FR-021), dans Paramètres.
     _login(page, "direction.demo")

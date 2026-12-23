@@ -17,6 +17,7 @@ from apps.core.seen import locked_row, reopen, sentences
 from apps.interventions.access import interventions_assigned_to
 from apps.interventions.forms_field import StartForm
 from apps.interventions.models import Intervention, Status, duration_label
+from apps.interventions.planning import name_order
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
 from apps.interventions.views_field import route_url
 
@@ -112,6 +113,7 @@ def dispatch(request, number):
         "form": form,
         "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
+        "replaced": _replaced(intervention),
         "alert_delay": NotificationSettings.load().alert_delay,
         # « Toute l'équipe » : qui ne sera pas averti, avant l'envoi (constat R16-2).
         "team_unreached": urgent.unreached_text(
@@ -119,6 +121,20 @@ def dispatch(request, number):
         ),
     }
     return render(request, "notifications/dispatch.html", context)
+
+
+def _replaced(intervention) -> str:
+    """Le rendez-vous et les personnes que l'envoi à un intervenant remplace (FR-015), dits avant
+    d'envoyer ; vide quand il n'y en a pas."""
+    workers = sorted(
+        (a.worker for a in intervention.assignments.select_related("worker")), key=name_order
+    )
+    names = [worker.display_name for worker in workers]
+    names = " et ".join(filter(None, [", ".join(names[:-1]), *names[-1:]]))
+    if intervention.appointment:
+        people = f", avec {names}" if names else ""
+        return f"Son rendez-vous actuel ({intervention.appointment.label()}{people}) est remplacé."
+    return f"Les personnes prévues ({names}) sont remplacées." if names else ""
 
 
 def _designated_message(dispatch, actor) -> str:

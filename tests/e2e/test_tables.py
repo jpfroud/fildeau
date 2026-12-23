@@ -195,7 +195,8 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     page.locator("a.tbl-sort").first.click()
     expect(page).to_have_url(re.compile("tri="))
     expect(page.locator("th[aria-sort]")).to_have_count(1)
-    assert page.goto(f"{page.url}&page=2").status == 200
+    # Le tri mène au tableau (« #… ») : l'adresse sans son ancre, sinon la page ne se recharge pas.
+    assert page.goto(f"{page.url.partition('#')[0]}&page=2").status == 200
     with page.expect_download() as download:
         page.get_by_role("link", name="Exporter vers Excel").click()
     assert download.value.suggested_filename.endswith(".xlsx")

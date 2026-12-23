@@ -77,6 +77,8 @@ def test_a_refused_addition_goes_to_its_message(page: Page):
     ):
         _detail(page, number)
         page.get_by_role("link", name=link, exact=True).click()
+        if link == "Ajouter des heures":
+            page.get_by_label(_label("Jour")).fill("")  # proposé d'avance (D-841)
         page.get_by_role("button", name=button).click()
         focused = page.locator(":focus")
         expect(focused).to_be_in_viewport()

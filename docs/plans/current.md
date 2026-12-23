@@ -1398,6 +1398,11 @@ quelles.
   Pillow, CodeQL pour une redirection déjà limitée à une liste (réécrite). Ajoutés depuis : D-800, D-806, D-817 à D-823.
 - **Valeurs aberrantes** dans chaque adresse et formulaire (Direction, Bureau, ouvrier) : 27 129 envois, aucune page en
   erreur ; le sous-traitant n'a pas été essayé.
+- **Recette rejouée le 23.12.2026** (version `5baba7a3`, les 60 parcours vont au bout) : 83 corrections décidées au premier
+  tour n'avaient jamais été appliquées. Faites depuis : D-829 à D-833, D-840 à D-848, D-850 à D-853. Reste à rejouer sur la
+  version réunie, puis la revue GStack officielle. Migration de plus : `bexio/0002_draft_modified` (choix seulement).
+- **CI de `5baba7a3`** : 444 parcours sur 446 ; le planning du jour y dépasse 2 s en réseau lent (2,7 à 2,9 s), pas en local
+  (1,6 s au plus) : cause pas établie, à relire sur la CI suivante.
 - **Vrai Safari** (iPhone 17 Pro Max, iOS 26.5, version `ee23cb83`) : 170 pages de la Direction, 170 du Bureau et 25 du
   sous-traitant mesurées, sans débordement, texte coupé ni chevauchement ; 74 pages regardées une par une.
 - **R60, une personne qui n'avait rien lu** : 9 demandes sur 11 faites seules ; le point bloquant (un matériel oublié

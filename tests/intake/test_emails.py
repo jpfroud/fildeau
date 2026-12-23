@@ -55,12 +55,13 @@ def office(login_client, bureau):
     return login_client(bureau)
 
 
-def receive(*attachments, body="", subject="Dégât d'eau", key="1", sender=None):
+def receive(*attachments, body="", subject="Dégât d'eau", key="1", sender=None, name=""):
     """Un e-mail de la boîte des bons, par le chemin de la relève, sans le serveur IMAP."""
     items = [mailbox.Attachment(name, content, kind) for name, content, kind in attachments]
     received = mailbox.receive_parts(items, left=60)
     envelope = services.Envelope(
         sender=samples.REGIE_EMAIL if sender is None else sender,
+        sender_name=name,
         subject=subject,
         message_key=key * 64,
     )
@@ -144,7 +145,7 @@ def test_a_bon_without_text_says_nothing_of_it(office):
 # Les photos d'un e-mail : un seul bon (R03-2) -------------------------------------------------
 
 
-def test_two_photos_make_one_bon_with_the_text(office, technicien, login_client):
+def test_two_photos_make_one_bon_with_the_text(office, bureau, technicien, login_client):
     """« Tache au plafond » et deux photos : un bon, une intervention, ses deux photos."""
     [order] = receive(jpeg("a.jpg"), jpeg("b.jpg", (420, 300)), body=DAMP)
     assert ReceivedOrder.objects.count() == 2 and ReceivedOrder.objects.orders().count() == 1
@@ -172,8 +173,8 @@ def test_two_photos_make_one_bon_with_the_text(office, technicien, login_client)
     # « Bureau seulement » : une photo peut porter le nom de la régie, le bureau la montre s'il
     # le veut.
     assert not pieces.filter(visible_to_field=True).exists()
-    factories.assignment(job, technicien)
-    phone = login_client(technicien).get(reverse("interventions:detail", args=[job.number]))
+    factories.planned(bureau, [technicien], timezone.localdate(), intervention_=job)
+    phone = login_client(technicien).get(reverse("field:detail", args=[job.number]))
     assert phone.status_code == 200
     assert b"a.jpg" not in phone.content and b"b.jpg" not in phone.content
 
@@ -381,10 +382,15 @@ def test_two_people_at_once_make_one_intervention_with_each_photo_once(bureau, d
 
 # Le même PDF, un second e-mail (R03-5) --------------------------------------------------------
 
+SHORT = (
+    f"Bon de travail n° {samples.REFERENCE}",
+    f"Immeuble : {samples.STREET} {samples.NUMBER}, {samples.POSTAL_CODE} {samples.CITY}",
+)
+
 
 def test_a_second_email_completes_the_bon_already_received(office):
     """Le PDF ne dit ni le téléphone ni l'étage ; la régie les écrit dans un second e-mail."""
-    pdf = samples.pdf_attachment()
+    pdf = samples.pdf_attachment(content=samples.text_pdf(*SHORT))
     [first] = receive(pdf, body="", key="1")
     assert first.proposed_floor == "" and first.proposed_contact_phone == ""
     text = "Locataire : Mme Zoé Fictif\nÉtage : 4e étage\nTéléphone : 078 000 00 08"
@@ -396,12 +402,12 @@ def test_a_second_email_completes_the_bon_already_received(office):
         assert order.proposed_contact_phone == "078 000 00 08"
         assert order.proposed_reference == samples.REFERENCE  # lue dans le PDF, inchangée
     page = _page(office, "detail", first)
-    assert "078 000 00 08" in page and "lu dans l'e-mail" in page
+    assert "078 000 00 08" in page and escape("lu dans l'e-mail") in page
 
 
 def test_what_the_first_bon_already_has_never_changes(bureau):
     """Un texte déjà gardé, ou un bon déjà traité, ne reçoit rien du second e-mail."""
-    pdf = samples.pdf_attachment()
+    pdf = samples.pdf_attachment(content=samples.text_pdf(*SHORT))
     [kept] = receive(pdf, body="Étage : 2e étage", key="1")
     [done] = receive(samples.pdf_attachment("autre.pdf", samples.full_pdf()), key="2")
     services.create_request(done, _request_data(), actor=bureau)
@@ -455,7 +461,8 @@ def test_a_long_text_shows_whole_lines_then_everything(office):
     start = page[page.index('message-start">') : page.index("</div>", page.index("message-start"))]
     assert "Ligne fictive 007" in start and "Ligne fictive 008" not in start and "…" in start
     assert "Voir tout le texte" in page
-    whole = page[page.index('<details class="message-all">') : page.index("</details>")]
+    whole = page[page.index('<details class="message-all">') :]
+    whole = whole[: whole.index("</details>")]
     assert "Ligne fictive 000" in whole
     assert whole.index("Texte coupé à 5 000 caractères") > whole.rindex("Ligne fictive")
     [short] = receive(body="Fuite au salon.", key="2")

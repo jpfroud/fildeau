@@ -10,7 +10,7 @@ import re
 from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.text import headline
 
-from .models import ReceivedOrder, without_reference
+from .models import ReceivedOrder, capital, without_reference
 from .people import name_spans, phone_spans
 from .places import address_spans
 from .problems import Screen, is_floor, screened
@@ -29,8 +29,15 @@ _GENERIC = re.compile(
     r"nouveaux?|nouvelles?|ci-joint\w*|piece jointe|pieces jointes|en annexe|svp|merci|bonjour)"
     r"(?![a-z])\.?"
 )
+# Un montant entier, monnaie comprise (« CHF 450.- »).
+_COIN = r"(?:chf|sfr|frs?|francs?|eur|euros?)"
+_AMOUNT = r"\d[\d'., ]{0,15}-{0,2}"
+_PRICE = re.compile(
+    rf"(?<![a-z]){_COIN}\b\.? ?{_AMOUNT}|€ ?{_AMOUNT}|"
+    rf"(?<![\d'.,]){_AMOUNT} ?(?:€|(?:{_COIN}|ttc|ht)(?![a-z]))|(?<![\d'.,])\d[\d' ]{{0,9}}[.,]-"
+)
 # Une suite de chiffres et de signes : numéro de dossier, date, heure.
-_NUMBER = re.compile(r"(?<![a-z0-9])(?=[a-z0-9./-]*\d{2})[a-z0-9./-]{3,}(?![a-z0-9])")
+_NUMBER = re.compile(r"(?<![a-z0-9./-])(?=[a-z0-9./-]*\d{2})[a-z0-9./-]{3,}")
 _SEPARATOR = re.compile(r"[\x00]+|[,;:|/()\[\]\"«»!?]+| - |^- ?| -$|\. ")
 # Petits mots et mots qui ne disent pas le travail à eux seuls.
 _EMPTY = frozenset({
@@ -42,8 +49,8 @@ _EMPTY = frozenset({
     "appartement", "immeuble", "logement", "adresse", "etage", "technicien", "passage", "visite",
 })  # fmt: skip
 _EDGE = re.compile(
-    r"(?:(?: |^)(?:au|aux|a|a la|dans|chez|de|d'|du|des|le|la|les|sur|et|ou|pour|par|en|"
-    r"sis|sise))+$"
+    r"(?:(?: |^)(?:au|aux|a|dans|chez|de|d'|du|des|le|la|les|sur|et|ou|pour|par|en|"
+    r"sis|sise)){1,12}$"
 )
 _LEAD = re.compile(r"(?:(?:de|d'|du|des|pour|et|ou|au|a|sur|en|concernant) ?)+(?= |\b)")
 EDGES = " -–—:/|,;.'’\"«»()[]"
@@ -80,8 +87,8 @@ def cleaned(subject: str, screen: Screen, *, reference: str = "", names=()) -> s
     text = without_reference(text, reference)
     folded = fold(text)
     spans = [*address_spans(text, folded), *name_spans(text, folded), *phone_spans(text)]
-    spans += [match.span() for match in _GENERIC.finditer(folded)]
-    spans += [match.span() for match in _NUMBER.finditer(folded)]
+    for pattern in (_PRICE, _GENERIC, _NUMBER):
+        spans += [match.span() for match in pattern.finditer(folded)]
     for name in names:
         for word in re.findall(r"[a-z][a-z'-]{2,}", fold(name)):
             spans += [match.span() for match in re.finditer(rf"\b{re.escape(word)}\b", folded)]
@@ -100,8 +107,7 @@ def cleaned(subject: str, screen: Screen, *, reference: str = "", names=()) -> s
         part = _trimmed(part)
         if _says_something(fold(part)) and part not in kept:
             kept.append(part)
-    title = ", ".join(kept)
-    return shortened(title[:1].upper() + title[1:])
+    return shortened(capital(", ".join(kept)))
 
 
 def screen_for(order: ReceivedOrder) -> Screen:
@@ -119,7 +125,7 @@ def proposed_title(order: ReceivedOrder) -> str:
     """« Objet » de l'intervention : la première phrase du problème, sinon l'objet de l'e-mail
     nettoyé, sinon rien (R03-3)."""
     if problem := told_problem(order):
-        return shortened(headline(problem, MAX_SUBJECT - 1))
+        return shortened(capital(headline(problem, MAX_SUBJECT - 1)))
     return cleaned(
         order.subject,
         screen_for(order),

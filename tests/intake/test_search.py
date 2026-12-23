@@ -81,7 +81,7 @@ def test_a_hit_shows_the_date_and_the_state(bureau, orders):
     (hit,) = _group(bureau, "classé").hits
     assert hit.title == "Bon fictif classé"
     assert hit.detail.startswith("Reçu le ") and hit.detail.endswith("Sans suite")
-    assert hit.icon == "i-file"
+    assert hit.icon == "i-mail"  # un e-mail sans fichier
 
 
 def test_the_technician_gets_no_group(technicien, orders):

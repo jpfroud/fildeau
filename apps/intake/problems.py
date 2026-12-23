@@ -97,9 +97,10 @@ _LEAD = re.compile(
     r"pouvez-vous|pourriez-vous|veuillez|priere de|bien vouloir|"
     r"(?:nous|je) vous (?:prions|prie) de|\d{1,2} ?[).]|[-*•·!]) *)+"
 )
+# Petits mots laissés en fin de phrase quand l'adresse ou le nom en part : douze au plus.
 _TRAILING = re.compile(
-    r"(?:(?: |^)(?:au|aux|a|a la|a l'adresse|dans|sis|sise|situee?|chez|de|du|le|la|sur|et|ou|"
-    r"n[o°]|voir|concerne|pour))+$"
+    r"(?:(?: |^)(?:au|aux|a|a l'adresse|dans|sis|sise|situee?|chez|de|du|le|la|sur|et|ou|"
+    r"n[o°]|voir|concerne|pour)){1,12}$"
 )
 _SEPARATOR = re.compile(r"[,;:()\x00]+| - ")
 

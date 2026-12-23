@@ -502,6 +502,35 @@ def test_hours_for_a_colleague_then_removed(field, technicien, technicien_b, pla
     assert "Heures retirées." in _messages(field, response)
 
 
+def _ticked(page: str) -> set[int]:
+    return {int(pk) for pk in re.findall(r'name="workers" value="(\d+)"[^>]*checked', page)}
+
+
+def test_the_colleagues_of_the_last_entry_stay_ticked(field, technicien, technicien_b, planned):
+    """Recette R14-3 (D-763) : le matin à deux, puis l'après-midi (deux saisies à cause de la
+    pause de midi) : le collègue du matin est encore coché, et le message dit pour qui."""
+    day = timezone.localdate().isoformat()
+    both = [technicien.pk, technicien_b.pk]
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+    morning = {"day": day, "start_time": "07:40", "end_time": "12:00", "workers": both}
+    response = _post(field, "hours", planned, morning)
+    colleague = technicien_b.display_name
+    assert f"Heures enregistrées : 4 h 20 pour vous et {colleague}." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == set(both)
+    afternoon = {"day": day, "start_time": "13:00", "end_time": "16:00", "workers": both[:1]}
+    response = _post(field, "hours", planned, afternoon)
+    assert "Heures enregistrées : 3 h pour vous seulement." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+    evening = {"day": day, "start_time": "16:00", "end_time": "16:30", "workers": both[1:]}
+    response = _post(field, "hours", planned, evening)
+    assert f"Heures enregistrées : 30 min pour {colleague}." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien_b.pk}
+    # Les saisies d'hier ne comptent pas : le lendemain, « (vous) » seul, comme d'habitude.
+    yesterday = timezone.now() - timedelta(days=1)
+    TimeEntry.objects.filter(intervention=planned).update(created_at=yesterday)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+
+
 # Matériel -----------------------------------------------------------------------------------
 
 
@@ -855,7 +884,9 @@ def test_to_continue_with_a_reason(field, planned):
     response = _end(field, planned, data)
     assert _status(planned) == Status.A_POURSUIVRE
     detail = _messages(field, response)
-    assert "Accès impossible (accès refusé) : Porte fermée" in detail
+    # En tête de la fiche, avec la date du passage (recette R12-1, D-759).
+    found = r"À poursuivre depuis le \d\d\.\d\d : accès impossible \(accès refusé\), Porte fermée\."
+    assert re.search(found, detail)
 
 
 WRITES = ["start", "hours", "material", "photos", "report", "visit"]

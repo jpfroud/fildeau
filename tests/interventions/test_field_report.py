@@ -148,7 +148,10 @@ def test_report_reads_like_the_mockup(field, technicien, mine):
     assert f'<p class="recap-title">{SUBJECT}</p>' in page
     assert ">Travaux effectués</h2>" in page  # comme s1-09, ce que lit le client (D-404)
     assert "Joint changé." in page
-    assert f'<a class="report-edit i-pen" href="{_url("report", mine)}?retour=fin">' in page
+    edit = (
+        f'<a class="report-edit i-pen" href="{_url("report", mine)}?retour=fin" data-worker-only>'
+    )
+    assert edit in page  # caché pendant que le client signe (recette R13-4)
     material = _url("material", mine)
     assert f'href="{material}?retour=fin">Joint × 2<span' in page
     assert f'href="{material}?retour=fin">Tube cuivre × 2,5 m<span' in page

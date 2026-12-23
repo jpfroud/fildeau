@@ -132,11 +132,55 @@
       ];
     }
 
-    // Tracer choisit « Le client signe » (plan, §Signature).
+    // « Le client signe » resserre la page sur ce que lit le client (recette R13-3, R13-4,
+    // D-761, site.css) : ce qui part au-dessus ferait monter la zone ou le choix sous le doigt ;
+    // la page défile d'autant, aussi dans Safari d'iPhone, qui ne le fait pas seul (D-404).
+    function steady(anchor, change) {
+      var before = anchor.getBoundingClientRect().top;
+      change();
+      var moved = anchor.getBoundingClientRect().top - before;
+      if (moved) {
+        window.scrollBy(0, moved);
+      }
+    }
+
+    var chosen = form.querySelector("input[name='proof']:checked");
+    form.querySelectorAll("input[name='proof']").forEach(function (radio) {
+      radio.addEventListener("change", function () {
+        var previous = chosen;
+        chosen = radio;
+        if (previous === radio) {
+          return;
+        }
+        // La page d'avant le choix, le temps de la mesurer : aucun événement n'en part.
+        if (previous) {
+          previous.checked = true;
+        } else {
+          radio.checked = false;
+        }
+        steady(radio.labels && radio.labels.length ? radio.labels[0] : radio, function () {
+          radio.checked = true;
+        });
+      });
+    });
+
+    // Tracer choisit « Le client signe » (plan, §Signature). Pendant ce premier trait, ce qui
+    // ne sert qu'à l'ouvrier reste à sa place, invisible (.is-steady) : la page ne se resserre
+    // qu'au doigt levé, la zone tenue au même endroit.
     function chooseSignature() {
       var choice = form.querySelector("input[name='proof'][value='signature']");
-      if (choice) {
+      if (choice && !choice.checked) {
+        zone.classList.add("is-steady");
         choice.checked = true;
+        chosen = choice;
+      }
+    }
+
+    function settle() {
+      if (zone.classList.contains("is-steady")) {
+        steady(canvas, function () {
+          zone.classList.remove("is-steady");
+        });
       }
     }
 
@@ -180,6 +224,7 @@
       current = null;
       pointer = null;
       save();
+      settle();
     }
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", end);

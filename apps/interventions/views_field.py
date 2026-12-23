@@ -604,6 +604,7 @@ def stop(request, number):
 
 
 def _removal(request, intervention, remove, message):
+    """``message`` : un texte, ou une fonction lue une fois la ligne retirée."""
     try:
         removed = remove()
     except fieldwork.FieldLockedError as error:
@@ -616,7 +617,7 @@ def _removal(request, intervention, remove, message):
         messages.error(request, sentences(error.messages))
     else:
         if removed:
-            messages.success(request, message)
+            messages.success(request, message() if callable(message) else message)
         else:
             messages.info(request, NO_CHANGE)
     return _back(request, intervention)
@@ -667,11 +668,14 @@ def material(request, number):
                 return response
         elif not intervention.is_field_open:
             return _closed(request, intervention)
-    lines = intervention.material_lines.filter(removed_at__isnull=True)
+    lines = list(intervention.material_lines.filter(removed_at__isnull=True))
+    mine = {line.pk for line in lines if line.added_by_id == request.user.pk}
+    # Une ligne venue du dépôt : la question le dit, ou la ligne ne se retire plus (D-689).
+    origins = extensions.line_origins(mine)
     context = {
         "intervention": intervention,
         "form": form,
-        "lines": [(line, line.added_by_id == request.user.pk) for line in lines],
+        "lines": [(line, line.pk in mine, origins.get(line.pk)) for line in lines],
         "suggestions": fieldwork.material_suggestions(request.user),
         "units": UNITS,
     }
@@ -682,11 +686,16 @@ def material(request, number):
 @require_POST
 def material_remove(request, number, pk):
     intervention = _intervention(request, number)
+
+    def message() -> str:
+        origin = extensions.line_origins([pk]).get(pk)
+        return (origin and origin.done) or "Matériel retiré."
+
     return _removal(
         request,
         intervention,
         partial(fieldwork.remove_material, intervention, pk, actor=request.user),
-        "Matériel retiré.",
+        message,
     )
 
 

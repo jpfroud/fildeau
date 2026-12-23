@@ -30,10 +30,11 @@
       <h2 id="lignes">Matériel de l'intervention</h2>
       {% if lines %}
         <ul class="attachments">
-          {% for line, removable in lines %}
+          {% for line, removable, origin in lines %}
             <li>
-              <span class="name">{{ line|dotted }}</span>
-              {% if removable %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label %}{% endif %}
+              {# Une prise d'un autre jour : la raison à la place de « Retirer » (R50-5, D-689). #}
+              <span class="name">{{ line|dotted }}{% if origin.kept %}<span class="hint">{{ origin.kept }}</span>{% endif %}</span>
+              {% if removable and not origin.kept %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label asks=origin.asks %}{% endif %}
             </li>
           {% endfor %}
         </ul>

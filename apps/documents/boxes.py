@@ -16,6 +16,7 @@ from django.utils.safestring import SafeString
 from apps.directory.models import Location
 from apps.interventions.extensions import MORE_ROWS, Box, Tile
 from apps.interventions.library import OfficeLibrary
+from apps.worksites.boxes import Paper
 
 from . import catalog, targets
 from .access import documents_visible_to
@@ -23,16 +24,16 @@ from .access import documents_visible_to
 # Fiches du répertoire : les plus récents d'abord ; au-delà, la rubrique.
 SHOWN_ON_PLACES = 20
 ADD_LABEL = "Ajouter un document"
-# Sur un chantier, le bloc de son immeuble (R-4, D-538) : un autre nom que l'ajout au chantier.
+# Sur un chantier, ranger avec l'immeuble (R-4, D-538) : un autre nom que l'ajout au chantier.
 BUILDING_ADD_LABEL = "Ajouter à l'immeuble"
+# Sur la ligne d'un document de l'immeuble, parmi ceux du chantier (R52-4).
+BUILDING = "Immeuble"
 # Bloc « Documents récents » du tableau de bord (s1-13) : trois rangées.
 RECENT_SHOWN = 3
 
 
-def _rows(documents, *, opened_from: str = "") -> list[catalog.Row]:
-    """Rangées de la rubrique (``documents/_row.html``) pour ces documents de la rubrique ;
-    ``opened_from`` : la fiche où ils sont, où « ‹ » ramène (« chantier=CH-2026-001 »)."""
-    query = f"?{opened_from}" if opened_from else ""
+def _rows(documents) -> list[catalog.Row]:
+    """Rangées de la rubrique (``documents/_row.html``) pour ces documents de la rubrique."""
     return [
         catalog.Row(
             source=catalog.DOC,
@@ -40,7 +41,7 @@ def _rows(documents, *, opened_from: str = "") -> list[catalog.Row]:
             title=document.title,
             nature=document.nature,
             at=document.uploaded_at,
-            url=reverse("documents:detail", args=[document.pk]) + query,
+            url=reverse("documents:detail", args=[document.pk]),
             target_label=targets.label(document.target),
             author=document.uploaded_by.display_name,
             team_visible=document.team_visible,
@@ -50,16 +51,7 @@ def _rows(documents, *, opened_from: str = "") -> list[catalog.Row]:
     ]
 
 
-def _box(
-    request,
-    found,
-    *,
-    title: str,
-    empty: str,
-    add_query: str,
-    add_label: str = ADD_LABEL,
-    opened_from: str = "",
-) -> SafeString:
+def _box(request, found, *, title: str, empty: str, add_query: str) -> SafeString:
     """Bloc de rangées de la rubrique (``documents/_box.html``) : les plus récents d'abord."""
     found = found.select_related(
         "building", "location__building", "intervention", "uploaded_by"
@@ -69,12 +61,12 @@ def _box(
     context = {
         "title": title,
         "empty": empty,
-        "rows": _rows(found[:SHOWN_ON_PLACES], opened_from=opened_from),
+        "rows": _rows(found[:SHOWN_ON_PLACES]),
         "total": total,
         "shown": min(total, SHOWN_ON_PLACES),
         "office": office,
         "add_url": f"{reverse('documents:add')}?{add_query}" if office else "",
-        "add_label": add_label,
+        "add_label": ADD_LABEL,
     }
     return render_to_string("documents/_box.html", context, request=request)
 
@@ -94,20 +86,38 @@ def place_documents(request, *, building=None, location=None) -> SafeString:
     )
 
 
-def worksite_documents(request, worksite) -> SafeString:
-    """Sous les plans et documents d'un chantier (``worksites.boxes``) : ceux de son immeuble
-    que la personne peut ouvrir ; l'ajout ne propose que cet immeuble (D-289)."""
-    found = documents_visible_to(request.user).filter(building_id=worksite.building_id)
-    return _box(
-        request,
-        found,
-        title="Documents de l'immeuble",
-        empty="Aucun document rangé sur l'immeuble.",
-        add_query=f"chantier={worksite.number}",
-        opened_from=f"chantier={worksite.number}",
-        # Relecture iOS du groupe 2, R-4 (D-538) : à côté de « Ajouter un document » du chantier.
-        add_label=BUILDING_ADD_LABEL,
-    )
+def building_papers(user, worksite) -> list[Paper]:
+    """Documents de l'immeuble d'un chantier que cette personne peut ouvrir, et eux seuls
+    (``documents_visible_to``) : dans « Plans » et « Documents » du chantier, comptés avec les
+    siens (``worksites.boxes.papers`` ; R52-4, D-289). Une lecture ; « ‹ » de leur fiche ramène au
+    chantier."""
+    found = documents_visible_to(user).filter(building_id=worksite.building_id)
+    return [
+        Paper(
+            pk=document.pk,
+            title=document.title,
+            original_name=document.original_name,
+            look=str(document.nature),
+            url=f"{reverse('documents:detail', args=[document.pk])}?chantier={worksite.number}",
+            at=document.uploaded_at,
+            origin=BUILDING,
+            has_prices=document.has_prices,
+            team_visible=document.team_visible,
+        )
+        for document in found.order_by("-uploaded_at", "-pk")
+    ]
+
+
+def building_add(request, worksite) -> SafeString:
+    """« Ajouter à l'immeuble » sous les plans et documents d'un chantier (``worksites.boxes``), au
+    bureau : à côté de « Ajouter au chantier » (R-4, D-538) ; l'ajout ne propose que lui (D-289)."""
+    if not request.user.allows("office"):
+        return SafeString("")
+    context = {
+        "add_url": f"{reverse('documents:add')}?chantier={worksite.number}",
+        "add_label": BUILDING_ADD_LABEL,
+    }
+    return render_to_string("documents/_building_add.html", context, request=request)
 
 
 def intervention_tiles(request, intervention, *, for_field: bool = False) -> list[Tile]:

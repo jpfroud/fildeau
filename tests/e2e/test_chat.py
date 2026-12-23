@@ -339,11 +339,15 @@ def test_a_file_too_large_is_said_as_soon_as_it_is_chosen(page: Page, tmp_path):
     )
     page.get_by_label(_label(ATTACH)).set_input_files(big)
     errors = page.locator("[data-errors]")
-    expect(errors).to_have_text(f"Le fichier « {name} » dépasse 20 Mo.")
+    refusal = (
+        f"Le fichier « {name} » dépasse 20 Mo : réduisez-le, ou envoyez un PDF en plusieurs "
+        "parties."
+    )
+    expect(errors).to_have_text(refusal)
     send = page.get_by_role("button", name="Envoyer", exact=True)
     expect(send).to_be_enabled(timeout=15_000)
     send.click()
-    expect(errors).to_have_text(f"Le fichier « {name} » dépasse 20 Mo.")
+    expect(errors).to_have_text(refusal)
     expect(page.locator("[data-chosen]")).to_contain_text(name)
     assert posts == []
 
@@ -559,7 +563,8 @@ def test_a_video_and_a_thumb_reach_the_other_browser(page: Page, tmp_path):
         )
         office.get_by_role("button", name="Envoyer", exact=True).click()
         expect(office.locator("[data-errors]")).to_have_text(
-            "La vidéo « longue.mp4 » dépasse 50 Mo."
+            "La vidéo « longue.mp4 » dépasse 50 Mo : raccourcissez-la, ou filmez en qualité plus "
+            "basse."
         )
         assert posts == []  # refusée par la page : rien n'est parti
         expect(_compose(office)).to_have_value("Avec la vidéo")

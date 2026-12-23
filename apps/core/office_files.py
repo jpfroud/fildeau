@@ -55,9 +55,9 @@ MAX_FILES = 10
 ACCEPT = ",".join(
     [*CONTENT_TYPES, *(ext for kind in CONTENT_TYPES.values() for ext in kind.extensions)]
 )
-# Une ligne, même au téléphone (R-63, D-409) : ce qui se choisit et la limite qu'on dépasse le plus
-# souvent. Les autres limites sont dites par le message de refus.
-HINT = "PDF, photo, tableur, ou vidéo de 50 Mo au plus."
+# Une ligne, même au téléphone (R-63, D-409) : ce qui se choisit et la limite de chaque sorte
+# (R52-3, D-694).
+HINT = "PDF, photo, tableur : 20 Mo ; vidéo : 50 Mo."
 # Un type inconnu nomme aussi les tableurs (lot L5, rang 18, D-489).
 UNKNOWN = (
     "Le fichier « {name} » n'est ni un PDF, ni une image JPEG, PNG ou WebP, ni une "

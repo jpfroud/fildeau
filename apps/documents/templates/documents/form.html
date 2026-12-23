@@ -11,8 +11,10 @@
   {# Ajout (FR-004 à FR-007, D-285) : tout ou rien ; un refus garde le formulaire rempli, sauf les fichiers. upload.js additionne les tailles et prévient au-delà de 200 Mo, ou dès qu'un fichier dépasse sa limite (constat R52-1) ; le serveur refait chaque contrôle. #}
   <form method="post" class="request-form doc-form"{% if not document %} enctype="multipart/form-data" data-max-total="{{ max_total }}" data-max-video="{{ max_video }}" data-max-file="{{ max_file }}"{% endif %} novalidate>
     {% csrf_token %}
+    {% if document %}{{ form.seen }}{% endif %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>{% if document %}Le document n'est pas modifié{% else %}Rien n'est rangé{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
     {% if form.fichiers %}
+      {% if form.errors and form.files %}<p class="notice">Choisissez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>{% endif %}
       <div class="field{% if form.fichiers.errors %} has-error{% endif %}">{{ form.fichiers.as_field_group }}</div>
       <p class="upload-total" id="upload-total" role="status" aria-live="polite" hidden></p>
     {% endif %}

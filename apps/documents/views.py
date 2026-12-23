@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core import back, office_files, ranges, video
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 from apps.directory.models import Building, Location
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.converters import NumberConverter
@@ -209,14 +210,16 @@ def documents(request):
     return render(request, "documents/list.html", context)
 
 
+def _readable(user):
+    """Les documents que cette personne peut ouvrir, avec ce que leurs pages en lisent."""
+    return documents_visible_to(user).select_related(
+        "building", "location__building", "intervention", "uploaded_by"
+    )
+
+
 def _visible(user, pk):
     """Le document, s'il est vivant et que cette personne peut l'ouvrir ; 404 sinon (D-280)."""
-    return get_object_or_404(
-        documents_visible_to(user).select_related(
-            "building", "location__building", "intervention", "uploaded_by"
-        ),
-        pk=pk,
-    )
+    return get_object_or_404(_readable(user), pk=pk)
 
 
 def _number(request, name: str, converter) -> str:
@@ -309,8 +312,9 @@ def file(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def edit(request, pk):
-    """Modifier, déplacer ou changer la visibilité d'un document (FR-008)."""
-    document = _visible(request.user, pk)
+    """Modifier, déplacer ou changer la visibilité d'un document (FR-008). De deux personnes à la
+    fois, la seconde est avertie : un document remis au bureau n'est pas remontré (D-661)."""
+    document = locked(request, _readable(request.user), pk=pk)
     origin = _Origin(
         back_url=reverse("documents:detail", args=[document.pk]), back_label=document.title
     )
@@ -318,6 +322,9 @@ def edit(request, pk):
         form = EditForm(user=request.user, document=document)
         return _form_page(request, form, origin, document)
     form = EditForm(_sent(request.POST), user=request.user, document=document)
+    if form.is_valid() and not form.has_changed():
+        messages.info(request, "Aucune modification.")
+        return redirect("documents:detail", pk=document.pk)
     if form.is_valid():
         data = form.cleaned_data
         try:

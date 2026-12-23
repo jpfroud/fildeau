@@ -146,6 +146,10 @@ class FamilyForm(forms.Form):
         return _no_money(self.cleaned_data["name"])
 
 
+class FamilyRenameForm(SeenMixin, FamilyForm):
+    """Renommer une famille : la deuxième personne n'efface pas le nom de la première (D-661)."""
+
+
 class ArticleForm(forms.Form):
     """Article du bureau (FR-002, FR-003) : famille, nom, unité, stock de départ, seuil,
     emplacement ; aucun prix (D-106)."""

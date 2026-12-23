@@ -9,6 +9,7 @@ service refait chaque contrôle.
 from django import forms
 
 from apps.core.office_files import ACCEPT, HINT
+from apps.core.seen import SeenMixin
 from apps.interventions.forms import MultipleFileField, MultipleFileInput
 from apps.interventions.models import Intervention
 from apps.worksites.models import Worksite
@@ -172,7 +173,7 @@ class AddForm(DocumentForm):
         return files
 
 
-class EditForm(DocumentForm):
+class EditForm(SeenMixin, DocumentForm):
     """Modifier un document (FR-008) : son rattachement, ses parents, l'entreprise, ou une autre
     intervention ou un autre immeuble trouvé en tapant ; « C'est un plan » seulement pour un PDF
     ou une image."""

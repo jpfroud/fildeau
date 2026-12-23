@@ -39,7 +39,7 @@ Un document retiré : 404 sur la fiche, le fichier, la modification ; il n'appar
 | `directory:index` (`q`) | même recherche ; « Les 20 premiers sur N : précisez la recherche » sous un type coupé à 20 |
 | fiche d'une intervention (bureau et terrain) | téléphone : documents rangés (intervention, lieu, immeuble) dans la carte « Documents / Photos », comptés avec les pièces jointes ; bureau : sous-liste « Documents rangés » et « Ajouter un document » sous « Pièces jointes » (revue, R4) |
 | `directory:building`, `directory:location` | bloc « Documents » et « Ajouter un document » |
-| fiche d'un chantier (après F5) | documents de son immeuble, sous ses plans et documents (D-289) |
+| fiche d'un chantier (après F5) | documents de son immeuble, dans les mêmes listes que ses plans et documents (D-289, R52-4) ; « Ajouter à l'immeuble » au bureau |
 | menu (`base.html`) | « Documents » (bureau, après « Employés » ; terrain, après « Chantiers ») ; pastille « n à planifier » sur « Planning » (bureau) ; champ de recherche du bureau vers `search` ; loupe au téléphone |
 | `planning:week`, `planning:month` | nombre sur le bouton « À planifier » |
 | accueil du téléphone | tuile « Documents » de l'« Accès rapide » (bureau et terrain) |

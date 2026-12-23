@@ -232,6 +232,13 @@ def of_person(person) -> Q:
 _READ = ("subject", "description", "work_order_ref", "invoice_ref")
 
 
+def dashed(typed: str) -> str:
+    """Un numéro d'intervention tapé sans son tiret, que le clavier à chiffres d'un téléphone n'a
+    pas : « 20260309 » est « 2026-0309 » (P43-8). Tout autre texte revient tel quel."""
+    whole = len(typed) > 4 and typed.isascii() and typed.isdigit()
+    return f"{typed[:4]}-{typed[4:]}" if whole else typed
+
+
 def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
     """Chaque mot tapé, et où il se trouve hors de l'adresse : le nom du demandeur, du contact sur
     place, de l'occupant ou de qui a signé (R60-3), l'objet, la description, une référence ; un
@@ -249,7 +256,7 @@ def _outside_the_address(text: str) -> list[tuple[Word, Q]]:
         places |= Q(pk__in=Visit.objects.filter(signer).values("intervention"))
         places |= _of_people(Person.objects.filter(named))
         if len(word.text) >= 4 and word.text.isdigit():
-            places |= Q(number__contains=word.text)
+            places |= Q(number__contains=word.text) | Q(number__startswith=dashed(word.text))
         found.append((word, places))
     kept = [item for item in found if not item[0].small] or found
     return sorted(kept, key=lambda item: -len(item[0].text))

@@ -480,7 +480,11 @@ def test_a_video_too_large_is_said_as_soon_as_it_is_chosen(page: Page, tmp_path)
     total = page.locator("#upload-total")
     add = page.get_by_role("button", name="Ajouter", exact=True)
     files.set_input_files(big)
-    expect(total).to_contain_text("La vidéo « chantier.mp4 » dépasse 50 Mo.")
+    # Les mots du serveur : quoi faire, dès le choix (constat R52-3).
+    expect(total).to_contain_text(
+        "La vidéo « chantier.mp4 » dépasse 50 Mo : raccourcissez-la, ou filmez en qualité plus "
+        "basse."
+    )
     expect(add).to_be_disabled()
     files.set_input_files(files=[_pdf("plan.pdf")])
     expect(total).not_to_contain_text("dépasse")

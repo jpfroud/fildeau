@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from apps.core import back, office_files, ranges, video
+from apps.core import back, office_files, ranges, uploads, video
 from apps.core.policies import access_policy
 from apps.core.seen import locked
 from apps.directory.models import Building, Location
@@ -127,6 +127,14 @@ def _form_page(request, form, origin: _Origin, document=None):
         "max_total": video.MAX_TOTAL_SIZE,
         "max_video": video.VIDEO_MAX_SIZE,
         "max_file": office_files.DOCUMENT_MAX_SIZE,
+        # Les phrases du serveur, dites par la page dès le choix du fichier (constat R52-3).
+        "too_large": {
+            "total": video.TOO_LARGE,
+            "video": video.TOO_LARGE_VIDEO,
+            "file": uploads.TOO_LARGE_FILE.format(
+                name="{name}", limit=f"{office_files.DOCUMENT_MAX_SIZE // uploads.MEGABYTE} Mo"
+            ),
+        },
     }
     return render(request, "documents/form.html", context)
 

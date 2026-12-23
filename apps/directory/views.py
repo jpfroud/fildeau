@@ -19,7 +19,7 @@ from apps.core.policies import access_policy
 from apps.core.seen import locked
 from apps.core.templatetags.texts import de
 
-from . import history, normalize, pickers, search, services
+from . import history, normalize, pickers, removal, search, services
 from .forms import (
     BuildingForm,
     CompanyForm,
@@ -166,6 +166,7 @@ def requester(request, pk):
         "buildings": list(requester.managed_buildings.listed()),
         "blocks": history.requester_blocks(request, requester),
         "new_link": history.new_link(requester=requester),
+        "removal": removal.Removal(requester),
     }
     return render(request, "directory/requester.html", context)
 
@@ -174,10 +175,11 @@ def requester(request, pk):
 @require_http_methods(["GET", "POST"])
 def requester_update(request, pk):
     requester = locked(request, Requester.objects.all(), pk=pk)
-    form, saved = _edit(request, requester, RequesterForm, object_type="requester")
+    context = {"requester": requester, "removal": removal.Removal(requester)}
+    context["form"], saved = _edit(request, requester, RequesterForm, object_type="requester")
     if saved:
         return redirect("directory:requester", pk=requester.pk)
-    return render(request, "directory/requester_form.html", {"requester": requester, "form": form})
+    return render(request, "directory/requester_form.html", context)
 
 
 @office
@@ -197,6 +199,7 @@ def building(request, pk):
         "locations": places,
         "history": history.blocks(request, building=building),
         "new_link": history.new_link(building=building),
+        "removal": removal.Removal(building),
     }
     return render(request, "directory/building.html", context)
 
@@ -208,6 +211,7 @@ def building_update(request, pk):
     si elle effaçait la correction de quelqu'un d'autre, concierge compris (D-661)."""
     building = locked(request, Building.objects.select_related("concierge"), pk=pk)
     before = services.snapshot(building, BuildingForm.Meta.fields)
+    context = {"building": building, "removal": removal.Removal(building)}
     form = BuildingForm(request.POST or None, instance=building)
     if request.method == "POST":
         if form.is_valid():
@@ -224,7 +228,7 @@ def building_update(request, pk):
             return redirect("directory:building", pk=building.pk)
         # La validation a déjà recopié la saisie dans la fiche : la page montre l'enregistré.
         building.refresh_from_db()
-    context = {"building": building, "form": form, "concierge": form.concierge_picker()}
+    context |= {"form": form, "concierge": form.concierge_picker()}
     return render(request, "directory/building_form.html", context)
 
 
@@ -244,6 +248,7 @@ def location(request, pk):
         "occupancy": services.current_occupancy(location, today) if location.is_logement else None,
         "history": history.blocks(request, location=location),
         "new_link": history.new_link(location=location),
+        "removal": removal.Removal(location),
     }
     return render(request, "directory/location.html", context)
 
@@ -254,10 +259,11 @@ def location_update(request, pk):
     location = locked(request, Location.objects.select_related("building"), pk=pk)
     if location.is_unspecified and request.method == "GET":
         return redirect("directory:building", pk=location.building_id)
-    form, saved = _edit(request, location, LocationForm, object_type="location")
+    context = {"location": location, "removal": removal.Removal(location)}
+    context["form"], saved = _edit(request, location, LocationForm, object_type="location")
     if saved:
         return redirect("directory:location", pk=location.pk)
-    return render(request, "directory/location_form.html", {"location": location, "form": form})
+    return render(request, "directory/location_form.html", context)
 
 
 @office
@@ -398,6 +404,7 @@ def person(request, pk):
         "concierge_of": person.concierge_of.listed(),
         "blocks": history.person_blocks(request, person),
         "new_link": history.new_link(person=person),
+        "removal": removal.Removal(person),
     }
     return render(request, "directory/person.html", context)
 
@@ -407,10 +414,11 @@ def person(request, pk):
 def person_update(request, pk):
     """Correction d'une personne sur sa page (C-G7) : journalisée sans les valeurs."""
     person = locked(request, Person.objects.all(), pk=pk)
-    form, saved = _edit(request, person, PersonForm, object_type="person")
+    context = {"person": person, "removal": removal.Removal(person)}
+    context["form"], saved = _edit(request, person, PersonForm, object_type="person")
     if saved:
         return redirect("directory:person", pk=person.pk)
-    return render(request, "directory/person_form.html", {"person": person, "form": form})
+    return render(request, "directory/person_form.html", context)
 
 
 @office
@@ -420,6 +428,21 @@ def person_erase(request, pk):
     services.erase_person_details(person, actor=request.user)
     messages.success(request, "Coordonnées effacées : le nom et les interventions liées restent.")
     return redirect("directory:person", pk=person.pk)
+
+
+@office
+@require_POST
+def record_remove(request, pk, kind):
+    """Une fiche à laquelle rien ne se rattache, supprimée pour de bon (R09-13, D-784)."""
+    record = locked(request, removal.KINDS[kind].objects.all(), pk=pk)
+    name, building = str(record), getattr(record, "building_id", None)
+    if kept := removal.remove(record, actor=request.user):
+        many = "nt" if kept.several else ""
+        messages.error(request, f"Rien n'est supprimé : {kept.kept} s'y rattache{many}.")
+        return redirect(f"directory:{kind}", pk=pk)
+    messages.success(request, f"Fiche supprimée : {name}.")
+    # Un lieu ramène à son immeuble.
+    return redirect("directory:building", pk=building) if building else redirect("directory:index")
 
 
 @office

@@ -65,4 +65,5 @@
       <div class="actions"><button type="submit" class="danger">Effacer définitivement</button>{% include "core/_cancel.html" %}</div>
     </form>
   </details>
+  {% if not removal.kept %}{% include "directory/_remove.html" %}{% endif %}
 {% endblock %}

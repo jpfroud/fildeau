@@ -43,7 +43,8 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/repertoire/demandeurs/<id>/` | GET | office | Fiche d'un client ou d'une régie en cartes : coordonnées, interventions, chantiers, immeubles gérés (lot L5, D-490, C-G7) |
 | `/repertoire/demandeurs/<id>/modifier/` | GET, POST | office | Correction d'un client ou d'une régie, journalisée élément par élément (lot L5, C-G7) |
 | `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements avec leur occupant du jour (D-777) et parties communes, historique (FR-029) |
-| `/repertoire/immeubles/<id>/modifier/` | GET, POST | office | Correction de l'adresse ou de la régie ; adresse déjà connue refusée |
+| `/repertoire/immeubles/<id>/modifier/` | GET, POST | office | Correction de l'adresse ou de la régie ; adresse déjà connue refusée, avec le lien vers sa fiche |
+| `/repertoire/<demandeurs, immeubles, lieux ou personnes>/<id>/supprimer/` | POST | office | Fiche à laquelle rien ne se rattache, supprimée avec une ligne au journal ; sinon refusée, avec ce qui la garde (D-784) |
 | `/repertoire/lieux/<id>/` | GET | office | Fiche d'un logement ou d'une partie commune, occupants successifs, historique (FR-029, CA-9) |
 | `/repertoire/lieux/<id>/modifier/` | GET, POST | office | Correction de l'étage ou de la désignation |
 | `/repertoire/lieux/<id>/occupant/` | GET, POST | office | Nouvel occupant, choisi ou écrit (`contact_id`, `contact_name`, `contact_phone`) avec `start_date` ; l'occupation courante est close (D-024). Entré avant le dernier : `previous_start` corrige la date de celui-ci (D-782) |

@@ -268,7 +268,7 @@ def test_location_corrected_to_an_existing_place_is_refused(office):
         reverse("directory:location_update", args=[other.pk]), {"floor": "2e", "designation": "21"}
     )
     assert response.status_code == 200
-    assert "Ce lieu existe déjà dans cet immeuble." in response.content.decode()
+    assert "Ce lieu existe déjà dans cet immeuble : " in response.content.decode()
     other.refresh_from_db()
     assert other.designation == "22"
 

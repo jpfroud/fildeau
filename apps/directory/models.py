@@ -1,6 +1,7 @@
 """Répertoire : demandeurs, immeubles, lieux, personnes et occupants successifs (FR-022, FR-023).
 
-Aucune suppression : un élément du répertoire peut être lié à des interventions. Les clés
+Un élément du répertoire lié à une intervention, un chantier, un document ou un occupant ne se
+supprime jamais ; une fiche à laquelle rien ne se rattache, si (``removal.py``, D-784). Les clés
 normalisées (D-023) sont recalculées à chaque enregistrement.
 """
 
@@ -97,7 +98,7 @@ class Building(models.Model):
         related_name="managed_buildings",
     )
     # Le concierge appartient à l'immeuble (demande A10, D-616) : écrit une fois, chaque
-    # intervention de l'immeuble le montre. Une personne n'est jamais supprimée (FR-053).
+    # intervention de l'immeuble le montre ; il garde la fiche de cette personne (FR-053).
     concierge = models.ForeignKey(
         "Person",
         verbose_name="concierge",

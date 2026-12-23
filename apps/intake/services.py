@@ -585,8 +585,22 @@ def create_request(
         raise ValidationError(ALREADY_CREATED, code=PROCESSED)
     intervention = interventions.submit_request(data, actor=actor)
     remember_sender(order, intervention.requester)
-    if keep and offered.left(order, rank):
-        order = _taken_out(order, rank, intervention.number)
+    chosen = {"shown": shown, "has_prices": has_prices}
+    if not (keep and offered.left(order, rank)):
+        return intervention, _become(order, intervention, documents, actor=actor, **chosen)
+    order = _taken_out(order, rank, intervention.number)
+    copies = [row.file.name for row in (order, *order.companions.all()) if row.file]
+    try:
+        return intervention, _become(order, intervention, documents, actor=actor, **chosen)
+    except BaseException:
+        # Un document refusé : la demande n'est pas créée, ses copies des photos non plus.
+        for name in copies:
+            default_storage.delete(name)
+        raise
+
+
+def _become(order: ReceivedOrder, intervention, documents, *, actor, **chosen) -> list:
+    """Le bon devient cette intervention ; rend ses pièces jointes."""
     order.given_reference, order.replaced_reference = intervention.work_order_ref, ""
     _close(order, OrderStatus.DEMANDE, actor=actor, intervention=intervention)
     record(
@@ -596,12 +610,9 @@ def create_request(
         object_id=order.pk,
         new_value=intervention.number,
     )
-    chosen = {"shown": shown, "has_prices": has_prices}
     if not order.has_file:
-        return intervention, attachments.add_all(intervention, documents, actor=actor, **chosen)
-    return intervention, _move_files(
-        order, intervention, actor=actor, documents=documents, **chosen
-    )
+        return attachments.add_all(intervention, documents, actor=actor, **chosen)
+    return _move_files(order, intervention, actor=actor, documents=documents, **chosen)
 
 
 @dataclass(frozen=True)

@@ -5,6 +5,7 @@ import re
 import threading
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.urls import reverse
 
@@ -192,6 +193,22 @@ def test_the_photos_go_with_each_request(bureau, media, django_capture_on_commit
     assert sorted(files.stored_files(media)) == sorted(
         Attachment.objects.values_list("file", flat=True)
     )
+
+
+def test_a_refused_document_leaves_no_copy_of_the_photos(bureau, media, monkeypatch):
+    from tests import files
+
+    [order] = receive(jpeg("a.jpg"), jpeg("b.jpg", (420, 300)), body=TWO)
+    before = sorted(files.stored_files(media))
+
+    def refused(*args, **values):
+        raise ValidationError("Document refusé.")
+
+    monkeypatch.setattr(services.attachments, "add_all", refused)
+    with pytest.raises(ValidationError):
+        services.create_request(order, _request_data(), actor=bureau, rank=1, keep=True)
+    assert sorted(files.stored_files(media)) == before and len(before) == 2
+    assert Intervention.objects.count() == 0
 
 
 def test_a_request_already_created_is_never_created_twice(office, bureau, login_client, direction):

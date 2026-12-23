@@ -1541,9 +1541,9 @@ Aucune migration, rien sur le serveur.
 ## Recette des chantiers, `recette-chantiers` (22 et 23.12.2026) — branche locale, sans PR
 
 Corrections de la recette sur les chantiers (constats R17, R28, R31 à R40, R46), dans la copie `fildeau-chantiers`,
-partie de `1b0e2577` et réunie plusieurs fois avec `affichage-groupe-3` (dernière fois : `ff333cf8`, par `15f7bf35`).
-Décisions D-671 à D-685, D-801 à D-805 ; exigences 011 FR-096 à FR-105, 012 FR-032, 015 FR-045, 018 FR-034 à FR-036,
-020 FR-025 à FR-029.
+partie de `1b0e2577` et réunie plusieurs fois avec `affichage-groupe-3` (dernière fois : avancée sur `5157cbb0`).
+Décisions D-671 à D-685, D-801 à D-805 ; exigences 011 FR-096 à FR-106, 012 FR-032, 015 FR-045, 018 FR-034 à FR-036,
+020 FR-025 à FR-030.
 Aucune migration ajoutée par cette branche.
 
 - **Fait** : deux personnes qui corrigent le même chantier ; dernier jour d'une étape finie ; chantier facturé (travaux
@@ -1555,8 +1555,11 @@ Aucune migration ajoutée par cette branche.
   Puis, de `d602fca4` à `aa7fe8bb`, un commit par point : R34-3, R35-2, R34-1, noms de fichier entiers, R31-2, R31-6,
   R37-5, R31-10, R34-4, R35-5, R37-4, R35-6 ; pour eux, seulement les essais touchés et `test_worksites.py` (8 réussis,
   sur `13794905`) : **relancer** tous les essais des chantiers, `test_worksites.py` et `test_finance.py` sur `aa7fe8bb`.
-- **Reste** : R37-3 (« Ce coût vaut pour tous les chantiers, aussi ceux déjà facturés » au réglage du coût horaire et
-  avant d'enregistrer), R39-8, et la feuille imprimée d'un chantier avec la nouvelle carte d'étape, à regarder.
+  Enfin, sur `5157cbb0` : un autre coût horaire se confirme, car les chantiers déjà facturés changent aussi (R37-3,
+  `87341a21`) ; la fiche imprimée ne coupe plus une étape, un acompte ni un nom de fichier (`a22425ec`), feuilles PDF
+  regardées une par une ; R39-8 était déjà réglé dans la version commune. Essais : 48 parcours réussis (chantiers 8, suivi
+  financier 3, téléphone 37, polices de la CI) et les essais touchés ; pas la série entière des chantiers.
+- **Reste** : rien de la partie « Chantiers ».
 - **Essais** : version commune comprise (`b73dc62b`), hors navigateur, chantiers, sous-traitants, deux équipes, droits,
   frontières et écrans qui lisent « À facturer » : 2 323 réussis ; puis deux retouches (`2432bf86` et le style
   d'« À facturer »), 76 essais touchés réussis. Navigateur, polices de la CI : chantiers 7, suivi financier 3, réussis (ce
@@ -1564,7 +1567,7 @@ Aucune migration ajoutée par cette branche.
   `makemigrations --check` propres. `test_a_thousand_interventions_in_under_30_seconds` (64 s sur un PC chargé) reste
   **à relancer seul**.
 - **Pas vérifié** : la suite entière depuis `bb1d596d` ; `migration_safety` depuis les réunions ; les autres parcours dans
-  le navigateur ; la feuille imprimée d'un chantier avec la nouvelle carte ; vrai iPhone.
+  le navigateur ; vrai iPhone ; une vraie imprimante (les feuilles sont celles du PDF de Chromium).
 
 ## Recette finale, réglages, connexion et profil (23.12.2026, D-711 à D-725, TM-135) — branche locale `recette-reglages`
 

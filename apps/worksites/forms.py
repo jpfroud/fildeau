@@ -1006,8 +1006,12 @@ class ExtraStateForm(SeenMixin, forms.Form):
 
 class LabourCostForm(SeenMixin, forms.Form):
     """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
-    même pour toute l'équipe ; réglé par la Direction."""
+    même pour toute l'équipe ; réglé par la Direction. ``confirmed`` : le montant lu sur la question
+    d'un changement (R37-3)."""
 
+    not_seen = ("confirmed",)
+
+    confirmed = forms.CharField(required=False, widget=forms.HiddenInput)
     hourly_rate = AmountField(
         label="Coût horaire moyen (CHF de l'heure)",
         max_value=Decimal("999.99"),

@@ -376,8 +376,8 @@ def test_the_second_person_never_overwrites_the_hourly_cost(login_client, make_u
         login_client(other),
         boss,
         reverse("hourly_cost:settings"),
-        change={"hourly_rate": "65.00"},
-        other={"hourly_rate": "70.00"},
+        change={"hourly_rate": "65.00", "confirmed": "65.00"},
+        other={"hourly_rate": "70.00", "confirmed": "70.00"},
         label="Coût horaire moyen",
     )
     assert LabourCost.objects.get().hourly_rate == Decimal("65.00")

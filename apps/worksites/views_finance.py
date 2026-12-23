@@ -265,7 +265,8 @@ def deposit_remove(request, number, deposit_id):
 @require_http_methods(["GET", "POST"])
 def cost_settings(request):
     """Onglet « Coût horaire » de Paramètres (FR-017, D-334) : montant actuel, dernier
-    réglage, changements passés ; la Direction seulement (FR-019)."""
+    réglage, changements passés ; la Direction seulement (FR-019). Un seul coût, sans date : le
+    changer change aussi les chantiers déjà facturés, une question le dit d'abord (R37-3)."""
     saved = LabourCost.objects.select_related("updated_by").filter(pk=1)
     if request.method == "POST":
         saved = saved.select_for_update(of=("self",))
@@ -273,7 +274,15 @@ def cost_settings(request):
     initial = {"hourly_rate": current.hourly_rate} if current else {}
     form = LabourCostForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        rate = form.cleaned_data["hourly_rate"]
+        rate, confirmed = form.cleaned_data["hourly_rate"], form.cleaned_data["confirmed"]
+        if current and rate != current.hourly_rate and confirmed != str(rate):
+            context = {
+                "form": form,
+                "code": str(rate),
+                "old": finance.rate_text(current.hourly_rate),
+                "new": finance.rate_text(rate),
+            }
+            return render(request, "worksites/cost_confirm.html", context)
         if finance.set_rate(rate, actor=request.user):
             messages.success(request, f"Coût horaire enregistré : {finance.rate_text(rate)}.")
         else:

@@ -9,13 +9,13 @@
     {% csrf_token %}{{ form.seen }}
     {# Rue et n° sur une rangée, NPA et localité sur la suivante, comme une nouvelle intervention (relecture iOS R-60, D-539). #}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-    <div class="field-row">
-      <div class="field{% if form.street.errors %} has-error{% endif %}">{{ form.street.as_field_group }}</div>
+    <div class="field-row pair">
+      <div class="field grow{% if form.street.errors %} has-error{% endif %}">{{ form.street.as_field_group }}</div>
       <div class="field narrow{% if form.number.errors %} has-error{% endif %}">{{ form.number.as_field_group }}</div>
     </div>
-    <div class="field-row">
+    <div class="field-row pair">
       <div class="field narrow{% if form.postal_code.errors %} has-error{% endif %}">{{ form.postal_code.as_field_group }}</div>
-      <div class="field{% if form.city.errors %} has-error{% endif %}">{{ form.city.as_field_group }}</div>
+      <div class="field grow{% if form.city.errors %} has-error{% endif %}">{{ form.city.as_field_group }}</div>
     </div>
     <div class="field{% if form.managing_agency.errors %} has-error{% endif %}">{{ form.managing_agency.as_field_group }}</div>
     <div class="field">

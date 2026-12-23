@@ -3512,6 +3512,18 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 :where(.card, .content section, fieldset.section, div.section, details.fold, dl.details, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :last-child,
 :where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :last-child,
 :where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :where(div:not(.field-row, .day-hours)):where(:last-child) > :last-child { margin-bottom: 0; }
+/* Le message d'un champ court (« NPA », « Étage ») prend toute la rangée, son voisin passe dessous :
+   il se pliait en quatre lignes sous le champ (constat R05-4). */
+.field-row.pair:has(> .field.narrow.has-error) { display: block; }
+.field-row.pair > .field.narrow.has-error { max-width: none; }
+.field-row.pair > .field.narrow.has-error > input { max-width: 6.5rem; }
+.field-row.aligned.pair:has(> .field.narrow.has-error) > .field + .field { margin-top: 1.1rem; }
+/* « Administration publique » ne tient pas dans une demi-largeur de téléphone, ni dans la colonne
+   gauche d'un ordinateur : le téléphone du demandeur passe dessous (constat R05-10). */
+@media (max-width: 47.99rem), (min-width: 64rem) {
+  .field-row.aligned.compact:has(option[value="administration"]:checked) { display: block; }
+  .field-row.aligned.compact:has(option[value="administration"]:checked) > .field + .field { margin-top: 1.1rem; }
+}
 :where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :is(.field-row:not(.aligned), .day-hours):last-child { margin-bottom: -1.1rem; }
 :where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > .field-row.aligned:last-child { margin-bottom: 0; }
 :where(.card, .content section, fieldset.section, div.section, details.fold) > .field:last-child > fieldset > .radios:last-child { margin-bottom: -0.6rem; }

@@ -276,6 +276,11 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
     kind, email = (page.locator(f"#id_requester_{field}").bounding_box() for field in BELOW)
     assert email["y"] > kind["y"] + kind["height"], "l'e-mail suit le type et le téléphone"
     page.evaluate(REAL_LETTERS)
+    # « Administration publique » se lit en entier : le téléphone passe dessous (R05-10).
+    kind = page.locator("#id_requester_kind")
+    kind.select_option("administration")
+    below = page.locator("#id_requester_phone").bounding_box()
+    assert below["y"] > kind.bounding_box()["y"] + kind.bounding_box()["height"]
     number = page.locator("#id_contact_phone")
     number.fill("079 000 00 08")
     name, phone = (page.locator(f"#id_contact_{field}").bounding_box() for field in BESIDE)

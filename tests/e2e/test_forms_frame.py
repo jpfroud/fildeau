@@ -201,6 +201,25 @@ def test_a_refused_choice_is_seen_and_read_with_its_group(page: Page):
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_message_of_a_short_field_takes_the_whole_row(page: Page, screen: str):
+    """« NPA » refusé : une phrase d'une ligne, pas cinq sous un champ étroit (constat R05-4) ; son
+    voisin « Localité » passe dessous."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/interventions/nouvelle/")
+    page.locator("#id_postal_code").fill("12O5")
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    message = page.locator("#id_postal_code_error")
+    expect(message).to_have_text("Le NPA compte 4 chiffres (5 en France).")
+    said, short, below = (
+        page.locator(name).bounding_box()
+        for name in ("#id_postal_code_error", "#id_postal_code", "#id_city")
+    )
+    assert said["height"] < 32, said
+    assert short["width"] < 130 and below["y"] > said["y"] + said["height"], (short, below)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
 def test_the_sign_in_page_is_a_single_card(page: Page, screen: str):
     """Un seul cadre à la fois (D-368), aussi hors connexion : la page est déjà la carte, son
     formulaire n'en dessine pas une seconde ; le titre s'aligne sur les champs."""

@@ -897,17 +897,25 @@ def office_panel(
 
 def _withdrawals(worksite: Worksite, documents) -> dict[int, str]:
     """« Retiré le 15.12.2026 à 10:00 par Tom Terrain » (D-804), lu au journal, pour un document
-    envoyé par l'équipe et caché depuis par la même personne."""
-    hidden = [item for item in documents if item.step_id and not item.team_visible]
+    envoyé par l'équipe et repris depuis par la même personne ; jamais par son titre, que le
+    bureau change et que deux envois partagent."""
+    hidden = {
+        f"document:{item.pk}": item.pk
+        for item in documents
+        if item.step_id and not item.team_visible
+    }
     if not hidden:
         return {}
     entries = AuditEntry.objects.filter(
-        action="worksite.document_withdraw", object_type="worksite", object_id=str(worksite.pk)
+        action="worksite.document_withdraw",
+        object_type="worksite",
+        object_id=str(worksite.pk),
+        field__in=hidden,
     ).select_related("actor")
-    last = {}
-    for entry in entries.order_by("at", "pk"):
-        last[entry.actor_id, entry.old_value] = f"Retiré {_when(entry.at, entry.actor)}"
-    return {item.pk: last.get((item.uploaded_by_id, item.title), "") for item in hidden}
+    return {
+        hidden[entry.field]: f"Retiré {_when(entry.at, entry.actor)}"
+        for entry in entries.order_by("at", "pk")
+    }
 
 
 def _document_view(

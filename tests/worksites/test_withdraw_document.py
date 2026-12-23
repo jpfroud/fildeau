@@ -157,6 +157,20 @@ def test_a_document_hidden_by_the_office_says_nothing_more(office, site, step, b
     assert "Bureau seulement" in page and "Retiré le" not in page
 
 
+def test_two_documents_of_the_same_name_are_not_mixed_up(office, site, step, bureau, technicien):
+    """Envoyé deux fois : un retiré par son auteur, l'autre caché par le bureau."""
+    first, second = _sent(site, step, technicien), _sent(site, step, technicien)
+    files.withdraw_document(first, actor=technicien)
+    files.update_document(second, actor=bureau, team_visible=False)
+    assert _tab(office, site).count("Retiré le") == 1
+    # Renommé par le bureau, il garde qui l'a retiré.
+    first.refresh_from_db()
+    files.update_document(first, actor=bureau, label="Relevé du compteur")
+    page = _tab(office, site)
+    assert "Relevé du compteur" in page
+    assert page.count("Retiré le 15.12.2026 à 10:00 par Tom Terrain") == 1
+
+
 def test_a_colleague_of_the_same_step_cannot(login_client, site, step, technicien, technicien_b):
     document = _sent(site, step, technicien)
     colleague = login_client(technicien_b)

@@ -382,6 +382,7 @@ def withdraw_document(document: Document, *, actor) -> bool:
         actor=actor,
         object_type="worksite",
         object_id=current.pk,
+        field=f"document:{locked.pk}",
         old_value=locked.title,
     )
     return True

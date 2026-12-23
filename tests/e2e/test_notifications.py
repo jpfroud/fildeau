@@ -243,7 +243,7 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
     _open_from_bell(page, f"Urgence à prendre n° {number}")
     expect(page.locator(".urg-card")).to_contain_text("Proposée à l'équipe")
     page.get_by_role("button", name="Je la prends").click()
-    _message(page, re.compile(rf"^C'est noté : l'intervention {number} est à vous"))
+    _message(page, re.compile(rf"^C'est noté\s: l'intervention {number} est à vous"))
     expect(page).to_have_url(re.compile(rf"/mes-interventions/{number}/$"))
     _checked(page)
     logout(page)

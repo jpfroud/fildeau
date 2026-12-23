@@ -79,9 +79,10 @@
   }
   window.addEventListener("load", resized);
 
+  // Espaces ordinaires : le texte sert aussi au titre du repère (core/spacing.js, D-826).
   function text(row, selector) {
     var found = row.querySelector(selector);
-    return found ? found.textContent.trim() : "";
+    return found ? found.textContent.replace(/\u00a0/g, " ").trim() : "";
   }
 
   function popup(ids) {

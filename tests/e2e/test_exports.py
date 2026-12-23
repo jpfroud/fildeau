@@ -57,7 +57,7 @@ ROWS_SCRIPT = """() => [...document.querySelectorAll("tbody tr")].map((row) =>
     const copy = cell.cloneNode(true);
     copy.querySelectorAll(".badge, .urg-state, .hint").forEach((extra) => extra.remove());
     copy.querySelectorAll("br").forEach((br) => br.replaceWith("\\n"));
-    return copy.textContent.trim();
+    return copy.textContent.replace(/\\u00a0/g, " ").trim();  // espaces insécables (D-826)
   }))"""
 
 

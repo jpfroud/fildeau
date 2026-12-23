@@ -342,7 +342,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     expect(phone.get_by_role("button", name="Se connecter")).to_be_visible()
     _login(phone, username, password)
     expect(
-        phone.get_by_text(re.compile(r"Votre accès a pris fin le \d\d\.\d\d\.\d{4}"))
+        phone.get_by_text(re.compile(r"Votre accès a pris fin le\s\d\d\.\d\d\.\d{4}"))
     ).to_be_visible()
     office.goto(f"{BASE_URL}{sheet}modifier/")
     office.get_by_label(_label("Fin d'accès")).fill((_today() + timedelta(days=30)).isoformat())

@@ -30,7 +30,8 @@ SIGNING_HIDDEN = (".menu-button", ".tabbar", ".field-head .back", ".report-edit"
 def _line(page: Page, start: str):
     """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … », le « · » dessiné et
     non écrit (D-407)."""
-    return page.get_by_text(re.compile(rf"^{re.escape(start)}"))
+    words = r"\s".join(re.escape(word) for word in start.split(" "))  # espaces insécables (D-826)
+    return page.get_by_text(re.compile(rf"^{words}"))
 
 
 pytestmark = pytest.mark.e2e

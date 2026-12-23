@@ -320,7 +320,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     # En tête de la fiche, avec la date du passage (recette R12-1).
     expect(
         phone.get_by_text(
-            re.compile(rf"À poursuivre depuis le \d\d\.\d\d : pièce manquante, Vanne {token} à")
+            re.compile(rf"À poursuivre depuis le\s\d\d\.\d\d\s: pièce manquante, Vanne {token} à")
         )
     ).to_be_visible()
     expect(phone.get_by_role("link", name="Rapport d'intervention")).to_have_count(0)

@@ -1281,6 +1281,8 @@ h1 {
 }
 /* Un numéro passe entier à la ligne, pas « 2026- / 0145 » (filtre « whole_numbers », D-408). */
 h1 .nobr { white-space: nowrap; }
+/* Un numéro entouré par core/spacing.js (D-826) : jamais coupé au tiret. */
+.whole { white-space: nowrap; }
 /* Pastilles d'un titre (« Urgent », « Entretien ») : à côté de lui quand elles tiennent, dessous
    sinon ; elles ne prennent jamais la place d'un de ses mots (D-408). */
 .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; min-width: 0; }

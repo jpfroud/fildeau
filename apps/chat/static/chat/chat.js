@@ -621,7 +621,7 @@
         } else if (body.thumbs) {
           showThumbs(id, body.thumbs[id] || null);
           var line = root.querySelector("[data-errors]");
-          if (line && line.textContent === THUMB_FAILED) {
+          if (line && line.textContent.replace(/\u00a0/g, " ") === THUMB_FAILED) {
             line.textContent = "";
             line.hidden = true;
           }

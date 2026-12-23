@@ -64,8 +64,8 @@ HOURS_MISSING = "Les horaires de l'entreprise ne sont pas saisis"
 # Entrée en fonction de l'intervenant le temps de la validation : bien avant la semaine passée.
 OLD_START = date(2020, 1, 6)
 LOCKED = re.compile(
-    rf"^La semaine du .+ de {TECHNICIAN} est validée : rien n'est enregistré\. "
-    r"Demandez une correction depuis « Mes heures »\.$"
+    rf"^La semaine du .+ de {TECHNICIAN} est validée\s: rien n'est enregistré\. "
+    r"Demandez une correction depuis «\sMes heures\s»\.$"
 )
 # Ce qu'un technicien ne voit jamais (FR-021), cherché dans chacune de ses pages.
 OFFICE_ONLY = (
@@ -476,7 +476,7 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         boss.get_by_role("button", name="Valider la semaine", exact=True).click()
         _message(boss, f"1 semaine validée : {TECHNICIAN}.")
         history = boss.locator(".ts-history")
-        validated = rf"Validée le \d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}"
+        validated = rf"Validée le\s\d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}"
         expect(history).to_contain_text(re.compile(validated))
         expect(boss.get_by_role("button", name="Rouvrir la semaine")).to_be_visible()
         _checked(boss)
@@ -486,7 +486,7 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         assert response.ok
         rows = list(csv.reader(io.StringIO(response.text().lstrip("\ufeff")), delimiter=";"))
         line = next(row for row in rows if row[0] == f"{monday:%d.%m.%Y}")
-        assert re.fullmatch(rf"Validée le \d\d\.\d\d\.\d{{4}} par {DIRECTION}", line[9]), line
+        assert re.fullmatch(rf"Validée le\s\d\d\.\d\d\.\d{{4}} par {DIRECTION}", line[9]), line
 
         # La personne ne peut plus rien y noter : on la renvoie vers une demande de correction.
         phone = new_context(viewport=PHONE).new_page()
@@ -509,7 +509,7 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         )
         expect(history).to_contain_text(re.compile(validated))
         expect(history).to_contain_text(
-            re.compile(rf"Rouverte le \d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}")
+            re.compile(rf"Rouverte le\s\d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}")
         )
         expect(boss.get_by_role("button", name="Valider la semaine", exact=True)).to_be_visible()
         _checked(boss)

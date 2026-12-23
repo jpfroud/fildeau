@@ -34,11 +34,16 @@ FORMAT_DETECTION = '<meta name="format-detection" content="telephone=no">'
     ("text", "shown"),
     [
         ("8 h", "8~h"),
-        ("1 h 30, par Bea Bureau : 5 m de tube", "1~h~30, par Bea Bureau~: 5 m de tube"),
+        ("1 h 30, par Bea Bureau : 5 m de tube", "1~h~30, par Bea Bureau~: 5~m de tube"),
         ("Au-delà de 16 h : 45 min", "Au-delà de 16~h~: 45~min"),
         ("Fermé « fin d'année » ?", "Fermé «~fin d'année~»~?"),
         ("88 h 40 sur 120 h (74 %)", "88~h~40 sur 120~h (74~%)"),
         ("3 hommes, 2 minutes, 12 30", "3 hommes, 2 minutes, 12 30"),
+        ("Vidéo de 50 Mo, tube de 5 mm, 12 mois", "Vidéo de 50~Mo, tube de 5~mm, 12 mois"),
+        ("De 10:00 – 15:30, à midi – ou plus tard", "De 10:00~–~15:30, à midi – ou plus tard"),
+        ("App. 21, étage 2, 1200 Genève", "App. 21, étage~2, 1200~Genève"),
+        ("Du 02.12.2026 au 04.12.2026", "Du~02.12.2026 au~04.12.2026"),
+        ("CHF 1'200.00 ; reste 3", "CHF~1'200.00~; reste 3"),
         (None, ""),
     ],
 )
@@ -106,7 +111,7 @@ NOT_SHOWN = re.compile(
     r'|<title>.*?</title>|<option.*?</option>|="[^"]*"',
     re.DOTALL,
 )
-# « · base 8 h » a sa propre case, toujours à droite de la nature du jour.
+# « · journée de 8 h » a sa propre case, toujours à droite de la nature du jour.
 OWN_CELL = {"timesheets/_day.html"}
 # Écrans refaits par des lots pas encore réunis ici : la balise y est posée à leur fusion.
 NEXT_LOTS: set[str] = set()

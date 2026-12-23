@@ -1,7 +1,7 @@
 "use strict";
 // Tableaux du bureau (recette R37-6 et R55-7, D-786) : dès 1024 px, un tableau plus large que son
 // cadre le dit au-dessus (« Glissez le tableau : 8 colonnes de plus ») et par une ombre au bord
-// droit, qui cache d'un seul coup la colonne coupée. Sans script, le tableau défile de même.
+// droit, qui cache d'un seul coup une colonne étroite coupée. Sans script, le tableau défile de même.
 (() => {
   const wide = window.matchMedia("(min-width: 64rem)");
 
@@ -13,8 +13,9 @@
     let cut = 0;
     const atEnd = frame.scrollLeft + frame.clientWidth >= frame.scrollWidth - 1;
     if (wide.matches && !atEnd) {
-      // L'ombre prend au moins 3rem : une colonne qui finit dans cette marge est cachée en entier,
-      // jamais coupée au milieu ; au bout du tableau, plus rien n'est caché.
+      // L'ombre prend de 3 à 4rem : une colonne coupée dans cette marge est cachée en entier ; une
+      // plus large reste visible, coupée sous l'ombre, sans grand vide à droite (recette R55-7,
+      // suite), et la phrase au-dessus suffit. Au bout du tableau, plus rien n'est caché.
       const rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
       const edge = frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
       let full = 0;
@@ -23,7 +24,7 @@
         if (right > edge - 3 * rem) hidden += 1;
         else full = Math.max(full, right);
       }
-      if (hidden && full) cut = Math.max(0, edge - full);
+      if (hidden && full) cut = Math.min(4 * rem, Math.max(0, edge - full));
       // L'ombre s'arrête avant la barre de défilement verticale du cadre, qui reste visible.
       view.style.setProperty("--tbl-bar", `${Math.round(frame.getBoundingClientRect().right - edge)}px`);
     }

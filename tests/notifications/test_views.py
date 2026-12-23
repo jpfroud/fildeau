@@ -459,6 +459,13 @@ def test_the_office_reads_who_will_not_be_alerted(login_client, bureau, technici
     assert silent not in client.get(detail).content.decode()
 
 
+def test_the_names_of_who_is_not_alerted_end_with_one_dot(technicien, technicien_b):
+    """R16-T1 : « Tom T. » finit déjà par un point."""
+    said = urgent.unreached_text([technicien, technicien_b])
+    assert said.endswith(f"{services.name_of(technicien_b).rstrip('.')}.")
+    assert not said.endswith("..")
+
+
 def test_an_urgent_request_to_plan_leads_with_the_urgency(login_client, bureau, open_request):
     """Constat R16-3 : une intervention urgente pas encore planifiée met la carte « Urgence » en
     tête, « Envoyer en urgence » en bouton bleu ; « Planifier » vient en second."""

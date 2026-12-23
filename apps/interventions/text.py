@@ -13,7 +13,8 @@ from django.core.exceptions import ValidationError
 TITLE_CHARS = 80
 
 # Fin de la première phrase (D-146, D-190) : « . », « ! » ou « ? » (espace française admise), puis
-# un espace et une majuscule (« 2. » devant elle admis) ; jamais après une abréviation, mot de trois lettres au plus qui
+# un espace et une majuscule (« 2. » devant elle admis) ; jamais après une abréviation, mot de
+# trois lettres au plus qui
 # commence par une majuscule (« M. Dupont », « Mme. Favre ») ; « App. 21 » ne coupe pas non plus.
 _SENTENCE_END = re.compile(r"[ \u00a0\u202f]?[.!?](?=\s+(?:\d{1,2}[.)]\s+)?[A-ZÀ-ÖØ-Þ])")
 _ABBREVIATION = re.compile(r"(?<!\w)(?:[A-ZÀ-ÖØ-Þ]\w{0,2}|Mlle)$")

@@ -139,13 +139,17 @@ class Appointment:
     def minutes_on(self, day: date, hours=None) -> tuple[int, int]:
         """Partie du jour ``day`` couverte ; avec ``hours`` (horaires de l'entreprise par jour de
         la semaine, ``DayHours``), « Toute la journée » couvre les heures de travail de ce
-        jour-là, pas la nuit : une visite à 20:30 ne la croise pas (recette R26-9, D-628)."""
-        if self.slot == AppointmentSlot.JOURNEE and hours:
+        jour-là, pas la nuit : une visite à 20:30 ne la croise pas (recette R26-9, D-628). « Matin »
+        commence et « Après-midi » finit aux mêmes heures (R15-T1, D-851)."""
+        start, end = self.minutes()
+        if self.slot != AppointmentSlot.HEURE and hours:
             day_hours = hours.get(day.weekday())
             if day_hours is not None and not day_hours.closed:
                 ranges = day_hours.ranges()
-                return ranges[0][0], ranges[-1][1]
-        return self.minutes()
+                opens, closes = max(start, ranges[0][0]), min(end, ranges[-1][1])
+                if opens < closes:  # sinon l'entreprise ne travaille pas ce demi-jour-là
+                    return opens, closes
+        return start, end
 
     def when(self, *, spaced: bool = False) -> str:
         """Créneau en abrégé : « matin », « journée » ou « 07:30–12:00 » ; ``spaced`` met des
@@ -187,7 +191,7 @@ class Appointment:
 
 def overlapping_days(first: Appointment, second: Appointment, hours=None) -> list[date]:
     """Jours où les deux rendez-vous se chevauchent (le même créneau vaut chaque jour) ;
-    ``hours`` : horaires de l'entreprise, deux travaux « Toute la journée » ne couvrant alors que
+    ``hours`` : horaires de l'entreprise, un travail sans heure précise ne couvrant alors que
     les heures de travail de chaque jour (``Appointment.minutes_on``, recette R26-9, D-628)."""
     if not first or not second:
         return []

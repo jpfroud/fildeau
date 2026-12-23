@@ -130,7 +130,7 @@ def unreached_text(people) -> str:
     if len(missing) == 1:
         return f"{services.name_of(missing[0])} ne reçoit pas les notifications."
     names = ", ".join(services.name_of(person) for person in missing)
-    return f"{len(missing)} ne reçoivent pas les notifications : {names}."
+    return f"{len(missing)} ne reçoivent pas les notifications : {names.rstrip('.')}."
 
 
 def _journal(action: str, dispatch: UrgentDispatch, actor, value: str) -> None:

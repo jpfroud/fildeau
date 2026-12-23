@@ -245,8 +245,10 @@ def _visit(actor, people, start, end):
     )
 
 
-def test_an_evening_visit_does_not_clash_with_a_whole_day(hours, bureau, direction, technicien):
-    planned = factories.planned(direction, [technicien], MONDAY, "journee")
+@pytest.mark.parametrize("slot", ["journee", "apres_midi"])
+def test_an_evening_visit_does_not_clash_with_the_day(hours, bureau, direction, technicien, slot):
+    """« Après-midi » aussi finit avec les horaires de l'entreprise (R15-T1, D-851)."""
+    planned = factories.planned(direction, [technicien], MONDAY, slot)
     saved = _visit(bureau, [technicien], time(20, 30), time(21, 30))
     assert not any(planned.number in alert for alert in saved.alerts)
     view = agenda.day(MONDAY, today=TODAY)

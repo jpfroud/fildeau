@@ -178,6 +178,10 @@ def _results(request, keep: dict) -> dict:
         if listed
         else [(item, _url(famille=item.pk, **keep)) for item in queries.field_families()],
         "keep": keep,
+        # Venu d'une intervention : ce qui n'est pas au dépôt s'y note à la main (R60-3).
+        "job_material": reverse("field:material", args=[keep["intervention"]])
+        if found.asked and keep.get("intervention")
+        else "",
     }
 
 

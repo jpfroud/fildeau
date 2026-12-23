@@ -127,8 +127,11 @@ def test_the_sheets_show_the_office_photos_as_thumbnails(login_client, bureau, t
     sheet = sheet.content.decode()
     assert "Documents / Photos (2)</h2>" in sheet
     opened, sheet_icon = (reverse("attachments:serve", args=[a.pk]) for a in (photo, note))
-    assert f'<a class="media-tile media-thumb" href="{opened}"><img src="{thumb}"' in sheet
-    assert f'<a class="media-tile i-file" href="{sheet_icon}">' in sheet  # le PDF garde sa feuille
+    apart = 'target="_blank" rel="noopener"'  # T2c-3
+    assert f'<a class="media-tile media-thumb" href="{opened}" {apart}><img src="{thumb}"' in sheet
+    assert (
+        f'<a class="media-tile i-file" href="{sheet_icon}" target="_blank"' in sheet
+    )  # le PDF garde sa feuille
     office = login_client(bureau).get(reverse("interventions:detail", args=[planned.number]))
     assert f'<img class="photo-row-img" src="{thumb}"' in office.content.decode()
 

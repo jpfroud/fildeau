@@ -69,9 +69,9 @@
           {% for attachment in files %}
             {% if attachment.has_thumbnail %}
               {# Photo du terrain dans la visionneuse ; photo jointe par le bureau, en vignette aussi (recette R10-13, D-765), ouverte comme son fichier. #}
-              <li><a class="media-tile media-thumb" href="{% if attachment.kind == 'photo' %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
+              <li><a class="media-tile media-thumb" href="{% if attachment.kind == 'photo' %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}"{% if attachment.kind != 'photo' %} target="_blank" rel="noopener"{% endif %}><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
             {% else %}
-              <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
+              <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}" target="_blank" rel="noopener"><span class="media-name">{{ attachment.original_name }}</span></a></li>
             {% endif %}
           {% endfor %}
           {# Documents rangés de l'intervention, de son lieu et de son immeuble (lot F8, R11 : une icône, pas de vignette). #}
@@ -108,6 +108,8 @@
       <section class="forgotten" aria-labelledby="oubli">
         <h2 id="oubli">Un oubli ?</h2>
         <p>Ajoutez-le ici, le bureau le verra{% if visits %} : le rapport envoyé ne change pas{% endif %}. Pour les heures, dites-le au bureau.</p>
+        {# Recette R60-7 : dit, jamais bloquant ; le compte rendu d'un travail fini ne se modifie plus sur le terrain. #}
+        {% if not intervention.report %}<p class="forgotten-report">Le compte rendu est vide : dites au bureau ce qui a été fait.</p>{% endif %}
         <div class="actions"><a class="button secondary i-box" href="{% url 'field:material' intervention.number %}">Ajouter du matériel</a><a class="button secondary i-camera" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></div>
       </section>
     {% endif %}

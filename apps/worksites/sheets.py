@@ -530,6 +530,8 @@ class DocumentView:
     # Au terrain, le sien : « Retirer » le jour même, puis « Demandez au bureau » (D-804).
     can_withdraw: bool = False
     ask_office: bool = False
+    # Un PDF, une image ou une vidéo s'ouvre à part ; un tableur se télécharge.
+    opens_apart: bool = False
 
     @property
     def icon(self) -> str:
@@ -992,6 +994,7 @@ def _document_view(
         withdrawn=withdrawn if office else "",
         can_withdraw=withdraws,
         ask_office=his and not withdraws,
+        opens_apart=not document.is_spreadsheet,
     )
 
 

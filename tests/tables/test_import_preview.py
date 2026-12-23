@@ -46,7 +46,7 @@ def test_the_directory_shows_the_five_first_lines_as_they_will_be_saved(directio
     assert first[0] == {
         "Client": "Mme Exemple",
         "Type": "Particulier",
-        "Téléphone": "0780000011",  # complété par son 0, comme sur la fiche
+        "Téléphone": "078 000 00 11",  # complété par son 0, comme sur la fiche
         "E-mail": "x@example.com",
         "Adresse": "Chemin du Modèle 3, 1212 Exempleville",
     }
@@ -63,7 +63,7 @@ def test_a_client_already_there_shows_only_what_the_line_adds(direction):
     known, new, again = _first(directory.KIND, [CLIENTS, *rows], direction)
     assert known["Client"] == "Régie Connue SA · client déjà présent"
     assert "Téléphone" not in known and "Chemin du Modèle 1" in known["Adresse"]
-    assert (new["Client"], new["Téléphone"]) == ("Régie Nouvelle SA", "0220000098")
+    assert (new["Client"], new["Téléphone"]) == ("Régie Nouvelle SA", "022 000 00 98")
     assert again["Client"] == "Régie Nouvelle SA · même client que plus haut"
     assert "Téléphone" not in again and "Chemin du Modèle 4" in again["Adresse"]
 

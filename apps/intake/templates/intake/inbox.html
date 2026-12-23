@@ -15,6 +15,8 @@
       {% if search %}<a class="list-search-clear" href="?{% if state != 'a-traiter' %}etat={{ state }}{% endif %}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
     </form>
     <a class="button i-plus" href="{% url 'intake:upload' %}">Déposer un bon</a>
+    {# Un client qui appelle (R60-9) : sa demande se note ici aussi. #}
+    <a class="button secondary i-plus intake-new" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
   </div>
   {% if banner %}
     <div class="notice" role="alert">

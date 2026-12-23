@@ -177,6 +177,14 @@ def test_the_finished_sheet_offers_the_two_additions(field, signed):
     assert "vous ne pouvez plus la modifier" not in page  # la carte dit ce qui reste possible
 
 
+@pytest.mark.parametrize(("report", "said"), [("", True), ("Joint remplacé.", False)])
+def test_the_card_says_an_empty_report(field, signed, report, said):
+    """R60-7 : dit au technicien, qui le dit au bureau ; rien n'est bloqué."""
+    type(signed).objects.filter(pk=signed.pk).update(report=report)
+    page = _page(field.get(_url("detail", signed)))
+    assert ("Le compte rendu est vide : dites au bureau" in page) is said
+
+
 @pytest.mark.parametrize("status", ["planifiee", "en_cours", "a_poursuivre"])
 def test_the_card_is_only_on_a_finished_sheet(field, signed, status):
     factories.force_status(signed, status)

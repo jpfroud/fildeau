@@ -5,7 +5,7 @@
     <ul class="ws-docs">
       {% for item in items %}
         <li class="ws-doc">
-          <a class="ws-doc-link" href="{{ item.url }}"><span class="doc-tile doc-tile--{{ item.look }} {{ item.icon }}" aria-hidden="true"></span><span class="ws-doc-title">{% if item.title == item.original_name %}{% file_name item.title %}{% else %}{{ item.title }}{% endif %}</span><span class="hint">{% if item.origin %}{{ item.origin }}{% dot %}{% endif %}{{ item.at|date:"d.m.Y" }}{% if item.author %}{% dot %}{{ item.author }}{% endif %}{% if item.title != item.original_name %}{% dot %}{% file_name item.original_name %}{% endif %}</span></a>
+          {# Un plan ou une vidéo s'ouvre à part : le chantier reste derrière, avec son retour (T2c-3). #}<a class="ws-doc-link" href="{{ item.url }}"{% if item.opens_apart %} target="_blank" rel="noopener"{% endif %}><span class="doc-tile doc-tile--{{ item.look }} {{ item.icon }}" aria-hidden="true"></span><span class="ws-doc-title">{% if item.title == item.original_name %}{% file_name item.title %}{% else %}{{ item.title }}{% endif %}</span><span class="hint">{% if item.origin %}{{ item.origin }}{% dot %}{% endif %}{{ item.at|date:"d.m.Y" }}{% if item.author %}{% dot %}{{ item.author }}{% endif %}{% if item.title != item.original_name %}{% dot %}{% file_name item.original_name %}{% endif %}</span></a>
           {% if office %}
             <p class="ws-doc-flags">
               {# Mêmes mots que « Documents » (lot L5, C-G2) : « Bureau seulement » et la marque « Prix ». #}

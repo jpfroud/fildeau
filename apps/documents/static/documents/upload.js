@@ -27,6 +27,14 @@
     }
     return (bytes / (1024 * 1024)).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + "\u00a0Mo";
   }
+  function refused(file) {
+    if (/\.xls$/i.test(file.name)) { // ancien Excel : dit au choix, pas après l'envoi (T2c-5)
+      return (form.getAttribute("data-old-excel") || "").replace("{name}", function () {
+        return file.name;
+      });
+    }
+    return tooLarge(file);
+  }
   // Un fichier dont le navigateur ne dit pas le type garde la limite la plus haute : le
   // serveur, qui lit le fichier, tranche.
   function tooLarge(file) {
@@ -45,7 +53,7 @@
     var heavy = "";
     for (var i = 0; i < input.files.length; i += 1) {
       sum += input.files[i].size;
-      heavy = heavy || tooLarge(input.files[i]);
+      heavy = heavy || refused(input.files[i]);
     }
     if (!input.files.length) {
       total.hidden = true;

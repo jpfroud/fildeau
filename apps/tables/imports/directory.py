@@ -15,6 +15,7 @@ Un fichier fait à la main écrit souvent « Nom » et « Prénom », et une « 
 ``WithClient`` en remplit les colonnes du modèle, pour chaque sorte qui a un client (R56-12, D-734).
 """
 
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 
@@ -110,8 +111,17 @@ def _email(value) -> str:
     return cleaned
 
 
+def _digits(value) -> str:
+    return re.sub(r"\D", "", str(value or ""))
+
+
 def _phone(value) -> str:
-    return normalize.phone(values.text(value))
+    """Le téléphone, son 0 rendu ; dix chiffres collés s'écrivent comme les autres,
+    « 022 000 00 01 » (T2c-6)."""
+    number = normalize.phone(values.text(value))
+    if re.fullmatch(r"0[1-9][0-9]{8}", number):
+        return f"{number[:3]} {number[3:6]} {number[6:8]} {number[8:]}"
+    return number
 
 
 def postal_code(value) -> str:
@@ -323,7 +333,7 @@ class Directory(WithClient):
         phone = line.values["phone"]
         if phone and (sheet is line or not sheet.values["phone"]):
             sheet.values["phone"] = phone
-            if phone != values.text(line.cells.get("Téléphone")):
+            if _digits(phone) != _digits(values.text(line.cells.get("Téléphone"))):
                 sheet.marks.add(ZERO)
         for key in ("email", "notes"):
             sheet.values[key] = sheet.values[key] or line.values[key]

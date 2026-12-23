@@ -68,6 +68,15 @@ def test_search_sent_empty_says_what_to_type(field, item):
     assert "Tapez le nom d'un article." not in page(field.get(URL, {"q": "joint"}))
 
 
+def test_nothing_found_says_what_to_do(field, job, item):
+    """R60-3 : venu d'une intervention, un lien pour noter la pièce à la main."""
+    said = "Une pièce qui ne vient pas du dépôt se note dans « Matériel »"
+    assert said in page(field.get(URL, {"q": "introuvable"}))
+    assert said not in page(field.get(URL, {"q": "joint"}))
+    html = page(field.get(URL, {"q": "introuvable", "intervention": job.number}))
+    assert f'href="{reverse("field:material", args=[job.number])}">Noter une pièce' in html
+
+
 def test_archived_articles_are_never_offered(field, bureau, item):
     Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
     html = page(field.get(URL, {"q": "joint"}))

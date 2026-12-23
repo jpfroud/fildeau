@@ -201,7 +201,9 @@ class Preview:
         shown, total = len(self.first), len(self.written)
         if total == 1:
             return "La ligne, telle qu'elle sera enregistrée"
-        lines = f"{shown} premières lignes sur {total}" if total > shown else f"{total} lignes"
+        lines = counted(total, "ligne")
+        if total > shown:
+            lines = f"{shown} premières lignes sur {grouped(total)}"
         return f"Les {lines}, telles qu'elles seront enregistrées"
 
     @property

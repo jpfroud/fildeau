@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from apps.core import back, office_files, ranges, uploads, video
+from apps.core import back, office_files, ranges, spreadsheet, uploads, video
 from apps.core.policies import access_policy
 from apps.core.seen import locked
 from apps.core.templatetags.french import count_text
@@ -136,6 +136,7 @@ def _form_page(request, form, origin: _Origin, document=None):
                 name="{name}", limit=f"{office_files.DOCUMENT_MAX_SIZE // uploads.MEGABYTE} Mo"
             ),
         },
+        "old_excel": spreadsheet.OLD_EXCEL,
     }
     return render(request, "documents/form.html", context)
 

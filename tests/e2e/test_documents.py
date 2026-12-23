@@ -486,6 +486,9 @@ def test_a_video_too_large_is_said_as_soon_as_it_is_chosen(page: Page, tmp_path)
         "basse."
     )
     expect(add).to_be_disabled()
+    old = {"name": "ancien.xls", "mimeType": "application/vnd.ms-excel", "buffer": b"fictif"}
+    files.set_input_files(files=[old])  # T2c-5
+    expect(total).to_contain_text("« ancien.xls » est un ancien classeur Excel (.xls)")
     files.set_input_files(files=[_pdf("plan.pdf")])
     expect(total).not_to_contain_text("dépasse")
     expect(add).to_be_enabled()

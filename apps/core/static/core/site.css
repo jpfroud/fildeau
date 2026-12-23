@@ -2455,6 +2455,7 @@ a.row-card::after {
 }
 .list-bar .search { flex: 1 1 22rem; max-width: 40rem; margin: 0; }
 .list-bar > .button { flex: none; margin-left: auto; }
+.list-bar > .button.intake-new { margin-left: 0; } /* R60-9 : à côté de « Déposer un bon » */
 .list-bar .button::before { width: 1.2rem; height: 1.2rem; }
 .list-search--bar { display: flex; flex: 0 1 24rem; align-items: center; gap: 0.6rem; max-width: none; margin: 0; }
 .list-search--bar::before { top: 50%; left: 0.85rem; width: 1.15rem; height: 1.15rem; margin-top: -0.575rem; }
@@ -5791,6 +5792,7 @@ table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
 .request-head > .notice:first-child { margin-top: 0; }
 .intake-file > p { margin: 0; }
 .intake-file > .intake-photos-hint { margin-bottom: 0.6rem; }
+.upload-total--over { color: var(--danger-text); }
 .intake-file > p + dl.written-facts { margin: 0.75rem 0 0; } /* R07-T1 */
 /* « Voir le bon » en haut du formulaire, au téléphone et à la tablette (R02-1, D-755) : il reste en
    haut de l'écran pendant la saisie ; dès 1280 px, le bon est à droite. Un champ qui reçoit le

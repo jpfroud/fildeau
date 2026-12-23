@@ -50,7 +50,10 @@ def test_office_adds_a_plan_shown_to_the_team(office, field, site):
     assert (document.kind, document.team_visible, document.has_prices) == ("plan", True, False)
     assert document.file.name.startswith("chantiers/documents/")
     detail = reverse("worksites:detail", args=[site.number])
-    assert "plan-sous-sol.pdf" in field.get(detail, {"onglet": "plans"}).content.decode()
+    tab = field.get(detail, {"onglet": "plans"}).content.decode()
+    assert "plan-sous-sol.pdf" in tab
+    # Un plan s'ouvre à part : le chantier garde son retour (T2c-3).
+    assert f'href="{_file_url(site, document)}" target="_blank" rel="noopener"' in tab
     response = field.get(_file_url(site, document))
     assert response.status_code == 200
     # Servi par plages, comme une vidéo (D-694) : jamais gardé ni transformé en chemin.

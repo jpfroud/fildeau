@@ -66,7 +66,7 @@ def test_a_file_of_the_client_is_read_under_its_own_titles(direction, name):
 )
 def test_the_usual_names_of_the_phone(direction, title):
     _import(direction, "repertoire", ("Type", "Nom", title), ("Régie", "Essai", "0220000001"))
-    assert Requester.objects.get().phone == "0220000001"
+    assert Requester.objects.get().phone == "022 000 00 01"
 
 
 def test_the_company_name_comes_before_the_name_of_its_contact(direction):

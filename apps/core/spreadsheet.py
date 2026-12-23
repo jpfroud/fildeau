@@ -41,6 +41,11 @@ ACTIVE_TYPES = ("macro", "vbaproject", "activex", "oleobject")
 ACTIVE_PARTS = ("xl/macrosheets/", "xl/activex/", "xl/embeddings/")
 # Caractères de contrôle refusés dans un CSV (tabulation et fins de ligne admises).
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+OLD_EXCEL = (
+    "« {name} » est un ancien classeur Excel (.xls), que Fildeau ne sait pas contrôler. "
+    "Dans Excel, enregistrez-le en « Classeur Excel (.xlsx) » ou en CSV, puis "
+    "envoyez-le de nouveau."
+)
 SAVE_AS_XLSX = (
     "Dans Excel, enregistrez-le en « Classeur Excel (.xlsx) », puis envoyez-le de nouveau."
 )
@@ -156,11 +161,7 @@ def check(uploaded) -> CheckedFile:
             f"« {name} » est un classeur Excel avec macros ou en binaire. {SAVE_AS_XLSX}"
         )
     if suffix == ".xls":
-        raise ValidationError(
-            f"« {name} » est un ancien classeur Excel (.xls), que Fildeau ne sait pas contrôler. "
-            "Dans Excel, enregistrez-le en « Classeur Excel (.xlsx) » ou en CSV, puis "
-            "envoyez-le de nouveau."
-        )
+        raise ValidationError(OLD_EXCEL.format(name=name))
     kind = CSV if suffix == ".csv" else XLSX
     size = uploaded.size or 0
     if size == 0:

@@ -41,8 +41,8 @@ def test_the_zero_comes_back_and_the_preview_counts_it(direction):
     done = flow.run(directory.KIND, "clients.xlsx", content, direction, preview.token)
     assert done.created == 7
     assert dict(Requester.objects.values_list("name", "phone")) == {
-        "Un": "0220000099",
-        "Deux": "0220000099",
+        "Un": "022 000 00 99",
+        "Deux": "022 000 00 99",
         "Trois": "078 000 00 11",
         "Quatre": "022 000 00 99",
         "Cinq": "+41 22 000 00 99",
@@ -66,7 +66,7 @@ def test_only_the_phones_really_written_are_counted(direction):
     assert preview.announced == ["1 téléphone complété par un 0."]
     flow.run(directory.KIND, "clients.xlsx", content, direction, preview.token)
     assert Requester.objects.get(name="Déjà là").phone == "022 111 11 11"
-    assert Requester.objects.get(name="Nouvelle").phone == "0780000011"
+    assert Requester.objects.get(name="Nouvelle").phone == "078 000 00 11"
 
 
 def test_a_file_without_such_a_phone_says_nothing(direction):
@@ -88,4 +88,4 @@ def test_a_client_written_on_two_lines_keeps_the_first_phone_and_the_first_email
     assert preview.announced == ["1 téléphone complété par un 0."]
     flow.run(directory.KIND, "clients.xlsx", content, direction, preview.token)
     client = Requester.objects.get()
-    assert (client.phone, client.email) == ("0780000011", "un@example.com")
+    assert (client.phone, client.email) == ("078 000 00 11", "un@example.com")

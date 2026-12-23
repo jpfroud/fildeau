@@ -11,7 +11,6 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.directory import services
-from apps.directory.forms import POSTAL_CODE
 from apps.directory.models import Building, Location, Requester
 from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.models import Intervention, Status
@@ -161,7 +160,7 @@ def test_directory_refusals_say_why():
     assert _reasons(line) == {
         ("Type de client", directory.BAD_KIND),
         ("E-mail", directory.BAD_EMAIL),
-        ("NPA", POSTAL_CODE),
+        ("NPA", directory.BAD_POSTAL),
     }
     assert "Régie, Propriétaire, Particulier ou Administration publique" in directory.BAD_KIND
     half = _line(directory.KIND, {**DIRECTORY, **NO_PLACE, "Numéro": "12"})

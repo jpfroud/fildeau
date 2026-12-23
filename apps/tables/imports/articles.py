@@ -24,13 +24,47 @@ class Articles(Kind):
     slug = "articles"
     title = "Articles du dépôt"
     one, many = "article", "articles"
+    named = "Article"
     columns = (
-        Column("Famille", "family", required=True, limit=MAX_FAMILY, example="Robinetterie"),
-        Column("Article", "name", required=True, limit=MAX_NAME, example="Mitigeur d'évier"),
+        Column(
+            "Famille",
+            "family",
+            required=True,
+            limit=MAX_FAMILY,
+            example="Robinetterie",
+            names=("Catégorie",),
+        ),
+        Column(
+            "Article",
+            "name",
+            required=True,
+            limit=MAX_NAME,
+            example="Mitigeur d'évier",
+            names=("Désignation", "Nom de l'article", "Nom"),
+        ),
         Column("Unité", "unit", required=True, limit=MAX_UNIT, example="pièce"),
-        Column("Stock de départ", "quantity", required=True, read=values.quantity, example="12"),
-        Column("Seuil d'alerte", "threshold", read=_threshold, example="3"),
-        Column("Emplacement", "location", limit=MAX_LOCATION, example="Étagère A2"),
+        Column(
+            "Stock de départ",
+            "quantity",
+            required=True,
+            read=values.quantity,
+            example="12",
+            names=("Stock", "Quantité", "En stock"),
+        ),
+        Column(
+            "Seuil d'alerte",
+            "threshold",
+            read=_threshold,
+            example="3",
+            names=("Seuil", "Stock minimum", "Minimum"),
+        ),
+        Column(
+            "Emplacement",
+            "location",
+            limit=MAX_LOCATION,
+            example="Étagère A2",
+            names=("Rangement", "Place"),
+        ),
     )
     notes = (
         "Une ligne par article ; un article déjà présent dans sa famille est laissé de côté.",

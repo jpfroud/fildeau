@@ -92,7 +92,7 @@ def test_check_shows_each_error_and_no_import_button(boss):
     response = _check(boss, ("Joints", "Joint", "pièce", "-1"))
     page = response.content.decode()
     assert response.status_code == 200
-    assert "Stock de départ" in page and "La quantité doit être 0 ou plus." in page
+    assert "Stock de départ « -1 » : la quantité doit être 0 ou plus</li>" in page
     assert "Importer</button>" not in page and 'name="jeton"' not in page
     assert not Article.objects.exists()
 

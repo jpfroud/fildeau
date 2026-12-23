@@ -83,7 +83,9 @@ def test_an_unreadable_file_or_missing_column_is_one_message(direction):
     missing = flow.verify(
         articles.KIND, "a.csv", files.csv_bytes([("Famille",), ("x",)]), direction
     )
-    assert "Colonne obligatoire absente" in missing.file_error
+    assert missing.file_error == (
+        "Colonnes obligatoires absentes : « Article », « Unité » et « Stock de départ »."
+    )
 
 
 def test_the_token_names_the_kind_the_account_and_the_file(direction, bureau, monkeypatch):

@@ -10,9 +10,7 @@ from django.db.models import Case, F, Func, Q, TextField, Value, When
 from django.db.models.functions import Coalesce, Collate, Lower, NullIf, RTrim
 
 # Gardées avec le nom qui les suit : « de Modèle », « von der Modèle ».
-_PARTICLES = (
-    "de|du|des|la|le|les|von|van|der|den|da|di|do|dos|das|del|della|el|zu|zum|zur|ten|ter"
-)
+_PARTICLES = "de|du|des|la|le|les|von|van|der|den|da|di|do|dos|das|del|della|el|zu|zum|zur|ten|ter"
 # Une entreprise garde son nom entier : « Immobilière Modèle SA » est à « I », pas à « S ».
 _FIRMS = "sa|sàrl|sarl|ag|gmbh|cie|ppe|fondation|société|coopérative|immobilière|régie|gérance"
 _FIRM = rf"\m(?:{_FIRMS})\M"

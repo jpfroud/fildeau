@@ -107,18 +107,28 @@ def test_an_intervention_shows_its_state_and_the_start_of_a_long_work(direction)
     head = tuple(column.title for column in interventions.KIND.columns)
     base = ("Régie", "régie exemple SA", "Rue des Essais", "1", "1200", "Genève")
     rows = [
-        (*base, "Remplacement du mitigeur.", date(2025, 3, 4), "F-2025-1"),
-        (*base, "Mot " * 60, "05.03.2025", ""),
+        (
+            *base,
+            "2",
+            "App. 21",
+            "Mme Exemple",
+            "Remplacement du mitigeur.",
+            date(2025, 3, 4),
+            "F-2025-1",
+        ),
+        (*base, "", "", "", "Mot " * 60, "05.03.2025", ""),
     ]
     billed, open_ = _first(interventions.KIND, [head, *rows], direction)
     assert billed == {
         "Client": "Régie Exemple SA",
-        "Adresse": "Rue des Essais 1, 1200 Genève",
+        "Adresse": "Rue des Essais 1, 1200 Genève, App. 21, étage 2",
+        "Occupant": "Mme Exemple",
         "Travail": "Remplacement du mitigeur.",
         "Date": "04.03.2025",
         "N° de facture": "F-2025-1",
         "État": "Facturée",
     }
+    assert open_["Adresse"] == "Rue des Essais 1, 1200 Genève" and "Occupant" not in open_
     assert open_["État"] == "Terminée" and "N° de facture" not in open_
     assert open_["Travail"].endswith("…") and len(open_["Travail"]) <= 101
     assert not Intervention.objects.exists()
@@ -197,7 +207,7 @@ def test_after_the_import_a_link_opens_the_list(boss, direction):
     assert f'<a href="{reverse("stock:index")}">Voir les articles créés</a>' in done
     head = tuple(column.title for column in interventions.KIND.columns)
     place = ("Chemin du Modèle", "3", "1212", "Exempleville")
-    row = ("Particulier", "Mme Exemple", *place, "Travail d'essai.", "04.03.2025", "")
+    row = ("Particulier", "Mme Exemple", *place, "", "", "", "Travail d'essai.", "04.03.2025", "")
     done = _import(boss, "interventions", [head, row])
     # Le filtre du tableau cache d'habitude les particuliers et les interventions closes.
     found = re.search(r'<a href="([^"]+)">Voir les interventions créées</a>', done)[1]

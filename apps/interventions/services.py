@@ -140,20 +140,36 @@ def create_intervention(
 
 
 @transaction.atomic
-def create_closed_intervention(*, actor, requester, location, description, day, invoice_ref=""):
+def _known_contacts(location):
+    """Les contacts des demandes de cet immeuble, repris avant de créer une personne (D-023)."""
+    found = Intervention.objects.filter(location__building=location.building)
+    return found.values("onsite_contact")
+
+
+def create_closed_intervention(
+    *, actor, requester, location, description, day, invoice_ref="", occupant=""
+):
     """Intervention déjà faite, importée d'un tableur (lot L7, D-472, D-476, D-478).
 
     Seule création d'une intervention close, appelée par l'import seulement
     (``tests/test_boundaries.py``) : « Terminée » sans numéro de facture, « Facturée » avec,
     par la règle de la saisie (D-045) ; numéro de l'année du jour d'intervention ; demande datée
     du début de ce jour, heure suisse ; rendez-vous d'un jour, sans intervenant ; objet vide, le
-    travail en description. Une seule entrée de journal « Importée », avec l'auteur et l'instant
-    de l'import : ni création ni changement de statut au journal, aucune notification.
+    travail en description ; ``occupant`` : le contact sur place, sans toucher à qui habite là au
+    répertoire (D-823, comme D-024). Une seule entrée de journal « Importée », avec l'auteur et
+    l'instant de l'import : ni création ni changement de statut au journal, aucune notification.
     """
     check_office(actor)
     reference = clean_reference(invoice_ref) if squeeze(invoice_ref) else ""
+    contact = None
+    if occupant := squeeze(occupant):
+        contact, _ = directory.find_or_create_person(
+            name=occupant, location=location, also_known=_known_contacts(location), actor=actor
+        )
     intervention = Intervention.objects.create(
         number=allocate_number(day),
+        onsite_contact=contact,
+        onsite_contact_role=ContactRole.OCCUPANT if contact else "",
         requester=requester,
         location=location,
         description=description.strip(),
@@ -178,9 +194,7 @@ def create_closed_intervention(*, actor, requester, location, description, day, 
 def _contact(data: dict, requester, location, actor):
     """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble ; avec
     « C'est le demandeur » (D-735), la personne du demandeur, sans l'écrire deux fois."""
-    known = Intervention.objects.filter(location__building=location.building).values(
-        "onsite_contact"
-    )
+    known = _known_contacts(location)
     if data.get("contact_is_requester"):
         return directory.requester_on_site(
             requester,

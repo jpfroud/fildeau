@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions import billing, text
@@ -107,6 +108,32 @@ def test_one_journal_entry_imported_and_no_notification(direction, login_client)
     assert not Notification.objects.exists()
     page = login_client(direction).get(reverse("interventions:journal", args=[made.number]))
     assert "Importée" in page.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_sheet_says_the_day_of_the_import(direction, login_client):
+    """R56-14, D-823 : « Reçue le … à 00:00 » serait une heure que personne n'a notée."""
+    made = _closed(direction, occupant="Mme Exemple")
+    client = login_client(direction)
+    page = client.get(reverse("interventions:detail", args=[made.number])).content.decode()
+    today = f"{timezone.localdate():%d.%m.%Y}"
+    assert f"Reprise d'Excel le {today}</p>" in page
+    assert "Reçue le" not in page and "Mme Exemple" in page
+    # Une demande ordinaire, même datée de minuit, garde sa phrase.
+    usual = factories.intervention(direction)
+    Intervention.objects.filter(pk=usual.pk).update(created_at=made.created_at)
+    page = client.get(reverse("interventions:detail", args=[usual.number])).content.decode()
+    assert "Reçue le 04.03.2025 à 00:00" in page and "Reprise d'Excel" not in page
+
+
+@pytest.mark.django_db
+def test_a_worker_never_opens_an_imported_sheet(direction, technicien, login_client):
+    """Sans intervenant, et facturée : ni la fiche, ni l'occupant, ni la facture (D-823)."""
+    made = _closed(direction, invoice_ref="F-1", occupant="Mme Exemple")
+    for name in ("interventions:detail", "field:detail"):
+        answer = login_client(technicien).get(reverse(name, args=[made.number]))
+        assert answer.status_code in (403, 404)
+        assert "Mme Exemple" not in answer.content.decode()
 
 
 @pytest.mark.django_db

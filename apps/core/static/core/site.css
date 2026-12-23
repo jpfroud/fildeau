@@ -10330,8 +10330,10 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
    (les titres et les noms de colonnes ne se coupent plus au milieu d'un mot ; le tableau
    défile dans son cadre). */
 .tbl tbody th { vertical-align: top; }
-.tbl-import-errors { overflow-wrap: normal; }
-.tbl-import-errors td:last-child { overflow-wrap: anywhere; }
+/* Erreurs d'un fichier importé (constat R56-7, D-734) : une par ligne, dans l'encadré rouge commun ;
+   la consigne en gras, les lignes en écriture normale, séparées comme dans une liste. */
+.tbl-import-errors ul { margin: 0.4rem 0; padding: 0; font-weight: 400; list-style: none; }
+.tbl-import-errors li { padding: 0.4rem 0; border-top: 1px solid rgba(255, 138, 133, 0.2); }
 /* Planche T046 (SC-006) : une règle CSS « fill » l'emporte sur l'attribut fill="url(#…)" ; la
    seconde série a donc sa propre classe, sans fill, pour que ses hachures s'affichent, et un
    contour qui la dessine sur le fond sombre. */

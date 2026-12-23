@@ -53,20 +53,23 @@ class ImportForm(forms.Form):
 FORMAT_NAMES = {"xlsx": "Excel", "csv": "CSV"}
 
 
+def _models(kind) -> list[tuple[str, str]]:
+    """L'adresse et le nom de chaque modèle d'une sorte (F15 : « Excel » plutôt que « XLSX »)."""
+    return [
+        (
+            reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}),
+            FORMAT_NAMES.get(fmt, fmt.upper()),
+        )
+        for fmt in templates.FORMATS
+    ]
+
+
 def _cards() -> list[dict]:
     return [
         {
             "kind": kind,
             "notes": [*kind.notes, f"Colonnes obligatoires : {', '.join(kind.required)}."],
-            # F15 : « Excel » plutôt que « XLSX ».
-            "links": [
-                (
-                    fmt,
-                    reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}),
-                    FORMAT_NAMES.get(fmt, fmt.upper()),
-                )
-                for fmt in templates.FORMATS
-            ],
+            "links": _models(kind),
         }
         for kind in flow.KINDS.values()
     ]
@@ -79,6 +82,8 @@ def _render(request, form, *, preview=None, error="", waiting=0):
         "title": "Import",
         "form": form,
         "preview": preview,
+        # Colonnes obligatoires absentes : le modèle où recopier ses lignes (R56-12, D-734).
+        "models": _models(preview.kind) if preview and preview.missing else [],
         "error": error,
         "cards": _cards(),
         # D-646 : la limite des sortes qui prennent moins de lignes, dite sous le formulaire.

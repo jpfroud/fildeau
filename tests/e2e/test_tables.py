@@ -152,7 +152,8 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
         "repertoire",
         _csv((*DIRECTORY, WIDE), ("Régie", client, "Rue", "1", "1200", "Genève", "x")),
     )
-    expect(page.locator("#apercu")).to_contain_text(f"Colonne inconnue : « {WIDE} »")
+    # Une colonne que l'import ne reprend pas ne bloque plus : elle est nommée (R56-12).
+    expect(page.locator(".tbl-import-left")).to_have_text(f"Colonne non reprise : « {WIDE} ».")
     _fits(page, DESK)
     _check(
         page,
@@ -253,11 +254,13 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     wrong[2] = (*rows[2][:7], _day(30), rows[2][8])  # ligne 4 : date à venir
     wrong[7] = (rows[7][0], f"Inconnue {token}", *rows[7][2:])  # ligne 9 : client absent
     _check(page, "interventions", _csv(INTERVENTIONS, *wrong))
-    found = page.locator(".tbl-import-errors")
-    expect(found.locator("tbody th")).to_have_count(2)
-    assert sorted(found.locator("tbody th").all_inner_texts(), key=int) == ["4", "9"]
-    expect(found).to_contain_text("Date d'intervention")
-    expect(found).to_contain_text("Nom du client")
+    # Chaque erreur dit la ligne, la personne et la valeur lue (R56-7).
+    found = page.locator(".tbl-import-errors li")
+    expect(found).to_have_count(2)
+    expect(found.nth(0)).to_contain_text(re.compile(r"^Ligne 4\b"))
+    expect(found.nth(0)).to_contain_text(f"Date d'intervention « {_day(30)} » : ")
+    expect(found.nth(1)).to_contain_text(re.compile(r"^Ligne 9\b"))
+    expect(found.nth(1)).to_contain_text(f"Nom du client « Inconnue {token} » : ")
     expect(page.get_by_role("button", name="Importer")).to_have_count(0)
     _fits(page, back)
     content = _csv(INTERVENTIONS, *rows)

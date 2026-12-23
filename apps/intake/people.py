@@ -404,6 +404,15 @@ def persons_at(line: str, folded: str) -> list[tuple[int, int]]:
     return found
 
 
+def _only_numbers(line: str) -> bool:
+    """Une ligne qui ne porte que des numéros de téléphone."""
+    return (
+        len(line) <= NEAR_NAME
+        and _PHONE.search(line) is not None
+        and not _PHONE.sub("", line).strip(" /;,.-")
+    )
+
+
 class _Phones:
     """Numéros du contact dans un texte, sans celui de la régie ni ceux d'un autre contact."""
 
@@ -417,6 +426,10 @@ class _Phones:
         self.numbers: dict[str, str] = {}
         self.other_lines = {other.line for other in others}
         self.other_groups = {other.group for other in others}
+        if contact is not None:
+            # « Tél. concierge » n'est jamais au locataire, même sans concierge nommé, ni l'inverse.
+            of_concierge = contact.group == CONCIERGE_GROUP
+            self.other_groups.add(TENANT_GROUP if of_concierge else CONCIERGE_GROUP)
 
     def take(self, index: int, start: int = 0, limit: int | None = None) -> None:
         """Numéros d'une ligne, jusqu'à un mot de la régie, d'un bureau ou d'un voisin."""
@@ -440,6 +453,7 @@ class _Phones:
             if other.line == contact.line and other.start >= contact.end:
                 limit = min(limit, other.start)
         self.take(contact.line, contact.end, limit)
+        told = contact.line if self.numbers else -1  # dernière ligne d'un téléphone du contact
         last = min(contact.line + 1 + LINES_BELOW, len(self.text.lines))
         for index in range(contact.line + 1, last):
             folded = self.text.folded[index]
@@ -449,9 +463,15 @@ class _Phones:
                 continue
             if labels.PROBLEM_START.match(folded) or _other_start(folded):
                 break
+            if told == index - 1 and _only_numbers(self.text.lines[index]):
+                self.take(index)  # le second numéro, seul sur la ligne du dessous (R01-10)
+                told = index
+                continue
             for begin, end in sentences(self.text.lines[index], folded):
                 if _PHONE_START.match(folded, begin):
+                    before = len(self.numbers)
                     self.take(index, begin, end)
+                    told = index if len(self.numbers) > before else told
 
     def reached(self) -> None:
         """« Elle est joignable au … », sur la ligne du contact ou plus bas."""

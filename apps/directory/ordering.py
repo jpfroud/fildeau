@@ -10,9 +10,7 @@ from django.db.models import Case, F, Func, Q, TextField, Value, When
 from django.db.models.functions import Coalesce, Collate, Lower, NullIf, RTrim
 
 # Gardées avec le nom qui les suit : « de Modèle », « von der Modèle ».
-_PARTICLES = (
-    "de|du|des|la|le|les|von|van|der|den|da|di|do|dos|das|del|della|el|zu|zum|zur|ten|ter"
-)
+_PARTICLES = "de|du|des|la|le|les|von|van|der|den|da|di|do|dos|das|del|della|el|zu|zum|zur|ten|ter"
 # Une entreprise garde son nom entier : « Immobilière Modèle SA » est à « I », pas à « S ».
 _FIRMS = "sa|sàrl|sarl|ag|gmbh|cie|ppe|fondation|société|coopérative|immobilière|régie|gérance"
 _FIRM = rf"\m(?:{_FIRMS})\M"
@@ -59,8 +57,8 @@ def numbered(field) -> Collate:
     return Collate(_replace(padded, "[0-9]*([0-9]{6})", r"\1", "g"), "C")
 
 
-def names(*, whole: Q | None = None) -> list:
-    """Par nom de famille, puis par prénom ; ``whole`` : ceux qui se rangent à leur nom entier,
+def family(*, whole: Q | None = None) -> Collate:
+    """Le nom de famille, avec sa particule ; ``whole`` : ceux qui se rangent à leur nom entier,
     comme une entreprise."""
     entire = {"then": F("name")}
     last = Func(
@@ -71,13 +69,19 @@ def names(*, whole: Q | None = None) -> list:
         default=Coalesce(_part("name", _FAMILY, "i"), F("name"), output_field=TextField()),
         output_field=TextField(),
     )
-    family = Case(
+    name = Case(
         *([When(whole, **entire)] if whole else []),
         When(name__iregex=_SPECIAL, then=special),
         default=last,
         output_field=TextField(),
     )
-    return [_letters(family), Collate(_replace("name_key", _TITLES, ""), "C"), "name_key", "pk"]
+    return _letters(name)
+
+
+def names(*, whole: Q | None = None) -> list:
+    """Par nom de famille, puis par prénom."""
+    first = Collate(_replace("name_key", _TITLES, ""), "C")
+    return [family(whole=whole), first, "name_key", "pk"]
 
 
 def addresses() -> list:

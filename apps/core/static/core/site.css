@@ -2330,6 +2330,9 @@ a.row-card::after {
 }
 @media (hover: hover) { a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); } }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
+/* « Vouliez-vous dire : … ? » (R09-9) : des noms à toucher, sur une ligne ou plusieurs. */
+.closest { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.9rem; margin: 0 0 1rem; }
+.closest a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; overflow-wrap: anywhere; }
 /* « Occupants » d'un logement (R09-15, R09-16, D-782) : les rangées d'« Interventions », juste
    dessous. Au téléphone, une carte : le nom et « Occupant actuel », ses dates, puis son numéro et
    « Modifier » ; dès 768 px, une rangée, chaque colonne à la même place d'un occupant à l'autre. */

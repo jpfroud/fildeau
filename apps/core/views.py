@@ -65,5 +65,8 @@ def search_page(request):
             group = provider.search(request.user, text)
             if group is not None and group.total:
                 groups.append(replace(group, key=key))
-    context = {"text": text, "short": short, "searched": bool(text) and not short}
-    return render(request, "core/search.html", context | {"groups": groups})
+    searched = bool(text) and not short
+    context = {"text": text, "short": short, "searched": searched, "groups": groups}
+    if searched and not groups:
+        context["closest"] = search.closest(text)
+    return render(request, "core/search.html", context)

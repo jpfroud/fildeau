@@ -11,7 +11,7 @@ import pytest
 from django.urls import reverse
 from django.utils.html import strip_tags
 
-from apps.directory import search
+from apps.directory import search, views
 from apps.directory.models import Building, Person, Requester, RequesterKind
 from apps.documents import places
 from tests import factories
@@ -80,6 +80,18 @@ def test_agencies_come_first_then_private_clients_by_family_name(office):
         "M. Paul Modèle",
         "Mme Rita Modèle",
     ]
+
+
+def test_the_letters_are_those_of_the_family_names(office, monkeypatch):
+    """D-769 : au-delà de dix pages, une lettre ; « M » n'est plus celle de « M. » et de « Mme »."""
+    monkeypatch.setattr(views, "BROWSE_PAGE", 2)
+    monkeypatch.setattr(views, "LETTER_PAGES", 2)
+    for name in ("M. Kai Modèle", "Mme Alex Exemple", "Mme Zoé Élan", "Mlle Ada de Zèbre", "(2)"):
+        factories.person(name)
+    page = office.get(reverse("directory:index") + "?tout=personnes").content.decode()
+    assert re.findall(r"lettre=([\w-]+)", page) == ["0-9", "d", "e", "m"]
+    shown = _shown(office, reverse("directory:index") + "?tout=personnes&lettre=e")
+    assert shown == ["Mme Zoé Élan", "Mme Alex Exemple"]
 
 
 NUMBERS = ["1", "9", "10", "12", "12 bis", "12-14", "12A", "26", "101"]

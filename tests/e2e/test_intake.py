@@ -34,6 +34,11 @@ SCREENS = [
     ),
 ]
 
+# Le nom d'un fichier et la suite de sa phrase s'écrivent l'un sur l'autre.
+COVERED_BY_THE_REST = """name => [...name.getClientRects()].some(a =>
+  [...name.parentElement.querySelector(".hint").getClientRects()].some(b =>
+    a.left < b.right && b.left < a.right && a.top + 2 < b.bottom && b.top + 2 < a.bottom))"""
+
 pytestmark = pytest.mark.e2e
 
 
@@ -204,6 +209,67 @@ def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: 
     else:
         expect(frame).to_have_count(0)
         expect(page.locator(".document-pane")).to_be_hidden()
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_a_bon_for_a_new_tenant_keeps_his_name_and_the_directory_follows(page: Page, screen):
+    """R09-1 : choisir le logement connu remettait l'ancienne occupante à la place du locataire
+    écrit sur le bon, sans un mot ; l'ouvrier appelait quelqu'un qui a déménagé."""
+    word = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8)).capitalize()
+    former, newcomer = f"Mme Ancienne {word}", f"M. Nouveau {word}"
+    name, phone = page.locator("#id_contact_name"), page.locator("#id_contact_phone")
+    save = page.get_by_role("button", name="Enregistrer l'intervention")
+
+    def receive(tenant: str, number: str, problem: str) -> None:
+        pdf = samples.text_pdf(
+            f"Régie {word}",
+            "Quai de la Gérance 1, 1001 Exempleville",
+            "Tél. gérance 022 000 00 10",
+            f"Bon de travail n° BT-{secrets.randbelow(10**6):06d}",
+            f"Immeuble : Rue {word} 14, 1000 Exempleville",
+            "Étage : 3e",
+            "Logement : 31",
+            f"Locataire : {tenant}",
+            f"Téléphone : {number}",
+            "Problème :",
+            problem,
+        )
+        _inbox(page)
+        _deposit(page, f"bon-{secrets.token_hex(4)}.pdf", "application/pdf", pdf)
+        page.get_by_role("link", name="Créer l'intervention").click()
+        expect(name).to_have_value(tenant)
+        expect(phone).to_have_value(number)
+
+    _login(page, "bureau.demo")
+    receive(former, "078 000 91 01", "Évier bouché.")
+    save.click()
+    expect(page).to_have_url(NUMBER)
+
+    receive(newcomer, "078 000 91 02", "Robinet de la baignoire à changer.")
+    known = page.locator("#suggest-location button", has_text="Logement 31, étage 3")
+    expect(known).to_contain_text(former)
+    known.click()
+    expect(page.locator("#picker-location.chosen")).to_contain_text("Logement 31, étage 3")
+    expect(name).to_have_value(newcomer)
+    expect(phone).to_have_value("078 000 91 02")
+    if screen == "1280":  # repliées au téléphone : le nom du bon joint, sans la suite par-dessus
+        assert not page.locator(".file-pair > p.field > strong").evaluate(COVERED_BY_THE_REST)
+    save.click()
+    expect(page).to_have_url(NUMBER)
+
+    # Le répertoire ne change jamais tout seul : une question, puis un toucher (D-782).
+    question = page.get_by_role("region", name="Occupant du logement")
+    expect(question).to_contain_text(f"Le répertoire note encore {former}")
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    question.get_by_role("button", name=f"{newcomer} y habite maintenant").click()
+    expect(question).to_have_count(0)
+    page.get_by_role("link", name="Logement 31, étage 3").first.click()
+    now = page.get_by_role("listitem").filter(has_text="Occupant actuel")
+    expect(now).to_contain_text(newcomer)
+    before = page.get_by_role("listitem").filter(has_text=former)
+    expect(before).to_be_visible()
+    expect(before).not_to_contain_text("Occupant actuel")
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})

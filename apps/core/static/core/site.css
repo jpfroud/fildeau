@@ -3461,6 +3461,8 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Une rangée de tuiles, puis une rangée d'aides : la même hauteur dans une rangée, qu'un titre ou
    une aide prenne une ligne ou trois (recette). */
 .file-pair > .field { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
+/* Une phrase, pas une tuile (le bon déjà joint) : en sous-grille, son nom s'écrivait sur la suite. */
+.file-pair > p.field { display: block; overflow-wrap: anywhere; }
 /* Sur un ordinateur, pointeur fin qui survole (C-F8, point 19 de f4) : ni appareil photo ni
    micro du clavier ; « Prendre une photo » et l'aide de la dictée se cachent, « Choisir des
    photos » prend la rangée. Le téléphone et la tablette les gardent. */

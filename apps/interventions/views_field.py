@@ -993,7 +993,8 @@ def visit(request, number):
     form = VisitForm(next_day=next_day, initial=CLOSED_DOOR if "acces" in request.GET else None)
     if request.method == "POST":
         form = VisitForm(request.POST, request.FILES or None, next_day=next_day)
-        if posted and (timer is None or posted != timer.reference):
+        moved = posted and (timer is None or posted != timer.reference)
+        if moved and not _is_settled(intervention, form):
             # Heures d'un démarrage qui n'est plus celui en marche (arrêté, ou repris, par un
             # collègue) : rien n'est enregistré, la page revient avec l'état du moment, sans
             # « Choisissez au moins un intervenant. » (relecture de R10-5).
@@ -1086,6 +1087,15 @@ VISIT_FIELDS = (
     "remark",
     "strokes",
 )
+
+
+def _is_settled(intervention, form) -> bool:
+    """L'intervention est finie, ou ce rapport est déjà arrivé (réponse perdue en route) : son
+    démarrage s'est arrêté pour cela. L'envoi suit alors sa route : « Déjà enregistré », ou la page
+    fermée avec ce qui n'est pas gardé, jamais « rien n'est enregistré »."""
+    if not intervention.is_field_open:
+        return True
+    return form.is_valid() and fieldwork.is_received(_token(form))
 
 
 def _summary_changed(request, shown, *, timer=None, now=None, next_day=None):

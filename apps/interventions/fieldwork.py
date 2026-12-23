@@ -217,6 +217,11 @@ def _replayed(current, actor, token) -> bool:
     return True
 
 
+def is_received(token) -> bool:
+    """Ce formulaire a déjà été enregistré : son nouvel envoi n'écrit rien (D-040)."""
+    return FieldSubmission.objects.filter(token=token).exists()
+
+
 def _store_token(current, actor, token) -> None:
     FieldSubmission.objects.create(token=token, intervention=current, actor=actor)
 

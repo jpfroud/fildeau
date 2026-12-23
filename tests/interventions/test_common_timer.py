@@ -307,6 +307,35 @@ def test_the_report_fills_the_running_hours_and_sends_them(
     assert fieldwork.running_timer(planned) is None
 
 
+def test_a_report_with_its_hours_sent_again_is_already_saved(clock, tom, planned):
+    """La réponse s'est perdue, le même rapport repart : son démarrage est arrêté par le premier
+    envoi, et la page dit « Déjà enregistré »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="11:15")
+    first = tom.post(_url("visit", planned), data)
+    assert "Rapport envoyé au bureau." in _after(tom, first)
+    again = _after(tom, tom.post(_url("visit", planned), data))
+    assert "Déjà enregistré" in again and "Le récapitulatif a changé" not in again
+    assert planned.visits.count() == 1
+    assert TimeEntry.objects.filter(intervention=planned).count() == 2
+
+
+def test_a_report_with_its_hours_after_a_colleague_finished(clock, tom, lou, planned):
+    """Un collègue a fini l'intervention, démarrage compris : la page dit qu'elle est fermée et ce
+    qui n'est pas gardé, sans proposer de l'envoyer encore."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    times = {"hours_timer": reference, "hours_start": "10:00", "hours_end": "11:15"}
+    late = _report(planned, **times)
+    assert lou.post(_url("visit", planned), _report(planned, **times)).status_code == 302
+    page = _after(tom, tom.post(_url("visit", planned), late))
+    assert "Le récapitulatif a changé" not in page and "gardé" in page
+    assert planned.visits.count() == 1
+
+
 def test_a_report_sent_after_midnight_keeps_the_hours_of_the_start_day(
     clock, tom, planned, technicien, technicien_b
 ):

@@ -189,6 +189,8 @@ def test_continue_keeps_the_job_planned_for_the_remaining_days(
     )
     page = _after(tom, tom.post(_url("visit", job), data))
     assert "Rapport envoyé au bureau. Ce travail continue mardi 05.01." in page
+    # Le même envoi, sa réponse perdue : l'intervention est encore ouverte, rien ne s'ajoute.
+    assert "Déjà enregistré" in _after(tom, tom.post(_url("visit", job), data))
     job.refresh_from_db()
     assert job.status == Status.PLANIFIEE
     assert (job.appointment_start_date, job.appointment_end_date) == (MONDAY, WEDNESDAY)

@@ -14,10 +14,10 @@ from dataclasses import dataclass, field, replace
 
 from apps.core.site_settings import current_settings
 from apps.directory import normalize
-from apps.directory.models import Building, Requester, RequesterKind
+from apps.directory.models import Building, Requester
 
 from .body import KEPT, clean, message_part
-from .models import ProposedFrom, ReadFrom, SenderMemory
+from .models import ProposedFrom, ReadFrom
 from .people import (
     MAX_PHONES,
     Contact,
@@ -31,18 +31,8 @@ from .people import (
 )
 from .places import Address, read_addresses
 from .problems import Screen, letter_in, problem_in, told_in
-from .words import LEGAL_FORMS, MAX_TEXT, MIN_NAME, Lines, lines_of, prepared, work_part
-
-# Messageries publiques : leur domaine ne désigne pas une régie (R5).
-PUBLIC_DOMAINS = frozenset({
-    "aol.com", "bluemail.ch", "bluewin.ch", "free.fr", "gmail.com", "gmx.ch", "gmx.com",
-    "gmx.de", "gmx.net", "googlemail.com", "hispeed.ch", "hotmail.ch", "hotmail.com",
-    "hotmail.fr", "icloud.com", "ik.me", "laposte.net", "live.com", "mac.com", "mail.com",
-    "me.com", "msn.com", "netplus.ch", "orange.fr", "outlook.com", "outlook.fr", "pm.me",
-    "proton.me", "protonmail.ch", "protonmail.com", "sunrise.ch", "swissonline.ch",
-    "tutanota.com", "vtxnet.ch", "wanadoo.fr", "web.de", "yahoo.com", "yahoo.fr",
-    "yandex.com",
-})  # fmt: skip
+from .requesters import from_sender, from_text, names_of
+from .words import MAX_TEXT, Lines, lines_of, prepared, work_part
 
 _REFERENCE = re.compile(
     r"\b(?:bons? de travail|ordre de travail|n[°º] de bon|no de bon|n[°º] du bon|bon n[°º]|"
@@ -112,69 +102,6 @@ class Proposal:
         }
 
 
-# Régie -----------------------------------------------------------------------------------
-
-
-def _regies():
-    return Requester.objects.filter(kind=RequesterKind.REGIE)
-
-
-def _single(queryset) -> Requester | None:
-    found = list(queryset.order_by("pk")[:2])
-    return found[0] if len(found) == 1 else None
-
-
-def _from_sender(sender: str) -> tuple[Requester | None, str]:
-    if not sender or "@" not in sender:
-        return None, ""
-    memory = (
-        SenderMemory.objects.filter(address=sender, ambiguous=False)
-        .select_related("requester")
-        .first()
-    )
-    if memory and memory.requester.kind == RequesterKind.REGIE:
-        return memory.requester, ProposedFrom.SENDER
-    if found := _single(_regies().filter(email__iexact=sender)):
-        return found, ProposedFrom.EMAIL
-    domain = sender.rsplit("@", 1)[1]
-    if (
-        domain
-        and domain not in PUBLIC_DOMAINS
-        and (found := _single(_regies().filter(email__iendswith=f"@{domain}")))
-    ):
-        return found, ProposedFrom.DOMAIN
-    return None, ""
-
-
-def _keys(name_key: str) -> set[str]:
-    keys = {name_key}
-    words = name_key.split()
-    while len(words) > 1 and words[-1] in LEGAL_FORMS:
-        words = words[:-1]
-        keys.add(" ".join(words))
-    return {key for key in keys if len(key) >= MIN_NAME}
-
-
-def _from_text(text: str) -> Requester | None:
-    """Nom normalisé d'une régie du répertoire trouvé dans le texte, le plus long d'abord."""
-    haystack = f" {normalize.text(text[:MAX_TEXT])} "
-    if haystack.isspace():
-        return None
-    best: tuple[int, int] | None = None  # (longueur, régie)
-    tie = False
-    for pk, name_key in _regies().values_list("pk", "name_key"):
-        for key in _keys(name_key):
-            if f" {key} " not in haystack:
-                continue
-            if best is None or len(key) > best[0]:
-                best, tie = (len(key), pk), False
-            elif len(key) == best[0] and pk != best[1]:
-                tie = True
-    if best is None or tie:
-        return None
-    return Requester.objects.get(pk=best[1])
-
-
 # Référence -------------------------------------------------------------------------------
 
 
@@ -235,18 +162,18 @@ def _located(address: Address) -> tuple[Address, Building | None]:
 # Ensemble --------------------------------------------------------------------------------
 
 
-def propose(text: str, sender: str = "", body: str = "") -> Proposal:
+def propose(text: str, sender: str = "", body: str = "", *, sender_name: str = "") -> Proposal:
     """Propositions d'un bon : texte du PDF d'abord, partie du message du corps ensuite.
 
     Régie (expéditeur retenu, adresse, domaine, nom lu), référence et adresse (spéc. 009) ;
     contact sur place, téléphone, étage et problème avec leur provenance (spéc. 026). Le corps
-    n'est donné que pour un e-mail qui n'apporte que ce bon (D-447, D-449)."""
+    n'est donné que pour un e-mail qui n'apporte que ce bon (D-447, D-746)."""
     message = message_part(clean(body, MAX_TEXT)[0]) if body else ""
     pdf, mail = prepared(work_part(text)), prepared(message)
-    requester, provenance = _from_sender(sender)
+    requester, provenance = from_sender(sender)
     if requester is None:
         for source in (text, message):
-            if source.strip() and (requester := _from_text(source)):
+            if source.strip() and (requester := from_text(source)):
                 provenance = ProposedFrom.TEXT
                 break
     proposal = Proposal(requester=requester, proposed_from=provenance)
@@ -255,11 +182,7 @@ def propose(text: str, sender: str = "", body: str = "") -> Proposal:
     )
     mail = _read_address(proposal, pdf, mail, requester)
     _read_four(proposal, pdf, mail, requester)
-    screen = Screen(
-        [requester.name] if requester else [],
-        requester.phone if requester else "",
-        requester.address if requester else "",
-    )
+    screen = Screen.of(requester, names_of(sender_name, sender))
     proposal.problem = problem_in(pdf, screen) or told_in(letter_in(pdf), screen)
     proposal.problem_from = ReadFrom.PDF
     if not proposal.problem:

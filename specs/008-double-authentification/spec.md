@@ -45,7 +45,7 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 1. **Given** un compte Bureau sans application qui se connecte pour la première fois depuis la mise en ligne, **When** le mot de passe est juste, **Then** la personne arrive sur la page demandée, avec un message « … avant le <date dans 7 jours> … », et la date limite est notée au journal.
 2. **Given** la page « Double authentification » d'un compte sans application, **When** elle s'affiche, **Then** elle montre un code QR produit par le serveur, la clé en clair à recopier, un lien « Ajouter à l'application » et un champ pour le code ; recharger la page garde le même code QR.
 3. **Given** le code QR affiché, **When** la personne saisit le code juste de son application, **Then** la double authentification est active, 10 codes de secours s'affichent une seule fois, et l'activation est au journal ; **When** le code est faux, **Then** rien n'est activé et un message dit quoi vérifier (l'heure du téléphone).
-4. **Given** un compte Bureau sans application dont la date limite est passée, **When** son mot de passe juste est saisi, **Then** la connexion est refusée avec « demandez à la direction de rouvrir l'accès », et le refus est au journal ; de même pour une personne de la Direction, si une autre peut réinitialiser la sienne.
+4. **Given** un compte Bureau sans application dont la date limite est passée, **When** son mot de passe juste est saisi, **Then** la connexion est refusée avec « Demandez à la Direction de la réinitialiser », et le refus est au journal ; de même pour une personne de la Direction, si une autre peut réinitialiser la sienne.
    **Given** la seule personne de la Direction, date limite passée, **When** son mot de passe juste est saisi, **Then** elle arrive sur l'activation, aucune autre page ne s'ouvre avant le code juste, et le journal le note ; **When** le mot de passe est faux, **Then** la page est celle d'un compte qui n'existe pas (D-720).
 5. **Given** une session ouverte pendant le délai, **When** la date limite passe, **Then** toute page renvoie vers l'activation (seules l'activation, le changement de mot de passe et la déconnexion restent permises ; le logo de l'en-tête s'affiche), jusqu'à l'activation.
 
@@ -161,7 +161,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 **Activation et code QR**
 
 - **FR-006**: La page « Double authentification » DOIT afficher, pour un compte sans application, un code QR produit par le serveur (aucun service externe), la clé en clair groupée par 4 caractères, un lien `otpauth://` et un champ pour le code ; la clé en attente DOIT rester la même, dans la session qui l'a affichée, tant qu'elle n'est pas confirmée ; affichée dans une autre session, la page DOIT en créer une nouvelle, et seule la session qui a affiché la clé en attente DOIT pouvoir l'activer (revue de sécurité de la PR 29 : une clé copiée pendant le délai par quelqu'un qui connaît le mot de passe ne doit jamais devenir l'application active).
-- **FR-007**: L'activation DOIT exiger un code juste de la nouvelle application ; elle DOIT alors produire 10 codes de secours affichés une seule fois, et être journalisée.
+- **FR-007**: L'activation DOIT exiger un code juste de la nouvelle application ; elle DOIT alors produire 10 codes de secours affichés une seule fois, et être journalisée. La page des codes DOIT permettre de les copier, de les enregistrer dans un fichier fait dans la page (sans nom ni identifiant, jamais renvoyé par le serveur) et, à l'ordinateur, de les imprimer ; elle DOIT demander de cocher « Je les ai gardés dans un endroit sûr » avant de continuer (D-724).
 - **FR-008**: Les paramètres des codes DOIVENT être ceux que toutes les applications courantes acceptent : HMAC-SHA1, 6 chiffres, 30 secondes ; secret de 160 bits tiré au hasard ; le nom affiché dans l'application est le nom de l'entreprise des Réglages, sinon « Fildeau », suivi de l'identifiant.
 
 **Connexion**
@@ -175,7 +175,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 **Codes de secours**
 
 - **FR-014**: Un code de secours DOIT être accepté à la place du code de l'application, sur une page à part, quelle que soit la casse et avec ou sans tiret ou espace ; chaque code NE DOIT servir qu'une fois, y compris en cas d'envois simultanés ; l'usage est journalisé et le nombre de codes restants est affiché.
-- **FR-015**: La personne DOIT pouvoir remplacer tous ses codes de secours par 10 nouveaux, après confirmation par un code de moins de 15 minutes ; les anciens cessent alors de fonctionner (journal).
+- **FR-015**: La personne DOIT pouvoir remplacer tous ses codes de secours par 10 nouveaux, après confirmation par un code de moins de 15 minutes ; les anciens cessent alors de fonctionner (journal). Leur page est celle de FR-007.
 - **FR-016**: Les codes de secours NE DOIVENT être conservés que sous forme d'empreinte salée et dépendante d'une clé du serveur ; ils NE DOIVENT jamais être réaffichés.
 
 **Changement de téléphone et réinitialisation**
@@ -189,7 +189,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 - **FR-021**: Les secrets des applications (actifs et en attente) DOIVENT être chiffrés dans la base par une clé dérivée de la clé secrète Django (aucun nouveau secret à créer) ; une ancienne clé gardée dans les clés de secours de Django DOIT encore permettre de les lire.
 - **FR-022**: Aucun secret, code ni code de secours NE DOIT apparaître dans les journaux (journal de l'application, journaux du serveur, rapports d'erreur), dans une adresse (URL) ni dans la session ; les pages qui en montrent ne DOIVENT pas être gardées en cache.
-- **FR-023**: Les nouvelles pages DOIVENT suivre le système de design en place (comme la page de connexion), fonctionner sans script côté connexion, au téléphone (aucun défilement horizontal, cibles de 44 px) et au bureau, avec des libellés, des messages d'erreur liés aux champs, un clavier numérique pour le code et une alternative textuelle au code QR.
+- **FR-023**: Les nouvelles pages DOIVENT suivre le système de design en place (comme la page de connexion), fonctionner sans script côté connexion, au téléphone (aucun défilement horizontal, cibles de 44 px) et au bureau, avec des libellés, des messages d'erreur liés aux champs, un clavier numérique pour le code, le curseur dans son champ à l'ouverture (D-723) et une alternative textuelle au code QR.
 - **FR-024**: Le choix du rôle NE DOIT plus proposer de valeur vide ; « Technicien » DOIT être proposé par défaut à la création d'un compte.
 
 ### Key Entities

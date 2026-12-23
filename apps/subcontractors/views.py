@@ -16,11 +16,12 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts import lockout
 from apps.accounts.forms import ProvisionalPasswordForm
-from apps.accounts.models import Company, User
+from apps.accounts.models import Company, User, access_end_days
 from apps.core import sections
 from apps.core.policies import access_policy
 from apps.core.search import MAX_LENGTH, full_text, matching, words
 from apps.interventions import planning
+from apps.worksites import crew
 from apps.worksites.access import worksites_visible_to
 
 from . import labels, services
@@ -72,9 +73,9 @@ def _subcontractor(pk) -> User:
 @require_http_methods(["GET"])
 def subcontractor_list(request):
     """Onglet « Sous-traitants » (FR-007) au style des listes de s1-16 : filtres, recherche
-    par début de mot (nom, prénom, entreprise ; sans accents), pages de 50. Quatre lectures,
+    par début de mot (nom, prénom, entreprise ; sans accents), pages de 50. Six lectures,
     quel que soit le nombre de rangées : nombre de comptes de chaque filtre, comptes avec
-    entreprise et double authentification, nombre de pages, nombre de chantiers."""
+    entreprise et double authentification, nombre de pages, puis celles de ``labels.rows``."""
     today = timezone.localdate()
     chosen = request.GET.get("etat", DEFAULT_FILTER)
     if chosen not in dict(FILTERS):
@@ -99,13 +100,12 @@ def subcontractor_list(request):
     elif chosen == "termines":
         people = people.filter(access_ends_on__lt=today)
     page = Paginator(people, PAGE_SIZE).get_page(_number(request.GET.get("page")))
-    counts = services.worksite_counts(page.object_list)
     keep = {"etat": chosen} | ({"q": query} if query else {})
     return render(
         request,
         "subcontractors/list.html",
         {
-            "rows": [labels.row(person, counts, today) for person in page.object_list],
+            "rows": labels.rows(page.object_list, today),
             "page": page,
             "page_query": urlencode(keep),
             "filters": [(name, label, totals[name]) for name, label in FILTERS],
@@ -145,9 +145,10 @@ def detail(request, pk):
     étapes ; une étape non terminée qui finit après la fin d'accès est signalée."""
     person = _subcontractor(pk)
     today = timezone.localdate()
-    access, tone = labels.access(person, today)
+    access, tone = labels.access(person, today, access_end_days([person])[person.pk])
+    # Un chantier facturé n'avance plus : son accès n'y manque à personne.
     steps = [
-        (step, not step.is_done and step.end_date > person.access_ends_on)
+        (step, crew.ends_early(person, step) and not step.worksite.is_invoiced)
         for step in services.steps_of(person)
     ]
     return render(

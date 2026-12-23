@@ -107,7 +107,7 @@ def test_check_then_import_creates_the_lines_and_says_so(boss):
     data = {"sorte": "articles", "fichier": _articles(*ROWS), "jeton": token}
     response = boss.post(reverse("tables:import_run"), data, follow=True)
     assert response.redirect_chain[-1][0] == reverse("tables:import")
-    assert "2 articles créés, 0 déjà présents" in response.content.decode()
+    assert "2 articles créés, 0 déjà présent" in response.content.decode()
     assert Article.objects.count() == 2
 
 

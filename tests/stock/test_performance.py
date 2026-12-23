@@ -102,6 +102,7 @@ def _pages(item, site) -> dict:
         ),
         "mouvements cherchés": ("office", reverse("stock:movements"), {"q": "essai"}, {}),
         "recherche du téléphone": ("field", take, {"q": "essai"}, HTMX),
+        "famille au téléphone": ("field", take, {"famille": item.family_id}, {}),
         "prise et prises du jour": ("field", take, {}, {}),
         "prise d'un article": ("field", take, {"article": item.pk, "chantier": site.number}, {}),
         "encadré du chantier": ("field", sheet, {"onglet": "etapes"}, {}),

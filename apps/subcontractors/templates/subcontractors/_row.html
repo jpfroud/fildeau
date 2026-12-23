@@ -7,4 +7,6 @@
     <span class="sub-meta"><span>{{ row.worksites }}</span>{% if row.two_factor %}<span>{{ row.two_factor }}</span>{% endif %}</span>
     <span class="status status--{{ row.tone }}">{{ row.access }}</span>
   </a>
+  {# Sous la rangée, qui est déjà un lien : son accès finit avant une de ses étapes (R40-4, D-684). #}
+  {% if row.short %}<p class="sub-short i-alert"><span>Une étape finit après son accès{% dot %}<a href="{% url 'subcontractors:edit' row.person.pk %}">Prolonger l'accès<span class="visually-hidden"> {{ row.person.display_name|de }}</span></a></span></p>{% endif %}
 </li>

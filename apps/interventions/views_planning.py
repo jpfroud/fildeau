@@ -22,6 +22,7 @@ from . import (
     activities,
     agenda,
     extensions,
+    fieldwork,
     library,
     meetings,
     planning,
@@ -100,15 +101,41 @@ def _field_home(request, user, today, context) -> None:
     # bouton vert sur la prochaine à démarrer, sauf si une autre est déjà en cours (D-359).
     context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"
     lead = lists.lead
-    if lead is not None and lead.intervention.status == Status.PLANIFIEE:
-        context["start_number"] = lead.intervention.number
-        context["start_form"] = StartForm()
+    if lead is not None:
+        _lead_action(user, lead.intervention, context)
     # « Ajouter des photos » (D-119, FR-040) : dans la carte de chaque intervention en cours
     # où il intervient, comme « Démarrer » dans la sienne (T-E1, D-359) ; rien au-dessus.
     shown = (*lists.today, *lists.late, *lists.upcoming)
     context["photo_numbers"] = {
         entry.intervention.number for entry in shown if entry.intervention.status == Status.EN_COURS
     }
+
+
+def _lead_action(user, job, context) -> None:
+    """Le bouton de la carte en tête du jour (D-359) : « Démarrer » une intervention planifiée ;
+    un travail déjà en cours (recette R14-2, D-757) : « En cours depuis 07:40 » et « Terminer »
+    si le temps tourne, sinon le bouton vert « Reprendre le travail », comme sur la fiche."""
+    if job.status == Status.PLANIFIEE:
+        context["start_number"] = job.number
+        context["start_form"] = StartForm()
+    elif job.status == Status.EN_COURS:
+        timer = fieldwork.running_timer(job, user)
+        if timer is None:
+            context["resume_number"] = job.number
+            context["start_form"] = StartForm()
+        else:
+            context["running_number"] = job.number
+            context["running_since"] = _since(timer, user)
+
+
+def _since(timer, user) -> str:
+    """« 07:40 » ; « le 21.12 à 07:40 » s'il date d'un autre jour ; le nom du collègue qui l'a
+    démarré, entre parenthèses."""
+    when = timezone.localtime(timer.started_at)
+    text = f"{when:%H:%M}" if when.date() == timezone.localdate() else f"le {when:%d.%m à %H:%M}"
+    if timer.worker.pk != user.pk:
+        text += f" ({timer.worker.display_name})"
+    return text
 
 
 def _person(request):

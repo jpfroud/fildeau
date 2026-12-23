@@ -118,8 +118,9 @@ def _import(content, user):
 
 
 def test_the_import_creates_everything_and_says_so(direction):
-    done = _import(_file(_row("Mitigeur", "4"), _row("Vanne", "2,5")), direction)
-    assert done.summary == "2 articles créés, 0 déjà présents"
+    tube = ("Robinetterie", "Tube", "m", "2,5", "", "")
+    done = _import(_file(_row("Mitigeur", "4"), tube), direction)
+    assert done.summary == "2 articles créés, 0 déjà présent"
     entry = AuditEntry.objects.get(action="import.done")
     assert (entry.object_type, entry.object_id, entry.new_value) == (
         "import",
@@ -135,7 +136,7 @@ def test_sending_the_same_file_again_adds_nothing(direction):
     content = _file(_row("Mitigeur"), _row("Vanne"))
     _import(content, direction)
     again = _import(content, direction)
-    assert again.summary == "0 articles créés, 2 déjà présents"
+    assert again.summary == "0 article créé, 2 déjà présents"
     assert Article.objects.count() == 2
 
 
@@ -189,7 +190,7 @@ def test_the_summary_agrees_with_each_kind():
     assert flow.summary(flow.KINDS["repertoire"], 1, 3) == (
         "1 ligne du répertoire créée, 3 déjà présentes"
     )
-    assert flow.summary(flow.KINDS["chantiers"], 0, 1) == "0 chantiers créés, 1 déjà présent"
+    assert flow.summary(flow.KINDS["chantiers"], 0, 1) == "0 chantier créé, 1 déjà présent"
     assert flow.summary(flow.KINDS["interventions"], 2, 1) == (
         "2 interventions créées, 1 déjà présente"
     )
@@ -246,7 +247,7 @@ def test_interventions_without_an_order_are_imported_all_or_nothing(direction):
     right = files.csv_bytes([JOB_HEAD, _job("Mitigeur changé.", reference="F-1"), _job("Joint.")])
     token = flow.verify(interventions.KIND, "i.csv", right, direction).token
     done = flow.run(interventions.KIND, "i.csv", right, direction, token)
-    assert done.summary == "2 interventions créées, 0 déjà présentes"
+    assert done.summary == "2 interventions créées, 0 déjà présente"
     assert sorted(Intervention.objects.values_list("status", flat=True)) == ["facturee", "terminee"]
     again = flow.run(
         interventions.KIND,
@@ -255,7 +256,7 @@ def test_interventions_without_an_order_are_imported_all_or_nothing(direction):
         direction,
         flow.verify(interventions.KIND, "i.csv", right, direction).token,
     )
-    assert again.summary == "0 interventions créées, 2 déjà présentes"
+    assert again.summary == "0 intervention créée, 2 déjà présentes"
 
 
 def test_a_thousand_interventions_in_under_30_seconds(direction):

@@ -46,7 +46,9 @@ def _paper(site, bureau, name="plan.pdf", *, content=None, kind=DocumentKind.PLA
 
 
 def _piece(intervention, bureau, name="schema.pdf", kind=AttachmentKind.DOCUMENT):
-    return add_attachment(intervention, test_files.pdf(name), kind=kind, actor=bureau)
+    """Une pièce montrée au technicien par le bureau (D-643) ; un bon, lui, reste au bureau."""
+    shown = kind != AttachmentKind.BON
+    return add_attachment(intervention, test_files.pdf(name), kind=kind, actor=bureau, shown=shown)
 
 
 def _row(user, source, item) -> catalog.Row:

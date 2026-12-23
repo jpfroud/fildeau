@@ -62,12 +62,17 @@ def visible_intervention(request, number):
 TO_PLAN = "Retour à « À planifier »"
 
 
+# Sous « Description », toujours : ni prix ni nom de régie à cet endroit (recette, R04-2, D-743).
+DESCRIPTION_READ = "Le technicien lit ce texte."
+
+
 def request_form_page(request, form, *, template="interventions/request_form.html", **context):
     """Formulaire d'une demande (FR-021) ; aussi celui d'un bon reçu, prérempli (spec 009, R3).
 
     Le gabarit d'un bon étend celui des demandes par deux blocs neutres (``form_intro``,
     ``work_order_field``) : ce gabarit-ci ne connaît pas l'app des bons.
     """
+    form.fields["description"].help_text = DESCRIPTION_READ
     context |= {"form": form, "pickers": form.pickers(), "common_places": COMMON_PLACES}
     return render(request, template, context)
 

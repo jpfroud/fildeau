@@ -25,7 +25,7 @@
                 <td class="row-place"><span class="row-street">{{ intervention.location.place|default:"—" }}</span></td>
               {% endif %}
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
-              <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% include "interventions/_row_go.html" %}</td>
+              <td class="row-end"><span class="pills"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}</span>{% include "interventions/_row_go.html" %}</td>
             </tr>
           {% endfor %}
         </tbody>

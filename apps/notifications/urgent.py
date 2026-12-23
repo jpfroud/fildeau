@@ -119,6 +119,20 @@ def available_workers(now: datetime, *, exclude=None) -> list:
 # Journal ---------------------------------------------------------------------------------------
 
 
+def unreached_text(people) -> str:
+    """Qui ne sera pas averti, en une phrase (constat R16-2) : personne sans appareil inscrit,
+    rien ne sonne chez elle ; vide quand chacun reçoit les notifications."""
+    people = list(people)
+    receiving = services.with_devices(people)
+    missing = [person for person in people if person.pk not in receiving]
+    if not missing:
+        return ""
+    if len(missing) == 1:
+        return f"{services.name_of(missing[0])} ne reçoit pas les notifications."
+    names = ", ".join(services.name_of(person) for person in missing)
+    return f"{len(missing)} ne reçoivent pas les notifications : {names}."
+
+
 def _journal(action: str, dispatch: UrgentDispatch, actor, value: str) -> None:
     """Journal de l'intervention (bureau seulement) : jamais le message ni la raison donnée."""
     record(

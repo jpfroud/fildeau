@@ -2,13 +2,13 @@
 
 Chaque route déclare une politique ; un test échoue si une route n'en a pas. Refus : page « Accès refusé » (403) pour un utilisateur connecté, redirection vers la connexion sinon. Politiques : `public` (sans connexion), `authenticated`, `office` (Direction ou Bureau), `direction`, `field` (intervenant, et seulement pour ses interventions), `office_or_field` (Direction, Bureau ou intervenant, avec un contrôle par objet : depuis L2, pour les pièces jointes).
 
-Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans être lu. Redirection vers la connexion, qui ramène à la page du formulaire (`HX-Redirect` pour HTMX) ; 405 pour une page publique sans formulaire. Seules lisent un envoi sans compte les pages de connexion (64 000 octets au plus, sinon 413) et la réception des traceurs (spécification 019).
+Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans être lu. Redirection vers la connexion, qui ramène à la page du formulaire (`HX-Redirect` pour HTMX, une lecture comprise, D-722) ; 405 pour une page publique sans formulaire. Seules lisent un envoi sans compte les pages de connexion (64 000 octets au plus, sinon 413) et la réception des traceurs (spécification 019).
 
 ## L0
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (429, 15 min, jamais prolongé par un essai) : page « Connexion bloquée » avec l'heure de la fin (D-712, D-713) ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié et la même heure, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556) : 403 avec la raison |
+| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (429, 15 min, jamais prolongé par un essai) : page « Connexion bloquée » avec l'heure de la fin (D-712, D-713) ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié et la même heure, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556 ; compte désactivé, D-722) : 403 avec la raison |
 | `/deconnexion/` | POST | authenticated | Ferme la session, retour à la connexion |
 | `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai ; après 5 essais faux du mot de passe actuel, 429 avec l'heure de reprise (D-555) |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; depuis L2 : résumé et planning pour le bureau, « Mon planning » pour un intervenant ; voir L2) |
@@ -55,7 +55,8 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/suggestions/<type>/` | GET | office | Fragment HTMX : propositions pendant la frappe (demandeurs, immeubles, lieux, personnes) ; pour un immeuble, le numéro tapé se compare au numéro de l'immeuble et le NPA à son NPA (D-740) |
 | `/suggestions/<type>/choix/` | GET | office | Fragment HTMX : sélecteur avec l'élément choisi, ou vide. Le choix d'un immeuble ramène aussi le lieu et le concierge, avec ce qui y est déjà écrit (`location_id`, `location_kind`, `floor`, `designation`, `concierge_id`, `concierge_name`, `concierge_phone`, envoyés par la page, D-740) ; `demandeur` prend l'adresse d'un client privé (D-731) ; `adresse=1` demande la ligne « Son adresse ». Le choix d'un lieu ne remplace pas un contact déjà écrit |
 | `/reglages/` | GET, POST | direction | Nom et logo de l'entreprise (FR-052) |
-| `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages |
+| `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages, lisible sur le fond noir (D-715) |
+| `/reglages/logo/papier/` | GET | direction | Le même, lisible sur le papier du rapport PDF : aperçu des réglages (D-715) |
 
 Les fichiers ne sont jamais servis par une adresse sous `/media/`. Les fiches de l'immeuble et du lieu sont des vues du répertoire ; leur historique est fourni par l'app `interventions`, qui s'enregistre au démarrage auprès du répertoire : `directory` n'importe ni n'appelle jamais `interventions` (frontière vérifiée par `tests/test_boundaries.py`).
 

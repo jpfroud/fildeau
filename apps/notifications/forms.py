@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.core.seen import SeenMixin
 from apps.interventions import workday
 from apps.interventions.models import duration_label
 from apps.staff import photos, presence
@@ -195,7 +196,7 @@ class AnswerForm(forms.Form):
     )
 
 
-class AlertDelayForm(forms.Form):
+class AlertDelayForm(SeenMixin, forms.Form):
     """Délai d'alerte au bureau (FR-021, D-219), réglé par la Direction."""
 
     alert_delay = forms.IntegerField(

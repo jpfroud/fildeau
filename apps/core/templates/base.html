@@ -1,4 +1,4 @@
-{% load static django_htmx shell texts %}<!doctype html>
+{% load static django_htmx people shell texts %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -107,7 +107,7 @@
         <details class="account-menu">
           <summary class="account-chip">
             <span class="visually-hidden">Mon compte :</span>
-            <span class="avatar" aria-hidden="true">{{ user|initials }}</span>
+            <span class="avatar" aria-hidden="true">{% person_initials user %}</span>
             <span class="account-text"><span class="account-name">{{ user.display_name }}</span><span class="account-org">{{ site_settings.company_name|default:user.get_role_display }}</span></span>
           </summary>
           <div class="account-panel">

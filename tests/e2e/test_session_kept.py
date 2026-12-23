@@ -17,6 +17,7 @@ pytestmark = pytest.mark.e2e
 PHONE = {"width": 375, "height": 812}
 ENDED = "Votre session est finie. Votre saisie est gardée sur cet appareil."
 BACK = "Votre saisie a été gardée : relisez-la, puis enregistrez."
+KEPT = "Votre saisie a été gardée."
 
 
 def _sign_in(page: Page, username: str) -> None:
@@ -68,6 +69,27 @@ def test_another_account_signing_in_sees_nothing_kept(new_context):
         "Object.keys(sessionStorage).filter((key) => key.startsWith('fildeau-saisie:')).length"
     )
     assert kept == 0
+
+
+def test_a_search_once_signed_out_opens_the_sign_in_page_and_comes_back(new_context):
+    """R58-6, D-722 : les propositions se demandent pendant la frappe. Session finie, la page de
+    connexion s'ouvre entière, jamais dans la liste des propositions ; puis la saisie revient."""
+    context = new_context(viewport=PHONE)
+    page = context.new_page()
+    _login(page, "bureau.demo")
+    address = f"{BASE_URL}/interventions/nouvelle/"
+    page.goto(address)
+    page.get_by_label(_label("Description de la demande")).fill("Fuite pendant la recherche")
+
+    context.clear_cookies()
+    page.get_by_label(_label("Rue")).press_sequentially("Rue", delay=60)
+    _sign_in(page, "bureau.demo")
+    expect(page).to_have_url(address)
+    expect(page.get_by_role("status").filter(has_text=KEPT)).to_be_visible()
+    expect(page.get_by_label(_label("Description de la demande"))).to_have_value(
+        "Fuite pendant la recherche"
+    )
+    expect(page.get_by_label(_label("Rue"))).to_have_value(re.compile("^R"))
 
 
 def test_input_kept_more_than_an_hour_ago_is_dropped(new_context):

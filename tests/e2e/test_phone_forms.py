@@ -31,6 +31,10 @@ COMMON_PHONE = pytest.param(
     "390",
     marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
 )
+SMALL_ANDROID = pytest.param(
+    "360",
+    marks=pytest.mark.browser_context_args(viewport={"width": 360, "height": 780}),
+)
 DESK = pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 
 # Les quatre formulaires à deux dates des congés, absences et fermetures (D-429).
@@ -117,14 +121,15 @@ def _paired(page: Page, *names: str, beside: bool) -> list[dict]:
     return found
 
 
-@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE, SMALL_ANDROID])
 @pytest.mark.parametrize("username, address", TWO_DATES)
 def test_the_two_dates_share_a_line(page: Page, username: str, address: str, screen: str):
     """D-353, D-429 : « Premier jour » et « Dernier jour » sur une ligne au téléphone, vides,
-    remplis et en erreur ; l'un sous l'autre à 320 px, où une date serait coupée."""
+    remplis et en erreur ; l'un sous l'autre à 320 et à 360 px, où l'icône d'Android couvrait la fin
+    de l'année (R46-12)."""
     _login(page, username)
     page.goto(f"{BASE_URL}{address}")
-    beside = screen != "320"
+    beside = screen not in ("320", "360")
     _, last = _paired(page, "start_date", "end_date", beside=beside)
     assert last["help"], last
     page.locator("#id_start_date").fill("2027-09-24")
@@ -273,13 +278,19 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     page.goto(f"{BASE_URL}/suivi/?etat=toutes&adresse=Exemple")
     expect(toggle).to_contain_text("Filtrer (2)")
     expect(page.locator("form.filters")).to_be_hidden()
-    # Relecture du Safari d'iPhone (R-20) : les deux filtres écrits hors du pli, chacun avec
-    # « Retirer » (44 px au moins), qui garde l'autre.
-    shown = page.locator("ul.shown-filters > li")
-    expect(shown).to_have_text([re.compile("^État : Toutes"), re.compile("^Adresse : Exemple")])
-    for button in shown.get_by_role("link", name=re.compile("^Retirer")).all():
-        assert button.bounding_box()["height"] >= 44
-    shown.nth(1).get_by_role("link", name=re.compile("^Retirer")).click()
+    # Relecture du Safari d'iPhone (R-20) ; recette, R22-11 : les deux filtres écrits hors du pli,
+    # en étiquettes, sur une seule ligne à 440 px (44 px au moins) ; en toucher une garde l'autre.
+    shown = page.locator("ul.shown-filters").get_by_role(
+        "link", name=re.compile("^Retirer le filtre")
+    )
+    expect(shown).to_have_text([re.compile("État : Toutes$"), re.compile("Adresse : Exemple$")])
+    first, second = shown.nth(0).bounding_box(), shown.nth(1).bounding_box()
+    assert first["height"] >= 44 and second["height"] >= 44
+    assert screen != "440" or first["y"] == second["y"]
+    toggle.click()  # ouverts, les champs les disent déjà
+    expect(shown.first).to_be_hidden()
+    toggle.click()
+    shown.nth(1).click()
     expect(page).to_have_url(f"{BASE_URL}/suivi/?etat=toutes")
     expect(toggle).to_contain_text("Filtrer (1)")
 

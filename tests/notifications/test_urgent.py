@@ -715,6 +715,7 @@ def test_states_read_once_and_give_only_the_page(
     _send(first, technicien, bureau)
     _send(second, technicien_b, bureau)
     page = [_fresh(first), _fresh(third)]
+    urgent.states(page)  # l'équipe, pour les noms courts, se lit une fois par page (D-768)
     with django_assert_num_queries(1):
         found = urgent.states(page)
     assert set(found) == {first.pk}

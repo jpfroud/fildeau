@@ -115,6 +115,8 @@ def test_five_hundred_random_operations_keep_the_stock_right(
                     unit=rng.choice([unit for unit in UNITS if unit != article.unit]),
                     threshold=article.threshold,
                     location=article.location,
+                    counted=Decimal(rng.randint(0, 30)),
+                    seen=services.last_movement(article),
                 )
             elif operation == "entry":
                 services.entry(

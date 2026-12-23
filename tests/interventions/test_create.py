@@ -254,10 +254,10 @@ def test_missing_information_is_explained_in_french(office):
         "Indiquez la rue.",
         "Indiquez le NPA.",
         "Indiquez la localité.",
-        "Indiquez l&#x27;étage ou le logement",
         "Décrivez la demande.",
     ):
         assert message in page, message
+    assert "Indiquez l&#x27;étage" not in page  # facultatif (D-737)
     assert not Intervention.objects.exists()
 
 

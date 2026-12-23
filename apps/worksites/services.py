@@ -47,6 +47,7 @@ NOT_DONE = "Cette étape n'est pas terminée."
 # Fin annoncée par un sous-traitant (lot F11, FR-025, D-309).
 ANNOUNCE_DAYS = 366
 ANNOUNCE_PAST = "La fin annoncée ne peut pas être passée : choisissez aujourd'hui ou plus tard."
+ANNOUNCE_EARLY = "L'étape commence le {:%d.%m.%Y} : choisissez ce jour ou un jour plus tard."
 ANNOUNCE_FAR = "La fin annoncée tient dans l'année : 366 jours au plus à partir d'aujourd'hui."
 ANNOUNCE_DONE = "Cette étape est terminée : sa fin ne s'annonce plus."
 
@@ -387,7 +388,7 @@ def _team_changed(worksite: Worksite, actor) -> None:
     signals.team_changed.send(sender=Worksite, worksite=worksite, actor=actor)
 
 
-def _check_steps_open(worksite: Worksite) -> None:
+def check_steps_open(worksite: Worksite) -> None:
     """Gestes sur les étapes : refusés sur un chantier annulé ou facturé (D-224)."""
     if worksite.is_cancelled:
         raise ValidationError(CANCELLED)
@@ -417,7 +418,7 @@ def add_step(
     """Étape datée avec son équipe (FR-005) et son moment (spec 024 ; « Toute la journée » sans
     précision) ; refusée sur un chantier facturé ou annulé."""
     current = _locked(worksite)
-    _check_steps_open(current)
+    check_steps_open(current)
     step = Step(
         worksite=current,
         label=label,
@@ -450,7 +451,7 @@ def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
     """Libellé, dates, moment et équipe d'une étape non retirée ; au journal, élément par
     élément (le moment en une entrée)."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     unknown = set(values) - set(STEP_FIELDS) - set(MOMENT_FIELDS)
@@ -494,7 +495,7 @@ def remove_step(step: Step, *, actor) -> bool:
     """Retrait doux (FR-005) : seulement une étape non terminée, sans photo, observation ni
     travail supplémentaire (lot F7) non retirés."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         return False
     if current.done_at is not None:
@@ -540,7 +541,7 @@ def finish_step(step: Step, *, actor, without_photo: bool = False) -> Finish:
     n'est changé et le rappel est demandé. Le droit (équipe, responsable, bureau) est vérifié
     par la vue."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     if current.done_at is not None:
@@ -566,7 +567,7 @@ def reopen_step(step: Step, *, actor) -> bool:
     """Réouverture (FR-013) : l'étape redevient « En cours » ou « À venir » selon ses dates ;
     la fin et la réouverture restent au journal (qui, quand)."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     if current.done_at is None:
@@ -583,10 +584,13 @@ def reopen_step(step: Step, *, actor) -> bool:
     return True
 
 
-def check_announced_end(end: date, today: date) -> None:
-    """Fin annoncée de aujourd'hui à 366 jours (la règle du formulaire, relue par le service)."""
+def check_announced_end(step: Step, end: date, today: date) -> None:
+    """Fin annoncée de aujourd'hui à 366 jours, jamais avant le début de l'étape (R39-5, D-685) :
+    la règle du formulaire, relue par le service."""
     if end < today:
         raise ValidationError(ANNOUNCE_PAST)
+    if end < step.start_date:
+        raise ValidationError(ANNOUNCE_EARLY.format(step.start_date))
     if end > today + timedelta(days=ANNOUNCE_DAYS):
         raise ValidationError(ANNOUNCE_FAR)
 
@@ -598,12 +602,12 @@ def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
     caractères, trop pour « field »). Le droit (sous-traitant de l'équipe) est vérifié par la
     vue. Rend False si la même personne annonce la même date avec la même remarque."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     if current.done_at is not None:
         raise ValidationError(ANNOUNCE_DONE)
-    check_announced_end(end, timezone.localdate())
+    check_announced_end(current, end, timezone.localdate())
     if (current.announced_end, current.announced_note, current.announced_by_id) == (
         end,
         note,

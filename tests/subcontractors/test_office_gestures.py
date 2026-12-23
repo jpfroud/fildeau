@@ -79,7 +79,7 @@ def test_end_access_closes_everything_at_once(
     after = subcontractor_client.get("/sous-traitant/")
     assert after.status_code == 302 and after.url.startswith("/connexion/")
     page = html.unescape(office.get(url(subcontractor)).content.decode())
-    assert f"Accès terminé le {day(-1):%d.%m.%Y}" in page
+    assert f"Accès terminé le {day(0):%d.%m.%Y}" in page  # le jour du geste (R40-6, D-685)
     assert "Mettre fin à l'accès" not in page  # déjà terminé
 
 

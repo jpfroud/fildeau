@@ -32,7 +32,7 @@ SETUP_CHANGED = (
     "puis scannez le nouveau code QR."
 )
 UNREADABLE = (
-    "Votre double authentification ne peut plus être vérifiée : demandez à la direction de la "
+    "Votre double authentification ne peut plus être vérifiée : demandez à la Direction de la "
     "réinitialiser."
 )
 QR_TITLE = "Code QR à scanner avec l'application d'authentification"
@@ -45,6 +45,10 @@ def _refused(form, result, kind: str) -> int:
         return 200
     if not result.throttled:
         form.add_error("code", WRONG_APP_CODE if kind == two_factor.TOTP else WRONG_CODE)
+    if kind == two_factor.TOTP:
+        # Ce code ne servira plus : le champ revient vide, prêt pour le suivant (R58-8).
+        form.data = form.data.copy()
+        form.data["code"] = ""
     if result.retry_at is not None:
         form.add_error(
             None,

@@ -173,6 +173,17 @@ def test_an_inventory_never_counts_below_zero(item, bureau):
     )
 
 
+def test_a_changed_unit_counts_again_and_keeps_the_old_stock(item, bureau):
+    """D-693 : le stock redit dans la nouvelle unité, jamais sous zéro ; la note garde l'ancien."""
+    for quantity in (-8, 0, 8):
+        found = movement(item, bureau, kind=Kind.UNIT, quantity=quantity, balance=2, note="10 pce")
+        assert found.note == "10 pce"
+    refused(
+        "stock_movement_count_balance",
+        lambda: movement(item, bureau, kind=Kind.UNIT, quantity=-11, balance=-1),
+    )
+
+
 def test_a_starting_stock_is_its_own_balance(item, bureau):
     refused(
         "stock_movement_start_balance",

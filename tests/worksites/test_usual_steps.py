@@ -148,7 +148,8 @@ def test_the_direction_keeps_the_settings_tabs_on_this_page(login_client, direct
 
 def test_the_direction_finds_the_tab_among_the_settings(login_client, direction):
     page = login_client(direction).get(reverse("site_settings")).content.decode()
-    assert f'href="{SETTINGS}"' in page and "Étapes des chantiers" in page
+    # « Chantiers » : les dix onglets tiennent sur une rangée dès 1280 px (D-718).
+    assert f'<a href="{SETTINGS}">Chantiers</a>' in page
 
 
 # « Nouveau chantier » --------------------------------------------------------------------------

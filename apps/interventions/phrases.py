@@ -67,7 +67,7 @@ def appended(text: str, phrase_id) -> str:
     return combined
 
 
-def _lock() -> None:
+def lock() -> None:
     """Un seul changement de la liste à la fois (fin de la transaction : verrou rendu)."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_PHRASES])
@@ -93,7 +93,7 @@ def _journal(action: str, phrase, *, actor, field="", old="", new="") -> None:
 @transaction.atomic
 def create(text, *, actor) -> StockPhrase:
     text = clean_text(text)
-    _lock()
+    lock()
     _check_room()
     last = StockPhrase.objects.aggregate(last=Max("position"))["last"] or 0
     phrase = StockPhrase.objects.create(text=text, position=last + 1)
@@ -105,7 +105,7 @@ def create(text, *, actor) -> StockPhrase:
 def update(phrase_id: int, text, *, actor) -> bool:
     """Nouveau texte de la phrase ; faux s'il est inchangé. Les textes écrits ne changent pas."""
     text = clean_text(text)
-    _lock()
+    lock()
     phrase = StockPhrase.objects.get(pk=phrase_id)
     if phrase.text == text:
         return False
@@ -121,7 +121,7 @@ def move(phrase_id: int, direction: str, *, actor) -> bool:
     Les rangs sont d'abord renumérotés (1, 2, 3…) : jamais deux phrases au même rang."""
     if direction not in (UP, DOWN):
         raise ValidationError("Direction inconnue.")
-    _lock()
+    lock()
     phrases = list(StockPhrase.objects.order_by("position", "pk"))
     index = next(number for number, phrase in enumerate(phrases) if phrase.pk == phrase_id)
     other = index - 1 if direction == UP else index + 1
@@ -142,7 +142,7 @@ def move(phrase_id: int, direction: str, *, actor) -> bool:
 @transaction.atomic
 def set_active(phrase_id: int, value: bool, *, actor) -> bool:
     """Désactive ou réactive la phrase ; faux si rien ne change. Réactiver respecte la limite."""
-    _lock()
+    lock()
     phrase = StockPhrase.objects.get(pk=phrase_id)
     if phrase.active == value:
         return False

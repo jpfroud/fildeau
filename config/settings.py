@@ -172,6 +172,8 @@ TEMPLATES = [
                 # Cloche et pastille des groupes de discussion, en une lecture (spec 012).
                 "apps.notifications.context_processors.bell",
             ],
+            # « 0 article » : le pluriel du français remplace celui de Django (D-770).
+            "builtins": ["apps.core.templatetags.french"],
         },
     },
 ]
@@ -199,6 +201,8 @@ AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     # Limites par compte et par adresse, avant toute vérification du mot de passe (T111).
     "apps.accounts.limits.LoginLimitsBackend",
+    # Compte désactivé : reconnu après son mot de passe, pour dire pourquoi il n'entre pas (D-722).
+    "apps.accounts.auth.ClosedAccountBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 

@@ -264,8 +264,8 @@ def row(intervention) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Shown:
-    """Un filtre choisi, écrit au-dessus de la liste avec « Retirer », qui mène à ``without``,
-    la même page sans lui (relecture du Safari d'iPhone, R-20)."""
+    """Un filtre choisi, écrit au-dessus de la liste ; le toucher mène à ``without``, la même
+    page sans lui (relecture du Safari d'iPhone, R-20). ``label`` : « État : », « Du »."""
 
     label: str
     value: str
@@ -296,13 +296,27 @@ class Tracking:
 
 def active_filters(params) -> int:
     """Filtres remplis dans l'adresse ; l'état par défaut (« En cours et à venir ») ne compte
-    pas."""
-    count = 0
-    for name in TrackingForm.base_fields:
-        value = (params.get(name) or "").strip()
-        if value and not (name == "etat" and value == TO_PROCESS):
-            count += 1
-    return count
+    pas, et la période (« Du », « Au ») compte pour un, comme son étiquette (R22-11)."""
+    filled = {name for name in TrackingForm.base_fields if (params.get(name) or "").strip()}
+    if (params.get("etat") or "").strip() == TO_PROCESS:
+        filled.discard("etat")
+    if "du" in filled:
+        filled.discard("au")
+    return len(filled)
+
+
+def _period(start: date | None, end: date | None) -> tuple[str, str]:
+    """« Du » et « 01.12 au 21.12.2026 » : la période en une seule étiquette, l'année une seule
+    fois quand elle ne change pas (recette, R22-11) ; « Dès le » ou « Jusqu'au » avec une seule
+    des deux dates."""
+    if start is None:
+        return "Jusqu'au", f"{end:%d.%m.%Y}"
+    if end is None:
+        return "Dès le", f"{start:%d.%m.%Y}"
+    if start == end:
+        return "Le", f"{start:%d.%m.%Y}"
+    first = f"{start:%d.%m}" if start.year == end.year else f"{start:%d.%m.%Y}"
+    return "Du", f"{first} au {end:%d.%m.%Y}"
 
 
 def shown_filters(form: TrackingForm, params) -> list[Shown]:
@@ -312,23 +326,25 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
     (« En cours et à venir ») n'en est pas un, comme pour ``active_filters`` ; la recherche non
     plus : elle reste écrite dans la barre de la liste (liste t1, V8)."""
     shown = []
+    start, end = form.cleaned_data.get("du"), form.cleaned_data.get("au")
     for name, field in form.fields.items():
         raw = (params.get(name) or "").strip()
         if not raw or name == "q" or (name == "etat" and raw == TO_PROCESS):
             continue
-        value = form.cleaned_data.get(name)
-        if isinstance(field, forms.ModelChoiceField):
-            text = str(value)
-        elif isinstance(field, forms.ChoiceField):
+        label, value, dropped = f"{field.label} :", form.cleaned_data.get(name), (name, "page")
+        if isinstance(value, date):
+            if name == "au" and start:
+                continue  # écrite avec « du »
+            label, text = _period(start, end)
+            dropped = ("du", "au", "page")
+        elif isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField):
             text = str(dict(field.choices).get(raw, raw))
-        elif isinstance(value, date):
-            text = f"{value:%d.%m.%Y}"
         else:
             text = str(value)
         rest = params.copy()
-        for gone in (name, "page"):
+        for gone in dropped:
             rest.pop(gone, None)
-        shown.append(Shown(str(field.label), text, rest.urlencode(), field.widget.is_hidden))
+        shown.append(Shown(label, text, rest.urlencode(), field.widget.is_hidden))
     return shown
 
 

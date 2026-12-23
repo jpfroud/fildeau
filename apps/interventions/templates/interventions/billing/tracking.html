@@ -57,11 +57,11 @@
     <div class="errors" role="alert"><p>Aucune liste n'est affichée : corrigez le filtre signalé.</p>{% for field in tracking.form.hidden_fields %}{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}{% endfor %}<ul>{% for field in tracking.form.visible_fields %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a> : {{ error }}</li>{% endfor %}{% endfor %}{% for error in tracking.form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
   {% endif %}
   {% if listed %}
-    {# Relecture du Safari d'iPhone (R-20) : chaque filtre choisi sur sa ligne, hors du pli du téléphone, avec « Retirer » (44 px) ; « Voir toutes » d'une fiche (lot L5, I-4) en est un. Au bureau, les champs sont ouverts : seul celui d'une fiche reste écrit (site.css). #}
+    {# Relecture du Safari d'iPhone (R-20) ; recette, R22-11 : chaque filtre choisi, écrit hors du pli dans une petite étiquette dont la croix l'enlève ; « Voir toutes » d'une fiche (lot L5, I-4) en est un. Quand les champs sont ouverts (toujours au bureau), seul celui d'une fiche reste écrit (site.css). #}
     {% if tracking.shown %}
       <ul class="shown-filters" aria-label="Filtres choisis">
         {% for filter in tracking.shown %}
-          <li{% if filter.hidden %} class="shown-filter--place"{% endif %}><span>{{ filter.label }} : <strong>{{ filter.value }}</strong></span> <a class="button secondary" href="{% url 'billing:tracking' %}{% if filter.without %}?{{ filter.without }}{% endif %}">Retirer<span class="visually-hidden"> le filtre {{ filter.label }}</span></a></li>
+          <li{% if filter.hidden %} class="shown-filter--place"{% endif %}><a href="{% url 'billing:tracking' %}{% if filter.without %}?{{ filter.without }}{% endif %}"><span class="visually-hidden">Retirer le filtre </span><span class="shown-filter"><span class="shown-filter-text">{{ filter.label }} <strong>{{ filter.value }}</strong></span></span></a></li>
         {% endfor %}
       </ul>
     {% endif %}
@@ -82,7 +82,7 @@
                 <td><span class="clamp-2">{{ cells.2 }}</span></td>
                 <td>{{ cells.3 }}</td>
                 <td class="row-where">{{ cells.4|linebreaksbr }}</td>
-                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_urgent_state.html" %}{% include "interventions/_overdue.html" %}</td>
+                <td><span class="pills"><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_urgent_state.html" %}{% include "interventions/_overdue.html" %}</span></td>
                 <td class="row-end">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="hint">Aucun</span>{% endfor %}{% include "interventions/_row_go.html" %}</td>
               </tr>
             {% endfor %}

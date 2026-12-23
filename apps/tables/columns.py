@@ -95,6 +95,9 @@ class Table:
     empty: str = "Aucune ligne ne correspond à ces filtres."
     # Rien du tout encore, quels que soient les filtres (cahier de recette) ; vide : ``empty``.
     nothing: str = ""
+    # Par où commencer quand il n'y a rien du tout (recette, P50-9) : nom d'adresse et texte du
+    # bouton de la carte vide.
+    start: tuple[str, str] | None = None
     # Page de travail du même nom (G9) : nom d'adresse et texte du lien sous le tableau.
     related: tuple[str, str] | None = None
     # Recette R55-4 : sans tri demandé, l'ordre de la source (les chantiers suivis d'abord) ;

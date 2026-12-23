@@ -37,6 +37,14 @@ def _office(intervention) -> list[Box]:
                 "state": state,
                 "can_send": can_send,
                 "recipients": dispatch.recipients.count() if dispatch else 0,
+                # En attente d'une réponse : qui ne sera pas averti (constat R16-2).
+                "unreached": (
+                    urgent.unreached_text(
+                        dispatch.recipients.order_by("last_name", "first_name", "pk")
+                    )
+                    if dispatch and dispatch.state in (State.SENT, State.PROPOSED)
+                    else ""
+                ),
             },
         )
     ]

@@ -212,9 +212,10 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     office.get_by_role("link", name=f"Reprogrammer l'intervention {second}").click()
     _checked(office, f"Reprogrammer l'intervention {second}")
     expect(office.get_by_label(TECHNICIAN, exact=True)).to_be_checked()
-    # Rendez-vous d'un jour, déplacé plus tard : seul le premier jour change, le dernier est
-    # resté vide (QA de L6, ISSUE-001).
-    expect(office.get_by_label(_label("Premier jour"))).to_have_value(_today())
+    # Les jours sont vides, l'ancien rendez-vous est écrit au-dessus (recette R12-2) ; seul le
+    # premier jour est rempli, le dernier reste vide (QA de L6, ISSUE-001).
+    expect(office.get_by_text("Était prévu ")).to_be_visible()
+    expect(office.get_by_label(_label("Premier jour"))).to_have_value("")
     expect(office.get_by_label(_label("Dernier jour"))).to_have_value("")
     office.get_by_label(_label("Premier jour")).fill(_tomorrow())
     office.get_by_label("Matin", exact=True).check()

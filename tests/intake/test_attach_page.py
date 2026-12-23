@@ -1,8 +1,8 @@
-"""« Rattacher » et titre d'un bon (décision 25 du plan commun, D-441) : le bon reste sous les yeux
-pendant le choix, les interventions sont en groupes titrés, et le titre d'un bon est l'objet du
-message, sinon l'adresse, sinon le nom du fichier. Recette du 22.12.2026 (R06-3 à R06-6, D-747,
-D-749) : le contact du bon, le jour du travail et l'ouvrier, une liste coupée qui le dit. Données
-fictives.
+"""« Rattacher » et titre d'un bon (décision 25 du plan commun, D-750) : le bon reste sous les yeux
+pendant le choix, les interventions sont en groupes titrés, et le titre d'un bon est son adresse,
+sinon le problème, sinon l'objet du message, sinon le nom du fichier. Recette du 22.12.2026 (R06-3
+à R06-6, D-747, D-749) : le contact du bon, le jour du travail et l'ouvrier, une liste coupée qui
+le dit. Données fictives.
 """
 
 from datetime import date, timedelta
@@ -30,15 +30,17 @@ def office(login_client, bureau):
     ("fields", "title"),
     [
         ({"subject": "Fuite au 3e", "original_name": "bon.pdf"}, "Fuite au 3e"),
+        # L'adresse avant l'objet (R03-4, D-750 ; remplace D-441).
         (
-            {"proposed_street": "Rue des Essais", "proposed_number": "4", "original_name": "b.pdf"},
+            {"proposed_street": "Rue des Essais", "proposed_number": "4", "subject": "Fuite"},
             "Rue des Essais 4",
         ),
+        ({"proposed_problem": "Évier bouché.", "subject": "Bon de travail"}, "Évier bouché"),
         ({"original_name": "bon.pdf"}, "bon.pdf"),
         ({"subject": "   ", "original_name": "bon.pdf"}, "bon.pdf"),
     ],
 )
-def test_title_subject_then_address_then_file(fields, title):
+def test_title_address_then_problem_then_subject_then_file(fields, title):
     assert ReceivedOrder(source=Source.EMAIL, **fields).title == title
 
 
@@ -49,8 +51,8 @@ def test_title_subject_then_address_then_file(fields, title):
         ("BT-12 Fuite sous l'évier", "Fuite sous l'évier"),
         ("Fuite (réf BT-12)", "Fuite"),
         ("N° BT-12 - Robinet", "Robinet"),
-        # Seulement la référence : l'adresse prend la place.
-        ("BT-12", "Rue des Essais 4"),
+        # Seulement la référence : le nom du fichier prend la place.
+        ("BT-12", "bon.pdf"),
     ],
 )
 def test_the_subject_loses_the_reference_written_apart(subject, title):
@@ -58,8 +60,7 @@ def test_the_subject_loses_the_reference_written_apart(subject, title):
         source=Source.EMAIL,
         subject=subject,
         proposed_reference="BT-12",
-        proposed_street="Rue des Essais",
-        proposed_number="4",
+        original_name="bon.pdf",
     )
     assert order.title == title
 
@@ -77,7 +78,7 @@ def test_the_bon_stays_in_view_while_choosing(office, deposit, regie, bureau):
     factories.intervention(bureau)
     page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
     card = page[page.index('<aside class="card attach-order"') : page.index("</aside>")]
-    assert "Fuite au 3e" in card and regie.name in card and "BT-12" in card
+    assert order.proposed_address in card and regie.name in card and "BT-12" in card
     assert reverse("intake:file", args=[order.pk]) in card
 
 

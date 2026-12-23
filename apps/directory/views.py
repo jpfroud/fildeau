@@ -4,10 +4,13 @@ Réservé au Bureau et à la Direction (FR-005). Chaque correction est journalis
 coordonnées le sont sans leurs valeurs (D-027).
 """
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models.functions import Substr
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -44,6 +47,10 @@ BROWSE = {
     "personnes": "persons",
     "entreprises": "companies",
 }
+# Au-delà de dix pages, une lettre mène à ses noms (R56-13, D-769) ; les noms qui commencent par un
+# chiffre vont ensemble.
+LETTER_PAGES = 10
+DIGITS = "0-9"
 
 
 def _browsed() -> dict:
@@ -56,20 +63,45 @@ def _browsed() -> dict:
     }
 
 
+def _at_letter(rows, key: str, asked: str) -> tuple[Paginator, list[str], str]:
+    """Pages d'une sorte, et les premières lettres à proposer quand elle dépasse dix pages ; une
+    lettre choisie ne garde que ses noms. ``key`` : la clé de tri, sans accents ni majuscules."""
+    pages = Paginator(rows, BROWSE_PAGE)
+    if pages.num_pages <= LETTER_PAGES:
+        return pages, [], ""
+    first = rows.order_by().values_list(Substr(key, 1, 1), flat=True).distinct()
+    letters = sorted({DIGITS if sign.isdigit() else sign.upper() for sign in first if sign})
+    letter = asked.upper()
+    if letter not in letters:
+        return pages, letters, ""
+    start = "^[0-9]" if letter == DIGITS else f"^{letter.lower()}"
+    return Paginator(rows.filter(**{f"{key}__regex": start}), BROWSE_PAGE), letters, letter
+
+
 def _browse(request) -> dict:
     """Le répertoire sans recherche : les premiers de chaque sorte et leur nombre, ou toute une
-    sorte (``tout``), page par page ; vide, rien de plus (la page dit comment il se remplit)."""
+    sorte (``tout``), page par page, au besoin à une lettre (``lettre``) ; vide, rien de plus (la
+    page dit comment il se remplit)."""
     found = _browsed()
     kind = BROWSE.get(request.GET.get("tout", ""))
     page = None
     if kind is not None:
-        page = Paginator(found[kind], BROWSE_PAGE).get_page(_page_number(request.GET.get("page")))
+        key = "normalized_key" if kind == "buildings" else "name_key"
+        pages, letters, letter = _at_letter(found[kind], key, request.GET.get("lettre", ""))
+        page = pages.get_page(_page_number(request.GET.get("page")))
     # Une sorte vide (« ?tout=clients » sans client) montre tout le répertoire : jamais
     # « Le répertoire est vide » quand d'autres sortes ont des fiches.
     if page is not None and page.paginator.count:
-        rows = list(page.object_list)
-        context = {kind: rows, f"{kind}_total": page.paginator.count, "browse_page": page}
-        context["browse"] = request.GET["tout"]
+        asked = {"tout": request.GET["tout"]}
+        context = {
+            kind: list(page.object_list),
+            f"{kind}_total": page.paginator.count,
+            "browse": asked["tout"],
+            "browse_page": page,
+            "browse_query": urlencode({**asked, "lettre": letter.lower()} if letter else asked),
+            "letters": letters,
+            "letter": letter,
+        }
     else:
         context = {}
         for name, rows in found.items():
@@ -145,13 +177,7 @@ def index(request):
         }
     if not query:
         results = _browse(request)
-    # L'import des fichiers Excel est à la Direction seule (spec 021).
-    can_import = request.user.allows("direction")
-    return render(
-        request,
-        "directory/index.html",
-        {"query": query, "results": results, "can_import": can_import},
-    )
+    return render(request, "directory/index.html", {"query": query, "results": results})
 
 
 @office

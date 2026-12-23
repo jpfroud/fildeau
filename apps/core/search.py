@@ -215,12 +215,17 @@ def full_text(*names: str) -> Concat:
 
 
 def matching(expression, typed_words: list[str]) -> Q:
-    """Chaque mot tapé commence un mot du texte, dans n'importe quel ordre ; aucun mot : rien.
+    """Chaque mot tapé commence un mot du texte, dans n'importe quel ordre ; aucun mot : rien."""
+    if not typed_words:
+        return Q(pk__in=[])
+    return functools.reduce(operator.and_, each_matching(expression, typed_words))
+
+
+def each_matching(expression, typed_words: list[str]) -> list[Q]:
+    """La condition de chaque mot tapé, pour qui le cherche aussi ailleurs (D-793).
 
     Les mots ne viennent jamais tels quels de la personne : ``words`` ne garde que des lettres
     et des chiffres, et chacun est échappé."""
-    if not typed_words:
-        return Q(pk__in=[])
     if isinstance(expression, str):
         expression = F(expression)
     # Les remplacements des lettres multiples seulement si le texte en contient une : ils
@@ -238,7 +243,7 @@ def matching(expression, typed_words: list[str]) -> Q:
         else:
             text = folded(expression)
             conditions.append(Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")))
-    return functools.reduce(operator.and_, conditions)
+    return conditions
 
 
 def containing(expression, typed: str) -> Q:

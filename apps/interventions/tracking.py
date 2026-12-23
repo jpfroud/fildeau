@@ -5,6 +5,7 @@ L'export de la liste filtrée (L5) reprend ``TrackingForm``, ``filter_interventi
 Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlencode
@@ -16,8 +17,8 @@ from django.utils import timezone
 
 from apps.core import search
 from apps.directory import normalize
-from apps.directory.models import Building, Location, Occupancy, Person
-from apps.directory.search import phone_matches, starting_with
+from apps.directory.models import Building, Location, Occupancy, Person, Requester
+from apps.directory.search import address_patterns, at_address, phone_matches, starting_with
 
 from . import overdue
 from .models import Priority, Status
@@ -149,31 +150,64 @@ def of_person(person) -> Q:
     return Q(onsite_contact=person) | Q(location__in=homes.values("location"))
 
 
+# Ce que la recherche lit dans l'intervention elle-même, par début de mot et sans accents.
+_READ = ("subject", "description", "work_order_ref", "invoice_ref")
+# Les petits mots de ce qu'on entend au téléphone (« chez Mme Truelle, à l'avenue des Démos ») : ils
+# ne trouvent rien, et rien ne s'écrit forcément avec eux. Ignorés dès qu'un autre mot est tapé.
+_SMALL = re.compile(
+    "a|au|aux|chez|d|de|des|du|en|et|l|la|le|les|m|madame|mlle|mm|mme|mmes|monsieur|mr"
+)
+
+
+def _of_people(people) -> Q:
+    """Celles où l'une de ces personnes est le contact sur place, et celles de leur logement."""
+    entered = Occupancy.objects.entered(timezone.localdate())
+    lived_there = entered.filter(person__in=people).values("location")
+    return Q(onsite_contact__in=people) | Q(location__in=lived_there)
+
+
+def _each_word(text: str) -> Q:
+    """Chaque mot tapé commence un mot quelque part dans l'intervention (R22-3, D-793) : le nom du
+    demandeur, du contact sur place ou de l'occupant, l'adresse, l'objet, la description, une
+    référence ; un nombre d'au moins quatre chiffres, aussi un morceau du numéro. « Truelle avenue
+    des Démos 12 » trouve le travail de cette personne à cette adresse."""
+    typed = normalize.tokens(text)
+    addresses = address_patterns(text)
+    written = search.each_matching(search.full_text(*_READ), typed)
+    kept = [place for place, word in enumerate(typed) if not _SMALL.fullmatch(word)]
+    found = Q()
+    # Le mot le plus long d'abord : le plus rare, il épargne aux autres presque toutes les lignes.
+    for place in sorted(kept or range(len(typed)), key=lambda place: -len(typed[place])):
+        word = typed[place]
+        named = starting_with("name_key", [word])
+        found &= (
+            Q(requester__in=Requester.objects.filter(named))
+            | _of_people(Person.objects.filter(named))
+            | Q(
+                location__building__in=Building.objects.filter(
+                    normalized_key__regex=addresses[place]
+                )
+            )
+            | (Q(number__contains=word) if len(word) >= 4 and word.isdigit() else Q(pk__in=[]))
+            | written[place]
+        )
+    return found
+
+
 def _search(text: str) -> Q:
-    """Numéro, références, demandeur, occupant (actuel ou ancien), contact ou adresse ; objet
-    et description par début de mot, sans accents (lot F8, R7) : le prédicat des listes et du
-    groupe « Interventions » de la recherche globale (revue technique, R5). Un numéro de
-    téléphone trouve celles des mêmes personnes (D-781)."""
+    """Le prédicat des listes et du groupe « Interventions » de la recherche globale (revue
+    technique, R5) : un morceau du numéro ou d'une référence, un numéro de téléphone (D-781), ou
+    chaque mot tapé, où qu'il soit (``_each_word``)."""
     condition = (
         Q(number__icontains=text)
         | Q(work_order_ref__icontains=text)
         | Q(invoice_ref__icontains=text)
+        | phone_matches("requester__phone", text)
     )
-    if words := normalize.tokens(text):
-        people = Person.objects.filter(
-            starting_with("name_key", words) | phone_matches("phone", text)
-        )
-        entered = Occupancy.objects.entered(timezone.localdate())
-        lived_there = entered.filter(person__in=people).values("location")
-        condition |= (
-            starting_with("requester__name_key", words)
-            | phone_matches("requester__phone", text)
-            | Q(onsite_contact__in=people)
-            | Q(location__in=lived_there)
-            | search.matching(search.full_text("subject", "description"), words)
-        )
-    if words := normalize.address_tokens(text):
-        condition |= starting_with("location__building__normalized_key", words)
+    if normalize.phone_parts(text):
+        condition |= _of_people(Person.objects.filter(phone_matches("phone", text)))
+    if normalize.tokens(text):
+        condition |= _each_word(text)
     return condition
 
 
@@ -233,8 +267,8 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(intervention_date__lte=end)
     if priority := filters.get("priorite"):
         found = found.filter(priority=priority)
-    if words := normalize.address_tokens(filters.get("adresse")):
-        found = found.filter(starting_with("location__building__normalized_key", words))
+    if address := filters.get("adresse"):
+        found = found.filter(at_address("location__building__normalized_key", address))
     if building := filters.get("immeuble"):
         found = found.filter(location__building=building)
     if location := filters.get("lieu"):

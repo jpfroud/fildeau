@@ -21,6 +21,10 @@ class InterventionSearch:
     title = "Interventions"
 
     def search(self, user, text: str) -> Group | None:
+        # Une carte du bureau, avec l'état de la facturation : rien au terrain, même si une route
+        # s'ouvrait par erreur (D-793).
+        if not user.allows("office"):
+            return None
         found = tracking.filter_interventions(
             interventions_visible_to(user), {"etat": tracking.ALL, "q": text}
         )

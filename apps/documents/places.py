@@ -11,14 +11,10 @@ seulement : l'aide lit les demandeurs, les occupants et les régies.
 
 from dataclasses import dataclass
 
-from django.db.models import Q
-from django.utils import timezone
-
-from apps.core.search import full_text, matching
 from apps.core.templatetags.texts import long_date
 from apps.directory import normalize
 from apps.directory import search as directory
-from apps.directory.models import Building, Occupancy, Person
+from apps.directory.models import Building
 from apps.directory.pickers import parse_id
 from apps.directory.search import starting_with
 from apps.interventions import tracking
@@ -136,22 +132,10 @@ def _worksites(user, typed: str):
 
 
 def _jobs(user, typed: str):
-    """Numéro, adresse, demandeur, occupant, contact sur place, objet ou description ; dans
-    l'ordre du suivi : aujourd'hui, puis les plus proches."""
-    found = tracking.filter_interventions(interventions_visible_to(user), {"etat": tracking.ALL})
-    for word in normalize.tokens(typed):
-        people = Person.objects.filter(starting_with("name_key", [word]))
-        entered = Occupancy.objects.entered(timezone.localdate())
-        lived_there = entered.filter(person__in=people).values("location")
-        found = found.filter(
-            Q(number__contains=word)
-            | starting_with("location__building__normalized_key", normalize.address_tokens(word))
-            | starting_with("requester__name_key", [word])
-            | Q(onsite_contact__in=people)
-            | Q(location__in=lived_there)
-            | matching(full_text("subject", "description"), [word])
-        )
-    return found
+    """La règle et l'ordre du suivi (D-793) : aujourd'hui, puis les plus proches."""
+    return tracking.filter_interventions(
+        interventions_visible_to(user), {"etat": tracking.ALL, "q": typed}
+    )
 
 
 def _shared(groups: list[list], size: int) -> list:

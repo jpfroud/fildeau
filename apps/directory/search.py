@@ -90,18 +90,32 @@ _SHORT_NUMBER = re.compile(r"[0-9]{1,3}[a-z]?")
 _POSTAL = "[0-9]{4,5}( |$)"
 
 
+def address_patterns(typed: str) -> list[str]:
+    """Le motif de chaque mot tapé dans la clé d'un immeuble : une seule règle pour ses listes et
+    pour celles des interventions (D-793)."""
+    return [
+        rf"(^| ){word}[0-9a-z]* ([0-9a-z]+ )*{_POSTAL}"
+        if _SHORT_NUMBER.fullmatch(word)
+        else f"(^| ){word}"
+        for word in normalize.address_tokens(typed)
+    ]
+
+
+def at_address(key: str, typed: str) -> Q:
+    """L'adresse ``key`` (la clé d'un immeuble) a chaque mot tapé."""
+    condition = Q()
+    for pattern in address_patterns(typed):
+        condition &= Q(**{f"{key}__regex": pattern})
+    return condition
+
+
 def buildings(typed: str, *, number: str = "", postal_code: str = ""):
     """Immeubles dont l'adresse a chaque mot tapé. Tapés dans leurs champs, le numéro se compare au
     numéro de l'immeuble et le NPA à son NPA."""
-    words = normalize.address_tokens(typed)
     number = normalize.house_number(number)
-    if not enough([*words, number]):
+    if not enough([*normalize.address_tokens(typed), number]):
         return Building.objects.none()
-    found = Building.objects.filter(
-        starting_with("normalized_key", [w for w in words if not _SHORT_NUMBER.fullmatch(w)])
-    )
-    for word in filter(_SHORT_NUMBER.fullmatch, words):
-        found = found.filter(normalized_key__regex=rf"(^| ){word}[0-9a-z]* ([0-9a-z]+ )*{_POSTAL}")
+    found = Building.objects.filter(at_address("normalized_key", typed))
     if number:
         found = found.filter(normalized_key__regex=rf"(^| ){number}[0-9a-z]* {_POSTAL}")
     if digits := re.sub(r"\D", "", postal_code):

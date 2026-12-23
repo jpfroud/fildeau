@@ -1508,31 +1508,33 @@ n'est pas rempli, et la page le dit. Migration `0005_recette_bons` d'`apps/intak
 ## Recette finale, dépôt et documents (22 et 23.12.2026, D-686 à D-700) — branche locale `recette-depot`, sans PR
 
 Demandé par la session principale (partie D de `corrections-tour-1.md`, hors dépôt). Branche depuis `affichage-groupe-3`,
-qui l'a reprise jusqu'à `60da2203` ; les commits suivants restent à réunir. Arrêt demandé le 23.12.2026 (quota).
+qui l'a reprise jusqu'à `6c96b550` (version commune `b9e8ecc2`, contenue ici) ; les commits suivants restent à réunir.
+Aucune migration, rien sur le serveur.
 
 - **Fait et réuni** : prises annulées qui ne comptent plus nulle part (R50-1, R50-3, R50-6, R51-4), alertes de prises, liste
   « À racheter » imprimée (R51-1), unités et unité changée (R51-5, R51-6), une famille entière au téléphone (R56-4), mêmes
   fichiers sur un chantier et dans « Documents » (R52-1), « Rattaché à » en tapant (R52-2), un document s'ouvre d'un toucher
-  (R52-5), tailles en Mo et mots (R52-6, R52-7), envoi du rapport (R20-1 à R20-3).
-- **Fait, à réunir** : `943d46b0`, listes du dépôt (R51-2, R51-3, R51-7), « Mouvements » en tableau dès 768 px (R51-9), même
-  famille au retour et dans « Nouvel article » (R51-8). Aucune migration.
-- **Vérifié sur `274c20e8`** (`943d46b0`, puis deux mesures d'essai corrigées) : parcours du dépôt et « une question s'ouvre
-  sous sa rangée » dans les polices de la CI, 14 réussis ; 1 239 essais hors navigateur (tout
-  `tests/stock`, frontières, inventaire des droits, onglets), 1 238 réussis, le dernier hérité de la version commune (un
-  visiteur reçoit maintenant `HX-Redirect`) : essai adapté, `tests/stock/test_rights.py` rejoué, 79 réussis ; ruff et
-  `makemigrations --check` propres. Images des listes regardées (360, 440, 820, 1180, 1280 px). **Un parcours rouge**,
-  sur une page que la branche ne touche pas : `test_phone_targets.py`, accueil du Bureau à 440 et 320 px, le lien
-  « L'activer maintenant » de l'avis de double authentification fait 20 px de haut au lieu de 44.
-- **Reste à faire** (rien n'est commencé dans le code) :
-  - R50-5 : une prise d'hier ne se retire plus par « Matériel » (« Demandez au bureau »), et la question dit que les pièces
-    reviennent au dépôt ; D-689 lui est réservé, FR-017, D-292 et TM-069 à mettre à jour ;
-  - R52-4 : « Documents (n) » d'un chantier compte aussi ceux de l'immeuble que la personne peut ouvrir, dans la même liste ;
-  - R52-3, textes du serveur : dire quoi faire d'une vidéo trop lourde ou d'un .docx, et que le fichier est à choisir de
-    nouveau après un refus (la limite au choix du fichier est faite ailleurs) ;
-  - `SeenMixin` et `locked` pour « Renommer la famille » et « Modifier le document », un essai chacun ; « Aucune modification. »
-    à la place de « Aucun changement à enregistrer. » sur l'article et la famille.
-- **Pas vérifié** : la suite entière, les essais des documents, chantiers et interventions sur la dernière fusion, les
-  parcours des documents et de la coquille du téléphone, la liste imprimée après ces retouches, un vrai iPhone ou iPad.
+  (R52-5), tailles en Mo et mots (R52-6, R52-7), envoi du rapport (R20-1 à R20-3), listes et « Mouvements » (R51-2, R51-3,
+  R51-7 à R51-9).
+- **Fait, à réunir** :
+  - `b41376f1` : deux personnes sur « Renommer la famille » ou « Modifier le document » (D-661) ; « Aucune modification. » ;
+  - `91b0277c`, R50-5 (D-689) : une prise d'un autre jour ne se retire plus par « Matériel » ; le jour même, la question et
+    le message disent que le matériel revient au dépôt ;
+  - `edf1c68d` et `41f519da`, R52-3 (D-694) : un fichier refusé dit quoi faire, partout ; « Choisissez à nouveau vos fichiers » ;
+  - `e3515dfe`, R52-4 (D-289) : les documents de l'immeuble dans la liste du chantier, comptés, avec « Immeuble ».
+- **Vérifié sur `e3515dfe`**, hors navigateur : tout `tests/documents`, frontières, inventaire des droits, images rangées, 1 041
+  réussis ; tout `tests/stock` et les fichiers d'un chantier, 570 réussis ; `makemigrations --check` propre. Avant chaque
+  commit, les écrans touchés : « Matériel » (212 réussis), toutes les pages qui reçoivent un fichier (359), fiche du chantier
+  et sous-traitants (138), photos et logo (159) ; ruff propre. Les deux essais de refus (document que la personne ne peut
+  pas ouvrir, prise d'un autre jour) échouent bien quand on retire la règle. Images regardées à 360, 440, 820 et 1280 px.
+- **Vérifié dans le navigateur**, polices de la CI : `test_documents.py` et `test_stock.py` entiers sur `41f519da`, 20 réussis ;
+  les deux parcours des groupes qui citent un fichier trop lourd, 2 réussis sur `37c35a0f` (lancés seuls, ils trouvaient
+  deux boutons « Nouveau groupe » : l'essai choisit celui du haut).
+- **Reste** : la phrase écrite par `documents/upload.js` au choix d'un fichier trop lourd ne dit pas encore quoi faire ; elle
+  va avec les champs de fichier de toute l'application (limite au choix, photo allégée, avancement), faits ailleurs.
+- **Pas vérifié** : la suite entière ; les autres parcours dans le navigateur (demandes, chantiers, coquille du téléphone) ; la
+  liste imprimée après les dernières retouches ; un vrai iPhone ou iPad. **Pas rejoué** : `test_phone_targets.py`, rouge sur
+  `274c20e8` pour une page d'une autre branche (accueil du Bureau, « L'activer maintenant », 20 px de haut au lieu de 44).
 
 ## Recette des chantiers, `recette-chantiers` (22 et 23.12.2026) — branche locale, sans PR
 

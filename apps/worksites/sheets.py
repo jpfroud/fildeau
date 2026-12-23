@@ -568,6 +568,13 @@ class Sheet:
     # chaque contrôle (``views_files.document_send``).
     can_send_document: bool = False
 
+    @property
+    def can_shift(self) -> bool:
+        """« Décaler la suite » (R32-1, D-801), au bureau : au moins une étape reste à faire."""
+        return (
+            self.office is not None and not self.frozen and any(not s.is_done for s in self.steps)
+        )
+
 
 # Action du journal sans libellé à elle : jamais sa clé brute à l'écran (planche f7-6) ; chaque
 # action écrite dans le code a le sien (tests/worksites/test_history_labels.py).
@@ -616,9 +623,17 @@ def done_on(step: Step) -> str:
     return f"Terminée le {timezone.localtime(step.done_at):%d.%m.%Y}"
 
 
+def _announced(step: Step) -> date | None:
+    """Fin annoncée, tant qu'elle vaut encore : une étape déplacée après elle (« Modifier »,
+    « Décaler la suite ») n'a plus de fin annoncée ; l'historique la garde (D-685, D-801)."""
+    if step.announced_end is None or step.announced_end < step.start_date:
+        return None
+    return step.announced_end
+
+
 def announced_text(step: Step) -> str:
     """« Fin annoncée le JJ.MM.AAAA par Prénom Nom (Entreprise) » (lot F11, FR-025)."""
-    if step.announced_end is None:
+    if _announced(step) is None:
         return ""
     return f"Fin annoncée le {step.announced_end:%d.%m.%Y} par {author_name(step.announced_by)}"
 
@@ -626,7 +641,7 @@ def announced_text(step: Step) -> str:
 def announced_gap(step: Step) -> str:
     """« 3 jours après la fin prévue » quand la fin annoncée dépasse la fin prévue (V7, D-534) ;
     rien sinon. Jours du calendrier, comme les deux dates."""
-    if step.announced_end is None or step.announced_end <= step.end_date:
+    if _announced(step) is None or step.announced_end <= step.end_date:
         return ""
     days = (step.announced_end - step.end_date).days
     return f"{days} jour{'s' if days > 1 else ''} après la fin prévue"
@@ -977,7 +992,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 gestures=gestures,
                 announced=announced_text(step),
                 announced_gap=announced_gap(step),
-                announced_note=step.announced_note if step.announced_end else "",
+                announced_note=step.announced_note if _announced(step) else "",
                 can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,
                 start=step.start_date,

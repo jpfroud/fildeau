@@ -79,7 +79,8 @@
       {% else %}
         <p class="hint">Aucune étape pour l'instant.{% if office and not sheet.frozen %} Ajoutez la première avec « Ajouter une étape ».{% endif %}</p>
       {% endif %}
-      {% if office and not sheet.frozen %}<p class="ws-add-step"><a class="button secondary i-plus" href="{% url 'worksites:step_add' number %}">Ajouter une étape</a></p>{% endif %}
+      {# « Décaler la suite » (R32-1, D-801) : quand le client reporte les travaux. #}
+      {% if office and not sheet.frozen %}<p class="ws-add-step"><a class="button secondary i-plus" href="{% url 'worksites:step_add' number %}">Ajouter une étape</a>{% if sheet.can_shift %} <a class="button secondary i-calendar" href="{% url 'worksites:steps_shift' number %}">Décaler la suite</a>{% endif %}</p>{% endif %}
       {% include "worksites/_actions.html" %}
       {% if sheet.observations %}
         <h3 class="ws-sub">Observations du chantier</h3>

@@ -23,12 +23,13 @@ from apps.directory import services as directory
 from apps.directory.pickers import parse_id
 from apps.interventions.views_field import route_url
 
-from . import boxes, crew, files, notify, services, sheets, states, usual
+from . import boxes, crew, files, notify, services, sheets, shift, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
     TEAM_READS,
     AnnounceForm,
     InvoiceForm,
+    ShiftForm,
     StepForm,
     UsualStepsForm,
     WorksiteForm,
@@ -560,6 +561,60 @@ def step_team(request, number):
     form = StepForm(request.GET, keep=list(step.team.all()) if step else (), step=step)
     context = {"form": form, "number": worksite.number, "step": step}
     return render(request, "worksites/_step_team.html", context)
+
+
+# Phrases de « Décaler la suite » (R32-1, D-801) quand l'envoi n'enregistre pas encore.
+NOT_YET = "Rien n'est encore enregistré : vérifiez les nouvelles dates, puis enregistrez."
+SHIFT_CHANGED = (
+    "Les dates ont changé depuis cet aperçu : rien n'est enregistré. Vérifiez les nouvelles "
+    "dates, puis enregistrez."
+)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def steps_shift(request, number):
+    """« Décaler la suite » (R32-1, D-801) : une étape prend un nouveau début, les suivantes
+    suivent. L'aperçu se lit par la même adresse, sans rien écrire ; l'envoi n'enregistre que
+    l'aperçu qu'il a montré, sous le verrou du chantier."""
+    worksite = corrected_worksite(request, number)
+    try:
+        services.check_steps_open(worksite)
+    except ValidationError as error:
+        refused(request, error)
+        return to_detail(worksite)
+    steps = shift.waiting(worksite)
+    if not steps:
+        messages.info(request, "Toutes les étapes sont terminées : rien à décaler.")
+        return to_detail(worksite)
+    today = timezone.localdate()
+    sent = request.method == "POST"
+    data = request.POST if sent else request.GET if "debut" in request.GET else None
+    known = {step.pk for _, step in steps}
+    asked = parse_id(request.GET.get("etape"))
+    initial = {"etape": asked if asked in known else shift.proposed(steps, today).pk}
+    form = ShiftForm(data, steps=steps, initial=initial)
+    context = {"form": form, "number": worksite.number, "name": worksite.name}
+    if form.is_valid():
+        step = form.steps[form.cleaned_data["etape"]]
+        try:
+            found = shift.plan(steps, step, form.cleaned_data["debut"])
+        except ValidationError as error:
+            form.add_error("debut", error)
+        else:
+            seen = form.cleaned_data["vu"]
+            if sent and found.moves and seen == found.token:
+                saved = shift.apply(found, actor=request.user)
+                plural = "s" if len(saved) > 1 else ""
+                messages.success(request, f"{len(saved)} étape{plural} décalée{plural}.")
+                _warn(request, saved)
+                return to_detail(worksite)
+            context["plan"] = found
+            context["warnings"] = crew.warnings([move.moved() for move in found.moves], today)
+            if sent and found.moves:
+                changed = seen and shift.same_choice(seen, found.token)
+                context["notice"] = SHIFT_CHANGED if changed else NOT_YET
+    return render(request, "worksites/shift_form.html", context)
 
 
 @office

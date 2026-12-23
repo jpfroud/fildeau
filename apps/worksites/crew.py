@@ -18,7 +18,7 @@ from datetime import date
 from django.urls import reverse
 from django.utils.html import format_html
 
-from apps.core.templatetags.texts import de, long_date
+from apps.core.templatetags.texts import de, long_date, unbroken
 from apps.interventions import absences, closures, planning, schedules
 from apps.interventions.appointments import (
     IN_A_SENTENCE,
@@ -46,7 +46,7 @@ def _span(step) -> Appointment:
     return Appointment(step.start_date, step.end_date, step.slot, step.start_time, step.end_time)
 
 
-def _dates(days) -> str:
+def days_text(days) -> str:
     """« le lundi 11.01 », « du 11.01 au 15.01 »."""
     first, last = min(days), max(days)
     if first == last:
@@ -161,7 +161,7 @@ def _absence_warnings(step, team: dict, days: list[date], found) -> list[str]:
             reason = f"{reason}, {SHORT[absence.period]}"
         texts.append(
             f"Attention : absence {de(team[absence.worker_id].display_name)} pendant l'étape "
-            f"« {step.label} », {_dates(touched)} ({reason})."
+            f"« {step.label} », {days_text(touched)} ({reason})."
         )
     return texts
 
@@ -215,13 +215,15 @@ def warnings(steps, today: date) -> list[str]:
                 kept = short.get(person.pk)
                 if kept is None or kept[1].end_date < step.end_date:
                     short[person.pk] = (person, step)
-    return texts + [_access_warning(person, step, today) for person, step in short.values()]
+    access = [_access_warning(person, step, today) for person, step in short.values()]
+    return [unbroken(text) for text in texts] + access
 
 
 def _access_warning(person, step, today: date) -> str:
     verb = "finit" if person.access_open(today) else "a pris fin"
     return format_html(
-        "L'accès {} {} le {}, avant la fin de l'étape « {} ». <a href=\"{}\">Prolonger l'accès</a>",
+        "L'accès {} {} le {}, avant la fin de l'étape «\u00a0{}\u00a0». "
+        '<a href="{}">Prolonger l\'accès</a>',
         de(person.display_name),
         verb,
         f"{person.access_ends_on:%d.%m.%Y}",
@@ -236,7 +238,7 @@ def _access_warning(person, step, today: date) -> str:
 def _absence_line(absence, start: date, end: date) -> str:
     """« Absent du 11.01 au 15.01 », « Absent le matin, le lundi 11.01 » : jamais le motif."""
     days = (max(start, absence.start_date), min(end, absence.end_date))
-    when = _dates(days)
+    when = days_text(days)
     if absence.period != AppointmentSlot.JOURNEE:
         when = f"{IN_A_SENTENCE[absence.period]}, {when}"
     return f"Absent {when}"
@@ -250,7 +252,7 @@ def _off_line(halves, pk: int, days: list[date]) -> str:
     if len(off) == len(days):
         return "Ne travaille aucun de ces jours"
     if len(off) == 1:
-        return f"Ne travaille pas {_dates(off)}"
+        return f"Ne travaille pas {days_text(off)}"
     return f"Ne travaille pas {len(off)} de ces jours"
 
 
@@ -261,11 +263,11 @@ def _work_lines(works) -> list[str]:
         mine = [work for work in works if work.kind == kind]
         if len(mine) > LISTED:
             days = [day for work in mine for day in work.days]
-            lines.append(f"{len(mine)} {plural} {_dates(days)}")
+            lines.append(f"{len(mine)} {plural} {days_text(days)}")
             continue
         for work in mine:
             name = work.label.removeprefix("l'").removeprefix("le ")
-            lines.append(f"{name[:1].upper()}{name[1:]}, {_dates(work.days)}")
+            lines.append(f"{name[:1].upper()}{name[1:]}, {days_text(work.days)}")
     return lines
 
 

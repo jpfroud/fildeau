@@ -38,7 +38,7 @@ from apps.interventions.forms import (
 )
 from apps.interventions.forms_field import PHOTO_TYPES
 
-from . import crew, services
+from . import crew, services, shift
 from .models import (
     MAX_AMOUNT,
     MAX_ANNOUNCE_NOTE,
@@ -585,6 +585,43 @@ class StepForm(SeenMixin, forms.Form):
             moment = (cleaned.get("slot", ""), cleaned.get("start_time"), cleaned.get("end_time"))
             for name, message in slot_errors(*moment, noun="moment").items():
                 self.add_error(name, message)
+        return cleaned
+
+
+class ShiftForm(forms.Form):
+    """« Décaler la suite » (R32-1, D-801) : l'étape à déplacer et son nouveau début ; les
+    suivantes suivent. ``vu`` : l'aperçu que la page a montré, seul enregistré."""
+
+    etape = forms.TypedChoiceField(
+        label="Étape à déplacer",
+        coerce=int,
+        error_messages={
+            "required": "Choisissez une étape de la liste.",
+            "invalid_choice": "Choisissez une étape de la liste.",
+        },
+        help_text="Les étapes suivantes se décalent d'autant de jours de travail.",
+    )
+    debut = forms.DateField(
+        label="Nouveau début",
+        widget=DATE_INPUT,
+        error_messages={"required": "Indiquez le nouveau début.", "invalid": "Date invalide."},
+    )
+    vu = forms.CharField(required=False)
+
+    def __init__(self, *args, steps, **kwargs):
+        """``steps`` : celles qui ne sont pas terminées, avec leur rang (``shift.waiting``)."""
+        super().__init__(*args, **kwargs)
+        self.steps = {step.pk: step for _, step in steps}
+        # Son début actuel entre parenthèses, court : la liste fermée se lit entière au téléphone.
+        self.fields["etape"].choices = [
+            (step.pk, f"{rank}. {step.label} ({step.start_date:%d.%m})") for rank, step in steps
+        ]
+
+    def clean(self):
+        cleaned = super().clean()
+        step, start = self.steps.get(cleaned.get("etape")), cleaned.get("debut")
+        if step and start and abs((start - step.start_date).days) > shift.MAX_SHIFT:
+            self.add_error("debut", "Choisissez une date à moins d'un an du début actuel.")
         return cleaned
 
 

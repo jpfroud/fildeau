@@ -1380,27 +1380,25 @@ quelles.
 
 ### État au 23.12.2026 : PR 86, en brouillon vers `livraison-2`
 
-- **Version de la branche** : `ee23cb83` était sur GitHub dans la nuit du 22 au 23.12.2026 (planning et terrain D-756 à
-  D-765, chantiers D-801 à D-803, réglages et connexion D-720 à D-725, import et répertoire D-731 à D-740, e-mails D-742
-  à D-755, entretiens et occupants D-776 à D-785, dépôt et documents D-686 à D-698, groupes D-701 à D-710, envois et
-  saisie gardée D-662 à D-669, iPhone et aspect commun D-766 à D-770, grands écrans D-726 à D-730, tableaux et heures
-  D-786 à D-789). S'y ajoutent : la page de résultat d'un import et ses portes d'entrée (D-736, D-739), les jours de
-  congé déjà pris avant Fildeau (D-790, D-791), une prise au dépôt d'un autre jour (D-689), les documents de l'immeuble
-  dans ceux du chantier (D-289 revu), le document retiré le jour même par celui qui l'a envoyé (D-804), les travaux
-  supplémentaires à décider (D-805) et « Annuler » qui abandonne la saisie pour de bon.
+- **Version de la branche** : `89a7d6fc` était sur GitHub dans la nuit du 22 au 23.12.2026, avec les corrections de la
+  recette finale de tous les lots (planning et terrain, chantiers, réglages et connexion, import et répertoire, e-mails,
+  entretiens et occupants, dépôt et documents, groupes, envois et saisie gardée, iPhone et aspect commun, grands écrans,
+  tableaux et heures, congés). S'y ajoutent : la recherche et le suivi (D-793 à D-797), « À suivre » et « Un oubli ? »
+  après la signature (D-807 à D-809), le rappel des alertes à activer (D-644), une alerte récente qui remplace
+  l'ancienne, la suite des chantiers (R31, R34, R35, R37) et le cadre de la semaine au téléphone.
 - **Migrations à livrer avec elle**, toutes des ajouts : `core/0006_hours_tracking`, `stock/0002_unit_change`,
   `interventions/0013_visit_continue`, `intake/0005_recette_bons`, `staff/0004_taken_before`. Une nouvelle migration de
   `intake` prend `0006`, une de `staff` `0005`.
-- **CI de `ee23cb83`** (run 51214961703) : 11 969 essais réussis et 3 en échec ; 395 parcours réussis et 30 en échec, en
-  20 minutes 28 ; qualité, construction et CodeQL réussis ; `security` en échec pour Pillow seulement (exception en
-  attente d'accord). Les 33 échecs sont repris dans cette version : presque tous suivaient encore les anciens écrans.
-- **Vérifié en local sur cette version** : essais hors navigateur des applications touchées (4 381 réussis, puis les
-  séries de chaque lot) ; 170 parcours du navigateur rejoués dans les polices de la CI, dont les 30 rouges : 167 réussis
-  du premier coup, les trois autres après correction ; ruff, `makemigrations --check` et Gitleaks propres.
-- **Pas fait** : la suite entière (la CI la lance), le vrai Safari de l'iPhone et de l'iPad sur cette version, la revue
-  GStack de l'ensemble (une seule, à la fin : `cde224fc` jusqu'au dernier commit).
-- **Reste de la recette** : la recherche et le suivi (partie R), les points encore ouverts de chaque lot, R60 avec une
-  personne qui n'a rien lu, puis chaque parcours corrigé rejoué.
+- **CI de `89a7d6fc`** (run 51222718471) : 12 078 essais et 432 parcours réussis, aucun en échec ; qualité, construction
+  et CodeQL réussis ; `security` en échec pour Pillow seulement (CVE-2026-137940, exception en attente d'accord).
+- **Vrai Safari** (iPhone 17 Pro Max, iOS 26.5, version `ee23cb83`) : 170 pages de la Direction, 170 du Bureau et 25 du
+  sous-traitant mesurées, sans débordement, texte coupé ni chevauchement ; 74 pages regardées une par une.
+- **R60, une personne qui n'avait rien lu** : 9 demandes sur 11 faites seules ; le point bloquant (un matériel oublié
+  après la signature) est corrigé côté terrain, sa marque côté bureau reste à faire.
+- **Vérifié en local sur cette version** : 4 631 essais hors navigateur (chantiers, alertes, interventions, recherche,
+  frontières, droits, migrations) ; ruff et Gitleaks propres.
+- **Pas fait** : la suite entière sur cette version (la CI la lance), la revue GStack de l'ensemble (une seule, à la fin :
+  `cde224fc` jusqu'au dernier commit), les points encore ouverts de chaque lot, puis chaque parcours corrigé rejoué.
 
 ### Assemblage du 22.12.2026
 

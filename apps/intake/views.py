@@ -364,12 +364,14 @@ def create_request(request, pk):
     if refused:
         return refused
     # « ?adresse=2 » : une autre des adresses du bon, ou des demandes de l'e-mail (D-742, D-752).
-    rank = offered.asked(order, request.GET.get("adresse"))
+    # L'envoi dit laquelle sa page montrait : reçu deux fois, il reste celui de la même demande.
+    chosen = request.POST.get("adresse") or request.GET.get("adresse")
+    rank = offered.asked(order, chosen)
     if number := offered.number_of(order, rank):
         if request.method == "POST":
             return _already_done(request, pk, number)
         return redirect("interventions:detail", number=number)
-    if rank and "adresse" in request.GET:
+    if rank and chosen:
         offered.choose(order, rank)
     left = offered.left(order, rank)
     keep = request.method != "POST" or "keep_email" in request.POST
@@ -414,6 +416,7 @@ def create_request(request, pk):
         named_by=named_by(order),
         home=homes.home_of(order) if request.method == "GET" else None,
         offers=offered.offers(order, rank),
+        rank=rank,
         left=left,
         keep=keep,
     )

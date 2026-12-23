@@ -212,6 +212,25 @@ def test_a_request_already_created_is_never_created_twice(office, bureau, login_
     assert office.get(_url("create_request", order, adresse=1)).status_code == 302
 
 
+def test_the_same_page_sent_twice_never_creates_the_next_request(office):
+    """Page ouverte sans choisir d'adresse : elle montre la première demande de l'e-mail, et son
+    second envoi reste celui de cette demande, jamais de la suivante."""
+    [order] = receive(body=TWO)
+    page = _page(office, "create_request", order)
+    assert '<input type="hidden" name="adresse" value="1">' in page
+    data = _sent(order, keep_email="1", adresse="1")
+    office.post(_url("create_request", order), data)
+    job = Intervention.objects.get()
+    again = office.post(_url("create_request", order), data)
+    assert again.status_code == 302 and again.url.endswith(f"/{job.number}/")
+    assert Intervention.objects.count() == 1
+    order.refresh_from_db()
+    assert offered.left(order) == 1
+    assert '<input type="hidden" name="adresse" value="2">' in _page(
+        office, "create_request", order
+    )
+
+
 @pytest.mark.django_db(transaction=True)
 def test_two_people_on_the_same_request_at_once(bureau, direction):
     [order] = receive(body=TWO)

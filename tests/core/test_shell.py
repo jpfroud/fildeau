@@ -198,6 +198,27 @@ def test_current_section_is_marked(login_client, bureau):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
+    ("left", "marked"),
+    [
+        ("billing:tracking", "billing:tracking"),
+        ("billing:to_invoice", "billing:tracking"),
+        ("interventions:list", "intake:inbox"),
+        ("planning:week", "planning:month"),
+        ("home", "home"),
+    ],
+)
+def test_a_new_intervention_keeps_the_menu_where_one_was(login_client, bureau, left, marked):
+    """Recette, R05-11 : ouverte depuis « Suivi », « Nouvelle intervention » allumait « Bons
+    régie / Demandes » ; le menu reste sur la rubrique où « ‹ » ramène."""
+    client = login_client(bureau)
+    client.get(reverse(left))
+    nav = _nav(client.get(reverse("interventions:create")).content.decode())
+    found = re.findall(r'<a class="nav-link [^"]+" href="([^"]+)" aria-current="page"', nav)
+    assert found == [reverse(marked)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
     ("names", "tab"),
     [
         (

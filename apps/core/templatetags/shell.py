@@ -1,17 +1,20 @@
 """Petits filtres de l'enveloppe des pages (look « Noir Premium », docs/design)."""
 
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from django import template
 from django.conf import settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.html import format_html, format_html_join
 
+from apps.core.back import back_to
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import (
     COUNTED_AS,
+    FOLLOWS_BACK,
     SECTION_NAMES,
     TAB_ALERTS,
     TAB_COUNTS,
@@ -27,9 +30,16 @@ MAX_TABS_IN_VIEW = 5
 
 @register.simple_tag(takes_context=True)
 def nav_section(context) -> str:
-    """Rubrique du menu ouverte pour la page affichée (apps.core.sections, D-144)."""
+    """Rubrique du menu ouverte pour la page affichée (apps.core.sections, D-144) ; celle d'où l'on
+    vient pour « Nouvelle intervention » (R05-11)."""
     request = context.get("request")
-    return section_of(getattr(request, "resolver_match", None))
+    match = getattr(request, "resolver_match", None)
+    if match is not None and match.view_name in FOLLOWS_BACK:
+        path, _label = back_to(request, "", "")
+        left = section_of(resolve(urlsplit(path).path)) if path else ""
+        if left:
+            return left
+    return section_of(match)
 
 
 @register.inclusion_tag("core/_section_tabs.html", takes_context=True)

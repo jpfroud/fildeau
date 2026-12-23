@@ -80,7 +80,7 @@ def test_each_address_of_a_pdf_in_one_touch(office, deposit):
         # Sans script : la page revient avec cette adresse, l'étage et le problème inchangés.
         chosen = _page(office, "create_request", order, adresse=rank)
         assert f'name="number" value="{number}"' in chosen
-        assert 'name="floor" value="2e"' in chosen and "contrôler les deux" in chosen
+        assert 'name="floor" value="2e"' in chosen and "Contrôler les deux" in chosen
     assert "le garder à traiter" not in form
 
 

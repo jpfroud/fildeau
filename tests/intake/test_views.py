@@ -255,7 +255,7 @@ def test_the_bon_page_says_only_what_helps(office, deposit):
     assert "Lecture du PDF" not in page and "Texte lu" not in page
     assert not re.search(r"\d\s?(octets|Ko|Mo)\b", page)
     scanned = deposit(samples.text_pdf())
-    page = office.get(reverse("intake:detail", args=[scanned.pk])).content.decode()
+    page = samples.as_read(office.get(reverse("intake:detail", args=[scanned.pk])))
     assert "Ce PDF est une image : il n&#x27;est pas lu, recopiez le bon." in page
 
 
@@ -372,7 +372,9 @@ def test_the_bon_sits_beside_the_fields_of_the_new_intervention(office, deposit)
     qu'à 1280 px et plus (document_pane.js). Une ligne sans fichier n'en a pas."""
     order = deposit()
     page = office.get(reverse("intake:create_request", args=[order.pk])).content.decode()
-    assert '<div class="with-document"><form method="post" class="request-form"' in page
+    # Au téléphone et à la tablette, « Voir le bon » au-dessus des champs (R02-1).
+    assert '<div class="with-document"><details class="fold bon-view" hidden data-bon-view' in page
+    assert '</details>\n<form method="post" class="request-form"' in page
     assert "data-document-pane" in page
     assert f'data-src="{reverse("intake:file", args=[order.pk])}"' in page
     assert 'data-kind="pdf"' in page and "intake/document_pane" in page

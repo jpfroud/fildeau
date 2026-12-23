@@ -135,6 +135,23 @@ def test_an_address_only_under_another_person_is_offered_not_filled():
     ]
 
 
+@pytest.mark.parametrize("number", ["12-14", "65-67", "16/18", "12 bis", "24 A", "3B"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Immeuble : Rue des Essais {}, 1000 Exempleville",
+        "Merci d'intervenir chez Mme Lou Exemple, Rue des Essais {}, 1000 Exempleville.",
+    ],
+    ids=["champ", "phrase"],
+)
+@pytest.mark.django_db
+def test_the_number_of_the_building_is_read_whole(line, number):
+    """« 12-14 » n'est pas « 12 » : tout le numéro va dans « N° » (R01-4)."""
+    proposal = read(HEAD + line.format(number))
+    assert written(proposal.address) == f"Rue des Essais {number}, 1000 Exempleville"
+    assert proposal.fields()["proposed_number"] == number
+
+
 # Le problème, sans prix ni régie (R01-2, R04-2) ---------------------------------------------
 
 FORBIDDEN = ("CHF", "300", "450", "800", "Régie", "Gérance", "Claude", "www", "022 000 00 1")
@@ -344,6 +361,82 @@ def test_a_name_half_understood_is_not_proposed(line):
 )
 def test_the_sentence_after_the_name_is_not_the_name(line, name):
     assert read(body=line).contact_name == name
+
+
+# Les autres façons de l'écrire (R01-10) -----------------------------------------------------
+
+SAME_PERSON = "Locataire : Mme Lou Exemple\n"
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (
+            "Locataires : Mme Lou Exemple et M. Bob Fictif\n"
+            "Tél. : +41 (0)79 000 00 41 / 079 000 00 42",
+            {
+                "contact_name": "Mme Lou Exemple et M. Bob Fictif",
+                "phone": "+41 (0)79 000 00 41 / 079 000 00 42",
+            },
+        ),
+        (
+            SAME_PERSON + "Téléphones : 078 000 00 43 et 078 000 00 44",
+            {"contact_name": "Mme Lou Exemple", "phone": "078 000 00 43 / 078 000 00 44"},
+        ),
+        (
+            SAME_PERSON + "Tél. privé 022 000 00 45\nTél. portable 079 000 00 46",
+            {"phone": "022 000 00 45 / 079 000 00 46"},
+        ),
+        (
+            SAME_PERSON + "Tél. 022 000 00 45\n079 000 00 46",
+            {"phone": "022 000 00 45 / 079 000 00 46"},
+        ),
+        ("ORDRE DE TRAVAUX N° 456789", {"reference": "456789"}),
+        (
+            "Description des travaux\nLe siphon de l'évier fuit.\nLe meuble est mouillé.",
+            {"problem": "Le siphon de l'évier fuit.\nLe meuble est mouillé."},
+        ),
+        (
+            "Travaux demandés : remplacer le mitigeur de la douche.",
+            {"problem": "remplacer le mitigeur de la douche."},
+        ),
+        (
+            "Travaux demandés\nRemplacer le mitigeur de la douche.",
+            {"problem": "Remplacer le mitigeur de la douche."},
+        ),
+    ],
+    ids=[
+        "locataires",
+        "telephones",
+        "prive-et-portable",
+        "l-un-sous-l-autre",
+        "ordre-de-travaux",
+        "texte-a-la-ligne",
+        "travaux-demandes",
+        "travaux-demandes-a-la-ligne",
+    ],
+)
+@pytest.mark.django_db
+def test_the_other_ways_of_writing_it_are_read_too(lines, expected):
+    head = "Régie Fictive\nChemin de la Gérance 1, 1001 Exempleville\nTél. gérance 022 000 00 10\n"
+    proposal = read(head + lines + "\n")
+    assert {name: getattr(proposal, name) for name in expected} == expected
+
+
+@pytest.mark.parametrize(
+    "below",
+    [
+        "Tél. concierge\n079 000 00 42",
+        "Tél. concierge : 079 000 00 42",
+        "Tél. de la régie\n022 000 00 42",
+        "4567890123",
+        "Régie Fictive\n022 000 00 42",
+    ],
+)
+@pytest.mark.django_db
+def test_the_phone_of_another_person_is_never_the_second_of_the_tenant(below):
+    text = HEAD + SAME_PERSON + f"Tél. 079 000 00 41\n{below}\nTravaux : évier bouché.\n"
+    assert read(text).phone == "079 000 00 41"
 
 
 # La localité (R04-1) -----------------------------------------------------------------------

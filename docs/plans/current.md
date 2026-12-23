@@ -1495,13 +1495,14 @@ n'est pas rempli, et la page le dit. Migration `0005_recette_bons` d'`apps/intak
   logement, `several` les bons d'un PDF. Une expression nouvelle s'essaie sur 50 000 caractères.
 - **Vérifié**, en local : `tests/intake` en entier, en deux séries, avec les essais de « Nouvelle intervention », du
   concierge, des suggestions, des alertes de bons, des droits par adresse, des textes, des styles, des frontières et des
-  migrations : deux échecs sur la dernière série de 1 245, l'essai du PDF protégé (corrigé, à rejouer) et
+  migrations : deux échecs sur la dernière série de 1 245, l'essai du PDF protégé (corrigé, rejoué, réussi) et
   `tests/interventions/test_create.py` (« Indiquez l'étage ou le logement »), déjà changé dans la version commune. ruff
   et `makemigrations --check` propres.
 - **Pas fait** : les parcours dans le navigateur (`tests/e2e/test_intake.py` compte encore quatre mentions « lu dans le
   PDF », `tests/e2e/test_desktop_lists.py` est à relire) ; aucune image regardée ; la spécification 026 à mettre à jour
   (FR-001, FR-004, FR-006, FR-008, FR-010 à FR-012, FR-014) ; R01-4 et R01-10 codés sans essai à eux ; mise en page
-  du bon et du formulaire au téléphone (R01-17, R01-18, R01-22, R02-1, R04-10, R04-11).
+  du bon et du formulaire au téléphone (R01-17, R01-18, R01-22, R02-1, R04-10, R04-11), codée dans le dernier commit
+  (« wip »), jamais regardée ni essayée dans un navigateur.
 - **À relier** : les photos d'un e-mail arrivent sur l'intervention « Bureau seulement » (D-643) ; la liste des lieux
   connus ne dit pas encore qui habite un logement.
 

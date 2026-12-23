@@ -6,7 +6,7 @@ from django.db.models import Count
 from apps.interventions.text import headline
 
 from .already import known_references
-from .models import ReceivedOrder
+from .models import ReceivedOrder, capital
 
 # Deux lignes de la colonne, au plus.
 PROBLEM_CHARS = 90
@@ -20,7 +20,7 @@ def prepared(orders: list) -> list:
     for order in orders:
         order.known = order.pk in known
         order.photo_count = photos.get(order.pk, 0) + (1 if order.is_photo else 0)
-        problem = headline(order.proposed_problem, PROBLEM_CHARS)
+        problem = capital(headline(order.proposed_problem, PROBLEM_CHARS))
         order.listed_problem = problem if order.proposed_address else ""
         known_requester = order.proposed_requester
         requester = known_requester.name if known_requester else order.read_requester_name

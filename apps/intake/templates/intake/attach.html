@@ -29,7 +29,7 @@
         {% if order.subject %}<dt>Objet</dt><dd>{{ order.subject }}</dd>{% endif %}
         <dt>Adresse</dt><dd>{{ order.proposed_address|default:"Aucune" }}</dd>
         {% if order.proposed_floor %}<dt>Étage</dt><dd>{{ order.proposed_floor }}</dd>{% endif %}
-        {% if order.proposed_problem %}<dt>Problème</dt><dd><span class="message-text clamp-3">{{ order.proposed_problem }}</span></dd>{% endif %}
+        {% if order.proposed_problem %}<dt>Problème</dt><dd><span class="message-text clamp-3">{{ order.proposed_problem|capfirst }}</span></dd>{% endif %}
         {% if contact %}<dt>Contact</dt><dd>{{ contact.name }}{% if contact.phone %}, {{ contact.phone }}{% endif %}</dd>{% endif %}
         <dt>Régie</dt><dd>{% if order.proposed_requester %}{{ order.proposed_requester.name }}{% else %}Aucune{% endif %}</dd>
         <dt>Référence</dt><dd>{{ order.proposed_reference|default:"Aucune" }}</dd>

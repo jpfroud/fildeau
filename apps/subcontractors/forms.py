@@ -48,10 +48,16 @@ class SubcontractorForm(forms.Form):
     optional_fields = ("telephone", "email", "metier")
 
     prenom = forms.CharField(
-        label="Prénom", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
+        label="Prénom",
+        max_length=150,
+        widget=forms.TextInput(attrs=NAME_ATTRS),
+        error_messages={"required": "Indiquez le prénom."},
     )
     nom = forms.CharField(
-        label="Nom de famille", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
+        label="Nom de famille",
+        max_length=150,
+        widget=forms.TextInput(attrs=NAME_ATTRS),
+        error_messages={"required": "Indiquez le nom de famille."},
     )
     telephone = PhoneField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne du compte (le validateur de Django admet 320 caractères).

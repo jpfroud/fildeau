@@ -440,3 +440,27 @@
     }
   });
 })();
+
+/* « ‹ » ramène à la liste d'où l'on vient, à la même place et avec sa recherche (liste C2,
+   R45-8, R22-7, D-669) : quand la page d'avant est cette liste (sa recherche, sa page, comprises), c'est le retour du navigateur, qui rend aussi la hauteur. */
+(function () {
+  "use strict";
+
+  document.addEventListener("click", function (event) {
+    var link = event.target && event.target.closest ? event.target.closest("a.back[href]") : null;
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    var before;
+    try {
+      before = new URL(document.referrer);
+    } catch (error) {
+      return;
+    }
+    var target = new URL(link.href, window.location.href);
+    if (before.origin === window.location.origin && before.pathname === target.pathname && window.history.length > 1) {
+      event.preventDefault();
+      window.history.back();
+    }
+  });
+})();

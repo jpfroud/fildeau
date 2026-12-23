@@ -305,13 +305,17 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
   --tile-box: linear-gradient(180deg, #b0141f 0%, #7a0d16 48%, #4d070d 100%);
   --tile-mark: 255, 118, 112;
 }
-/* Téléphone (A-F7) : trois petits compteurs sur une ligne, comme à l'accueil. */
+/* Téléphone (A-F7) : trois petits compteurs sur une ligne, comme à l'accueil. Recette R54-2
+   (D-791) : le carré et son icône ont la même taille, l'icône au milieu (le camion compris) ;
+   le nombre en bas de chaque tuile, sur la même ligne que ses voisins, que le libellé tienne
+   sur une ligne ou deux. */
 @media (max-width: 40rem) {
   .summary.vehicle-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-  .vehicle-tiles .tile { padding: 0.6rem 0.55rem; row-gap: 0.2rem; }
-  .vehicle-tiles .tile::before { width: 2rem; height: 2rem; background-size: 1.1rem, 100%; }
-  .vehicle-tiles .label { font-size: 0.8125rem; overflow-wrap: anywhere; }
-  .vehicle-tiles .count { font-size: 1.35rem; }
+  .summary.vehicle-tiles .tile { --tile-icon: 1.15rem; grid-template-rows: auto 1fr auto; padding: 0.6rem 0.55rem; row-gap: 0.2rem; }
+  .vehicle-tiles .tile::before, .vehicle-tiles .tile::after { width: 2rem; height: 2rem; }
+  .vehicle-tiles .tile::before { background-size: 1.1rem, 100%; }
+  .vehicle-tiles .label { align-self: start; font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .vehicle-tiles .count { align-self: end; font-size: 1.35rem; }
 }
 @media (max-width: 48rem) {
   .vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }

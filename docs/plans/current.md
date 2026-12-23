@@ -1602,8 +1602,11 @@ Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et 
   mêmes mots « Aucune modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la
   passe finale des textes. Rien n'est poussé.
 - **Repris de deux sessions arrêtées**, un commit par point : P43-14, R48-5 (D-644), R60-6 (D-813), R60-2 (D-814), R57-12
-  avec R21-6 (D-815) ; puis, sur `5157cbb0`, R25-11, P44-1 (D-667), R52-3 et `test_phone_targets` ; R05-4 (D-668) était
-  déjà réglé. **Pas commencés** : R45-7 et R44-12 (D-670).
+  avec R21-6 (D-815) ; puis, sur `5157cbb0`, R25-11, P44-1 (D-667), R52-3, `test_phone_targets`, la place des deux
+  messages de D-662 au bureau et R44-12 (« Écrou » avec les E, `planning.name_order`) ; R05-4 (D-668) était déjà réglé.
+  **Pas commencé** : R45-7 (D-670), l'ordre par nom de famille aussi dans l'équipe d'une étape
+  (`worksites/forms.py`, WRITTEN_ORDER), les groupes (`chat/forms.py`), les intervenants habituels d'un entretien
+  (`maintenance/forms.py`) et « Tableaux › Heures par mois ».
 - **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
 
 ## Recherche et « Suivi » : recette finale, partie R (23.12.2026, D-793 à D-797) — branche locale `recette-recherche`, sans PR

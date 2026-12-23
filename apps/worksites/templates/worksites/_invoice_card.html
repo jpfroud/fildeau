@@ -1,6 +1,7 @@
 {# Carte « Facture » (FR-061) : sur la fiche, dans le panneau du bureau, et à la fin du récapitulatif (C-G14). Contexte : number, invoice_form, is_invoiced, invoiced (« le 22.12.2026 à 10:00 par … »), extra_class ; invoice_url : le récapitulatif reçoit lui-même son envoi, pour garder une erreur sous le champ (R38-3). #}
 <section class="card ws-invoice-card{% if extra_class %} {{ extra_class }}{% endif %}" aria-labelledby="ws-invoice-title">
   <h2 id="ws-invoice-title" class="card-title i-file">Facture</h2>
+  {% load worksite_hooks %}{% if not is_invoiced %}{% worksite_invoice_notes number %}{% endif %}
   <form method="post" action="{% if invoice_url %}{{ invoice_url }}{% else %}{% url 'worksites:invoice' number %}{% endif %}" class="ws-invoice">
     {% csrf_token %}{{ invoice_form.seen }}
     {% if invoice_form.non_field_errors %}<div class="errors" role="alert">{% for error in invoice_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}

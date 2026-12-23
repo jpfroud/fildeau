@@ -116,6 +116,8 @@ def test_a_closure_says_what_is_already_planned(login_client, direction, technic
     assert "1 intervention et 1 étape sont déjà prévues ces jours-là" in _text(page)
     link = f"{reverse('planning:day')}?jour={tuesday.isoformat()}"
     assert link in page.content.decode()
+    # Une étape ne se voit pas au planning un jour fermé : son chantier s'ouvre d'ici.
+    assert reverse("worksites:detail", args=[site.number]) in page.content.decode()
 
 
 def test_the_address_of_a_form_opens_a_page_with_a_way_back(login_client, direction, technicien):

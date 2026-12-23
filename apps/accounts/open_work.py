@@ -108,7 +108,7 @@ def of(account) -> tuple[Group, ...]:
 
 
 # La liste d'où l'on règle les choses (constat R48-4, D-843) : retenue une heure, pour y revenir
-# après chaque enregistrement ; oubliée quand il n'y reste rien.
+# après l'enregistrement suivant ; oubliée ensuite, et quand il n'y reste rien.
 FROM_LIST = "open_work_list"
 KEPT = timedelta(hours=1)
 
@@ -136,6 +136,7 @@ def follow_up(request) -> str:
     if timezone.now().isoformat() > str(found.get("until", "")):
         request.session.pop(FROM_LIST, None)
         return ""
+    request.session.pop(FROM_LIST)  # une fois : la suite peut ne rien avoir à voir (T3b-2)
     return render_to_string("accounts/_open_work_next.html", {"found": found})
 
 

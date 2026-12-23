@@ -158,6 +158,8 @@ def test_finished_worksites_show_prepare_then_the_draft_and_what_changed(
     draft = Draft.objects.get()
     page = text(office.get(TO_INVOICE))
     assert f"Brouillon n° {draft.document_nr} du" in page and f'id="c-{site.number}"' in page
+    sheet = office.get(reverse("worksites:detail", args=[site.number])).content.decode()
+    assert f"Brouillon n° {draft.document_nr} du" in unescape(sheet)  # sur la fiche aussi (R21-4)
     assert (
         "par Basile Bureau" in page and "par bureau.test" not in page
     )  # le nom, pas l'identifiant

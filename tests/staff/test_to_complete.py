@@ -146,7 +146,12 @@ def test_after_each_settled_thing_the_list_is_one_touch_away(
     client.post(reverse("accounts:unlock", args=[technicien.pk]))
     page = _text(client.get(reverse("staff:detail", args=[technicien.pk])))
     assert f"Revenir à « Encore au nom de {technicien.display_name} »" in page
+    # Une fois : l'enregistrement d'après peut ne rien avoir à voir (T3b-2).
+    client.post(reverse("accounts:unlock", args=[technicien.pk]))
+    page = _text(client.get(reverse("staff:detail", args=[technicien.pk])))
+    assert "Revenir à « Encore" not in page
     # Une heure après, plus rien n'est proposé.
+    client.get(listed)
     session = client.session
     session[open_work.FROM_LIST] |= {"until": "2026-01-01T00:00:00+00:00"}
     session.save()

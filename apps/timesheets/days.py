@@ -14,6 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
+from django.db.models import Value
 from django.utils import timezone
 
 from apps.core.working_hours import company_hours, hours_since
@@ -149,21 +150,28 @@ def employments(people, *, today: date) -> dict[int, Employment]:
     }
 
 
-def _first(rows, field: str):
-    return rows.order_by(field).values_list(field)[:1]
+def _first(rows, field: str, *, week: bool = False):
+    return rows.order_by(field).values_list(field, Value(week))[:1]
 
 
 def saved_since() -> date | None:
     """Plus ancienne journée notée : heures, heures supplémentaires, semaine validée ou absence
     gardées (recette P50-1, D-788) ; une requête. Inscrite dans « Horaires » : la date proposée
-    ne la dépasse jamais."""
+    ne la dépasse jamais. Une semaine validée à cheval sur deux mois compte dès le premier du
+    second : elle seule ne fait pas partir le suivi un mois plus tôt (T3b-1, D-856)."""
     found = _first(TimeEntry.objects.filter(removed_at__isnull=True), "day").union(
         _first(Overtime.objects.filter(removed_at__isnull=True), "day"),
-        _first(WeekValidation.objects.all(), "monday"),
+        _first(WeekValidation.objects.all(), "monday", week=True),
         _first(Absence.objects.filter(removed_at__isnull=True), "start_date"),
         all=True,
     )
-    return min((day for (day,) in found), default=None)
+    return min(
+        (
+            max(day, (day + timedelta(days=6)).replace(day=1)) if week else day
+            for day, week in found
+        ),
+        default=None,
+    )
 
 
 def tracking_start() -> date | None:

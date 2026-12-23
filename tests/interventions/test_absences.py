@@ -309,7 +309,7 @@ def test_adding_from_the_page(office, technicien, bureau):
     text = html.unescape(page).replace("\xa0", " ")
     assert "Attention : Tom Terrain a un travail prévu ces jours-là, à déplacer" in text
     listed = html.unescape(office.get(response.url).content.decode())
-    assert f'<span class="nobr">{work.number}</span></span></a>' in listed
+    assert f'<span class="nobr">{work.number}</span>,</span></a>' in listed
     assert f"{work.location.building.street} {work.location.building.number}" in listed
     assert work.requester.name in listed and "le lundi 14.12.2026" in listed
     work.refresh_from_db()

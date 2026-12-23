@@ -9,6 +9,7 @@ tournent hors de la transaction de la requête : un appel à bexio ne garde aucu
 import secrets
 import time
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
@@ -303,7 +304,11 @@ def _contact_link(request, pk):
     chosen = _chosen(request, "contact")
     if chosen is None:
         messages.error(request, "Choisissez un contact dans la liste.")
-        return redirect(request.get_full_path())
+        asked, _back = _after(request, requester)
+        kept = {"q": request.GET.get("q", ""), "pour": asked}
+        query = urlencode({name: value for name, value in kept.items() if value})
+        page = reverse("bexio:contact_search", args=[requester.pk])
+        return redirect(f"{page}?{query}" if query else page)
     try:
         contact = contacts.read(connection, chosen)
     except BexioError as error:

@@ -170,6 +170,9 @@ def _results(request, keep: dict) -> dict:
         "tried": "q" in request.GET and not listed,
         "family": family,
         "searched": found.asked,
+        "depot_empty": found.asked
+        and not found.articles
+        and not Article.objects.filter(archived_at__isnull=True).exists(),
         "page": page,
         "query": _query(famille=place["famille"], **keep),  # pour les liens des pages
         "results": [(item, _url(article=item.pk, **place, **keep)) for item in articles],

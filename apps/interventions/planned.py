@@ -174,11 +174,12 @@ def mark_busy(rows, *, today: date) -> None:
 
 def mark_closures(closures, *, today: date) -> None:
     """Sur chaque fermeture pas encore finie (constat R28-1, D-842) : combien d'interventions et
-    d'étapes de chantier sont déjà prévues ces jours-là (``planned_text``) et le premier de ces
-    jours (``planned_day``). Deux lectures pour toute la liste."""
+    d'étapes de chantier sont déjà prévues ces jours-là (``planned_text``), le premier jour d'une
+    intervention (``planned_day``) et ces étapes (``planned_steps``). Deux lectures pour toute la
+    liste."""
     coming = [closure for closure in closures if closure.end_date >= today]
     for closure in closures:
-        closure.planned_text, closure.planned_day = "", None
+        closure.planned_text, closure.planned_day, closure.planned_steps = "", None, []
     if not coming:
         return
     start = max(min(closure.start_date for closure in coming), today)
@@ -191,9 +192,11 @@ def mark_closures(closures, *, today: date) -> None:
             appointment_end_date__gte=start,
         ).values_list("pk", "appointment_start_date", "appointment_end_date")
     }
+    named = {}
     for span in sites.provider().spans(start, end, today=today):
         if not span.done:
             works[STEP, span.key] = (span.start, span.end)
+            named[span.key] = span
     for closure in coming:
         low = max(closure.start_date, today)
         touched = {
@@ -212,7 +215,11 @@ def mark_closures(closures, *, today: date) -> None:
             parts.append(f"{steps}\u00a0étape{'s' if steps > 1 else ''}")
         verb = "est déjà prévue" if len(touched) == 1 else "sont déjà prévues"
         closure.planned_text = f"{' et '.join(parts)} {verb} ces jours-là"
-        closure.planned_day = min(touched.values())
+        # Le planning ne montre pas une étape un jour fermé : elle se nomme ici, avec son lien.
+        closure.planned_steps = [named[key] for kind, key in touched if kind == STEP]
+        closure.planned_day = min(
+            (day for (kind, _), day in touched.items() if kind == INTERVENTION), default=None
+        )
 
 
 def site_steps(worker, start: date, end: date) -> list[Work]:

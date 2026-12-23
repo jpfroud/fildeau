@@ -80,3 +80,15 @@ def test_without_a_chosen_date_the_oldest_saved_day_starts_the_hours(worker, bur
     )
     track_from(WEEK + timedelta(days=1))
     assert days.tracking_start() == WEEK + timedelta(days=1)  # la date choisie l'emporte
+
+
+def test_a_validated_week_across_two_months_never_opens_the_month_before(worker, bureau):
+    """T3b-1, D-856 : valider la semaine du 30.11 ne fait pas partir le suivi au 01.11."""
+    entered(worker, LONG_AGO)
+    Overtime.objects.create(worker=worker, day=WEEK, minutes=30, entered_by=bureau)
+    assert days.tracking_start() == date(2026, 12, 1)
+    WeekValidation.objects.create(
+        worker=worker, monday=date(2026, 11, 30), validated_by=bureau, snapshot={}
+    )
+    assert days.tracking_start() == date(2026, 12, 1)
+    assert working_hours.proposed_since(WEEK) == date(2026, 12, 1)

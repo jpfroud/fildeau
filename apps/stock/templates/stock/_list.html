@@ -3,7 +3,7 @@
 {% if searched and not results %}
   {# Rien trouvé (R60-3) : dire quoi faire, une pièce qui n'est pas au dépôt se note sur l'intervention. #}
   <div class="take-nothing">
-    <p>Essayez un autre mot, plus court.{% if not job_material %} Une pièce qui ne vient pas du dépôt se note dans « Matériel », sur l'intervention.{% endif %}</p>
+    <p>{% if depot_empty %}Le dépôt n'a encore aucun article.{% else %}Essayez un autre mot, plus court.{% endif %}{% if not job_material %} Une pièce qui ne vient pas du dépôt se note dans « Matériel », sur l'intervention.{% endif %}</p>
     {% if job_material %}<p><a class="button secondary i-box" href="{{ job_material }}">Noter une pièce à la main</a></p>{% endif %}
   </div>
 {% elif results %}

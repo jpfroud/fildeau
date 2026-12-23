@@ -5745,6 +5745,12 @@ details.fold.bon-view[open] { padding-bottom: 0.6rem; }
 @media (max-width: 47.99rem), (pointer: coarse) {
   dl.intake-facts dd > a:not(.button) { margin-block: calc((1.5em - var(--touch)) / 2); }
   dl.intake-facts dt:has(+ dd > a:first-child:not(.button)) { padding-top: 0.15rem; }
+  /* « Ouvrir le bon », au bout d'une phrase, l'encadré « Bon reçu » d'une intervention et les
+     interventions proches d'un e-mail. */
+  .open-order, .order-box-row > p > a, .intake-nearby li > a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .open-order, .order-box-row > p > a { margin-block: calc((1.5em - var(--touch)) / 2); }
+  .intake-nearby li > a { margin-bottom: calc((1.5em - var(--touch)) / 2); }
+  .intake-nearby li { margin-block: 0.65rem; }
   /* Liste des bons (R01-18) : même écart sous un titre d'une ligne ou de deux. */
   table.intake-table .row-name a { padding-block: calc((var(--touch) - 1.5em) / 2); }
 }

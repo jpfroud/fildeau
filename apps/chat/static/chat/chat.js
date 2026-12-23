@@ -981,6 +981,7 @@
         }
         if (text.value === sentText) {
           text.value = "";
+          text.dispatchEvent(new Event("input", { bubbles: true })); // « 2 000 lettres au plus. » part (D-667)
         }
         if (files && files.files === sentFiles) {
           files.value = "";

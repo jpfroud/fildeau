@@ -478,6 +478,46 @@
   });
 })();
 
+/* Un champ plein le dit (liste C2, P44-1, D-667) : à sa limite, le navigateur ne laisse plus rien
+   entrer, sans un mot ; un objet collé s'arrêtait au milieu d'un mot, jusque sur le rapport de la
+   régie. « 80 lettres au plus. » s'écrit sous le champ, y compris quand on revient sur un champ déjà
+   plein, et part dès qu'une place se libère. Un nombre, un code, un téléphone ou une recherche ne le
+   disent pas : leur longueur est connue, ou rien n'est enregistré. */
+(function () {
+  "use strict";
+
+  var FIELDS = "input[maxlength], textarea[maxlength]";
+  var SILENT = 'input:is([type="search"], [type="tel"], [type="password"], [inputmode="numeric"], [inputmode="decimal"], [autocomplete="one-time-code"])';
+
+  // « 2 000 » : une espace insécable tous les trois chiffres.
+  function count(limit) {
+    return String(limit).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+  }
+
+  function tell(event) {
+    var input = event.target;
+    if (!input.matches || !input.matches(FIELDS) || input.matches(SILENT) || input.readOnly) {
+      return;
+    }
+    var note = input.nextElementSibling;
+    if (!note || !note.hasAttribute("data-limit")) {
+      // Vide dès l'arrivée dans le champ : le lecteur d'écran lit ensuite ce qui s'y écrit.
+      note = document.createElement("p");
+      note.className = "limit-note";
+      note.setAttribute("data-limit", "");
+      note.setAttribute("role", "status");
+      input.insertAdjacentElement("afterend", note);
+    }
+    var words = input.value.length >= input.maxLength ? count(input.maxLength) + " lettres au plus." : "";
+    if (note.textContent !== words) {
+      note.textContent = words;
+    }
+  }
+
+  document.addEventListener("focusin", tell);
+  document.addEventListener("input", tell);
+})();
+
 /* « ‹ » ramène à la liste d'où l'on vient, à la même place et avec sa recherche (liste C2,
    R45-8, R22-7, D-669) : quand la page d'avant est cette liste (sa recherche, sa page, comprises), c'est le retour du navigateur, qui rend aussi la hauteur. */
 (function () {

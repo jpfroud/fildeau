@@ -1699,6 +1699,11 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
 .field .helptext { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
 .field > fieldset > .helptext { margin: 0.1rem 0 0.5rem; }
 .field .errorlist { margin: 0.3rem 0 0; }
+/* Un champ plein le dit (core/field.js, P44-1, D-667) : vide, la phrase ne prend aucune place ; dans
+   une rangée alignée, elle a sa ligne, au-dessus de l'aide et de l'erreur. */
+.limit-note { margin: 0.3rem 0 0; color: var(--amber-text); font-size: 0.9rem; }
+.limit-note:empty { position: absolute; }
+.field-row.aligned > .field:has(> .limit-note:not(:empty)) { grid-row: span 5; }
 /* Choix groupés refusés (D-609) : le titre du groupe en rouge et le message juste dessous, avant les
    choix ; des ronds ne se colorent pas comme le bord d'un champ. */
 fieldset:has(> .errorlist) > legend { color: var(--danger-text); }
@@ -9120,7 +9125,7 @@ button.chat-head-action { box-shadow: none; }
 .chat-attach::before { width: 1.4rem; height: 1.4rem; }
 .chat-send::before, button.chat-send::before { width: 1.35rem; height: 1.35rem; margin-left: -0.1rem; }
 /* Fichiers choisis, préparation des photos et erreurs : au-dessus du champ. */
-.chat-gone, .chat-chosen, .chat-preparing, .chat-errors { flex: 1 1 100%; order: -1; min-width: 0; margin: 0; }
+.chat-gone, .chat-chosen, .chat-preparing, .chat-errors, .chat-compose > .limit-note { flex: 1 1 100%; order: -1; min-width: 0; margin: 0; }
 /* R40-3 (D-704) : qui ne lit plus le groupe, en petit au-dessus du champ (au bureau seul). */
 .chat-gone { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
 .chat-chosen[hidden], .chat-preparing[hidden], .chat-errors[hidden] { display: none; }

@@ -1165,7 +1165,7 @@ Demandé par la session principale (plan commun des lots, relectures de JP hors 
 - **Retouches du téléphone** (session principale, 22.12.2026) : onglets moins larges sous 480 px (l'E2E `test_tab_bar_spans_the_content_on_one_row` à 440 px avait raison), « Chantiers terminés » lisible à 390 px, cartes de « À facturer » au téléphone ; mise en page seulement, jamais au pixel.
 - **Bons par e-mail** (rang 2 du plan des manques, spécification 026, D-444 à D-449, revue technique R0 à R20) : contact sur place, son téléphone, l'étage et le problème proposés d'après le texte d'un PDF, puis le corps d'un e-mail qui n'apporte qu'un bon (texte brut, sinon HTML ramené à son texte), avec leur provenance sur la fiche ; jamais inventés (deux valeurs différentes : rien), corrigibles dans « Créer l'intervention », préremplie. Un e-mail sans aucune pièce jointe garde son texte (5 000 caractères) pour le bureau et devient une intervention ; une ligne dont la pièce a été écartée (HEIC, trop grande, type non lu) reste seulement à classer. Interventions proches sur la fiche d'une ligne sans fichier. Texte et propositions qui nomment une personne effacés quand le bon devient une intervention ou est rattaché, et par la purge s'il en reste. Rien pour les photos ni les PDF scannés (D-097). Menaces TM-015 à TM-017 complétées.
 - **Vérifié** (spécification 026) : essais des bons reçus et des notifications verts (572), E2E `test_intake` à 390 et 1280 px dans la police de la CI ; migration `intake.0002` compatible avec la version en service (`pending_migrations` : aucune incompatible). Revue GStack du diff : deux constats informatifs, corrigés avec un essai chacun (description préremplie qui dépassait ses 5 000 caractères une fois envoyée ; court message transféré pris pour une signature). Passage dans le navigateur (données fictives) : fiche et « Créer l'intervention » d'un bon PDF et d'une ligne sans pièce jointe, de 390 à 1440 px, sans débordement, cibles d'au moins 44 px. Suite complète : CI de la PR.
-- **Envoyer le rapport** (rang 9 du plan des manques, D-469) : sur la fiche du bureau, à côté de « Rapport PDF », « Envoyer le rapport » ouvre le partage du téléphone ou de l'ordinateur avec le PDF joint, pour l'envoyer de sa propre messagerie ; sans partage de fichiers, le PDF est téléchargé et un message prérempli s'ouvre (adresse du demandeur si elle est connue, objet « Rapport de l'intervention N »). Safari : un second toucher, « Partager le rapport », quand la préparation du PDF a été longue. Aucun serveur d'envoi, aucun coût : « Rapport envoyé » au journal de l'intervention, avec la date et la façon (« par le partage » ou « par un message ») ; partage annulé, rien de noté. Bureau et Direction seulement (technicien : 403).
+- **Envoyer le rapport** (rang 9 du plan des manques, D-469) : sur la fiche du bureau, à côté de « Rapport PDF », « Envoyer le rapport » ouvre le partage du téléphone ou de l'ordinateur avec le PDF joint, pour l'envoyer de sa propre messagerie ; sans partage de fichiers, le PDF est téléchargé et un message prérempli s'ouvre (adresse du demandeur si elle est connue ; l'objet dit la rue et la référence de la régie, D-700). Safari : un second toucher, « Partager le rapport », quand la préparation du PDF a été longue. Aucun serveur d'envoi, aucun coût : « Rapport envoyé » au journal de l'intervention, avec la date et la façon (« par le partage » ou « par un message ») ; partage annulé, rien de noté. Bureau et Direction seulement (technicien : 403).
 - **« Facturée » et « À facturer »** (rang 21, décision 19 du plan du bureau précisée) : « Facturée » en vert avec une coche à la place du point, partout au bureau (fiche, listes, suivi, page « Statut ») ; « À facturer » en vert-jaune, celui de la tuile « À facturer » de l'accueil, pour une demande terminée dans « Demandes créées » d'un entretien et pour les chantiers à facturer. « Terminée » reste vert. Le terrain voit toujours « Terminée » en vert, même après la facturation (D-031) ; les essais de fuite cherchent aussi la coche et le vert-jaune.
 - **Cahier de recette, partie 1.11** (22.12.2026) : « Travail déjà fait » dit que les heures ne s'ajoutent pas, et la fiche propose ensuite « Ajouter ses heures » (V3, D-461 précisée) ; une durée comptée est la seule durée du rapport PDF, avec les intervenants, « trajet compris » (V4, D-262 et FR-019 de la spéc. 015 précisées ; choix de la session principale, pas encore celui du client : à confirmer avec lui au premier usage) ; « Suivi » vide dit « Aucune intervention à traiter pour l'instant » sans filtre ; la spéc. 026 n'a plus qu'une règle pour le corps d'un e-mail à plusieurs bons (D-447). « Facturer » de « À facturer » : 44 px au toucher jusqu'à 1279 px (mesuré à 40 px).
 - **Relecture de la PR 77** (22.12.2026) : au téléphone, la fiche du bureau ne garde en haut que « Statut et facturation » et « Modifier », côte à côte (« Planifier » ou « Reprogrammer » au-dessus, choix de l'agent faute de maquette) ; « Envoyer le rapport », « Rapport PDF » et « Journal » vont dans la carte « Rapport », après « Compte rendu » (D-469 précisée) ; sur ordinateur, rien ne change. Dans « À facturer », « Facturer » passe à la ligne quand la durée ne lui laisse pas la place (D-443 précisée). E2E `test_sheet_buttons` (320, 390, 1280 px). Le titre coupé d'une intervention d'entretien est à L8 (règle commune des titres).
@@ -1422,6 +1422,35 @@ n'est pas rempli, et la page le dit. Migration `0005_recette_bons` d'`apps/intak
   du bon et du formulaire au téléphone (R01-17, R01-18, R01-22, R02-1, R04-10, R04-11).
 - **À relier** : les photos d'un e-mail arrivent sur l'intervention « Bureau seulement » (D-643) ; la liste des lieux
   connus ne dit pas encore qui habite un logement.
+
+## Recette finale, dépôt et documents (22 et 23.12.2026, D-686 à D-700) — branche locale `recette-depot`, sans PR
+
+Demandé par la session principale (partie D de `corrections-tour-1.md`, hors dépôt). Branche depuis `affichage-groupe-3`,
+qui l'a reprise jusqu'à `60da2203` ; les commits suivants restent à réunir. Arrêt demandé le 23.12.2026 (quota).
+
+- **Fait et réuni** : prises annulées qui ne comptent plus nulle part (R50-1, R50-3, R50-6, R51-4), alertes de prises, liste
+  « À racheter » imprimée (R51-1), unités et unité changée (R51-5, R51-6), une famille entière au téléphone (R56-4), mêmes
+  fichiers sur un chantier et dans « Documents » (R52-1), « Rattaché à » en tapant (R52-2), un document s'ouvre d'un toucher
+  (R52-5), tailles en Mo et mots (R52-6, R52-7), envoi du rapport (R20-1 à R20-3).
+- **Fait, à réunir** : `943d46b0`, listes du dépôt (R51-2, R51-3, R51-7), « Mouvements » en tableau dès 768 px (R51-9), même
+  famille au retour et dans « Nouvel article » (R51-8). Aucune migration.
+- **Vérifié sur `274c20e8`** (`943d46b0`, puis deux mesures d'essai corrigées) : parcours du dépôt et « une question s'ouvre
+  sous sa rangée » dans les polices de la CI, 14 réussis ; 1 239 essais hors navigateur (tout
+  `tests/stock`, frontières, inventaire des droits, onglets), 1 238 réussis, le dernier hérité de la version commune (un
+  visiteur reçoit maintenant `HX-Redirect`) : essai adapté, `tests/stock/test_rights.py` rejoué, 79 réussis ; ruff et
+  `makemigrations --check` propres. Images des listes regardées (360, 440, 820, 1180, 1280 px). **Un parcours rouge**,
+  sur une page que la branche ne touche pas : `test_phone_targets.py`, accueil du Bureau à 440 et 320 px, le lien
+  « L'activer maintenant » de l'avis de double authentification fait 20 px de haut au lieu de 44.
+- **Reste à faire** (rien n'est commencé dans le code) :
+  - R50-5 : une prise d'hier ne se retire plus par « Matériel » (« Demandez au bureau »), et la question dit que les pièces
+    reviennent au dépôt ; D-689 lui est réservé, FR-017, D-292 et TM-069 à mettre à jour ;
+  - R52-4 : « Documents (n) » d'un chantier compte aussi ceux de l'immeuble que la personne peut ouvrir, dans la même liste ;
+  - R52-3, textes du serveur : dire quoi faire d'une vidéo trop lourde ou d'un .docx, et que le fichier est à choisir de
+    nouveau après un refus (la limite au choix du fichier est faite ailleurs) ;
+  - `SeenMixin` et `locked` pour « Renommer la famille » et « Modifier le document », un essai chacun ; « Aucune modification. »
+    à la place de « Aucun changement à enregistrer. » sur l'article et la famille.
+- **Pas vérifié** : la suite entière, les essais des documents, chantiers et interventions sur la dernière fusion, les
+  parcours des documents et de la coquille du téléphone, la liste imprimée après ces retouches, un vrai iPhone ou iPad.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

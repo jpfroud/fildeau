@@ -17,6 +17,18 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
+# Exception EXC-03 (GHSA-rr9w-vmjp-9cg9, D-358) : dans Pillow jusqu'à 13.0.0, la division et le
+# modulo entiers d'ImageMath font tomber le processus sur une image en mode I piégée. Ni
+# l'application (import refusé par ruff) ni ses bibliothèques n'utilisent ImageMath : son module
+# compilé est retiré, `import PIL.ImageMath` échoue dans l'image ; Pillow lit toujours les
+# images. Le test de fumée vérifie l'effet (scripts/smoke_image.py). À retirer à la clôture de
+# l'exception.
+RUN set -eu; \
+    set -- /app/.venv/lib/python3.*/site-packages/PIL/_imagingmath.*.so; \
+    if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then \
+        echo "un seul module _imagingmath attendu : $*" >&2; exit 1; \
+    fi; \
+    rm -- "$1"
 COPY manage.py ./
 COPY config ./config
 COPY apps ./apps

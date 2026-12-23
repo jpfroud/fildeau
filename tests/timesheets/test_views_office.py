@@ -13,7 +13,7 @@ from apps.core.models import WorkingDay
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment
 from apps.staff.models import Employee
-from apps.timesheets import corrections, weeks
+from apps.timesheets import corrections, overtime, weeks
 from apps.timesheets.models import CorrectionRequest, WeekValidation
 from tests import factories
 
@@ -239,7 +239,9 @@ def test_refusals_give_the_reason_and_the_link(clock, login_client, direction, t
     client = login_client(direction)
     WorkingDay.objects.all().delete()
     page = _page(client.get(_person_url(person)))
-    assert "Les horaires de l'entreprise ne sont pas saisis : saisissez-les d'abord." in page
+    # Une phrase par réglage manquant, avec son lien (constat R41-2, D-841).
+    assert page.count("Horaires de l'entreprise non saisis") == 1
+    assert "ne sont pas saisis" not in page
     assert 'href="/reglages/horaires/">Saisir les horaires de l\'entreprise</a>' in page
     assert f'action="/heures/{person.pk}/valider/"' not in page
     page = _page(_post(client, f"/heures/{person.pk}/valider/"))
@@ -255,7 +257,7 @@ def test_the_canton_refusal_links_to_the_holidays(
 ):
     person = entered(technicien)
     page = _page(login_client(direction).get(_person_url(person)))
-    assert "Le canton n'est pas choisi" in page
+    assert page.count("Canton non choisi") == 1 and "Le canton n'est pas choisi" not in page
     assert 'href="/reglages/jours-feries/">Choisir le canton</a>' in page
 
 
@@ -351,7 +353,7 @@ def test_the_person_page_reads_a_fixed_number_of_queries(clock, login_client, di
     assert count() == few
 
 
-def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
+def test_a_disabled_person_keeps_her_weeks_and_a_readable_page(
     clock, login_client, direction, bureau, worker, worker_b
 ):
     hours_entry(factories.intervention(bureau), worker, WEEK, time(18), time(19))
@@ -359,7 +361,8 @@ def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
     worker.save(update_fields=["is_active"])
     client = login_client(bureau)
     page = _page(client.get(WEEK_URL))
-    assert "Tom Terrain" not in page and "Lou Lavabo" in page
+    # Constat T2c-2 (D-848) : encore dans l'équipe de la semaine travaillée.
+    assert "Tom Terrain" in page and "Compte désactivé" in page and "Lou Lavabo" in page
     page = _page(client.get(_person_url(worker)))
     # Recette R48 (D-647) : ses semaines se valident sans rouvrir le compte.
     assert "est désactivé : ses journées comptent jusqu'à son dernier jour" in page
@@ -495,3 +498,74 @@ def test_the_week_and_the_person_page_have_real_table_headers(clock, login_clien
     person = _page(client.get(_person_url(worker)))
     assert person.count('role="columnheader"') == 6
     assert person.count('role="rowheader"') == 8  # sept jours et le total
+
+
+def test_older_weeks_still_to_validate_are_listed(clock, login_client, direction, worker, worker_b):
+    """Constat R41-1 (D-841) : deux semaines oubliées se lisent, chacune avec son lien."""
+    overtime.add(worker, actor=direction, day=WEEK, minutes=60)
+    clock(at(WEEK + timedelta(days=21)))  # lundi 11.01.2027
+    client = login_client(direction)
+    page = _page(client.get(WEEK_URL))
+    assert "Pas encore validées :" in page
+    assert f'href="{WEEK_URL}?semaine=2026-12-21">' in page
+    assert f'href="{WEEK_URL}?semaine=2026-12-28">' in page
+    assert "2 personnes</span></li>" in page
+    weeks.validate([worker.pk, worker_b.pk], WEEK, actor=direction)
+    page = _page(client.get(WEEK_URL))
+    assert "?semaine=2026-12-21" not in page and "?semaine=2026-12-28" in page
+
+
+def test_the_confirmation_shows_each_total(clock, login_client, direction, worker):
+    """Constat R41-3 : les totaux se relisent avant de valider toute l'équipe."""
+    page = _page(login_client(direction).get(ALL_URL, {"semaine": "2026-12-21"}))
+    assert "<span>Tom Terrain</span> <strong>32 h</strong>" in page
+
+
+def test_a_forgotten_timer_shows_everywhere_the_hours_are_read(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """Constat R42-1 (D-841) : la demande, sa réponse, la semaine de la personne, « Mes heures » ;
+    jamais chez une autre personne ; le lien suit les droits."""
+    job = factories.planned(bureau, [worker], WEEK)
+    Assignment.objects.filter(intervention=job).update(started_at=at(WEEK, 7, 45))
+    asked = corrections.create(worker, day=WEEK, message="Il manque une heure.")
+    told = "Un chronomètre démarré le lundi 21.12.2026 à 07:45 tourne encore"
+    mine = login_client(worker)
+    for url in ("/profil/heures/", "/profil/heures/correction/"):
+        assert told in _page(mine.get(url)), url
+        assert told not in _page(login_client(worker_b).get(url)), url
+    boss = login_client(direction)
+    this_week = f"{_person_url(worker)}?semaine=2026-12-28"
+    for url in (this_week, f"/heures/demandes/{asked.pk}/repondre/"):
+        page = _page(boss.get(url))
+        assert told in page, url
+        assert f'href="/interventions/{job.number}/">' in page
+
+
+def test_a_day_with_a_waiting_request_says_so(clock, login_client, worker):
+    """Constat R42-5 (D-841) : le lien mène à la demande au lieu d'en ouvrir une autre."""
+    asked = corrections.create(worker, day=WEEK, message="Il manque une heure.")
+    page = _page(login_client(worker).get("/profil/heures/", {"semaine": "2026-12-21"}))
+    assert f'href="#demande-{asked.pk}">Demande en attente' in page
+    assert f'id="demande-{asked.pk}"' in page
+    assert "correction/?jour=2026-12-21" not in page and "correction/?jour=2026-12-22" in page
+
+
+def test_a_departed_person_stays_in_the_weeks_she_worked(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """Constat T2c-2 (D-848) : partie, elle reste dans « Heures » jusqu'à la semaine de son départ,
+    se valide avec les autres, et n'y est plus après."""
+    Employee.objects.filter(user=worker_b).update(inactive_since=WEEK + timedelta(days=3))
+    worker_b.is_active = False
+    worker_b.save(update_fields=["is_active"])
+    client = login_client(direction)
+    name = worker_b.display_name
+    page = _page(client.get(WEEK_URL, {"semaine": f"{WEEK:%Y-%m-%d}"}))
+    assert name in page and "Compte désactivé" in page
+    after = f"{WEEK + timedelta(days=7):%Y-%m-%d}"
+    assert name not in _page(client.get(WEEK_URL, {"semaine": after}))
+    confirm = _page(client.get(reverse("timesheets:validate_all"), {"semaine": f"{WEEK}"}))
+    assert name in confirm
+    client.post(reverse("timesheets:validate_all"), {"semaine": f"{WEEK}"})
+    assert WeekValidation.objects.filter(worker=worker_b, monday=WEEK).exists()

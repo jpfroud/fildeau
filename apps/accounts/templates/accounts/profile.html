@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% load people shell texts %}
+{% load people shell staff_ui texts %}
 {% block title %}Profil{% endblock %}
 {% block content %}
   <h1 class="i-user">Profil</h1>
   <section class="card profile-card" aria-labelledby="mon-compte">
     <div class="profile-head">
-      <span class="avatar avatar--lg" aria-hidden="true">{% person_initials user %}</span>
+      {# Sa photo de la fiche, celle que le bureau voit (constat R45-6) ; sinon ses initiales. #}
+      {% with photo=user|photo_url %}{% if photo %}<span class="avatar avatar--lg profile-photo"><img src="{{ photo }}" alt="Votre photo" width="64" height="64"></span>{% else %}<span class="avatar avatar--lg" aria-hidden="true">{% person_initials user %}</span>{% endif %}{% endwith %}
       <div>
         <h2 id="mon-compte" class="profile-name">{{ user.display_name }}</h2>
         {% if user.is_subcontractor %}

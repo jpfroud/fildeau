@@ -8,10 +8,12 @@
      s'ouvre par ce bouton, après une erreur, depuis un jour du planning (?jour=) ou quand rien n'est listé.{% endcomment %}
   <div class="planning-bar">
     {% include "interventions/planning/_tabs.html" %}
-    {% if can_add %}<a class="button i-plus" href="{% url 'planning:absences' %}?ajouter{% if person_keep %}&amp;{{ person_keep }}{% endif %}#ajouter">Ajouter une absence</a>{% endif %}
+    {% if can_add and not nobody %}<a class="button i-plus" href="{% url 'planning:absences' %}?ajouter{% if person_keep %}&amp;{{ person_keep }}{% endif %}#ajouter">Ajouter une absence</a>{% endif %}
   </div>
   {% include "interventions/planning/_person.html" %}
-  {% if add_open and can_add %}
+  {% if nobody %}
+  <p class="notice">Personne n'intervient encore sur le terrain{% if direction %} : ajoutez d'abord un employé. <a href="{% url 'staff:list' %}">Ouvrir « Employés »</a>{% else %} : la Direction ajoute les employés. <a href="{% url 'staff:list' %}">Voir « Employés »</a>{% endif %}</p>
+  {% elif add_open and can_add %}
   <section class="add-absence" aria-labelledby="ajouter">
     <h2 id="ajouter">Ajouter une absence</h2>
     <form method="post" class="request-form" novalidate>
@@ -21,11 +23,7 @@
       {% elif form.errors %}
         <div class="errors" role="alert"><p>L'absence n'est pas enregistrée : corrigez les éléments signalés.</p></div>
       {% endif %}
-      {% if form.worker.field.queryset.exists %}
-        <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
-      {% else %}
-        <p><strong>Intervenant</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
-      {% endif %}
+      <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
       <div class="field-row aligned pair">
         <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
         <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
@@ -42,8 +40,6 @@
     <h2 id="liste">Absences récentes et à venir</h2>
     {% if absences %}
       {% include "interventions/planning/_absence_lines.html" with show_worker=True %}
-    {% elif office_leaves %}
-      <ul>{% for leave in office_leaves %}<li>{{ leave.start_date|period:leave.end_date|capfirst }} : {{ leave.get_reason_display }}</li>{% endfor %}</ul>
     {% else %}
       <p class="hint">Aucune absence en cours ni à venir.</p>
     {% endif %}

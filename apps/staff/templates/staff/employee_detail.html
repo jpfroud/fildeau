@@ -40,6 +40,12 @@
   </nav>
   {# Les cartes de la colonne de droite de s1-14, dans le même ordre (E-G4, D-424) : le solde et la #}
   {# saisie d'un congé, les demandes en attente, les heures du mois, puis « Modifier ». #}
+  {% if to_complete %}
+    <section class="card emp-to-complete" aria-labelledby="a-completer">
+      <h2 id="a-completer" class="ts-card-title i-pen">À compléter</h2>
+      <ul class="rows rows--links">{% for text, url in to_complete %}<li><a class="row-link" href="{{ url }}">{{ text }}</a></li>{% endfor %}</ul>
+    </section>
+  {% endif %}
   <div class="emp-panels">
     <section class="card" aria-labelledby="solde">
       <h2 id="solde" class="ts-card-title i-plane">Congés / Vacances {{ balance.year }}</h2>

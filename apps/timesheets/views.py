@@ -23,7 +23,9 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.core.templatetags.texts import de
-from apps.interventions import agenda, planning
+from apps.interventions import agenda, fieldwork, planning
+from apps.interventions import corrections as office_hours
+from apps.interventions.access import interventions_visible_to
 from apps.staff import photos
 from apps.staff.models import Employee
 
@@ -98,6 +100,31 @@ def refusal_view(refusal: weeks.Refusal | None) -> RefusalView | None:
     return RefusalView(refusal.text, reverse(name) if name else "", link)
 
 
+# Réglages qui manquent (constat R41-2, D-841) : une phrase chacun, avec son lien pour la
+# Direction ; le refus de valider, qui redirait la même chose, ne s'écrit plus à côté.
+SETTINGS = {
+    days.HOURS_MISSING: (
+        weeks.HOURS,
+        "Horaires de l'entreprise non saisis : la journée de base n'est pas comptée et aucune "
+        "semaine ne se valide.",
+    ),
+    days.HOLIDAYS_UNKNOWN: (
+        weeks.CANTON,
+        "Canton non choisi : les jours fériés ne sont pas déduits et aucune semaine ne se valide.",
+    ),
+}
+IN_NOTICES = (weeks.HOURS, weeks.CANTON)
+
+
+def _setting_notices(notices, *, direction: bool) -> list[RefusalView]:
+    found = []
+    for notice in notices:
+        code, text = SETTINGS[notice]
+        name, link = REFUSAL_LINKS[code]
+        found.append(RefusalView(text, reverse(name), link) if direction else RefusalView(text))
+    return found
+
+
 def _photos(people) -> dict[int, str]:
     employees = Employee.objects.filter(user_id__in=[person.pk for person in people])
     return {employee.user_id: photos.url(employee) for employee in employees}
@@ -123,7 +150,11 @@ def week(request):
                 (row, photo_urls.get(row.person.pk, ""), refusal_view(row.refusal))
                 for row in found.rows
             ],
-            "common": [refusal_view(refusal) for refusal in found.common],
+            "common": [
+                refusal_view(refusal) for refusal in found.common if refusal.code not in IN_NOTICES
+            ],
+            "settings": _setting_notices(found.notices, direction=request.user.allows("direction")),
+            "late": weeks.late_weeks(found.today, shown=monday),
             "can_validate": request.user.allows("direction") and not found.common,
             "waiting": CorrectionRequest.objects.filter(status=RequestStatus.PENDING).count(),
         },
@@ -150,6 +181,9 @@ def person(request, pk):
             employment=days.employment(person),
         )
         refusal = common[0] if common else weeks.person_refusals([person], monday).get(person.pk)
+    timer = None
+    if refusal is None or refusal.code != weeks.TIMER:
+        timer = pages.running_timer(person, viewer=request.user, now=now)
     return render(
         request,
         "timesheets/person.html",
@@ -161,6 +195,11 @@ def person(request, pk):
             "history": weeks.history(person, monday),
             "differs": weeks.differing_days([day.count for day in found.days]),
             "refusal": refusal_view(refusal),
+            # Un réglage manquant se dit déjà en haut, avec son lien ; un chronomètre de cette
+            # semaine se dit dans le refus de valider, avec le sien.
+            "refusal_told": refusal is not None and refusal.code in IN_NOTICES,
+            "settings": _setting_notices(found.notices, direction=request.user.allows("direction")),
+            "timer": timer,
             "pending": weeks.pending_requests([person.pk], monday).get(person.pk, 0),
             "direction": request.user.allows("direction"),
             "tracked": days.tracked(person),
@@ -185,7 +224,9 @@ def person(request, pk):
                 validated=found.validation is not None,
                 remove_url=lambda entry: reverse("timesheets:overtime_remove", args=[entry.pk]),
             ),
-            "overtime_add": reverse("timesheets:overtime_add", args=[person.pk]),
+            "overtime_add": day_url(
+                reverse("timesheets:overtime_add", args=[person.pk]), monday, found.today
+            ),
             # Ses demandes de correction (US5, FR-011) : en attente d'abord ; « Répondre » pour
             # la Direction ; le retrait reste à la personne.
             "requests": _person_requests(person, viewer=request.user, now=now),
@@ -198,7 +239,7 @@ PERSON_REQUESTS = 10
 
 
 def _person_requests(person, *, viewer, now) -> list:
-    found = _pending_first(CorrectionRequest.objects.filter(worker=person))
+    found = pending_first(CorrectionRequest.objects.filter(worker=person))
     return _request_rows(found[:PERSON_REQUESTS], viewer=viewer, now=now)
 
 
@@ -232,8 +273,12 @@ def validate_all(request):
     if monday is None:
         messages.error(request, "Semaine introuvable : rien n'est validé.")
         return redirect("timesheets:week")
-    people = [person.pk for person in weeks.tracked_people()]
+    people = [person.pk for person in weeks.people_of(monday, today=_now().date())]
     seen = _shown(request.POST, {pk: f"total-{pk}" for pk in people})
+    if seen:
+        # Constat R41-3 (D-848) : seulement les semaines que la confirmation montrait ; une
+        # personne devenue « À valider » depuis attend d'être lue.
+        people = [pk for pk in people if pk in seen]
     outcomes = weeks.validate(people, monday, actor=request.user, seen=seen)
     # Avant l'entrée ou après le départ, la semaine n'était pas proposée : rien à en dire (D-611).
     _report(
@@ -340,10 +385,21 @@ def asked_day(value, today: date) -> date:
     return day if day.year in planning.YEARS and day <= today else today
 
 
-def form_day(request, form, today: date) -> date:
+def week_day(monday: date, today: date) -> date:
+    """Le jour proposé depuis la semaine regardée (constat R43-4, D-841) : aujourd'hui s'il en
+    est, sinon son lundi ; aujourd'hui pour une semaine à venir."""
+    return monday if monday + timedelta(days=6) < today else today
+
+
+def day_url(url: str, monday: date, today: date) -> str:
+    """L'adresse d'un formulaire d'heures, au jour proposé depuis cette semaine."""
+    return f"{url}?jour={week_day(monday, today):%Y-%m-%d}"
+
+
+def form_day(request, today: date) -> date:
     """Le jour dont la journée se lit à côté du formulaire (décision 14) : celui du champ. Le
     champ redemande ce morceau de page à chaque changement (``?day=``)."""
-    if form.is_bound:
+    if request.method == "POST":
         return asked_day(request.POST.get("day"), today)
     return asked_day(request.GET.get("day") or request.GET.get("jour"), today)
 
@@ -355,9 +411,14 @@ def overtime_page(request, person, *, action: str, back_url: str, title: str, do
     now = _now()
     today = now.date()
     own = person.pk == request.user.pk
-    form = OvertimeForm(request.POST or None, sites=overtime.site_choices(person, today), own=own)
-    day = form_day(request, form, today)
-    form.initial["day"] = day
+    day = form_day(request, today)
+    # Le chantier déjà choisi reste, s'il est encore proposé pour le nouveau jour.
+    form = OvertimeForm(
+        request.POST or None,
+        sites=overtime.site_choices(person, day),
+        own=own,
+        initial={"day": day, "worksite": request.GET.get("worksite")},
+    )
     if request.method == "POST" and form.is_valid():
         try:
             with recorded_once(request, form):
@@ -380,6 +441,12 @@ def overtime_page(request, person, *, action: str, back_url: str, title: str, do
         "counted": pages.day_view(person, day, viewer=request.user, now=now),
     }
     return render(request, "timesheets/overtime_form.html", context)
+
+
+def back_week(name: str, request, *args) -> str:
+    """Retour ou « Annuler » d'un formulaire d'heures : la semaine du jour choisi."""
+    day = form_day(request, _now().date())
+    return _week_url(name, planning.monday_of(day), *args)
 
 
 def removed_message(request, remove) -> None:
@@ -407,7 +474,7 @@ def overtime_add(request, pk):
         request,
         person,
         action=f"{action}?{urlencode({'demande': request.GET['demande']})}" if asked else action,
-        back_url=asked or reverse("timesheets:person", args=[person.pk]),
+        back_url=asked or back_week("timesheets:person", request, person.pk),
         title=f"Heures supplémentaires {de(person.display_name)}",
         done=lambda monday: asked or _week_url("timesheets:person", monday, person.pk),
     )
@@ -431,7 +498,7 @@ def _request_week_url(item) -> str:
     return _week_url("timesheets:person", planning.monday_of(item.day), item.worker_id)
 
 
-def _pending_first(found):
+def pending_first(found):
     """En attente d'abord, puis les plus récentes, traitées ou retirées."""
     return (
         found.select_related("worker", "answered_by")
@@ -468,7 +535,7 @@ def _request_rows(items, *, viewer, now) -> list:
 def requests(request):
     """Les demandes de correction : en attente d'abord, puis traitées et retirées (50 par
     page). Le Bureau les lit ; seule la Direction y répond."""
-    found = _pending_first(CorrectionRequest.objects.all())
+    found = pending_first(CorrectionRequest.objects.all())
     page = Paginator(found, REQUESTS_PER_PAGE).get_page(request.GET.get("page"))
     rows = _request_rows(page, viewer=request.user, now=_now())
     context = {
@@ -510,6 +577,28 @@ def request_answer(request, pk):
         "counted": counted,
         "monday": monday,
         "validated": counted.count.validated,
+        "timer": pages.running_timer(item.worker, viewer=request.user, now=now),
         "note_url": f"{note_url}?{urlencode({'jour': item.day.isoformat(), 'demande': item.pk})}",
     }
     return render(request, "timesheets/answer_form.html", context)
+
+
+@access_policy("direction")
+@require_POST
+def request_timer_stop(request, pk):
+    """Arrête sans heures le chronomètre oublié, depuis la réponse à une demande de correction
+    (constat T2c-1, D-846), puis y revient."""
+    item = get_object_or_404(CorrectionRequest.objects.select_related("worker"), pk=pk)
+    timer = pages.running_timer(item.worker, viewer=request.user, now=_now())
+    intervention = (
+        interventions_visible_to(request.user).filter(number=timer.number).first()
+        if timer
+        else None
+    )
+    if intervention and office_hours.stop_timer(
+        intervention, actor=request.user, timer=request.POST.get("timer", "")
+    ):
+        messages.success(request, "Chronomètre arrêté : aucune heure n'est enregistrée.")
+    else:
+        messages.info(request, fieldwork.TIMER_NOT_RUNNING)
+    return redirect("timesheets:request_answer", item.pk)

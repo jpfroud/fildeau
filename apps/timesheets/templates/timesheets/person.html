@@ -12,7 +12,7 @@
   {% if closed_until %}<p class="notice">Le compte {{ person.display_name|de }} est désactivé : ses journées comptent jusqu'à son dernier jour, le {{ closed_until|date:"d.m.Y" }}, et ses semaines se valident sans rouvrir son compte.</p>
   {% elif not tracked %}<p class="notice">Le compte {{ person.display_name|de }} n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
   {% if start_missing %}<p class="notice">Date d'entrée à compléter : en attendant, les heures comptent dès la création du compte, le {{ joined|date:"d.m.Y" }}. {% if direction %}<a href="{% url 'staff:edit' person.pk %}">Compléter la fiche</a>{% else %}La Direction la complète sur la fiche.{% endif %}</p>{% endif %}
-  {% include "timesheets/_notices.html" with notices=week.notices %}
+  {% include "timesheets/_notices.html" %}
   {% include "timesheets/_week.html" with week=week week_url=week_url %}
   {# Dès 768 px, deux colonnes de cartes (décision 13) : ce qui corrige la semaine, puis le mois, ses jours de travail et l'historique. #}
   <div class="ts-columns">

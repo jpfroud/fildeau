@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Mes congés{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -20,6 +21,13 @@
         {% include "staff/_leave_list.html" with show_note=True own=True %}
       {% else %}
         <p class="hint">Aucune demande en attente, aucun congé en {{ year }}.</p>
+      {% endif %}
+      {# Constat R46-7 (D-842) : ce que le bureau a noté se lit ici, pour elle seule. #}
+      {% if absences %}
+        <h3>Absences notées par le bureau</h3>
+        <ul class="emp-lines emp-lines--own">
+          {% for absence in absences %}<li class="emp-line"><p class="emp-line-text"><span class="emp-line-when"><span>{{ absence.start_date|period:absence.end_date|capfirst }}</span> <span class="emp-line-moment">{{ absence.get_period_display }}</span></span> <span class="emp-line-note">{{ absence.get_reason_display }}, pas déduit des vacances</span></p></li>{% endfor %}
+        </ul>
       {% endif %}
     </section>
   </div>

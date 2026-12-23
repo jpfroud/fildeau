@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Heures{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -7,7 +8,15 @@
     <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
     <h1 class="page-title i-clock">Heures</h1>
   </div>
-  {% include "timesheets/_notices.html" with notices=week.notices %}
+  {% include "timesheets/_notices.html" %}
+  {# Constat R41-1 (D-841) : les semaines plus anciennes oubliées, chacune avec son lien. #}
+  {% if late.weeks %}
+    <div class="notice ts-late">
+      <p>Pas encore validées&nbsp;:</p>
+      <ul>{% for item in late.weeks %}<li><a href="{% url 'timesheets:week' %}?semaine={{ item.monday|date:'Y-m-d' }}">Semaine du {{ item.dates }}</a>{% dot %}<span class="ts-late-count">{{ item.count }} personne{{ item.count|pluralize }}</span></li>{% endfor %}</ul>
+      {% if late.more %}<p>Et {{ late.more }} semaine{{ late.more|pluralize }} plus récente{{ late.more|pluralize }}.</p>{% endif %}
+    </div>
+  {% endif %}
   <section class="card ts-everyone" aria-labelledby="ts-week-title">
     <div class="week-head ts-week-head">
       <nav class="week-nav" aria-label="Semaines">

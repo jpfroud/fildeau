@@ -35,7 +35,7 @@
       <ul class="emp-lines emp-lines--own">
         {% for closure in closures %}
           <li class="emp-line">
-            <p class="emp-line-text"><strong class="emp-line-name">{{ closure.label }}</strong> <span>{{ closure.start_date|period:closure.end_date|capfirst }}</span></p>
+            <p class="emp-line-text"><strong class="emp-line-name">{{ closure.label }}</strong> <span>{{ closure.start_date|period:closure.end_date|capfirst }}</span>{% if closure.planned_text %}<span class="emp-line-busy">{{ closure.planned_text }}. <a href="{% url 'planning:day' %}?jour={{ closure.planned_day|date:'Y-m-d' }}">Voir le planning</a></span>{% endif %}</p>
             <details class="remove emp-line-act">
               <summary class="button secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></summary>
               <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">

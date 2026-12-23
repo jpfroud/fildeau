@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.core.templatetags.texts import de
 from apps.core.working_hours import CHIPS
+from apps.interventions import fieldwork
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.appointments import MONTHS, WEEKDAYS, long_date
 from apps.interventions.availability import DayHours
@@ -109,6 +110,8 @@ class DayView:
     links: dict[str, str] = field(default_factory=dict)
     works: dict[str, str] = field(default_factory=dict)
     sites: tuple[SiteLine, ...] = ()
+    # Sa demande de correction en attente pour ce jour (constat R42-5, D-841) ; 0 sinon.
+    asked: int = 0
 
     @property
     def day(self) -> date:
@@ -338,6 +341,49 @@ def month_shown(monday: date, today: date) -> date:
     return today if monday <= today <= monday + timedelta(days=6) else monday + timedelta(days=3)
 
 
+@dataclass(frozen=True)
+class RunningTimer:
+    """Un chronomètre oublié : la phrase, et la page du travail pour qui peut l'ouvrir."""
+
+    text: str
+    url: str = ""
+    number: str = ""
+    started: datetime | None = None
+
+    @property
+    def reference(self) -> str:
+        """Pour l'arrêter depuis la réponse à une demande (constat T2c-1) ; une lecture."""
+        timer = fieldwork.timer_at(self.number, self.started)
+        return timer.reference if timer else ""
+
+
+# Au-delà, un chronomètre oublié se lit dans « Suivi » : la recherche reste bornée.
+TIMER_WINDOW = timedelta(days=366)
+
+
+def running_timer(person, *, viewer, now: datetime) -> RunningTimer | None:
+    """Le chronomètre démarré un autre jour qui tourne encore sur un travail de la personne
+    (constat R42-1, D-841) : dans la semaine, « Mes heures », la demande de correction et sa
+    réponse. Rien pour celui d'aujourd'hui : il se voit sur l'accueil."""
+    today = timezone.localtime(now).date()
+    found = fieldwork.running_starts(
+        [person.pk], today - TIMER_WINDOW, today - timedelta(days=1)
+    ).get(person.pk)
+    if found is None:
+        return None
+    started, number = found
+    when = timezone.localtime(started)
+    name = "interventions:detail" if viewer.allows("office") else "field:detail"
+    visible = interventions_visible_to(viewer).filter(number=number).exists()
+    return RunningTimer(
+        f"Un chronomètre démarré le {long_date(when.date())} à {when:%H:%M} tourne encore : ses "
+        "heures ne sont pas comptées tant qu'il n'est pas arrêté.",
+        reverse(name, args=[number]) if visible else "",
+        number,
+        started,
+    )
+
+
 def person_week(
     person, monday: date, *, viewer, now: datetime, month: date | None = None
 ) -> PersonWeek:
@@ -353,6 +399,11 @@ def person_week(
     links = item_links(viewer, [person], monday, sunday)
     works = item_works([person], monday, sunday)
     on_sites = site_lines(person, sheet, monday, viewer=viewer, now=now)
+    asked = dict(
+        CorrectionRequest.objects.filter(
+            worker=person, status=RequestStatus.PENDING, day__range=(monday, sunday)
+        ).values_list("day", "pk")
+    )
     return PersonWeek(
         person=person,
         monday=monday,
@@ -365,6 +416,7 @@ def person_week(
                 links,
                 works,
                 on_sites.get(count.day, ()),
+                asked.get(count.day, 0),
             )
             for count in week
         ),
@@ -383,25 +435,32 @@ def person_week(
 
 @dataclass(frozen=True)
 class OvertimeRow:
-    """Des heures supplémentaires notées de la semaine : texte, auteur, retrait permis."""
+    """Des heures supplémentaires notées de la semaine : texte, auteur, retrait permis ;
+    ``removed`` : qui les a retirées et quand (elles restent lisibles, barrées, sans compter)."""
 
     text: str
     author: str
     remove_url: str = ""
+    removed: str = ""
 
 
 def overtime_rows(person, monday: date, *, validated: bool, remove_url) -> list[OvertimeRow]:
-    """Les heures supplémentaires gardées de la semaine ; ``remove_url(entry)`` donne l'adresse
-    du retrait, ou "" s'il n'est pas permis. Semaine validée : aucun retrait (FR-014)."""
+    """Les heures supplémentaires de la semaine, retirées comprises (constat R43-2, D-841) ;
+    ``remove_url(entry)`` donne l'adresse du retrait, ou "" s'il n'est pas permis. Semaine
+    validée : aucun retrait (FR-014)."""
     rows = []
-    for entry in overtime.week_entries(person, monday):
+    for entry in overtime.week_entries(person, monday, removed=True):
         text = f"{long_date(entry.day)}, {duration_label(entry.minutes)}"
         if entry.worksite_id:
             text += f", chantier {entry.worksite.number}"
         if entry.note:
             text += f" : {entry.note}"
-        url = "" if validated else remove_url(entry)
-        rows.append(OvertimeRow(text, entry.entered_by.display_name, url))
+        removed = ""
+        if entry.removed_at is not None:
+            when = timezone.localtime(entry.removed_at)
+            removed = f"retirées par {entry.removed_by.display_name} le {when:%d.%m.%Y}"
+        url = "" if validated or removed else remove_url(entry)
+        rows.append(OvertimeRow(text, entry.entered_by.display_name, url, removed))
     return rows
 
 

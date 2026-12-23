@@ -12,13 +12,18 @@
     <div class="entry-main">
     {% if timer %}
       {# « Terminer » du chronomètre commun (lot F6, R4) : toute l'équipe cochée, mêmes heures. #}
-      {% if too_long %}
+      {% if already.everyone %}
+        {# Constat T2c-1 (D-846) : la journée a déjà ses heures ; arrêter est le geste attendu, avant le formulaire. #}
+        <p class="notice">Des heures sont déjà notées le {{ already.day|date:"d.m.Y" }} pour {{ already.whom }} : rien n'est proposé, pour ne pas les compter deux fois. Arrêtez ce chronomètre sans enregistrer, ou saisissez seulement ce qui manque.</p>
+        {% include "interventions/field/_stop_timer.html" %}
+      {% elif too_long %}
         <p class="notice">Le chronomètre tourne depuis plus de 24 heures : saisissez les heures à la main. Une fois enregistrées, il s'arrête.</p>
       {% elif form.initial.duration %}
         <p class="notice">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }} : la durée écoulée est proposée, au jour du démarrage, en dehors des heures de travail. Corrigez-la si besoin.</p>
       {% else %}
         <p class="notice">Début repris de « Démarrer »{% if timer.worker.pk != user.pk %} ({{ timer.worker.display_name }}){% endif %}, fin à l'heure actuelle : corrigez-les si besoin. Les mêmes heures valent pour chaque personne cochée.</p>
       {% endif %}
+      {% if already and not already.everyone %}<p class="notice">Des heures sont déjà notées le {{ already.day|date:"d.m.Y" }} pour {{ already.whom }} : pas de coche, pour ne pas les compter deux fois.</p>{% endif %}
     {% endif %}
     {# Pendant « Terminer », l'envoi garde « ?terminer=1 » : refusé, il revient sur la page de fin, avec sa phrase et « Arrêter sans enregistrer » (QA du lot F6). #}
     <form method="post" action="{% url 'field:hours' intervention.number %}{% if timer %}?terminer=1{% endif %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}' data-hours-box>
@@ -41,19 +46,8 @@
       </div>
       <div class="actions field-leave">{% include "interventions/field/_cancel.html" %}</div>
     </form>
-    {% if timer %}
-      {# Une confirmation avant toute action sans retour (D-392, lot L1). #}
-      <div class="actions">
-        <details class="remove">
-          <summary class="button secondary">Arrêter sans enregistrer</summary>
-          <form method="post" action="{% url 'field:stop' intervention.number %}">
-            {% csrf_token %}
-            <input type="hidden" name="timer" value="{{ timer.reference }}">
-            <p>Arrêter le chronomètre sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
-            <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
-          </form>
-        </details>
-      </div>
+    {% if timer and not already.everyone %}
+      {% include "interventions/field/_stop_timer.html" %}
     {% endif %}
     </div>
     <section class="entry-noted" aria-labelledby="saisies">

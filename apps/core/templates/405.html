@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Rien à ouvrir ici{% endblock %}
+{% block content %}
+  <h1>Rien à ouvrir ici</h1>
+  {# Adresse d'un bouton « Enregistrer », rouverte sans son formulaire (constat R28-3). #}
+  <div class="card notice-card">
+    <span class="row-icon i-alert-circle" aria-hidden="true"></span>
+    <div>
+      <p>Cette adresse sert à enregistrer un formulaire : rien n'a été enregistré cette fois.</p>
+      <p><a class="button secondary i-home" href="{% url 'home' %}">Retour à l'accueil</a></p>
+    </div>
+  </div>
+{% endblock %}

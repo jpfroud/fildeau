@@ -743,3 +743,46 @@ def test_a_finish_left_open_after_closing_records_nothing(
     response = _finish(tom, planned, timer, [technicien], start_time="10:00", end_time="11:00")
     assert response.status_code == code
     assert not TimeEntry.objects.exists()
+
+
+def _entry(intervention, worker, bureau, **times):
+    return TimeEntry.objects.create(
+        intervention=intervention, worker=worker, day=DAY, entered_by=bureau, **times
+    )
+
+
+def test_a_forgotten_timer_never_doubles_a_day_already_noted(
+    clock, tom, bureau, planned, technicien, technicien_b
+):
+    """Constat T2c-1 (D-846) : le bureau a noté la journée, le chronomètre oublié tourne encore.
+    Le lendemain, « Terminer » ne coche pas qui a déjà ses heures, et le dit ; toute l'équipe les
+    a : aucune heure n'est proposée, « Arrêter sans enregistrer » vient avant le formulaire."""
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 7))
+    assert _checked(_finish_page(tom, planned), technicien)
+    _entry(planned, technicien, bureau, duration_minutes=480)
+    page = _finish_page(tom, planned)
+    assert not _checked(page, technicien) and _checked(page, technicien_b)
+    assert "déjà notées le 21.12.2026 pour vous : pas de coche" in page
+    _entry(factories.intervention(bureau), technicien_b, bureau, duration_minutes=60)
+    page = _finish_page(tom, planned)
+    assert not _checked(page, technicien) and not _checked(page, technicien_b)
+    assert "rien n'est proposé, pour ne pas les compter deux fois" in page
+    assert "la durée écoulée est proposée" not in page and "21 h" not in page
+    assert page.count("Arrêter le chronomètre sans enregistrer ?") == 1
+    assert page.index("Arrêter le chronomètre sans enregistrer ?") < page.index('name="day"')
+
+
+def test_the_same_day_only_hours_noted_since_the_start_count(
+    clock, tom, bureau, planned, technicien
+):
+    """La matinée ailleurs n'empêche rien ; la journée notée par le bureau pendant que le
+    chronomètre tourne ne se compte pas deux fois."""
+    _entry(factories.intervention(bureau), technicien, bureau, duration_minutes=60)
+    _start(tom, planned)
+    clock.set(_moment(DAY, 17))
+    _entry(planned, technicien, bureau, start_time=time(8), end_time=time(9))
+    page = _finish_page(tom, planned)
+    assert _checked(page, technicien) and "déjà notées" not in page
+    _entry(planned, technicien, bureau, duration_minutes=480)
+    assert not _checked(_finish_page(tom, planned), technicien)

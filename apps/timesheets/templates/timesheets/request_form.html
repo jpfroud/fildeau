@@ -4,9 +4,10 @@
 {% block content %}
   {# Demande de correction (US5, FR-028) : pour un de ses jours, même dans une semaine validée ; la Direction est notifiée et sa réponse se lit dans « Mes heures ». #}
   <div class="page-head">
-    <a class="back" href="{% url 'timesheets:mine' %}"><span class="visually-hidden">Retour à mes heures</span></a>
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">Retour à mes heures</span></a>
     <h1 class="page-title i-send">Demander une correction</h1>
   </div>
+  {% include "timesheets/_notices.html" %}
   <div class="form-with-aid">
     {% include "timesheets/_day_aid.html" %}
     <form method="post" action="{% url 'timesheets:my_request_new' %}" class="request-form" novalidate>
@@ -21,7 +22,7 @@
       <p class="hint">La Direction est notifiée&nbsp;; sa réponse se lit dans «&nbsp;Mes heures&nbsp;».</p>
       <div class="actions">
         <button type="submit" class="cta i-send">Envoyer la demande</button>
-        <a class="button secondary" href="{% url 'timesheets:mine' %}">Annuler</a>
+        <a class="button secondary" href="{{ back_url }}">Annuler</a>
       </div>
     </form>
   </div>

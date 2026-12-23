@@ -132,3 +132,51 @@ def test_a_contract_is_filed_read_by_its_owner_and_removed(page: Page, screen: s
     expect(page.get_by_text("Document retiré : son fichier est effacé.")).to_be_visible()
     expect(page.locator(".emp-doc", has_text=file_name)).to_have_count(0)
     logout(page)
+
+
+def test_a_heavy_file_is_refused_at_once_and_a_photo_made_lighter(page: Page):
+    """Constats R49-5 et R49-6 (D-845) : un PDF de plus de 20 Mo est refusé dès son choix et rien ne
+    part ; une photo de 12 millions de points est allégée avant l'envoi."""
+    page.set_viewport_size({"width": 440, "height": 956})
+    _login(page, "direction.demo")
+    _employee(page)
+    page.locator(".staff-tiles").get_by_role("link", name="Documents").click()
+    sent = []
+    page.on("request", lambda request: sent.append(request) if request.method == "POST" else None)
+    field = page.get_by_label("Choisir un fichier")
+    heavy = {
+        "name": "plan.pdf",
+        "mimeType": "application/pdf",
+        "buffer": b"%PDF-" + b"0" * (21 * 1024 * 1024),
+    }
+    field.set_input_files(heavy)
+    refusal = page.get_by_text("Le fichier « plan.pdf » dépasse 20 Mo : réduisez-le")
+    expect(refusal).to_be_visible()
+    _accessible(page)
+    page.get_by_role("button", name="Ajouter le document").click()
+    expect(field).to_be_focused()
+    assert sent == [] and page.url.endswith("/documents/")
+    # Une photo de 4000 × 3000 points, dessinée par le navigateur, à la place du PDF.
+    page.evaluate(
+        """async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 4000; canvas.height = 3000;
+          const context = canvas.getContext('2d');
+          for (let i = 0; i < 4000; i += 8) {
+            context.fillStyle = `hsl(${i % 360} 80% 50%)`;
+            context.fillRect(i, (i * 7) % 3000, 900, 60);
+          }
+          const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 1));
+          window.weight = blob.size;
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([blob], 'permis.jpg', { type: 'image/jpeg' }));
+          const input = document.querySelector('input[type=file][name=file]');
+          input.files = transfer.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }"""
+    )
+    button = page.get_by_role("button", name="Ajouter le document")
+    expect(button).to_be_enabled()
+    expect(refusal).to_have_count(0)
+    size = field.evaluate("(input) => input.files[0].size")
+    assert size <= 700 * 1024 and size < page.evaluate("window.weight")

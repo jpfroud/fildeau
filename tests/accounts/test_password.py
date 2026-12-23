@@ -340,7 +340,8 @@ def test_the_office_sees_until_when_a_provisional_password_works(
     client = login_client(direction)
     page = client.get(reverse("accounts:detail", args=[newcomer.pk])).content.decode()
     until = timezone.localtime(timezone.now() + timedelta(days=30))
-    assert f'status--wraps">à changer avant le {until:%d.%m.%Y}</span>' in page
+    rule = f"à changer à la première connexion, avant le {until:%d.%m.%Y}</span>"
+    assert f'status--wraps">{rule}' in page
     _given(newcomer, days=30)
     page = client.get(reverse("accounts:detail", args=[newcomer.pk])).content.decode()
     assert "Plus valable" in page and "Donnez-en un nouveau" in page
@@ -350,7 +351,8 @@ def test_the_office_sees_until_when_a_provisional_password_works(
     sam = factories.subcontractor(factories.company(bureau), must_change_password=True)
     page = login_client(bureau).get(reverse("subcontractors:detail", args=[sam.pk]))
     text = page.content.decode()
-    assert "Mot de passe provisoire" in text and "à changer avant le" in text
+    assert "Mot de passe provisoire" in text
+    assert "à changer à la première connexion, avant le" in text
 
 
 def test_the_database_dates_an_account_written_without_the_new_columns(technicien):

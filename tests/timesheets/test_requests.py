@@ -17,8 +17,10 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.core.models import AuditEntry
+from apps.interventions import fieldwork
+from apps.interventions.models import Assignment, TimeEntry
 from apps.timesheets import corrections, views, weeks
-from apps.timesheets.models import CorrectionRequest, RequestStatus
+from apps.timesheets.models import CorrectionRequest, Overtime, RequestStatus
 from tests import factories, pages
 
 from .conftest import WEEK, at, entered, hours_entry
@@ -405,3 +407,46 @@ def test_the_journal_keeps_the_day_and_state_never_the_message(clock, direction,
     text = repr(rows)
     assert MESSAGE not in text
     assert ANSWER not in text
+
+
+def test_the_answer_stops_the_forgotten_timer(clock, login_client, bureau, direction, worker):
+    """Constat T2c-1 (D-846) : la Direction note les heures justes et arrête aussi le chronomètre
+    oublié, depuis la réponse ; ni l'ouvrier ni le bureau ne passent par là."""
+    clock(at(WEEK - timedelta(days=7)))
+    job = factories.planned(bureau, [worker], TUESDAY)
+    clock(at(TUESDAY + timedelta(days=1)))
+    item = _ask(worker)
+    office = login_client(direction)
+    url = reverse("timesheets:request_answer", args=[item.pk])
+    stop = reverse("timesheets:request_timer_stop", args=[item.pk])
+    assert stop not in _page(office.get(url))
+    Assignment.objects.filter(intervention=job).update(started_at=at(TUESDAY, 7, 45))
+    page = _page(office.get(url))
+    assert f'action="{stop}"' in page
+    reference = fieldwork.running_timer(job).reference
+    assert f'name="timer" value="{reference}"' in html.unescape(page)
+    for account in (worker, bureau):
+        assert login_client(account).post(stop, {"timer": reference}).status_code == 403
+    assert fieldwork.running_timer(job) is not None
+    response = office.post(stop, {"timer": reference})
+    assert response.url == url
+    page = _after(office, response)
+    assert "Chronomètre arrêté : aucune heure n'est enregistrée." in page and stop not in page
+    assert fieldwork.running_timer(job) is None and not TimeEntry.objects.exists()
+    assert fieldwork.TIMER_NOT_RUNNING in _after(office, office.post(stop, {"timer": reference}))
+
+
+def test_overtime_noted_that_day_counts_for_the_forgotten_timer(
+    clock, login_client, bureau, direction, worker
+):
+    """Constat T2c-1 : les heures justes notées comme heures supplémentaires comptent aussi."""
+    clock(at(WEEK - timedelta(days=7)))
+    job = factories.planned(bureau, [worker], TUESDAY)
+    clock(at(TUESDAY + timedelta(days=1)))
+    Assignment.objects.filter(intervention=job).update(started_at=at(TUESDAY, 7, 45))
+    Overtime.objects.create(
+        worker=worker, day=TUESDAY, minutes=60, note="Essai", entered_by=direction
+    )
+    url = reverse("field:hours", args=[job.number])
+    page = _page(login_client(worker).get(url, {"terminer": "1"}))
+    assert "rien n'est proposé, pour ne pas les compter deux fois" in page

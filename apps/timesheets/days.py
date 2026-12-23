@@ -62,12 +62,12 @@ def counts(user, employed: Employment, day: date) -> bool:
     )
 
 
-def may_validate(user, monday: date) -> bool:
+def may_validate(user, monday: date, employed: Employment | None = None) -> bool:
     """Ses heures de cette semaine se valident ou se rouvrent : une personne suivie, ou un compte
     fermé qui intervenait et qui était encore là cette semaine, sans le rouvrir (D-647)."""
     if user.is_active:
         return tracked(user)
-    return counts(user, employment(user), monday)
+    return counts(user, employed or employment(user), monday)
 
 
 def start_missing(user) -> bool:
@@ -130,6 +130,23 @@ def _employment(
 def employment(user) -> Employment:
     card = Employee.objects.filter(user=user).values_list("start_date", "inactive_since").first()
     return _employment(user, *(card or (None, None)), since=tracking_start())
+
+
+def employments(people, *, today: date) -> dict[int, Employment]:
+    """Le temps dans l'entreprise de chacune de ces personnes, en deux lectures."""
+    cards = {
+        user_id: dates
+        for user_id, *dates in Employee.objects.filter(
+            user_id__in=[person.pk for person in people]
+        ).values_list("user_id", "start_date", "inactive_since")
+    }
+    since = tracking_start()
+    return {
+        person.pk: _employment(
+            person, *cards.get(person.pk, (None, None)), today=today, since=since
+        )
+        for person in people
+    }
 
 
 def _first(rows, field: str):

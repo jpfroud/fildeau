@@ -5,7 +5,12 @@ from django.core.exceptions import ValidationError
 
 from apps.core.uploads import check_file
 from apps.interventions.attachments import MAX_FILES
-from apps.interventions.forms import AttachmentForm, MultipleFileField
+from apps.interventions.forms import (
+    FILE_ATTRS,
+    AttachmentForm,
+    MultipleFileField,
+    MultipleFileInput,
+)
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 # Une ligne, même au téléphone (R-63, D-409) ; le nombre et les types sont dits au refus.
@@ -19,6 +24,7 @@ class UploadForm(forms.Form):
         label="Choisir des fichiers",
         help_text=UPLOAD_HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
+        widget=MultipleFileInput(attrs={**FILE_ATTRS, "data-reduce": ""}),
     )
 
     def __init__(self, *args, **kwargs):

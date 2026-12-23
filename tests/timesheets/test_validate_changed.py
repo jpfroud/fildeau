@@ -78,3 +78,16 @@ def test_a_strange_total_is_ignored_never_an_error(clock, login_client, directio
     response = client.post(validate, {"semaine": MONDAY, "total": sent})
     assert response.status_code == 302
     assert WeekValidation.objects.filter(worker=worker).count() == 1
+
+
+def test_a_week_the_confirmation_did_not_show_waits(
+    clock, login_client, direction, worker, worker_b
+):
+    """Constat R41-3 (D-848) : la confirmation ne montrait qu'une personne ; l'autre, devenue « À
+    valider » depuis, attend d'être lue."""
+    client = login_client(direction)
+    url = reverse("timesheets:validate_all")
+    confirm = _page(client.get(url, {"semaine": MONDAY}))
+    total = _shown(confirm, f"total-{worker.pk}")
+    client.post(url, {"semaine": MONDAY, f"total-{worker.pk}": total})
+    assert list(WeekValidation.objects.values_list("worker_id", flat=True)) == [worker.pk]

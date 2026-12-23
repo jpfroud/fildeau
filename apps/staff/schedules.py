@@ -22,7 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
-from apps.core.working_hours import SHORT_DAYS
+from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions.schedules import ALL, HalfDays
 
 from .models import HALF_DAY_FIELDS as FIELDS
@@ -73,6 +73,25 @@ def values_of(row: WorkSchedule | None) -> dict[str, bool]:
     if row is None:
         return dict(EVERY_HALF_DAY)
     return {name: getattr(row, name) for name in FIELDS}
+
+
+def opened_fields() -> frozenset[str]:
+    """Les demi-journées où l'entreprise ouvre, d'après ses horaires ; toutes s'ils manquent."""
+    opened = set(FIELDS)
+    for day in company_hours():
+        name = WEEKDAYS[day.weekday]
+        if not (day.morning_start and day.morning_end):
+            opened.discard(f"{name}_morning")
+        if not (day.afternoon_start and day.afternoon_end):
+            opened.discard(f"{name}_afternoon")
+    return frozenset(opened)
+
+
+def shown_summary(values: dict[str, bool], opened: frozenset[str]) -> str:
+    """Un réglage à l'écran : jamais un jour fermé (constat R45-1, D-843)."""
+    if opened and opened != set(FIELDS) and all(values[name] for name in opened):
+        return "chaque demi-journée où l'entreprise travaille"
+    return summary({name: value and name in opened for name, value in values.items()})
 
 
 def summary(values: dict[str, bool], valid_from: date | None = None) -> str:

@@ -4,7 +4,7 @@
 {% block content %}
   {# Création à partir de la fiche (spec 022, FR-012) : valeurs de départ relues par le bureau ; les homonymes sont cherchés d'abord. #}
   <div class="page-head">
-    <a class="back" href="{% url 'directory:requester' requester.pk %}"><span class="visually-hidden">Retour à la fiche {{ requester.name }}</span></a>
+    <a class="back" href="{{ after }}"><span class="visually-hidden">{% if asked %}Retour à la préparation de la facture{% else %}Retour à la fiche {{ requester.name }}{% endif %}</span></a>
     <h1 class="i-clipboard">Créer le contact dans bexio</h1>
     {% include "core/_head_context.html" with work=requester.name %}
   </div>
@@ -14,7 +14,7 @@
       <section class="card bx-homonyms" aria-labelledby="bx-homonyms">
         <h2 class="card-title i-users" id="bx-homonyms">Déjà dans bexio sous ce nom</h2>
         <ul class="plain-list">{% for contact in homonyms %}<li><strong>{{ contact.name }}</strong> <span class="hint">n° {{ contact.nr|default:"—" }}{% if contact.address %}{% dot %}{{ contact.address }}{% endif %}</span></li>{% endfor %}</ul>
-        <div class="actions"><a class="button secondary i-search" href="{% url 'bexio:contact_search' requester.pk %}?q={{ form.name.value|urlencode }}">Relier plutôt à l'un d'eux</a></div>
+        <div class="actions"><a class="button secondary i-search" href="{% url 'bexio:contact_search' requester.pk %}?{% if asked %}pour={{ asked }}&amp;{% endif %}q={{ form.name.value|urlencode }}">Relier plutôt à l'un d'eux</a></div>
       </section>
     {% endif %}
     <form method="post" class="stack" novalidate>
@@ -22,7 +22,7 @@
       {% include "core/form.html" %}
       <div class="actions">
         <button type="submit" class="cta i-plus">Créer et relier</button>
-        <a class="button secondary" href="{% url 'directory:requester' requester.pk %}">Annuler</a>
+        <a class="button secondary" href="{{ after }}">Annuler</a>
       </div>
     </form>
   </div>

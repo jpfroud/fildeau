@@ -99,9 +99,9 @@ def test_worker_lines_are_the_day_view_without_the_reason(bureau, technicien, te
         "En intervention 08:00–10:00",
         "Disponible 07:30–08:00, 10:00–12:00, 13:00–17:00",
     ]
-    # La vue du jour garde le motif (D-053) ; le reste est identique.
+    # La vue du jour ne dit plus le motif non plus (R28-8) : « Congé » ou « Absent ».
     view = {worker.marker.worker.pk: _texts(worker.lines) for worker in agenda.day(DAY).workers}
-    assert view[technicien_b.pk][0] == "Absent le matin (formation)"
+    assert view[technicien_b.pk][0] == "Absent le matin"
     assert view[technicien.pk] == _texts(lines[technicien.pk])
 
 

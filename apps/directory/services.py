@@ -79,6 +79,13 @@ def _complete(obj, *, actor, object_type: str, **details) -> None:
     journal_changes(obj, before, actor=actor, object_type=object_type)
 
 
+@transaction.atomic
+def complete_requester(requester, *, actor, **details) -> None:
+    """Coordonnées apprises ailleurs (contact créé dans bexio) : les champs vides seulement."""
+    current = Requester.objects.select_for_update().get(pk=requester.pk)
+    _complete(current, actor=actor, object_type="requester", **details)
+
+
 def namesakes(kind: str, name: str) -> int:
     """Nombre de demandeurs de ce type portant ce nom normalisé (0, 1 ou 2 pour « plusieurs »)."""
     key = normalize.name_key(name)

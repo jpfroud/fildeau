@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
 
+from . import uploads
 from .uploads import MEGABYTE, UNKNOWN_TYPE, CheckedFile, check_file, safe_name
 
 MP4 = "video/mp4"
@@ -166,9 +167,22 @@ def check_upload(
         raise
 
 
-def check_total(uploads) -> None:
+def size_attrs(max_size: int) -> dict[str, str]:
+    """``uploads.size_attrs`` pour un champ qui prend aussi des vidéos et plusieurs fichiers."""
+    choices = [*EXTENSIONS, *(ext for kind in EXTENSIONS.values() for ext in kind)]
+    return {
+        **uploads.size_attrs(max_size),
+        "data-max-video": str(VIDEO_MAX_SIZE),
+        "data-max-total": str(MAX_TOTAL_SIZE),
+        "data-video-types": ",".join(choices),
+        "data-too-large-video": TOO_LARGE_VIDEO,
+        "data-too-large-total": TOO_LARGE,
+    }
+
+
+def check_total(sent) -> None:
     """200 Mo au plus pour tout l'envoi, avant de lire le moindre contenu."""
-    if sum(uploaded.size or 0 for uploaded in uploads) > MAX_TOTAL_SIZE:
+    if sum(uploaded.size or 0 for uploaded in sent) > MAX_TOTAL_SIZE:
         raise ValidationError(TOO_LARGE)
 
 

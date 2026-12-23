@@ -4,7 +4,7 @@
 {% block content %}
   {# Recherche d'un contact existant (spec 022, US3, FR-010, FR-011) : aucun choix automatique ; le lien n'existe qu'après un choix explicite. #}
   <div class="page-head">
-    <a class="back" href="{% url 'directory:requester' requester.pk %}"><span class="visually-hidden">Retour à la fiche {{ requester.name }}</span></a>
+    <a class="back" href="{{ after }}"><span class="visually-hidden">{% if asked %}Retour à la préparation de la facture{% else %}Retour à la fiche {{ requester.name }}{% endif %}</span></a>
     <h1 class="i-clipboard">Relier à un contact bexio</h1>
     {% include "core/_head_context.html" with work=requester.name %}
   </div>
@@ -18,7 +18,7 @@
     {% if refusal %}<div class="errors" role="alert"><p>{{ refusal }}</p></div>{% endif %}
     {% if contacts is not None and not contacts %}<p class="bx-none">Aucun contact bexio ne correspond à «&nbsp;{{ query }}&nbsp;».</p>{% endif %}
     {% if contacts %}
-      <form method="post" action="{% url 'bexio:contact_link' requester.pk %}" class="stack">
+      <form method="post" action="{% url 'bexio:contact_link' requester.pk %}{% if asked %}?pour={{ asked }}{% endif %}" class="stack">
         {% csrf_token %}
         <div class="field">
           <fieldset>
@@ -33,11 +33,11 @@
         </div>
         <div class="actions">
           <button type="submit" class="cta i-check">Relier à ce contact</button>
-          <a class="button secondary" href="{% url 'directory:requester' requester.pk %}">Annuler</a>
+          <a class="button secondary" href="{{ after }}">Annuler</a>
         </div>
       </form>
     {% endif %}
     </div></div>
-    <div class="actions"><a class="button secondary i-plus" href="{% url 'bexio:contact_create' requester.pk %}">Créer le contact dans bexio</a></div>
+    <div class="actions"><a class="button secondary i-plus" href="{% url 'bexio:contact_create' requester.pk %}{% if asked %}?pour={{ asked }}{% endif %}">Créer le contact dans bexio</a></div>
   </div>
 {% endblock %}

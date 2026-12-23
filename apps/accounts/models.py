@@ -40,6 +40,14 @@ ACCOUNT_CLOSED = "Ce compte est désactivé\u00a0: demandez {}."
 # Au journal, « Mettre fin à l'accès » : fermé tout de suite, la veille devient son dernier jour.
 END_ACCESS = "subcontractor.end_access"
 PROVISIONAL_AGE = timedelta(days=30)
+
+
+def provisional_change(since: datetime) -> str:
+    """La règle d'un mot de passe provisoire, la même phrase partout (constat R45-4, D-843)."""
+    until = timezone.localtime(since + PROVISIONAL_AGE)
+    return f"à changer à la première connexion, avant le {until:%d.%m.%Y}"
+
+
 PROVISIONAL_ENDED = (
     "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les "
     f"{PROVISIONAL_AGE.days} jours. Demandez-en un nouveau {{}}."

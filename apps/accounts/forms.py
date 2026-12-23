@@ -13,12 +13,12 @@ from apps.core.seen import SeenMixin
 
 from . import limits, two_factor, waiting
 from .models import (
-    PROVISIONAL_AGE,
     REFUSED_CODE,
     STAFF_ROLES,
     Role,
     User,
     normalize_username,
+    provisional_change,
 )
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
@@ -158,6 +158,14 @@ class NewPasswordForm(PasswordChangeForm):
         return cleaned
 
 
+def say_provisional(form) -> None:
+    """L'aide du mot de passe provisoire, avec la date limite du jour où il est donné (R45-4)."""
+    form.fields["password1"].help_text = (
+        "Au moins 12 caractères. À communiquer de vive voix\u00a0; "
+        f"{provisional_change(timezone.now())}."
+    )
+
+
 class ProvisionalPasswordForm(forms.Form):
     """Mot de passe provisoire choisi par la Direction, à changer à la première connexion."""
 
@@ -166,10 +174,6 @@ class ProvisionalPasswordForm(forms.Form):
         strip=False,
         error_messages={"required": "Indiquez le mot de passe provisoire."},
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text=(
-            "Au moins 12 caractères. À communiquer de vive voix\u00a0; il devra être changé dans "
-            f"les {PROVISIONAL_AGE.days}\u00a0jours."
-        ),
     )
     password2 = forms.CharField(
         label="Confirmation du mot de passe provisoire",
@@ -181,6 +185,7 @@ class ProvisionalPasswordForm(forms.Form):
     def __init__(self, *args, user=None, **kwargs):
         self.password_user = user
         super().__init__(*args, **kwargs)
+        say_provisional(self)
 
     def clean(self):
         cleaned = super().clean()
@@ -267,6 +272,7 @@ class AccountCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        say_provisional(self)
         # Pas de choix vide « --------- » ; le rôle qui a le moins de droits d'avance (D-168).
         # Le compte neuf donne un rôle vide à ``initial`` : il faut le remplacer là.
         # Jamais le rôle « Sous-traitant » (lot F11, FR-005) : il se crée par ses pages.

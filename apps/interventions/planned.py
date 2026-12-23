@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from . import planning, sites
 from .appointments import Appointment, AppointmentSlot, long_date, overlapping_days
-from .models import Assignment, Meeting, MeetingKind
+from .models import Assignment, Intervention, Meeting, MeetingKind
 
 # Sortes de travail (``Planned.key``, ``Work.kind``) : les compter, ou en laisser un de côté.
 INTERVENTION, MEETING, STEP = "intervention", "meeting", "step"
@@ -28,12 +28,13 @@ INTERVENTION, MEETING, STEP = "intervention", "meeting", "step"
 @dataclass(frozen=True)
 class Work:
     """Un travail prévu pendant un créneau : ce qu'il est (« l'intervention … »), ses jours dans
-    le créneau, sa page."""
+    le créneau, sa page, puis où et pour qui (constat R28-13 : pages du bureau seulement)."""
 
     label: str
     days: tuple[date, ...]
     url: str
     kind: str = ""
+    detail: str = ""
 
     @property
     def when(self) -> str:
@@ -52,11 +53,12 @@ class Planned:
     span: Appointment
     url: str
     key: tuple[str, int] = ("", 0)
+    detail: str = ""
 
     def during(self, span: Appointment) -> Work | None:
         """Ses jours pendant ce créneau ; rien s'il ne le touche pas (demi-journées comprises)."""
         days = overlapping_days(span, self.span)
-        return Work(self.label, tuple(days), self.url, self.key[0]) if days else None
+        return Work(self.label, tuple(days), self.url, self.key[0], self.detail) if days else None
 
 
 def _step(span: sites.SiteSpan) -> Planned:
@@ -66,7 +68,12 @@ def _step(span: sites.SiteSpan) -> Planned:
         Appointment(span.start, span.end, AppointmentSlot.JOURNEE),
         span.url,
         (STEP, span.key),
+        ", ".join(filter(None, (span.worksite, span.place))),
     )
+
+
+def _street(building) -> str:
+    return f"{building.street} {building.number}".strip()
 
 
 def planned_work(worker_ids: Iterable[int], start: date, end: date) -> dict[int, list[Planned]]:
@@ -84,7 +91,7 @@ def planned_work(worker_ids: Iterable[int], start: date, end: date) -> dict[int,
             intervention__appointment_start_date__lte=end,
             intervention__appointment_end_date__gte=start,
         )
-        .select_related("intervention")
+        .select_related("intervention__location__building", "intervention__requester")
         .order_by("intervention__appointment_start_date", "intervention__number")
     )
     for assignment in assignments:
@@ -95,6 +102,16 @@ def planned_work(worker_ids: Iterable[int], start: date, end: date) -> dict[int,
                 Appointment.of(intervention),
                 reverse("interventions:detail", args=[intervention.number]),
                 (INTERVENTION, intervention.pk),
+                ", ".join(
+                    filter(
+                        None,
+                        (
+                            _street(intervention.location.building),
+                            intervention.location.building.city,
+                            intervention.requester.name,
+                        ),
+                    )
+                ),
             )
         )
     links = (
@@ -131,6 +148,71 @@ def work_during(worker, span: Appointment) -> list[Work]:
     found = planned_work([worker.pk], span.start_date, span.end_date).get(worker.pk, [])
     works = (work for item in found if (work := item.during(span)))
     return sorted(works, key=lambda work: work.days[0])
+
+
+def mark_busy(rows, *, today: date) -> None:
+    """Sur chaque absence d'une liste (constat R28-13, D-842) : le travail encore prévu ces
+    jours-là (``busy``), tant qu'elle n'est pas finie ; il part de la liste une fois déplacé.
+    Trois lectures pour toute la liste."""
+    shown = [row for row in rows if row.end_date >= today]
+    found = (
+        planned_work(
+            {row.worker_id for row in shown},
+            min(row.start_date for row in shown),
+            max(row.end_date for row in shown),
+        )
+        if shown
+        else {}
+    )
+    for row in rows:
+        works = []
+        if row.end_date >= today:
+            span = row.span()
+            works = [work for item in found.get(row.worker_id, ()) if (work := item.during(span))]
+        row.busy = sorted(works, key=lambda work: work.days[0])
+
+
+def mark_closures(closures, *, today: date) -> None:
+    """Sur chaque fermeture pas encore finie (constat R28-1, D-842) : combien d'interventions et
+    d'étapes de chantier sont déjà prévues ces jours-là (``planned_text``) et le premier de ces
+    jours (``planned_day``). Deux lectures pour toute la liste."""
+    coming = [closure for closure in closures if closure.end_date >= today]
+    for closure in closures:
+        closure.planned_text, closure.planned_day = "", None
+    if not coming:
+        return
+    start = max(min(closure.start_date for closure in coming), today)
+    end = max(closure.end_date for closure in coming)
+    works = {
+        (INTERVENTION, pk): (first, last)
+        for pk, first, last in Intervention.objects.filter(
+            status__in=planning.BUSY,
+            appointment_start_date__lte=end,
+            appointment_end_date__gte=start,
+        ).values_list("pk", "appointment_start_date", "appointment_end_date")
+    }
+    for span in sites.provider().spans(start, end, today=today):
+        if not span.done:
+            works[STEP, span.key] = (span.start, span.end)
+    for closure in coming:
+        low = max(closure.start_date, today)
+        touched = {
+            key: max(first, low)
+            for key, (first, last) in works.items()
+            if first <= closure.end_date and last >= low
+        }
+        if not touched:
+            continue
+        jobs = sum(kind == INTERVENTION for kind, _ in touched)
+        steps = len(touched) - jobs
+        parts = []
+        if jobs:
+            parts.append(f"{jobs}\u00a0intervention{'s' if jobs > 1 else ''}")
+        if steps:
+            parts.append(f"{steps}\u00a0étape{'s' if steps > 1 else ''}")
+        verb = "est déjà prévue" if len(touched) == 1 else "sont déjà prévues"
+        closure.planned_text = f"{' et '.join(parts)} {verb} ces jours-là"
+        closure.planned_day = min(touched.values())
 
 
 def site_steps(worker, start: date, end: date) -> list[Work]:

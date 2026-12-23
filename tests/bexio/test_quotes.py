@@ -123,13 +123,29 @@ def test_using_a_quote_fills_the_new_worksite_without_saving_anything(
     assert Worksite.objects.count() == before
 
 
-def test_a_contact_not_linked_is_said_and_the_client_left_to_choose(
+def test_a_contact_not_linked_is_named_and_proposed(linked, bexio_fake, login_client, bureau):
+    """R21-5 : pour qui est ce devis ; son nom est proposé, ou le demandeur du même nom."""
+    contact = list(bexio_fake.contacts.values())[1]
+    name = " ".join(part for part in (contact["name_1"], contact.get("name_2")) if part)
+    quote = offer(bexio_fake, "Colonne d'eau", contact_id=contact["id"])
+    office = login_client(bureau)
+    page = text(office.get(QUOTES))
+    assert f"{name}, contact bexio pas relié : vérifiez le client" in page
+    assert "client=" not in quote_url(page, quote)
+    assert f'name="requester_name" value="{name}"' in " ".join(
+        text(office.get(quote_url(page, quote))).split()
+    ) or f'value="{name}"' in text(office.get(quote_url(page, quote)))
+    known = factories.requester(name=name)
+    assert f"client={known.pk}" in quote_url(text(office.get(QUOTES)), quote)
+
+
+def test_a_contact_gone_from_bexio_leaves_the_client_to_choose(
     linked, bexio_fake, login_client, bureau
 ):
-    quote = offer(bexio_fake, "Colonne d'eau", contact_id=contact_ids(bexio_fake)[1])
+    quote = offer(bexio_fake, "Colonne d'eau", contact_id=987654)
     page = text(login_client(bureau).get(QUOTES))
     assert "Contact bexio pas relié : choisissez le client à la main" in page
-    assert "client=" not in quote_url(page, quote)
+    assert "client" not in quote_url(page, quote)
 
 
 def test_bexio_down_says_quotes_are_unavailable_and_the_page_still_works(

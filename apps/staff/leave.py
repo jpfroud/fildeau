@@ -21,10 +21,11 @@ from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.templatetags.texts import period_text
+from apps.core.working_hours import company_hours
 from apps.interventions import absences
-from apps.interventions.models import AbsenceReason
+from apps.interventions.models import AbsenceReason, AppointmentSlot
 
-from . import notify
+from . import balance, holidays, notify, schedules
 from .employees import check_direction
 from .models import KIND_LABELS, LeaveEntitlement, LeaveRequest, LeaveStatus
 
@@ -32,6 +33,7 @@ MAX_DAYS = 366
 ALREADY_DECIDED = "Cette demande est déjà décidée : rien n'a changé."
 NOT_ACCEPTED = "Ce congé n'est pas accepté : rien n'a changé."
 OVERLAP = "Ces jours chevauchent une autre demande en attente ou acceptée : {when}."
+NOT_WORKED = "Vous ne travaillez pas ces jours-là : ils sont déjà libres."
 PAST = "Le premier jour est déjà passé : choisissez aujourd'hui ou plus tard."
 INACTIVE = "Ce compte est désactivé : le congé ne peut pas être ajouté au planning."
 LINKED = (
@@ -68,7 +70,7 @@ def office_leaves(ids, start: date, end: date) -> list[tuple]:
     """Congés acceptés des personnes qui n'interviennent pas sur le terrain (bureau, Direction)
     et qui touchent ces jours : le planning n'a pas leur absence (relecture de f4 n° 7). Une
     lecture."""
-    return list(
+    rows = (
         LeaveRequest.objects.filter(
             employee_id__in=ids,
             employee__is_field_worker=False,
@@ -77,8 +79,9 @@ def office_leaves(ids, start: date, end: date) -> list[tuple]:
             end_date__gte=start,
         )
         .order_by("start_date", "pk")
-        .values_list("employee_id", "start_date", "end_date", "period")
+        .values_list("employee_id", "start_date", "end_date", "period", "kind")
     )
+    return [(*row, KIND_LABELS[kind]) for *row, kind in rows]
 
 
 def is_field(user) -> bool:
@@ -100,6 +103,35 @@ def check_dates(
         errors["start_date"] = PAST
     if errors:
         raise ValidationError(errors)
+
+
+def check_worked(user, data: dict) -> None:
+    """Un congé demandé pour soi prend au moins une demi-journée travaillée (constat R46-11,
+    D-842) : un week-end, un jour fermé ou un jour non travaillé est déjà libre, et la demande
+    empêcherait d'en faire une autre."""
+    start, end, period = data["start_date"], data["end_date"], data["period"]
+    closed = holidays.closed_days(start, end).days
+    works = schedules.half_days([user.pk], start, end).works(user.pk)
+    opened = {
+        day.weekday: (
+            bool(day.morning_start and day.morning_end),
+            bool(day.afternoon_start and day.afternoon_end),
+        )
+        for day in company_hours()
+    }
+    day = start
+    while day <= end:
+        # Du lundi au vendredi comme le solde ; un samedi ou un dimanche si l'entreprise ouvre.
+        usual = day.weekday() <= balance.FRIDAY
+        morning, afternoon = (True, True) if usual else opened.get(day.weekday(), (False, False))
+        half = works(day)
+        if day not in closed and (
+            (morning and half.morning and period != AppointmentSlot.APRES_MIDI)
+            or (afternoon and half.afternoon and period != AppointmentSlot.MATIN)
+        ):
+            return
+        day += timedelta(days=1)
+    raise ValidationError(NOT_WORKED)
 
 
 def _lock_and_check_overlap(employee, start_date: date, end_date: date):
@@ -147,6 +179,7 @@ def request_leave(data: dict, *, actor) -> LeaveRequest:
     if not (actor is not None and actor.is_authenticated and actor.is_active):
         raise PermissionDenied
     check_dates(data["start_date"], data["end_date"], today=timezone.localdate())
+    check_worked(actor, data)
     employee = _lock_and_check_overlap(actor, data["start_date"], data["end_date"])
     leave = _new(employee, data, actor=actor, status=LeaveStatus.PENDING)
     leave.save()

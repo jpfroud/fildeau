@@ -24,6 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.accounts.models import provisional_change
 from apps.core.audit import record
 from apps.core.policies import access_policy
 from apps.core.seen import locked, locked_row
@@ -71,6 +72,7 @@ from .models import (
     LeaveRequest,
     LeaveStatus,
     StaffSettings,
+    WorkSchedule,
 )
 from .search import employees_for, searched
 
@@ -166,6 +168,7 @@ def employee_detail(request, pk):
     employee = employee_of(user)
     today = _today()
     pending = LeaveRequest.objects.filter(employee=user, status=LeaveStatus.PENDING)
+    right = balance.balance(user.pk, today.year)
     return render(
         request,
         "staff/employee_detail.html",
@@ -176,7 +179,8 @@ def employee_detail(request, pk):
             "state": presence.presence(user, today, at=timezone.localtime()),
             "note": readiness.notes([user]).get(user.pk, ""),
             "direction": _is_direction(request),
-            "balance": balance.balance(user.pk, today.year),
+            "balance": right,
+            "to_complete": _to_complete(user, employee, right) if _is_direction(request) else [],
             "pending_rows": _rows(
                 pending.select_related("employee").order_by("start_date", "pk"), office=True
             ),
@@ -186,6 +190,23 @@ def employee_detail(request, pk):
             "hours_card": hours.month_card(user, timezone.now()),
         },
     )
+
+
+def _to_complete(user, employee, right: balance.Balance) -> list[tuple[str, str]]:
+    """Ce qui manque à la fiche d'un employé (constat R45-2, D-843) : ses jours de travail à temps
+    partiel, son droit aux vacances, sa photo ; chaque ligne part une fois faite."""
+    if not user.is_active:
+        return []
+    found = []
+    part_time = employee.activity_rate < 100
+    if part_time and not WorkSchedule.objects.filter(employee=user).exists():
+        found.append(("Jours de travail", reverse("staff:schedule", args=[user.pk])))
+    if right.entitlement is None:
+        url = reverse("staff:employee_leave", args=[user.pk])
+        found.append((f"Droit aux vacances {right.year}", f"{url}?annee={right.year}#droit"))
+    if not employee.photo:
+        found.append(("Photo", reverse("staff:edit", args=[user.pk]) + "#id_photo"))
+    return found
 
 
 def _color_of(user) -> str:
@@ -211,8 +232,10 @@ def employee_new(request):
         messages.success(
             request,
             f"Compte « {account.username} » créé. Communiquez le mot de passe provisoire de vive "
-            "voix : il devra être changé à la première connexion.",
+            f"voix : {provisional_change(account.provisional_since)}.",
         )
+        if form.is_part_time:
+            return redirect("staff:schedule", pk=account.pk)
         return redirect("staff:detail", pk=account.pk)
     return render(request, "staff/employee_new.html", {"form": form})
 
@@ -393,10 +416,28 @@ class LeaveRow:
     days: object
     after: tuple[balance.YearAfter, ...] = ()
     busy: tuple[planned.Work, ...] = ()
+    # Ses jours année par année, s'il en touche deux (constat R47-2).
+    by_year: tuple[tuple[int, object], ...] = ()
 
     @property
     def counts(self) -> bool:
         return self.leave.kind == LeaveKind.VACANCES
+
+    @property
+    def taken(self) -> str:
+        """« 5 jours demandés » tant que rien n'est pris, « 5 jours pris sur le solde » une fois
+        accepté ; à cheval : « 4 jours en 2026, 5 jours en 2027 » (R46-5, R47-2, D-842)."""
+        if not self.counts:
+            return "pas pris sur le solde"
+        accepted = self.leave.status == LeaveStatus.ACCEPTED
+        plural = "s" if self.days >= 2 else ""
+        what = "pris sur le solde" if accepted else f"demandé{plural}"
+        if len(self.by_year) > 1:
+            parts = ", ".join(
+                f"{balance.days_label(days)} en {year}" for year, days in self.by_year
+            )
+            return f"{parts}, {what}"
+        return f"{balance.days_label(self.days)} {what}"
 
 
 def _rows(requests, *, office: bool = False) -> list[LeaveRow]:
@@ -428,9 +469,26 @@ def _rows(requests, *, office: bool = False) -> list[LeaveRow]:
             ),
             tuple(_after(found, item, closed, worked)) if item.pk in waiting else (),
             busy.get(item.pk, ()),
+            _by_year(item, closed, worked.works(item.employee_id)),
         )
         for item in requests
     ]
+
+
+def _by_year(item, closed, works) -> tuple[tuple[int, object], ...]:
+    if item.start_date.year == item.end_date.year:
+        return ()
+    years = range(item.start_date.year, item.end_date.year + 1)
+    counted = (
+        (
+            year,
+            balance.counted_days(
+                item.start_date, item.end_date, item.period, closed, works, year=year
+            ),
+        )
+        for year in years
+    )
+    return tuple((year, days) for year, days in counted if days)
 
 
 def _busy(requests) -> dict[int, tuple[planned.Work, ...]]:
@@ -599,6 +657,10 @@ def entitlement(request, pk):
     return redirect(f"{reverse('staff:employee_leave', args=[user.pk])}?annee={data['year']}")
 
 
+# Le travail prévu se lit sous le congé, avec ses liens, tant qu'il n'est pas déplacé (R28-13).
+TO_MOVE = "Du travail est déjà prévu ces jours-là : il est à déplacer, la liste est sous le congé."
+
+
 def _add_leave(request, user, form):
     """Congé accepté tout de suite par la Direction ; ``None`` si le service le refuse (le motif
     est alors dans le formulaire)."""
@@ -609,9 +671,9 @@ def _add_leave(request, user, form):
             form.add_error(None, message)
         return None
     messages.success(request, f"{_said(outcome.leave, 'enregistré et accepté')}.")
-    for alert in outcome.alerts:
-        messages.warning(request, alert)
-    return outcome.leave
+    if outcome.alerts:
+        messages.warning(request, TO_MOVE)
+    return outcome
 
 
 def _year_url(name: str, day: date, *args) -> str:
@@ -628,7 +690,7 @@ def leave_add(request, pk):
     if request.method == "POST" and form.is_valid():
         added = _add_leave(request, user, form)
         if added is not None:
-            return redirect(_year_url("staff:employee_leave", added.start_date, user.pk))
+            return redirect(_year_url("staff:employee_leave", added.leave.start_date, user.pk))
     consequence = "Le congé est accepté tout de suite"
     if user.is_field_worker:
         consequence += " et s'inscrit au planning"
@@ -658,8 +720,12 @@ def leave_new(request):
     form = LeaveForForm(request.POST or None, people=people, initial={"employee": person})
     if request.method == "POST" and form.is_valid():
         added = _add_leave(request, form.cleaned_data["employee"], form)
+        if added is not None and added.alerts:  # sa page montre le travail à déplacer
+            return redirect(
+                _year_url("staff:employee_leave", added.leave.start_date, added.leave.employee_id)
+            )
         if added is not None:
-            return redirect(_year_url("staff:leave", added.start_date))
+            return redirect(_year_url("staff:leave", added.leave.start_date))
     context = {
         "form": form,
         "aid": _leave_aid(person, data),
@@ -680,9 +746,11 @@ def employee_absences(request, pk):
     page = Paginator(found.order_by("-start_date", "-pk"), ABSENCES_SHOWN).get_page(
         request.GET.get("page")
     )
+    listed = with_reasons(page.object_list)
+    planned.mark_busy(listed, today=_today())
     context = {
         "person": user,
-        "absences": with_reasons(page.object_list),
+        "absences": listed,
         "page": page,
         "direction": _is_direction(request),
     }
@@ -828,8 +896,9 @@ def leave_accept(request, leave_id):
             messages.error(request, message)
     else:
         messages.success(request, f"{_said(item, 'accepté')}.")
-        for alert in outcome.alerts:
-            messages.warning(request, alert)
+        if outcome.alerts:
+            messages.warning(request, TO_MOVE)
+            return redirect(_year_url("staff:employee_leave", item.start_date, item.employee_id))
     return _back(request, item)
 
 
@@ -886,10 +955,22 @@ def my_leave(request):
         {
             "year": year,
             "balance": balance.balance(request.user.pk, year),
-            "rows": _rows(requests),
+            # Le travail à déplacer mène à des pages du bureau : seulement pour qui les ouvre.
+            "rows": _rows(requests, office=request.user.allows("office")),
+            # Absences notées par le bureau (constat R46-7) : les siennes seulement ; celle d'un
+            # congé accepté est déjà dans la liste.
+            "absences": _noted_absences(request.user, year),
             "today": _today(),
         },
     )
+
+
+def _noted_absences(user, year: int) -> list[Absence]:
+    found = Absence.objects.filter(
+        worker=user, removed_at__isnull=True, start_date__year__lte=year, end_date__year__gte=year
+    ).select_related("worker")
+    rows = with_reasons(found.order_by("-start_date", "-pk"))
+    return [row for row in rows if not row.from_leave]
 
 
 @connected
@@ -902,6 +983,7 @@ def my_leave_new(request):
     if request.method == "POST" and form.is_valid():
         try:
             if direct:
+                leave.check_worked(request.user, form.cleaned_data)
                 outcome = leave.add_leave(request.user, form.cleaned_data, actor=request.user)
             else:
                 leave.request_leave(form.cleaned_data, actor=request.user)
@@ -911,8 +993,8 @@ def my_leave_new(request):
         else:
             if direct:
                 messages.success(request, "Congé enregistré et accepté.")
-                for alert in outcome.alerts:
-                    messages.warning(request, alert)
+                if outcome.alerts:
+                    messages.warning(request, TO_MOVE)
             else:
                 messages.success(
                     request, "Demande envoyée : elle attend la décision de la Direction."
@@ -966,6 +1048,10 @@ def _holidays_page(request, *, form=None, closure_form=None, status=200):
     year = year_from(request.GET.get("annee"))
     if form is None:
         form = _holidays_form(None, staff_settings, year)
+    closures = list(
+        Closure.objects.filter(end_date__gte=date(year, 1, 1)).order_by("start_date", "pk")
+    )
+    planned.mark_closures(closures, today=_today())
     return render(
         request,
         "staff/holidays.html",
@@ -975,9 +1061,7 @@ def _holidays_page(request, *, form=None, closure_form=None, status=200):
             "canton_name": holidays.CANTONS.get(staff_settings.canton, ("", ()))[0],
             "form": form,
             "closure_form": closure_form or ClosureForm(),
-            "closures": Closure.objects.filter(end_date__gte=date(year, 1, 1)).order_by(
-                "start_date", "pk"
-            ),
+            "closures": closures,
         },
         status=status,
     )
@@ -1028,7 +1112,8 @@ def closure_add(request):
     messages.success(
         request, "Fermeture ajoutée\u00a0: ces jours sont «\u00a0Fermé\u00a0» au planning."
     )
-    return redirect(f"{reverse('staff:holidays')}?annee={data['start_date'].year}")
+    # Sur la liste : elle dit le travail déjà prévu ces jours-là (constat R28-1).
+    return redirect(f"{reverse('staff:holidays')}?annee={data['start_date'].year}#fermetures")
 
 
 @direction_only
@@ -1066,7 +1151,11 @@ def schedule(request, pk):
         else:
             messages.info(request, "Aucune modification.")
         return redirect("staff:schedule", pk=user.pk)
-    rows = [(row, schedules.summary(schedules.values_of(row))) for row in schedules.history(user)]
+    opened = schedules.opened_fields()
+    rows = [
+        (row, schedules.shown_summary(schedules.values_of(row), opened))
+        for row in schedules.history(user)
+    ]
     return render(request, "staff/schedule.html", {"person": user, "form": form, "rows": rows})
 
 

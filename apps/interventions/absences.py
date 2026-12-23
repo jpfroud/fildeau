@@ -24,10 +24,11 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.templatetags.texts import de
 
-from . import closures, meetings, planned, planning, sites
+from . import closures, extensions, meetings, planned, planning, sites
 from .access import check_office
 from .appointments import SHORT, Appointment, StepMoment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
+from .planning import name_order
 
 # Liste du planning : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015) ;
 # les plus anciennes, sur la page « Absences » de la personne, où elles se retirent aussi (D-429).
@@ -149,6 +150,42 @@ def away_at(day: date, minute: int) -> set[int]:
         if first <= minute < last:
             found.add(absence.worker_id)
     return found
+
+
+def shown(today: date) -> list[Absence]:
+    """La page « Absences » : celles du terrain et, depuis le constat R46-8 (D-842), les congés
+    acceptés du bureau et de la Direction, qui n'ont pas d'absence au planning."""
+    rows = with_reasons(recent(today))
+    office = {
+        person.pk: person
+        for person in get_user_model().objects.staff().filter(is_field_worker=False)
+    }
+    start = today - timedelta(days=RECENT_DAYS - 1)
+    for person, first, last, period, label in extensions.office_leaves(office, start, date.max):
+        absence = Absence(
+            worker=office[person],
+            start_date=first,
+            end_date=last,
+            period=period,
+            reason=AbsenceReason.CONGE,
+        )
+        absence.from_leave, absence.reason_label = True, label
+        absence.is_past = last < today
+        rows.append(absence)
+    rows.sort(key=lambda row: (row.start_date, name_order(row.worker)))
+    planned.mark_busy(rows, today=today)
+    return rows
+
+
+def to_move(absence: Absence, count: int) -> str:
+    """Un seul avis après la saisie ; chaque travail se lit dans la liste, avec son lien, tant
+    qu'il n'est pas déplacé (constats R28-13 et R28-14)."""
+    what = "un travail prévu" if count == 1 else f"{count}\u00a0travaux prévus"
+    where = "il se lit" if count == 1 else "ils se lisent"
+    return (
+        f"Attention : {absence.worker.display_name} a {what} ces jours-là, à déplacer\u00a0: "
+        f"{where} sous l'absence."
+    )
 
 
 def recent(today: date):

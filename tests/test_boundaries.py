@@ -396,10 +396,12 @@ STAFF_LINKS = {
         "staff:detail",
         "staff:employee_leave",
     ],
-    # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » ».
+    # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » » ; personne sur le
+    # terrain : « Employés » (R28-19).
     "interventions/templates/interventions/planning/absences.html": [
         "staff:employee_absences",
         "staff:leave",
+        "staff:list",
     ],
     # Planning sans personne (cahier de recette, partie 5.3 ; D-535) : le lien vers « Employés ».
     "interventions/templates/interventions/planning/_week.html": ["staff:list"],

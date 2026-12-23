@@ -236,8 +236,8 @@ def suggested_workers(intervention) -> list:
 
 
 # (personnes, premier jour, dernier jour) -> congés acceptés de celles qui n'interviennent pas sur
-# le terrain (bureau, Direction), en (personne, début, fin, période) : l'app des employés les lit ;
-# leur ligne de la semaine et les alertes d'un rendez-vous les montrent (relecture de f4 n° 7).
+# le terrain (bureau, Direction), en (personne, début, fin, période, nature) : l'app des employés
+# les lit ; leur ligne de la semaine, les alertes d'un rendez-vous et « Absences » les montrent.
 # Un intervenant a déjà son absence « Congé » au planning. Aucune lecture sans personne.
 OfficeLeaveReader = Callable[..., list]
 _office_leave_readers: list[OfficeLeaveReader] = []
@@ -304,11 +304,12 @@ def register_invoice_notes(maker: NoteMaker) -> NoteMaker:
     return maker
 
 
-def invoice_notes(request, intervention) -> SafeString:
-    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription."""
-    return format_html_join(
-        "", "{}", ((maker(request, intervention=intervention),) for maker in _invoice_notes)
-    )
+def invoice_notes(request, intervention, part: str = "below") -> SafeString:
+    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription.
+    ``part`` : « below », sous la ligne d'« À facturer » ; « action », à côté de son bouton
+    « Facturer » (R21-7) ; « sheet », sur la fiche et sur « État et facturation » (R21-1)."""
+    notes = ((maker(request, intervention=intervention, part=part),) for maker in _invoice_notes)
+    return format_html_join("", "{}", notes)
 
 
 def register_invoice_header(maker: NoteMaker) -> NoteMaker:

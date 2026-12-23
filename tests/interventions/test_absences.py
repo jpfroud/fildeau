@@ -304,10 +304,33 @@ def test_adding_from_the_page(office, technicien, bureau):
     assert response.status_code == 302 and response.url == reverse("planning:absences")
     page = office.get(response.url).content.decode()
     assert "Absence enregistrée." in page
-    warning = f"Attention : Tom Terrain a l&#x27;intervention {work.number} le lundi 14.12.2026"
-    assert warning in page
+    # Un avis, puis chaque travail sous l'absence avec son lien, son lieu et son client, tant
+    # qu'il n'est pas déplacé (constats R28-13, R28-14, D-842).
+    text = html.unescape(page).replace("\xa0", " ")
+    assert "Attention : Tom Terrain a un travail prévu ces jours-là, à déplacer" in text
+    listed = html.unescape(office.get(response.url).content.decode())
+    assert f'<span class="nobr">{work.number}</span></span></a>' in listed
+    assert f"{work.location.building.street} {work.location.building.number}" in listed
+    assert work.requester.name in listed and "le lundi 14.12.2026" in listed
+    work.refresh_from_db()
+    services.plan_intervention(
+        work,
+        appointment=Appointment(DAY + timedelta(days=9), DAY + timedelta(days=9), "journee"),
+        workers=[technicien],
+        version=work.version,
+        actor=bureau,
+    )
+    assert "À déplacer" not in office.get(response.url).content.decode()
     absence = Absence.objects.get()
     assert (absence.start_date, absence.end_date) == (DAY, DAY + timedelta(days=1))
+
+
+def test_without_anyone_in_the_field_the_page_leads_to_the_employees(office):
+    """Constat R28-19 (D-842) : pas de formulaire à remplir pour rien."""
+    page = html.unescape(office.get(reverse("planning:absences")).content.decode())
+    assert "Personne n'intervient encore sur le terrain" in page
+    assert 'name="start_date"' not in page and "Ajouter une absence" not in page
+    assert f'href="{reverse("staff:list")}">Voir « Employés »' in page
 
 
 def test_an_empty_last_day_means_one_day(office, technicien):

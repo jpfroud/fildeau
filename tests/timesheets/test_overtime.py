@@ -166,14 +166,14 @@ def test_a_worksite_only_when_one_of_its_steps_counts_the_person_that_day(
 
 
 def test_a_removed_step_or_a_cancelled_worksite_is_not_offered(clock, bureau, worker, site):
-    assert overtime.site_choices(worker, AFTER_WEEK.date()) == [site]
+    assert overtime.site_choices(worker, TUESDAY) == [site]
     worksites.cancel(site, actor=bureau)
-    assert overtime.site_choices(worker, AFTER_WEEK.date()) == []
+    assert overtime.site_choices(worker, TUESDAY) == []
     with pytest.raises(ValidationError, match="n'a pas d'étape"):
         _add(worker, worker, worksite=site)
     worksites.restore(site, actor=bureau)
     worksites.remove_step(site.steps.get(), actor=bureau)
-    assert overtime.site_choices(worker, AFTER_WEEK.date()) == []
+    assert overtime.site_choices(worker, TUESDAY) == []
 
 
 def test_a_worksite_is_not_offered_after_its_step_was_finished(clock, bureau, worker, site):
@@ -184,18 +184,27 @@ def test_a_worksite_is_not_offered_after_its_step_was_finished(clock, bureau, wo
     with pytest.raises(ValidationError, match="n'a pas d'étape"):
         _add(worker, worker, day=TUESDAY, worksite=site)
     assert _add(worker, worker, day=WEEK, worksite=site).worksite == site
-    last = WEEK + timedelta(days=overtime.SITE_WINDOW)
-    assert overtime.site_choices(worker, last) == [site]
-    assert overtime.site_choices(worker, last + timedelta(days=1)) == []
+    assert overtime.site_choices(worker, WEEK) == [site]
+    assert overtime.site_choices(worker, TUESDAY) == []
 
 
-def test_the_form_offers_the_persons_recent_worksites(clock, login_client, bureau, worker, site):
-    page = _page(login_client(worker).get(reverse("timesheets:my_overtime_add")))
+def test_the_form_offers_the_worksites_of_the_chosen_day(clock, login_client, bureau, worker, site):
+    """Constat R43-3 (D-841) : la liste suit la date ; les autres chantiers seraient refusés."""
+    client = login_client(worker)
+    name = f"{site.number} · Villa des Heures"
+    assert name not in _page(client.get(reverse("timesheets:my_overtime_add")))
+    assert name not in _page(
+        client.get(reverse("timesheets:my_overtime_add"), {"day": CHRISTMAS.isoformat()})
+    )
+    chosen = {"day": TUESDAY.isoformat(), "worksite": site.pk}
+    page = _page(client.get(reverse("timesheets:my_overtime_add"), chosen))
+    assert f'<option value="{site.pk}" selected>{name}' in page
     assert f"{site.number} · Villa des Heures" in page
     assert "Un chantier où vous travaillez ce jour-là." in page
     # Au bureau, l'aide parle de la personne, pas de celle qui note.
-    page = _page(login_client(bureau).get(reverse("timesheets:overtime_add", args=[worker.pk])))
-    assert f"{site.number} · Villa des Heures" in page
+    url = reverse("timesheets:overtime_add", args=[worker.pk])
+    page = _page(login_client(bureau).get(url, {"jour": TUESDAY.isoformat()}))
+    assert name in page
     assert "Un chantier où la personne travaille ce jour-là." in page
     assert "vous travaillez" not in page
 
@@ -300,3 +309,31 @@ def test_the_office_pages_are_refused_to_a_technician(clock, login_client, worke
 def test_a_person_never_tracked_is_not_found(clock, login_client, bureau):
     url = reverse("timesheets:overtime_add", args=[bureau.pk])
     assert login_client(bureau).get(url).status_code == 404
+
+
+def test_removed_hours_stay_readable_and_do_not_count(clock, login_client, bureau, worker):
+    """Constat R43-2 (D-841) : retirées par le bureau, elles restent, barrées, avec la date."""
+    entry = _add(worker, worker, note="Pompe")
+    overtime.remove(entry.pk, actor=bureau)
+    page = _page(login_client(worker).get(reverse("timesheets:mine"), {"semaine": "2026-12-21"}))
+    assert "<s>Mardi 22.12.2026, 1 h 30 : Pompe</s>" in page
+    assert "retirées par Basile Bureau le 29.12.2026" in page
+    assert reverse("timesheets:my_overtime_remove", args=[entry.pk]) not in page
+    assert days.read([worker], TUESDAY, TUESDAY).day(worker.pk, TUESDAY).extra == 0
+
+
+def test_noting_starts_from_the_week_on_screen(clock, login_client, bureau, worker):
+    """Constat R43-4 (D-841) : le lundi de la semaine regardée ; aujourd'hui dans la sienne."""
+    client = login_client(worker)
+    url = reverse("timesheets:my_overtime_add")
+    page = _page(client.get(reverse("timesheets:mine"), {"semaine": "2026-12-21"}))
+    assert f'href="{url}?jour=2026-12-21"' in page
+    assert f'href="{url}?jour=2026-12-29"' in _page(client.get(reverse("timesheets:mine")))
+    page = _page(client.get(url, {"jour": "2026-12-21"}))
+    assert f'href="{reverse("timesheets:mine")}?semaine=2026-12-21">Annuler' in page
+    page = _page(
+        login_client(bureau).get(
+            reverse("timesheets:person", args=[worker.pk]), {"semaine": "2026-12-21"}
+        )
+    )
+    assert f"{reverse('timesheets:overtime_add', args=[worker.pk])}?jour=2026-12-21" in page

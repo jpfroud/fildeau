@@ -15,6 +15,12 @@ Réservé à la Direction : les pages qui montrent ces groupes ont cette politiq
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
+
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from apps.core import back
 
 # Places dans la liste : ce qui attend sur le terrain d'abord, puis ce qui ne tient qu'à elle.
 # Rendez-vous et demandes de correction : recette R48-3 (D-652).
@@ -99,6 +105,38 @@ def of(account) -> tuple[Group, ...]:
     """Les groupes non vides de ce compte, actif ou non."""
     found = (_providers[place](account) for place in sorted(_providers))
     return tuple(group for group in found if group is not None and group.count)
+
+
+# La liste d'où l'on règle les choses (constat R48-4, D-843) : retenue une heure, pour y revenir
+# après chaque enregistrement ; oubliée quand il n'y reste rien.
+FROM_LIST = "open_work_list"
+KEPT = timedelta(hours=1)
+
+
+def remember(request, account) -> None:
+    if account is None:
+        request.session.pop(FROM_LIST, None)
+        return
+    request.session[FROM_LIST] = {
+        "pk": account.pk,
+        "name": account.display_name,
+        "until": (timezone.now() + KEPT).isoformat(),
+    }
+    back.remember(request, "Retour à « Encore à son nom »")
+
+
+def follow_up(request) -> str:
+    """Sous le message d'un enregistrement fait depuis la liste : le retour à elle."""
+    found = request.session.get(FROM_LIST)
+    page = request.resolver_match
+    if not isinstance(found, dict) or not request.user.allows("direction"):
+        return ""
+    if page is not None and page.view_name == "accounts:open_work":
+        return ""
+    if timezone.now().isoformat() > str(found.get("until", "")):
+        request.session.pop(FROM_LIST, None)
+        return ""
+    return render_to_string("accounts/_open_work_next.html", {"found": found})
 
 
 @contextmanager

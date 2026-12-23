@@ -1710,6 +1710,12 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
    une rangée alignée, elle a sa ligne, au-dessus de l'aide et de l'erreur. */
 .limit-note { margin: 0.3rem 0 0; color: var(--amber-text); font-size: 0.9rem; }
 .limit-note:empty { position: absolute; }
+.ts-late-count { white-space: nowrap; }
+.file-sending { margin: 0.6rem 0; }
+/* Un fichier s'envoie : une lueur passe, la page travaille (R49-5). */
+.file-sending[data-file-sending]::before { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.45em; border: 2px solid var(--edge-strong); border-top-color: var(--cyan); border-radius: 999px; vertical-align: -0.1em; animation: file-sending 0.9s linear infinite; }
+@keyframes file-sending { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .file-sending[data-file-sending]::before { animation: none; } }
 .field-row.aligned > .field:has(> .limit-note:not(:empty)) { grid-row: span 5; }
 /* Choix groupés refusés (D-609) : le titre du groupe en rouge et le message juste dessous, avant les
    choix ; des ronds ne se colorent pas comme le bord d'un champ. */
@@ -2214,7 +2220,7 @@ table.row-table td.num .hint { white-space: normal; text-wrap: balance; }
 table.row-table.invoice-table th.num { white-space: normal; }
 @media (min-width: 48.01rem) {
   table.row-table.invoice-table td.row-work { width: 30%; }
-  table.row-table.invoice-table td.row-bill-to { min-width: 9.5rem; }
+  table.row-table.invoice-table td.row-bill-to { min-width: 9.5rem; overflow-wrap: anywhere; }
   table.row-table.invoice-table td.num { min-width: 8.5rem; }
 }
 /* Tablette : la colonne est étroite, une rue longue et son logement prennent trois lignes. */
@@ -2606,33 +2612,6 @@ a.row-card::after {
   border-radius: var(--radius);
   box-shadow: var(--card-shadow), var(--tile-glow);
 }
-/* Au bureau, à la souris (D-F4, D-608) : quand l'équipe dépasse l'écran, la liste défile dans son cadre
-   et les quatre tuiles restent sous elle, à l'écran, comme sur s1-16 ; toujours des rangées entières,
-   cinq au moins (huit à 1280 × 720). Au doigt, la page défile comme les autres. La barre se loge dans la
-   marge de la page ; les rangées gardent la largeur des tuiles (« 100cqw », la largeur de leur boîte,
-   qui n'a pas de classe pendant une recherche), avec elle ou sans elle. */
-@media screen and (min-width: 64rem) and (hover: hover) and (pointer: fine) {
-  div:has(> .staff-list + .staff-tiles) { container-type: inline-size; margin-bottom: -0.85rem; }
-  .staff-list:has(+ .staff-tiles) {
-    --row: 3.705rem; /* une rangée et l'espace qui la suit */
-    grid-template-columns: 100cqw;
-    max-height: max(18.3rem, 100vh - 16.5rem);
-    max-height: calc(max(5 * var(--row), round(down, 100vh - 15.3rem, var(--row))) - 0.33rem + 1px);
-    margin-right: -0.5rem;
-    overflow: hidden auto;
-  }
-  .staff-list:has(+ .staff-tiles)::-webkit-scrollbar { width: 0.5rem; }
-  .staff-list:has(+ .staff-tiles)::-webkit-scrollbar-thumb {
-    background: rgba(140, 195, 222, 0.45) padding-box;
-    border: 2px solid transparent;
-    border-radius: 999px;
-  }
-  .staff-list:has(+ .staff-tiles) .person:focus-visible { outline-offset: -3px; }
-  /* Firefox : sa propre barre fine. */
-  @supports not selector(::-webkit-scrollbar) {
-    .staff-list:has(+ .staff-tiles) { scrollbar-color: rgba(140, 195, 222, 0.5) transparent; scrollbar-width: thin; }
-  }
-}
 .staff-tile::before { width: 2.1rem; height: 2.1rem; background-color: var(--cyan); }
 @media (hover: hover) { .staff-tile:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); } }
 @media (max-width: 48rem) {
@@ -2774,7 +2753,8 @@ table.planning th[scope="row"] .hint,
 .emp-balance-cell { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.2rem; padding: 0.7rem 0.5rem; text-align: center; }
 .emp-balance-cell + .emp-balance-cell { border-left: 1px solid var(--edge); }
 .emp-balance-label { color: #d4e0e9; font-size: 0.875rem; }
-.emp-balance strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 24rem) { .emp-balance .emp-balance-cell { padding-inline: 0.2rem; } .emp-balance .emp-balance-cell strong { font-size: 1.05rem; } }
+.emp-balance strong { white-space: nowrap; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .emp-taken { color: var(--green-text); }
 .emp-left { color: var(--cyan); }
 /* Demandes de congé (B-F17, D-426) : une carte par demande, l'état toujours en haut à droite, puis
@@ -2867,6 +2847,13 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
      son nom reste lu par les lecteurs d'écran. */
   .emp-doc-remove { width: 44px; min-width: 44px; padding: 0; justify-content: center; gap: 0; }
   .emp-doc-remove-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (max-width: 20rem) {
+  /* 320 px (R49-3) : la sorte du document se lit en entier ; la rangée reste le lien, sans flèche. */
+  .emp-doc .doc-row { grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0.6rem; padding-right: 0.5rem; }
+  .emp-doc .doc-row::after { display: none; }
+  .emp-doc .doc-tile { width: 2.4rem; height: 2.4rem; }
+  .emp-doc .doc-row-title { display: block; overflow: visible; font-size: 1rem; }
 }
 .emp-no-health { margin: 0; font-weight: 600; }
 .emp-doc-named { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
@@ -2970,6 +2957,9 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-line-when { display: contents; }
 :is(.emp-line-moment, .emp-line-note), .emp-line--past .emp-line-text { color: var(--muted); }
 .emp-line-act { justify-self: end; }
+/* Ce qui est déjà prévu pendant une absence ou une fermeture : sous sa ligne, toute la largeur. */
+.emp-line-busy, .emp-line-text > .emp-line-busy { grid-column: 1 / -1; color: var(--amber-text); }
+.emp-line-busy > p { margin: 0; }
 .emp-line > details.remove > summary { display: flex; justify-content: center; width: max-content; margin-left: auto; }
 .emp-line > details.remove[open] { grid-column: 1 / -1; justify-self: stretch; }
 .emp-line > .button.emp-line-act { padding-inline: 0.7rem; font-size: 0.9375rem; white-space: nowrap; }
@@ -3011,6 +3001,10 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-feast--weekend { color: var(--muted); }
 .emp-feast-why { display: inline-block; }
 @media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
+/* « Ajouter un employé » : le taux seulement à temps partiel (R45-2). */
+.request-form:has(input[name="working_time"][value="plein"]:checked) .emp-part-rate { display: none; }
+.content .emp-to-complete { margin-block: 1rem; }
+.profile-photo > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .emp-short-form > :first-child { margin-top: 0; }
 /* Ce qui se déplie (jours fériés, code QR) : le chevron des autres pages, pas le triangle du
    navigateur. */
@@ -5630,7 +5624,7 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 /* R-33 (relecture sur iPhone) et R-118 (sur le vrai iPad) : les absences listées d'abord ; la
    saisie s'ouvre par « Ajouter une absence », à droite des onglets, à toutes les tailles. */
 .add-absence { margin: 0 0 1.5rem; }
-.add-absence > h2 { margin-top: 0; }
+.add-absence > h2 { margin-top: 0; scroll-margin-top: 6rem; } /* titre lisible après le saut (R46-9) */
 @media (min-width: 64rem) {
   /* Les intervenants gardent au moins 8rem : la barre se resserre avant eux (état d'une
      urgence en plus, spec 004). */
@@ -8613,18 +8607,16 @@ html:has(> .viewer) { background: #000000; }
   table.row-table:is(.invoice-table, .reschedule-table) tbody td { width: auto; min-width: 0; }
   table.row-table:is(.invoice-table, .reschedule-table) td.iv-cell { flex: 1 1 100%; }
   table.row-table:is(.invoice-table, .reschedule-table) td.row-action { flex: none; margin-left: auto; }
-  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { padding-left: 0; }
-  table.row-table.invoice-table tr.row-below > td:has(.bx-draft, .bx-flag) { flex: 1 1 100%; }
+  table.row-table.invoice-table tr.row-below > td { flex: 1 1 100%; }
 }
 /* Sur la tablette, l'action se met au bout de la ligne en plus de la carte, qui garde sa place : une
    rangée de moins par intervention (R21-8) ; la flèche reste au milieu des lignes du dessus. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   :is(.invoice-table, .reschedule-table) .iv-extra { align-items: center; min-height: var(--touch); padding-right: 7.5rem; }
-  .invoice-table tbody:has(> tr.row-below) .iv-extra { padding-right: 14rem; }
+  .invoice-table tbody:has(td.row-action .bx-link) .iv-extra { padding-right: 17rem; }
   :is(.invoice-table, .reschedule-table) .iv-extra::before { margin-top: 0; }
   :is(.invoice-table, .reschedule-table) .iv-card a.row-go { top: calc((100% - var(--touch)) / 2); }
-  table.row-table:is(.invoice-table, .reschedule-table) td.row-action,
-  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { margin-top: calc(-1 * var(--touch) - 0.35rem); }
+  table.row-table:is(.invoice-table, .reschedule-table) td.row-action { margin-top: calc(-1 * var(--touch) - 0.35rem); }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -9547,6 +9539,12 @@ button.chat-head-action { box-shadow: none; }
 .ts-request-link .badge { margin-left: 0.3rem; }
 .ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
 .ts-differs { overflow-wrap: anywhere; }
+@container (max-width: 23.99rem) {
+  /* Téléphone étroit (R44-8) : quatre jours, puis trois ; « 10 h 30 » tient sur une ligne et
+     « Congé » ne touche plus « Fermé ». */
+  .ts-row > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ts-strip-value { white-space: nowrap; }
+}
 @container (max-width: 18.99rem) {
   /* Très étroit (320 px) : le geste passe sous le nom, qui garde toute la largeur. */
   .ts-row .ts-who { padding-right: 0; }
@@ -9829,6 +9827,13 @@ button.chat-head-action { box-shadow: none; }
 .ts-overtime-list > li > :only-child, .ts-overtime-list > li > details[open] { grid-column: 1 / -1; }
 .ts-overtime-list > li:first-child { border-top: 0; }
 .ts-overtime-text { min-width: 0; overflow-wrap: anywhere; }
+.ts-overtime-list > li.is-removed s { color: var(--muted); }
+.ts-late ul { margin: 0; padding: 0; list-style: none; }
+.ts-late li a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.ts-confirm-totals { max-width: 28rem; margin: 0.75rem 0; padding: 0; list-style: none; }
+.ts-confirm-totals li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-bottom: 1px solid var(--edge); }
+.ts-confirm-totals strong { white-space: nowrap; }
+.ts-request { scroll-margin-top: 6rem; }
 /* Durée comptée, heures facturables et dépassement : au bureau seulement (FR-019, FR-020). */
 .ts-billable { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0 0 1rem; }
 .ts-billable > div { min-width: 0; }
@@ -11223,7 +11228,17 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 /* Brouillon et signaux d'une ligne d'« À facturer ». L'ancre du retour de « Préparer » garde la
    ligne visible sous l'en-tête. */
 .bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
-.bx-note[id] { scroll-margin-top: 10rem; }
+.bx-note[id], .invoice-table tbody[id] { scroll-margin-top: 10rem; }
+/* « Préparer dans bexio » à côté de « Facturer », sur une ligne (R21-7). */
+.invoice-table td.row-action:has(.bx-link) { white-space: nowrap; }
+.invoice-table td.row-action .bx-link { margin-right: 0.9rem; font-size: 0.875rem; }
+.invoice-table td.row-action .bx-link .hint { display: inline; margin-left: 0.35rem; }
+@media (min-width: 64rem) and (max-width: 89.99rem) {
+  .invoice-table td.row-action .bx-link { display: flex; flex-direction: column; align-items: flex-end; margin: 0 0 0.25rem; }
+}
+/* bexio sur la fiche et sur « État et facturation » (R21-1). */
+.bx-sheet { margin: 0.9rem 0; }
+.bx-sheet > .notice { flex: 1 1 100%; margin: 0; }
 .fin-line > .bx-note:has(.bx-draft, .bx-flag) { flex: 1 1 100%; padding: 0 0.75rem 0.4rem; }
 .bx-draft { color: var(--sky-text); }
 .bx-flag { padding: 0.15rem 0.6rem; border-radius: 0.85rem; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; }

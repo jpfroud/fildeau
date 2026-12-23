@@ -245,24 +245,18 @@ TEAM = """(count) => {
 }"""
 
 
-def test_the_four_tiles_stay_in_view_on_a_desktop(new_context):
-    """D-608 (s1-16) : à la souris, une équipe plus haute que l'écran défile dans son cadre, par
-    rangées entières, cinq au moins ; les tuiles restent à l'écran, aussi larges que les rangées,
-    même pendant une recherche. Au doigt (iPad couché), la page défile comme les autres."""
-    page = new_context(viewport={"width": 1280, "height": 720}).new_page()
-    _login(page, "bureau.demo")
-    for width, height, rows in ((1280, 720, 8), (1024, 576, 5), (1366, 650, 6)):
-        page.set_viewport_size({"width": width, "height": height})
+def test_the_whole_team_is_on_the_page_before_the_tiles(new_context):
+    """Recette R28-4 (D-843, remplace D-608 pour cette page) : la liste ne défile plus dans son
+    cadre ; toute l'équipe se lit, puis les quatre tuiles, aussi larges que les rangées."""
+    for options in (
+        {"viewport": {"width": 1280, "height": 720}},
+        {"viewport": {"width": 1180, "height": 820}, "has_touch": True},
+    ):
+        page = new_context(**options).new_page()
+        _login(page, "bureau.demo")
         for address in ("/employes/", "/employes/?q=demo"):
             page.goto(f"{BASE_URL}{address}")
             seen = page.evaluate(TEAM, 14)
-            assert (seen["whole"], seen["cut"]) == (rows, 0), (width, address, seen)
-            assert seen["tilesEnd"] <= height, (width, address, seen)
-            assert seen["sides"] == [0, 0], (width, address, seen)
-            assert max(seen["down"], seen["sideways"]) <= 0, (width, address, seen)
-    tablet = new_context(viewport={"width": 1180, "height": 820}, has_touch=True).new_page()
-    _login(tablet, "bureau.demo")
-    tablet.goto(f"{BASE_URL}/employes/")
-    seen = tablet.evaluate(TEAM, 14)
-    assert (seen["whole"], seen["cut"]) == (14, 0), seen
-    assert seen["down"] > 0, seen
+            assert (seen["whole"], seen["cut"]) == (14, 0), (address, seen)
+            assert seen["down"] > 0 and seen["sideways"] <= 0, (address, seen)
+            assert seen["sides"] == [0, 0], (address, seen)

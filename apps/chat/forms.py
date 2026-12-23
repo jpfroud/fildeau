@@ -5,9 +5,8 @@ from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
 
 from apps.core.seen import SeenMixin
-from apps.core.uploads import MEGABYTE, TOO_LARGE_FILE
 from apps.core.video import EXTENSIONS as VIDEO_TYPES
-from apps.core.video import MAX_TOTAL_SIZE, TOO_LARGE, TOO_LARGE_VIDEO, VIDEO_MAX_SIZE
+from apps.core.video import size_attrs
 from apps.interventions.forms import ACCEPTED_FILES, MultipleFileField, MultipleFileInput
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
@@ -19,22 +18,6 @@ from .templatetags.chat import group_title
 VIDEO_CHOICES = [*VIDEO_TYPES, *(ext for kind in VIDEO_TYPES.values() for ext in kind)]
 ACCEPTED = ",".join([ACCEPTED_FILES, *VIDEO_CHOICES])
 FILES_HINT = "Photo ou PDF (20 Mo au plus), vidéo MP4 ou MOV (50 Mo au plus) ; 200 Mo par envoi."
-
-
-def size_limits() -> dict[str, str]:
-    """Limites et messages des tailles, rendus dans le champ des fichiers : la page refuse avant
-    l'envoi, avec les mots du serveur, qui garde tous ses contrôles (revue R10, D-516)."""
-    return {
-        "data-max-file": str(MAX_ATTACHMENT_SIZE),
-        "data-max-video": str(VIDEO_MAX_SIZE),
-        "data-max-total": str(MAX_TOTAL_SIZE),
-        "data-video-types": ",".join(VIDEO_CHOICES),
-        "data-too-large-file": TOO_LARGE_FILE.format(
-            name="{name}", limit=f"{MAX_ATTACHMENT_SIZE // MEGABYTE} Mo"
-        ),
-        "data-too-large-video": TOO_LARGE_VIDEO,
-        "data-too-large-total": TOO_LARGE,
-    }
 
 
 def active_accounts(*, other_than=()):
@@ -133,7 +116,9 @@ class MessageForm(forms.Form):
         label="Joindre",
         required=False,
         help_text=FILES_HINT,
-        widget=MultipleFileInput(attrs={"accept": ACCEPTED, "data-reduce": "", **size_limits()}),
+        widget=MultipleFileInput(
+            attrs={"accept": ACCEPTED, "data-reduce": "", **size_attrs(MAX_ATTACHMENT_SIZE)}
+        ),
     )
     token = forms.UUIDField(widget=forms.HiddenInput)
     apres = forms.IntegerField(required=False, min_value=0, widget=forms.HiddenInput)

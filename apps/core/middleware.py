@@ -1,4 +1,5 @@
 from django.http import Http404
+from django.template.loader import render_to_string
 
 from . import unread_body
 
@@ -93,6 +94,26 @@ class PlainAddressMiddleware:
     def process_view(self, request, view_func, view_args, view_kwargs):
         if "\0" in request.path_info or "%00" in request.META.get("QUERY_STRING", ""):
             raise Http404("Caractère nul dans l'adresse.")
+
+
+class WrongGestureMiddleware:
+    """Une adresse d'envoi ouverte dans la barre du navigateur (constat R28-3) : la page d'erreur de
+    l'application, avec son retour, au lieu d'une page blanche ; l'état 405 et « Allow » restent."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if (
+            response.status_code == 405
+            and request.method == "GET"
+            and not response.streaming
+            and not response.content
+            and "text/html" in request.headers.get("Accept", "")
+        ):
+            response.content = render_to_string("405.html", request=request)
+        return response
 
 
 class ExportMarkMiddleware:

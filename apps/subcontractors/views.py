@@ -16,10 +16,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts import lockout
 from apps.accounts.forms import ProvisionalPasswordForm
-from apps.accounts.models import Company, User, access_end_days
+from apps.accounts.models import Company, User, access_end_days, provisional_change
 from apps.core import sections
 from apps.core.policies import access_policy
 from apps.core.search import MAX_LENGTH, full_text, matching, words
+from apps.core.seen import locked
 from apps.interventions import planning
 from apps.worksites import crew
 from apps.worksites.access import worksites_visible_to
@@ -64,9 +65,12 @@ def _number(value) -> int | None:
     return None
 
 
+def _people():
+    return services.subcontractors().select_related("company", "two_factor")
+
+
 def _subcontractor(pk) -> User:
-    people = services.subcontractors().select_related("company", "two_factor")
-    return get_object_or_404(people, pk=pk)
+    return get_object_or_404(_people(), pk=pk)
 
 
 @access_policy("office")
@@ -131,8 +135,8 @@ def create(request):
         messages.success(
             request,
             f"Sous-traitant « {person.username} » ajouté. Communiquez-lui le mot de passe "
-            "provisoire de vive voix : il le changera à sa première connexion, puis activera "
-            "la double authentification.",
+            f"provisoire de vive voix : {provisional_change(person.provisional_since)} ; il "
+            "activera ensuite la double authentification.",
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/form.html", {"form": form, "person": None})
@@ -170,8 +174,9 @@ def detail(request, pk):
 @require_http_methods(["GET", "POST"])
 def edit(request, pk):
     """Modification : noms, coordonnées, entreprise et fin d'accès (une date nouvelle
-    rétablit l'accès) ; identifiant et rôle fixés."""
-    person = _subcontractor(pk)
+    rétablit l'accès) ; identifiant et rôle fixés. À l'envoi, la fiche est verrouillée : de deux
+    envois au même instant, le second se compare au premier (D-661)."""
+    person = locked(request, _people(), pk=pk)
     initial = {
         "prenom": person.first_name,
         "nom": person.last_name,

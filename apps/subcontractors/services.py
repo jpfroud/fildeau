@@ -87,8 +87,8 @@ def create_subcontractor(
 @transaction.atomic
 def update_subcontractor(person, *, actor, company: CompanyChoice, **values) -> list[str]:
     """Noms, coordonnées, entreprise et fin d'accès ; une fin d'accès nouvelle rétablit
-    l'accès. Deux modifications simultanées : la dernière gagne, le journal garde les deux
-    (ligne verrouillée). Rend les champs changés."""
+    l'accès. Ligne verrouillée ; la page prévient qui remplacerait une valeur changée entre-temps
+    (``core.seen``, D-661). Rend les champs changés."""
     current = _locked(person)
     values["company"] = company.resolve(actor)
     before = {name: getattr(current, name) for name in EDITABLE}

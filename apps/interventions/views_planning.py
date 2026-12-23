@@ -6,8 +6,6 @@ L'accueil s'adapte au compte : le bureau voit son résumé et la semaine, l'inte
 planning (D-031, D-035). Fonctionnalité 002 : mois, jour et absences (D-072).
 """
 
-from datetime import timedelta
-
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -260,8 +258,8 @@ def absence_list(request):
                 form.add_error(None, error)
             else:
                 messages.success(request, "Absence enregistrée.")
-                for alert in added.alerts:
-                    messages.warning(request, alert)
+                if added.alerts:
+                    messages.warning(request, absences.to_move(added.absence, len(added.alerts)))
                 return _to_absences(added.absence.worker_id if worker else None, person)
     else:
         known = person if person and person.is_field_worker and person.is_active else None
@@ -269,22 +267,19 @@ def absence_list(request):
         if request.GET.get("jour"):
             initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
         form = AbsenceForm(initial=initial)
-    listed = absences.with_reasons(absences.recent(today))
-    leaves = ()
+    listed = absences.shown(today)
     if person is not None:
         listed = [absence for absence in listed if absence.worker_id == person.pk]
-        if not person.is_field_worker:
-            year = today + timedelta(days=planning_person.LIST_DAYS)
-            leaves = meetings.office_absences([person.pk], today, year)
     context = {
         "form": form,
         "absences": listed,
-        "office_leaves": leaves,
         "can_add": person is None or person.is_field_worker,
         "worker": worker,
         # R-33 et R-118 : la saisie s'ouvre par « Ajouter une absence » (?ajouter), après une
         # erreur, depuis un jour du planning (?jour=), depuis la fiche d'un employé
         # (?intervenant=, L6 et L4b ensemble) ou sans absence listée.
+        # Personne sur le terrain (constat R28-19) : pas de formulaire, un lien vers « Employés ».
+        "nobody": not form.fields["worker"].queryset.exists(),
         "add_open": (
             bool(form.errors)
             or "start_date" in form.initial

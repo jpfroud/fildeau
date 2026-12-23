@@ -1,5 +1,5 @@
 {% load texts %}{# Une demande de correction (US5, FR-028, FR-029) : le jour, l'état écrit en toutes lettres, le message, ce qui est compté ce jour-là tant qu'elle attend (E-G3) et la réponse ; « Répondre » pour la Direction, « Retirer » pour la personne tant qu'elle est en attente. #}
-<li class="ts-request">
+<li class="ts-request" id="demande-{{ row.pk }}">
   <div class="ts-request-head">
     <p class="ts-request-title">{% if show_person %}{{ row.person }}{% dot %}{% endif %}{{ row.day|capfirst }}</p>
     <span class="status status--{{ row.tone }}">{{ row.status }}</span>

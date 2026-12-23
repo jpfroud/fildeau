@@ -22,6 +22,7 @@
   {% endif %}
   {# Un oubli noté après la signature (recette R60-1, D-809) : lu avant d'écrire le numéro de la facture. #}
   {% if added %}<p class="notice">{{ added.sentence }}</p>{% endif %}
+  {% invoice_notes intervention "sheet" %}
   {% if billing_later %}<p class="hint">La facturation sera possible quand l'intervention sera terminée.</p>{% endif %}
   {% if lost %}
     <div class="errors" role="alert">

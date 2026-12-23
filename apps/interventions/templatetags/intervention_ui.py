@@ -2,7 +2,7 @@
 
 Une teinte par état, jamais seule : le libellé de l'état est toujours écrit à côté.
 Le terrain voit « Terminée » pour une intervention facturée ou non facturable (D-031) : il
-reçoit aussi la teinte de « Terminée », pour qu'aucune couleur ne trahisse la facturation.
+reçoit aussi la teinte et la coche de « Terminée », pour que rien ne trahisse la facturation.
 """
 
 from django import template
@@ -93,9 +93,12 @@ def person_ring(context, person) -> str:
 
 @register.filter
 def field_status_class(intervention) -> str:
-    """Classes de la pastille montrée au terrain : celle de « Terminée » après la facturation."""
+    """Classes de la pastille montrée au terrain : « Terminée » en vert avec sa coche (recette
+    R10-14), exactement la même après la facturation."""
     status = intervention.status
-    return _classes(Status.TERMINEE if status in BILLING_STATUSES else status)
+    if status == Status.TERMINEE or status in BILLING_STATUSES:
+        return f"{_classes(Status.TERMINEE)} status--check"
+    return _classes(status)
 
 
 @register.simple_tag(takes_context=True)

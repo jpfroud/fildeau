@@ -142,8 +142,22 @@ def _form_page(request, template, context):
     return response
 
 
+# Étiquette d'un message qui dit déjà que l'intervention ne se modifie plus : la fiche où il
+# s'affiche ne le répète pas dessous (recettes R10-14 et R11-1).
+SAYS_CLOSED = "says-closed"
+
+
+def _already_said(request) -> bool:
+    """Vrai si un message de la page porte ``SAYS_CLOSED`` ; il reste à afficher."""
+    return any(SAYS_CLOSED in shown.tags.split() for shown in messages.get_messages(request))
+
+
+def _say_closed(request, text):
+    messages.info(request, text, extra_tags=SAYS_CLOSED)
+
+
 def _closed(request, intervention):
-    messages.info(request, fieldwork.locked_message(intervention))
+    _say_closed(request, fieldwork.locked_message(intervention))
     return _back(request, intervention, closed=True)
 
 
@@ -167,16 +181,19 @@ def _already(intervention, tile="") -> str:
     return ALREADY
 
 
-def _done(request, intervention, outcome, message, *, saved_anyway=False, to=""):
+def _done(request, intervention, outcome, message, *, saved_anyway=False, to="", tags=""):
     """``saved_anyway`` : un envoi sans changement dit tout de même ``message`` (le compte rendu,
     déjà gardé par une phrase type : constat R10-3). ``message`` peut se lire dans ce qui est
-    enregistré : une fonction de ``outcome``."""
+    enregistré : une fonction de ``outcome``. ``tags`` : l'étiquette de ce message."""
     if outcome.replayed:
         on_sheet = not _return_to(request)
         tile = DETAIL_IN_TILE.get(request.resolver_match.url_name, "") if on_sheet else ""
-        messages.info(request, _already(intervention, tile))
+        text = _already(intervention, tile)  # relit l'état
+        tags = "" if intervention.is_field_open else SAYS_CLOSED
+        messages.info(request, text, extra_tags=tags)
     elif outcome.changed or saved_anyway:
-        messages.success(request, message(outcome) if callable(message) else message)
+        text = message(outcome) if callable(message) else message
+        messages.success(request, text, extra_tags=tags)
     else:
         messages.info(request, NO_CHANGE)
     return _back(request, intervention, to=to)
@@ -187,7 +204,7 @@ def _write(request, intervention, form, action, message, *, to=""):
     try:
         outcome = action()
     except fieldwork.FieldLockedError as error:
-        messages.info(request, error.message)
+        _say_closed(request, error.message)
         return _back(request, intervention, closed=True)
     except ValidationError as error:
         form.add_error(None, error)
@@ -289,7 +306,10 @@ def detail(request, number):
         "slot_label": planning.slot_label(intervention),
         "route": route_url(intervention),
         "start_form": StartForm(),
-        "locked_message": fieldwork.locked_message(intervention),
+        # Pourquoi plus rien ne se modifie, une seule fois : le message d'un envoi le dit déjà.
+        "locked_message": (
+            "" if _already_said(request) else fieldwork.locked_message(intervention)
+        ),
         # Spec 004 : l'urgence qui lui est envoyée et ses réponses (FR-019).
         "detail_boxes": extensions.detail_boxes(request, intervention, for_field=True),
         # Lot F9 : liens des apps du dessus dans le menu des saisies (« J'ai pris au dépôt »).
@@ -312,7 +332,7 @@ def start(request, number):
     try:
         outcome = fieldwork.start(intervention, actor=request.user, token=_token(form))
     except fieldwork.FieldLockedError as error:
-        messages.info(request, error.message)
+        _say_closed(request, error.message)
         return _back(request, intervention)
     except ValidationError as error:
         messages.error(request, sentences(error.messages))
@@ -608,7 +628,7 @@ def _removal(request, intervention, remove, message):
     try:
         removed = remove()
     except fieldwork.FieldLockedError as error:
-        messages.info(request, error.message)
+        _say_closed(request, error.message)
         return _back(request, intervention, closed=True)
     except fieldwork.CoveredLineError as error:
         messages.error(request, error.message)
@@ -760,7 +780,7 @@ def photo_label(request, number, pk):
             intervention, pk, request.POST.get("label", ""), actor=request.user
         )
     except fieldwork.FieldLockedError as error:
-        messages.info(request, error.message)
+        _say_closed(request, error.message)
         return _back(request, intervention, closed=True)
     except ValidationError as error:
         messages.error(request, error.messages[0])
@@ -817,7 +837,7 @@ def report(request, number):
                     base=form.cleaned_data["base"],
                 )
             except fieldwork.FieldLockedError as error:
-                messages.info(request, error.message)
+                _say_closed(request, error.message)
                 return _back(request, intervention, closed=True)
             except fieldwork.ReportConflictError as error:
                 conflict = error
@@ -915,18 +935,19 @@ def visit(request, number):
                     **{field: data[field] for field in VISIT_FIELDS},
                 )
             except fieldwork.FieldLockedError as error:
-                messages.info(request, error.message)
+                _say_closed(request, error.message)
                 return _back(request, intervention, closed=True)
             except fieldwork.SummaryChangedError:
                 pass  # la page revient avec le nouveau récapitulatif (ci-dessous)
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                message = "Rapport envoyé au bureau."
+                then = AFTER_REPORT.get(data["outcome"], "")
+                tags = SAYS_CLOSED if then else ""
                 if data["outcome"] == VisitOutcome.CONTINUE and next_day is not None:
-                    day = planning.short_date(next_day)
-                    message = f"Rapport envoyé au bureau. Ce travail continue {day}."
-                return _done(request, intervention, outcome, message)
+                    then = f"Ce travail continue {planning.short_date(next_day)}."
+                message = f"Rapport envoyé au bureau. {then}".strip()
+                return _done(request, intervention, outcome, message, tags=tags)
         elif not intervention.is_field_open:
             return _closed(request, intervention)
     if form.is_bound:  # compte rendu et objet d'après l'envoi refusé
@@ -968,6 +989,13 @@ def visit(request, number):
     }
     return _form_page(request, "interventions/field/visit.html", context)
 
+
+# Ce que devient l'intervention, dans le même message que l'envoi : une seule bonne nouvelle, sans
+# l'avertissement « vous ne pouvez plus la modifier » dessous (recette R10-14).
+AFTER_REPORT = {
+    VisitOutcome.TERMINEE: "L'intervention est terminée.",
+    VisitOutcome.A_POURSUIVRE: "L'intervention attend une nouvelle date.",
+}
 
 VISIT_FIELDS = (
     "shown",

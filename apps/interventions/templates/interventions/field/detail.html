@@ -10,7 +10,7 @@
     <h1><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
-  {% if not intervention.is_field_open %}
+  {% if locked_message and not intervention.is_field_open %}
     <p class="notice">{{ locked_message }}</p>
   {% endif %}
   {# Encadrés inscrits par les apps du dessus (spec 004 : l'urgence envoyée et ses réponses). #}

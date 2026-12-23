@@ -43,12 +43,15 @@ def test_no_status_is_forgotten():
     assert set(TONES) == set(Status.values)
 
 
-@pytest.mark.parametrize("status", BILLING_STATUSES)
+@pytest.mark.parametrize("status", [Status.TERMINEE, *BILLING_STATUSES])
 def test_the_field_sees_a_billing_status_as_finished(status):
-    assert field_status_class(_intervention(status)) == "status status--ok"
+    """« Terminée » a sa coche (recette R10-14), la même avant et après la facturation."""
+    assert field_status_class(_intervention(status)) == "status status--ok status--check"
 
 
-@pytest.mark.parametrize("status", [s for s in Status.values if s not in BILLING_STATUSES])
+@pytest.mark.parametrize(
+    "status", [s for s in Status.values if s not in (Status.TERMINEE, *BILLING_STATUSES)]
+)
 def test_the_field_sees_other_statuses_as_the_office(status):
     assert field_status_class(_intervention(status)) == status_class(_intervention(status))
 

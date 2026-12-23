@@ -5976,6 +5976,11 @@ details.fold.bon-view[open] { padding-bottom: 0.6rem; }
   -webkit-mask: var(--i-clock) center / contain no-repeat;
   mask: var(--i-clock) center / contain no-repeat;
 }
+/* « Terminée » : une coche à la place de l'horloge (recette R10-14). */
+.job-meta .status--check::before {
+  -webkit-mask-image: var(--i-check);
+  mask-image: var(--i-check);
+}
 .job-note { margin: 0.7rem 0 0; color: var(--muted); }
 .job-people { display: flex; align-items: center; gap: 0.5rem; margin: 0.55rem 0 0; color: var(--muted); font-size: 0.9375rem; }
 .job-people::before { width: 1.15rem; height: 1.15rem; background-color: var(--label); }

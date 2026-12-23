@@ -386,7 +386,8 @@ def test_a_missing_name_never_blames_the_username(office, firm):
     page = page_text(
         office.post(CREATE, form_data(entreprise=str(firm.pk), nom="", identifiant=""))
     )
-    assert page.count("Ce champ est obligatoire.") == 1
+    assert page.count("Indiquez le nom de famille.") == 1
+    assert "Ce champ est obligatoire." not in page
 
 
 def test_an_email_longer_than_the_column_is_refused(office, firm, subcontractor):

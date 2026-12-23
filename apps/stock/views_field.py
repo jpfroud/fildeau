@@ -27,7 +27,7 @@ from apps.worksites.models import Worksite
 
 from . import display, queries, services
 from .forms import FOR_INTERVENTION, FOR_WORKSITE, NOTHING, NOTHING_LABEL, TakeForm
-from .models import Article
+from .models import Article, Family
 
 field = access_policy("field")
 
@@ -121,8 +121,12 @@ def _keep(pour: str) -> dict:
     return {}
 
 
+def _query(**params) -> str:
+    return urlencode({key: value for key, value in params.items() if value not in ("", None)})
+
+
 def _url(**params) -> str:
-    query = urlencode({key: value for key, value in params.items() if value not in ("", None)})
+    query = _query(**params)
     return reverse("stock:take") + (f"?{query}" if query else "")
 
 
@@ -136,23 +140,40 @@ def _back(pour: str) -> tuple[str, str]:
     return reverse("home"), "Retour à l'accueil"
 
 
-def _results(request, keep: dict) -> dict:
-    q = request.GET.get("q", "").strip()[:100]
-    family = _number(request.GET.get("famille"))
-    found = queries.field_articles(q, family)
+def _place(request) -> dict:
+    """Où l'on en est dans les listes : recherche, famille, page. Un article touché l'emporte dans
+    son adresse : « Changer d'article » y revient."""
     return {
-        "q": q,
+        "q": request.GET.get("q", "").strip()[:100],
+        "famille": _number(request.GET.get("famille")),
+        "page": _number(request.GET.get("page")),
+    }
+
+
+def _results(request, keep: dict) -> dict:
+    """La liste sous le champ de recherche (R56-4, D-695) : les articles trouvés dans tout le dépôt,
+    sinon ceux de la famille ouverte, tous, par pages, sinon les familles."""
+    place = _place(request)
+    found = queries.field_articles(place["q"])
+    family, page = None, None
+    if place["famille"]:
+        family = Family.objects.filter(pk=place["famille"]).first()
+    if family is not None and not found.asked:
+        page = queries.family_articles(family, place["page"] or 1)
+    articles = page.rows if page else found.articles
+    listed = found.asked or page is not None
+    return {
+        "q": place["q"],
         # R-91 : « Chercher » envoyé sans critère ; la page dit quoi faire.
-        "tried": "q" in request.GET and not found.asked,
+        "tried": "q" in request.GET and not listed,
         "family": family,
-        "results": [
-            (article, _url(article=article.pk, q=q, famille=family, **keep))
-            for article in found.articles
-        ],
+        "searched": found.asked,
+        "page": page,
+        "query": _query(famille=place["famille"], **keep),  # pour les liens des pages
+        "results": [(item, _url(article=item.pk, **place, **keep)) for item in articles],
         "more": found.more,
-        "asked": found.asked,
         "families": []
-        if found.asked
+        if listed
         else [(item, _url(famille=item.pk, **keep)) for item in queries.field_families()],
         "keep": keep,
     }
@@ -252,7 +273,19 @@ def take(request):
     known = pour if target else ""
     keep = _keep(known)
     back_url, back_label = _back(known)
+    listed = _results(request, keep)
+    family, family_title = listed["family"], ""
+    if article is None and family is not None:
+        # Une famille est une page à elle : son nom en titre, « ‹ » vers les familles (D-695) ;
+        # depuis une recherche partie de là, « ‹ » revient à la famille.
+        if listed["searched"]:
+            back_url = _url(famille=family.pk, **keep)
+            back_label = f"Retour à la famille {family.name}"
+        else:
+            family_title = family.name
+            back_url, back_label = _url(**keep), "Retour aux familles"
     context = {
+        "family_title": family_title,
         "target": target,
         "form": form,
         "article": article,
@@ -265,8 +298,8 @@ def take(request):
         "takes": queries.todays_takes(actor),
         "back_url": back_url,
         "back_label": back_label,
-        "change_url": _url(q=request.GET.get("q", ""), **keep),
-        **_results(request, keep),
+        "change_url": _url(**_place(request), **keep),
+        **listed,
     }
     response = render(request, "stock/take.html", context)
     if request.htmx and request.method == "POST":

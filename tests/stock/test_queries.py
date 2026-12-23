@@ -48,7 +48,7 @@ def test_each_word_is_a_piece_of_the_name_family_or_place(bureau):
 def test_archived_articles_are_never_offered(bureau, item):
     Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
     assert queries.field_articles("joint").articles == []
-    assert queries.field_articles(family_id=item.family_id).articles == []
+    assert queries.family_articles(item.family).total == 0
     assert item.family not in queries.field_families()
 
 
@@ -63,10 +63,11 @@ def test_at_most_twenty_by_family_then_name(bureau):
     assert found.articles[0] == early
 
 
-def test_a_family_alone_lists_its_active_articles(bureau, item):
+def test_a_family_lists_its_active_articles(bureau, item):
     other = factories.article(bureau, item.family, name="Bouchon d'essai")
-    found = queries.field_articles(family_id=item.family_id)
-    assert (found.articles, found.asked, found.more) == ([other, item], True, False)
+    factories.article(bureau, name="D'une autre famille")
+    found = queries.family_articles(item.family)
+    assert (found.rows, found.total, found.pages) == ([other, item], 2, 1)
 
 
 def test_only_families_with_an_active_article_are_offered(bureau, item):

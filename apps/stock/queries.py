@@ -7,6 +7,7 @@ ignorés (``apps.core.search.containing``) ; jamais un article archivé hors du 
 « Archivés » (FR-004, FR-019).
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -21,7 +22,7 @@ from apps.worksites import states
 from apps.worksites.access import worksites_visible_to
 from apps.worksites.models import Step, Worksite
 
-from .models import Article, Family, Kind, Movement
+from .models import RECOUNTS, Article, Family, Kind, Movement
 from .services import LINE_GONE, UNIT_CHANGED_SINCE, day_bounds  # noqa: F401 (lus par les tests)
 
 # Résultats de la recherche du téléphone (R7).
@@ -42,25 +43,32 @@ def searched(articles, text: str):
 @dataclass(frozen=True)
 class Results:
     """Résultats de la recherche du téléphone : ``more`` quand un 21e article existe (« Précisez
-    votre recherche », R7) ; ``asked`` quand une recherche ou une famille a été demandée."""
+    votre recherche », R7) ; ``asked`` quand une recherche a été demandée."""
 
     articles: list
     more: bool = False
     asked: bool = False
 
 
-def field_articles(text: str = "", family_id: int | None = None) -> Results:
-    """Articles proposés au terrain : actifs seulement, cherchés (deux lettres au moins) ou d'une
-    famille ; au plus ``FIELD_RESULTS``, par famille puis par nom (R7). Rien sans critère."""
-    articles = Article.objects.filter(archived_at__isnull=True).select_related("family")
-    if family_id is not None:
-        articles = articles.filter(family_id=family_id)
-    if enough(text):
-        articles = searched(articles, text)
-    elif family_id is None:
+def field_articles(text: str = "") -> Results:
+    """Articles proposés au terrain, cherchés dans tout le dépôt (deux lettres au moins) : actifs
+    seulement, au plus ``FIELD_RESULTS``, par famille puis par nom (R7). Rien sans critère."""
+    if not enough(text):
         return Results([])
-    found = list(articles.order_by("family__name", "name", "pk")[: FIELD_RESULTS + 1])
+    articles = searched(Article.objects.filter(archived_at__isnull=True), text)
+    rows = articles.select_related("family").order_by("family__name", "name", "pk")
+    found = list(rows[: FIELD_RESULTS + 1])
     return Results(found[:FIELD_RESULTS], more=len(found) > FIELD_RESULTS, asked=True)
+
+
+def family_articles(family: Family, number: int = 1) -> Page:
+    """Tous les articles actifs d'une famille, par nom et par pages (R56-4, D-695) : une liste qui
+    s'arrête au vingtième sans le dire fait croire que l'article n'existe pas."""
+    articles = Article.objects.filter(family=family, archived_at__isnull=True)
+    total = articles.count()
+    number, pages = _bounds(total, number)
+    rows = articles.select_related("family").order_by("name", "pk")[_slice(number)]
+    return Page(list(rows), total, number, pages)
 
 
 def field_families() -> list[Family]:
@@ -353,7 +361,8 @@ def families_with_counts() -> list[Family]:
 
 # Mouvements (US4 ; FR-020) ------------------------------------------------------------------
 
-# Filtre « type » de la page des mouvements : clé de l'adresse, type, libellé.
+# Filtre « type » de la page des mouvements : clé de l'adresse, type, libellé. « Inventaires »
+# montre aussi les unités changées : le stock y a été recompté (D-693).
 MOVEMENT_TYPES = (
     ("prises", Kind.TAKE, "Prises"),
     ("annulations", Kind.CANCEL, "Annulations"),
@@ -383,15 +392,17 @@ def movements(kind: str = "", worksite=None, number: int = 1, text: str = "") ->
     chaque type, pour les filtres (décision 16), où une prise annulée ne compte pas, comme sur la
     fiche du chantier (D-686). Lectures fixes (SC-007)."""
     found = _moved(worksite, text)
-    types = {
-        row["kind"]: row
-        for row in found.order_by()
+    lines, counts = Counter(), Counter()
+    for row in (
+        found.order_by()
         .values("kind")
         .annotate(rows=Count("pk"), kept=Count("pk", filter=~undone()))
-    }
+    ):
+        name = Kind.COUNT.value if row["kind"] in RECOUNTS else row["kind"]
+        lines[name] += row["rows"]
+        counts[name] += row["kept"]
     if kind:
-        found = found.filter(kind=kind)
-    total = sum(row["rows"] for name, row in types.items() if kind in ("", name))
+        found = found.filter(kind__in=RECOUNTS if kind == Kind.COUNT else (kind,))
+    total = lines[kind] if kind else lines.total()
     number, pages = _bounds(total, number)
-    counts = {name: row["kept"] for name, row in types.items()}
     return Page(_read(found, _slice(number)), total, number, pages, counts)

@@ -223,7 +223,7 @@ def test_the_movement_pages_show_the_stock_before_saving(office, item, route, mo
 
 def test_the_edit_page_says_where_the_stock_changes(office, item):
     html = office.get(reverse("stock:article_edit", args=[item.pk])).content.decode()
-    assert escape("Il se change avec « Ajouter du stock » et « Corriger le stock »") in html
+    assert "avec «&nbsp;Ajouter du stock&nbsp;» et «&nbsp;Corriger le stock&nbsp;»" in html
     assert "stock/movement.js" not in html
 
 

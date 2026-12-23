@@ -35,11 +35,11 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 | Champ | Type | Règles |
 |---|---|---|
 | `article` | clé vers `Article` (`PROTECT`) | |
-| `kind` | choix : `start` (stock de départ), `take` (prise), `cancel` (prise annulée), `entry` (entrée), `count` (inventaire) | contrainte des valeurs |
+| `kind` | choix : `start` (stock de départ), `take` (prise), `cancel` (prise annulée), `entry` (entrée), `count` (inventaire), `unit` (unité changée, D-693) | contrainte des valeurs |
 | `quantity` | décimal signé | `take` < 0 ; `cancel` > 0 ; `entry` > 0 ; `start` ≥ 0 ; `count` : l'écart (signé, 0 permis) |
 | `unit` | texte, 20 au plus | unité de l'article au moment du mouvement |
-| `balance` | décimal signé | stock après le mouvement (inventaire : la quantité comptée) |
-| `note` | texte, 200 au plus, vide permis | entrée et inventaire |
+| `balance` | décimal signé | stock après le mouvement (inventaire et unité changée : la quantité comptée) |
+| `note` | texte, 200 au plus, vide permis | entrée et inventaire ; unité changée : l'ancien stock avec son unité (« 4 m ») |
 | `actor` | compte (`PROTECT`) | |
 | `created_at` | moment | |
 | `intervention` | clé vers `interventions.Intervention` (`PROTECT`), à vide permis | prise seulement |

@@ -71,7 +71,7 @@ def test_search_sent_empty_says_what_to_type(field, item):
 def test_archived_articles_are_never_offered(field, bureau, item):
     Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
     html = page(field.get(URL, {"q": "joint"}))
-    assert escape(item.name) not in html and "Aucun article trouvé." in html
+    assert escape(item.name) not in html and "aucun article trouvé" in html
 
 
 def test_more_than_twenty_results_ask_to_narrow(field, bureau):
@@ -79,8 +79,10 @@ def test_more_than_twenty_results_ask_to_narrow(field, bureau):
     for number in range(queries.FIELD_RESULTS + 1):
         factories.article(bureau, family, name=f"Joint d'essai {number:02d}")
     html = page(field.get(URL, {"q": "joint"}))
-    assert "Précisez votre recherche" in html
     assert html.count('class="take-item"') == queries.FIELD_RESULTS
+    assert "Dans tout le dépôt&nbsp;: plus de 20 articles" in html
+    # Sous la liste, là où elle s'arrête (R56-4).
+    assert html.index("Précisez votre recherche") > html.rindex('class="take-item"')
 
 
 def test_the_live_search_returns_only_its_fragment(field, item):
@@ -90,9 +92,59 @@ def test_the_live_search_returns_only_its_fragment(field, item):
     assert 'id="take-count" hx-swap-oob="innerHTML"' in html and "1 article" in html
 
 
-def test_a_family_button_lists_its_articles(field, item):
-    html = page(field.get(URL, {"famille": item.family.pk}))
-    assert escape(item.name) in html
+def test_a_family_shows_all_its_articles(field, bureau, job):
+    """R56-4, D-695 : vingt articles sur vingt-sept, sans un mot : l'ouvrier croyait que le sien
+    n'existait pas. Son nom est le titre, « ‹ » revient aux familles, sans perdre le travail."""
+    family = factories.family(bureau, name="Robinetterie d'essai")
+    for number in range(27):
+        factories.article(bureau, family, name=f"Robinet {number:02d}", location="Armoire A")
+    html = page(field.get(URL, {"famille": family.pk, "intervention": job.number}))
+    assert html.count('class="take-item"') == 27 and "Robinet 26" in html
+    assert "27 articles" in html and "Précisez votre recherche" not in html
+    assert f'<h1 class="i-box stock-title">{escape(family.name)}</h1>' in html
+    assert f'<a class="back" href="{URL}?intervention={job.number}">' in html
+    assert "Retour aux familles" in html and 'class="pagination' not in html
+
+
+def test_a_long_family_turns_its_pages(field, bureau, job):
+    family = factories.family(bureau, name="Raccords d'essai")
+    for number in range(queries.LIST_SIZE + 2):
+        factories.article(bureau, family, name=f"Raccord {number:02d}")
+    first = page(field.get(URL, {"famille": family.pk, "intervention": job.number}))
+    query = f"famille={family.pk}&amp;intervention={job.number}"
+    assert first.count('class="take-item"') == queries.LIST_SIZE
+    assert f'<a href="?{query}&amp;page=2">Suivante →</a>' in first
+    response = field.get(URL, {"famille": family.pk, "intervention": job.number, "page": "2"})
+    second = page(response)
+    assert second.count('class="take-item"') == 2 and "Raccord 51" in second
+    # L'article touché garde sa place : « Changer d'article » y revient.
+    article, url = response.context["results"][0]
+    back = f"{URL}?famille={family.pk}&amp;page=2&amp;intervention={job.number}"
+    assert f'<a class="take-change" href="{back}">' in page(field.get(url))
+
+
+def test_a_search_from_a_family_covers_the_whole_depot(field, bureau, item):
+    """Le champ et la liste le disent ; vidé, le champ rend la famille."""
+    family = factories.family(bureau, name="Robinetterie d'essai")
+    tap = factories.article(bureau, family, name="Robinet d'essai")
+    opened = page(field.get(URL, {"famille": family.pk}))
+    assert "Chercher dans tout le dépôt" in opened and escape(tap.name) in opened
+    assert f'<input type="hidden" name="famille" value="{family.pk}">' in opened
+    live = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "take-results"}
+    found = page(field.get(URL, {"famille": family.pk, "q": "joint"}, **live))
+    assert escape(item.name) in found and escape(tap.name) not in found
+    assert "Dans tout le dépôt&nbsp;: 1 article" in found
+    emptied = page(field.get(URL, {"famille": family.pk, "q": ""}, **live))
+    assert escape(tap.name) in emptied and "Tapez le nom" not in emptied
+    # Avec le bouton « Chercher » : une page de résultats, « ‹ » revient à la famille.
+    sent = page(field.get(URL, {"famille": family.pk, "q": "joint"}))
+    assert "J'ai pris au dépôt</h1>" in sent
+    assert f'<a class="back" href="{URL}?famille={family.pk}">' in sent
+
+
+def test_an_unknown_family_shows_the_families(field, item):
+    html = page(field.get(URL, {"famille": "999999"}))
+    assert escape(item.family.name) in html and 'class="take-family"' in html
 
 
 # Formulaire de la prise -------------------------------------------------------------------

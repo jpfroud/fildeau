@@ -276,6 +276,13 @@ FIELD_LABELS = {
 }
 
 
+SAME_MOMENT = (
+    "Quelqu'un vient de modifier cet article. Rien n'est enregistré : vérifiez, puis enregistrez "
+    "de nouveau."
+)
+COUNT_AGAIN = "L'unité change : comptez le stock et redites le seuil dans la nouvelle."
+
+
 class StaleArticleError(ValidationError):
     """Écran de modification périmé : une autre modification, un archivage ou une réactivation
     est passé depuis son ouverture (FR-006)."""
@@ -302,11 +309,11 @@ def _check_whole(unit: str, **quantities) -> None:
         raise ValidationError(errors)
 
 
-def _check_start(quantity: Decimal) -> None:
+def _check_start(quantity: Decimal, field: str = "quantity") -> None:
     if quantity < 0:
-        raise ValidationError({"quantity": NEGATIVE})
+        raise ValidationError({field: NEGATIVE})
     if quantity > LIMIT:
-        raise ValidationError({"quantity": TOO_LARGE})
+        raise ValidationError({field: TOO_LARGE})
 
 
 @contextmanager
@@ -444,11 +451,45 @@ def create_article(*, actor, family, name, unit, quantity, threshold=None, locat
     return article
 
 
+def recounts(article: Article) -> bool:
+    """Changer l'unité de cet article demande de recompter (R51-5, D-693) : il a un stock ou un
+    seuil, et leurs nombres ne veulent plus rien dire dans une autre unité."""
+    return bool(article.quantity) or article.threshold is not None
+
+
+def _recounted(locked: Article, counted: Decimal | None, unit: str, seen: int | None) -> Decimal:
+    """Le stock redit dans la nouvelle unité, refusé comme un inventaire si un mouvement est
+    passé depuis l'ouverture ; 0 quand il n'y avait rien à redire."""
+    if counted is None:
+        if recounts(locked):
+            raise ValidationError({"unit": COUNT_AGAIN})
+        return Decimal(0)
+    if seen is not None and last_movement(locked) != seen:
+        raise StockChangedError(stock_changed(locked))
+    _check_start(counted, "stock")
+    _check_whole(unit, stock=counted)
+    if abs(counted - locked.quantity) > LIMIT:
+        raise ValidationError({"stock": TOO_LARGE})
+    return counted
+
+
 def update_article(
-    article: Article, *, actor, version: int, family, name, unit, threshold, location
+    article: Article,
+    *,
+    actor,
+    version: int,
+    family,
+    name,
+    unit,
+    threshold,
+    location,
+    counted: Decimal | None = None,
+    seen: int | None = None,
 ) -> list[str]:
-    """Famille, nom, unité, seuil et emplacement ; jamais le stock (FR-006). Refusée si l'écran
-    est périmé ; rend les éléments changés (rien n'est écrit s'il n'y en a aucun)."""
+    """Famille, nom, unité, seuil et emplacement (FR-006). Le stock ne se corrige pas ici, sauf
+    avec l'unité (D-693) : ``counted`` le redit dans la nouvelle, et l'histoire de l'article garde
+    un mouvement « Unité changée ». Refusée si l'écran est périmé ; rend les éléments changés
+    (rien n'est écrit s'il n'y en a aucun)."""
     name, unit, location = squeeze(name), squeeze(unit), squeeze(location)
     _check_texts(name=name, unit=unit, location=location)
     _check_whole(unit, threshold=threshold)
@@ -475,11 +516,26 @@ def update_article(
     if "family" in changed or "name" in changed:
         _check_duplicate(target, name, exclude=locked.pk)
     before = {key: _shown(key, getattr(locked, key)) for key in changed}
+    recount = None
+    if "unit" in changed:
+        stock = _recounted(locked, counted, unit, seen)
+        recount = Movement(
+            article=locked,
+            kind=Kind.UNIT,
+            quantity=stock - locked.quantity,
+            unit=unit,
+            balance=stock,
+            note=display.amount_text(locked.quantity, locked.unit),
+            actor=actor,
+        )
+        locked.quantity = stock
     for key in changed:
         setattr(locked, key, values[key])
     locked.version += 1
     with _unique_as(ARTICLE_UNIQUE, {"name": ARTICLE_TAKEN}):
         locked.save()
+    if recount is not None:
+        recount.save()
     for key in changed:
         record(
             "stock.article.update",

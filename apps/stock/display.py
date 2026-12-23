@@ -17,6 +17,14 @@ _COUNTED = {
     "rouleau": "rouleaux",
     "sac": "sacs",
 }
+# Le nom entier d'une unité : « Stock en mètres » (D-693).
+_NAMES = {**_COUNTED, "m": "mètres", "kg": "kilos", "l": "litres"}
+
+
+def unit_name(unit: str) -> str:
+    """« mètres » pour « m », « rouleaux » pour « rouleau » ; une unité d'avant la liste, telle
+    quelle ou au pluriel."""
+    return _NAMES.get(unit.casefold()) or unit_text(2, unit)
 
 
 def quantity_text(value) -> str:

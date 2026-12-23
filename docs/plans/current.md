@@ -1375,7 +1375,31 @@ quelles.
   provisoire déjà donné vaut 30 jours à partir de la mise en ligne (D-556). Sans `config/bexio.env`, bexio reste
   éteint.
 
-## Branche de réunion des lots, `affichage-groupe-3` (22.12.2026) — branche locale, sans PR
+## Branche de réunion des lots, `affichage-groupe-3` (22 et 23.12.2026) — PR 86 en brouillon
+
+### État au 23.12.2026 : PR 86, en brouillon vers `livraison-2`
+
+- **Version de la branche** : `c82272b1` était sur GitHub le 22.12.2026 ; s'y ajoutent les corrections de la recette
+  finale, réunies au fur et à mesure : planning et terrain (D-756 à D-765), chantiers (D-801, D-802), réglages et
+  connexion (D-720 à D-725), import et répertoire (D-731 à D-740), e-mails (D-742 à D-750), entretiens et occupants
+  (D-776 à D-785), dépôt et documents (D-686 à D-698), groupes (D-701 à D-710), envois et saisie gardée (D-662 à
+  D-669), iPhone et aspect commun (D-766 à D-770), grands écrans (D-726 à D-730), tableaux et heures (D-786 à D-789).
+- **Migrations à livrer avec elle**, toutes des ajouts : `core/0006_hours_tracking`, `stock/0002_unit_change`,
+  `interventions/0013_visit_continue`, `intake/0005_recette_bons`. Une nouvelle migration de `intake` prend `0006`.
+- **CI de `c82272b1`** (run 51199412179) : 11 262 essais réussis, 13 en échec, corrigés depuis ; les parcours dans le
+  navigateur ont été coupés à la limite de 30 minutes, à 97 %, avec une trentaine d'échecs. La limite du job `e2e`
+  passe à 45 minutes, avec sa raison dans `.github/workflows/ci.yml` : environ 400 parcours aujourd'hui.
+- **Vérifié en local sur cette version** : essais hors navigateur des fichiers touchés, en trois séries
+  (1 584, 1 156 et 2 632 réussis ; restaient la vitesse d'un import de 1 000 lignes, 32 s sur un poste chargé au lieu de
+  30, et un séparateur écrit à la main, corrigé) ; 134 parcours du navigateur rejoués dans les polices de la CI, 118
+  réussis et 16 à reprendre : des essais qui suivent encore les anciens écrans, et le demandeur gardé de « Nouvelle
+  intervention » à examiner ; ruff, `makemigrations --check` et Gitleaks propres
+- **Pas fait** : tous les parcours dans le navigateur (la CI les lance), le vrai Safari de l'iPhone et de l'iPad sur
+  cette version, la revue GStack de l'ensemble (une seule, à la fin : `cde224fc` jusqu'au dernier commit).
+- **Reste de la recette** : les points encore ouverts de chaque session, puis R60 avec une personne qui n'a rien lu,
+  puis chaque parcours corrigé rejoué.
+
+### Assemblage du 22.12.2026
 
 Demandée par la session principale : les lots encore ouverts s'y réunissent ; chaque session la fusionne d'abord dans
 sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8, L4a et L6).

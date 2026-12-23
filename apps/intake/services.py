@@ -29,9 +29,10 @@ from apps.interventions.models import (
     Intervention,
 )
 
-from . import notify, proposals, reading
+from . import notify, offered, proposals, reading, several
 from .body import clean
-from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
+from .models import DONE, FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
+from .requesters import authors
 
 RETENTION = timedelta(days=90)
 # Fichier écrit sans ligne (processus tué entre les deux) : effacé après ce délai (R5).
@@ -44,6 +45,7 @@ NO_FILE = "no_file"
 NO_FILE_MESSAGE = "Ce bon n'a pas de fichier : créez l'intervention ou classez-le sans suite."
 ONLY_DISMISS_MESSAGE = "Ce bon n'a pas de fichier : il ne peut être que classé sans suite."
 ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
+ALREADY_CREATED = "Cette demande est déjà une intervention : rien n'a été changé."
 NOT_ATTACHED = "not_attached"
 NOT_ATTACHED_MESSAGE = "Ce bon n'est plus joint à une intervention : rien n'a été changé."
 FILE_REMOVED = (
@@ -74,6 +76,14 @@ class Envelope:
             "message_key": self.message_key,
         }
 
+    def writer(self) -> dict:
+        """Ce qui dit de qui vient l'e-mail, et si c'est une réponse."""
+        return {
+            "sender": self.sender,
+            "sender_name": self.sender_name,
+            "subject": self.subject,
+        }
+
 
 NO_ENVELOPE = Envelope()
 
@@ -87,6 +97,28 @@ class Prepared:
     sha256: str
     reading: str = Reading.NONE
     text: str = field(default="", repr=False)
+    pages: int = 0
+    protected: bool = False
+
+
+@dataclass
+class Bon:
+    """Un bon à créer : son fichier, les photos reçues avec lui et, d'un PDF qui en porte plusieurs,
+    le texte de ses seules pages et son rang (R01-8, D-755)."""
+
+    item: Prepared
+    photos: list[Prepared] = field(default_factory=list)
+    text: str = field(default="", repr=False)
+    part: int = 0
+    parts: int = 0
+
+    @property
+    def sha256(self) -> str:
+        """Empreinte du fichier ; du deuxième bon d'un PDF, la sienne et son rang : deux bons d'un
+        même e-mail n'ont jamais la même, et le même PDF reçu deux fois se reconnaît."""
+        if self.part < 2:
+            return self.item.sha256
+        return hashlib.sha256(f"{self.item.sha256}:{self.part}".encode()).hexdigest()
 
 
 # Réception -------------------------------------------------------------------------------
@@ -103,8 +135,16 @@ def prepare(
     checked = check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE, fix_extension=fix_extension)
     if checked.content_type == PDF:
         uploaded.seek(0)
-        text = reading.read_pdf(uploaded.read(), wait=read_wait, deadline=read_deadline)
-        return Prepared(uploaded, checked, checked.sha256, text.status, text.text)
+        read = reading.read_pdf(uploaded.read(), wait=read_wait, deadline=read_deadline)
+        return Prepared(
+            uploaded,
+            checked,
+            checked.sha256,
+            read.status,
+            read.text,
+            read.pages,
+            read.protected,
+        )
     if fix_extension:
         # La chaîne des photos refuse un nom dont l'extension ne correspond pas au contenu.
         uploaded.name = checked.original_name
@@ -113,22 +153,24 @@ def prepare(
 
 
 def _create(
-    item: Prepared, name: str, *, source, actor, envelope, message, read: bool, problem="", photos=0
+    bon: Bon, name: str, *, source, actor, envelope, message, read: bool, problem=""
 ) -> ReceivedOrder:
     """Ligne d'un bon avec son fichier. ``message`` : le texte gardé de l'e-mail, montré au bureau ;
     ``read`` : il donne aussi des propositions, l'e-mail n'apportant que ce bon (D-447)."""
     text, cut = message
-    proposal = proposals.propose(
-        item.text, envelope.sender, body=text if read else "", sender_name=envelope.sender_name
-    )
+    item, photos = bon.item, len(bon.photos)
+    proposal = proposals.propose(bon.text, body=text if read else "", **envelope.writer())
     order = ReceivedOrder.objects.create(
         source=source,
         file=name,
         original_name=item.checked.original_name,
         content_type=item.checked.content_type,
         size=item.checked.size,
-        sha256=item.sha256,
+        sha256=bon.sha256,
         reading=item.reading,
+        protected=item.protected,
+        part=bon.part,
+        parts=bon.parts,
         problem=problem,
         message_text=text,
         message_cut=cut,
@@ -136,7 +178,8 @@ def _create(
         **envelope.fields(),
         **proposal.fields(),
     )
-    more = f", avec {photos} photo{'s' if photos > 1 else ''}" if photos else ""
+    more = f" (bon {bon.part} sur {bon.parts})" if bon.part else ""
+    more += f", avec {photos} photo{'s' if photos > 1 else ''}" if photos else ""
     record(
         "bon.receive",
         actor=actor,
@@ -166,9 +209,7 @@ def _accompany(order: ReceivedOrder, item: Prepared, name: str) -> ReceivedOrder
 def _line(problem: str, *, envelope: Envelope, message, read: bool) -> ReceivedOrder:
     """E-mail sans fichier utilisable, ou pièce écartée à côté de plusieurs bons (FR-005)."""
     text, cut = message
-    proposal = proposals.propose(
-        "", envelope.sender, body=text if read else "", sender_name=envelope.sender_name
-    )
+    proposal = proposals.propose("", body=text if read else "", **envelope.writer())
     order = ReceivedOrder.objects.create(
         source=Source.EMAIL,
         problem=problem,
@@ -188,6 +229,7 @@ def _line(problem: str, *, envelope: Envelope, message, read: bool) -> ReceivedO
 
 # Ce qu'un e-mail peut compléter sur un bon déjà reçu : chaque valeur avec sa provenance.
 READINGS = (
+    ("urgent",),
     ("proposed_requester", "proposed_from"),
     ("proposed_reference",),
     (
@@ -248,6 +290,23 @@ def _grouped(prepared: list[Prepared], source) -> list[list[Prepared]]:
     return [*pdfs, images] if images else pdfs
 
 
+def _bons(prepared: list[Prepared], source) -> list[Bon]:
+    """Les bons à créer : un par groupe de fichiers, et un par bon d'un PDF qui en porte plusieurs ;
+    les photos vont avec le premier."""
+    found = []
+    for item, *others in _grouped(prepared, source):
+        inside = several.bons_in(item.text, item.pages)
+        count = len(inside.texts)
+        for rank, text in enumerate(inside.texts, start=1):
+            bon = Bon(item, others if rank == 1 else [], text)
+            if count > 1:
+                bon.part, bon.parts = rank, count
+            elif inside.maybe:
+                bon.parts = 2  # peut-être : la page le dit, rien n'est coupé
+            found.append(bon)
+    return found
+
+
 def store(
     prepared: list[Prepared],
     *,
@@ -268,20 +327,21 @@ def store(
     des propositions que si l'e-mail n'apporte qu'un bon (D-447). La pièce écartée est dite sur ce
     seul bon ; sinon elle a sa ligne."""
     message = clean(body) if body else ("", False)
-    groups = _grouped(prepared, source)
-    alone = len(groups) == 1
+    bons = _bons(prepared, source)
+    alone = len(bons) == 1
     written: list[list[str]] = []
     try:
-        for group in groups:
+        for bon in bons:
             written.append([])
-            for item in group:
+            for item in (bon.item, *bon.photos):
+                item.content.seek(0)  # le même PDF, écrit une fois pour chacun de ses bons
                 name = save_upload(generated_name(FOLDER, item.checked), item.content)
                 written[-1].append(name)
         with transaction.atomic():
             orders = []
-            for group, names in zip(groups, written, strict=True):
+            for bon, names in zip(bons, written, strict=True):
                 order = _create(
-                    group[0],
+                    bon,
                     names[0],
                     source=source,
                     actor=actor,
@@ -289,13 +349,12 @@ def store(
                     message=message,
                     read=alone,
                     problem=problem if alone else "",
-                    photos=len(group) - 1,
                 )
-                for item, name in zip(group[1:], names[1:], strict=True):
+                for item, name in zip(bon.photos, names[1:], strict=True):
                     _accompany(order, item, name)
                 orders.append(order)
             if problem and not alone:
-                orders.append(_line(problem, envelope=envelope, message=message, read=not groups))
+                orders.append(_line(problem, envelope=envelope, message=message, read=not bons))
             if alone:
                 _complete_earlier(orders[0])
             return orders
@@ -384,13 +443,19 @@ def _follow(order: ReceivedOrder) -> None:
 
 
 def remember_sender(order: ReceivedOrder, requester) -> None:
-    """Régie retenue pour l'expéditeur d'un bon reçu par e-mail (FR-016, D-173).
+    """Régie retenue pour celui qui a écrit le bon reçu par e-mail (FR-016, D-173) : l'auteur d'un
+    message transféré, jamais la personne du bureau qui l'a transféré (R04-5). Appelée avant que
+    le texte de l'e-mail soit effacé.
 
     Une adresse qui a servi pour deux régies différentes ne propose plus rien (ambiguë)."""
-    if not order.sender or requester is None or requester.kind != RequesterKind.REGIE:
+    if requester is None or requester.kind != RequesterKind.REGIE:
+        return
+    message = proposals.message_of(order.message_text, order.subject, order.sender_name)
+    writers = authors(order.sender, order.sender_name, message)
+    if not writers:
         return
     memory, created = SenderMemory.objects.get_or_create(
-        address=order.sender, defaults={"requester": requester}
+        address=writers[0].address, defaults={"requester": requester}
     )
     if not created and memory.requester_id != requester.pk and not memory.ambiguous:
         memory.ambiguous = True
@@ -450,21 +515,80 @@ def _move_files(
     return added
 
 
+# Colonnes d'une demande sortie d'un e-mail qui en écrit plusieurs : ce qui dit d'où elle vient.
+_ORIGIN = ("source", "received_at", "sender", "sender_name", "subject", "sent_at", "problem")
+_ORIGIN += ("content_type", "size", "original_name", "uploaded_by")
+
+
+def _taken_out(order: ReceivedOrder, rank: int, number: str) -> ReceivedOrder:
+    """Une des demandes d'un e-mail, sortie de lui pour devenir son intervention (R04-7, D-752) :
+    un bon à elle, avec une copie des photos. L'e-mail reste à traiter, avec son texte ; il
+    propose maintenant la demande suivante."""
+    values = {name: getattr(order, name) for name in _ORIGIN}
+    part = ReceivedOrder(**values)
+    offered.choose(order, rank)
+    for name in ("requester", "from", "reference", "street", "number", "postal_code", "city"):
+        setattr(part, f"proposed_{name}", getattr(order, f"proposed_{name}"))
+    part.proposed_building, part.proposed_floor = order.proposed_building, order.proposed_floor
+    copies: list[str] = []
+    try:
+        if order.has_file:
+            part.file = _copied(order)
+            copies.append(part.file.name)
+        part.save()
+        for photo in order.companions.exclude(file="").order_by("pk"):
+            copy = ReceivedOrder(**{name: getattr(photo, name) for name in _ORIGIN}, main=part)
+            copy.file = _copied(photo)
+            copies.append(copy.file.name)
+            copy.save()
+        addresses = [dict(entry) for entry in order.proposed_addresses]
+        addresses[rank - 1][DONE] = number
+        order.proposed_addresses = addresses
+        offered.choose(order, offered.asked(order, None))
+        order.save()
+    except BaseException:
+        for name in copies:
+            default_storage.delete(name)
+        raise
+    return part
+
+
+def _copied(order: ReceivedOrder) -> str:
+    """Copie du fichier d'un bon, sous un nouveau nom tiré au hasard."""
+    checked = CheckedFile(order.content_type, order.size, order.sha256, order.original_name)
+    with default_storage.open(order.file.name, "rb") as handle:
+        return save_upload(generated_name(FOLDER, checked), handle)
+
+
 @transaction.atomic
 def create_request(
-    order: ReceivedOrder, data: dict, documents=(), *, actor, shown=None, has_prices=False
+    order: ReceivedOrder,
+    data: dict,
+    documents=(),
+    *,
+    actor,
+    shown=None,
+    has_prices=False,
+    rank: int = 0,
+    keep: bool = False,
 ):
     """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes ;
     « Montré au technicien » et « Contient des prix » valent pour les autres documents (D-643).
+    ``rank`` : l'adresse choisie, quand le bon en écrit plusieurs ; ``keep`` : l'e-mail reste à
+    traiter pour ses autres demandes (R04-7).
 
     Retourne la demande et les pièces jointes ajoutées : le bon d'abord, s'il a un fichier, puis
     les photos reçues avec lui (D-746)."""
     order = _locked(order, OrderStatus.A_TRAITER)
     _require_creatable(order)
+    if offered.number_of(order, rank):
+        raise ValidationError(ALREADY_CREATED, code=PROCESSED)
     intervention = interventions.submit_request(data, actor=actor)
+    remember_sender(order, intervention.requester)
+    if keep and offered.left(order, rank):
+        order = _taken_out(order, rank, intervention.number)
     order.given_reference, order.replaced_reference = intervention.work_order_ref, ""
     _close(order, OrderStatus.DEMANDE, actor=actor, intervention=intervention)
-    remember_sender(order, intervention.requester)
     record(
         "bon.demand",
         actor=actor,
@@ -527,8 +651,8 @@ def attach(
             order.given_contact = after.onsite_contact
             order.replaced_contact = before.onsite_contact
             order.replaced_contact_role = before.onsite_contact_role
-    _close(order, OrderStatus.RATTACHE, actor=actor, intervention=intervention)
     remember_sender(order, intervention.requester)
+    _close(order, OrderStatus.RATTACHE, actor=actor, intervention=intervention)
     record(
         "bon.attach",
         actor=actor,
@@ -702,7 +826,12 @@ def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
     try:
         _undo(order, actor)
         if text is not None:
-            read = proposals.propose(text.text, order.sender, sender_name=order.sender_name)
+            # D'un PDF qui porte plusieurs bons, les seules pages de celui-ci (R01-8).
+            pages = several.bons_in(text.text, text.pages).texts
+            own = pages[order.part - 1] if 0 < order.part <= len(pages) > 1 else text.text
+            read = proposals.propose(
+                own, order.sender, sender_name=order.sender_name, subject=order.subject
+            )
             for name, value in read.fields().items():
                 setattr(order, name, value)
         order.status = OrderStatus.A_TRAITER

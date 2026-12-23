@@ -22,7 +22,8 @@ def prepared(orders: list) -> list:
         order.photo_count = photos.get(order.pk, 0) + (1 if order.is_photo else 0)
         problem = headline(order.proposed_problem, PROBLEM_CHARS)
         order.listed_problem = problem if order.proposed_address else ""
-        requester = order.proposed_requester.name if order.proposed_requester else ""
+        known_requester = order.proposed_requester
+        requester = known_requester.name if known_requester else order.read_requester_name
         facts = [order.proposed_contact_name, requester if order.listed_problem else ""]
         order.read_facts = [fact for fact in facts if fact]
     return orders

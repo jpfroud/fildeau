@@ -7,6 +7,7 @@ l'objet de l'e-mail nettoyé ; s'il n'en reste pas un vrai mot, rien : le bureau
 
 import re
 
+from apps.directory.models import RequesterKind
 from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.text import headline
 
@@ -14,7 +15,8 @@ from .models import ReceivedOrder, capital, without_reference
 from .people import name_spans, phone_spans
 from .places import address_spans
 from .problems import Screen, is_floor, screened
-from .requesters import names_of
+from .proposals import message_of
+from .requesters import writer_names
 from .words import fold
 
 # Réponse ou transfert, en tête de l'objet.
@@ -112,7 +114,11 @@ def cleaned(subject: str, screen: Screen, *, reference: str = "", names=()) -> s
 
 def screen_for(order: ReceivedOrder) -> Screen:
     """Ce que le technicien ne doit lire ni dans le titre ni dans la description de ce bon."""
-    return Screen.of(order.proposed_requester, names_of(order.sender_name, order.sender))
+    message = message_of(order.message_text, order.subject, order.sender_name)
+    requester = order.proposed_requester
+    if requester is not None and requester.kind == RequesterKind.PARTICULIER:
+        requester = None  # son adresse est celle des travaux, son nom n'est pas à cacher
+    return Screen.of(requester, writer_names(order.sender, order.sender_name, message))
 
 
 def told_problem(order: ReceivedOrder) -> str:

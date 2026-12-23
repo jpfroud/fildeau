@@ -43,6 +43,18 @@ def text_pdf(*lines: str, pages: int = 1, encrypt=None) -> bytes:
     return buffer.getvalue()
 
 
+def paged_pdf(*pages) -> bytes:
+    """PDF dont chaque page a ses propres lignes."""
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    for lines in pages:
+        for index, line in enumerate(lines):
+            pdf.drawString(72, 790 - 16 * index, line)
+        pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
 def bon_pdf(reference: str = REFERENCE, number: str = NUMBER) -> bytes:
     """Bon de travail fictif : en-tête de la régie (son adresse), puis l'immeuble concerné."""
     return text_pdf(

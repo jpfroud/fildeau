@@ -14,10 +14,12 @@ from dataclasses import dataclass, field, replace
 
 from apps.core.site_settings import current_settings
 from apps.directory import normalize
-from apps.directory.models import Building, Requester
+from apps.directory.models import Building, Requester, RequesterKind
 
-from .body import KEPT, clean, message_part
+from . import newcomers
+from .body import KEPT, Message, clean, read_message
 from .models import ProposedFrom, ReadFrom
+from .newcomers import NOBODY, Newcomer
 from .people import (
     MAX_PHONES,
     Contact,
@@ -26,23 +28,34 @@ from .people import (
     joined,
     main_contact,
     phones_of,
+    same_name,
     same_person,
     written_floor,
+    written_lodging,
 )
-from .places import Address, read_addresses
+from .places import Address, Choice, read_addresses
 from .problems import Screen, letter_in, problem_in, told_in
-from .requesters import from_sender, from_text, names_of
+from .quoted import is_reply
+from .requesters import Author, authors, from_sender, from_text, writer_names
+from .urgency import is_urgent
 from .words import MAX_TEXT, Lines, lines_of, prepared, work_part
 
 _REFERENCE = re.compile(
-    r"\b(?:bons? de travail|ordre de travail|n[°º] de bon|no de bon|n[°º] du bon|bon n[°º]|"
+    r"\b(?:bons? (?:de (?:travail|travaux|commande)|d['’](?:intervention|ordre))|"
+    r"ordres? de (?:travail|travaux|service)|commandes? de travaux|mandat|"
+    r"n[°º] (?:de|du) (?:bon|mandat|commande)|no (?:de|du) (?:bon|mandat|commande)|bon n[°º]|"
     r"bon no|ordre n[°º]|ordre no|n[°º] d['’]ordre|r[ée]f[ée]rence|r[ée]f|commande n[°º]|"
-    r"commande no|bt)\.?"
+    r"commande no|bon(?= bt[ -]?\d)|bt(?!-?\d))\.?"
     r"(?: (?:client|r[ée]gie|du bon|de l['’]ordre|de commande|interne|dossier))?"
     r"(?: ?(?:n[°º]|no|nr|num[ée]ro|#))?[ :.#-]{0,3}"
     r"([a-z0-9][a-z0-9/.-]{1,28}[a-z0-9])(?![a-z0-9/-])",
     re.IGNORECASE,
 )
+
+
+# « BT-2026-0304 » seul : la référence, préfixe compris ; une date n'en est pas une.
+_BON_NUMBER = re.compile(r"\b(bt[-_]?\d[a-z0-9/._-]{1,28}[a-z0-9])(?![a-z0-9/-])", re.IGNORECASE)
+_A_DATE = re.compile(r"\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})")
 
 
 @dataclass
@@ -67,6 +80,11 @@ class Proposal:
     floor_from: str = ""
     problem: str = ""
     problem_from: str = ""
+    address_from: str = ""
+    lodging: str = ""
+    urgent: bool = False
+    # Demandeur lu mais absent du répertoire (R01-7, R04-6).
+    newcomer: Newcomer = NOBODY
 
     def fields(self) -> dict:
         """Valeurs des colonnes « proposed_* » et des provenances d'un bon reçu ; chaque valeur
@@ -87,6 +105,12 @@ class Proposal:
             "proposed_postal_code": address.postal_code if address else "",
             "proposed_city": address.city[:100] if address else "",
             "proposed_building": self.building,
+            "address_read_from": self.address_from if address else "",
+            "proposed_addresses": [other.as_dict() for other in self.other_addresses],
+            "read_requester_name": self.newcomer.name[:200],
+            "read_requester_kind": self.newcomer.kind,
+            "read_requester_phone": self.newcomer.phone[:MAX_PHONES],
+            "read_requester_email": self.newcomer.email[:254],
             "proposed_contact_name": name,
             "proposed_contact_role": self.contact_role if name else "",
             "contact_read_from": self.contact_from if name else "",
@@ -97,6 +121,8 @@ class Proposal:
             "concierge_read_from": self.concierge_from if concierge else "",
             "proposed_floor": floor,
             "floor_read_from": self.floor_from if floor else "",
+            "proposed_lodging": self.lodging[:100],
+            "urgent": self.urgent,
             "proposed_problem": problem,
             "problem_read_from": self.problem_from if problem else "",
         }
@@ -106,11 +132,14 @@ class Proposal:
 
 
 def reference_in(lines: list[str]) -> str:
-    for line in lines:
-        for match in _REFERENCE.finditer(line):
-            token = match.group(1)
-            if any(char.isdigit() for char in token):
-                return token
+    """Numéro du bon : derrière « Bon de travail », « Ordre de travaux n° », « Référence »…, sinon
+    « BT-2026-0304 » seul. Une date n'en est pas un."""
+    for pattern in (_REFERENCE, _BON_NUMBER):
+        for line in lines:
+            for match in pattern.finditer(line):
+                token = match.group(1)
+                if any(char.isdigit() for char in token) and not _A_DATE.fullmatch(token):
+                    return token
     return ""
 
 
@@ -122,7 +151,7 @@ def _starts_with(text: str, name: str) -> bool:
     return bool(start) and words[: len(start)] == start
 
 
-def _located(address: Address) -> tuple[Address, Building | None]:
+def located(address: Address) -> tuple[Address, Building | None]:
     """L'adresse avec la localité du répertoire pour ce NPA (R04-1) et l'immeuble connu ; sans
     NPA, l'immeuble connu s'il est le seul à porter cette rue et ce numéro (R04-3)."""
     known = Building.objects.order_by("pk")
@@ -162,27 +191,40 @@ def _located(address: Address) -> tuple[Address, Building | None]:
 # Ensemble --------------------------------------------------------------------------------
 
 
-def propose(text: str, sender: str = "", body: str = "", *, sender_name: str = "") -> Proposal:
+def propose(
+    text: str,
+    sender: str = "",
+    body: str = "",
+    *,
+    sender_name: str = "",
+    subject: str = "",
+    rank: int = 0,
+) -> Proposal:
     """Propositions d'un bon : texte du PDF d'abord, partie du message du corps ensuite.
 
-    Régie (expéditeur retenu, adresse, domaine, nom lu), référence et adresse (spéc. 009) ;
+    Demandeur (expéditeur retenu, adresse, domaine, nom lu), référence et adresse (spéc. 009) ;
     contact sur place, téléphone, étage et problème avec leur provenance (spéc. 026). Le corps
-    n'est donné que pour un e-mail qui n'apporte que ce bon (D-447, D-746)."""
-    message = message_part(clean(body, MAX_TEXT)[0]) if body else ""
-    pdf, mail = prepared(work_part(text)), prepared(message)
-    requester, provenance = from_sender(sender)
-    if requester is None:
-        for source in (text, message):
-            if source.strip() and (requester := from_text(source)):
-                provenance = ProposedFrom.TEXT
-                break
+    n'est donné que pour un e-mail qui n'apporte que ce bon (D-447, D-746) ; transféré par le
+    bureau, c'est le message transféré qui est lu, et son auteur qui compte (R04-5). ``rank`` :
+    la demande à lire dans un e-mail qui en écrit plusieurs (R04-7), la première d'abord."""
+    message = message_of(body, subject, sender_name)
+    pdf, mail = prepared(work_part(text)), prepared(message.text)
+    writers = authors(sender, sender_name, message)
+    requester, provenance = _requester(writers, (text, message.text, message.signature))
     proposal = Proposal(requester=requester, proposed_from=provenance)
     proposal.reference = (
-        reference_in(pdf.lines) or reference_in(lines_of(text)) or reference_in(mail.lines)
+        reference_in(pdf.lines)
+        or reference_in(lines_of(text))
+        or reference_in(mail.lines)
+        or reference_in([subject])
     )
-    mail = _read_address(proposal, pdf, mail, requester)
+    regie = requester if requester and requester.kind != RequesterKind.PARTICULIER else None
+    mail = _read_address(proposal, pdf, mail, regie, rank)
     _read_four(proposal, pdf, mail, requester)
-    screen = Screen.of(requester, names_of(sender_name, sender))
+    proposal.urgent = any(map(is_urgent, (Lines.of(lines_of(subject)), pdf, mail)))
+    if requester is None:
+        _read_newcomer(proposal, pdf, message, writers[0] if writers else Author())
+    screen = Screen.of(regie, writer_names(sender, sender_name, message))
     proposal.problem = problem_in(pdf, screen) or told_in(letter_in(pdf), screen)
     proposal.problem_from = ReadFrom.PDF
     if not proposal.problem:
@@ -191,9 +233,51 @@ def propose(text: str, sender: str = "", body: str = "", *, sender_name: str = "
     return proposal
 
 
-def _read_address(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> Lines:
+def message_of(body: str, subject: str = "", sender_name: str = "") -> Message:
+    """Ce qu'un e-mail dit lui-même : le message transféré d'un transfert, jamais celui qu'une
+    réponse cite (R04-5)."""
+    if not body:
+        return Message()
+    text, _ = clean(body, MAX_TEXT)
+    return read_message(text, reply=is_reply(subject), signer=sender_name)
+
+
+def _requester(writers: list[Author], texts) -> tuple[Requester | None, str]:
+    """Demandeur connu : celui de l'adresse de qui a écrit, sinon la régie nommée dans le bon, le
+    message ou sa signature."""
+    for writer in writers:
+        requester, provenance = from_sender(writer.address)
+        if requester is not None:
+            return requester, provenance
+    for source in texts:
+        if source.strip() and (requester := from_text(source)):
+            return requester, ProposedFrom.TEXT
+    return None, ""
+
+
+def _read_newcomer(proposal: Proposal, pdf: Lines, message: Message, author: Author) -> None:
+    """Demandeur absent du répertoire (R01-7, R04-6) : la régie en tête du bon, sinon celle qui a
+    écrit ; sinon un client privé, dont l'adresse est aussi lue sous sa signature."""
+    site = current_settings()
+    found = newcomers.on_bon(pdf, site.company_name if site else "")
+    if found is NOBODY:
+        found = newcomers.in_mail(author, message)
+    elif not found.email and newcomers.in_mail(author, Message()).name:
+        found = replace(found, email=author.address)
+    if found is NOBODY and not pdf.lines and message.text:
+        found = newcomers.private_client(author, message, proposal.contact_name)
+        if found.kind:
+            if same_name(proposal.contact_name, found.name) or not proposal.contact_name:
+                proposal.contact_name = proposal.phone = ""  # « C'est le demandeur » (D-735)
+            if proposal.address is None and not proposal.other_addresses:
+                whole = prepared(f"{message.text}\n\n{message.signature}")
+                _read_address(proposal, pdf, whole, None)
+    proposal.newcomer = found
+
+
+def _read_address(proposal: Proposal, pdf: Lines, mail: Lines, requester, rank: int = 0) -> Lines:
     """L'adresse du PDF, sinon celle de l'e-mail. Rend les lignes de l'e-mail à lire ensuite :
-    avec deux adresses dans l'e-mail, seulement celles de la première demande (R04-7)."""
+    avec deux adresses dans l'e-mail, seulement celles de la demande choisie (R04-7)."""
     site = current_settings()
     names = {
         "company": site.company_name if site else "",
@@ -201,15 +285,45 @@ def _read_address(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> Lin
         "regie_address": requester.address if requester else "",
     }
     choice = read_addresses(pdf, **names)
+    proposal.address_from = ReadFrom.PDF
     if choice.address is None and not choice.others:
         choice = read_addresses(mail, mail=True, **names)
-        if choice.address is not None and len(choice.others) > 1:
-            after = [a.line for a in choice.others if a.line > choice.address.line]
-            mail = mail.part(0, min(after)) if after else mail
+        proposal.address_from = ReadFrom.EMAIL
+        if len(choice.others) > 1:
+            offered = sorted(choice.others, key=lambda address: address.line)
+            asked = offered[min(rank, len(offered) - 1)]
+            choice = Choice(asked, tuple(offered))
+            mail = _demand(mail, offered, asked)
     if choice.address is not None:
-        proposal.address, proposal.building = _located(choice.address)
-    proposal.other_addresses = [_located(address)[0] for address in choice.others]
+        proposal.address, proposal.building = located(choice.address)
+    proposal.other_addresses = [located(address)[0] for address in choice.others]
     return mail
+
+
+# « 1) … », « 2. … », « - … » : le début d'une demande dans un e-mail qui en écrit plusieurs.
+_ITEM = re.compile(r"(?:\d{1,2} ?[.)]|[-*•·]) ?\S")
+
+
+def _demand(mail: Lines, offered: list[Address], asked: Address) -> Lines:
+    """Les lignes d'une seule des demandes d'un e-mail (R04-7) : jusqu'au numéro ou à la ligne vide
+    qui commence la suivante, sinon jusqu'à l'adresse suivante. Deux adresses sur une ligne : on ne
+    sait pas à qui est le reste, tout est lu, et deux noms différents ne donnent rien."""
+
+    def start(address: Address, after: int) -> int:
+        for line in range(address.line, after, -1):
+            if line in mail.gaps or _ITEM.match(mail.folded[line]):
+                return line
+        return address.line
+
+    lines = sorted({address.line for address in offered})
+    if len(lines) < len(offered):
+        return mail
+    place = lines.index(asked.line)
+    begin = start(asked, lines[place - 1]) if place else 0
+    if place + 1 == len(lines):
+        return mail.part(begin, len(mail.lines))
+    following = next(address for address in offered if address.line == lines[place + 1])
+    return mail.part(begin, start(following, asked.line))
 
 
 def _read_four(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> None:
@@ -246,6 +360,7 @@ def _read_four(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> None:
         floor, source = written_floor(mail)[0], ReadFrom.EMAIL
     if floor:
         proposal.floor, proposal.floor_from = floor, source
+    proposal.lodging = written_lodging(pdf) or written_lodging(mail)
 
 
 def _body_phone_holder(contact, written: bool, mail_contact) -> tuple[bool, Contact | None]:
@@ -259,3 +374,26 @@ def _body_phone_holder(contact, written: bool, mail_contact) -> tuple[bool, Cont
     if mail_contact is None:
         return True, elsewhere(contact)
     return same_person(contact, mail_contact), mail_contact
+
+
+# À l'ouverture d'un bon --------------------------------------------------------------------
+
+
+def recognise(order) -> None:
+    """Le demandeur et l'immeuble ajoutés au répertoire depuis la réception de ce bon (R01-7) : sa
+    page et son formulaire les montrent. Rien n'est enregistré : ouvrir une page n'écrit rien."""
+    if not order.is_open:
+        return
+    if order.proposed_requester_id is None:
+        message = message_of(order.message_text, order.subject, order.sender_name)
+        writers = authors(order.sender, order.sender_name, message)
+        texts = (order.read_requester_name, message.text, message.signature)
+        order.proposed_requester, order.proposed_from = _requester(writers, texts)
+    if order.proposed_building_id is None and order.proposed_street:
+        address = Address(
+            order.proposed_street,
+            order.proposed_number,
+            order.proposed_postal_code,
+            order.proposed_city,
+        )
+        order.proposed_building = located(address)[1]

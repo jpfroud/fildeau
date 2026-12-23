@@ -219,3 +219,12 @@ def choose(request, kind):
         selected = Person.objects.filter(pk=pk).first() if pk else None
         return _pickers(request, pickers.person_picker(prefix, selected=selected))
     raise Http404
+
+
+@access_policy("office")
+@require_GET
+def replace_concierge(request):
+    """« Remplacer » (constat R01-13, D-754) : la personne écrite à côté du concierge de l'immeuble
+    prend sa place dans le formulaire. Rien n'est enregistré ici."""
+    values = {name: request.GET.get(f"concierge_{name}", "")[:200] for name in ("name", "phone")}
+    return _pickers(request, pickers.person_picker("concierge", values=values))

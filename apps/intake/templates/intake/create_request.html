@@ -6,10 +6,14 @@
 {% block back_link %}<a class="back" href="{% url 'intake:detail' order.pk %}"><span class="visually-hidden">Retour au bon {{ order.title }}</span></a>{% endblock %}
 {% block form_intro %}
   {% include "intake/_already.html" with creating=True %}
+  {% include "intake/_offers.html" with creating=True %}
   {# Un seul lien : le bon dans un nouvel onglet, la saisie reste ici (R01-16). #}
   <div class="notice" role="note">
-    <p>Prérempli d'après {% if order.has_file %}le bon{% else %}l'e-mail{% endif %} <strong>{{ order.title }}</strong> : vérifiez chaque champ, puis complétez ce qui manque.{% if order.has_file %}
+    <p>{% if order.nothing_read %}{% if order.unread %}{{ order.unread }}{% elif order.has_file %}Rien n'est lu sur ce bon : recopiez-le.{% else %}Rien n'est lu dans cet e-mail : recopiez ce qui compte.{% endif %}{% else %}Prérempli d'après {% if order.has_file %}le bon{% else %}l'e-mail{% endif %} <strong>{{ order.title }}</strong> : vérifiez chaque champ, puis complétez ce qui manque.{% endif %}{% if order.in_pdf %} C'est le {{ order.in_pdf }}.{% elif order.maybe_several %} Ce PDF contient peut-être plusieurs bons.{% endif %}{% if order.has_file %}
       <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a>{% endif %}</p>
+    {% if order.urgent %}<p><span class="badge urgent">Urgent</span> C'est écrit {% if order.has_file %}sur le bon{% else %}dans l'e-mail{% endif %} : la priorité « Urgente » est choisie.</p>{% endif %}
+    {% if home.said %}<p>{{ home.said }}</p>{% endif %}
+    {% if order.needs_postal_code %}<p>NPA à compléter : il n'est pas écrit.</p>{% endif %}
     {% if order.left_out %}<p>{{ order.left_out }}</p>{% endif %}
   </div>
   {% if order.message_text %}
@@ -21,6 +25,17 @@
 {% endblock %}
 {# Le bon à droite des champs dès 1280 px (N-G8, N-G13 ; liste t1 n° 7, D-594). #}
 {% block form %}{% if order.has_file %}<div class="with-document">{{ block.super }}{% include "intake/_document_pane.html" %}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block last_question %}
+  {# L'e-mail écrit une autre demande : il reste dans la liste, avec son texte (R04-7, D-752). #}
+  {% if left %}
+    <div class="field keep-email">
+      <div class="check-line">
+        <input type="checkbox" id="id_keep_email" name="keep_email" value="1"{% if keep %} checked{% endif %}>
+        <label for="id_keep_email">{% if left == 1 %}Il reste une autre demande dans cet e-mail : le garder à traiter{% else %}Il reste {{ left }} autres demandes dans cet e-mail : le garder à traiter{% endif %}</label>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
 {% block cancel_link %}<a class="button secondary" href="{% url 'intake:detail' order.pk %}">Annuler</a>{% endblock %}
 {% block work_order_field %}
   {% if order.has_file %}<p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong>{% with extra=order.companion_count %}{% if extra %} et {{ extra }} photo{{ extra|pluralize }}{% endif %}{% endwith %}<span class="hint">{% dot %}joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>{% endif %}

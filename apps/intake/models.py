@@ -504,10 +504,75 @@ class ReceivedOrder(models.Model):
         return "off" if self.status == OrderStatus.SANS_SUITE else "ok"
 
     @property
+    def in_pdf(self) -> str:
+        """« bon 2 sur 2 de ce PDF » (R01-8, D-755) ; vide pour un PDF qui n'en porte qu'un."""
+        return f"bon {self.part} sur {self.parts} de ce PDF" if self.part else ""
+
+    @property
+    def maybe_several(self) -> bool:
+        """Le PDF contient peut-être plusieurs bons : il n'a pas été coupé."""
+        return self.parts > 1 and not self.part
+
+    @property
+    def nothing_read(self) -> bool:
+        """Aucune proposition : ni demandeur, ni adresse, ni référence, ni personne, ni problème."""
+        return not any((
+            self.proposed_requester_id,
+            self.read_requester_name,
+            self.proposed_street,
+            self.proposed_addresses,
+            self.proposed_reference,
+            self.proposed_contact_name,
+            self.proposed_contact_phone,
+            self.proposed_concierge_name,
+            self.proposed_floor,
+            self.proposed_lodging,
+            self.proposed_problem,
+        ))  # fmt: skip
+
+    @property
+    def unread(self) -> str:
+        """Pourquoi le fichier du bon n'est pas lu, et quoi faire (R01-20, R02-2, R02-4)."""
+        if self.is_photo:
+            return "Une photo n'est pas lue : recopiez le bon."
+        if self.protected:
+            return (
+                "Ce PDF est protégé par un mot de passe : demandez-le sans protection à la régie, "
+                "ou recopiez-le ici."
+            )
+        if self.is_pdf and self.reading == Reading.NO_TEXT:
+            return "Ce PDF est une image : il n'est pas lu, recopiez le bon."
+        if self.is_pdf and self.reading == Reading.UNREADABLE:
+            return "Ce PDF n'a pas pu être lu : recopiez le bon."
+        return ""
+
+    @property
+    def has_several_requests(self) -> bool:
+        """Un e-mail sans PDF qui écrit plusieurs adresses : autant de demandes (R04-7, D-752)."""
+        in_mail = self.address_read_from == ReadFrom.EMAIL and not self.is_pdf
+        return in_mail and len(self.proposed_addresses) > 1
+
+    @property
+    def created_numbers(self) -> list[str]:
+        """Interventions déjà créées pour d'autres demandes de cet e-mail (R04-7, D-752) : ni un
+        doublon, ni une intervention à proposer."""
+        return [entry[DONE] for entry in self.proposed_addresses if entry.get(DONE)]
+
+    @property
+    def needs_postal_code(self) -> bool:
+        """Adresse lue sans NPA, d'un immeuble que le répertoire ne connaît pas (R04-3)."""
+        known = self.proposed_postal_code or self.proposed_building_id
+        return bool(self.proposed_street) and not known
+
+    @property
     def proposed_address(self) -> str:
         street = f"{self.proposed_street} {self.proposed_number}".strip()
         place = f"{self.proposed_postal_code} {self.proposed_city}".strip()
         return ", ".join(part for part in (street, place) if part)
+
+
+# Adresse d'un e-mail (``proposed_addresses``) : le numéro de l'intervention déjà créée pour elle.
+DONE = "done"
 
 
 def capital(text: str) -> str:

@@ -1398,6 +1398,31 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
     `0011_meetings` (spécification 025) dépendent toutes de `0008_vehicles` ; les mettre à la suite, chacune avec les
     types des précédentes, et ranger les types neufs dans `tests/notifications/test_role_change.py`.
 
+## Bons des régies et e-mails, corrections de la recette (23.12.2026) — branche locale `recette-courriels`, sans PR
+
+Partie « Bons et demandes » de la liste des corrections, décisions D-742 à D-755. Règle de fond : ce qui n'est pas sûr
+n'est pas rempli, et la page le dit. Migration `0005_recette_bons` d'`apps/intake` : colonnes ajoutées seulement.
+
+- **Fait** : l'adresse des travaux, le problème, le nom, la localité et le numéro postal ; « Rattacher » et « Détacher »
+  (référence et contact rendus) ; deux personnes sur le même bon ; même référence déjà reçue ; le texte d'un e-mail
+  toujours montré, ses photos en un seul bon ; le titre sans la régie ni montant ; demandeur nouveau proposé ;
+  plusieurs adresses ou demandes ; « Urgent » ; recherche mot par mot et par téléphone ; logement du locataire connu et
+  « Remplacer » le concierge ; un PDF de plusieurs bons ; PDF protégé, photo ou PDF sans texte en une phrase.
+- **Lecteurs** (`apps/intake`) : `places` l'adresse, `people` les personnes, `problems` le problème, `newcomers` un
+  demandeur inconnu, `quoted` les e-mails transférés, `urgency`, `titles`, `offered` les adresses à choisir, `homes` le
+  logement, `several` les bons d'un PDF. Une expression nouvelle s'essaie sur 50 000 caractères.
+- **Vérifié**, en local : `tests/intake` en entier, en deux séries, avec les essais de « Nouvelle intervention », du
+  concierge, des suggestions, des alertes de bons, des droits par adresse, des textes, des styles, des frontières et des
+  migrations : deux échecs sur la dernière série de 1 245, l'essai du PDF protégé (corrigé, à rejouer) et
+  `tests/interventions/test_create.py` (« Indiquez l'étage ou le logement »), déjà changé dans la version commune. ruff
+  et `makemigrations --check` propres.
+- **Pas fait** : les parcours dans le navigateur (`tests/e2e/test_intake.py` compte encore quatre mentions « lu dans le
+  PDF », `tests/e2e/test_desktop_lists.py` est à relire) ; aucune image regardée ; la spécification 026 à mettre à jour
+  (FR-001, FR-004, FR-006, FR-008, FR-010 à FR-012, FR-014) ; R01-4 et R01-10 codés sans essai à eux ; mise en page
+  du bon et du formulaire au téléphone (R01-17, R01-18, R01-22, R02-1, R04-10, R04-11).
+- **À relier** : les photos d'un e-mail arrivent sur l'intervention « Bureau seulement » (D-643) ; la liste des lieux
+  connus ne dit pas encore qui habite un logement.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

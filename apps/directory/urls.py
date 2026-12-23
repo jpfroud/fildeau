@@ -61,4 +61,9 @@ urlpatterns = [
     path("repertoire/entreprises/<int:pk>/modifier/", views.company_update, name="company_update"),
     path("suggestions/<str:kind>/", views_suggest.suggest, name="suggest"),
     path("suggestions/<str:kind>/choix/", views_suggest.choose, name="choose"),
+    path(
+        "suggestions/concierge/remplacer/",
+        views_suggest.replace_concierge,
+        name="replace_concierge",
+    ),
 ]

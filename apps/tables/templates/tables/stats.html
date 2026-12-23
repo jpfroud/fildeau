@@ -17,6 +17,7 @@
       {% for tile in tiles %}<li><span class="tile {{ tile.icon }}"><span class="count">{{ tile.count|count_text }}{% if tile.unit %}{% if tile.count %} {% endif %}<span class="count-unit">{{ tile.unit }}</span>{% endif %}</span> <span class="label">{{ tile.label }}</span></span></li>{% endfor %}
     </ul>
   </section>
+  <div class="tbl-stats">
   {% for card in cards %}
     <section class="card tbl-stat" aria-labelledby="stat-carte-{{ forloop.counter }}">
       <h2 id="stat-carte-{{ forloop.counter }}">{{ card.title }}</h2>
@@ -26,5 +27,6 @@
       {% if card.reserve %}<p class="hint tbl-note">{{ card.reserve }}</p>{% endif %}
     </section>
   {% endfor %}
+  </div>
   </div>
 {% endblock %}

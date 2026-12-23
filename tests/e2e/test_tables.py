@@ -149,6 +149,9 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     section_tab(page, "Tableaux", "Statistiques", heading="Tableaux")
     expect(_tab(page, "Statistiques")).to_have_attribute("aria-current", "page")
     expect(page.locator("figure.tbl-chart svg").first).to_be_visible()
+    # Recette R55-10 : les chiffres repliés à toutes les tailles.
+    expect(page.locator("table.tbl-figures").first).to_be_hidden()
+    page.locator(".tbl-figures-fold > summary").first.click()
     expect(page.locator("table.tbl-figures").first).to_be_visible()
     _tab(page, "Import").click()
     expect(_tab(page, "Import")).to_have_attribute("aria-current", "page")

@@ -20,7 +20,8 @@ from tests.e2e.shell import logout, menu, new_request, requests_list
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
-NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+# « Ajouter un contact » ouvre la page sur sa partie : le navigateur garde cette fin d'adresse.
+NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/(#contact-sur-place)?$")
 TOP = "node => node.getBoundingClientRect().top + window.scrollY"
 
 VIEWPORTS = [

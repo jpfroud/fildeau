@@ -47,7 +47,7 @@
     </div>
   {% else %}
     {# Liste vide (D-606) : la carte commune, une seule phrase toujours annoncée (F12), « Effacer les filtres » dans la carte s'il y en a un. #}
-    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span><p>{{ empty }}</p>{% if filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% elif everything.count %}<a class="button secondary" href="{{ everything.url }}">Voir tous</a>{% elif start %}<a class="button secondary" href="{% url start.0 %}">{{ start.1 }}</a>{% if table.slug == "sans-bon" %}{% include "core/_import_link.html" with kind="interventions" %}{% endif %}{% endif %}</div>
+    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span>{% if elsewhere %}<p>Aucun {{ elsewhere.noun }} ne correspond à «&nbsp;{{ elsewhere.query }}&nbsp;» dans «&nbsp;{{ elsewhere.chosen }}&nbsp;».</p><a class="button secondary" href="{{ elsewhere.url }}">Voir dans «&nbsp;Tous&nbsp;»{% dot %}{{ elsewhere.count }}</a>{% else %}<p>{{ empty }}</p>{% endif %}{% if elsewhere %}{% elif filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% elif everything.count %}<a class="button secondary" href="{{ everything.url }}">Voir tous</a>{% elif start %}<a class="button secondary" href="{% url start.0 %}">{{ start.1 }}</a>{% if table.slug == "sans-bon" %}{% include "core/_import_link.html" with kind="interventions" %}{% endif %}{% endif %}</div>
   {% endif %}
   </div>
 {% endblock %}

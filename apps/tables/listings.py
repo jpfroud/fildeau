@@ -43,6 +43,9 @@ class Listing:
     overall: Callable[..., int] | None = None
     active_noun: tuple[str, str] = ("", "")
     show_all: str = ""  # filtre de l'adresse de « Voir tous »
+    # Recherche sans résultat dans l'actif (recette R38-11, suite) : (compte, filtres, jour) -> le
+    # filtre où l'on a cherché et le nombre de lignes trouvées dans tout le tableau, ou None.
+    elsewhere: Callable[..., tuple[str, int] | None] | None = None
 
     def empty_text(self, user, today: date) -> str:
         """Phrase d'un tableau vide : rien encore, ou rien pour ces filtres."""
@@ -67,6 +70,7 @@ LISTINGS: dict[str, Listing] = {
         overall=worksites.overall,
         active_noun=worksites.ACTIVE_NOUN,
         show_all=worksites.SHOW_ALL,
+        elsewhere=worksites.elsewhere,
     ),
     no_order.TABLE.slug: Listing(
         no_order.TABLE,

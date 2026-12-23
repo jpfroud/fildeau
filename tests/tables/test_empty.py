@@ -12,6 +12,7 @@ from django.utils.html import escape
 from apps.interventions.models import Status
 from apps.tables import listings
 from apps.tables.sources import hours, maintenance, no_order, to_invoice, worksites
+from apps.worksites import services
 from tests import factories
 from tests.tables import make
 from tests.worksites import make as sites
@@ -63,6 +64,26 @@ def test_lines_hidden_by_the_filters_are_said_so(boss, bureau, team_hours):
         assert escape(table.empty) in page, table.slug
         assert escape(table.nothing) not in page, table.slug
         assert table.start[1] not in page.partition('<div class="card empty-state"')[2], table.slug
+
+
+def test_a_search_in_the_active_ones_leads_to_the_worksite_found_elsewhere(boss, bureau):
+    """Recette R38-11, suite : le tableau s'ouvre sur « Actifs » ; un chantier facturé, cherché par
+    son devis ou sa facture, n'y est pas : la page le dit et y mène, les autres filtres gardés."""
+    site = sites.worksite(bureau, name="Villa Une", quote_reference="DE-2026-0147")
+    sites.worksite(bureau, name="Villa Deux")
+    sites.finish(sites.step(site, bureau), bureau)
+    services.set_invoice(site, "RE-2027-0031", actor=bureau)
+    for typed in ("DE-2026-0147", "RE-2027-0031"):
+        page = _page(boss, worksites.TABLE, q=typed, page="2")
+        said = f"Aucun chantier ne correspond à «&nbsp;{typed}&nbsp;» dans «&nbsp;Actifs&nbsp;»."
+        assert said in page and escape(worksites.TABLE.empty) not in page
+        assert f'href="?q={typed}&amp;etat=tous">Voir dans «&nbsp;Tous&nbsp;»' in page
+        assert ">1 chantier</a>" in page.replace('<span class="dot"> </span>', ">")
+    # Dans « Tous », il est là ; et une recherche qui ne trouve rien nulle part ne promet rien.
+    assert site.number in _page(boss, worksites.TABLE, q="RE-2027-0031", etat="tous")
+    for params in ({"q": "RE-2027-9999"}, {"q": "RE-2027-0031", "reste": "on"}):
+        page = _page(boss, worksites.TABLE, **params)
+        assert "Voir dans" not in page and escape(worksites.TABLE.empty) in page
 
 
 def test_a_table_with_lines_reads_nothing_more(boss, bureau, django_assert_max_num_queries):

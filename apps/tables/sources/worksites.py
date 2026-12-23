@@ -194,6 +194,15 @@ def anything(user, today: date) -> bool:
     return worksites_visible_to(user).exists()
 
 
+def elsewhere(user, filters: dict, today: date) -> tuple[str, int] | None:
+    """Une recherche sans résultat dans l'état choisi (« Actifs » d'office) mais qui trouve dans
+    « Tous », avec les mêmes autres filtres : le nom de l'état et ce nombre (recette R38-11)."""
+    if not filters["q"] or filters["etat"] == "tous":
+        return None
+    count = len(rows(user, {**filters, "etat": "tous"}, today))
+    return (dict(STATES)[filters["etat"]], count) if count else None
+
+
 def overall(user) -> int:
     """Tous les chantiers que ce compte voit (« 33 chantiers actifs sur 479 », R55-4)."""
     return worksites_visible_to(user).count()

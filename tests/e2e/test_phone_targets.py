@@ -32,6 +32,7 @@ from tests.e2e.test_planning import (
     _plan,
     _today,
 )
+from tests.e2e.test_stock import _article, _family
 
 pytestmark = pytest.mark.e2e
 
@@ -176,6 +177,20 @@ def _measured(page: Page, path: str):
     return [(path, *item) for item in found["small"]], [(path, *i) for i in found["overlaps"]]
 
 
+@pytest.fixture(scope="module")
+def _a_stock_movement(browser):
+    """« Mouvements » n'a rien à toucher tant que le dépôt est vide, et seul un autre fichier
+    d'essais le remplissait : un article et son stock de départ, ici, quel que soit l'ordre."""
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="fr-CH")
+    page = context.new_page()
+    _login(page, "bureau.demo")
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _family(page, f"Famille {token}")
+    _article(page, f"Famille {token}", f"Raccord {token}", start="5", threshold="1")
+    context.close()
+
+
+@pytest.mark.usefixtures("_a_stock_movement")
 @pytest.mark.parametrize("screen", PHONES)
 @pytest.mark.parametrize("role", sorted(PAGES))
 def test_targets_reach_44_px_and_never_overlap(page: Page, role: str, screen: str):

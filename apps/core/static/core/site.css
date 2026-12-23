@@ -5632,8 +5632,11 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 /* « Envoyer le rapport » (rang 9, D-469) : le bouton n'apparaît qu'avec son script ; la ligne
    d'état, vide, ne prend pas de place. */
 .actions [data-send-report][hidden] { display: none; }
-.send-report-status:empty { margin: 0; }
+.send-report-status:empty, .report-sent:empty { margin: 0; }
 .phone-report > .actions:has(+ .send-report-status:empty) { margin-bottom: 0; }
+/* « Rapport envoyé le … par … » (R20-1, D-699), sous les boutons ; un long nom passe à la ligne. */
+.report-sent { max-width: none; overflow-wrap: anywhere; }
+.phone-report > .report-sent:not(:empty) { margin: 0.75rem 0 0; }
 /* Boutons de la fiche du bureau au téléphone (relecture de la PR 77 : cinq boutons sur quatre
    rangées avant le contenu). En haut, « Statut et facturation » et « Modifier » côte à côte, à
    largeur égale, l'un sous l'autre s'ils ne tiennent pas ; « Planifier » ou « Reprogrammer »,
@@ -5648,7 +5651,7 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   /* « sheet-plan », pas « sheet-main » : ce nom est pris par les colonnes de la fiche du
      technicien, effacées au téléphone (display: contents). */
   .sheet-actions > .sheet-plan, .phone-report .actions > [data-send-report] { flex-basis: 100%; }
-  .sheet-actions > .desk-report, .send-report-status.desk-report { display: none; }
+  .sheet-actions > .desk-report, .send-report-status.desk-report, .report-sent.desk-report { display: none; }
   .sheet-actions > .sheet-cancel { flex-basis: 100%; justify-content: center; margin-left: 0; }
 }
 /* Sur ordinateur et tablette (relecture du 22.12.2026) : d'abord les boutons principaux, puis,

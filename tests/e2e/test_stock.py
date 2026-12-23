@@ -251,7 +251,9 @@ def test_the_direction_turns_take_notifications_off_and_on(page: Page):
     each = page.get_by_label("Prévenir la Direction à chaque prise")
     for wanted in (False, True):
         each.set_checked(wanted)
-        page.get_by_role("button", name="Enregistrer", exact=True).click()
+        # La page rechargée, pas le message de la fois d'avant.
+        with page.expect_navigation():
+            page.get_by_role("button", name="Enregistrer", exact=True).click()
         expect(
             page.get_by_text(re.compile("^(Réglage enregistré|Aucune modification)"))
         ).to_be_visible()
@@ -350,7 +352,7 @@ def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     expect(count).to_have_text("1 article")
     _accessible(page)
     page.get_by_label("Chercher dans tout le dépôt").fill("zzzz")
-    expect(count).to_have_text(re.compile("aucun article trouvé$"))
+    expect(count).to_contain_text("aucun article trouvé")
     page.get_by_label("Chercher dans tout le dépôt").fill("")
     expect(count).to_have_text("1 article")
     page.get_by_role("link", name="Retour aux familles").click()

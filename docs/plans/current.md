@@ -1380,26 +1380,27 @@ quelles.
 
 ### État au 23.12.2026 : PR 86, en brouillon vers `livraison-2`
 
-- **Version de la branche** : `89a7d6fc` était sur GitHub dans la nuit du 22 au 23.12.2026, avec les corrections de la
-  recette finale de tous les lots (planning et terrain, chantiers, réglages et connexion, import et répertoire, e-mails,
-  entretiens et occupants, dépôt et documents, groupes, envois et saisie gardée, iPhone et aspect commun, grands écrans,
-  tableaux et heures, congés). S'y ajoutent : la recherche et le suivi (D-793 à D-797), « À suivre » et « Un oubli ? »
-  après la signature (D-807 à D-809), le rappel des alertes à activer (D-644), une alerte récente qui remplace
-  l'ancienne, la suite des chantiers (R31, R34, R35, R37) et le cadre de la semaine au téléphone.
+- **Contenu** : les corrections de la recette finale de tous les lots (planning et terrain, chantiers, réglages et
+  connexion, import et répertoire, e-mails, entretiens et occupants, dépôt et documents, groupes, envois et saisie
+  gardée, iPhone et aspect commun, grands écrans, tableaux et heures, congés, recherche et suivi, alertes). En dernier :
+  « Un oubli ? » après la signature et sa marque au bureau (D-809), « Personne sur place ? » (D-810), « Journée finie »
+  (D-812), la recherche (D-793 à D-799), un champ plein qui le dit (D-667), la question avant de changer le coût
+  horaire (R37-3), la feuille imprimée d'un chantier.
 - **Migrations à livrer avec elle**, toutes des ajouts : `core/0006_hours_tracking`, `stock/0002_unit_change`,
   `interventions/0013_visit_continue`, `intake/0005_recette_bons`, `staff/0004_taken_before`. Une nouvelle migration de
   `intake` prend `0006`, une de `staff` `0005`.
-- **CI de `89a7d6fc`** (run 51222718471) : 12 078 essais et 432 parcours réussis, aucun en échec ; qualité, construction
-  et CodeQL réussis ; `security` en échec pour Pillow seulement (CVE-2026-137940, exception en attente d'accord).
+- **CI de `89a7d6fc`** (run 51222718471) : 12 078 essais et 432 parcours réussis, aucun en échec ; `security` en échec
+  pour Pillow seulement (CVE-2026-137940, exception en attente d'accord).
+- **CI de `5157cbb0`** (run 51231171817) : 12 211 essais réussis et 1 en échec, 439 parcours réussis et 1 en échec. Les
+  deux étaient des essais à corriger, pas l'application : un numéro de rue tiré par la fabrique égal au budget interdit,
+  et un parcours qui lisait « Disponible » d'un seul tenant. Corrigés (`1e9fbc31`, `265b997c`), 13 parcours rejoués.
 - **Vrai Safari** (iPhone 17 Pro Max, iOS 26.5, version `ee23cb83`) : 170 pages de la Direction, 170 du Bureau et 25 du
   sous-traitant mesurées, sans débordement, texte coupé ni chevauchement ; 74 pages regardées une par une.
 - **R60, une personne qui n'avait rien lu** : 9 demandes sur 11 faites seules ; le point bloquant (un matériel oublié
-  après la signature) est corrigé, côté terrain et côté bureau (D-809).
-- **Vérifié en local** : 2 023 essais hors navigateur avant la dernière réunion (chantiers, alertes, droits, migrations),
-  2 608 sur la version réunie (interventions, recherche, frontières) ; ruff et Gitleaks propres. Aucun parcours du
-  navigateur rejoué ici sur la version réunie : la CI les lance.
-- **Pas fait** : la suite entière sur cette version (la CI la lance), la revue GStack de l'ensemble (une seule, à la fin :
-  `cde224fc` jusqu'au dernier commit), les points encore ouverts de chaque lot, puis chaque parcours corrigé rejoué.
+  après la signature) est corrigé, côté terrain et côté bureau.
+- **Pas fait** : la suite entière sur la dernière version (la CI la lance), la revue GStack de l'ensemble (une seule, à
+  la fin : `cde224fc` jusqu'au dernier commit), les points encore ouverts de chaque lot, puis chaque parcours corrigé
+  rejoué.
 
 ### Assemblage du 22.12.2026
 

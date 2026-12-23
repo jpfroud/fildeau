@@ -18,12 +18,12 @@
   <nav class="filter-links stock-filters stock-move-filters" aria-label="Type de mouvement">
     {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
-  {# Téléphone et tablette, jusqu'à 1023 px (relecture du 22.12.2026) : les six filtres tiennent dans une liste plutôt que sur trois rangées ; « Afficher » l'applique, sans script, et garde le chantier et la recherche. Dès 1024 px, les liens ci-dessus. #}
-  <form method="get" action="{% url 'stock:movements' %}" class="stock-move-type">
+  {# Téléphone, jusqu'à 767 px (R51-9) : les six filtres tiennent dans une liste plutôt que sur trois rangées ; elle agit au choix (décision 16, D-399) et garde le chantier et la recherche ; « Afficher » ne se montre que sans script. Dès 768 px, les liens ci-dessus. #}
+  <form method="get" action="{% url 'stock:movements' %}" class="stock-move-type" hx-get="{% url 'stock:movements' %}" hx-trigger="change, submit" hx-target="#contenu" hx-select="#contenu" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     {% if worksite %}<input type="hidden" name="chantier" value="{{ worksite.number }}">{% endif %}
     {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
     <div class="field"><label for="stock-move-type">Type de mouvement</label><select id="stock-move-type" name="type">{% for name, label, count in type_choices %}<option value="{{ name }}"{% if name == type_key %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}</select></div>
-    <button type="submit" class="button secondary">Afficher</button>
+    <button type="submit" class="button secondary filter-submit">Afficher</button>
   </form>
   {% if page.rows %}
     <h2 id="stock-moves-title" class="visually-hidden">Mouvements</h2>

@@ -372,7 +372,7 @@ def test_a_missing_entitlement_tells_the_direction_where_to_enter_it(
     button = f'<a class="button secondary emp-wide emp-right-missing i-pen" href="{target}">'
     assert f"{button}Saisir le droit annuel {date.today().year}</a>" in page
     page = login_client(bureau).get(url).content.decode()
-    assert "pas encore saisi par la Direction" in page and target not in page
+    assert "pas encore notés par la Direction" in page and target not in page
 
 
 def test_leave_texts_say_which_leave_comes_off_the_balance(login_client, technicien, monday):

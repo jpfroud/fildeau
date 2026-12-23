@@ -264,7 +264,7 @@ def employee_edit(request, pk):
         changed.append("photo")
     elif form.cleaned_data.get("remove_photo") and photos.remove_photo(user, actor=request.user):
         changed.append("photo")
-    messages.success(request, "Fiche enregistrée." if changed else "Rien n'a changé.")
+    messages.success(request, "Fiche enregistrée." if changed else "Aucune modification.")
     return redirect("staff:detail", pk=user.pk)
 
 
@@ -276,7 +276,7 @@ def photo_moved(request, pk):
     user = _staff_user(pk)
     messages.info(
         request,
-        "Rien n'a changé : la photo se choisit et se retire maintenant ici, avec « Enregistrer "
+        "Aucune modification : la photo se choisit et se retire maintenant ici, avec « Enregistrer "
         "la fiche ».",
     )
     return redirect("staff:edit", pk=user.pk)
@@ -595,7 +595,7 @@ def entitlement(request, pk):
     ):
         messages.success(request, f"Droit annuel {data['year']} enregistré.")
     else:
-        messages.info(request, "Rien n'a changé.")
+        messages.info(request, "Aucune modification.")
     return redirect(f"{reverse('staff:employee_leave', args=[user.pk])}?annee={data['year']}")
 
 
@@ -805,7 +805,7 @@ def entitlements(request):
             people_word = "personnes" if count > 1 else "personne"
             messages.success(request, f"Droits {year} enregistrés pour {count} {people_word}.")
         else:
-            messages.info(request, "Rien n'a changé.")
+            messages.info(request, "Aucune modification.")
         return redirect(f"{reverse('staff:leave')}?annee={year}#soldes")
     context = {
         "year": year,
@@ -1064,7 +1064,7 @@ def schedule(request, pk):
                 request, f"Jours de travail enregistrés à partir du {valid_from:%d.%m.%Y}."
             )
         else:
-            messages.info(request, "Rien n'a changé.")
+            messages.info(request, "Aucune modification.")
         return redirect("staff:schedule", pk=user.pk)
     rows = [(row, schedules.summary(schedules.values_of(row))) for row in schedules.history(user)]
     return render(request, "staff/schedule.html", {"person": user, "form": form, "rows": rows})

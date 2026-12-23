@@ -284,7 +284,7 @@ def test_a_pending_request_shows_the_day_it_is_about(
     for url in (reverse("timesheets:requests"), answer):
         page = _page(client.get(url))
         assert "Compté ce jour-là</span> <strong>9 h 30</strong>" in page
-        assert "Travail · journée de base 8 h" in page
+        assert "Travail · journée de 8 h" in page
         assert "18:00–19:30" in page
         assert f'<a class="ts-item-number" href="{target}">' in page
     client.post(answer, {"answer": ANSWER})

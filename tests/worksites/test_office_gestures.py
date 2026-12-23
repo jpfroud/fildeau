@@ -74,7 +74,7 @@ def test_step_edit_page_is_prefilled_then_saves_each_change(
     assert set(journal.values_list("field", flat=True)) == {"label", "end_date", "team"}
 
     response = office.post(url, data, follow=True)
-    assert _said(response, "Aucun changement.")
+    assert _said(response, "Aucune modification.")
     assert journal.count() == 3
 
 
@@ -91,7 +91,7 @@ def test_step_edit_keeps_a_member_who_left(office, bureau, technicien, technicie
     day = step.start_date.isoformat()
     data = {"label": step.label, "start_date": day, "end_date": day, "team": checked}
     response = office.post(url, data, follow=True)
-    assert _said(response, "Aucun changement.")
+    assert _said(response, "Aucune modification.")
     assert set(step.team.all()) == {technicien, technicien_b}
 
 
@@ -177,7 +177,7 @@ def test_sheet_edit_page_is_prefilled_and_says_when_nothing_changed(office, bure
         "team": [technicien.pk],
     }
     response = office.post(url, data, follow=True)
-    assert _said(response, "Aucun changement.")
+    assert _said(response, "Aucune modification.")
     response = office.post(url, {**data, "name": "   "})
     assert response.status_code == 200
     assert Worksite.objects.get(pk=site.pk).name == "Villa des Essais"
@@ -224,7 +224,7 @@ def test_a_negative_quote_is_refused_and_the_redisplayed_amount_reads_back(offic
     page = office.get(url).content.decode()
     assert 'value="48&#x27;763.20"' in page and 'inputmode="decimal"' in page
     response = office.post(url, _sheet_data(site, quote_amount="48763.20"), follow=True)
-    assert _said(response, "Aucun changement.")  # réaffiché, il se relit tel quel
+    assert _said(response, "Aucune modification.")  # réaffiché, il se relit tel quel
     office.post(url, _sheet_data(site, quote_amount="50'000"))
     entry = AuditEntry.objects.get(action="worksite.update", field="quote_amount")
     assert (entry.old_value, entry.new_value) == ("48763.20", "50000")  # journal inchangé
@@ -444,7 +444,7 @@ def test_the_moment_is_changed_journaled_and_read_in_the_history(frozen, office,
     assert escape("Moment de l'étape « Gros œuvre » modifié : toute la journée → le matin") in (
         history
     )
-    assert _said(office.post(url, _step_data(slot="matin"), follow=True), "Aucun changement.")
+    assert _said(office.post(url, _step_data(slot="matin"), follow=True), "Aucune modification.")
 
 
 def test_a_page_opened_before_the_moment_existed_keeps_it(frozen, office, bureau):

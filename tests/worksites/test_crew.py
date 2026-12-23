@@ -162,7 +162,7 @@ def test_changing_a_step_warns_too_and_changing_nothing_does_not(office, bureau,
     opened = office.get(address).content.decode()
     data["seen"] = opened.split('name="seen" value="')[1].split('"')[0]
     page = _read(office.post(address, data, follow=True))
-    assert "Aucun changement." in page and "Attention" not in page
+    assert "Aucune modification." in page and "Attention" not in page
 
 
 # La journée de chacun, au choix de l'équipe (R46-2) ---------------------------------------------

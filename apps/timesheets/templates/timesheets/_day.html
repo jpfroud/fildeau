@@ -2,7 +2,7 @@
 <tr id="{{ day.anchor }}" role="row" class="ts-day{% if day.today %} is-today{% endif %}"{% if day.today %} aria-current="date"{% endif %}>
   <th scope="row" role="rowheader" class="ts-day-name">{{ day.name }}{% if day.today %}<span class="ts-dot">{% dot %}</span><span class="hint">aujourd'hui</span>{% endif %}</th>
   <td role="cell" class="ts-day-kind">{{ day.count.label|dotted }}{% if day.future %}{% dot %}<span class="hint">à venir</span>{% endif %}</td>
-  <td role="cell" class="ts-num ts-day-base">{% if day.count.kind == "work" and not day.future %}<span class="ts-label" aria-hidden="true">· base </span>{{ day.base_text }}{% endif %}</td>
+  <td role="cell" class="ts-num ts-day-base">{% if day.count.kind == "work" and not day.future %}<span class="ts-label" aria-hidden="true">· journée de </span>{{ day.base_text }}{% endif %}</td>
   <td role="cell" class="ts-day-items">{% include "timesheets/_day_items.html" %}</td>
   <td role="cell" class="ts-num ts-day-extra ts-plus">{{ day.extra_text }}</td>
   <td role="cell" class="ts-num ts-day-total">{% if day.count.total %}{{ day.count.total_text }}{% else %}—{% endif %}</td>

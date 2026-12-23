@@ -416,7 +416,7 @@ def edit(request, number):
     if changed:
         messages.success(request, f"Chantier {worksite.number} enregistré.")
     else:
-        messages.info(request, "Aucun changement.")
+        messages.info(request, "Aucune modification.")
     return to_detail(worksite)
 
 
@@ -660,7 +660,7 @@ def step_edit(request, number, step_id):
         messages.success(request, f"Étape « {data['label']} » enregistrée.")
         _warn(request, [step])
     else:
-        messages.info(request, "Aucun changement.")
+        messages.info(request, "Aucune modification.")
     return to_detail(worksite)
 
 

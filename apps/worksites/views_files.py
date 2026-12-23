@@ -417,7 +417,7 @@ def document_edit(request, number, document_id):
     if changed:
         messages.success(request, f"« {document.title} » enregistré.")
     else:
-        messages.info(request, "Aucun changement.")
+        messages.info(request, "Aucune modification.")
     return to_detail(worksite, _tab_of(form.values()["kind"]))
 
 

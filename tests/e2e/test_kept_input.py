@@ -3,6 +3,7 @@ est rechargée ou rouverte, avec « Votre saisie a été gardée. » et « Effac
 tant que l'onglet vit ; tout s'efface dès que le serveur a enregistré."""
 
 import re
+import secrets
 from datetime import date
 
 import pytest
@@ -15,11 +16,15 @@ from tests.e2e.test_planning import BASE_URL, _label, _login, _new_request
 from tests.e2e.test_requests import _choose
 from tests.e2e.test_signed_report import _sign, _strokes, _touch_phone
 from tests.e2e.test_stabilisation import _planned_today, _token
+from tests.e2e.test_stock import _article, _family
+from tests.e2e.test_subcontractors import _add_subcontractor
 
 pytestmark = pytest.mark.e2e
 
 KEPT = "Votre saisie a été gardée."
 SIGNER = "Nom de la personne qui signe"
+CHANGED = "Cette page a changé depuis que vous l'avez ouverte"
+LATEST = "Ouvrir la dernière version"
 
 
 def _kept(page: Page):
@@ -209,3 +214,105 @@ def test_a_late_list_never_brings_back_what_was_saved(page: Page):
     new_request(page)
     expect(page.locator(".send-kept")).to_have_count(0)
     expect(page.get_by_label(_label("Description de la demande"))).to_have_value("")
+
+
+def _two(new_context) -> tuple[Page, Page]:
+    """La Direction et le Bureau, chacun dans son navigateur."""
+    boss, office = new_context().new_page(), new_context().new_page()
+    _login(boss, "direction.demo")
+    _login(office, "bureau.demo")
+    return boss, office
+
+
+def _save(page: Page, field: str, text: str, told: str) -> None:
+    page.get_by_label(re.compile(f"^{field}")).fill(text)
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page.get_by_text(told)).to_be_visible()
+
+
+def test_a_sheet_corrected_meanwhile_opens_in_its_latest_version(new_context):
+    """D-661 et D-662 : la saisie refusée revenait avec la marque d'avant, et « Enregistrer » était
+    refusé sans fin. Par le lien, par le menu, par « Retour » ou rechargée, la fiche d'une
+    entreprise montre ce qui est enregistré, et la correction suivante passe. Rien de changé
+    entre-temps : la saisie gardée revient, comme avant."""
+    token = _token()
+    boss, office = _two(new_context)
+    _add_subcontractor(
+        office,
+        "Carlo",
+        "Coquille",
+        f"carlo.{token}",
+        f"Provisoire-{secrets.token_hex(6)}!",
+        company=f"Isolation {token}",
+        trade="Isolation",
+    )
+    directory = f"{BASE_URL}/repertoire/?q={token}"
+    office.goto(directory)
+    office.locator("main").get_by_role("link", name=re.compile(f"Isolation {token}")).click()
+    expect(office).to_have_url(re.compile(r"/repertoire/entreprises/\d+/$"))
+    sheet = f"{office.url}modifier/"
+    notes = office.get_by_label(re.compile("^Remarques"))
+    refusal = office.get_by_role("alert").filter(has_text=CHANGED)
+
+    def refused() -> None:
+        office.get_by_role("button", name="Enregistrer", exact=True).click()
+        expect(refusal).to_be_visible()
+
+    def by_the_link() -> None:
+        refused()
+        refusal.get_by_role("link", name=LATEST).click()
+
+    def by_the_menu() -> None:
+        refused()
+        office.goto(directory)
+        office.goto(sheet)
+
+    def back() -> None:
+        office.goto(directory)
+        office.go_back()
+
+    for way in (by_the_link, by_the_menu, back, office.reload):
+        for page in (boss, office):
+            page.goto(sheet)
+        _save(boss, "Remarques", f"Direction, {way.__name__}", "Modifications enregistrées.")
+        notes.fill(f"Bureau, {way.__name__}")
+        way()
+        expect(notes).to_have_value(f"Direction, {way.__name__}")
+        expect(refusal).to_have_count(0)
+        expect(office.locator(".send-kept")).to_have_count(0)
+        assert _stored(office) == 0
+    _save(office, "Remarques", "Bureau, relu", "Modifications enregistrées.")
+
+    # Rien de changé entre-temps : la saisie revient.
+    office.goto(sheet)
+    notes.fill("Bureau, pas encore envoyé")
+    office.goto(directory)
+    office.goto(sheet)
+    expect(_kept(office)).to_be_visible()
+    expect(notes).to_have_value("Bureau, pas encore envoyé")
+
+    # Refusée, puis la Direction remet la valeur d'avant : le lien montre la fiche, pas la saisie.
+    boss.goto(sheet)
+    _save(boss, "Remarques", "Direction, un instant", "Modifications enregistrées.")
+    refused()
+    boss.goto(sheet)
+    _save(boss, "Remarques", "Bureau, relu", "Modifications enregistrées.")
+    refusal.get_by_role("link", name=LATEST).click()
+    expect(notes).to_have_value("Bureau, relu")
+    expect(office.locator(".send-kept")).to_have_count(0)
+
+
+def test_an_article_corrected_meanwhile_shows_the_version_it_announces(new_context):
+    """Dépôt : refusé, l'article revient avec « voici la version à jour » ; la saisie d'avant se
+    remettait par-dessus avec son ancienne version, refusée à chaque envoi."""
+    token = _token()
+    boss, office = _two(new_context)
+    _family(office, f"Famille {token}")
+    article = _article(office, f"Famille {token}", f"Raccord {token}", start="5", threshold="")
+    for page in (boss, office):
+        page.goto(f"{BASE_URL}{article}modifier/")
+    _save(boss, "Emplacement", "Rayon A", "Article modifié.")
+    _save(office, "Emplacement", "Rayon B", "voici la version à jour")
+    expect(office.get_by_label(re.compile("^Emplacement"))).to_have_value("Rayon A")
+    expect(office.locator(".send-kept")).to_have_count(0)
+    _save(office, "Emplacement", "Rayon B", "Article modifié.")

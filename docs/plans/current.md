@@ -1395,8 +1395,9 @@ quelles.
   sous-traitant mesurées, sans débordement, texte coupé ni chevauchement ; 74 pages regardées une par une.
 - **R60, une personne qui n'avait rien lu** : 9 demandes sur 11 faites seules ; le point bloquant (un matériel oublié
   après la signature) est corrigé côté terrain, sa marque côté bureau reste à faire.
-- **Vérifié en local sur cette version** : 4 631 essais hors navigateur (chantiers, alertes, interventions, recherche,
-  frontières, droits, migrations) ; ruff et Gitleaks propres.
+- **Vérifié en local** : 2 023 essais hors navigateur avant la dernière réunion (chantiers, alertes, droits, migrations),
+  2 608 sur la version réunie (interventions, recherche, frontières) ; ruff et Gitleaks propres. Aucun parcours du
+  navigateur rejoué ici sur la version réunie : la CI les lance.
 - **Pas fait** : la suite entière sur cette version (la CI la lance), la revue GStack de l'ensemble (une seule, à la fin :
   `cde224fc` jusqu'au dernier commit), les points encore ouverts de chaque lot, puis chaque parcours corrigé rejoué.
 

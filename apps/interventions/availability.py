@@ -194,6 +194,12 @@ class Line:
     free: tuple[tuple[int, int], ...] = ()
 
     @property
+    def is_away(self) -> bool:
+        """Absent, ou jour non travaillé : en orange avec son signe au choix des personnes, et
+        l'encadré au-dessus du bouton quand elle est choisie (recette R28-5, D-830)."""
+        return self.kind in (ABSENT, NOT_WORKING_KIND)
+
+    @property
     def plannable(self) -> bool:
         """La personne a du temps ce jour : « Disponible … » ou « Rien de planifié »."""
         return self.kind in (AVAILABLE, NOTHING)
@@ -311,6 +317,9 @@ def _day_lines(*, absences, works, hours, tracked, note, closed_label, sites, of
     day = [((*_site_key(site), site.number, site.title), _site_line(site)) for site in sites]
     day += [((work.start, 1, work.end, work.number, ""), line) for work, line in work_lines]
     lines += [line for _key, line in sorted(day, key=lambda item: item[0])]
+    # Un travail un jour qu'il ne travaille pas (recette R28-21, D-831) : dit d'abord.
+    if off and lines and not absences and not note:
+        lines.insert(0, Line(NOT_WORKING_KIND, NOT_WORKING))
     # Retour anticipé (FR-021) : seule une étape « Toute la journée » occupe tout le jour ; une
     # étape du matin, de l'après-midi ou à heures précises laisse le reste du jour libre (R6).
     if note or any(site.all_day for site in sites):
@@ -349,7 +358,9 @@ def clash(one: DayWork, other: DayWork) -> bool:
     font l'une après l'autre."""
     if one.end <= other.start or other.end <= one.start:
         return False
-    if _whole(one) and _whole(other):
+    # « Journée » prend aussi le matin et l'après-midi sans heure, même réduite aux heures de
+    # l'entreprise (recette R28-20).
+    if AppointmentSlot.JOURNEE in (one.slot, other.slot) or (_whole(one) and _whole(other)):
         return True
     return (_whole(one) and one.start <= other.start and other.end <= one.end) or (
         _whole(other) and other.start <= one.start and one.end <= other.end

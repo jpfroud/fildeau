@@ -44,7 +44,8 @@ IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Ver
 SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
 # Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
-MAX_QUERIES = 16
+# 17 : son congé du jour (recette R28-12, D-831).
+MAX_QUERIES = 17
 # Lot F5 (plan 011, T028) : deux de plus pour les étapes de chantier (étapes de la période avec
 # leurs équipes ; étapes actives de leurs chantiers, pour « Étape n sur N »), quel que soit leur
 # nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et
@@ -217,7 +218,7 @@ def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, to
     pattern = r'<span class="count">([^<]+)</span> <span class="label">([^<]+)</span>'
     tiles = {label: count for count, label in re.findall(pattern, page)}
     assert tiles == {
-        "Interventions": "1",
+        "Inter&shy;vention": "1",
         "Chantier": "0",
         "Heures du jour": "1 h 30",
         "Pas terminées": "1",

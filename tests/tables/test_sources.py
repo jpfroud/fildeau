@@ -68,7 +68,7 @@ def test_each_row_reads_like_the_worksite_sheet(bureau, technicien, sites):
     }
     late = found[sites.late.number]
     assert (late["state"], late["progress"], late["due"], late["late"]) == (
-        Pill("En cours", "late"),
+        Pill("En retard", "late"),
         "0 étape sur 1",
         sites.today - timedelta(days=3),
         3,

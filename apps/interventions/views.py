@@ -15,6 +15,7 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import back
@@ -33,6 +34,7 @@ from . import (
     occupants,
     overdue,
     planning,
+    planning_person,
     services,
     tracking,
     visits,
@@ -202,7 +204,13 @@ def create(request):
                     has_prices=files.cleaned_data["has_prices"],
                 )
             )
-            _report_created(request, created, len(added))
+            # Notée depuis le planning : on y revient, à la même semaine ou au même jour, avec un
+            # lien vers la fiche (recette R25-4, D-830) ; « déjà fait » garde sa fiche.
+            planning_url = back.came_from(request, *planning_person.VIEWS)
+            to_planning = bool(planning_url) and created.outcome != creation.DONE
+            _report_created(request, created, len(added), linked=to_planning)
+            if to_planning:
+                return redirect(planning_url)
             target = reverse("interventions:detail", kwargs={"number": created.intervention.number})
             # Travail déjà fait : ses heures ne sont pas créées (D-461) ; la fiche propose de les
             # ajouter (cahier de recette, V3).
@@ -226,9 +234,14 @@ def _and_list(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " et " + names[-1]
 
 
-def _report_created(request, created, attached: int) -> None:
-    """Ce qui a été fait (FR-014), puis une alerte par chevauchement et par absence."""
+def _report_created(request, created, attached: int, *, linked: bool = False) -> None:
+    """Ce qui a été fait (FR-014), puis une alerte par chevauchement et par absence ; ``linked`` :
+    le numéro mène à la fiche (retour au planning)."""
     job = created.intervention
+    name = job.number
+    if linked:
+        sheet = reverse("interventions:detail", kwargs={"number": job.number})
+        name = format_html('<a href="{}">{}</a>', sheet, job.number)
     files = ""
     if attached and created.outcome != creation.SAVED:
         plural = "s" if attached > 1 else ""
@@ -240,15 +253,24 @@ def _report_created(request, created, attached: int) -> None:
         names = _and_list([worker.display_name for worker in workers])
         messages.success(
             request,
-            f"Intervention {job.number} enregistrée et planifiée : {job.appointment.label()}, "
-            f"avec {names}.{files}",
+            format_html(
+                "Intervention {} enregistrée et planifiée : {}, avec {}.{}",
+                name,
+                job.appointment.label(),
+                names,
+                files,
+            ),
         )
     elif created.outcome == creation.TO_PLAN:
         missing = "un intervenant" if job.appointment else "la date"
         messages.info(
             request,
-            f"Intervention {job.number} enregistrée : elle reste à planifier, il manque "
-            f"{missing}.{files}",
+            format_html(
+                "Intervention {} enregistrée : elle reste à planifier, il manque {}.{}",
+                name,
+                missing,
+                files,
+            ),
         )
     elif created.outcome == creation.DONE:
         messages.success(
@@ -258,7 +280,8 @@ def _report_created(request, created, attached: int) -> None:
         )
     else:
         messages.success(
-            request, f"Intervention {job.number} enregistrée{with_attachments(attached)}."
+            request,
+            format_html("Intervention {} enregistrée{}.", name, with_attachments(attached)),
         )
     for conflict in created.conflicts:
         messages.warning(request, conflict.message())

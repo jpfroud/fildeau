@@ -400,6 +400,30 @@ def test_other_journal_lines_are_not_activities(bureau):
     assert [a.text for a in activities.latest(Intervention.objects.all())] == ["Demande reçue"]
 
 
+def test_back_to_invoicing_and_the_bexio_invoice_are_named(bureau):
+    """R23-17 : « Remettre à facturer » n'est pas une intervention terminée, et la facture passée
+    toute seule par bexio se lit aussi."""
+    job = factories.intervention(bureau)
+    for action, actor, old, new in (
+        ("bexio.invoiced", None, Status.TERMINEE, Status.FACTUREE),
+        ("intervention.status", bureau, Status.FACTUREE, Status.TERMINEE),
+    ):
+        record(
+            action,
+            actor=actor,
+            object_type="intervention",
+            object_id=job.pk,
+            field="status",
+            old_value=old.label,
+            new_value=new.label,
+        )
+    found = activities.latest(Intervention.objects.all())
+    assert [(a.text, a.who) for a in found[:2]] == [
+        ("Remise à facturer", bureau.display_name),
+        ("Intervention facturée", "Système"),
+    ]
+
+
 def test_without_the_hours_app_the_counter_shows_entered_minutes_without_link(
     login_client, bureau, technicien
 ):

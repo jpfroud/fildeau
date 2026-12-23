@@ -43,6 +43,13 @@ def _week(field):
 
 def _days(page):
     """(jour, aujourd'hui, raison, cartes) de chaque jour montré, dans l'ordre."""
+    # Un jour passé replié (recette R30-6, D-832) se lit comme les autres.
+    page = re.sub(
+        r'<details class="week-fold"><summary class="day"><h3>([^<]+)</h3>.*?</summary>',
+        r'<h3 class="day">\1</h3>',
+        page,
+        flags=re.S,
+    )
     found = DAY.findall(page)
     return [(name, bool(today), note, bool(cards)) for name, today, note, cards in found]
 

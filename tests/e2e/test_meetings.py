@@ -197,6 +197,8 @@ def test_the_office_notes_and_removes_a_meeting_on_the_phone(page: Page, width: 
     page.get_by_label(_label("Lieu")).fill(f"Rue {WIDE} 12, Exempleville")
     page.get_by_role("button", name="Enregistrer le rendez-vous").click()
     expect(page.get_by_text("Rendez-vous enregistré.")).to_be_visible()
+    # De nouveau au planning (recette R25-4, D-830) : la fiche est à un geste.
+    page.get_by_role("link", name="Voir la fiche").click()
     expect(page.locator(".meeting-title")).to_contain_text(title)
     _not_wide(page, "la fiche", width)
     for name in ("Modifier", "Retirer le rendez-vous"):

@@ -55,6 +55,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
                 <span class="day-item-meta">{% if site.closed %}<strong class="bar-urgent">Fermé : à déplacer</strong>{% dot %}{% endif %}{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{% if site.span.done %}<strong class="bar-done">Terminée</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
                 <span class="day-people">{% for marker in site.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
               </a>
+              {% for sentence in site.away %}<p class="day-item-absent i-alert">{{ sentence }}</p>{% endfor %}
             </li>
           {% endfor %}
         </ul>

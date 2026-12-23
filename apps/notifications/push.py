@@ -102,6 +102,9 @@ def _device(notification: Notification, number: str) -> str:
         for start, said in LEAVE_DEVICE:
             if notification.text.startswith(start):
                 return said
+    # Fin annoncée trop tard par un sous-traitant : l'étape n'est pas encore en retard (R39-11).
+    if notification.kind == Kind.WORKSITE_LATE and ", fin annoncée le " in notification.text:
+        return f"Fin de chantier repoussée n° {number}"
     return push_text(notification.kind, number)
 
 

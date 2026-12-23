@@ -426,13 +426,13 @@ def register_presences(reader: PresenceReader) -> PresenceReader:
     return reader
 
 
-def presences(workers: Iterable, day) -> dict[int, object]:
-    """État du jour de chaque employé ; vide sans lecteur inscrit. Un sous-traitant n'en a pas :
-    l'application ne sait pas quand il travaille."""
+def presences(workers: Iterable, day, *, at=None) -> dict[int, object]:
+    """État du jour de chaque employé (du moment ``at``, s'il est donné) ; vide sans lecteur
+    inscrit. Un sous-traitant n'en a pas : l'application ne sait pas quand il travaille."""
     employees = [worker for worker in workers if not worker.is_subcontractor]
     found: dict[int, object] = {}
     for reader in _presence_readers:
-        found.update(reader(employees, day))
+        found.update(reader(employees, day, at=at))
     return found
 
 

@@ -14,6 +14,7 @@ seulement quand elle est rendue (lot F7, ``finance.InvoiceLines``).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 from django.db.models import Count, Q, Window
@@ -32,6 +33,9 @@ from .models import Step, Worksite, step_last_day
 # la colonne de droite tienne à côté du planning sur 1280 × 720 (D-207, D-138).
 DEADLINE_ROWS = 3
 RUNNING_ROWS = 3
+# Au plus douze échéances envoyées au tableau de bord : « core/dash_fill.js » en montre autant que
+# la colonne de droite a de place, puis « et n autres » (recette R23-7, D-829).
+DEADLINES_READ = 12
 # Gabarits des blocs, inclus par les pages du planning (``Box``).
 DEADLINES_BOX = "worksites/_deadlines_box.html"
 RUNNING_BOX = "worksites/_running_box.html"
@@ -132,28 +136,37 @@ class Provider:
         « Chantiers en cours (n) » et « Chantiers terminés (n) » si ``boxes``."""
         pending = Worksite.objects.filter(cancelled_at__isnull=True, invoice_reference="")
         rows = list(sheets.rows(pending, today) if boxes else pending.with_progress(today))
-        running, finished = [], []
+        running, finished, late = [], [], 0
         for row in rows:
             summary = states.summary(row, today)
+            late += summary.late
             if summary.state == states.RUNNING:
                 running.append(row)
             elif summary.state == states.FINISHED:
                 finished.append(row)
         list_url = reverse("worksites:list")
+        deadlines_url = reverse("worksites:deadlines")
         found = OfficeSites(
             running=len(running),
             running_url=f"{list_url}?etat=en-cours",
             to_invoice=len(finished),
+            late=late,
+            deadlines_url=deadlines_url,
         )
         if not boxes:
             return found
-        return OfficeSites(
-            running=found.running,
-            running_url=found.running_url,
-            to_invoice=found.to_invoice,
+        lines = deadlines(today)
+        return replace(
+            found,
             deadlines_box=Box(
                 DEADLINES_BOX,
-                {"lines": deadlines(today), "list_url": list_url, "shown": DEADLINE_ROWS},
+                {
+                    "lines": lines[:DEADLINES_READ],
+                    "total": len(lines),
+                    "list_url": deadlines_url,
+                    "shown": DEADLINE_ROWS,
+                    "tall": DEADLINE_ROWS + MORE_ROWS,
+                },
             ),
             running_box=Box(
                 RUNNING_BOX,
@@ -259,11 +272,11 @@ class Deadline:
 
 
 def deadlines(today: date) -> list[Deadline]:
-    """Étapes à finir des chantiers ni annulés ni facturés, offres à rendre ni rendues ni
+    """Toutes les étapes à finir des chantiers ni annulés ni facturés, offres à rendre ni rendues ni
     retirées (spécification 025, FR-012) et entretiens en retard, sur une seule ligne (R08-10,
     D-780) : en retard d'abord (leur date est passée), puis par date ; une étape avant une offre
-    du même jour ; trois (FR-051, D-207), et deux de plus pour un écran assez haut (décision 30) :
-    le gabarit marque celles après ``DEADLINE_ROWS``."""
+    du même jour. Le tableau de bord en montre les premières, la page « Échéances » toutes (recette
+    R26-3, D-829)."""
     steps = (
         Step.objects.filter(
             removed_at__isnull=True,
@@ -272,12 +285,12 @@ def deadlines(today: date) -> list[Deadline]:
             worksite__invoice_reference="",
         )
         .select_related("worksite")
-        .order_by("end_date", "start_date", "pk")[: DEADLINE_ROWS + MORE_ROWS]
+        .order_by("end_date", "start_date", "pk")
     )
     lines = [Deadline(step, today) for step in steps]
-    offers = meetings.open_offers()[: DEADLINE_ROWS + MORE_ROWS]
+    offers = meetings.open_offers()
     lines += [Deadline.of_offer(offer, today) for offer in offers]
     if late := _late_visits(today):
         lines.append(Deadline.of_visits(late, today))
     lines.sort(key=lambda line: (line.end, line.offer))
-    return lines[: DEADLINE_ROWS + MORE_ROWS]
+    return lines

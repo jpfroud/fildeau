@@ -43,7 +43,7 @@ from .availability import (
     lines_for,
 )
 from .colors import Marker, markers
-from .models import IN_PLANNING, Assignment, Intervention, Meeting, Status
+from .models import IN_PLANNING, AbsenceReason, Assignment, Intervention, Meeting, Status
 
 # Repères montrés dans une case du mois ; au-delà, « +N » (FR-003). Quatre au bureau (un nom par
 # ligne) et au planning d'une personne ; deux rangées de quatre à la tablette, où la case a la
@@ -51,6 +51,8 @@ from .models import IN_PLANNING, Assignment, Intervention, Meeting, Status
 # les deux « +N », que la feuille de style choisit selon la largeur.
 MAX_CHIPS = 4
 WIDE_CHIPS = 8
+# Au planning d'une personne, ce qu'elle fait ce jour-là : trois lignes, puis « +N » (D-832).
+MAX_WORKS = 3
 
 
 def month_from(value, *, today: date | None = None) -> date:
@@ -230,6 +232,22 @@ class MonthDay:
     offers: int = 0
     # Moments des étapes d'une partie du jour (spec 024, FR-010), par personne : « matin ».
     on_site_when: dict[int, str] = field(default_factory=dict)
+    # Au planning d'une personne : ce qu'elle fait (``planning_person.Work``, D-832) ; None sinon.
+    works: list | None = None
+
+    @property
+    def shown_works(self) -> list:
+        return (self.works or [])[:MAX_WORKS]
+
+    @property
+    def more_works(self) -> int:
+        return max(0, len(self.works or []) - MAX_WORKS)
+
+    @property
+    def dots(self) -> list[Chip]:
+        """Au téléphone, sous le nombre (recette R24-3, D-832) : jusqu'à quatre points à la couleur
+        de chaque personne, puis « +3 » (``more``)."""
+        return self.chips[:MAX_CHIPS]
 
     @property
     def chips(self) -> list[Chip]:
@@ -280,6 +298,9 @@ class MonthDay:
             head += f", fermé : {self.holiday}"
         elif self.closed:
             head += ", jour fermé"
+        if self.works is not None:
+            found = [work.sentence for work in self.works]
+            return f"{head} : {' ; '.join(found) if found else 'rien de prévu'}."
         details = []
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
@@ -357,7 +378,7 @@ def _month_marks(day, marks, away_all_day, busy, in_meeting, on_site, absent) ->
     }
 
 
-def month(first: date, *, today: date | None = None) -> Month:
+def month(first: date, *, today: date | None = None, extra=()) -> Month:
     """La grille du lundi au dimanche qui couvre le mois, avec les repères de chaque jour."""
     today = today or planning.today()
     last = first.replace(day=monthrange(first.year, first.month)[1])
@@ -369,7 +390,7 @@ def month(first: date, *, today: date | None = None) -> Month:
     # Absents toute la journée (recette R47-1, D-626) : comptés et montrés absents même avec un
     # travail à leur nom, qui est alors à redonner.
     away_all_day = {day: set() for day in days}
-    people = {}
+    people = {person.pk: person for person in extra}  # le planning d'une personne (D-832)
     for assignment in _in_planning(start, end).select_related("worker", "intervention"):
         people[assignment.worker_id] = assignment.worker
         for day in _covered(Appointment.of(assignment.intervention), start, end):
@@ -607,11 +628,17 @@ class _DaySources:
     steps: list = field(default_factory=list)
 
 
-def _sources(day: date, today: date) -> _DaySources:
-    assignments = list(
-        _in_planning(day, day).select_related("worker", "intervention__location__building")
-    )
-    absences = list(in_force(day, day))
+def _sources(day: date, today: date, *, extra=(), leaving=None) -> _DaySources:
+    """``extra`` : des personnes à montrer même sans rien ce jour-là, le bureau compris, avec leurs
+    congés (rendez-vous, planning d'une personne) ; ``leaving`` : l'intervention ou le rendez-vous
+    qu'on déplace, qui n'est pas un autre travail (recette R27-1)."""
+    in_planning = _in_planning(day, day)
+    if isinstance(leaving, Intervention):
+        in_planning = in_planning.exclude(intervention=leaving)
+    assignments = list(in_planning.select_related("worker", "intervention__location__building"))
+    extra = {person.pk: person for person in extra if not person.is_subcontractor}
+    office = [pk for pk, person in extra.items() if not person.is_field_worker]
+    absences = [*in_force(day, day), *meetings.office_absences(office, day, day)]
     hours = _hours()
     day_hours = hours.get(day.weekday()) if hours else None
     closed = closures.closed_days(day, day)
@@ -626,11 +653,13 @@ def _sources(day: date, today: date) -> _DaySources:
         worker.pk: worker
         for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
     }
+    people |= extra
     for item in (*assignments, *absences):
-        people.setdefault(item.worker_id, item.worker)
+        if item.worker_id not in people:
+            people[item.worker_id] = item.worker
     # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne ce jour-là.
     found = list(meetings.in_period(day, day))
-    held = [meeting for meeting in found if not meeting.is_offer]
+    held = [meeting for meeting in found if not meeting.is_offer and meeting != leaving]
     for meeting in held:
         for person in meeting.people.all():
             people.setdefault(person.pk, person)
@@ -699,7 +728,9 @@ def _worker_days(
             works[person.pk].append(work)
     offs: dict[int, list[DayAbsence]] = defaultdict(list)
     for absence in sources.absences:
-        reason = absence.get_reason_display().lower() if reasons else ""
+        # « Absent » ou « Congé », jamais un autre motif au planning (recette R28-8, D-830).
+        on_leave = reasons and absence.reason == AbsenceReason.CONGE
+        reason = AbsenceReason.CONGE.label.lower() if on_leave else ""
         offs[absence.worker_id].append(DayAbsence(absence.period, reason))
     day_hours, closed = sources.day_hours, sources.closed
     workers = []
@@ -726,11 +757,14 @@ def _worker_days(
     return workers
 
 
-def worker_lines(day: date, *, reasons: bool = False, today: date | None = None) -> dict:
+def worker_lines(
+    day: date, *, reasons: bool = False, today: date | None = None, extra=(), leaving=None
+) -> dict:
     """La journée de chaque intervenant (spéc. 023, D-460, D-462) : les lignes de la vue du jour
     en mots courts (« En intervention le matin », lignes identiques réunies, D-468), sans le
-    motif des absences par défaut ; ``{identifiant du compte: [Line]}``."""
-    sources = _sources(day, today or planning.today())
+    motif des absences par défaut ; ``{identifiant du compte: [Line]}``. ``extra`` et ``leaving`` :
+    voir ``_sources``."""
+    sources = _sources(day, today or planning.today(), extra=extra, leaving=leaving)
     return {
         worker.marker.worker.pk: worker.lines
         for worker in _worker_days(sources, day, reasons=reasons, brief=True)
@@ -752,6 +786,13 @@ def _step_visit(span, team: list, *, stranded: bool) -> Visit:
 def _away(visit: Visit, sources: _DaySources, day: date) -> tuple:
     """Les personnes du rendez-vous absentes à ce moment-là, ou qui ne travaillent pas ce
     moment-là (recette R28-6, D-626) : ``(identifiant, phrase)``, dans l'ordre du rendez-vous."""
+    if visit.site:
+        # Une étape de son équipe : seulement un jour où il ne travaille pas du tout (R28-21).
+        return tuple(
+            (marker.worker.pk, f"{marker.name} ne travaille pas ce jour-là")
+            for marker in visit.people
+            if sources.worked.of(marker.worker.pk, day).none
+        )
     span = visit.meeting.span() if visit.meeting else Appointment.of(visit.intervention)
     found = []
     for marker in visit.people:
@@ -763,10 +804,10 @@ def _away(visit: Visit, sources: _DaySources, day: date) -> tuple:
     return tuple(found)
 
 
-def day(day: date, *, today: date | None = None) -> DayView:
+def day(day: date, *, today: date | None = None, extra=()) -> DayView:
     """Les rendez-vous d'un jour dans l'ordre, puis l'état de chaque intervenant (FR-017)."""
     today = today or planning.today()
-    sources = _sources(day, today)
+    sources = _sources(day, today, extra=extra)
     marks = sources.marks
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
     # Les rendez-vous de chaque personne, pour voir qui est pris deux fois en même temps (N-G2).
@@ -820,11 +861,7 @@ def day(day: date, *, today: date | None = None) -> DayView:
     clashing = _clashing(taken)
     visits = sorted(
         (
-            visit
-            if visit.site
-            else replace(
-                visit, clashes=clashing.get(key, frozenset()), away=_away(visit, sources, day)
-            )
+            replace(visit, clashes=clashing.get(key, frozenset()), away=_away(visit, sources, day))
             for key, visit in keyed
         ),
         key=lambda visit: visit.order,

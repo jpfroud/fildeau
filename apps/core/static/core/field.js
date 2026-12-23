@@ -541,3 +541,21 @@
     }
   });
 })();
+
+/* L'heure de fin se propose une heure après le début (recette R26-1, D-830), tant qu'elle est vide
+   ou qu'elle est restée celle proposée. */
+(function () {
+  "use strict";
+
+  document.addEventListener("change", function (event) {
+    var start = event.target;
+    var end = start && start.dataset && start.dataset.proposesEnd ? document.getElementById(start.dataset.proposesEnd) : null;
+    var parts = /^([0-9]{2}):([0-9]{2})/.exec(start && start.value ? start.value : "");
+    if (!end || !parts || (end.value && end.value !== end.dataset.proposed)) {
+      return;
+    }
+    var minutes = Math.min(Number(parts[1]) * 60 + Number(parts[2]) + 60, 23 * 60 + 59);
+    end.value = String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+    end.dataset.proposed = end.value;
+  });
+})();

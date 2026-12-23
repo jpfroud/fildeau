@@ -11,9 +11,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.interventions import library, sites
+from apps.interventions import library, meetings, sites
 from apps.interventions.context_processors import shell
-from apps.interventions.models import Status
+from apps.interventions.models import MeetingKind, Status
 from apps.worksites import services
 from apps.worksites.provider import PROVIDER
 from tests import factories
@@ -36,7 +36,7 @@ def office(login_client, bureau):
 
 def _tiles(page):
     pattern = r'<span class="count">([^<]+)</span> <span class="label">([^<]+)</span>'
-    return {label: count for count, label in re.findall(pattern, page)}
+    return {label: count for count, label in re.findall(pattern, page.replace("&shy;", ""))}
 
 
 def _running(actor, name, *, last=0, late=False):
@@ -90,21 +90,64 @@ def test_deadlines_show_three_steps_late_first(office, bureau):
     page = office.get(reverse("home")).content.decode()
     block = page[page.index('id="echeances"') :]
     block = block[: block.index("</section>")]
-    # N-G6 (look-c n° 7) : le nom du chantier cède avant l'étape ; « Chantier » seulement lu.
+    # R23-1 (D-829) : le nom du chantier se lit toujours ; « Chantier » seulement lu.
     labels = re.findall(
         r'<span class="visually-hidden">Chantier </span><span class="ws-deadline-site">'
-        r'Villa Échéances –</span><span class="ws-deadline-step">([^<]+)</span>',
+        r'Villa Échéances&nbsp;–</span> <span class="ws-deadline-step">([^<]+)</span>',
         block,
     )
-    assert labels == ["Retard", "Étape 0", "Étape 1", "Étape 2", "Étape 3"]
-    marks = re.findall(r'<li( class="dash-more")?>\s*<a class="dash-row ws-deadline', block)
-    assert marks == ["", "", "", ' class="dash-more"', ' class="dash-more"']
+    assert labels[:5] == ["Retard", "Étape 0", "Étape 1", "Étape 2", "Étape 3"]
+    marks = re.findall(r'<li( class="[^"]+")?>\s*<a class="dash-row ws-deadline', block)
+    more, rest = ' class="dash-more"', ' class="dash-rest"'
+    assert marks == ["", "", "", more, more, *[rest] * (len(labels) - 5)]
     assert 'title="Chantier Villa Échéances – Retard"' in block
     assert block.count("ws-deadline--late") == 1 and "En retard" in block
     assert "Finie" not in block and "Annulée" not in block
-    # « Voir tout » vers la liste des chantiers (FR-051).
-    see_all = f'<a class="see-all ws-see-all" href="{reverse("worksites:list")}">'
-    assert see_all + '<span class="visually-hidden">Voir tout : la liste des chantiers' in block
+    # « Voir tout » vers toutes les échéances (R26-3, D-829).
+    see_all = f'<a class="see-all ws-see-all" href="{reverse("worksites:deadlines")}">'
+    assert see_all + '<span class="visually-hidden">Voir tout : les échéances' in block
+
+
+def test_all_the_deadlines_are_on_the_dashboard_and_on_their_page(
+    office, bureau, technicien, login_client
+):
+    """R26-3, R23-7 (D-829) : une offre lointaine se trouve sur la page des échéances ; au tableau
+    de bord, les lignes au-delà de cinq attendent la place, avec leur nombre."""
+    site = make.worksite(bureau, name="Villa des Lignes")
+    for n in range(6):
+        make.step(site, bureau, label=f"Étape {n}", start=MONDAY, end=MONDAY + timedelta(days=n))
+    meetings.create_meeting(
+        actor=bureau,
+        people=[],
+        kind=MeetingKind.OFFRE,
+        title="Chauffage fictif",
+        start_date=MONDAY + timedelta(days=40),
+        end_date=None,
+        slot="",
+        start_time=None,
+        end_time=None,
+        place="",
+        note="",
+    )
+    page = office.get(reverse("home")).content.decode()
+    block = page[page.index('id="echeances"') :]
+    block = block[: block.index("</section>")]
+    assert 'data-fill="7"' in block and block.count('<li class="dash-rest">') == 2
+    found = office.get(reverse("worksites:deadlines")).content.decode()
+    assert found.count('class="dash-row ws-deadline') == 7
+    assert "Offre à rendre – Chauffage fictif" in found
+    assert login_client(technicien).get(reverse("worksites:deadlines")).status_code == 403
+
+
+def test_the_phone_home_says_what_is_urgent_or_late(office, bureau):
+    """R23-4 (D-829) : en rouge au-dessus de l'accès rapide, seulement s'il y en a."""
+    assert "home-alerts" not in office.get(reverse("home")).content.decode()
+    _running(bureau, "Villa en retard", late=True, last=-2)
+    factories.intervention(bureau, priority="urgent")
+    page = office.get(reverse("home")).content.decode()
+    alerts = page[page.index('class="home-alerts"') : page.index('id="acces-rapide"')]
+    assert ">1 urgente</a>" in alerts and ">1 chantier en retard</a>" in alerts
+    assert reverse("worksites:deadlines") in alerts
 
 
 def test_running_block_shows_three_closest_ends(office, bureau):

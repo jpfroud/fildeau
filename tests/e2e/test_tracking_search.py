@@ -106,3 +106,33 @@ def test_desk_filter_row_spacing_is_even(page: Page, width: int):
     top = page.locator('label[for="id_etat"]').bounding_box()["y"] - frame["y"]
     bottom = frame["y"] + frame["height"] - max(b["y"] + b["height"] for b in boxes)
     assert abs(top - bottom) <= 2, (top, bottom)
+
+
+@pytest.mark.browser_context_args(viewport={"width": 1280, "height": 900})
+def test_export_opens_at_the_first_click_after_a_typed_search(page: Page):
+    """Recette R22-13 : la liste se met à jour quand on quitte le champ ; « Exporter », hors de la
+    partie remplacée, garde le clic, et ses liens suivent la recherche."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/suivi/?etat=toutes")
+    search = page.get_by_role("searchbox", name="Rechercher une intervention")
+    search.click()
+    page.keyboard.type("Planning")
+    page.locator("details.list-exports > summary").click()
+    link = page.get_by_role("link", name="Exporter vers Excel", exact=True)
+    expect(link).to_be_visible()
+    expect(link).to_have_attribute("href", re.compile(r"[?&]q=Planning(&|$)"))
+
+
+@pytest.mark.browser_context_args(viewport={"width": 412, "height": 900})
+def test_the_worksites_follow_what_is_typed(page: Page):
+    """Recette R36-2 : la liste des chantiers suit la recherche, sans « Entrée »."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/chantiers/")
+    search = page.get_by_role("searchbox", name="Rechercher un chantier")
+    search.click()
+    page.keyboard.type("introuvable")
+    expect(page.locator("#ws-results")).to_contain_text("Aucun chantier ne correspond")
+    expect(page).to_have_url(re.compile(r"[?&]q=introuvable(&|$)"))
+    expect(search).to_be_focused()
+    page.get_by_role("link", name="Effacer la recherche").click()
+    expect(search).to_have_value("")

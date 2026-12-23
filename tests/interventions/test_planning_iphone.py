@@ -130,7 +130,7 @@ def test_the_month_page_writes_the_counts_and_the_helmet(office, bureau, technic
     assert "ws-chip i-helmet" in page
     assert "Repère avec un casque : sur chantier." in page
     assert "Repère vert" not in page
-    assert "Chiffre plein : les personnes prises ce jour-là" in page
+    assert "Chiffre sur fond clair : les personnes prises ce jour-là" in page
 
 
 def test_the_planning_of_one_person_keeps_its_markers(office, bureau, technicien):

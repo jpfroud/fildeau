@@ -86,6 +86,7 @@
   --amber-fill: #2a1f04;
   --amber-text: #ffd85a;
   --warning: #f5c400;
+  --away: #ffab4a; /* une personne absente, au choix des personnes */
   /* Rond rouge d'un nombre (menu, onglets, cloche, accès rapide, discussions) : éclairé par le
      haut, assez sombre derrière le chiffre blanc (4,5 pour 1 au moins, I-19). */
   --count-disc: linear-gradient(180deg, #f8221c, #e40807 28%, #de0405);
@@ -3321,6 +3322,8 @@ table.row-table td.iv-cell { display: none; }
   font-weight: 700;
   white-space: nowrap;
 }
+/* Une phrase entière dans la pastille : elle passe à la ligne au téléphone étroit (recette R39-12). */
+.status.status--wraps { padding-block: 0.25rem; border-radius: 1rem; line-height: 1.25; white-space: normal; }
 .status::before, .urg-state::before {
   content: "";
   flex: none;
@@ -3719,6 +3722,7 @@ form.filters .filter-grid .field > label { align-self: end; }
 /* « Exporter » du « Suivi » (N-G11, décision 23) : un seul bouton, replié, sous la liste ; ses
    choix et leur phrase s'ouvrent dessous. */
 details.list-exports { margin: 0.9rem 0 0; }
+details.list-exports:has(> #tracking-exports:empty) { display: none; }
 details.list-exports > summary { list-style: none; }
 details.list-exports > summary::-webkit-details-marker { display: none; }
 .list-exports-choices { margin-top: 0.6rem; }
@@ -4230,7 +4234,15 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
    tablette et sur un écran bas, elles restent cachées ; « Voir tout » mène à toutes. Au-delà de
    1440 px de large, la page grandit (D-726) et ses rangées avec : la hauteur demandée aussi, de
    10 % jusqu'à 1680 px, de 20 % ensuite. */
-.dash-more { display: none; }
+.dash-more, .dash-rest { display: none; }
+/* Avec « core/dash_fill.js » (recette R23-7, D-829) : la colonne de droite montre ses lignes tant
+   qu'elles tiennent à côté du planning (« is-fit »), puis « et 2 autres ». Le temps de la mesure,
+   chaque carte a sa hauteur propre. */
+.dash-others { display: flex; align-items: center; min-height: 1.5rem; padding: 0 0.6rem; color: var(--cyan); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
+.dash-others[hidden], .dashboard .see-all[hidden] { display: none; }
+@media (hover: hover) { .dash-others:hover { text-decoration: underline; } }
+.dash-planning.is-measured, .dash-side.is-measured { align-self: start; }
+.dashboard .dash-side.is-measured > * { flex: none; }
 @media (min-width: 64rem) and (max-width: 90rem) and (min-height: 55rem), (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 60.5rem), (min-width: 105.01rem) and (min-height: 66rem) {
   .dash-side .dash-more { display: block; }
   .dash-side .see-all.dash-short-only { display: none; }
@@ -4241,17 +4253,21 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
      et la page défilait de 102 px (réunion des lots). */
   .dashboard .dash-planning { min-height: calc(max(13rem, 100vh - 36.25rem) + 3.375rem); }
 }
+@media (min-width: 64rem) {
+  .dash-side.is-filled :is(.dash-more, .dash-rest) { display: none; }
+  .dash-side.is-filled li.is-fit { display: block; }
+}
 /* Dès que l'écran est plus haut que la maquette, « Échéances chantiers » ne finit plus par un vide à côté
    du planning (D-726) : ses deux lignes de plus se montrent dès qu'elles tiennent sous deux urgentes
    (sauf avec « Mes rendez-vous » dessous, et sauf au doigt, où une ligne est plus haute), puis ses
    lignes prennent la hauteur qui reste, jusqu'à 3,2 rem chacune. */
 @media screen and (min-width: 64rem) and (max-width: 90rem) and (min-height: 51rem) and (pointer: fine), screen and (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 54rem), screen and (min-width: 105.01rem) and (min-height: 57rem) {
-  .dash-side:not(:has(> .my-meetings)) .ws-deadlines .dash-more { display: block; }
+  .dash-side:not(.is-filled, :has(> .my-meetings)) .ws-deadlines .dash-more { display: block; }
 }
 @media screen and (min-width: 64rem) and (min-height: 46rem) {
   .dash-side > .ws-deadlines { display: flex; flex-direction: column; }
   .dash-side .ws-deadline-rows { flex: 1 0 auto; grid-auto-rows: auto; max-height: calc(var(--lines, 5) * 3.2rem); }
-  .dash-side .ws-deadline-rows > li { min-height: 2rem; }
+  .dash-side .ws-deadline-rows > li { min-height: 2.1rem; }
 }
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }
@@ -4634,6 +4650,8 @@ table.planning tbody tr:last-child > * { border-bottom: 0; }
 @media (hover: hover) { table.planning tbody tr:hover > * { background: none; } }
 .worker { display: inline-flex; align-items: center; gap: 0.55rem; }
 .worker-name { text-wrap: balance; }
+/* « (bureau) » sous le nom, aligné avec lui (recette R29-5). */
+.worker-name > .hint { display: block; }
 /* Repère rond de l'intervenant, à sa couleur (D-073), comme l'avatar de la maquette. */
 table.planning th[scope="row"] .chip {
   flex: none;
@@ -4727,6 +4745,14 @@ table.planning td.lane { position: relative; }
    rangée, et une barre de défilement se posait sur le planning. */
 .slots a { display: block; height: 100%; min-height: 0; }
 .lane .bars { position: relative; pointer-events: none; }
+/* Demi-journée non travaillée d'un temps partiel (recette R44-1, D-831) : hachures claires d'un jour
+   fermé ; au-dessus des barres, elles se lisent aussi sur un chantier qui la couvre. */
+.off-halves { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: repeat(var(--halves), minmax(0, 1fr)); pointer-events: none; }
+.off-half { grid-row: 1; background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.11) 6px 12px); }
+@media (max-width: 47.99rem) { .off-halves { display: none; } }
+/* « Vous êtes en congé aujourd'hui » (recette R28-12, D-831). */
+.notice.away-today { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
+.away-today::before { flex: none; width: 1.3rem; height: 1.3rem; background-color: currentColor; }
 .lane .bars > .bar { pointer-events: auto; }
 @media (hover: hover) {
   .slots a:hover { background: rgba(0, 150, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(34, 211, 245, 0.45); }
@@ -5094,6 +5120,28 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
    avec toute son équipe, les absents sur une ligne ; les jours passés de la semaine en cours sont
    repliés. La grille reste dès 768 px (la pile par intervenant ci-dessus ne sert plus qu'au tableau
    de bord). Toutes les tailles ici. */
+.day-items { display: grid; gap: 0.5rem; margin: 0; padding: 0 0.9rem 0.75rem; list-style: none; }
+a.day-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; row-gap: 0.1rem; align-items: center; min-height: 44px; padding: 0.45rem 0.7rem; border-radius: 9px; color: #f2f8ff; text-decoration: none; }
+a.day-item::before { grid-row: 1 / span 4; align-self: start; margin-top: 0.15rem; }
+a.day-item > span { grid-column: 2; min-width: 0; }
+a.day-item--maintenance { background: linear-gradient(180deg, #8a52f2 0%, #6834c8 22%, #3d1b84 50%, #5c2cb0 78%, #7d47e2 100%); border-color: #b48cff; box-shadow: 0 0 8px rgba(150, 90, 255, 0.65), inset 0 0 6px rgba(200, 170, 255, 0.35); }
+a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
+.day-item-when { font-size: 0.875rem; font-weight: 700; }
+.day-item-what { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.day-item-meta { color: #dbe9f7; font-size: 0.8rem; overflow-wrap: anywhere; }
+.day-people { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.15rem; font-size: 0.875rem; }
+.day-person { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
+/* « Liste » du planning d'une personne (recette R29-2, D-832) : les mêmes lignes, à toute largeur. */
+.day-item--away { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; padding: 0.45rem 0.7rem; border: 1.5px dashed rgba(214, 228, 238, 0.55); border-radius: 9px; }
+.day-item--away::before { grid-row: 1 / span 4; margin-top: 0.15rem; }
+.day-item--away > span { grid-column: 2; }
+.plan-day-now { display: inline-block; margin-right: 0.2rem; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; vertical-align: 0.08em; background: rgba(92, 200, 255, 0.2); color: var(--accent); }
+.plan-day-fold { flex: none; color: #b7c9d6; }
+.plan-day-fold::before { transition: transform 0.15s ease; }
+:is(.plan-day, .week-fold)[open] .plan-day-fold::before { transform: rotate(90deg); }
+.person-list { max-width: 48rem; margin-top: 1rem; }
+.person-list .day-items { padding-inline: 0; }
+.person-list-day { margin: 0.75rem 0 0.4rem; font-size: 1rem; }
 .plan-days { display: none; }
 @media (max-width: 47.99rem) {
   .planning-card .table-wrap:has(> table.planning:not(.planning--compact)) { display: none; }
@@ -5103,25 +5151,11 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   .plan-day > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; min-height: 44px; padding: 0.5rem 0.9rem; cursor: pointer; list-style: none; }
   .plan-day > summary::-webkit-details-marker { display: none; }
   .plan-day--closed > summary { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.05) 6px 12px); }
+  .plan-day--closed > .day-items { padding-top: 0.6rem; } /* sous le bandeau hachuré (R24-7) */
   .plan-day-title { flex: 1 1 0; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
-  .plan-day-now, .plan-day-closed { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; vertical-align: 0.08em; }
-  .plan-day-now { margin-right: 0.2rem; background: rgba(92, 200, 255, 0.2); color: var(--accent); }
+  .plan-day-closed { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; vertical-align: 0.08em; }
   .plan-day-closed { margin-left: 0.2rem; border: 1px solid rgba(214, 228, 238, 0.4); color: #d4e0e9; }
-  .plan-day-fold { flex: none; color: #b7c9d6; }
-  .plan-day-fold::before { transition: transform 0.15s ease; }
-  .plan-day[open] .plan-day-fold::before { transform: rotate(90deg); }
   .plan-day-sum { flex: 1 0 100%; order: 3; color: #b7c9d6; font-size: 0.8125rem; }
-  .day-items { display: grid; gap: 0.5rem; margin: 0; padding: 0 0.9rem 0.75rem; list-style: none; }
-  a.day-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; row-gap: 0.1rem; align-items: center; min-height: 44px; padding: 0.45rem 0.7rem; border-radius: 9px; color: #f2f8ff; text-decoration: none; }
-  a.day-item::before { grid-row: 1 / span 4; align-self: start; margin-top: 0.15rem; }
-  a.day-item > span { grid-column: 2; min-width: 0; }
-  a.day-item--maintenance { background: linear-gradient(180deg, #8a52f2 0%, #6834c8 22%, #3d1b84 50%, #5c2cb0 78%, #7d47e2 100%); border-color: #b48cff; box-shadow: 0 0 8px rgba(150, 90, 255, 0.65), inset 0 0 6px rgba(200, 170, 255, 0.35); }
-  a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
-  .day-item-when { font-size: 0.875rem; font-weight: 700; }
-  .day-item-what { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-  .day-item-meta { color: #dbe9f7; font-size: 0.8rem; overflow-wrap: anywhere; }
-  .day-people { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.15rem; font-size: 0.875rem; }
-  .day-person { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
   .day-away { margin: 0; padding: 0 0.9rem 0.75rem; color: #d4e0e9; font-size: 0.875rem; line-height: 1.7; }
   .day-away-lead { font-weight: 700; }
   .day-none { margin: 0; padding: 0 0.9rem 0.75rem; }
@@ -5152,7 +5186,9 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
     padding: 0 0.4rem;
     line-height: 1.2;
   }
-  table.planning a.bar-link::before { grid-area: icon; }
+  /* L'espace suit l'icône : sans elle, les deux lignes commencent au même endroit (recette R24-9). */
+  table.planning a.bar-link::before { grid-area: icon; margin-right: 0.35rem; }
+  table.planning a.bar-link { column-gap: 0; }
   table.planning .bar-place { grid-area: place; }
   table.planning .bar-time { display: block; grid-area: time; min-width: 0; overflow: hidden; color: #d7e9ff; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   table.planning .away-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "place" "time"; }
@@ -5228,6 +5264,17 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   .week-head:has(> .planning-adds) > .today-link { flex: none; }
   .week-head > .planning-adds { flex: none; margin-left: auto; }
 }
+/* Dès 80rem, « Nouveau rendez-vous » à côté de « Nouvelle intervention » dans la barre, plus seul
+   dessous (recette R25-16) ; en mots courts jusqu'à 1599 px, pour tenir sur une ligne. */
+.planning-bar .bar-meeting { display: none; }
+@media (min-width: 80rem) {
+  .planning-bar .bar-meeting { display: inline-flex; }
+  .week-head > .planning-adds { display: none; }
+}
+@media (min-width: 80rem) and (max-width: 99.99rem) {
+  .planning-bar .add-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .planning-bar .add-short { display: inline; }
+}
 @media (min-width: 64rem) {
   .planning-adds .head-add { display: none; }
   .week-head > .planning-adds { flex: none; margin-left: auto; }
@@ -5235,6 +5282,7 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
 /* Planning d'une seule personne (rang 15, D-483) : son nom sous la barre des vues et le retour à
    toute l'équipe, touché sur 44 px à toutes les tailles. */
 .planning-person { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: -0.35rem 0 0.75rem; }
+.planning-person strong { min-width: 0; overflow-wrap: anywhere; }
 .planning-person::before { flex: none; width: 1.15rem; height: 1.15rem; background-color: var(--cyan); }
 .planning-person a { display: inline-flex; align-items: center; min-height: var(--touch); }
 .tabs {
@@ -5455,9 +5503,28 @@ table.month + .legend { margin-top: 1rem; }
    (chiffre en pointillé) au lieu de quatre repères et « +N » ; les noms restent dans la phrase
    lue du jour et sur la page du jour. Le planning d'une personne garde son repère. */
 table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15em; vertical-align: -0.1em; }
-.day-count, .legend-counts { display: none; }
+.day-count, .legend-counts, .day-dots { display: none; }
+/* Un point par personne, à sa couleur, creux si elle est absente (recette R24-3, D-832). */
+.day-dot { width: 0.5rem; height: 0.5rem; background: var(--chip); border: 1.5px solid var(--chip); border-radius: 999px; }
+.day-dot--away { background: transparent; }
+/* Le mois d'une personne (recette R29-1, D-832) : ce qu'elle fait ; au téléphone, l'icône seule. */
+.month-works { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.month-work { --kind: 0, 112, 255; display: flex; align-items: center; gap: 0.3rem; min-width: 0; padding: 0.15rem 0.35rem; color: #f2f8ff; font-size: 0.75rem; font-weight: 600; line-height: 1.2; background: rgba(var(--kind), 0.28); border: 1px solid rgba(var(--kind), 0.85); border-radius: 6px; }
+.month-work::before { flex: none; width: 0.85rem; height: 0.85rem; }
+.month-work-name { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.month-work--site { --kind: 98, 171, 28; }
+.month-work--urgent, .month-work--late { --kind: 255, 70, 70; }
+.month-work--maintenance { --kind: 166, 124, 245; }
+.month-work--meeting { --kind: 60, 200, 180; }
+.month-work--away { color: #d4e0e9; background: transparent; border: 1px dashed rgba(214, 228, 238, 0.55); }
 @media (max-width: 47.99rem) {
-  table.month .chips--counted, .legend--counts ul, .legend--counts .legend-markers { display: none; }
+  .month-works { flex-flow: row wrap; }
+  .month-work { padding: 0.2rem; }
+  .month-work-name { display: none; }
+}
+@media (max-width: 47.99rem) {
+  table.month .chips--counted, .legend--counts .legend-markers { display: none; }
+  table.month .day-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 0.15rem; }
   table.month .day-count { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 0.3rem; }
   table.month .day-count > span {
     min-width: 1.5rem;
@@ -5470,7 +5537,7 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
     text-align: center;
   }
   table.month .count-taken { background: #dbe8f3; color: var(--bg-deep); }
-  table.month .count-away { border-style: dashed; color: #dbe8f3; }
+  table.month .count-away { color: #dbe8f3; }
   .legend--counts .legend-counts { display: block; }
 }
 
@@ -5492,11 +5559,16 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   /* Dans la colonne de gauche, l'heure et la barre sur une rangée, l'état et les intervenants
      dessous : la barre garde sa largeur au lieu de se serrer à côté de l'état. */
   .day-visits ol.appointments > li { grid-template-columns: 8.5rem max-content minmax(8rem, 1fr); }
-  .day-visits ol.appointments > li > .visit-bar { grid-column: 2 / -1; justify-self: start; width: min(100%, 27rem); }
+  .day-visits ol.appointments > li > .visit-bar { grid-column: 2 / -1; }
   .day-visits ol.appointments > li > .visit-state { grid-column: 2; }
 }
 /* Rendez-vous du jour : une rangée chacun, dans un panneau comme le planning de la semaine ;
    l'heure, la barre de la semaine (D-137) avec le numéro, l'état, puis les intervenants. */
+/* Grand écran : la largeur sert aussi à « Qui est disponible », sur deux colonnes (recette R25-3). */
+@media (min-width: 100rem) {
+  .day-sections { grid-template-columns: minmax(0, 1fr) minmax(36rem, 42rem); }
+  .day-sections .availability { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
 .appointments { gap: 0; background: rgba(1, 12, 21, 0.55); border: 1px solid var(--edge); border-radius: 12px; }
 .appointments > li {
   display: grid;
@@ -5509,6 +5581,9 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   border-radius: 0;
 }
 .appointments > li:last-child { border-bottom: 0; }
+/* Le trait rouge d'une rangée suit le coin arrondi du cadre (recette R25-8). */
+.appointments > li:first-child { border-top-left-radius: 11px; border-top-right-radius: 11px; }
+.appointments > li:last-child { border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
 /* TAB-G9 : « Matin » en gras, « heure non précisée » en petit dessous ; une heure précise seule. */
 .appointments .when strong { font-weight: 700; }
 .appointments .when-note { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; line-height: 1.25; }
@@ -5578,6 +5653,8 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
    téléphone aussi, I-21). Un numéro ne se coupe jamais (« 2026- » puis « 0007 »). */
 .people li > .chip, .availability .who > .chip { flex: none; }
 .people li { max-width: 100%; }
+/* La pastille et le nom sur une ligne : c'est le nom qui passe à la ligne (recette R25-9). */
+.appointments .people li { flex-wrap: nowrap; overflow-wrap: anywhere; }
 .availability li a { white-space: nowrap; }
 .availability .who { margin: 0; font-weight: 700; }
 /* A-F18 : les lignes d'une personne sans puce. Recette P43-11 : celles d'une même phrase se
@@ -6281,7 +6358,7 @@ form.htmx-request .sending { display: block; }
   background: url("art/faucet.svg") no-repeat right 0.5rem bottom / auto 4.6rem;
   pointer-events: none;
 }
-.field-list > li.job.has-action::before { bottom: calc(var(--touch) - 1px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem auto; }
+.field-list > li.job.has-action::before { bottom: calc(var(--touch) - 1px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem max(100%, 8.75rem); } /* jusqu'au bouton, même sur une carte plus haute (recette R30-4) */
 @media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; } }
 .job-link { position: relative; display: grid; gap: 0.1rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.35rem -2.4rem -0.4rem -0.9rem; }
@@ -6294,7 +6371,7 @@ form.htmx-request .sending { display: block; }
 /* Petits téléphones : le dessin rapetisse, les lignes gardent leur place. */
 @media (max-width: 22.5rem) {
   .field-list > li.job::before { background-size: auto 3.6rem; }
-  .field-list > li.job.has-action::before { background-size: 4.2rem auto; }
+  .field-list > li.job.has-action::before { background-size: 4.2rem max(100%, 7rem); }
   .job-top { margin-right: 0.75rem; }
   .job-subject, .job-addr { margin-right: 1.8rem; }
   .has-action :is(.job-top, .job-subject, .job-addr) { margin-right: 2.4rem; }
@@ -6541,6 +6618,11 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
 .field-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .week-days { list-style: none; display: grid; column-gap: 1rem; margin: 0; padding: 0; }
 .week-day { min-width: 0; }
+/* Jour passé de la semaine en cours, replié (recette R30-6, D-832). */
+.week-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; min-height: var(--touch); cursor: pointer; list-style: none; }
+.week-fold > summary::-webkit-details-marker { display: none; }
+.week-fold > summary h3 { margin: 0; font-size: 1.1rem; }
+.week-fold-sum { flex: 1 1 0; color: #b7c9d6; font-size: 0.8125rem; }
 .week-day .field-list { margin-bottom: 0.5rem; }
 .week-day .day-note { margin: 0 0 0.5rem; padding: 0.65rem 0.8rem; color: var(--muted); background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 12px; }
 @media (min-width: 48rem) {
@@ -6570,14 +6652,14 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
   justify-content: flex-start;
   gap: 0.1rem;
   min-height: 4.3rem;
-  padding: 0.4rem 0.1rem;
+  padding: 0.4rem 0.5rem;
   text-align: center;
 }
 .mini-tile::before { width: 1.4rem; height: 1.4rem; margin: -0.05rem 0 0.1rem; }
 .mini-tile .count { font-size: 1.3rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 12 px au moins (décision 10, T-A35, D-607) ; serrés d'un rien, « Heures du jour » et « Pas
    terminées » restent sur une ligne dès 390 px, comme sur s1-07. */
-.mini-tile .label { font-size: 0.75rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; }
+.mini-tile .label { max-width: 100%; font-size: 0.75rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
 .mini-tile.i-calendar { --icon: var(--i-calendar-days); }
 .mini-tile.is-on {
   background:
@@ -6608,11 +6690,13 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
 /* Une tuile lien reste dans sa colonne (D-359) : sans min-width à 0, « Interventions » l'élargissait
    et elle couvrait sa voisine à 320 px ; à cette taille, le nom se coupe dans sa tuile. */
 a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration: none; }
+/* 8 px de marge de chaque côté, un mot ne se coupe qu'à son trait d'union ; sous 352 px, deux
+   tuiles par rangée plutôt que des mots coupés (recette R23-9 à R23-14, R30-3). */
 @media (max-width: 22rem) {
-  .mini-tile .label { overflow-wrap: anywhere; hyphens: auto; }
+  .mini-tiles:not(.mini-tiles--fit) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (hover: hover) { a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); } }
-.mini-tile .tile-flag { margin-top: 0.15rem; padding: 0 0.35rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
+.mini-tile .tile-flag { margin: 0.15rem -0.35rem 0; padding: 0 0.35rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
 /* R-112 (relecture sur le vrai iPad ; décision 13, TAB-G6 ; D-527) : de 768 à 1023 px, l'accueil du
    bureau et de la Direction montre sous les chiffres les urgences et les interventions du jour côte à
    côte, avec les lignes du tableau de bord, hautes de 44 px au doigt ; « Accès rapide » ensuite, sans
@@ -6633,12 +6717,18 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   .home-phone .quick-grid:has(> li:nth-child(11)) > li { flex-basis: calc((100% - 5 * 0.75rem) / 6); }
 }
 /* Actions de l'accueil : « Nouvelle intervention » (bureau), « Ajouter des photos » (en cours). */
+/* Ce qui presse, en rouge au-dessus de l'« Accès rapide » (recette R23-4, D-829). */
+.home-alerts { list-style: none; display: grid; gap: 0.5rem; margin: 0 0 1.1rem; padding: 0; }
+.home-alerts a { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); padding: 0.4rem 0.9rem; color: var(--danger-text); font-weight: 700; text-decoration: none; background: rgba(200, 30, 42, 0.18); border: 1px solid rgba(255, 90, 90, 0.6); border-radius: var(--radius); }
+.home-alerts a::before { flex: none; width: 1.3rem; height: 1.3rem; background-color: currentColor; }
+@media (min-width: 48rem) { .home-alerts { grid-auto-flow: column; } .home-alert-urgent { display: none; } }
 .home-actions { display: grid; gap: 0.5rem; margin: 0 0 1.1rem; }
 /* « Accès rapide » (comme l'accueil du téléphone de la Direction, s1-17) : quatre tuiles par
    ligne, l'icône cyan au-dessus du nom, à la même hauteur dans toutes ; une pastille rouge pour les
    bons à traiter. */
 .quick-grid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
-.quick-grid > li { display: flex; }
+.quick-grid > li { display: flex; min-width: 0; }
+.quick-link { min-width: 0; }
 /* Répertoire parcouru sans recherche (V15, R-9, D-533) : « Voir tout » et pages d'une sorte. */
 .dir-more { margin: 0.4rem 0 1rem; }
 /* Une lettre du répertoire (R56-13, D-769) : la barre d'onglets, plus serrée ; elle défile de côté au
@@ -6663,7 +6753,7 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   justify-content: flex-start;
   gap: 0.4rem;
   min-height: 5.2rem;
-  padding: 0.85rem 0.25rem 0.4rem;
+  padding: 0.85rem 0.5rem 0.4rem;
   color: var(--text);
   font-size: 0.75rem;
   font-weight: 600;
@@ -6675,11 +6765,12 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 }
 .quick-link::before { width: 1.7rem; height: 1.7rem; background-color: var(--cyan); }
 /* Plus petits téléphones (lot F9) : « Géolocalisation », en quatrième colonne depuis la tuile du
-   dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, à 12 px comme ailleurs
-   (décision 10, D-607), les lettres un peu plus serrées. */
+   dépôt, débordait de l'écran à 320 px ; trois tuiles par rangée y laissent chaque nom entier, à
+   12 px comme ailleurs (décision 10, D-607 ; recette R23-10). */
 @media (max-width: 22rem) {
-  .quick-link { padding-inline: 0; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .quick-grid:not(.quick-grid--fit) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (max-width: 39.99rem) { .quick-link { letter-spacing: -0.02em; } }
 /* Cinq tuiles (technicien) : une seule rangée au téléphone aussi (R-104, D-409) ; aux plus petits
    écrans, trois puis deux, comme les onglets (D-406). */
 @media (max-width: 39.99rem) {
@@ -7388,11 +7479,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.7rem; }
 .ws-reach > .button { flex: none; min-height: var(--touch); padding: 0.3rem 1rem; font-size: 0.95rem; }
 .ws-reach > .button::before { width: 1.15rem; height: 1.15rem; }
-.ws-reach > .ws-contact { flex: 1 1 11rem; }
+/* Trop étroit pour le nom, le numéro et le bouton : « Appeler » passe dessous (recette R38-13). */
+.ws-reach > .ws-contact { flex: 1 1 18rem; min-width: 0; }
 .ws-contact { display: flex; align-items: flex-start; gap: 0.45rem; margin: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
 .ws-contact::before { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; background-color: #c9d6e0; }
 .ws-contact-label { flex: none; color: var(--muted); }
-.ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+.ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: break-word; }
 .ws-contact-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Libellé puis barre sur une ligne ; la barre passe dessous quand la place manque : à 320 px, avec
    des polices larges (celles de la CI), la barre et son pourcentage ne tenaient plus à côté. */
@@ -8168,6 +8260,9 @@ p > .fin-recap-link { padding-inline: 0; }
 @media (hover: hover) { .dash-row.ws-deadline:hover { background-color: rgba(34, 120, 180, 0.18); } }
 .ws-deadline .dash-row-title { font-size: 0.8125rem; }
 .ws-deadline-icon { display: inline-flex; flex: none; }
+/* La page de toutes les échéances : des lignes à toucher, le texte à sa taille courante. */
+.ws-deadline-page .dash-row.ws-deadline { min-height: 3rem; padding: 0.4rem 0.8rem; }
+.ws-deadline-page :is(.dash-row-title, .ws-deadline-end) { font-size: 0.9375rem; }
 .ws-deadline-icon::before { width: 1.45rem; height: 1.45rem; background-color: #96ff0a; }
 /* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
    de droite du tableau de bord (D-207). Il n'y prend que 24 px à côté du titre : le reste de la
@@ -8181,15 +8276,16 @@ p > .fin-recap-link { padding-inline: 0; }
 .ws-deadline-end .status::before { display: none; }
 .dash-row.ws-deadline--late { --row-mark: linear-gradient(90deg, #ff2622, #fa0c0e 45%, #ff1613); }
 .ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.05; }
-/* N-G6 (look-c n° 7) : l'étape toujours lisible, le nom du chantier coupé d'abord (il cède mille
-   fois plus vite), avec son tiret ; l'étape coupée seulement quand le nom n'a plus de place. */
-.ws-deadline-what { display: flex; }
+/* Recette R23-1 (D-829, qui remplace N-G6) : le nom du chantier se lit toujours ; l'étape passe
+   dessous quand elle ne tient pas à côté, et le nom ne se coupe que s'il dépasse sa ligne. */
+.ws-deadline-what { display: flex; flex-wrap: wrap; line-height: 1.15; }
 /* Le casque au milieu de la rangée, plus posé sur la ligne du texte (4 px trop haut, notes de
    L4b) ; « En retard » ne touche plus le bas de sa rangée. */
 .ws-deadline-icon { display: flex; flex: none; }
 .dash-row.ws-deadline--late { padding-block: 0.15rem; }
-.ws-deadline-site { flex: 0 1000 auto; min-width: 0; margin-right: 0.3em; overflow: hidden; text-overflow: ellipsis; }
-.ws-deadline-step { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ws-deadline-site { flex: 0 1 auto; max-width: 100%; margin-right: 0.3em; white-space: normal; }
+.ws-deadline .dash-row-title:not(.ws-deadline-what) { display: -webkit-box; line-height: 1.15; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ws-deadline-step { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* Planning : barre verte d'une étape (semaine, tableau de bord) ; pastille verte au mois ; « Sur
    chantier » au jour. */
@@ -8866,6 +8962,13 @@ div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) 
 :is(.workers-day, .ws-form) .pick-list { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.3rem; }
 .workers-day .pick-list label { padding-block: 0.15rem; }
 .workers-day .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+/* Absent ce jour-là : en orange avec son signe, et l'encadré au-dessus du bouton dès qu'une personne
+   absente est cochée (recette R28-5, D-830). */
+.workers-day .away-line { display: flex; align-items: flex-start; gap: 0.3rem; color: var(--away); font-weight: 600; }
+.away-line::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.1rem; background-color: currentColor; }
+.notice.away-notice { display: none; align-items: center; gap: 0.6rem; color: var(--away); font-weight: 600; border-left-color: var(--away); }
+.away-notice::before { flex: none; width: 1.3rem; height: 1.3rem; background-color: currentColor; }
+form:has(input.is-away:checked) .away-notice { display: flex; }
 .workers-day .day { display: flex; flex-direction: column; color: var(--muted); font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
 
 /* Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, la choisie cernée de
@@ -10091,7 +10194,11 @@ button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; li
 }
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.doc-recent-place { overflow: hidden; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* Le lieu cède sa place au moment de l'ajout, toujours entier (recette R23-3). */
+.doc-recent-sub { display: flex; gap: 0.6rem; min-width: 0; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; }
+.doc-recent-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.doc-recent-when { flex: none; margin-left: auto; }
+@media (max-width: 105rem) { .doc-recent-added { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Dépôt (lot F9, spec 017) : classes propres « stock- » (bureau) et « take- » (téléphone).  */
@@ -10506,8 +10613,8 @@ legend + .take-group { margin-top: 0; }
 .tbl-frame:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tbl th { vertical-align: bottom; }
 /* G8 et défauts G10, F10 : un texte prend la largeur de ses mots, coupé entre les mots
-   seulement ; le nom et le lieu gardent 12 rem au moins hors du téléphone, 16 rem dès 1440 px,
-   et une adresse tient en deux lignes. Cellules serrées à 0,6 rem de côté : « Sans bon reçu » et
+   seulement ; le nom et le lieu gardent 12 rem au moins hors du téléphone,
+   et une adresse tient en deux lignes (R37-7 : 12 rem partout, une colonne de plus se voit à 1920 px). Cellules serrées à 0,6 rem de côté : « Sans bon reçu » et
    « À facturer » tiennent dans leur cadre à 1280 px. La première colonne (le nom d'un chantier,
    le numéro d'une intervention) reste en vue quand le tableau défile de côté. */
 .tbl :is(th, td) { padding-inline: 0.6rem; }
@@ -10526,9 +10633,6 @@ legend + .take-group { margin-top: 0; }
 @media (min-width: 64rem) {
   .tbl :is(th, td).tbl-wide { min-width: 12rem; }
   .tbl :is(th, td):first-child { position: sticky; z-index: 1; left: 0; background-color: var(--surface-2); box-shadow: inset -1px 0 0 var(--edge); }
-}
-@media (min-width: 90rem) {
-  .tbl :is(th, td).tbl-wide { min-width: 16rem; }
 }
 @media print {
   .tbl :is(th, td):first-child { position: static; background: none; box-shadow: none; }
@@ -10566,9 +10670,6 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
   .tbl th.tbl-w16 { min-width: 16rem; }
   .tbl th.tbl-w18 { min-width: 18rem; }
   .tbl th.tbl-w20 { min-width: 20rem; }
-}
-@media (min-width: 90rem) {
-  .tbl-view { --tbl-first: 16rem; }
 }
 @media print {
   .tbl-view > .tbl-frame { max-height: none; overflow: visible; }
@@ -10809,7 +10910,6 @@ form.htmx-request .tbl-import-other { visibility: hidden; }
   .dashboard :is(.ws-running-name, .ws-running-row .ws-percent) { font-size: 0.945rem; font-weight: 500; letter-spacing: -0.035em; }
   .dashboard .ws-running-row .ws-percent { letter-spacing: 0; }
   .dashboard .doc-recent-title { font-size: 1rem; font-weight: 450; letter-spacing: -0.027em; line-height: 1.35; }
-  .dashboard .doc-recent-when { color: #ffffff; font-size: 0.8775rem; font-weight: 400; }
   /* De 1024 à 1160 px (iPad couché) : les titres des cartes suivent la largeur de l'écran, comme une
      maquette réduite, et tiennent sur une ligne au lieu de se couper (« Interventions ur… »). */
   @media (max-width: 72.49rem) {
@@ -10909,7 +11009,7 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
    couleur seule (D-521). Une offre à rendre : l'icône d'un document, sans heure ni personne.  */
 :root {
   --i-meeting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4'/%3E%3Ccircle cx='12' cy='12.5' r='2.3'/%3E%3Cpath d='M7.8 19a4.2 4.2 0 0 1 8.4 0'/%3E%3C/svg%3E");
-  --meeting-tube: linear-gradient(180deg, #1fb8a8 0%, #12907f 22%, #0a5a50 50%, #0f7e70 78%, #1aa898 100%);
+  --meeting-tube: linear-gradient(180deg, #0f7d70 0%, #0c6f63 22%, #0a5a50 50%, #0c6c60 78%, #0f7b6e 100%); /* blanc à 4,5 pour 1 partout (recette R26-10) */
   --meeting-edge: #6ff0de;
   --meeting-glow: rgba(40, 220, 200, 0.55);
 }
@@ -10972,7 +11072,8 @@ a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: 
 .field-list > li.job.meeting-job { border-left-color: var(--meeting-edge); box-shadow: var(--card-shadow), -3px 0 12px rgba(40, 220, 200, 0.3); }
 @media (hover: hover) { .field-list > li.job.meeting-job:hover { border-left-color: var(--meeting-edge); } }
 .field-list > li.job.meeting-job::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='30' y='18' width='90' height='78' rx='8'/%3E%3Cpath d='M50 10v18M100 10v18M30 40h90'/%3E%3Ccircle cx='75' cy='60' r='9'/%3E%3Cpath d='M58 86a17 17 0 0 1 34 0'/%3E%3C/svg%3E"); }
-.meeting-kind::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235ff0dc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4'/%3E%3Ccircle cx='12' cy='12.5' r='2.3'/%3E%3Cpath d='M7.8 19a4.2 4.2 0 0 1 8.4 0'/%3E%3C/svg%3E"); box-shadow: inset 0 0 0 1px rgba(111, 240, 222, 0.7); }
+/* Une seule icône dans le rond (recette R26-2), celle d'un rendez-vous. */
+.job-kind.meeting-kind { --icon: var(--i-meeting); --kind: #0a5a50; --kind-low: #0f7e70; --kind-edge: #6ff0de; }
 .meeting-kind span { color: #dcfff9; background: rgba(10, 90, 80, 0.6); border-color: rgba(111, 240, 222, 0.65); }
 .meeting-job .job-note { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
 .meeting-job .job-subject, .meeting-job .job-addr { overflow-wrap: anywhere; }
@@ -10991,9 +11092,9 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .meeting-title, .meeting-text, .meeting-details dd { overflow-wrap: anywhere; }
 .meeting-handed { display: contents; }
 /* Formulaire : une offre à rendre n'a qu'un jour, sans moment, heures ni personnes (D-525). */
-.meeting-offer-hint { display: none; }
+.meeting-offer-hint, .meeting-form .meeting-offer-only { display: none; }
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-not-offer { display: none; }
-.meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
+.meeting-form:has(input[name="kind"][value="offre"]:checked) :is(.meeting-offer-hint, .meeting-offer-only) { display: block; }
 @media (forced-colors: active) {
   .bar.meeting-bar, a.day-item--meeting, a.day-item--offer, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
 }

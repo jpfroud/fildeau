@@ -3,7 +3,7 @@
 {% block title %}{{ meeting.get_kind_display }} – {{ meeting.title }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% if can_edit %}{{ week_url }}{% else %}{% url 'home' %}{% endif %}"><span class="visually-hidden">{% if can_edit %}Retour au planning{% else %}Retour à l'accueil{% endif %}</span></a>
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
     <h1 class="i-meeting">{{ meeting.get_kind_display }}</h1>
   </div>
   {# Fiche d'un rendez-vous simple (spécification 025, FR-011) : sa sorte en titre de page, son titre, ses jours et son moment, ses personnes, son lieu et sa note ; aucun prix ni facturation pour personne (FR-019). #}
@@ -17,7 +17,7 @@
         <form method="post" action="{% url 'planning:meeting_handed' meeting.pk %}" class="meeting-handed">
           {% csrf_token %}
           <input type="hidden" name="version" value="{{ meeting.version }}">
-          {% if meeting.is_handed %}<input type="hidden" name="rendue" value="0"><button type="submit" class="button secondary">Pas encore rendue</button>{% else %}<input type="hidden" name="rendue" value="1"><button type="submit" class="button i-check">Rendue</button>{% endif %}
+          {% if meeting.is_handed %}<input type="hidden" name="rendue" value="0"><button type="submit" class="button secondary">Remettre à rendre</button>{% else %}<input type="hidden" name="rendue" value="1"><button type="submit" class="button i-check">Marquer comme rendue</button>{% endif %}
         </form>
       {% endif %}
       <a class="button secondary i-edit" href="{% url 'planning:meeting_edit' meeting.pk %}">Modifier</a>

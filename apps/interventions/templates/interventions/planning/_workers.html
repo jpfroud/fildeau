@@ -14,8 +14,8 @@ case, la journée sa description.
       <div class="pick-list">
         {% for choice, lines in rows %}
           <label for="{{ choice.id_for_label }}">
-            <input type="checkbox" name="{{ choice.data.name }}" value="{{ choice.data.value }}" id="{{ choice.id_for_label }}" aria-labelledby="{{ choice.id_for_label }}_name"{% if lines %} aria-describedby="{{ choice.id_for_label }}_day"{% endif %}{% if choice.data.selected %} checked{% endif %}>
-            <span class="who"><span id="{{ choice.id_for_label }}_name">{{ choice.choice_label }}</span>{% if lines %}<span class="day" id="{{ choice.id_for_label }}_day">{% for line in lines %}<span>{{ line.text }}</span>{% endfor %}</span>{% endif %}</span>
+            <input type="checkbox" name="{{ choice.data.name }}" value="{{ choice.data.value }}" id="{{ choice.id_for_label }}"{% for line in lines %}{% if line.is_away and forloop.first %} class="is-away"{% endif %}{% endfor %} aria-labelledby="{{ choice.id_for_label }}_name"{% if lines %} aria-describedby="{{ choice.id_for_label }}_day"{% endif %}{% if choice.data.selected %} checked{% endif %}>
+            <span class="who"><span id="{{ choice.id_for_label }}_name">{{ choice.choice_label }}</span>{% if lines %}<span class="day" id="{{ choice.id_for_label }}_day">{% for line in lines %}<span{% if line.is_away %} class="away-line i-alert"{% endif %}>{{ line.text }}</span>{% endfor %}</span>{% endif %}</span>
           </label>
         {% endfor %}
       </div>

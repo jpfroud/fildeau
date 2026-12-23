@@ -23,6 +23,7 @@ from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
     NOON,
+    SHORT,
     WEEKDAYS,
     Appointment,
     AppointmentSlot,
@@ -31,7 +32,7 @@ from .appointments import (
     split,
 )
 from .availability import DayHours
-from .away import first_off, on_day
+from .away import first_off, off_periods, on_day
 from .colors import markers
 from .models import (
     FIELD_OPEN,
@@ -867,6 +868,9 @@ class Row:
     bars: list[Bar] = field(default_factory=list)
     presence: object = None  # état du jour (D-181), lu pour le tableau de bord seulement
     absences: tuple = ()  # ses absences de la semaine (D-626), pour la semaine au téléphone
+    # Ses demi-journées non travaillées des jours montrés (D-831), à partir de 1 : hachurées.
+    off_halves: tuple = ()
+    off_days: str = ""  # les mêmes, lues : « vendredi », « mercredi après-midi »
 
     @property
     def lines(self) -> int:
@@ -918,6 +922,7 @@ class DaySite:
     span: sites.SiteSpan
     people: tuple
     closed: bool = False  # tous ses jours fermés : « Fermé », à déplacer (R28-2, D-629)
+    away: tuple = ()  # « Noé Exemple ne travaille pas ce jour-là » (R28-21, D-831)
 
 
 @dataclass(frozen=True)
@@ -1096,7 +1101,8 @@ class OfficeWeek:
 
     @property
     def has_entries(self) -> bool:
-        return any(cell for row in self.rows for cell in row.cells)
+        """Un travail, un chantier, un rendez-vous ou une absence cette semaine (R29-7)."""
+        return bool(self.offers) or any(row.bars for row in self.rows)
 
     @property
     def by_day(self) -> list[WeekDay]:
@@ -1126,7 +1132,10 @@ class OfficeWeek:
                         if sentence:
                             found_meeting[2].append(sentence)
                     elif bar.site and day in _bar_days(bar, self.occupied, self.shown):
-                        steps.setdefault(bar.site.key, (bar.site, []))[1].append(row.marker)
+                        found_step = steps.setdefault(bar.site.key, (bar.site, [], []))
+                        found_step[1].append(row.marker)
+                        if self.worked and self.worked.of(row.worker.pk, day).none:
+                            found_step[2].append(f"{row.marker.name} ne travaille pas ce jour-là")
                     elif bar.away and bar.away.span.covers(day) and day not in self.holidays:
                         # Un jour fermé ne dit pas qui est absent : personne n'y travaille.
                         absent.append(DayAway(row.marker, bar.away))
@@ -1156,8 +1165,8 @@ class OfficeWeek:
                     sites=tuple(
                         sorted(
                             (
-                                DaySite(span, tuple(people), span.key in self.stranded)
-                                for span, people in steps.values()
+                                DaySite(span, tuple(people), span.key in self.stranded, tuple(gone))
+                                for span, people, gone in steps.values()
                             ),
                             key=lambda found: (found.span.number, found.span.position),
                         )
@@ -1191,7 +1200,7 @@ def name_order(worker) -> tuple:
 
 
 def office_week(
-    monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX
+    monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX, extra=()
 ) -> OfficeWeek:
     """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine,
     puis une par sous-traitant qui a une étape dans la semaine (lot F11, R8).
@@ -1203,6 +1212,8 @@ def office_week(
         worker.pk: worker
         for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
     }
+    # La personne dont on regarde le planning a sa ligne, le bureau compris (R29-4, D-832).
+    workers |= {person.pk: person for person in extra if person.pk not in workers}
     for assignment in assignments:
         workers.setdefault(assignment.worker_id, assignment.worker)
     # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne cette semaine,
@@ -1286,6 +1297,7 @@ def office_week(
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.absences = tuple(away.get(row.worker.pk, ()))
+        row.off_halves, row.off_days = _off_halves(row.worker.pk, week)
         row.bars = [
             _with_absence(bar, row, week)
             for bar in _bars(
@@ -1303,6 +1315,25 @@ def office_week(
     # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
     week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]
     return week
+
+
+def _off_halves(worker_id: int, week: OfficeWeek) -> tuple[tuple, str]:
+    """Les demi-journées que la personne ne travaille pas (temps partiel, recette R44-1, D-831),
+    parmi les jours montrés où l'entreprise est ouverte : leurs places dans la grille, puis les
+    mots lus."""
+    places, words = [], []
+    for column, day in enumerate(week.shown):
+        if day not in week.occupied.days:
+            continue
+        for period in off_periods(week.worked.of(worker_id, day)):
+            first = 2 * column + 1
+            if period != AppointmentSlot.APRES_MIDI:
+                places.append(first)
+            if period != AppointmentSlot.MATIN:
+                places.append(first + 1)
+            when = "" if period == AppointmentSlot.JOURNEE else f" {SHORT[period]}"
+            words.append(f"{WEEKDAYS[day.weekday()].lower()}{when}")
+    return tuple(places), ", ".join(words)
 
 
 def _bar_span(bar: Bar) -> Appointment:
@@ -1343,9 +1374,11 @@ def _away_on(row: Row, span: Appointment, day: date, worked) -> str:
 
 
 def with_presences(week: OfficeWeek) -> OfficeWeek:
-    """Ajoute à chaque ligne l'état du jour de l'employé (point vert du tableau de bord), lu en
-    une fois pour toute la semaine : jamais une requête par personne."""
-    states = extensions.presences([row.worker for row in week.rows], week.today)
+    """Ajoute à chaque ligne l'état du moment de l'employé (point vert du tableau de bord), lu en
+    une fois pour toute la semaine : jamais une requête par personne. Le même qu'à « Employés » :
+    plus de point vert quand la journée est finie (recette R23-16)."""
+    workers = [row.worker for row in week.rows]
+    states = extensions.presences(workers, week.today, at=timezone.localtime())
     for row in week.rows:
         row.presence = states.get(row.worker.pk)
     return week
@@ -1418,6 +1451,21 @@ class Day:
     # Pourquoi ce jour n'a pas de travail (T-A20) : « Fermé · Noël », « Congé »,
     # « Formation le matin », « Non travaillé ».
     note: str = ""
+    folded: bool = False  # jour passé de la semaine en cours, replié (R30-6, D-832)
+
+    @property
+    def count_words(self) -> str:
+        """Ce que dit un jour replié : « 2 interventions, 1 étape de chantier »."""
+        parts = [
+            f"{count} {one if count == 1 else many}"
+            for count, one, many in (
+                (len(self.entries), "intervention", "interventions"),
+                (len(self.meetings), "rendez-vous", "rendez-vous"),
+                (len(self.sites), "étape de chantier", "étapes de chantier"),
+            )
+            if count
+        ]
+        return ", ".join(parts)
 
     @property
     def name(self) -> str:
@@ -1503,6 +1551,9 @@ def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWee
             days.append(found)
         if entries or cards or found.meetings or day.weekday() in opened:
             calendar.append(found)
+    for found in calendar:
+        past = monday <= current <= sunday and found.day < current
+        found.folded = past and bool(found.items)  # rien ce jour-là : une ligne suffit
     return WorkerWeek(monday=monday, days=days, calendar=calendar)
 
 
@@ -1543,6 +1594,27 @@ def _day_notes(worker, first: date, last: date, closed: closures.ClosedDays) -> 
     return notes
 
 
+_AWAY_TODAY = {
+    AbsenceReason.CONGE: "Vous êtes en congé",
+    AbsenceReason.FORMATION: "Vous êtes en formation",
+    AbsenceReason.AUTRE: "Votre absence est notée",
+}
+TODAY = "aujourd'hui"
+_AWAY_WHEN = {AppointmentSlot.MATIN: "ce matin", AppointmentSlot.APRES_MIDI: "cet après-midi"}
+
+
+def _away_today(worker, day: date) -> str:
+    """En tête de l'accueil et de « Jour » de l'intervenant (recette R28-12, D-831)."""
+    found = Absence.objects.filter(
+        worker=worker, removed_at__isnull=True, start_date__lte=day, end_date__gte=day
+    ).order_by("start_date", "pk")
+    return ". ".join(
+        f"{_AWAY_TODAY.get(absence.reason, _AWAY_TODAY[AbsenceReason.AUTRE])} "
+        f"{_AWAY_WHEN.get(absence.period, TODAY)}"
+        for absence in found
+    )
+
+
 # Minute de début de chaque jour du rendez-vous, calculée par la base (ordre de « À venir »).
 START_MINUTE = Case(
     When(appointment_slot=AppointmentSlot.APRES_MIDI, then=Value(NOON)),
@@ -1570,6 +1642,7 @@ class WorkerLists:
     coming: list = field(default_factory=list)
     # Rendez-vous simples d'aujourd'hui (spécification 025, FR-010), à leur heure.
     meetings_today: list[MeetingCard] = field(default_factory=list)
+    away_today: str = ""  # « Vous êtes en congé aujourd'hui » (recette R28-12, D-831)
     sites_url: str = ""  # liste de ses chantiers : tuile « Chantier » de l'accueil (T-A13)
 
     @property
@@ -1627,6 +1700,7 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
     )
     _with_sites(lists, sites.provider().field(worker, day), day)
     _with_meetings(lists, worker, day)
+    lists.away_today = _away_today(worker, day)
     return lists
 
 
@@ -1723,6 +1797,8 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
 # comme s1-13 : à côté du planning, la colonne de droite tient sur 1280 × 720 (D-207, D-138).
 URGENT_ROWS = 2
 URGENT_SCAN = 200
+# Au plus huit urgentes envoyées : la page en montre autant qu'il y a de place (R23-7, D-829).
+URGENT_READ = 8
 TODAY_ROWS = 5
 
 
@@ -1761,6 +1837,7 @@ class DashLine:
     label: str = ""  # début de la description, devant la rue (urgentes)
     urgent_state: object = None  # état de l'urgence ouverte (spec 004, FR-023), sinon rien
     extra: bool = False  # une des deux lignes de plus d'un écran assez haut (décision 30)
+    rest: bool = False  # au-delà : montrée seulement quand la colonne a la place (D-829)
 
 
 DONE = (Status.TERMINEE, Status.FACTUREE, Status.NON_FACTURABLE)
@@ -1780,8 +1857,9 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
     puis en attente, puis urgentes sans envoi, puis prises (états lus par
     ``extensions.urgent_states``) ; à rang égal, sans rendez-vous d'abord, puis dans l'ordre
     des rendez-vous. Les urgentes ouvertes sont peu nombreuses : lues en entier (au plus
-    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_ROWS``, et deux de plus marquées
-    pour un écran assez haut (``extensions.MORE_ROWS``, décision 30)."""
+    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_READ`` : ``URGENT_ROWS`` toujours
+    montrées, deux de plus marquées pour un écran assez haut (``extensions.MORE_ROWS``, décision
+    30), le reste montré par « core/dash_fill.js » quand la colonne a la place (D-829)."""
     day = today or _current_day()
     found = list(
         interventions.filter(priority=Priority.URGENT, status__in=OPEN)
@@ -1803,8 +1881,9 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
             label=headline(i.title, HEADLINE_CHARS),
             urgent_state=states.get(i.pk),
             extra=index >= URGENT_ROWS,
+            rest=index >= URGENT_ROWS + extensions.MORE_ROWS,
         )
-        for index, i in enumerate(found[: URGENT_ROWS + extensions.MORE_ROWS])
+        for index, i in enumerate(found[:URGENT_READ])
     ]
 
 

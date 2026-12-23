@@ -384,13 +384,13 @@ def test_the_dashboard_marks_who_is_in_today(
     office = login_client(bureau)
     page = office.get("/").content.decode()
     # En poste : le point, son infobulle et le mot pour les lecteurs d'écran.
-    dot = '<span class="presence-dot" title="En poste aujourd\'hui" aria-hidden="true"></span>'
+    dot = '<span class="presence-dot" title="En poste" aria-hidden="true"></span>'
     assert page.count('class="presence-dot"') == page.count(dot) == 1
-    assert "Tom Terrain, en poste aujourd'hui</span>" in page
+    assert "Tom Terrain, en poste</span>" in page
     # Absente : ni point ni mot.
     assert '<span class="visually-hidden">Lou Lavabo</span>' in page
     factories.planned(bureau, [technicien], MONDAY)
-    assert "Tom Terrain, en intervention aujourd'hui</span>" in office.get("/").content.decode()
+    assert "Tom Terrain, en intervention</span>" in office.get("/").content.decode()
     # Le planning d'une semaine n'est pas celui du jour : sans point.
     assert "presence-dot" not in office.get(reverse("planning:week")).content.decode()
 
@@ -406,3 +406,15 @@ def test_presences_are_read_once_for_the_whole_team(bureau, make_user, django_as
     assert extensions.presences([outside], MONDAY) == {}
     with extensions.use():
         assert extensions.presences(team, MONDAY) == {}
+
+
+def test_the_dashboard_has_no_green_dot_once_the_day_is_done(
+    company_hours, bureau, technicien, login_client, monkeypatch
+):
+    """Recette R23-16 : à 20 h, « Employés » dit « Journée finie » ; le tableau de bord ne montre
+    plus la personne en poste."""
+    monkeypatch.setattr(timezone, "now", lambda: _at(MONDAY, 10))
+    office = login_client(bureau)
+    assert "presence-dot" in office.get("/").content.decode()
+    monkeypatch.setattr(timezone, "now", lambda: _at(MONDAY, 20))
+    assert "presence-dot" not in login_client(bureau).get("/").content.decode()

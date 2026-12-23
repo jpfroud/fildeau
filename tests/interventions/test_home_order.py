@@ -158,7 +158,7 @@ def test_home_tiles_lead_to_what_they_count(field, site, bureau, technicien):
     tiles = _between(page, 'aria-label="Mes chiffres du jour"', "</ul>")
     pattern = r'href="([^"]+)"><span class="count">[^<]*</span> <span class="label">([^<]+)'
     links = dict(re.findall(pattern, tiles))
-    assert links[reverse("home") + "#mes-interventions"] == "Interventions"
+    assert links[reverse("home") + "#mes-interventions"].replace("&shy;", "") == "Intervention"
     assert links[reverse("worksites:list")] == "Chantier"
     # Rien de pas terminé : la tuile ne mène nulle part.
     assert "#pas-terminees" not in tiles

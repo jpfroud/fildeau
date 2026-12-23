@@ -219,9 +219,9 @@ def test_the_current_step_is_already_chosen(field, site, step, bureau, technicie
     assert _chosen(field, name, site, f"?etape={other.pk}") == str(other.pk)
 
 
-def test_nothing_is_chosen_before_the_first_day_or_after_the_last(field, site, step, technicien):
-    """Aucune étape en cours : « Le chantier (sans étape) » reste ; une étape en retard, elle, est
-    encore celle où l'on travaille."""
+def test_the_next_step_is_chosen_and_nothing_after_the_last(field, site, step, technicien):
+    """Aucune étape en cours : sa prochaine (recette R33-13, D-833), et « Le chantier (sans étape) »
+    quand tout est terminé ; une étape en retard est encore celle où l'on travaille."""
     late = make.today() - timedelta(days=4)
     services.update_step(
         step, actor=technicien, label=step.label, start_date=late, end_date=late, team=[technicien]
@@ -230,8 +230,8 @@ def test_nothing_is_chosen_before_the_first_day_or_after_the_last(field, site, s
     make.finish(step, technicien)
     assert _chosen(field, "photo_add", site) == ""
     soon = make.today() + timedelta(days=4)
-    make.step(site, technicien, label="Finitions", start=soon, team=[technicien])
-    assert _chosen(field, "photo_add", site) == ""
+    following = make.step(site, technicien, label="Finitions", start=soon, team=[technicien])
+    assert _chosen(field, "photo_add", site) == str(following.pk)
 
 
 def test_the_office_finds_the_step_in_progress(office, site, step, bureau, technicien_b):

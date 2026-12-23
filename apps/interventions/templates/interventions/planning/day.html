@@ -35,7 +35,7 @@
           {% if visit.site %}
             {# Étape de chantier du jour (recette R25-2) : en vert comme à la semaine, à son moment, son numéro, son rang (« Terminée », « En retard » ou « Fermé : à déplacer » d'abord), puis toute son équipe. #}
             {% with site=visit.site %}
-            <li class="visit--site">
+            <li class="visit--site{% if visit.away %} visit--clash{% endif %}">
               <span class="when"><strong>{{ visit.when }}</strong></span>
               <span class="bar visit-bar ws-bar{% if site.late or visit.site_closed %} ws-bar--late{% endif %}"><a class="bar-link {% if site.late or visit.site_closed %}i-alert{% elif site.done %}i-check-circle{% else %}i-helmet{% endif %}" href="{{ site.url }}" title="Chantier {{ site.worksite }} – {{ site.step }} · {{ site.number }} · {{ site.rank }}"><span class="bar-place"><span class="bar-kind">Chantier<span class="bar-dash"> </span></span><span class="bar-street">{{ site.worksite }} – {{ site.step }}</span></span><span class="visit-num">{{ site.number }}</span></a></span>
               <span class="visit-state">{% if visit.site_closed %}<strong class="bar-urgent">Fermé : à déplacer</strong> {% elif site.done %}<span class="status status--ok">Terminée</span> {% elif site.late %}<strong class="bar-urgent">En retard</strong> {% endif %}<span class="meeting-tag">{{ site.rank }}</span></span>

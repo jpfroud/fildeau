@@ -2,10 +2,10 @@
 {% block title %}Rendez-vous retiré{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
+    <a class="back" href="{% if to_planning %}{% url 'planning:week' %}{% else %}{% url 'home' %}{% endif %}"><span class="visually-hidden">{% if to_planning %}Retour au planning{% else %}Retour à l'accueil{% endif %}</span></a>
     <h1 class="i-meeting">Rendez-vous retiré</h1>
   </div>
   {# R10 : un rendez-vous retiré « n'existe plus » (404) pour qui pouvait le voir. #}
   <p>Ce rendez-vous n'existe plus : il a été retiré du planning.</p>
-  <div class="actions"><a class="button secondary" href="{% url 'home' %}">Retour à l'accueil</a></div>
+  <div class="actions">{% if to_planning %}<a class="button secondary" href="{% url 'planning:week' %}">Retour au planning</a>{% else %}<a class="button secondary" href="{% url 'home' %}">Retour à l'accueil</a>{% endif %}</div>
 {% endblock %}

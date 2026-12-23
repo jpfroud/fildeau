@@ -897,13 +897,22 @@ def steps_for(worksite, user=None):
 
 def current_step(worksite, user):
     """Étape où cette personne travaille : commencée, pas terminée, elle dans son équipe ; s'il y
-    en a plusieurs, la dernière commencée. Le bureau, d'aucune équipe : celle du chantier."""
+    en a plusieurs, la dernière commencée ; sinon sa prochaine étape à faire, pour un document
+    comme pour un travail supplémentaire (recette R33-13, D-833). Le bureau, d'aucune équipe :
+    celle du chantier."""
     started = worksite.steps.active().filter(
         done_at__isnull=True, start_date__lte=timezone.localdate()
     )
     started = started.order_by("-start_date", "-end_date", "-pk")
     mine = started.filter(team=user).first()
-    return mine or (started.first() if user.allows("office") else None)
+    if mine or user.allows("office"):
+        return mine or started.first()
+    return steps_of(worksite, user).filter(done_at__isnull=True).first()
+
+
+def steps_of(worksite, user):
+    """Les étapes de son équipe, dans l'ordre du chantier."""
+    return worksite.steps.active().in_order().filter(team=user)
 
 
 def _step_field():

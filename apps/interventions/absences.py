@@ -293,7 +293,7 @@ def _closed_alerts(appointment, closed: closures.ClosedDays) -> list[str]:
     ]
 
 
-def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) -> list[str]:
+def site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) -> list[str]:
     """Une alerte par intervenant affecté et par étape de chantier de son équipe qui occupe un
     jour du rendez-vous (lot F5, D-275) : ses jours ouvrés seulement (D-271), et seulement ceux
     où le moment de l'étape chevauche le créneau du rendez-vous, l'un et l'autre lus avec la
@@ -364,4 +364,4 @@ def planning_alerts(intervention) -> list[str]:
                 f"({SHORT[absence.period]})."
             )
     alerts += meetings.meeting_alerts(appointment, names)
-    return alerts + _site_alerts(appointment, workers, closed)
+    return alerts + site_alerts(appointment, workers, closed)

@@ -152,3 +152,12 @@ def test_a_working_day_does_not_show_the_next_step(login_client, site, technicie
 def test_the_tile_says_it_counts_today(login_client, site, tiler):
     page = _read(login_client(tiler), reverse("subcontractors:home"))
     assert '<span class="count">0</span> <span class="label">Chantier aujourd\'hui</span>' in page
+
+
+@pytest.mark.parametrize("name", ["photo_add", "observation_add", "extra_add", "document_send"])
+def test_the_next_step_is_chosen_while_none_has_begun(login_client, site, technicien, name):
+    """Son étape commence dans deux semaines : elle est déjà choisie, pour une photo comme pour un
+    document (recette R33-13, D-833)."""
+    page = login_client(technicien).get(reverse(f"worksites:{name}", args=[site.number]))
+    tiles = site.steps.get(label="Carrelage")
+    assert f'<option value="{tiles.pk}" selected>' in page.content.decode()

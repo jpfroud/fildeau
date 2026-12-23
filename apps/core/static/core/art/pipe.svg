@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="84" height="140" viewBox="0 0 84 140">
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="140" viewBox="0 0 84 140" preserveAspectRatio="none">
   <!-- Tuyau coudé, dessin maison (cartes du terrain, D-457) : plus haut que la carte, qui le coupe. -->
   <defs>
     <linearGradient id="v" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0d1318"/><stop offset=".12" stop-color="#46525a"/><stop offset=".3" stop-color="#7d8b94"/><stop offset=".47" stop-color="#eef5f8"/><stop offset=".58" stop-color="#c3ced4"/><stop offset=".78" stop-color="#56626a"/><stop offset=".93" stop-color="#1b2329"/><stop offset="1" stop-color="#515d65"/></linearGradient>

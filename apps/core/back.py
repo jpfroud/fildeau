@@ -38,6 +38,15 @@ def remembered(label: str):
     return decorate
 
 
+def came_from(request, *names: str) -> str:
+    """L'adresse retenue si c'est une de ces pages (« planning:week »…), sinon rien : ce qui est
+    noté depuis le planning y ramène, à la même semaine ou au même jour (recette R25-4, D-830)."""
+    path, _label = back_to(request, "", "")
+    if path and resolve(urlsplit(path).path).view_name in names:
+        return path
+    return ""
+
+
 def back_to(request, default_path: str, default_label: str) -> tuple[str, str]:
     """L'adresse et le texte du retour : la page retenue si c'est une page de l'application,
     sinon ceux donnés."""

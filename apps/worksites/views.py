@@ -23,7 +23,7 @@ from apps.directory import services as directory
 from apps.directory.pickers import parse_id
 from apps.interventions.views_field import route_url
 
-from . import boxes, crew, extras, files, notify, services, sheets, shift, states, usual
+from . import boxes, crew, extras, files, notify, provider, services, sheets, shift, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
     TEAM_READS,
@@ -115,6 +115,14 @@ def refused(request, error: ValidationError) -> None:
 
 
 # Liste --------------------------------------------------------------------------------------
+
+
+@office
+@require_GET
+def deadline_list(request):
+    """Toutes les échéances, offres à rendre comprises (« Voir tout » du tableau de bord, D-829)."""
+    lines = provider.deadlines(timezone.localdate())
+    return render(request, "worksites/deadlines.html", {"lines": lines})
 
 
 def _list_order(item: sheets.Card, today: date) -> tuple:

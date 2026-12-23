@@ -240,7 +240,9 @@ def test_urgent_card_shows_two_lines_and_two_more_for_a_tall_screen(bureau):
     for _ in range(planning.URGENT_ROWS + extensions.MORE_ROWS + 1):
         factories.intervention(bureau, priority=Priority.URGENT)
     lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
-    assert [line.extra for line in lines] == [False, False, True, True]
+    assert [line.extra for line in lines] == [False, False, True, True, True]
+    # Au-delà, montrée seulement quand la colonne a la place (core/dash_fill.js, D-829).
+    assert [line.rest for line in lines] == [False, False, False, False, True]
 
 
 def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidden(office, bureau):

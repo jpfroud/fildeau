@@ -281,8 +281,12 @@ def test_a_day_off_says_not_working_never_available():
     assert NOT_WORKING == "Ne travaille pas"
 
 
-def test_an_intervention_or_an_absence_replaces_not_working():
-    assert _off(works=[work("20:00", "22:00")]) == [(INTERVENTION, "En intervention 20:00–22:00")]
+def test_not_working_stays_before_an_intervention_and_leaves_room_to_an_absence():
+    # Recette R28-21 (D-831) : un travail posé un jour non travaillé se voit.
+    assert _off(works=[work("20:00", "22:00")]) == [
+        (NOT_WORKING_KIND, NOT_WORKING),
+        (INTERVENTION, "En intervention 20:00–22:00"),
+    ]
     assert _off(absences=[DayAbsence("journee", "congé")]) == [(ABSENT, "Absent (congé)")]
 
 

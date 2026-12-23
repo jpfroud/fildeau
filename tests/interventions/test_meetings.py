@@ -405,8 +405,12 @@ def test_the_office_notes_a_meeting(login_client, bureau, technicien):
     response = client.post(reverse("planning:meeting_new"), form([technicien]))
     meeting = Meeting.objects.get()
     assert response.status_code == 302
-    assert response["Location"] == reverse("planning:meeting", args=[meeting.pk])
-    assert "Rendez-vous enregistré." in [str(m) for m in get_messages(response.wsgi_request)]
+    # De nouveau au planning, avec un lien vers la fiche (recette R25-4, D-830).
+    assert response["Location"] == page.context["cancel_url"]
+    sheet = reverse("planning:meeting", args=[meeting.pk])
+    assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        f'Rendez-vous enregistré. <a href="{sheet}">Voir la fiche</a>'
+    ]
 
 
 def test_a_double_send_notes_one_meeting(login_client, bureau, technicien):

@@ -1,7 +1,7 @@
 {# Lignes des interventions urgentes (M4, s1-13, D-207) : au tableau de bord, et sur tablette sous les chiffres de l'accueil (R-112 de la relecture sur le vrai iPad, D-527). La rue d'abord, puis le travail (N-G6, look-c n° 7). #}
-<ul class="dash-rows">
+<ul class="dash-rows" data-fill="{{ summary.urgentes }}">
   {% for line in urgent %}
-    <li{% if line.extra %} class="dash-more"{% endif %}>
+    <li{% if line.rest %} class="dash-rest"{% elif line.extra %} class="dash-more"{% endif %}>
       <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}" title="{{ line.intervention.location.building.street_line }}{% if line.label %} – {{ line.label }}{% endif %}{% if line.urgent_state %} · {{ line.urgent_state.text }}{% endif %}">
         <span class="dash-row-text"><span class="dash-row-title">{{ line.intervention.location.building.street_line }}{% if line.label %} – {{ line.label }}{% endif %}</span> <span class="dash-row-sub">{{ line.moment }}<span class="visually-hidden">, {{ line.intervention.number }}</span></span></span>
         {% if line.urgent_state %}<span class="badge urg-badge urg-badge--{{ line.urgent_state.tone }}"><span aria-hidden="true">{{ line.urgent_state.short|default:line.urgent_state.text }}</span><span class="visually-hidden">Urgence : {{ line.urgent_state.text }}</span></span>{% else %}<span class="badge urgent">Urgent</span>{% endif %}

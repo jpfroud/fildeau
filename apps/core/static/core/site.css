@@ -7846,11 +7846,32 @@ button.picked-remove { position: absolute; top: 0; right: 0; display: grid; plac
 .ws-access { color: var(--amber-text); font-weight: 600; white-space: nowrap; }
 /* Au doigt, 44 px sans écarter les lignes : la marge intérieure d'un lien dans une phrase. */
 @media (pointer: coarse) {
-  :is(.sub-short, .sub-step-late, .ws-outsider) a { padding-block: 0.75rem; }
+  :is(.sub-short, .sub-step-late, .ws-outsider, .ws-shift-notes) a { padding-block: 0.75rem; }
 }
 /* Une étape dont tous les jours sont fermés (R28-2, D-684) : en ambre, comme un écart. */
 .ws-line.ws-shut { color: var(--amber-text); }
 .ws-line.ws-shut::before { background-color: var(--amber); }
+
+/* « Décaler la suite » (R32-1, D-801) : une étape par rangée, ses dates d'avant puis les nouvelles ;
+   dessous, les jours fermés sautés et, en ambre, ce qui empêche une étape. */
+.ws-add-step { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.ws-shift { margin: 0.4rem 0 1rem; }
+.ws-shift > .ws-sub { margin-top: 0; }
+.ws-shift-list { margin: 0; padding: 0; background: var(--frame); border: 1px solid var(--edge); border-radius: var(--radius-sm); list-style: none; }
+.ws-shift-list > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.15rem 1rem; padding: 0.6rem 0.85rem; }
+.ws-shift-list > li + li { border-top: 1px solid var(--edge); }
+.ws-shift-name { min-width: 0; overflow-wrap: anywhere; }
+.ws-shift-name > .ws-step-rank { display: inline; }
+.ws-shift-dates { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-variant-numeric: tabular-nums; }
+.ws-shift-before { color: var(--muted); white-space: nowrap; }
+.ws-shift-after { font-weight: 700; white-space: nowrap; }
+.ws-shift-notes { display: grid; gap: 0.35rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+.ws-shift-notes > li { display: flex; align-items: flex-start; gap: 0.45rem; }
+.ws-shift-notes > li::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.2rem; background-color: var(--label); }
+.ws-shift-notes > li > span { min-width: 0; overflow-wrap: anywhere; }
+.ws-shift-notes > .ws-shift-warning { color: var(--amber-text); }
+.ws-shift-notes > .ws-shift-warning::before { background-color: var(--amber); }
+.ws-shift-notes a { color: #9fe0ff; font-weight: 600; }
 
 /* « Étape sans photo » (R33-6) : une carte, deux boutons sur toute la largeur, l'un sous l'autre. */
 .ws-reminder { max-width: 34rem; }

@@ -44,8 +44,9 @@ def _data(start, end, *team, label="Pose des appareils", **extra):
 
 
 def _read(response) -> str:
-    """La page comme on la lit : apostrophes et séparateurs remis en texte."""
-    return pages.as_read(response.content.decode()).replace("&#x27;", "'")
+    """La page comme on la lit : apostrophes, séparateurs et espaces insécables en texte."""
+    text = pages.as_read(response.content.decode()).replace("&#x27;", "'")
+    return text.replace("&nbsp;", " ").replace("\u00a0", " ")
 
 
 def _sheet(client, site) -> str:
@@ -305,7 +306,7 @@ def test_a_new_site_with_its_steps_warns_once(office, bureau, technicien):
     start, end = _day(14), _day(16)
     _away(technicien, start, end, bureau)
     building = factories.building(street="Rue des Essais Neufs")
-    page = office.post(
+    response = office.post(
         reverse("worksites:create"),
         {
             "name": "Villa neuve",
@@ -320,6 +321,7 @@ def test_a_new_site_with_its_steps_warns_once(office, bureau, technicien):
             "etapes-0-slot": "journee",
         },
         follow=True,
-    ).content.decode()
+    )
+    page = _read(response)
     assert "Villa neuve" in page
     assert page.count("Attention : absence de Tom Terrain") == 1

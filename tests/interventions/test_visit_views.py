@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
-from apps.interventions import fieldwork, visits
+from apps.interventions import billing, fieldwork, photos, visits
 from apps.interventions.models import (
     Intervention,
     Status,
@@ -24,7 +24,7 @@ from apps.interventions.models import (
     VisitProof,
     VisitSignature,
 )
-from tests import factories, field_ends, pages
+from tests import factories, field_ends, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -239,6 +239,35 @@ def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, t
     recap = _recap(field.get(_url("visit", planned)).content.decode())
     assert '<strong class="duration-value">1 h 30</strong>' in recap
     assert "duration-add" not in recap
+
+
+def test_a_reopened_intervention_says_what_the_signed_report_holds(
+    field, planned, technicien, bureau
+):
+    """Recette R19-1 (D-762) : rouverte, l'intervention garde sa photo et son matériel dans le
+    rapport déjà signé ; le nouveau rapport le dit (jamais « Photos (0) » sans un mot) et ne
+    les reprend pas, comme les heures « depuis le dernier passage »."""
+    page = field.get(_url("visit", planned)).content.decode()
+    assert "Déjà dans" not in page  # aucun passage encore
+    reduced = photos.reduce(files.image("chantier.jpg", "JPEG", (64, 48)))
+    fieldwork.add_photos(planned, [reduced], actor=technicien, token=uuid.uuid4())
+    fieldwork.add_material(
+        planned, actor=technicien, token=uuid.uuid4(), quantity="1", unit="pce", label="Joint"
+    )
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
+    planned.refresh_from_db()
+    billing.apply(planned, billing.REOPEN, actor=bureau, version=planned.version)
+    signed = timezone.localdate(Visit.objects.get(intervention=planned).recorded_at)
+    page = field.get(_url("visit", planned)).content.decode()
+    photos_card = page[page.index('id="photos-passage"') : page.index('id="materiel"')]
+    assert "Photos (0)</h2>" in photos_card
+    assert f'<p class="hint already">Déjà dans le rapport du {signed:%d.%m} : 1 photo.</p>' in (
+        photos_card
+    )
+    material = page[page.index('id="materiel"') : page.index('id="heures"')]
+    line = f"Déjà dans le rapport du {signed:%d.%m} : 1 ligne de matériel."
+    assert f'<p class="hint already">{line}</p>' in material
+    assert "Aucun matériel noté" in material and "Joint" not in material
 
 
 def test_the_recap_writes_the_street_and_the_town(field, planned):

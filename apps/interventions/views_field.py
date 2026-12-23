@@ -862,13 +862,15 @@ def visit(request, number):
     tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}
     # Comme la page des photos : on ne retire que les siennes (corbeille sur la vignette, C2).
     shown_photos = [tiles[pk] for pk in covered.photos if pk in tiles]
+    has_visits = intervention.visits.exists()
     context = {
         "intervention": intervention,
         "retour": "",
         "form": form,
         "summary": summary,
         "photos": [(photo, photo.uploaded_by_id == request.user.pk) for photo in shown_photos],
-        "has_visits": intervention.visits.exists(),
+        "has_visits": has_visits,
+        "already": visits.already_reported(intervention) if has_visits else {},
         "report_timer": timer,
         "next_day": next_day,
         # Le nom de chacun, sauf quand les heures sont seulement les siennes.

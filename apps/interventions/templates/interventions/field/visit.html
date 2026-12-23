@@ -50,6 +50,8 @@
 
       <section class="report-card" aria-labelledby="photos-passage"{% if not photos %} data-worker-only{% endif %}>
         <h2 id="photos-passage" class="card-title i-camera">Photos ({{ summary.photos }})</h2>
+        {# Intervention rouverte (recette R19-1) : ce que garde un passage déjà signé, jamais « Photos (0) » sans un mot. #}
+        {% if already.photos %}<p class="hint already">{{ already.photos }}</p>{% endif %}
         <ul class="media-tiles">
           {% for photo, removable in photos %}
             <li class="thumb-item">
@@ -67,6 +69,7 @@
 
       <section class="report-plain" aria-labelledby="materiel"{% if not summary.material %} data-worker-only{% endif %}>
         <h2 id="materiel">Matériel utilisé</h2>
+        {% if already.material %}<p class="hint already">{{ already.material }}</p>{% endif %}
         {% if summary.material %}
           <ul class="rows rows--links">
             {% for row in summary.material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">{{ row.used_label }}<span class="visually-hidden"> : modifier le matériel</span></a></li>{% endfor %}

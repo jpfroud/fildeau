@@ -150,15 +150,23 @@ class Kind(models.TextChoices):
     CANCEL = "cancel", "Prise annulée"
     ENTRY = "entry", "Entrée"
     COUNT = "count", "Inventaire"
+    # L'article change d'unité : son stock est recompté dans la nouvelle (R51-5, D-693).
+    UNIT = "unit", "Unité changée"
+
+
+# Le stock y devient ce qui a été compté.
+RECOUNTS = (Kind.COUNT, Kind.UNIT)
 
 
 class Movement(models.Model):
     """« Mouvement » : tout ce qui change le stock d'un article (FR-011, FR-018, FR-019).
 
     ``quantity`` est signée (prise < 0 ; annulation et entrée > 0 ; stock de départ ≥ 0 ;
-    inventaire : l'écart) et ``balance`` est le stock après le mouvement. Seules les prises ont
-    un jeton, une intervention et sa ligne de matériel, ou un chantier ; seules les annulations
-    visent une prise, une fois au plus.
+    inventaire : l'écart ; unité changée : l'écart des deux nombres, pour que le stock reste la
+    somme des mouvements) et ``balance`` est le stock après le mouvement, dans ``unit``. La note
+    d'une unité changée garde le stock d'avant (« 4 m »). Seules les prises ont un jeton, une
+    intervention et sa ligne de matériel, ou un chantier ; seules les annulations visent une
+    prise, une fois au plus.
     """
 
     article = models.ForeignKey(
@@ -246,22 +254,22 @@ class Movement(models.Model):
                 condition=Q(kind=Kind.TAKE, quantity__lt=0)
                 | Q(kind__in=(Kind.CANCEL, Kind.ENTRY), quantity__gt=0)
                 | Q(kind=Kind.START, quantity__gte=0)
-                | Q(kind=Kind.COUNT),
+                | Q(kind__in=RECOUNTS),
                 name="stock_movement_quantity_sign",
             ),
-            # Stock de départ : le stock après est la quantité ; inventaire : la quantité
-            # comptée, jamais négative.
+            # Stock de départ : le stock après est la quantité ; inventaire et unité changée :
+            # la quantité comptée, jamais négative.
             models.CheckConstraint(
                 condition=~Q(kind=Kind.START) | Q(balance=F("quantity")),
                 name="stock_movement_start_balance",
             ),
             models.CheckConstraint(
-                condition=~Q(kind=Kind.COUNT) | Q(balance__gte=0),
+                condition=~Q(kind__in=RECOUNTS) | Q(balance__gte=0),
                 name="stock_movement_count_balance",
             ),
             models.CheckConstraint(condition=~Q(unit=""), name="stock_movement_unit_given"),
             models.CheckConstraint(
-                condition=Q(note="") | Q(kind__in=(Kind.ENTRY, Kind.COUNT)),
+                condition=Q(note="") | Q(kind__in=(Kind.ENTRY, *RECOUNTS)),
                 name="stock_movement_note_kinds",
             ),
             models.CheckConstraint(

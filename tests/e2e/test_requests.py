@@ -20,7 +20,8 @@ from tests.e2e.shell import logout, menu, new_request, requests_list
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
-NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+# « Ajouter un contact » ouvre la page sur sa partie : le navigateur garde cette fin d'adresse.
+NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/(#contact-sur-place)?$")
 TOP = "node => node.getBoundingClientRect().top + window.scrollY"
 
 VIEWPORTS = [
@@ -198,6 +199,8 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     start_request()
     own = page.locator("#own-address")
     expect(own).to_be_empty()
+    # « Annuler » : rien de cette demande ne revient à la prochaine ouverture (saisie gardée).
+    page.locator("main").get_by_role("link", name="Annuler").click()
 
     # Son adresse écrite sur sa fiche, puis « Nouvelle intervention » depuis elle.
     page.goto(f"{BASE_URL}/repertoire/?q={token}")

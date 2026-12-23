@@ -156,10 +156,10 @@ def test_the_page_and_the_message_say_how_many_hours_it_makes(boss):
     assert "Horaires enregistrés : 8 h 30 par jour, 46 h 30 par semaine." in page
     page = boss.get(URL).content.decode().replace("\u00a0", " ")
     assert "Horaires enregistrés" not in page
-    assert '<p class="hours-total">8 h 30 par jour, 46 h 30 par semaine</p>' in page
+    assert '<p class="hours-base">8 h 30 par jour, 46 h 30 par semaine</p>' in page
     # Une page refusée ne montre pas le total enregistré à côté d'une autre saisie.
     refused = boss.post(URL, week((0,), ("07:30", "", "", ""))).content.decode()
-    assert "hours-total" not in refused
+    assert "hours-base" not in refused
 
 
 @pytest.mark.parametrize(

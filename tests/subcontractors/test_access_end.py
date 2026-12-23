@@ -104,7 +104,8 @@ def test_an_htmx_request_after_midnight_goes_to_the_login_page(geneva, sam, logi
     client = login_client(sam)
     geneva.set(*MIDNIGHT)
     response = client.get(reverse("accounts:profile"), HTTP_HX_REQUEST="true")
-    assert response["HX-Redirect"] == reverse("accounts:login")
+    login = reverse("accounts:login")
+    assert response["HX-Redirect"] == f"{login}?next={reverse('accounts:profile')}"
     assert SESSION_KEY not in client.session
     page = client.get(reverse("accounts:login"))
     assert ENDED in _messages(page)

@@ -302,6 +302,7 @@ class Card:
     figures: charts.Figures | None = None
     note: str = ""
     reserve: str = ""  # ce que le chiffre ne compte pas, sous le graphique (décision 20)
+    no_rate: bool = False  # sans coût horaire : la carte mène au réglage (recette, P50-9)
 
 
 def _delay_parts(delay: Delay) -> tuple[str, str]:
@@ -448,7 +449,7 @@ def _hours_card(found: list[tuple[str, int]], span: str) -> Card:
 def _profit_card(found: Profits | None, span: str) -> Card:
     title = "Rentabilité des chantiers terminés"
     if found is None:
-        return Card(title, note=NO_RATE)
+        return Card(title, note=NO_RATE, no_rate=True)
     missing = ""
     if found.missing:
         sites_word = "chantier terminé" if found.missing == 1 else "chantiers terminés"

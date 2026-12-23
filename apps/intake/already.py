@@ -77,7 +77,7 @@ def when(intervention) -> str:
 
 
 def _others(order: ReceivedOrder):
-    return ReceivedOrder.objects.exclude(pk=order.pk).filter(main=None)
+    return ReceivedOrder.objects.orders().exclude(pk=order.pk)
 
 
 def already(order: ReceivedOrder, visible) -> Already:
@@ -124,9 +124,7 @@ def known_references(orders) -> set[int]:
         .values_list("key", flat=True)
     )
     first: dict[str, int] = {}
-    others = ReceivedOrder.objects.filter(main=None).annotate(
-        key=ReferenceKey(F("proposed_reference"))
-    )
+    others = ReceivedOrder.objects.orders().annotate(key=ReferenceKey(F("proposed_reference")))
     for key, pk in others.filter(key__in=wanted - taken).values_list("key", "pk"):
         first[key] = min(pk, first.get(key, pk))
     return {pk for pk, key in keys.items() if key and (key in taken or first.get(key, pk) != pk)}

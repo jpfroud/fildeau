@@ -1,0 +1,3 @@
+{# Ce qui dépend de l'unité d'un article, rendu seul quand une autre est choisie (D-693). #}
+{% if form.stock %}{{ form.counted_in }}{{ form.last_movement }}<div class="field{% if form.stock.errors %} has-error{% endif %}">{{ form.stock.as_field_group }}</div>{% endif %}
+<div class="field{% if form.threshold.errors %} has-error{% endif %}">{{ form.threshold.as_field_group }}</div>

@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.html import format_html
 
-from apps.accounts.forms import AccountCreateForm, propose_username, require_names
+from apps.accounts.forms import AccountCreateForm, fill_username, follow_names, require_names
 from apps.core.seen import SeenMixin
 from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.directory.forms import PhoneField
@@ -171,19 +171,10 @@ class NewEmployeeForm(AccountCreateForm, CardFields):
         super().__init__(*args, **kwargs)
         require_names(self)
         self.fields["role"].help_text = "Vous pourrez le changer ensuite."
-        username = self.fields["username"]
-        username.required = False
-        username.help_text = "Proposé d'après le prénom et le nom ; vous pouvez le changer."
-        # Proposé pendant la saisie (staff/new_employee.js) ; laissé vide, le serveur le propose.
-        username.widget.attrs["data-username-from"] = "id_first_name id_last_name"
+        follow_names(self.fields["username"], "first_name", "last_name")
 
     def clean(self):
-        cleaned = self.cleaned_data
-        names = cleaned.get("first_name"), cleaned.get("last_name")
-        if all(names) and not cleaned.get("username") and "username" not in self.errors:
-            cleaned["username"] = propose_username(*names)
-            if not cleaned["username"]:
-                self.add_error("username", "Indiquez l'identifiant, par exemple prenom.nom.")
+        fill_username(self, "username", "first_name", "last_name")
         return super().clean()
 
 
@@ -382,7 +373,7 @@ def _holiday_label(day, name: str) -> str:
     )
 
 
-class HolidaySettingsForm(forms.Form):
+class HolidaySettingsForm(SeenMixin, forms.Form):
     """Canton et jours fériés que l'entreprise ne travaille pas (FR-013, FR-014)."""
 
     canton = forms.ChoiceField(
@@ -405,6 +396,12 @@ class HolidaySettingsForm(forms.Form):
             for day, holiday in holidays.year_list(canton, year)
         ]
 
+    def clean(self):
+        if self._lost():
+            # Le canton a pu changer : des cases d'un autre canton ne sont pas une faute de saisie.
+            self.errors.pop("observed", None)
+        return super().clean()
+
 
 class ClosureForm(forms.Form):
     start_date = forms.DateField(label="Premier jour", widget=_date_input())
@@ -415,7 +412,9 @@ class ClosureForm(forms.Form):
         help_text="Vide : un seul jour.",
     )
     label = forms.CharField(
-        label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."
+        label="Libellé",
+        max_length=60,
+        help_text="Par exemple «\u00a0Fermeture de fin d'année\u00a0».",
     )
 
     def clean(self):
@@ -425,7 +424,7 @@ class ClosureForm(forms.Form):
             cleaned["end_date"] = start
         if start and cleaned.get("end_date"):
             try:
-                leave.check_dates(start, cleaned["end_date"])
+                leave.check_dates(start, cleaned["end_date"], too_long=leave.CLOSURE_TOO_LONG)
             except ValidationError as error:
                 for name, messages in error.message_dict.items():
                     for message in messages:

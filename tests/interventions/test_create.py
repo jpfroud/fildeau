@@ -224,7 +224,7 @@ def test_existing_occupant_is_never_replaced_by_a_call(office, bureau):
     _created(response)
     assert logement.occupancies.get().person == occupant
     follow = office.get(response.url).content.decode()
-    assert "Nouvel occupant" in follow
+    assert "Autre Personne y habite maintenant" in follow  # la question est au bureau (D-782)
 
 
 def test_existing_building_is_not_changed_by_a_request(office):
@@ -254,10 +254,10 @@ def test_missing_information_is_explained_in_french(office):
         "Indiquez la rue.",
         "Indiquez le NPA.",
         "Indiquez la localité.",
-        "Indiquez l&#x27;étage ou le logement",
         "Décrivez la demande.",
     ):
         assert message in page, message
+    assert "Indiquez l&#x27;étage" not in page  # facultatif (D-737)
     assert not Intervention.objects.exists()
 
 

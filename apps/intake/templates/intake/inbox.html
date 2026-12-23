@@ -35,29 +35,26 @@
           <tr>
             <th scope="col">Bon</th>
             <th scope="col">Provenance</th>
-            <th scope="col">{% if state == "a-traiter" %}Lu dans le PDF{% elif state == "tous" %}Lu dans le PDF ou suite donnée{% else %}Suite donnée{% endif %}</th>
+            <th scope="col">{% if state == "a-traiter" %}Lu sur le bon{% elif state == "tous" %}Lu sur le bon ou suite donnée{% else %}Suite donnée{% endif %}</th>
             <th scope="col">État</th>
           </tr>
         </thead>
         <tbody>
           {% for order in page.object_list %}
             <tr>
-              <td class="number"><div class="row-lead"><span class="row-icon {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %}" aria-hidden="true"></span><span class="row-name"><a href="{% url 'intake:detail' order.pk %}">{{ order.title|truncatechars:60 }}</a><span class="hint">Reçu le {{ order.received_at|date:"d.m.Y à H:i" }}</span></span></div></td>
-              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% endif %}</td>
+              <td class="number"><div class="row-lead"><span class="row-icon {{ order.icon }}" aria-hidden="true"></span><span class="row-name"><a href="{% url 'intake:detail' order.pk %}">{{ order.title|truncatechars:60 }}</a><span class="hint">Reçu le {{ order.received_at|date:"d.m.Y à H:i" }}</span></span></div></td>
+              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.photo_count > 1 %}{% dot %}{{ order.photo_count }} photos{% elif order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% endif %}</td>
               <td class="row-place">
                 {% if order.status == "demande" or order.status == "rattache" %}
                   <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a><span class="hint clamp-2">{{ order.intervention.title }}</span>
                 {% elif order.status == "sans_suite" %}
                   <span class="clamp-2">{{ order.dismiss_reason }}</span>
-                {% elif order.problem %}
-                  <span class="clamp-2">{{ order.get_problem_display }}</span>
-                {% elif order.proposed_requester or order.proposed_address or order.proposed_reference %}
-                  <span class="clamp-2">{{ order.proposed_requester.name|default:"Régie à choisir" }}</span>
-                  <span class="hint">{% if order.proposed_address %}{{ order.proposed_address }}{% endif %}{% if order.proposed_address and order.proposed_reference %}{% dot %}{% endif %}{% if order.proposed_reference %}réf. {{ order.proposed_reference }}{% endif %}</span>
-                {% elif order.is_photo %}
-                  <span class="hint">Photo : à lire sur la fiche</span>
                 {% else %}
-                  <span class="hint">Rien de proposé</span>
+                  {# L'adresse est le titre de la ligne : ici le problème, qui, la régie et la référence, entière (R01-15, R01-19). #}
+                  {% if order.listed_problem %}<span class="clamp-2">{{ order.listed_problem }}</span>{% elif order.proposed_requester %}<span class="clamp-2">{{ order.proposed_requester.name }}</span>{% elif order.is_photo and not order.message_key %}<span class="hint">Photo : à lire sur la fiche</span>{% elif not order.problem and not order.read_facts %}<span class="hint">Rien de proposé</span>{% endif %}
+                  {% if order.read_facts %}<span class="hint">{% for fact in order.read_facts %}{% if not forloop.first %}{% dot %}{% endif %}{{ fact }}{% endfor %}</span>{% endif %}
+                  {% if order.proposed_reference %}<span class="hint row-ref">réf. {{ order.proposed_reference }}</span>{% endif %}
+                  {% if order.problem %}<span class="hint">{{ order.get_problem_display }}</span>{% endif %}
                 {% endif %}
               </td>
               <td class="row-end"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% if order.duplicate_of_id %}<span class="hint">Déjà reçu le {{ order.duplicate_received_at|date:"d.m.Y" }}</span>{% elif order.known %}<span class="hint">Déjà reçu</span>{% elif order.processed_at %}<span class="hint">Le {{ order.processed_at|date:"d.m.Y" }}</span>{% endif %}<a class="row-go" href="{% url 'intake:detail' order.pk %}" tabindex="-1" aria-hidden="true"></a></td>

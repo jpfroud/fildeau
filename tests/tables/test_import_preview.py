@@ -187,7 +187,7 @@ def _import(client, slug, rows) -> str:
 
 def test_after_the_import_a_link_opens_the_list(boss, direction):
     done = _import(boss, "repertoire", [CLIENTS, _client("Mme Exemple")])
-    assert "1 ligne du répertoire créée, 0 déjà présentes." in done
+    assert "1 ligne du répertoire créée, 0 déjà présente." in done
     link = f'<a href="{reverse("directory:index")}">Voir les fiches créées</a>'
     assert link in done
     # Une fois : la page rouverte ne parle plus de cet import.

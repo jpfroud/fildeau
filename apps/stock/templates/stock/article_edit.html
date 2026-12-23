@@ -1,0 +1,10 @@
+{% extends "stock/form.html" %}
+{# Modifier un article : le stock et le seuil dépendent de l'unité. Une autre unité choisie, ces deux champs se redemandent aussitôt, dans la nouvelle (R51-5, D-693) ; le reste de la saisie ne bouge pas. #}
+{% block fields %}
+    {{ form.seen }}
+    <div class="field{% if form.family.errors %} has-error{% endif %}">{{ form.family.as_field_group }}</div>
+    <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+    <div class="field{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
+    <div id="unit-fields" aria-live="polite">{% include "stock/_unit_fields.html" %}</div>
+    <div class="field{% if form.location.errors %} has-error{% endif %}">{{ form.location.as_field_group }}</div>
+{% endblock %}

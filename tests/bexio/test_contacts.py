@@ -74,7 +74,7 @@ def test_the_contact_box_comes_right_after_the_contact_details(
     client.post(f"/bexio/demandeurs/{requester.pk}/contact/", {"contact": first["id"]})
     page = client.get(f"/repertoire/demandeurs/{requester.pk}/").content.decode()
     contact = page.index('class="bx-requester"')
-    assert contact < page.index('id="requester-interventions-title"')
+    assert contact < page.index('id="history-title"')
     box = page[contact : page.index("</section>", contact)]
     assert box.index('<details class="remove">') < box.index('class="danger">Défaire le lien')
     assert f'href="/repertoire/demandeurs/{requester.pk}/"' in box  # « Annuler » : la même fiche

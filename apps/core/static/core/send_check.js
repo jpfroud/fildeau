@@ -46,6 +46,7 @@
   var restored = ready ? new WeakSet() : null;
   var later = ready ? new WeakMap() : null;
   var sending = ready ? new WeakMap() : null;
+  var requests = ready ? new WeakMap() : null;
   var waiting = [];
   var timer = null;
 
@@ -178,6 +179,14 @@
       sent: mark === "sent" ? Date.now() : 0
     });
     return key;
+  }
+
+  // Partie, sa réponse attendue : une liste de propositions qui arrive à ce moment ne la garde pas
+  // de nouveau, sinon la page rouverte remettrait ce qui vient d'être enregistré.
+  function awaited(form) {
+    var box = storage();
+    var entry = box ? read(box, keyOf(form)) : null;
+    return Boolean(entry && entry.sent);
   }
 
   // Envoyé (ou effacé) : plus d'enregistrement en attente qui remettrait la saisie comme non envoyée.
@@ -757,6 +766,9 @@
     if (dirty.has(form) || (box && read(box, keyOf(form)))) {
       forget(form);
       sending.set(form, save(form, "sent"));
+      if (detail.xhr) {
+        requests.set(detail.xhr, form);
+      }
     }
   });
 
@@ -790,6 +802,10 @@
   document.addEventListener("htmx:afterRequest", function (event) {
     var detail = event.detail || {};
     var form = requestForm(detail);
+    // Réponse qui remplace le formulaire (page « boostée ») : HTMX signale la fin sur la page.
+    if (sending && (!form || !sending.has(form)) && detail.xhr) {
+      form = requests.get(detail.xhr) || form;
+    }
     var key = form && sending ? sending.get(form) : "";
     if (!key) {
       return;
@@ -806,13 +822,35 @@
         again = other;
       }
     });
-    if (!detail.successful || (again && refusedForm(again))) {
+    // Une réponse « HX-Redirect » (enregistré, page suivante) n'a pas de `successful` : le code
+    // de la réponse fait foi ; une requête coupée (code 0) garde la saisie.
+    var status = detail.xhr ? detail.xhr.status : 0;
+    var passed = status ? status < 400 : Boolean(detail.successful);
+    if (!passed || (again && refusedForm(again))) {
       entry.sent = 0;
       write(box, key, entry);
       return;
     }
     box.removeItem(key);
     dirty.delete(form);
+  });
+
+  // « Annuler » dans un formulaire : la personne renonce, sa saisie gardée part avec elle.
+  document.addEventListener("click", function (event) {
+    var control = event.target && event.target.closest ? event.target.closest("a, button") : null;
+    var form = control ? formOf(control) : null;
+    if (!form || !draftable(form) || (control.tagName === "BUTTON" && control.type !== "button")) {
+      return;
+    }
+    if (!control.hasAttribute("data-cancel") && control.textContent.trim() !== "Annuler") {
+      return;
+    }
+    forget(form);
+    dirty.delete(form);
+    var box = storage();
+    if (box) {
+      box.removeItem(keyOf(form));
+    }
   });
 
   // Un script qui envoie lui-même (la conversation) signale une session finie sur son formulaire.
@@ -840,7 +878,7 @@
     restore(elt);
     resume(elt);
     var form = elt.closest("form");
-    if (form && restored.has(form)) {
+    if (form && restored.has(form) && !awaited(form)) {
       remember(form);
     }
   });

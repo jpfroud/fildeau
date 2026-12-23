@@ -83,6 +83,19 @@ def test_article_refusals_say_why():
 
 
 @pytest.mark.django_db
+def test_what_is_counted_is_imported_in_whole_numbers():
+    """R51-6, D-690 : comme à l'écran, « 2,5 pièces » se corrige dans le fichier, avec sa raison."""
+    line = _line(articles.KIND, {**ARTICLE, "Stock de départ": "2,5", "Seuil d'alerte": "0,5"})
+    reason = "Les pièces se comptent en nombres entiers, par exemple 2."
+    assert _reasons(line) == {("Stock de départ", reason), ("Seuil d'alerte", reason)}
+    capital = {**ARTICLE, "Unité": "Boîte", "Stock de départ": "1,5"}
+    assert _reasons(_line(articles.KIND, capital)) == {
+        ("Stock de départ", "Les boîtes se comptent en nombres entiers, par exemple 2.")
+    }
+    metres = {**ARTICLE, "Unité": "m", "Stock de départ": "2,5", "Seuil d'alerte": "0,5"}
+    assert _line(articles.KIND, metres).problems == []
+
+
 def test_articles_already_present_are_found_in_one_query(direction, django_assert_num_queries):
     joints = stock.create_family(actor=direction, name="Joints")
     stock.create_article(

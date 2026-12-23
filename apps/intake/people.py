@@ -569,3 +569,18 @@ def written_lodging(text: Lines) -> str:
 def elsewhere(contact: Contact) -> Contact:
     """Le même contact, cherché dans un autre texte : son nom n'y a pas de place."""
     return replace(contact, line=-1, end=0, start=0)
+
+
+def name_spans(line: str, folded: str) -> list[tuple[int, int]]:
+    """Positions des personnes nommées avec leur civilité (« Mme Exemple »), « chez » compris."""
+    found = persons_at(line, folded)
+    position = 0
+    while match := _CIVILITY.search(folded, position):
+        position = match.end()
+        start = match.start()
+        if (start and folded[start - 1].isalnum()) or not line[start].isupper():
+            continue
+        if named := _name_at(line, folded, start, field=False):
+            found.append((start, named[1]))
+            position = max(position, named[1])
+    return found

@@ -3,11 +3,14 @@ d'information ni messages retirés ; pastille rouge au menu et sur la tuile de l
 pour les groupes actifs, sur chaque groupe de la liste ; « 99+ » au-delà de 99."""
 
 import re
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.chat import services, unread
+from apps.chat.models import Message
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -71,6 +74,57 @@ def test_the_menu_and_the_quick_tile_show_the_count(login_client, bureau, techni
     factories.chat_message(group, technicien, text="Message du technicien")
     one = '<span class="visually-hidden">(</span>1<span class="visually-hidden"> non lu)'
     assert all(one in link for link in _links(login_client(bureau)))
+
+
+NEW = '<li class="chat-new" data-new><span>Nouveaux messages</span></li>'
+
+
+def _open(client, group, **params) -> str:
+    return client.get(reverse("chat:conversation", args=[group.pk]), params).content.decode()
+
+
+def test_the_new_messages_start_under_a_line(login_client, bureau, technicien, group):
+    """R40-2 (D-706) : avec dix non-lus, rien ne disait où ils commençaient. La ligne est devant le
+    premier message non lu d'une autre personne, son séparateur de jour compris ; ni une ligne
+    d'information, ni un message à soi, ni un message retiré n'en sont. Tout est lu ensuite : la
+    ligne n'est plus là à la visite suivante, ni sur une page de messages précédents."""
+    client = login_client(technicien)
+    read = factories.chat_message(group, bureau, text="Déjà lu")
+    _open(client, group)
+    page = _open(client, group)
+    assert "data-new" not in page and "data-read" not in page
+    services.rename(group, actor=bureau, name="Nouveau nom")
+    factories.chat_message(group, technicien, text="Le mien")
+    gone = factories.chat_message(group, bureau, text="Retiré")
+    services.retract(group, gone.pk, actor=bureau)
+    first = factories.chat_message(group, bureau, text="Le premier non lu")
+    factories.chat_message(group, bureau, text="Le suivant")
+    page = _open(client, group)
+    assert page.count(NEW) == 1
+    assert page.index(f'id="m{gone.pk}"') < page.index(NEW) < page.index(f'id="m{first.pk}"')
+    assert f'data-read="{read.pk}"' in page  # d'où le script la replace, « précédents » chargés
+    assert "data-new" not in _open(client, group)
+    assert "data-new" not in _open(client, group, avant=first.pk)
+
+
+def test_the_line_comes_before_the_day_it_opens(login_client, bureau, technicien, group):
+    """Reçus depuis hier soir : « Nouveaux messages », puis « Aujourd'hui », puis le message."""
+    old = factories.chat_message(group, bureau, text="Hier")
+    Message.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=1))
+    group.memberships.filter(user=technicien).update(last_read_id=old.pk)
+    factories.chat_message(group, bureau, text="Ce matin")
+    page = _open(login_client(technicien), group)
+    today = page.index('<li class="chat-day"', page.index(f'id="m{old.pk}"'))
+    assert page.index(f'id="m{old.pk}"') < page.index(NEW) < today
+
+
+def test_more_unread_than_a_page_start_at_its_top(login_client, bureau, technicien, group):
+    """Plus de 50 non-lus : la ligne est en haut de la page ; « Messages précédents » la remonte."""
+    messages = [factories.chat_message(group, bureau, text=f"Message {i}") for i in range(60)]
+    page = _open(login_client(technicien), group)
+    assert page.count(NEW) == 1
+    assert page.index(NEW) < page.index(f'id="m{messages[10].pk}"')
+    assert f'id="m{messages[9].pk}"' not in page
 
 
 def test_no_badge_for_ones_own_messages(login_client, technicien, group):

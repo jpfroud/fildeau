@@ -7,6 +7,8 @@ from . import views
 app_name = "staff"
 
 urlpatterns = [
+    # « À faire pour démarrer » (D-721) : un point de la liste, vers l'écran à remplir.
+    path("demarrer/<slug:key>/", views.start_step, name="start_step"),
     path("employes/", views.employee_list, name="list"),
     path("employes/nouveau/", views.employee_new, name="new"),
     path("employes/<int:pk>/", views.employee_detail, name="detail"),

@@ -130,7 +130,7 @@ def _invoice_card(page: Page, number: str) -> None:
     expect(duration).to_have_text("aucune heure")
     assert duration.evaluate(ONE_LINE) == 1
     text = duration.bounding_box()
-    row = page.locator("tbody tr", has=card)
+    row = page.locator("tbody", has=card)  # une intervention par groupe (recette, R21-8)
     button = row.get_by_role("link", name=re.compile("^Facturer")).bounding_box()
     beside = button["x"] >= text["x"] + text["width"] - 0.5
     below = button["y"] >= text["y"] + text["height"] - 0.5

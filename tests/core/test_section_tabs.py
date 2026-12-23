@@ -10,7 +10,7 @@ import pytest
 from django.urls import resolve, reverse
 from django.utils import timezone
 
-from apps.core.templatetags.shell import section_tabs
+from apps.core.templatetags.shell import section_tabs, tab_url
 from apps.interventions import views as intervention_views
 from apps.interventions.models import Absence
 from tests import factories
@@ -219,3 +219,20 @@ def test_employees_search_by_name(login_client, direction, technicien, technicie
     page = login_client(direction).get(reverse("staff:list"), {"q": "terr"}).content.decode()
     assert technicien.display_name in page
     assert technicien_b.display_name not in page
+
+
+def test_a_page_links_to_a_tab_only_for_those_who_may_open_it(rf, bureau, direction, technicien):
+    """Recette, P50-9 : une carte vide mène à « Import » sans nommer la route d'une autre app ;
+    « Import » est à la Direction seule."""
+
+    def link(user, section, label):
+        request = rf.get("/")
+        request.user = user
+        return tab_url({"request": request}, section, label)
+
+    assert link(direction, "tables", "Import") == reverse("tables:import")
+    assert link(bureau, "tables", "Import") == ""
+    assert link(bureau, "tables", "Chantiers") == reverse("tables:worksites")
+    assert link(technicien, "tables", "Chantiers") == ""
+    with pytest.raises(ValueError, match="unpack"):
+        link(direction, "tables", "Onglet inconnu")

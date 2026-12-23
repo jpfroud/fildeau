@@ -224,6 +224,15 @@ def test_the_report_holds_what_the_field_sees(done, company):
     assert data.report == "Joint changé, essai d’étanchéité concluant."
 
 
+def test_the_unit_agrees_with_its_quantity(done, bureau):
+    """R51-6, D-690 : « 3 boîtes », jamais « 3 boîte », sur le rapport du client."""
+    corrections.add_material(
+        done, version=done.version, quantity="3", unit="boîte", label="Colliers", actor=bureau
+    )
+    rows = report.build(done, produced_at=PRODUCED).material
+    assert ("3", "boîtes", "Colliers") in {(row.quantity, row.unit, row.label) for row in rows}
+
+
 def test_hours_are_active_lines_per_day_and_worker(done, company):
     data = report.build(done, produced_at=PRODUCED)
     assert data.hours == (

@@ -1210,6 +1210,34 @@ session principale. Suivi constat par constat dans `corrections-suivi.md` (hors 
   principale).
 - **Arrêt propre** (quota hebdomadaire à 92 %) : kit arrêté, copies jetables retirées, rien poussé.
 
+## Corrections de la recette, aspect commun, agent « retouches » (22 et 23.12.2026, D-609 à D-615, D-766 à D-770) — branche locale `retouches-ios`, sans PR
+
+Demandé par la session principale (relecture de l'iPhone, puis partie C1 de `corrections-tour-1.md`, hors dépôt).
+Suivi constat par constat dans `corrections-suivi.md`, images avant et après dans `preuves/corrections-aspect/` (hors
+dépôt). Réunie jusqu'à `4494355e` dans `affichage-groupe-3`.
+
+- **Fait** : toute la liste C1. Au téléphone, pendant qu'on écrit, la barre « Enregistrer » descend à la place des
+  onglets et ne cache jamais la première proposition d'une liste (D-766) ; une question s'ouvre sous la rangée de son
+  bouton, sur toute la largeur, et vient à l'écran (D-767) ; les mêmes initiales et le même nom court partout (D-768) ;
+  « Voir tout » du répertoire par pages, avec un choix de la lettre (D-769) ; zéro au singulier, une seule règle dans
+  `apps/core/templatetags/french.py` (D-770) ; dates côte à côte seulement si elles tiennent ; repère du menu selon la
+  page d'où l'on vient ; filtres choisis en étiquettes ; listes vides dans la carte commune ; tuiles de fichier de même
+  hauteur ; boutons de deux lignes.
+- **Essais** hors navigateur : socle et frontières 1 140, tableaux et import 332, réussis. Annuaire, groupes et urgences
+  704 réussis, 1 rouge ; interventions 2 325 et 5 ; employés, sous-traitants et bons reçus 1 536 et 13. Les rouges,
+  rejoués sur la version commune (`d8b7f56c`), sont verts : quatre venaient de cette branche, corrigés (le bouton
+  « Rechercher », puis trois comptes de requêtes, l'équipe étant lue une fois par page, D-768) ; les autres l'étaient
+  déjà par leurs lots. Essais du nombre de requêtes des autres applications : 79 réussis.
+- **Parcours dans le navigateur** (polices de la CI) : 54 réussis sur le premier groupe (`3948f8b2`, neuf fichiers) ;
+  boutons de la fiche, cartes des listes, recherche et tableaux sur `d8b7f56c` : 34 réussis, 3 rouges. Deux venaient de
+  cette branche, corrigés (`test_sheet_buttons.py` rejoué : 14 réussis). Le troisième vient du tri des tableaux, dont
+  l'adresse finit maintenant par une ancre (`3b15b7b1`) : `tests/e2e/test_tables.py`, ligne 198, ajoute « &page=2 »
+  après elle.
+- **Pas fait** : les autres parcours, laissés à la CI de la PR 86 ; un vrai iPhone.
+- **Reste** : la ligne 198 de `tests/e2e/test_tables.py` ; quatre défauts vus à 320 px (planning du jour et du mois,
+  « Envoyer en urgence », véhicules), écrits à la fin de `corrections-suivi.md`, pour après la remise à zéro du quota.
+- **Arrêt propre** (quota hebdomadaire à 93 %) : kit arrêté, copies jetables retirées, rien poussé.
+
 ## Envois, comptes et fichiers reçus avant la recette finale (22.12.2026, D-550 à D-558, TM-112 à TM-119) — dans la livraison réunie
 
 - Branche `durcissement` (`35d107f`) depuis `affichage-groupe-2` (`db43d97`), relue par la session principale, puis

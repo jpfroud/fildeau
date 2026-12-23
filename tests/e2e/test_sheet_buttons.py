@@ -147,14 +147,19 @@ def _invoice_card(page: Page, number: str) -> None:
     assert beside or below, (text, button)
     # La carte prend toute la largeur de la rangée, comme dans les autres listes (t1 n° 22) :
     # l'état et la flèche au bord droit, même avec une adresse courte ; « Facturer » dessous, à
-    # droite.
+    # droite. Sur un petit téléphone (moins de 384 px), l'objet prend toute la largeur et l'état
+    # passe dessous (recette, R22-12).
     box = card.bounding_box()
     frame = row.bounding_box()
     assert box["width"] >= frame["width"] - 3, (box, frame)
     assert button["y"] >= box["y"] + box["height"] - 0.5, (box, button)
     assert button["x"] + button["width"] >= frame["x"] + frame["width"] - 24, (button, frame)
     state = card.locator(".iv-state").bounding_box()
-    assert state["x"] + state["width"] >= frame["x"] + frame["width"] - 64, (state, frame)
+    if page.viewport_size["width"] < 384:
+        title = card.locator(".iv-title").bounding_box()
+        assert state["y"] >= title["y"] + title["height"] - 0.5, (state, title)
+    else:
+        assert state["x"] + state["width"] >= frame["x"] + frame["width"] - 64, (state, frame)
     _no_side_scroll(page)
 
 

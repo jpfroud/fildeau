@@ -316,6 +316,8 @@ def _worksites(team, office, client):
             make.photo(site, person, step_=step, name=f"{text}.png")
             files.add_observation(site, actor=person, text=text, step=step)
         extras.add(site, actor=team.worker, text=team.says("SUPPLEMENT"), step=steps[0])
+        # Le sien, qu'il peut retirer le jour même (D-804) : avant ceux du bureau.
+        files.add_team_document(site, _pdf(text), actor=team.worker, step=steps[0], label=text)
         finance.add_deposit(site, actor=office, amount=DEPOSIT, day=make.today(), reference=price)
         for name, prices, visible in (
             (text, False, True),

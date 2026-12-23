@@ -7218,6 +7218,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-state .status--ok { --ws-state-icon: var(--i-check); }
 .ws-step-state .status--live { --ws-state-icon: var(--i-play); }
 .ws-step-state .status--off { --ws-state-icon: var(--i-clock); }
+.ws-step--cancelled .ws-step-state .status--off { --ws-state-icon: var(--i-x); }
 /* Chantier : « En cours » avec la lecture, « En préparation » avec l'horloge, « Terminé » avec
    la coche, comme l'étape terminée ; tous deux en vert (décision 19, lot L5, C-G15) ; « Facturé »
    avec la coche, comme une intervention facturée (D-456), « Annulé » avec la croix : l'icône

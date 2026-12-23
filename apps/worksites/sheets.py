@@ -49,7 +49,13 @@ STATE_TONES = {
     states.INVOICED: "off",
     states.CANCELLED: "off",
 }
-STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
+STEP_TONES = {
+    states.DONE: "ok",
+    states.CURRENT: "live",
+    states.TODO: "off",
+    states.LATE: "late",
+    states.CANCELLED: "off",
+}
 # Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
 # « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19) ;
 # « Compris dans la facture … » neutre, comme « Facturé » (R38-4, D-673).
@@ -64,6 +70,7 @@ STEP_ICONS = {
     states.CURRENT: "i-play",
     states.TODO: "i-clock",
     states.LATE: "i-alert",
+    states.CANCELLED: "i-x",
 }
 
 
@@ -1123,6 +1130,7 @@ def sheet(
             start_date=step.start_date,
             end_date=step.end_date,
             today=today,
+            cancelled=worksite.is_cancelled,
         )
         can_act = can_act_on_step(user, step, worksite=worksite)
         if office:

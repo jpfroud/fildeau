@@ -141,8 +141,10 @@ def worksite_list(request):
     found = list(sheets.rows(queryset, today))
     cards = [sheets.card(row, today, office=is_office) for row in found]
     kept = [(row, item) for row, item in zip(found, cards, strict=True) if item.state in wanted]
-    # Étape à suivre de chaque chantier actif, en une requête (lot L5, C-G6).
-    focus = sheets.focus([row for row, item in kept if item.state in ACTIVE], today)
+    # Étape à suivre de chaque chantier actif, en une requête (lot L5, C-G6) ; au terrain, la sienne
+    # d'abord, avec ses deux dates (R39-3, D-802).
+    active = [row for row, item in kept if item.state in ACTIVE]
+    focus = sheets.focus(active, today, person=None if is_office else request.user)
     shown = sorted(
         (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),

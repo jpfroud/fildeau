@@ -7873,6 +7873,9 @@ button.picked-remove { position: absolute; top: 0; right: 0; display: grid; plac
 .ws-shift-notes > .ws-shift-warning::before { background-color: var(--amber); }
 .ws-shift-notes a { color: #9fe0ff; font-weight: 600; }
 
+/* « Votre étape » (R39-3, D-802) : au terrain, à côté du rang de la sienne. */
+.ws-step-mine { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.5rem; color: #ffffff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; background: rgba(0, 104, 214, 0.35); border: 1px solid var(--cyan); border-radius: 999px; }
+
 /* « Étape sans photo » (R33-6) : une carte, deux boutons sur toute la largeur, l'un sous l'autre. */
 .ws-reminder { max-width: 34rem; }
 .ws-reminder > p { margin-top: 0; }

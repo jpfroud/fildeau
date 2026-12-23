@@ -12,7 +12,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db.models import OuterRef, Prefetch, Q, Subquery
+from django.db.models import Exists, OuterRef, Prefetch, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
@@ -295,6 +295,8 @@ class StepView:
     announced_gap: str = ""
     can_announce: bool = False
     has_extras: bool = False  # un travail supplémentaire non retiré : l'étape ne se retire pas
+    # Au terrain : il est dans l'équipe de cette étape, et pas de toutes (R39-3, D-802).
+    mine: bool = False
 
     @property
     def is_done(self) -> bool:
@@ -407,25 +409,58 @@ class Focus:
     late_text: str = ""
 
 
-def focus(worksites, today: date) -> dict[str, Focus]:
+def _late_text(step: Step, today: date) -> str:
+    """« Fin prévue le 20.12, 2 jours de retard » ; vide tant qu'elle n'est pas en retard."""
+    if step.end_date >= today:
+        return ""
+    return f"Fin prévue le {step.end_date:%d.%m}, {late_days((today - step.end_date).days)}"
+
+
+def _own_focus(own: list[Step], today: date) -> Focus:
+    """« Votre étape : Carrelage, du 19.01 au 26.01 » : la prochaine des siennes, et combien
+    d'autres suivent (R39-3, D-802)."""
+    step = min(own, key=lambda item: (item.end_date, item.start_date, item.pk))
+    text = f"Votre étape : {step.label}"
+    late = _late_text(step, today)
+    if not late:  # la date est dans la ligne du retard, pas deux fois
+        # Ses dates passent entières à la ligne.
+        days = crew.days_text([step.start_date, step.end_date]).replace(" ", "\u00a0")
+        text = f"{text}, {days}"
+    if others := len(own) - 1:
+        text = f"{text}, puis {others} autre{'s' if others > 1 else ''}"
+    return Focus(text, late)
+
+
+def focus(worksites, today: date, *, person=None) -> dict[str, Focus]:
     """Étape à suivre de chaque chantier, par numéro, en une requête quel que soit leur
     nombre : « Étape 2 sur 3 : Colonnes et attentes, jusqu'au 24.12 » ; en retard, « Fin
-    prévue le 20.12, 2 jours de retard ». Un chantier sans étape ouverte n'en a pas."""
+    prévue le 20.12, 2 jours de retard ». Un chantier sans étape ouverte n'en a pas.
+    ``person`` : au terrain, sa propre étape d'abord ; un sous-traitant qui n'en a plus ne lit pas
+    celle d'une autre équipe (R39-3, D-802)."""
     numbers = {worksite.pk: worksite.number for worksite in worksites}
     found: dict[str, list] = {}
-    for step in Step.objects.filter(worksite_id__in=list(numbers), removed_at__isnull=True):
+    steps = Step.objects.filter(worksite_id__in=list(numbers), removed_at__isnull=True)
+    if person is not None:
+        teams = Step.team.through.objects.filter(step_id=OuterRef("pk"), user_id=person.pk)
+        steps = steps.annotate(own=Exists(teams))
+    for step in steps:
         found.setdefault(numbers[step.worksite_id], []).append(step)
     result = {}
     for number, steps in found.items():
         ordered = states.ordered(steps)
         open_ = [step for step in ordered if step.done_at is None]
+        if person is not None:
+            if own := [step for step in open_ if step.own]:
+                result[number] = _own_focus(own, today)
+                continue
+            if person.is_subcontractor:
+                continue
         if not open_:
             continue
         step = min(open_, key=lambda item: (item.end_date, item.start_date, item.pk))
         name = f"Étape {ordered.index(step) + 1} sur {len(ordered)} : {step.label}"
-        if step.end_date < today:  # la date est dans la ligne du retard, pas deux fois
-            late = late_days((today - step.end_date).days)
-            result[number] = Focus(name, f"Fin prévue le {step.end_date:%d.%m}, {late}")
+        if late := _late_text(step, today):  # la date est dans cette ligne, pas deux fois
+            result[number] = Focus(name, late)
         elif step.start_date > today:
             result[number] = Focus(f"{name}, dès le {step.start_date:%d.%m}")
         else:
@@ -947,6 +982,12 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
         )
     frozen = worksite.is_cancelled or worksite.is_invoiced
     closed_steps = {} if frozen else crew.shut(active)
+    # « Votre étape », au terrain, seulement si d'autres étapes ne sont pas les siennes (D-802).
+    own = set()
+    if not office:
+        own = {step.pk for step in active if user.pk in {member.pk for member in step.team.all()}}
+        if len(own) == len(active):
+            own = set()
     current_works = [work for work in works if work.removed_at is None]
     steps_with_works = {work.step_id for work in current_works if work.step_id}
     step_views = []
@@ -995,6 +1036,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 announced_note=step.announced_note if _announced(step) else "",
                 can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,
+                mine=step.pk in own,
                 start=step.start_date,
                 end=step.end_date,
             )

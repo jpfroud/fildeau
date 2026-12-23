@@ -1555,6 +1555,13 @@ class WorkerLists:
         return day_items(self.today, self.sites_today, lead=True, meetings=self.meetings_today)
 
     @property
+    def next_step(self) -> SiteCard | None:
+        """« Votre prochaine étape », quand rien n'est prévu aujourd'hui (recette R39-3, R39-4 ;
+        D-802) : seulement si aucune intervention ni aucun rendez-vous ne vient avant elle."""
+        first = self.coming[0] if self.coming else None
+        return first if isinstance(first, SiteCard) else None
+
+    @property
     def site_count(self) -> int:
         """Compteur « Chantier » : chantiers distincts dont une de ses étapes occupe aujourd'hui."""
         return len({card.span.number for card in self.sites_today})

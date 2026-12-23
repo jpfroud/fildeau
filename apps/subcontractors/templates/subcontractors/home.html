@@ -7,7 +7,7 @@
   <p class="page-date">{{ today|full_day|capfirst }}</p>
   {# Relecture iOS du groupe 2, R-19 (D-539) : deux tuiles sur toute la largeur, et ce que compte la seconde. #}
   <ul class="mini-tiles mini-tiles--fit" aria-label="Mes chiffres du jour">
-    <li class="mini-tile is-on i-helmet"><span class="count">{{ lists.site_count }}</span> <span class="label">Chantier{% if lists.site_count > 1 %}s{% endif %}</span></li>
+    <li class="mini-tile is-on i-helmet"><span class="count">{{ lists.site_count }}</span> <span class="label">Chantier{% if lists.site_count > 1 %}s{% endif %} aujourd'hui</span></li>
     <li class="mini-tile i-check-circle"><span class="count">{{ lists.late_count }}</span> <span class="label">Étape{% if lists.late_count > 1 %}s{% endif %} en retard</span></li>
   </ul>
   {% if no_site %}
@@ -38,6 +38,11 @@
           </ul>
         {% else %}
           <p>Rien de prévu aujourd'hui.</p>
+          {% with next=lists.next_step %}{% if next %}
+            {# Rien aujourd'hui : sa prochaine étape, sans passer par « À venir » (recette R39-3, R39-4 ; D-802). #}
+            <h2 id="prochaine-etape"><span>Votre prochaine étape&nbsp;: <span class="nobr">{{ next.day|short_period:next.day }}</span></span></h2>
+            <ul class="field-list">{% include "interventions/field/_site_card.html" with card=next anchor=True %}</ul>
+          {% endif %}{% endwith %}
         {% endif %}
         {% if lists.sites_late %}
           <h2 id="pas-terminees">Étapes en retard</h2>

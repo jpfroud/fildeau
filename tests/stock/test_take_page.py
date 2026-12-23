@@ -196,7 +196,7 @@ def test_the_list_never_tells_that_the_office_closed_the_job(
 )
 def test_a_refusal_is_red_with_the_common_banner(field, item, values, message):
     html = page(send(field, item, **({"pour": forms.NOTHING} | values)))
-    assert f"<p>{BANNER}</p>" in block(html, '<div class="errors" role="alert">', "</div>")
+    assert f"<p>{BANNER}</p>" in block(html, '<div class="errors" role="alert"', "</div>")
     # Près de son champ, comme sur toutes les pages : la liste d'erreurs rouge de Django.
     assert message in html[html.index('<ul class="errorlist"') :].replace("&#x27;", "'")
     assert "field-error" not in html
@@ -221,7 +221,7 @@ def test_a_refused_quantity_keeps_the_target_on_its_line(field, item, job):
 def test_an_article_that_can_no_longer_be_taken_says_so_in_the_banner(field, bureau, item):
     Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
     html = page(send(field, item, pour=forms.NOTHING))
-    banner = block(html, '<div class="errors" role="alert">', "</div>")
+    banner = block(html, '<div class="errors" role="alert"', "</div>")
     assert escape(BANNER) in banner or BANNER in banner
     assert services.ARCHIVED in banner
 

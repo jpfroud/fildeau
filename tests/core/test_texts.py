@@ -15,6 +15,7 @@ from apps.core.templatetags.texts import (
     chf_text,
     de,
     dotted,
+    file_name,
     file_size,
     keep_number,
     long_date,
@@ -258,6 +259,19 @@ def test_only_a_home_writes_its_date_in_full():
         "interventions/_home_phone.html",
         "subcontractors/home.html",
     }
+
+
+def test_a_file_name_keeps_its_beginning_and_its_end():
+    """Sur une ligne, coupé au milieu s'il est long : la fin et l'extension à part, le nom entier
+    au survol et pour un lecteur d'écran ; un accent écrit à part reste avec sa lettre."""
+    shown = file_name("photo-facade.jpg")
+    assert 'title="photo-facade.jpg"' in shown
+    assert '<span class="visually-hidden">photo-facade.jpg</span>' in shown
+    assert re.findall(r'aria-hidden="true">([^<]*)<', shown) == ["photo-fa", "cade.jpg"]
+    assert re.findall(r'aria-hidden="true">([^<]*)<', file_name("a.pdf")) == ["", "a.pdf"]
+    assert "Relev\u00e9.pdf" in file_name("Releve\u0301.pdf")
+    assert "&lt;b&gt;.pdf" in file_name("<b>.pdf") and "<b>" not in file_name("<b>.pdf")
+    assert 'title=""' in file_name(None)
 
 
 def test_a_phone_card_writes_a_short_period_where_the_hours_would_be():

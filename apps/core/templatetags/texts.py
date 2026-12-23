@@ -23,10 +23,12 @@ pas en fin de ligne (D-425) ; dans un titre, nos numéros non plus (D-408). Le �
 informations ne reste jamais seul au bout d'une ligne (« {% dot %} », D-407).
 
 La taille d'un fichier s'écrit « 340 Ko » ou « 2,4 Mo », jamais « Kio », « Mio » ni « 0 Mo »
-(« |file_size », D-697).
+(« |file_size », D-697). Son nom reste sur une ligne, jamais coupé à un trait d'union : trop
+long, il perd son milieu (« {% file_name %} », R40-5).
 """
 
 import re
+import unicodedata
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from urllib.parse import quote
 
@@ -160,6 +162,27 @@ def file_size(size) -> str:
         return f"{max(kilobytes, 1)}\u00a0Ko"
     megabytes = (Decimal(size) / 1024**2).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
     return f"{str(megabytes).removesuffix('.0').replace('.', ',')}\u00a0Mo"
+
+
+# Fin d'un nom de fichier toujours lisible : quelques lettres et l'extension (R40-5), comme chat.js.
+NAME_END = 8
+
+
+@register.simple_tag
+def file_name(name) -> str:
+    """Nom d'un fichier sur une seule ligne, coupé au milieu s'il est trop long pour la place : le
+    début et la fin (« Plan des colonnes…ce C.pdf ») se lisent ; le nom entier au survol et pour un
+    lecteur d'écran. Un accent écrit à part (fichiers d'un Mac) reste avec sa lettre."""
+    text = unicodedata.normalize("NFC", str(name or ""))
+    cut = max(0, len(text) - NAME_END)
+    return format_html(
+        '<span class="file-name" title="{0}"><span class="visually-hidden">{0}</span>'
+        '<span class="file-name-start" aria-hidden="true">{1}</span>'
+        '<span class="file-name-end" aria-hidden="true">{2}</span></span>',
+        text,
+        text[:cut],
+        text[cut:],
+    )
 
 
 @register.simple_tag

@@ -125,7 +125,8 @@ def site(bureau, technicien):
 
 def _listed(page: str) -> list[str]:
     """Les titres de la liste de l'onglet, dans l'ordre où la page les écrit."""
-    return re.findall(r'<span class="ws-doc-title">([^<]*)</span>', page)
+    found = re.findall(r'<span class="ws-doc-title">(?:<span[^>]*title="([^"]*)"|([^<]*))', page)
+    return [name or title for name, title in found]
 
 
 def test_the_worksite_lists_its_building_documents_with_its_own(office, bureau, site, media):

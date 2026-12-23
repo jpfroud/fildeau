@@ -421,6 +421,14 @@ def _document(page: Page, sheet: str, word: str) -> None:
     page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
+    # Son fichier sur une seule ligne, sa fin lisible (« Wmm…mmmm.pdf »).
+    page.goto(f"{BASE_URL}{sheet}?onglet=plans")
+    name = page.locator(".ws-doc .file-name")
+    expect(name.locator(".file-name-end")).to_be_visible()
+    box, sheet_box = name.bounding_box(), page.locator(".ws-doc").bounding_box()
+    assert box["x"] + box["width"] <= sheet_box["x"] + sheet_box["width"]
+    lines = "(n) => n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)"
+    assert round(name.evaluate(lines)) == 1
 
 
 @pytest.mark.browser_context_args(viewport=NARROW)

@@ -45,7 +45,7 @@
   var THUMB_FAILED = "Le pouce n'a pas abouti : réessayez.";
   var MUTE_FAILED = "Le changement n'a pas abouti : réessayez.";
   var PREVIEW = 228;  // côté de l'aperçu d'une photo choisie : 76 px à l'écran, trois fois plus fin
-  var NAME_END = 8;  // fin d'un nom de fichier toujours lisible (comme file_name, templatetags/chat.py)
+  var NAME_END = 8;  // fin d'un nom de fichier toujours lisible (comme file_name, core/templatetags/texts.py)
 
   var root = document.querySelector("[data-chat]");
   if (!root || !window.fetch || !("content" in document.createElement("template"))) {
@@ -802,12 +802,12 @@
           item.insertBefore(image, item.firstChild);
         }).catch(function () { return null; });  // illisible ici : la case garde l'icône
       } else if (!photo) {
-        var name = element("span", "chat-doc-name");
+        var name = element("span", "file-name");
         var letters = Array.from(file.name.normalize("NFC"));  // jamais au milieu d'une lettre
         var cut = Math.max(0, letters.length - NAME_END);
         name.title = file.name;
-        name.appendChild(element("span", "chat-doc-start", letters.slice(0, cut).join("")));
-        name.appendChild(element("span", "chat-doc-end", letters.slice(cut).join("")));
+        name.appendChild(element("span", "file-name-start", letters.slice(0, cut).join("")));
+        name.appendChild(element("span", "file-name-end", letters.slice(cut).join("")));
         item.appendChild(name);
         item.appendChild(element("span", "chat-doc-size", video ? "Vidéo" : /\.pdf$/i.test(file.name) ? "PDF" : "Fichier"));
       }

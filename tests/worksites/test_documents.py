@@ -116,6 +116,19 @@ def test_each_line_says_who_sent_the_document(
             assert f"{day} · {who}" in line[: line.index("</a>")]
 
 
+def test_a_file_name_stays_whole_and_a_title_wraps_as_text(office, site, bureau):
+    """« photo- » puis « facade.pdf » sur deux lignes : un nom de fichier reste sur la sienne
+    (``file_name``), titre ou nom d'origine ; un titre écrit à la main passe à la ligne."""
+    _add(site, bureau, "photo-facade.pdf")
+    titled = _add(site, bureau, "plan-masse-v2.pdf")
+    files.update_document(titled, actor=bureau, label="Plan-masse du rez")
+    url = reverse("worksites:detail", args=[site.number])
+    page = office.get(url, {"onglet": "documents"}).content.decode()
+    assert '<span class="ws-doc-title"><span class="file-name" title="photo-facade.pdf">' in page
+    assert '<span class="ws-doc-title">Plan-masse du rez</span>' in page
+    assert page.count('<span class="file-name" title="plan-masse-v2.pdf">') == 1
+
+
 def test_a_priced_document_cannot_be_shared_afterwards(office, site, bureau):
     priced = _add(site, bureau, "devis.pdf", prices=True)
     url = reverse("worksites:document_edit", args=[site.number, priced.pk])

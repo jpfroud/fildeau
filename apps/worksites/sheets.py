@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
+from apps.core.templatetags.texts import chf
 
 from . import crew, finance, states
 from . import extras as extra_works
@@ -741,10 +742,14 @@ def _day(value: str) -> str:
 
 def _from_to(entry: AuditEntry) -> str:
     """« avant → après » ; une première valeur se lit seule, une valeur effacée se lit « vide » :
-    jamais un tiret à la place d'un mot (relecture iOS du groupe 3, constat 21, D-615)."""
-    if not entry.old_value:
-        return entry.new_value
-    return f"{entry.old_value} → {entry.new_value or 'vide'}"
+    jamais un tiret à la place d'un mot (relecture iOS du groupe 3, constat 21, D-615). Le montant
+    du devis s'écrit comme partout, « CHF 12'500.00 » (R31-10) : le journal, lui, ne change pas."""
+    old, new = entry.old_value, entry.new_value
+    if entry.field == "quote_amount":
+        old, new = chf(old) or old, chf(new) or new
+    if not old:
+        return new
+    return f"{old} → {new or 'vide'}"
 
 
 def _change(entry: AuditEntry) -> str:

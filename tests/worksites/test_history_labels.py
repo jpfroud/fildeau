@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
-from apps.worksites import files, finance, sheets
+from apps.worksites import files, finance, services, sheets
 from apps.worksites.models import DocumentKind
 from tests import files as test_files
 from tests import pages
@@ -110,6 +110,19 @@ def test_a_changed_value_is_told_in_words(before, after, read):
     entry = _entry("worksite.update")
     entry.field, entry.old_value, entry.new_value = "hours_budget", before, after
     assert sheets.history_text(entry, steps={}).endswith(read)
+
+
+def test_the_amount_of_the_quote_is_told_as_on_the_page(office, bureau):
+    """R31-10 : « 12000.00 → 12500 » au lieu de la seule écriture d'un montant (D-391). Le journal
+    garde ses valeurs, l'historique les écrit : une ancienne ligne se lit bien elle aussi."""
+    site = make.worksite(bureau, name="Villa du Devis", quote_amount=Decimal("12000.00"))
+    services.update_worksite(site, actor=bureau, quote_amount=Decimal("12500"))
+    page = office.get(reverse("worksites:detail", args=[site.number])).content.decode()
+    history = page.split('id="ws-history-title"', 1)[1]
+    assert escape("montant du devis : CHF 12'000.00 → CHF 12'500.00") in history
+    entry = _entry("worksite.update")
+    entry.field, entry.old_value, entry.new_value = "quote_amount", "autre forme", ""
+    assert sheets.history_text(entry, steps={}).endswith("montant du devis : autre forme → vide")
 
 
 def test_a_document_shown_to_the_team_says_so_in_the_history(office, bureau):

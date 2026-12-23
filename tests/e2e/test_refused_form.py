@@ -1,13 +1,15 @@
-"""Formulaire refusé (liste C2 : R26-1, R28-15, R49-1) : la page va au premier champ refusé, même
-en bas de la page ; le message du haut dit combien d'éléments sont à corriger, chacun en lien vers
-son champ."""
+"""Formulaire refusé (liste C2 : R26-1, R28-15, R49-1, P43-5, R06-9) : la page va au premier champ
+refusé, même en bas de la page ; le message du haut dit combien d'éléments sont à corriger, chacun
+en lien vers son champ."""
 
 import re
 
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.test_desktop_lists import _bon
 from tests.e2e.test_planning import BASE_URL, _login
+from tests.e2e.test_stabilisation import _token
 
 pytestmark = pytest.mark.e2e
 
@@ -55,3 +57,23 @@ def test_an_empty_request_says_everything_and_reads_each_error(page: Page):
     expect(
         alert.get_by_role("link", name=re.compile("Choisissez le type de demandeur"))
     ).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport={"width": 1440, "height": 900})
+def test_a_choice_in_a_table_clears_both_red_messages(page: Page):
+    """R06-9 : « Rattacher à une intervention » envoyé sans choix, puis une intervention choisie :
+    les deux messages rouges partent."""
+    _login(page, "bureau.demo")
+    _bon(page, _token())
+    page.get_by_role("button", name="Rattacher le bon").click()
+    form = page.locator("form.intake-form")
+    alert = form.get_by_role("alert")
+    expect(alert).to_contain_text("Le bon n'est pas rattaché")
+    group = form.locator("fieldset.intake-pick")
+    expect(group.locator("#demande-error")).to_have_text("Choisissez l'intervention.")
+    expect(alert.get_by_role("link")).to_have_count(1)
+    group.get_by_role("radio").first.check()
+    expect(alert).to_have_count(0)
+    expect(group.locator("#demande-error")).to_have_count(0)
+    expect(group).not_to_have_attribute("aria-invalid", "true")
+

@@ -4,7 +4,9 @@
    écrite sous son champ et le message en haut du formulaire. Pages revenues d'un envoi sans HTMX
    ou « boosté » ; un message qui a déjà ses liens (rapport du technicien, R-97) les garde.
    Un champ corrigé perd aussitôt son message, son cadre rouge et son lien en haut (R13-2), la
-   signature au doigt comprise. Sans HTML injecté. */
+   signature au doigt comprise, un choix dans un tableau aussi ; quand plus rien n'est à corriger,
+   le message du haut part s'il ne disait que cela (R06-9). Un refus sans champ à corriger amène à
+   son message (P43-5). Sans HTML injecté. */
 (function () {
   "use strict";
 
@@ -163,14 +165,31 @@
     holder.appendChild(items);
   }
 
+  // Plus rien à corriger : le message du haut part s'il ne disait que « corrigez… » (R06-9) ; un
+  // autre message (une version plus récente, par exemple) reste.
+  function settled(holder) {
+    if (!holder || !holder.parentNode || !holder.matches(BANNER)) {
+      return;
+    }
+    var rest = holder.children;
+    for (var index = 0; index < rest.length; index += 1) {
+      if (rest[index].tagName !== "P" || !/corrigez/i.test(rest[index].textContent)) {
+        return;
+      }
+    }
+    holder.parentNode.removeChild(holder);
+  }
+
   function count(items) {
     var left = items.querySelectorAll("li").length;
     var lead = items.previousElementSibling;
     if (!left) {
+      var holder = items.parentNode;
       if (lead && lead.tagName === "P") {
         lead.parentNode.removeChild(lead);
       }
-      items.parentNode.removeChild(items);
+      holder.removeChild(items);
+      settled(holder);
     } else if (lead && lead.tagName === "P") {
       lead.textContent = left === 1 ? "1\u00a0élément à corriger\u00a0:" : left + "\u00a0éléments à corriger\u00a0:";
     }
@@ -178,13 +197,14 @@
 
   function unmark(element, gone) {
     var described = (element.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    // Le message lié au champ (« id_x_error » de Django, « x-error » d'un gabarit) part avec lui.
     described.forEach(function (id) {
-      if (/_error$/.test(id)) {
+      if (/[_-]error$/.test(id)) {
         gone.push(id);
       }
     });
     var rest = described.filter(function (id) {
-      return !/_error$/.test(id);
+      return !/[_-]error$/.test(id);
     });
     if (rest.length) {
       element.setAttribute("aria-describedby", rest.join(" "));
@@ -228,7 +248,10 @@
     }
     gone.forEach(function (id) {
       var list = document.getElementById(id);
-      if (list && list.classList.contains("errorlist")) {
+      // Le message d'un champ : la liste de Django, ou l'encadré d'un gabarit (jamais celui du haut).
+      var own = list && (list.classList.contains("errorlist") ||
+        (list.classList.contains("errors") && list.getAttribute("role") !== "alert"));
+      if (own) {
         list.parentNode.removeChild(list);
       }
     });

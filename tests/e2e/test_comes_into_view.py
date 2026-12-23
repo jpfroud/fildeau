@@ -36,11 +36,14 @@ ROW = """(row) => {
     return [box.left - from.left, box.top - from.top, box.width].map(Math.round);
   };
   const form = row.querySelector('details[open] > form');
-  const {paddingLeft, paddingRight} = getComputedStyle(row);
+  const sides = (el, name) => {
+    const style = getComputedStyle(el);
+    return parseFloat(style[`${name}Left`]) + parseFloat(style[`${name}Right`]);
+  };
   return {
     buttons: [...row.querySelectorAll('.stock-family-actions > a, summary')].map(place),
-    question: form && form.getBoundingClientRect().width,
-    inside: row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+    question: form && form.getBoundingClientRect().width + sides(form, 'margin'),
+    inside: row.clientWidth - sides(row, 'padding'),
   };
 }"""
 

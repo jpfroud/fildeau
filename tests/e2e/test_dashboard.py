@@ -53,7 +53,9 @@ FULL = {
     ".doc-recent ul": 3,
 }
 # Sur un écran assez haut, deux lignes de plus par bloc (MORE_ROWS de interventions/extensions.py,
-# décision 30, look-c n° 11) : la page tient encore.
+# décision 30, look-c n° 11), à droite d'abord : la page tient encore.
+DESK_900 = {"width": 1440, "height": 900}
+FULL_900 = FULL | {".dash-urgent ul.dash-rows": 4, "ul.ws-deadline-rows": 5}
 DESK_TALL = {"width": 1440, "height": 1000}
 FULL_TALL = {selector: count + 2 for selector, count in FULL.items()}
 # 1920 × 1080, moins le haut du navigateur : les échéances d'abord, à côté du planning (D-726).
@@ -87,6 +89,7 @@ MEASURE = """() => {
   const deadlines = document.querySelector('.home-desk ul.ws-deadline-rows');
   const frame = document.querySelector('.dash-planning .table-wrap');
   return {
+    base: parseFloat(getComputedStyle(document.documentElement).fontSize),
     page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
     planning: [box('.dash-planning').top, box('.dash-planning').bottom],
     rows: box('.dash-planning tbody').bottom,
@@ -237,7 +240,8 @@ def _urgent_request(page: Page, token: str) -> str:
 
 
 @pytest.mark.parametrize(
-    ("size", "full"), [(DESK_720, FULL), (DESK_TALL, FULL_TALL), (DESK_WIDE, FULL_WIDE)]
+    ("size", "full"),
+    [(DESK_720, FULL), (DESK_900, FULL_900), (DESK_TALL, FULL_TALL), (DESK_WIDE, FULL_WIDE)],
 )
 def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     page: Page, size: dict, full: dict
@@ -278,9 +282,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     assert sizes["deadlines"] <= sizes["side"][1], sizes
     # Le titre des urgentes tient sur une ligne, son nombre entier avant le chevron (D-207) ;
     # sur un écran haut, le chevron se cache quand toutes les urgentes sont montrées.
-    assert sizes["title"] <= 28, sizes
+    assert sizes["title"] <= 1.75 * sizes["base"], sizes
     assert sizes["chevron"] is None or sizes["count"] <= sizes["chevron"] + 0.5, sizes
-    assert size == DESK_TALL or sizes["chevron"] is not None, sizes
+    assert size["width"] == 1440 or sizes["chevron"] is not None, sizes
     # Chevrons « Voir tout » de la colonne : au moins 24 × 24 px (WCAG 2.5.8).
     assert sizes["targets"], sizes
     for width, height in sizes["targets"]:

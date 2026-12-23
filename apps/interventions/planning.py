@@ -519,7 +519,7 @@ class Bar:
     # « Fermé », à déplacer.
     closed: bool = False
     # Libellé trop long pour la place, même rallongée : sur deux lignes (recette R25-1, D-633) ;
-    # ``roomy`` : sur une seule, à sa taille, au-delà de 1440 px de large (D-726).
+    # ``roomy`` : sur une seule, à sa taille, dès 1440 px de large (D-726).
     tight: bool = False
     roomy: bool = False
     # Étape d'une partie du jour : les jours montrés de sa barre, un seul ou une suite de jours
@@ -628,8 +628,8 @@ BAR_CHAR_PX = 6.0
 # de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé s'abrège.
 DASHBOARD_LANE_PX = 600
 WEEK_LANE_PX = 840
-# Au-delà de 1440 px de large, les jours s'élargissent plus vite que le texte (D-726) : à taille de
-# texte égale, au moins 1,22 fois ces largeurs dans le navigateur, 1,4 à 1920 px ; 1,2 par prudence.
+# Dès 1440 px de large, les jours s'élargissent plus vite que le texte (D-726) : à taille de texte
+# égale, 1,22 fois ces largeurs dans le navigateur, puis jusqu'à 1,4 à 1920 px ; 1,2 par prudence.
 LARGE_SCREEN_LANE = 1.2
 # Une rue de 20 caractères tient dans une barre de 9,75 rem (site.css, « @container ») ; plus
 # longue, elle s'abrège dès 14 rem.
@@ -812,8 +812,8 @@ def _bars(
         fill = length if width > length else 0
         # Faute de place, le libellé passe sur deux lignes dans la même hauteur (R25-1, D-633) :
         # seulement si son texte le plus court (sans la sorte, que la barre étroite cache) ne
-        # tient pas sur une ligne ; sinon il garde sa taille. ``roomy`` : il y tient dès que l'écran
-        # dépasse 1440 px de large (D-726).
+        # tient pas sur une ligne ; sinon il garde sa taille. ``roomy`` : il y tient dès 1440 px de
+        # large (D-726).
         if entry is not None:
             short = entry.intervention.location.building.street_line
         else:
@@ -1047,8 +1047,8 @@ class OfficeWeek:
 
     @property
     def lines(self) -> int:
-        """Lignes de barres des intervenants : sur un grand écran, elles se partagent la hauteur
-        (« lines-N » de site.css, D-726)."""
+        """Lignes de barres des intervenants : au bureau, elles se partagent la hauteur de la carte
+        ou de l'écran (« lines-N » de site.css, D-726)."""
         return sum(row.lines for row in self.rows)
 
     @property

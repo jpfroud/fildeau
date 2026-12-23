@@ -385,7 +385,8 @@ def test_one_arrives_at_the_first_unread_message(browser: Browser):
         top, first = line.bounding_box(), _message(phone, 26).bounding_box()
         assert top and first and 0 <= top["y"] <= 40, top
         assert 0 <= first["y"] - (top["y"] + top["height"]) <= 24, (top, first)
-        expect(_message(phone, 25)).not_to_be_in_viewport()
+        # Le bas vide du message d'avant peut dépasser d'un ou deux pixels, au-dessus de la ligne.
+        expect(_message(phone, 25)).not_to_be_in_viewport(ratio=0.05)
         expect(_message(phone, 40)).not_to_be_in_viewport()
 
         # Téléphone verrouillé, tout en bas ; quinze messages plus tard, il est rallumé.

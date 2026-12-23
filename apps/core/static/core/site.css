@@ -5892,11 +5892,13 @@ details.fold.bon-view[open] { padding-bottom: 0.6rem; }
 .field-actions .resume :is(button, .button)::before { width: 1.15rem; height: 1.15rem; }
 /* Travail de plusieurs jours (recette R14-1) : « Terminer et faire signer » en second, un lien. */
 .field-actions p.resume { margin-bottom: 0; }
+/* « Fini, ou à poursuivre : vous le direz ensuite. » (recette R60-5) : une ligne, sous « Terminer ». */
+.field-actions > p.hint { margin: 0.45rem 0 0; text-align: center; }
 @media (min-width: 64rem) {
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */
   .field-actions { bottom: 0; margin: 1.5rem 0 0; padding: 1rem 0; }
-  .field-actions form, .field-actions > .button, .field-actions > button { max-width: 36rem; }
+  .field-actions form, .field-actions > .button, .field-actions > button, .field-actions > p.hint { max-width: 36rem; }
 }
 /* « Enregistrer l'intervention » toujours visible (spéc. 023, D-468), comme le bouton principal de
    la maquette s1-09 : collé en bas de la fenêtre, au-dessus des onglets au téléphone ; un fondu le
@@ -5930,6 +5932,7 @@ details.fold.bon-view[open] { padding-bottom: 0.6rem; }
 @media (max-width: 63.99rem) {
   html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   html:has(.field-actions) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+  html:has(.field-actions > .hint) { scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom)); }
   html:has(.request-actions) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 64rem) {

@@ -435,6 +435,8 @@ def test_tiles_say_when_nothing_is_entered(field, planned):
 
 
 def test_start_then_finish_prefills_the_hours(field, technicien, planned):
+    ask_later = "Fini, ou à poursuivre : vous le direz ensuite."  # recette R60-5
+    assert ask_later not in _page(field.get(_url("detail", planned)))
     response = _post(field, "start", planned)
     assert response.status_code == 302
     assert response.url == _url("detail", planned)
@@ -443,6 +445,7 @@ def test_start_then_finish_prefills_the_hours(field, technicien, planned):
     page = _messages(field, response)
     assert f"démarrée à {timezone.localtime(started):%H:%M}" in page
     assert f'href="{_url("hours", planned)}?terminer=1"' in page
+    assert ask_later in page
     form = _page(field.get(_url("hours", planned), {"terminer": "1"}))
     assert f'value="{timezone.localtime(started):%H:%M}"' in form
     assert 'name="from_timer"' in form

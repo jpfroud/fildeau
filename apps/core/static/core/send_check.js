@@ -47,6 +47,7 @@
   var cleared = ready ? new WeakSet() : null;
   var ended = ready ? new WeakSet() : null;
   var dirty = ready ? new WeakSet() : null;
+  var cancelled = ready ? new WeakSet() : null; // « Annuler » touché : la page suivante est en chemin
   var restored = ready ? new WeakSet() : null;
   var later = ready ? new WeakMap() : null;
   var sending = ready ? new WeakMap() : null;
@@ -217,9 +218,13 @@
     return key;
   }
 
-  // Partie, sa réponse attendue : une liste de propositions qui arrive à ce moment ne la garde pas
-  // de nouveau, sinon la page rouverte remettrait ce qui vient d'être enregistré.
-  function awaited(form) {
+  // Partie, sa réponse attendue, ou quittée par « Annuler » : une liste de propositions qui arrive à
+  // ce moment ne la garde pas de nouveau, sinon la page rouverte remettrait ce qui vient d'être
+  // enregistré ou abandonné.
+  function gone(form) {
+    if (cancelled.has(form)) {
+      return true;
+    }
     var box = storage();
     var entry = box ? read(box, keyOf(form)) : null;
     return Boolean(entry && entry.sent);
@@ -264,6 +269,7 @@
     }
     if (later) {
       later.delete(form);
+      cancelled.delete(form);
     }
     remember(form);
   }
@@ -1000,10 +1006,12 @@
     var words = control.textContent.trim();
     var reopened = words === LATEST && refusedForm(form) && marks(form).length > 0;
     if (!control.hasAttribute("data-cancel") && words !== "Annuler" && !reopened) {
+      cancelled.delete(form); // la page est restée : la personne continue
       return;
     }
     forget(form);
     dirty.delete(form);
+    cancelled.add(form);
     if (reopened) {
       save(form, "latest");
       return;
@@ -1039,7 +1047,7 @@
     restore(elt);
     resume(elt);
     var form = elt.closest("form");
-    if (form && restored.has(form) && !awaited(form)) {
+    if (form && restored.has(form) && !gone(form)) {
       remember(form);
     }
   });

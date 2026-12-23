@@ -178,6 +178,13 @@ def test_a_new_intervention_comes_back_whole_after_the_menu_and_back(page: Page)
     assert _stored(page) == 0
 
 
+# La page note elle-même que la liste est arrivée avant son départ : une fois l'envoi parti,
+# Playwright ne lit plus un élément avant la page suivante.
+LIST_NOTED = """document.addEventListener("htmx:load", (event) => {
+  if (event.target.closest("#suggest-requester")) sessionStorage.setItem("essai", "liste");
+})"""
+
+
 def test_a_late_list_never_brings_back_what_was_saved(page: Page):
     """Une liste de propositions qui arrive pendant l'envoi ne garde pas de nouveau ce qui part :
     « Nouvelle intervention » se rouvre vide."""
@@ -190,13 +197,7 @@ def test_a_late_list_never_brings_back_what_was_saved(page: Page):
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier.")
-    # La page note elle-même que la liste est arrivée avant son départ : une fois l'envoi parti,
-    # Playwright ne lit plus un élément avant la page suivante.
-    page.evaluate(
-        """document.addEventListener("htmx:load", (event) => {
-          if (event.target.closest("#suggest-requester")) sessionStorage.setItem("essai", "liste");
-        })"""
-    )
+    page.evaluate(LIST_NOTED)
     lists, sent = [], []
     page.route(re.compile("/suggestions/demandeurs/"), lists.append)
     page.route(
@@ -217,6 +218,35 @@ def test_a_late_list_never_brings_back_what_was_saved(page: Page):
     new_request(page)
     expect(page.locator(".send-kept")).to_have_count(0)
     expect(page.get_by_label(_label("Description de la demande"))).to_have_value("")
+
+
+def test_cancel_forgets_even_when_a_late_list_arrives(page: Page):
+    """« Annuler » efface la saisie gardée ; une liste demandée avant lui, arrivée pendant que la
+    page suivante est en chemin (réseau lent), ne la garde pas de nouveau."""
+    token = _token()
+    _login(page, "bureau.demo")
+    _new_request(page, token)
+    new_request(page)
+    page.evaluate(LIST_NOTED)
+    listed, next_page = re.compile("/suggestions/demandeurs/"), re.compile("/interventions/$")
+    lists, left = [], []
+    page.route(listed, lists.append)
+    page.route(next_page, left.append)
+    with page.expect_request(listed):
+        page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Planning {token}")
+    with page.expect_request(next_page):
+        page.locator("main").get_by_role("link", name="Annuler").click(no_wait_after=True)
+    with page.expect_response(listed) as answer:
+        lists[0].continue_()
+    answer.value.finished()
+    left[0].continue_()
+    expect(page).to_have_url(next_page)
+    assert page.evaluate("sessionStorage.getItem('essai')") == "liste"
+    assert _stored(page) == 0
+    page.unroute(next_page)
+    new_request(page)
+    expect(page.locator(".send-kept")).to_have_count(0)
+    expect(page.get_by_label(_label("Nom ou raison sociale"))).to_have_value("")
 
 
 def _two(new_context) -> tuple[Page, Page]:

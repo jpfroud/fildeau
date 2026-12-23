@@ -524,7 +524,9 @@ def test_movements_are_cards_on_a_phone_and_a_table_from_768_px(
     )
     assert _no_horizontal_scroll(page), _sideways(page)
     _accessible(page)
-    expect(page.get_by_role("button", name="Afficher")).to_be_hidden()
+    # « Afficher » ne prend aucune place quand les scripts tournent (« filter-submit »).
+    shown = page.get_by_role("button", name="Afficher").bounding_box()
+    assert shown and shown["height"] <= 1, shown
     page.get_by_role("combobox", name="Type de mouvement").select_option(
         label="Stock de départ (1)"
     )

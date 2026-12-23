@@ -39,7 +39,7 @@ def office(login_client, bureau):
 def _get(client, name, order) -> str:
     response = client.get(reverse(f"intake:{name}", args=[order.pk]))
     assert response.status_code == 200
-    return response.content.decode()
+    return samples.as_read(response)
 
 
 # Deux bons dans un PDF ------------------------------------------------------------------------

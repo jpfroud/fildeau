@@ -23,6 +23,8 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
   la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
   ainsi la prise de cette ligne, lot F9, research.md R4).
+- ``line_origins`` : d'où viennent des lignes de matériel (le dépôt), pour « Retirer » de l'écran
+  « Matériel » : ce que la question annonce, ou pourquoi la ligne ne s'y retire plus (D-689).
 - ``meeting_changed`` : appelé dans la transaction de chaque enregistrement d'un rendez-vous
   simple (création, modification, retrait ; spécification 025, R7), avec ses jours, son moment
   et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
@@ -331,6 +333,37 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+@dataclass(frozen=True)
+class LineOrigin:
+    """Ce que l'app d'où vient une ligne de matériel dit de son retrait (R50-5, D-689) :
+    ``asks`` s'ajoute à la question de « Retirer » ; ``kept`` remplace ce bouton par la raison ;
+    ``done`` est le message d'une ligne déjà retirée."""
+
+    asks: str = ""
+    kept: str = ""
+    done: str = ""
+
+
+# (identifiants de lignes) -> {identifiant: LineOrigin}, en une lecture.
+OriginReader = Callable[..., dict]
+_origin_readers: list[OriginReader] = []
+
+
+def register_line_origins(reader: OriginReader) -> OriginReader:
+    if reader not in _origin_readers:
+        _origin_readers.append(reader)
+    return reader
+
+
+def line_origins(ids: Iterable[int]) -> dict[int, LineOrigin]:
+    """Par identifiant de ligne ; rien pour une ligne écrite à la main, ni sans app inscrite."""
+    ids = list(ids)
+    found: dict[int, LineOrigin] = {}
+    for reader in _origin_readers if ids else []:
+        found.update(reader(ids))
+    return found
+
+
 # Travail sur le terrain (constat R16-4, D-645) : « Démarrer », des heures notées ou la visite
 # enregistrée, par la personne connectée ; l'app des urgences y lit la réponse de l'intervenant
 # désigné. Muet sans inscription.
@@ -447,6 +480,7 @@ def use(
     meeting_listeners: Iterable[MeetingListener] = (),
     field_listeners: Iterable[FieldListener] = (),
     presence_readers: Iterable[PresenceReader] = (),
+    origin_readers: Iterable[OriginReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
     registries = (
@@ -460,6 +494,7 @@ def use(
         _meeting_listeners,
         _field_listeners,
         _presence_readers,
+        _origin_readers,
     )
     saved = [list(registry) for registry in registries]
     replacements = (
@@ -473,6 +508,7 @@ def use(
         meeting_listeners,
         field_listeners,
         presence_readers,
+        origin_readers,
     )
     for registry, replacement in zip(registries, replacements, strict=True):
         registry[:] = list(replacement)

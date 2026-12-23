@@ -1664,9 +1664,10 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
   .with-document { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; align-items: start; }
   .with-document > .document-pane { display: block; position: sticky; top: 1rem; height: calc(100dvh - 2rem); overflow: hidden; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
   .document-pane > iframe { display: block; width: 100%; height: 100%; border: 0; }
-  .document-pane > img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  /* Les photos d'un bon sont dans le cadre : pas une seconde fois sur sa fiche. */
-  .with-document:has(> .document-pane[data-kind="photo"]) .intake-file :is(.intake-photo, .intake-photos, .intake-photos-hint) { display: none; }
+  .document-pane > img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: top; }
+  /* La photo d'un bon est dans le cadre : pas une seconde fois sur sa fiche. Plusieurs photos
+     gardent leurs vignettes, qui les ouvrent une par une en grand. */
+  .with-document:has(> .document-pane[data-kind="photo"]) .intake-file > .intake-photo { display: none; }
   .content .with-document > form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "head" "who" "what" "more" "actions"; max-width: none; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
@@ -3078,6 +3079,13 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
 .emp-rights .emp-num .emp-cell-label { display: inline; font-size: inherit; }
 .emp-rights .emp-right label { display: block; margin-bottom: 0.2rem; color: var(--muted); font-size: 0.875rem; }
 .emp-rights .emp-right input { width: 100%; font-variant-numeric: tabular-nums; }
+/* Au téléphone, « Droit », « Report » et « Déjà pris avant Fildeau » (P50-6, D-790) sur une ligne. */
+@container (min-width: 18rem) and (max-width: 39.99rem) {
+  .emp-rights > tbody > tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .emp-rights > tbody :is(.emp-who, .emp-num) { grid-column: span 3; }
+  .emp-rights .emp-right { grid-column: span 2; }
+  .emp-rights .emp-right label { display: flex; align-items: flex-end; min-height: 2.4em; line-height: 1.2; }
+}
 .emp-rights-form > .errors { margin-top: 0.75rem; }
 .emp-rights-form .actions { margin-top: 1rem; }
 @container (min-width: 40rem) {
@@ -3090,8 +3098,10 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
   .emp-balances > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 6.5rem) 1.6rem; column-gap: 1rem; min-height: 2.75rem; }
   .emp-balances > tbody .emp-who { padding-right: 0; }
   .emp-balances .emp-who a::after { background-position: right center; }
-  .emp-rights > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) 7rem repeat(2, 8.5rem); }
+  .emp-rights > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) 7rem repeat(3, 8.5rem); }
   .emp-rights > thead th { white-space: nowrap; }
+  /* « Déjà pris avant Fildeau » (recette P50-6) : sur deux lignes dans sa colonne. */
+  .emp-rights > thead th.emp-wrap { white-space: normal; }
   .emp-rights > tbody .emp-num { color: var(--text); font-size: inherit; }
   .emp-rights .emp-num .emp-cell-label { display: none; }
   .emp-rights > tbody > tr:has(.errorlist) { align-items: start; }
@@ -3101,7 +3111,7 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
 }
 @container (min-width: 60rem) {
   .emp-balances > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 1fr) repeat(4, 8.5rem) 1.6rem; }
-  .emp-rights > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 24rem) 8rem repeat(2, 9rem); column-gap: 1.5rem; }
+  .emp-rights > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 24rem) 8rem repeat(3, 9rem); column-gap: 1.5rem; }
 }
 @media (max-width: 63.99rem) {
   /* Au téléphone et sur tablette, jusqu'à 1023 px (décision 13 ; relecture de l'iPad, R-113 : à
@@ -3451,6 +3461,8 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Une rangée de tuiles, puis une rangée d'aides : la même hauteur dans une rangée, qu'un titre ou
    une aide prenne une ligne ou trois (recette). */
 .file-pair > .field { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
+/* Une phrase, pas une tuile (le bon déjà joint) : en sous-grille, son nom s'écrivait sur la suite. */
+.file-pair > p.field { display: block; overflow-wrap: anywhere; }
 /* Sur un ordinateur, pointeur fin qui survole (C-F8, point 19 de f4) : ni appareil photo ni
    micro du clavier ; « Prendre une photo » et l'aide de la dictée se cachent, « Choisir des
    photos » prend la rangée. Le téléphone et la tablette les gardent. */
@@ -3539,6 +3551,18 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
   background-position: right 0.85rem center;
   background-size: 1.1rem;
 }
+/* Le message d'un champ court (« NPA », « Étage ») prend toute la rangée, son voisin passe dessous :
+   il se pliait en quatre lignes sous le champ (constat R05-4). */
+.field-row.pair:has(> .field.narrow.has-error) { display: block; }
+.field-row.pair > .field.narrow.has-error { max-width: none; }
+.field-row.pair > .field.narrow.has-error > input { max-width: 6.5rem; }
+.field-row.aligned.pair:has(> .field.narrow.has-error) > .field + .field { margin-top: 1.1rem; }
+/* « Administration publique » ne tient pas dans une demi-largeur de téléphone, ni dans la colonne
+   gauche d'un ordinateur : le téléphone du demandeur passe dessous (constat R05-10). */
+@media (max-width: 47.99rem), (min-width: 64rem) {
+  .field-row.aligned.compact:has(option[value="administration"]:checked) { display: block; }
+  .field-row.aligned.compact:has(option[value="administration"]:checked) > .field + .field { margin-top: 1.1rem; }
+}
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }
@@ -3552,18 +3576,6 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 :where(.card, .content section, fieldset.section, div.section, details.fold, dl.details, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :last-child,
 :where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :last-child,
 :where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :where(div:not(.field-row, .day-hours)):where(:last-child) > :last-child { margin-bottom: 0; }
-/* Le message d'un champ court (« NPA », « Étage ») prend toute la rangée, son voisin passe dessous :
-   il se pliait en quatre lignes sous le champ (constat R05-4). */
-.field-row.pair:has(> .field.narrow.has-error) { display: block; }
-.field-row.pair > .field.narrow.has-error { max-width: none; }
-.field-row.pair > .field.narrow.has-error > input { max-width: 6.5rem; }
-.field-row.aligned.pair:has(> .field.narrow.has-error) > .field + .field { margin-top: 1.1rem; }
-/* « Administration publique » ne tient pas dans une demi-largeur de téléphone, ni dans la colonne
-   gauche d'un ordinateur : le téléphone du demandeur passe dessous (constat R05-10). */
-@media (max-width: 47.99rem), (min-width: 64rem) {
-  .field-row.aligned.compact:has(option[value="administration"]:checked) { display: block; }
-  .field-row.aligned.compact:has(option[value="administration"]:checked) > .field + .field { margin-top: 1.1rem; }
-}
 :where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :is(.field-row:not(.aligned), .day-hours):last-child { margin-bottom: -1.1rem; }
 :where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > .field-row.aligned:last-child { margin-bottom: 0; }
 :where(.card, .content section, fieldset.section, div.section, details.fold) > .field:last-child > fieldset > .radios:last-child { margin-bottom: -0.6rem; }
@@ -3941,6 +3953,8 @@ dl.details dd { margin: 0; }
 .attachments > li form { margin: 0; }
 .attachments .removed { color: var(--muted); }
 .attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; font-weight: 600; }
+/* Sous une ligne qui ne se retire plus ici : pourquoi (R50-5, D-689). */
+.attachments .name > .hint { display: block; margin: 0.15rem 0 0; font-weight: 400; }
 /* Heures par jour et par personne (recette R14-4, D-764) : le total du jour en tête, les morceaux
    en petit dessous, chacun avec son « Retirer » ; sur le rapport et la fiche du bureau, comme
    le PDF. */
@@ -5606,6 +5620,8 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
 table.intake-table td.row-end .hint { margin-top: 0.3rem; }
+/* « Urgent » respire entre l'adresse et « Reçu le ». */
+table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
 .intake-title { overflow-wrap: anywhere; }
 .intake-form, .intake-file, dl.intake-facts { max-width: var(--form-width); }
 .intake-form .actions { margin-top: 1rem; }
@@ -5640,7 +5656,7 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
    référence reste à gauche de son champ, la barre reste basse. */
 @media (max-width: 47.99rem) {
   .request-actions.attach-actions { flex-wrap: wrap; gap: 0.5rem; }
-  .request-actions.attach-actions > :is(.cta, .button.secondary) { flex: 1 1 100%; }
+  .request-actions.attach-actions:has(> .cta) > :is(.cta, .button.secondary) { flex: 1 1 100%; }
   .attach-actions > .field { display: flex; flex: 1 1 100%; align-items: center; gap: 0.6rem; }
   .attach-actions > .field > label { flex: 0 1 auto; margin: 0; }
   .attach-actions > .field > input { flex: 1 1 8rem; width: 8rem; min-width: 0; }
@@ -5708,6 +5724,49 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(1, 10, 18, 0.55); border: 1px solid var(--edge); border-radius: 12px; }
 .document-pane:has(> img + img) { overflow-y: auto; }
 .document-pane:has(> img + img) > img { height: auto; }
+/* En tête du formulaire, la première note est à la hauteur du bon affiché à droite. */
+.request-head > .notice:first-child { margin-top: 0; }
+.intake-file > p { margin: 0; }
+.intake-file > .intake-photos-hint { margin-bottom: 0.6rem; }
+/* « Voir le bon » en haut du formulaire, au téléphone et à la tablette (R02-1, D-755) : il reste en
+   haut de l'écran pendant la saisie ; dès 1280 px, le bon est à droite. Un champ qui reçoit le
+   focus s'arrête sous lui. */
+details.fold.bon-view { position: sticky; z-index: 4; top: 0.5rem; }
+details.fold.bon-view[open] { padding-bottom: 0.6rem; }
+.bon-view[hidden] { display: none; }
+.bon-view-page { max-height: 36dvh; overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
+.bon-view-page > a { display: block; }
+.bon-view-page > a + a { margin-top: 0.5rem; }
+.bon-view-page img { display: block; width: 100%; height: auto; }
+.bon-view-page iframe { display: block; width: 100%; height: 36dvh; background: #fff; border: 0; }
+/* À la tablette, la feuille en entier ou presque, plutôt que son en-tête en très grand. */
+@media (min-width: 48rem) {
+  .bon-view-page img { max-width: 32rem; margin-inline: auto; }
+}
+@media (max-width: 79.99rem) {
+  html:has(.bon-view:not([hidden])) { scroll-padding-top: 5rem; }
+  html:has(.bon-view[open]:not([hidden])) { scroll-padding-top: calc(36dvh + 5.5rem); }
+}
+@media (min-width: 80rem) and (scripting: enabled) {
+  details.fold.bon-view { display: none; }
+}
+/* Fiche d'un bon (R01-17, R01-22, R04-10) : au téléphone, ses boutons l'un sous l'autre, sur toute la
+   largeur ; les liens gardent leur cible de doigt sans écarter leur ligne des autres. */
+@media (max-width: 47.99rem) {
+  .intake-actions > .button { flex: 1 1 100%; }
+}
+@media (max-width: 47.99rem), (pointer: coarse) {
+  dl.intake-facts dd > a:not(.button) { margin-block: calc((1.5em - var(--touch)) / 2); }
+  dl.intake-facts dt:has(+ dd > a:first-child:not(.button)) { padding-top: 0.15rem; }
+  /* « Ouvrir le bon », au bout d'une phrase, l'encadré « Bon reçu » d'une intervention et les
+     interventions proches d'un e-mail. */
+  .open-order, .order-box-row > p > a, .intake-nearby li > a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .open-order, .order-box-row > p > a { margin-block: calc((1.5em - var(--touch)) / 2); }
+  .intake-nearby li > a { margin-bottom: calc((1.5em - var(--touch)) / 2); }
+  .intake-nearby li { margin-block: 0.65rem; }
+  /* Liste des bons (R01-18) : même écart sous un titre d'une ligne ou de deux. */
+  table.intake-table .row-name a { padding-block: calc((var(--touch) - 1.5em) / 2); }
+}
 /* « Envoyer le rapport » (rang 9, D-469) : le bouton n'apparaît qu'avec son script ; la ligne
    d'état, vide, ne prend pas de place. */
 .actions [data-send-report][hidden] { display: none; }
@@ -7808,6 +7867,9 @@ p > .fin-recap-link { padding-inline: 0; }
 }
 .ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem 0.45rem; margin: 0.35rem 0 0; }
 .ws-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0; }
+/* « Ajouter à l'immeuble », sous la rangée des ajouts au chantier (R52-4, D-538). */
+.doc-building-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 1rem 0 1.25rem; }
+.doc-building-add .hint { margin: 0; }
 .ws-doc-note { margin: 0.35rem 0 0; }
 
 /* Panneau du bureau : client, devis, responsable, équipe en deux colonnes ; référence de facture. */
@@ -10441,7 +10503,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-zero { stroke: var(--text); stroke-width: 1.5; }
 .tbl-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tbl-legend-key { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -2px; }
-.tbl-figures caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
+:is(.tbl-figures, .tbl-import-first) caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
 
 
 /* Import (US6) : les trois sortes en cartes, puis le formulaire et l'aperçu. Tout message,
@@ -10461,7 +10523,45 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 @media (max-width: 47.99rem), (pointer: coarse) { .tbl-models > a { padding-block: calc((44px - 1.1em) / 2); } }
 .tbl-import-box > form { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .tbl-import-safe { font-weight: 400; }
-.tbl-import-counts { margin: 1rem 0; }
+/* Le résultat d'un fichier (constats R56-9 et R56-11, D-736) : trois tuiles serrées à gauche, trois
+   par rangée à toutes les tailles ; vert pour ce qui est prêt, rouge pour les erreurs. Les dessins et
+   la lumière des tuiles du tableau de bord (« --tile-… », lot L8), plus petites au téléphone. */
+#apercu { scroll-margin-top: 0.5rem; } /* l'écran y va : ni titre coupé, ni bout de la phrase d'avant */
+.tbl-import-name { max-width: none; margin: 0.25rem 0 0; }
+/* En cartes sous 1024 px, le tableau n'en est plus un : son titre s'écrivait une lettre par ligne. */
+@media (max-width: 63.99rem) { .tbl-import-first > caption { display: block; } }
+.summary.tbl-import-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: var(--form-width); margin: 0.75rem 0 1rem; }
+.summary :is(.tbl-tile--new, .tbl-tile--ready) { --icon: var(--i-plus-circle); }
+.summary .tbl-tile--known { --icon: var(--i-check-circle); }
+.summary :is(.tbl-tile--none, .tbl-tile--wrong) { --icon: var(--i-alert); }
+.summary .tbl-tile--ready {
+  --tile-near: 56, 240, 0;
+  --tile-far: 40, 124, 0;
+  --tile-left: 44, 116, 0;
+  --tile-core: linear-gradient(#012703, #012703) padding-box;
+  --tile-rim: linear-gradient(90deg, #d2e612, #78e20a 22%, #e4f91c 46%, #d8f614 82%, #dcf418) border-box;
+  --tile-ink: linear-gradient(180deg, #8ade00, #b2ff06 60%, #84f800);
+  --tile-box: linear-gradient(180deg, #269201 0, #177000 16%, #083f00 40%, #011d00 70%, #134501 100%);
+  --tile-mark: 96, 210, 4;
+}
+.summary .tbl-tile--wrong {
+  --tile-near: 255, 52, 46;
+  --tile-far: 136, 10, 14;
+  --tile-left: 128, 8, 12;
+  --tile-core: linear-gradient(#1b0305, #1b0305) padding-box;
+  --tile-rim: linear-gradient(90deg, #ff5a55, #ff2f2c 30%, #ff7068 60%, #ff4440) border-box;
+  --tile-ink: linear-gradient(180deg, #ffd2d0, #ff9c96);
+  --tile-box: linear-gradient(180deg, #b0141f 0%, #7a0d16 48%, #4d070d 100%);
+  --tile-mark: 255, 118, 112;
+}
+@media (max-width: 40rem) {
+  .summary.tbl-import-counts { gap: 0.5rem; }
+  .tbl-import-counts .tile { padding: 0.6rem 0.55rem; row-gap: 0.2rem; }
+  .tbl-import-counts .label { font-size: 0.875rem; }
+}
+@media (forced-colors: active) { .summary .tbl-tile--wrong { border: 2px solid CanvasText; } }
+/* Pendant l'attente : ni autre fichier ni autre sorte, l'import continue de toute façon. */
+form.htmx-request .tbl-import-other { visibility: hidden; }
 
 /* Tuiles des statistiques (planche T046) : les dessins communs, comme au tableau de bord. Le mois
    au-dessus, une fois ; l'unité d'un délai après son nombre, plus petite (relecture du
@@ -10479,10 +10579,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .summary .tbl-tile--finished { --icon: var(--i-check-circle); }
 .summary .tbl-tile--start { --icon: var(--i-clock); }
 .summary .tbl-tile--end { --icon: var(--i-calendar-check); }
-/* Planche T046 : un en-tête de ligne (numéro de ligne de l'aperçu) s'aligne en haut comme les
-   autres cellules ; dans le tableau des erreurs, seule la raison passe à la ligne n'importe où
-   (les titres et les noms de colonnes ne se coupent plus au milieu d'un mot ; le tableau
-   défile dans son cadre). */
+/* Planche T046 : un en-tête de ligne s'aligne en haut comme les autres cellules. */
 .tbl tbody th { vertical-align: top; }
 /* Erreurs d'un fichier importé (constat R56-7, D-734) : une par ligne, dans l'encadré rouge commun ;
    la consigne en gras, les lignes en écriture normale, séparées comme dans une liste. */

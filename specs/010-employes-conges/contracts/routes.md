@@ -12,10 +12,10 @@ Application `staff` (`app_name = "staff"`), incluse dans `config/urls.py` avant 
 | POST | `/employes/<pk>/photo/ajouter/`, `/employes/<pk>/photo/retirer/` | `staff:photo_set`, `staff:photo_remove` | direction | anciens envois de la photo, d'une page ouverte avant D-427 : rien ne change, un message renvoie à « Modifier la fiche » ; à retirer au lot suivant |
 | GET | `/employes/<pk>/photo/` | `staff:photo` | authenticated + objet | bureau, ou la personne elle-même ; sinon 404 |
 | GET | `/employes/<pk>/conges/` | `staff:employee_leave` | office | solde, demandes et congés d'un employé |
-| POST | `/employes/<pk>/conges/droit/` | `staff:entitlement` | direction | droit annuel et report d'une année |
+| POST | `/employes/<pk>/conges/droit/` | `staff:entitlement` | direction | droit annuel, report et jours déjà pris avant Fildeau (D-790) d'une année |
 | GET, POST | `/employes/<pk>/conges/ajouter/` | `staff:leave_add` | direction | saisie directe d'un congé accepté |
 | GET, POST | `/conges/ajouter/` | `staff:leave_new` | direction | la même saisie depuis « Congés / Vacances », avec le choix de la personne (D-426) |
-| GET, POST | `/conges/droits/` | `staff:entitlements` | direction | droit annuel et report de toute l'équipe, un seul enregistrement (`?annee=`, D-426) |
+| GET, POST | `/conges/droits/` | `staff:entitlements` | direction | droit annuel, report et jours déjà pris avant Fildeau (D-790) de toute l'équipe, un seul enregistrement (`?annee=`, D-426) |
 | GET | `/employes/<pk>/absences/` | `staff:employee_absences` | office | absences du planning de l'employé (lecture) |
 | GET, POST | `/employes/<pk>/documents/` | `staff:documents` | direction | documents de l'employé ; POST : ajoute un document (lot L6, FR-027) |
 | GET | `/employes/<pk>/documents/<id>/` | `staff:document_file` | direction + objet | ouvre le fichier, au journal ; document d'un autre employé : 404 |

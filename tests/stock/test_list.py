@@ -13,6 +13,7 @@ from django.utils.html import escape
 from apps.stock import queries, services
 from apps.stock.models import Article
 from tests import factories
+from tests.seen import opened, second_one_is_told
 
 pytestmark = pytest.mark.django_db
 
@@ -151,7 +152,7 @@ def test_an_empty_shelf_invites_to_add_the_first_article(office):
     new = reverse("stock:article_new")
     assert (
         f'{CARD}<p>Aucun article pour l\'instant.</p><a class="button secondary" '
-        f'href="{new}">Nouvel article</a></div>'
+        f'href="{new}">Nouvel article</a>'
     ) in html
     assert 'class="pagination' not in html
 
@@ -249,6 +250,31 @@ def test_a_family_row_counts_in_french_and_keeps_rename_at_the_end(office, burea
         "Un seul": "1 article",
         "Vide": "0 article",
     }
+
+
+def test_two_people_rename_the_same_family(login_client, bureau, direction, shelf):
+    """D-661 : la deuxième, page ouverte avant l'autre, est avertie ; le premier nom reste."""
+    family = shelf["coude"].family
+    second_one_is_told(
+        login_client(bureau),
+        login_client(direction),
+        reverse("stock:family_rename", args=[family.pk]),
+        change={"name": "Raccords laiton"},
+        other={"name": "Raccords et coudes"},
+        label="Nom de la famille",
+    )
+    family.refresh_from_db()
+    assert family.name == "Raccords laiton"
+
+
+@pytest.mark.parametrize("page_name", ["family_rename", "article_edit"])
+def test_saving_without_a_change_says_so(office, shelf, page_name):
+    """Les mots de toute l'application, en information, pas en vert."""
+    item = shelf["coude"]
+    pk = item.family_id if page_name == "family_rename" else item.pk
+    url = reverse(f"stock:{page_name}", args=[pk])
+    response = office.post(url, opened(office, url), follow=True)
+    assert '<li class="message info">Aucune modification.</li>' in response.content.decode()
 
 
 # D'une liste au formulaire et à la fiche, puis retour (R51-8) ------------------------------------

@@ -36,13 +36,26 @@ IGNORED = 12  # colonnes non reprises nommées à l'aperçu (R56-12, D-734)
 FIRST = 5  # lignes montrées telles qu'elles seront enregistrées (R56-6, D-733)
 SALT = "apps.tables.imports"
 MAX_AGE = 2 * 60 * 60
-NOT_VERIFIED = "Vérifiez d'abord le fichier : l'import suit son aperçu."
-INVALID_PREVIEW = "Cet aperçu n'est pas valable : vérifiez de nouveau le fichier."
-EXPIRED = "L'aperçu date de plus de 2 heures : vérifiez de nouveau le fichier."
-OTHER_KIND = "L'aperçu portait sur une autre sorte d'import : vérifiez de nouveau le fichier."
-OTHER_FILE = "Ce fichier n'est pas celui de l'aperçu : choisissez le même, ou vérifiez celui-ci."
+# Chaque refus revient avec l'aperçu refait à l'instant (D-736) : rien à vérifier de nouveau.
+NOT_VERIFIED = "Rien n'est importé : relisez d'abord cet aperçu."
+INVALID_PREVIEW = "Cet aperçu n'était pas valable : rien n'est importé, en voici un nouveau."
+EXPIRED = "L'aperçu datait de plus de 2 heures : rien n'est importé, le voici à jour."
+OTHER_KIND = (
+    "L'aperçu portait sur une autre sorte de fichier : rien n'est importé, voici le nouveau."
+)
+OTHER_FILE = "Ce fichier n'est pas celui de l'aperçu : rien n'est importé, voici le sien."
 CHANGED = "Fildeau a changé depuis l'aperçu : rien n'est importé, voici l'aperçu à jour."
 LOCK = (0x46494C44, 0x494D5054)  # « FILD », « IMPT » : un import à la fois
+
+
+def grouped(number: int) -> str:
+    """« 5 000 » : par milliers, comme les limites écrites sur la page."""
+    return f"{number:_}".replace("_", "\u202f")
+
+
+def counted(number: int, noun: str) -> str:
+    """« 1 ligne », « 0 erreur », « 5 000 lignes » : le pluriel commence à deux."""
+    return f"{grouped(number)} {noun}{'s' if number > 1 else ''}"
 
 
 def summary(kind: Kind, created: int, present: int, filled: int = 0) -> str:
@@ -108,6 +121,37 @@ class Preview:
     left: list[str] = field(default_factory=list)  # ce qui n'est pas repris de certaines lignes
     token: str = ""
     refusal: str = ""  # raison du refus du jeton, à l'import
+    name: str = ""  # le fichier, nommé avec son résultat (R56-9), coupé
+
+    @property
+    def ready(self) -> bool:
+        """Vérifié, sans erreur, avec au moins une ligne à écrire : « Importer » est proposé."""
+        return bool(self.token and self.written)
+
+    @property
+    def heading(self) -> str:
+        """Le résultat en un titre (R56-9, D-736)."""
+        if self.errors:
+            return f"À corriger : {counted(len(self.errors), 'erreur')}"
+        if self.written:
+            return f"Prêt à importer : {self.lines_text}"
+        return "Rien à importer : tout est déjà dans Fildeau"
+
+    @property
+    def lines_text(self) -> str:
+        """« 6 lignes » : celles que l'import écrit, dites par le titre et par le bouton."""
+        return counted(len(self.written), "ligne")
+
+    @property
+    def counts(self) -> list[tuple[str, str, str]]:
+        """Les trois tuiles : la couleur, le nombre et son nom. Vert pour ce qui est prêt, rouge
+        pour les erreurs (R56-11)."""
+        created, wrong = len(self.new), len(self.errors)
+        return [
+            ("ready" if self.ready and created else "new", grouped(created), "À créer"),
+            ("known", grouped(self.already), "Déjà présentes"),
+            ("wrong" if wrong else "none", grouped(wrong), "Erreurs"),
+        ]
 
     @property
     def errors(self) -> list[Error]:
@@ -214,7 +258,7 @@ def too_long(kind: Kind, count: int) -> str:
 
 def check(kind: Kind, name: str, content: bytes) -> Preview:
     """Lecture, contrôle de chaque ligne, doublons du fichier et existence ; rien n'est écrit."""
-    preview = Preview(kind)
+    preview = Preview(kind, name=values.quoted(name))
     try:
         sheet = reading.read(name, content, reading.ranked(kind.names, kind.needed))
         places = reading.match(sheet.headings, kind.names, kind.needed)

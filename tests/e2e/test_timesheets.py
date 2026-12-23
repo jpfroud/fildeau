@@ -349,8 +349,10 @@ def test_the_hours_page_reads_the_duration_and_the_lunch_break(new_context):
     coche d'avance « Retirer la pause », que l'on peut décocher."""
     office = new_context(viewport=DESKTOP).new_page()
     phone = new_context(viewport={"width": 440, "height": 956}).new_page()
-    _login(office, "bureau.demo")
+    _login(office, "direction.demo")  # elle seule règle les horaires, s'ils manquent
     _ensure_company_hours(office)
+    _logout(office)
+    _login(office, "bureau.demo")
     number = _new_request(office, _token())
     _plan(office, number, slot="Toute la journée", check=[TECHNICIAN], day=_today().isoformat())
     _login(phone, "technicien.demo")

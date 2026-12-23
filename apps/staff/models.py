@@ -124,6 +124,12 @@ class LeaveEntitlement(models.Model):
     year = models.PositiveSmallIntegerField("année")
     days = models.DecimalField("droit (jours)", max_digits=5, decimal_places=1)
     carryover = models.DecimalField("report (jours)", max_digits=5, decimal_places=1, default=0)
+    # Recette P50-6 (D-790) : une entreprise qui commence en cours d'année ; ces jours comptent
+    # dans « Pris » et sont retirés du solde. Valeur par défaut dans la base : la version en
+    # service écrit encore ses lignes sans ce champ.
+    taken_before = models.DecimalField(
+        "déjà pris avant Fildeau (jours)", max_digits=5, decimal_places=1, default=0, db_default=0
+    )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="saisi par",
@@ -154,6 +160,14 @@ class LeaveEntitlement(models.Model):
             models.CheckConstraint(
                 condition=Exact(Mod(F("carryover") * 2, 1), 0),
                 name="staff_entitlement_carryover_half",
+            ),
+            models.CheckConstraint(
+                condition=Q(taken_before__gte=0, taken_before__lte=365),
+                name="staff_entitlement_before_range",
+            ),
+            models.CheckConstraint(
+                condition=Exact(Mod(F("taken_before") * 2, 1), 0),
+                name="staff_entitlement_before_half",
             ),
         ]
 

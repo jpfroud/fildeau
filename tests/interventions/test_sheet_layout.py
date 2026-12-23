@@ -166,16 +166,20 @@ def test_a_counted_duration_keeps_the_hours_card(office, bureau, technicien):
     assert 'class="sheet-empty" aria-labelledby="heures"' not in page
 
 
-def test_send_urgently_is_red_only_for_an_urgent_intervention(office, bureau):
+def test_send_urgently_is_red_only_for_an_urgent_intervention(office, bureau, technicien):
+    """Discret sur une intervention normale ; bleu, le premier geste, sur une urgente à planifier
+    (constat R16-3) ; rouge une fois l'urgente planifiée."""
     calm = factories.intervention(bureau)
     page = _sheet(office, calm)
     assert '<section class="card urg-box urg-box--calm" aria-labelledby="urgence-bureau">' in page
     assert ">Envoyer en urgence</a>" in page and "urg-send" not in page
     urgent = factories.intervention(bureau, priority=Priority.URGENT)
-    page = _sheet(office, urgent)
-    assert '<section class="card urg-box" aria-labelledby="urgence-bureau">' in page
-    dispatch = reverse("notifications:dispatch", args=[urgent.number])
-    assert f'<a class="button urg-send" href="{dispatch}">Envoyer en urgence</a>' in page
+    planned = factories.planned(bureau, [technicien], MONDAY, "matin", priority=Priority.URGENT)
+    for job, kind in ((urgent, "button"), (planned, "button urg-send")):
+        page = _sheet(office, job)
+        assert '<section class="card urg-box" aria-labelledby="urgence-bureau">' in page
+        dispatch = reverse("notifications:dispatch", args=[job.number])
+        assert f'<a class="{kind}" href="{dispatch}">Envoyer en urgence</a>' in page
 
 
 def test_leaving_a_form_is_cancel_back_to_the_sheet(office, bureau):

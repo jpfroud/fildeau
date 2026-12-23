@@ -19,7 +19,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core import back
 from apps.core.policies import access_policy
-from apps.core.seen import locked_row
+from apps.core.seen import locked, locked_row
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.worksites.models import Worksite
 
@@ -31,6 +31,7 @@ direction = access_policy("direction")
 
 SEARCH_LENGTH = 100
 BACK_LABEL = "Retour au dépôt"
+NO_CHANGE = "Aucune modification."
 
 
 def _number(value) -> int:
@@ -260,9 +261,10 @@ def article_edit(request, pk):
         except ValidationError as error:
             form = _edit_refused(request, item, error)
         else:
-            messages.success(
-                request, "Article modifié." if changed else "Aucun changement à enregistrer."
-            )
+            if changed:
+                messages.success(request, "Article modifié.")
+            else:
+                messages.info(request, NO_CHANGE)
             return redirect("stock:article", pk=item.pk)
     return _form(request, form, **page)
 
@@ -311,16 +313,15 @@ def families(request):
 @office
 @require_http_methods(["GET", "POST"])
 def family_rename(request, pk):
-    family = get_object_or_404(Family, pk=pk)
+    family = locked(request, Family.objects.all(), pk=pk)
     page = {
         "title": f"Renommer la famille « {family.name} »",
         "back_url": reverse("stock:families"),
         "back_label": "Retour aux familles",
         "submit": "Renommer",
     }
-    if request.method != "POST":
-        return _form(request, forms.FamilyForm(initial={"name": family.name}), **page)
-    form = forms.FamilyForm(request.POST)
+    sent = request.POST if request.method == "POST" else None
+    form = forms.FamilyRenameForm(sent, initial={"name": family.name})
     if form.is_valid():
         try:
             changed = services.rename_family(
@@ -329,9 +330,10 @@ def family_rename(request, pk):
         except ValidationError as error:
             form.add_error(None, error)
         else:
-            messages.success(
-                request, "Famille renommée." if changed else "Aucun changement à enregistrer."
-            )
+            if changed:
+                messages.success(request, "Famille renommée.")
+            else:
+                messages.info(request, NO_CHANGE)
             return redirect("stock:families")
     return _form(request, form, **page)
 
@@ -508,6 +510,6 @@ def stock_settings(request):
         ):
             messages.success(request, "Réglage enregistré.")
         else:
-            messages.info(request, "Aucune modification.")
+            messages.info(request, NO_CHANGE)
         return redirect("stock:settings")
     return render(request, "stock/settings.html", {"form": form, "setting": current})

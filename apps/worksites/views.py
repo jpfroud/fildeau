@@ -196,6 +196,7 @@ def detail(request, number):
         request.user,
         today,
         field_documents(request.user, worksite),
+        papers=boxes.papers(request.user, worksite),
         history_all=request.GET.get("historique") == "tout",
     )
     context = {
@@ -204,8 +205,8 @@ def detail(request, number):
         "number": worksite.number,
         # Itinéraire depuis l'adresse du chantier, par le lien des interventions (rang 12, D-480).
         "route": route_url(worksite),
-        # Encadrés des apps du dessus pour l'onglet affiché : sous les plans et documents, ceux
-        # de l'immeuble (lot F8, D-289) ; sous les étapes, le matériel pris au dépôt (lot F9).
+        # Encadrés des apps du dessus pour l'onglet affiché : sous les plans et documents,
+        # « Ajouter à l'immeuble » (D-538) ; sous les étapes, le matériel pris au dépôt (lot F9).
         "boxes": boxes.boxes(request, worksite, tab),
     }
     if sheet.office is not None:

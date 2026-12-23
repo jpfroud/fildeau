@@ -90,7 +90,7 @@
         </div>
         {% if summary.hours %}
           {# Une ligne par jour et par personne avec son total, les morceaux en petit dessous (recette R14-4, D-764). #}
-          <ul class="hour-rows">{% for row in summary.days %}<li><span class="hour-head">{{ row.day_label }}{% dot %}{{ row.worker }}{% dot %}{{ row.total }}</span>{% if row.spans %}<span class="hour-spans">{% for span in row.spans %}{% if not forloop.first %}{% dot %}{% endif %}{{ span }}{% endfor %}</span>{% endif %}</li>{% endfor %}</ul>
+          <ul class="hour-rows">{% for row in summary.days %}<li><span class="hour-head">{{ row.day_label }}{% dot %}{{ row.worker }}{% dot %}{{ row.total|unbroken }}</span>{% if row.spans %}<span class="hour-spans">{% for span in row.spans %}{% if not forloop.first %}{% dot %}{% endif %}{{ span|unbroken }}{% endfor %}</span>{% endif %}</li>{% endfor %}</ul>
           {% if summary.totals|length > 1 %}
             <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
           {% endif %}

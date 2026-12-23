@@ -62,7 +62,7 @@ PAIR = """(names) => {
 
 # Espace entre le paragraphe d'introduction d'une page et ce qui le suit.
 INTRO_GAP = """() => {
-  const intro = document.querySelector('main > p.hint');
+  const intro = document.querySelector('form.set-split > .set-help');
   const next = intro.nextElementSibling;
   return next.getBoundingClientRect().top - intro.getBoundingClientRect().bottom;
 }"""
@@ -158,8 +158,8 @@ def test_the_yearly_right_and_the_carryover_share_a_line(page: Page, screen: str
 
 @pytest.mark.parametrize("screen", PHONES)
 def test_introduction_stands_clear_of_the_form(page: Page, screen: str):
-    """D-353 : le formulaire s'écarte du paragraphe d'introduction de la page. Mesuré sur
-    « Phrases types » : celui d'une demande de congé est passé au-dessus de son bouton (D-426)."""
+    """D-353 : les champs s'écartent du texte qui les présente. Mesuré sur « Phrases types », dont
+    l'aide est dans la carte, au-dessus des champs au téléphone (D-718)."""
     _login(page, "direction.demo")
     page.goto(f"{BASE_URL}/reglages/phrases-types/")
     assert page.evaluate(INTRO_GAP) >= 8
@@ -330,7 +330,8 @@ def _boxes(page: Page, *names: str) -> dict:
 @pytest.mark.parametrize("screen", PHONES)
 def test_tracking_filters_pair_their_fields_on_the_phone(page: Page, screen: str):
     """Liste t1 n° 11 : sous « Filtrer », la recherche, puis « État » avec « Priorité », « Du »
-    avec « Au », le demandeur et l'adresse ; pas de second pli ; rien ne dépasse l'écran."""
+    avec « Au » (l'un sous l'autre à 320 px, où le calendrier couvrait l'année, R46-12), le
+    demandeur et l'adresse ; pas de second pli ; rien ne dépasse l'écran."""
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/suivi/")
     page.locator("details.filters-fold > summary").click()
@@ -339,7 +340,11 @@ def test_tracking_filters_pair_their_fields_on_the_phone(page: Page, screen: str
     box = _boxes(page, "q", "etat", "priorite", "du", "au", "demandeur", "adresse")
     assert box["etat"]["top"] == box["priorite"]["top"], box
     assert box["etat"]["right"] < box["priorite"]["left"], box
-    assert box["du"]["top"] == box["au"]["top"] and box["du"]["right"] < box["au"]["left"], box
+    if screen == "320":
+        assert box["du"]["left"] == box["au"]["left"], box
+        assert box["du"]["top"] < box["au"]["top"] < box["demandeur"]["top"], box
+    else:
+        assert box["du"]["top"] == box["au"]["top"] and box["du"]["right"] < box["au"]["left"], box
     tops = [box[name]["top"] for name in ("q", "etat", "du", "demandeur", "adresse")]
     assert tops == sorted(set(tops)), box
     width = page.viewport_size["width"]

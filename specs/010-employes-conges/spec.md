@@ -284,8 +284,8 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 
 **Solde (US4)**
 
-- **FR-017**: La Direction DOIT pouvoir saisir pour chaque employé et chaque année un droit annuel (0 à 365 jours) et un report (−365 à 365), par demi-journées.
-- **FR-018**: Le solde d'une année DOIT valoir : droit + report − jours pris, où les jours pris comptent les jours du lundi au vendredi des « Vacances » acceptées dans l'année, hors jours fériés observés et fermetures, 1 par jour en Journée et 0,5 en Matin ou Après-midi, moins ce qu'un temps partiel ne travaille pas (FR-042) ; les jours des demandes en attente DOIVENT être montrés à part ; un « Congé » NE DOIT pas compter. Le solde est calculé avec les jours fériés et fermetures actuels, ce que l'écran DOIT dire ; tant que le canton n'est pas choisi, un avis DOIT dire que les jours fériés ne sont pas encore déduits (revue : R11, R12).
+- **FR-017**: La Direction DOIT pouvoir saisir pour chaque employé et chaque année un droit annuel (0 à 365 jours) et un report (−365 à 365), par demi-journées, et les jours « déjà pris avant Fildeau » (0 à 365, 0 par défaut) d'une entreprise qui commence en cours d'année : ils comptent dans « Pris » et sont retirés du solde (D-790).
+- **FR-018**: Le solde d'une année DOIT valoir : droit + report − jours pris, où les jours pris comptent les jours du lundi au vendredi des « Vacances » acceptées dans l'année, hors jours fériés observés et fermetures, 1 par jour en Journée et 0,5 en Matin ou Après-midi, moins ce qu'un temps partiel ne travaille pas (FR-042), et les jours « déjà pris avant Fildeau » (FR-017) ; les jours des demandes en attente DOIVENT être montrés à part ; un « Congé » NE DOIT pas compter. Le solde est calculé avec les jours fériés et fermetures actuels, ce que l'écran DOIT dire ; tant que le canton n'est pas choisi, un avis DOIT dire que les jours fériés ne sont pas encore déduits (revue : R11, R12).
 
 **Conservation (US5)**
 
@@ -331,7 +331,7 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 - **FR-022**: Les migrations DOIVENT être additives et compatibles avec la version en service (ADR-0002, D-071) ; aucune migration dans `apps/interventions`.
 - **FR-023**: Les écrans DOIVENT reprendre les composants du look (C1) sans renommer de classe partagée ; les nouvelles classes DOIVENT commencer par `emp-` ; CSP stricte (aucun style ni script en ligne), français simple, accessibilité (axe sans violation au bureau et au téléphone).
 - **FR-024**: `notify_leave_decision(leave, event, actor)` DOIT être le seul point d'appel des notifications de congé, documenté pour F2, sans effet dans ce lot.
-- **FR-025**: La Direction DOIT voir, en haut de son tableau de bord (bureau et téléphone), une carte « À faire pour démarrer » qui ne liste que les réglages encore manquants, dans l'ordre de la mise en route (sa propre double authentification et sa date, D-720, sans l'avis du haut qui la répétait, D-725 ; nom de l'entreprise, horaires, canton des jours fériés, premier employé de terrain, droits de vacances, case « absences tenues dans Fildeau »), une ligne chacun, qui ouvre l'écran à remplir ; un réglage ouvert depuis cette liste, puis enregistré, DOIT proposer sous son message le point suivant et « Revenir à la liste » (D-721) ; la carte disparaît d'elle-même quand tout est fait (rien d'enregistré, ni bouton pour la masquer) ; le Bureau et le terrain ne la voient jamais *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-532).
+- **FR-025**: La Direction DOIT voir, en haut de son tableau de bord (bureau et téléphone), une carte « À faire pour démarrer » qui ne liste que les réglages encore manquants, dans l'ordre de la mise en route (sa propre double authentification et sa date, D-720, sans l'avis du haut qui la répétait, D-725 ; nom de l'entreprise, horaires, canton des jours fériés, premier employé de terrain, droits de vacances, case « absences tenues dans Fildeau » ; puis, au choix, « Reprendre vos fichiers Excel (facultatif) », qui part après un premier import ou avec le dernier réglage de l'entreprise, D-739), une ligne chacun, qui ouvre l'écran à remplir ; un réglage ouvert depuis cette liste, puis enregistré, DOIT proposer sous son message le point suivant et « Revenir à la liste » (D-721) ; la carte disparaît d'elle-même quand tout est fait (rien d'enregistré, ni bouton pour la masquer) ; le Bureau et le terrain ne la voient jamais *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-532).
 
 ### Key Entities
 
@@ -339,7 +339,7 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 - **Document d'un employé** (`EmployeeDocument`) : employé, sorte (contrat, permis, attestation, certificat de formation), fichier, nom d'origine, type, taille, empreinte, auteur et date de l'ajout.
 - **Réglages des employés** (`StaffSettings`, une seule ligne) : canton, jours fériés travaillés, durée de conservation.
 - **Fermeture** (`Closure`) : premier et dernier jour, libellé, auteur.
-- **Droit annuel** (`LeaveEntitlement`) : employé, année, droit, report.
+- **Droit annuel** (`LeaveEntitlement`) : employé, année, droit, report, jours déjà pris avant Fildeau.
 - **Demande de congé** (`LeaveRequest`) : employé, type, jours, moment, remarque, état, décision (auteur, date, motif), absence du planning liée.
 - **Absence** et **couleur de planning** : celles de 002 (`apps/interventions`), sans migration.
 

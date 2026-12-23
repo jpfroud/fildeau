@@ -236,9 +236,14 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
 
-    # La page quittée plus haut revient avec sa cliente (D-662) : « Effacer », puis la choisir de
-    # nouveau. L'immeuble est connu : « Choisir » le prend, avec ses lieux ; « Changer » ramène la
-    # ligne.
+    # Annulée plus haut, la demande n'est pas revenue. Quittée sans « Annuler », elle revient avec
+    # sa cliente (D-662) : « Effacer », puis la choisir de nouveau. L'immeuble est connu :
+    # « Choisir » le prend, avec ses lieux ; « Changer » ramène la ligne.
+    new_request(page)
+    expect(page.get_by_label(_label("Nom ou raison sociale"))).to_have_value("")
+    expect(page.locator(".send-kept")).to_have_count(0)
+    choose_client()
+    page.goto(f"{BASE_URL}/")
     new_request(page)
     expect(page.locator("#picker-requester")).to_contain_text(client)
     page.locator(".send-kept").get_by_role("button", name="Effacer").click()

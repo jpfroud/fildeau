@@ -11,7 +11,7 @@
     {% if form.errors %}
       <div class="errors" role="alert"><p>Le bon n'est pas classé : corrigez les éléments signalés.</p></div>
     {% endif %}
-    <p>«&nbsp;{{ order.title }}&nbsp;» ira dans «&nbsp;Sans suite&nbsp;». Il peut être remis à traiter pendant 90 jours, puis il est effacé avec son fichier.</p>
+    <p>«&nbsp;{{ order.title }}&nbsp;» ira dans «&nbsp;Sans suite&nbsp;». Il peut être remis à traiter pendant 90&nbsp;jours, puis il est effacé avec son fichier.</p>
     <div class="field{% if form.reason.errors %} has-error{% endif %}">{{ form.reason.as_field_group }}</div>
     <div class="actions">
       <button type="submit" class="cta i-check">Classer sans suite</button>

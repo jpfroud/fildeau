@@ -36,7 +36,17 @@ _FORBIDDEN_IN_NAMES = set('"<>:|?*')
 # remplace par son propre message sans chercher le texte (lot L7, revue R7, D-518).
 UNKNOWN_TYPE = "unknown_type"
 # Fichier trop lourd ; la page d'envoi d'un groupe le montre avant l'envoi (lot L7, D-516).
-TOO_LARGE_FILE = "Le fichier « {name} » dépasse {limit}."
+# Chaque refus dit quoi faire (R52-3, D-694).
+TOO_LARGE_FILE = (
+    "Le fichier « {name} » dépasse {limit} : réduisez-le, ou envoyez un PDF en plusieurs parties."
+)
+TOO_LARGE_IMAGE = "L'image « {name} » dépasse {limit} : choisissez-en une plus légère."
+# Une lettre Word ou semblable, reconnue à son nom : l'erreur la plus courante (R52-3, D-694).
+TEXTS = frozenset({".doc", ".docx", ".docm", ".odt", ".rtf", ".pages"})
+TEXT_ADVICE = (
+    "« {name} » est un texte à modifier (Word ou semblable) : enregistrez-le en PDF, puis "
+    "envoyez le PDF."
+)
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
@@ -165,13 +175,16 @@ def check_file(
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
     if size > max_size:
-        raise ValidationError(TOO_LARGE_FILE.format(name=name, limit=limit))
+        text = TOO_LARGE_IMAGE if images_only else TOO_LARGE_FILE
+        raise ValidationError(text.format(name=name, limit=limit))
     content_type = _sniff(uploaded, name, images_only=images_only)
     if content_type is None:
         if _is_heif(uploaded):
             raise ValidationError(HEIF_ADVICE.format(name=name))
         if images_only:
             raise ValidationError(f"« {name} » n'est pas une image PNG, JPEG ou WebP.")
+        if PurePosixPath(name.lower()).suffix in TEXTS:
+            raise ValidationError(TEXT_ADVICE.format(name=name))
         raise ValidationError(
             f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP.",
             code=UNKNOWN_TYPE,

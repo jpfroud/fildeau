@@ -123,8 +123,8 @@ def screen_for(order: ReceivedOrder) -> Screen:
 
 def told_problem(order: ReceivedOrder) -> str:
     """Le problème lu, relu avec la régie reconnue aujourd'hui (un bon lu avant la recette du
-    22.12.2026 pouvait garder un montant)."""
-    return screened(order.proposed_problem, screen_for(order))
+    22.12.2026 pouvait garder un montant). Une phrase : elle commence par une majuscule."""
+    return capital(screened(order.proposed_problem, screen_for(order)))
 
 
 def proposed_title(order: ReceivedOrder) -> str:

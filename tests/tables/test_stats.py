@@ -30,8 +30,12 @@ def _at(year, month, day, hour=9, minute=0):
 
 
 def _request(actor, moment):
+    """Demande saisie à ``moment`` : sa date et sa création au journal (recette R55-1, suite)."""
     found = factories.intervention(actor)
     type(found).objects.filter(pk=found.pk).update(created_at=moment)
+    AuditEntry.objects.filter(
+        action=stats.CREATED, object_type="intervention", object_id=str(found.pk)
+    ).update(at=moment)
     return found
 
 
@@ -188,6 +192,23 @@ def test_work_noted_afterwards_counts_in_the_month_it_was_done(bureau, direction
     assert november.end_delay == stats.Delay(Decimal("29.0"), 1)
     later = stats.interventions(direction, stats.period("2025", TODAY))
     assert sum(month.requested + month.finished for month in later) == 0
+
+
+def test_work_already_done_keeps_out_of_the_delays_with_its_real_entry_moment(bureau, direction):
+    """Recette R55-1, suite : « Travail déjà fait » saisi le 18.12 pour le 12.11 porte le 12.11
+    comme réception (D-639), mais le journal garde le 18.12 : le travail compte en novembre,
+    demandé et terminé, sans entrer dans les délais (sinon 36 jours, ou « le jour même »)."""
+    noted = _at(2026, 12, 18, 10)
+    job = _request(bureau, noted)
+    type(job).objects.filter(pk=job.pk).update(created_at=_at(2026, 11, 12, 8))
+    _done_on(job, date(2026, 11, 12))
+    _journal(job, stats.STATUS, noted + timedelta(seconds=1), "Terminée")
+    found = {m.first: m for m in stats.interventions(direction, stats.period("", TODAY))}
+    november, december = found[date(2026, 11, 1)], found[date(2026, 12, 1)]
+    assert (november.requested, november.finished) == (1, 1)
+    assert (december.requested, december.finished) == (0, 0)
+    assert november.start_delay == november.end_delay == stats.Delay(None, 0)
+    assert december.start_delay == december.end_delay == stats.Delay(None, 0)
 
 
 def test_the_delays_say_what_they_leave_out(bureau, direction):

@@ -945,7 +945,7 @@ RESENT = [
 ]
 # La première saisie, comme une page la montre : « vérifiez » n'est vrai que là.
 SHOWN = {
-    "hours": r"Tom Terrain · [^<]*\b1 h\b",
+    "hours": r"Tom Terrain · [^<]*\b1\sh\b",
     "material": r"2 pce · Joint|Joint × 2",
     "report": r"Joint changé\.<",
     "photos": r'alt="Photo photo\.jpg"',

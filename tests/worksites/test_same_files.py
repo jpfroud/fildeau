@@ -85,13 +85,19 @@ def test_both_pages_say_the_same_limits_and_offer_the_same_files(office, site):
             office_files.SPREADSHEET_OFFICE_ONLY,
         ),
         (
-            lambda: test_files.pdf("notes.docx", b"PK\x03\x04 autre chose"),
+            lambda: test_files.pdf("notes.txt", b"du texte"),
             {},
             "uploads",
-            office_files.UNKNOWN.format(name="notes.docx"),
+            office_files.UNKNOWN.format(name="notes.txt"),
+        ),
+        (
+            lambda: test_files.pdf("lettre.docx", b"PK\x03\x04 autre chose"),
+            {},
+            "uploads",
+            "enregistrez-le en PDF, puis envoyez le PDF.",  # R52-3
         ),
     ],
-    ids=["video-plan", "tableur-plan", "tableur-equipe", "autre"],
+    ids=["video-plan", "tableur-plan", "tableur-equipe", "autre", "lettre"],
 )
 def test_the_same_refusals_near_their_field(office, site, media, upload, data, field, message):
     response = office.post(
@@ -99,6 +105,24 @@ def test_the_same_refusals_near_their_field(office, site, media, upload, data, f
     )
     assert response.status_code == 200
     assert message in " ".join(response.context["form"].errors[field])
+    assert not Document.objects.exists() and test_files.stored_files(media) == []
+
+
+def test_after_a_refusal_the_files_are_to_be_chosen_again(office, site, media):
+    """R52-3 : le navigateur ne garde pas les fichiers, même quand c'est un autre champ qui est
+    refusé ; la page le dit, et seulement alors."""
+    again = "Choisissez à nouveau vos fichiers"
+    prices = {"prix": "on", "visibilite": "equipe", "rattachement": "entreprise"}
+    pages = (
+        (_url("document_add", site), "uploads", {"has_prices": "on", "visibility": "equipe"}),
+        (reverse("documents:add"), "fichiers", prices),
+    )
+    for url, field, refused in pages:
+        assert again not in office.get(url).content.decode()
+        said = office.post(url, {field: [test_files.pdf("bon.pdf")], **refused})
+        assert said.status_code == 200 and said.context["form"].errors
+        assert again in said.content.decode()
+        assert again not in office.post(url, refused).content.decode()  # aucun fichier choisi
     assert not Document.objects.exists() and test_files.stored_files(media) == []
 
 

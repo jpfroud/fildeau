@@ -8,6 +8,7 @@ sinon sa fonction n'est même pas appelée pour lui. Aucun ne l'est dans ce lot.
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.safestring import SafeString
 
 from apps.worksites import boxes
@@ -50,6 +51,32 @@ def test_a_box_open_to_subcontractors_is_shown(plans_url, login_client, subcontr
     with boxes.use([]):
         boxes.register(shared_box, subcontractors=True)
         assert "encadre-partage" in login_client(subcontractor).get(plans_url).content.decode()
+
+
+def test_the_papers_of_other_apps_are_never_read_for_him(
+    plans_url, login_client, technicien, subcontractor
+):
+    """R52-4 : les documents de l'immeuble, parmi ceux du chantier, suivent la même règle."""
+
+    def reader(user, worksite):
+        assert not user.is_subcontractor, "documents lus pour un sous-traitant"
+        return [
+            boxes.Paper(
+                pk=1,
+                title="Plan fictif",
+                original_name="plan.pdf",
+                look="plan",
+                url="/essai/",
+                at=timezone.now(),
+                origin="Immeuble",
+            )
+        ]
+
+    with boxes.use(paper_readers=[reader]):
+        page = login_client(technicien).get(plans_url).content.decode()
+        assert "Plans (1)" in page and "Plan fictif" in page
+        page = login_client(subcontractor).get(plans_url).content.decode()
+        assert "Plans (0)" in page and "Plan fictif" not in page
 
 
 def test_no_box_is_open_to_subcontractors_in_this_lot():

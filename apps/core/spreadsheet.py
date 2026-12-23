@@ -166,7 +166,9 @@ def check(uploaded) -> CheckedFile:
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
     if size > MAX_SIZE:
-        raise ValidationError(f"Le fichier « {name} » dépasse 20 Mo.")
+        raise ValidationError(
+            f"Le tableur « {name} » dépasse 20 Mo : séparez-le en plusieurs fichiers."
+        )
     if kind == CSV:
         _check_csv(uploaded, name)
     else:

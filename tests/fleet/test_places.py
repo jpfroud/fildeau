@@ -115,6 +115,7 @@ def test_only_what_the_planning_shows_that_day(bureau, technicien, site):
 def test_the_reads_do_not_grow_with_the_places(bureau, technicien, technicien_b, site):
     factories.planned(bureau, [technicien], MONDAY, "matin")
     make.step(site, bureau, label="Pose", start=MONDAY, team=[technicien])
+    places.today(MONDAY)  # l'équipe se lit une seule fois par page (D-768)
     with CaptureQueriesContext(connection) as few:
         assert len(places.today(MONDAY)) == 2
     for _ in range(4):

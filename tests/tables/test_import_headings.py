@@ -296,7 +296,7 @@ def test_the_page_names_the_columns_left_out_escaped(login_client, direction):
     content = files.xlsx([("Type", "Nom", "<b>Groupe</b>"), ("Régie", "Essai", "A")])
     data = {"sorte": "repertoire", "fichier": files.upload(content, "c.xlsx")}
     page = login_client(direction).post("/tableaux/import/verifier/", data).content.decode()
-    assert "Colonne non reprise : « &lt;b&gt;Groupe&lt;/b&gt; »." in page
+    assert "Colonne non reprise : « &lt;b&gt;Groupe&lt;/b&gt; »." in page.replace("\u00a0", " ")
     assert "<b>Groupe</b>" not in page
 
 

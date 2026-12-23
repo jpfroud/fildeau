@@ -63,7 +63,7 @@
         <ul class="attachments hour-days">
           {% for row in entries %}
             <li class="hour-day">
-              <p class="hour-head">{{ row.day_label }}{% dot %}{{ row.worker }}{% dot %}{{ row.total }}</p>
+              <p class="hour-head">{{ row.day_label }}{% dot %}{{ row.worker }}{% dot %}{{ row.total|unbroken }}</p>
               <ul class="hour-pieces">
                 {% for entry, removable in row.items %}
                   <li>

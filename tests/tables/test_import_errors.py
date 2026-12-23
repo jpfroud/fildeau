@@ -30,7 +30,7 @@ def _errors(user, kind, *rows, name="reprise.xlsx") -> list[str]:
 
 def _page(client, kind, *rows) -> str:
     data = {"sorte": kind, "fichier": files.upload(files.xlsx(rows), "reprise.xlsx")}
-    return as_read(client.post(CHECK, data).content.decode())
+    return as_read(client.post(CHECK, data).content.decode()).replace("\u00a0", " ")
 
 
 @pytest.mark.parametrize("name", ["reprise.xlsx", "reprise.csv"])

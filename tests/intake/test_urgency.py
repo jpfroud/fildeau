@@ -110,7 +110,7 @@ def test_an_urgent_bon_comes_first_and_says_so(office):
     assert "Les bons urgents, puis les plus anciens d'abord." in inbox
     assert BADGE in office.get(urgent).content.decode()
     assert BADGE not in office.get(plain).content.decode()
-    form = office.get(reverse("intake:create_request", args=[order.pk])).content.decode()
+    form = samples.as_read(office.get(reverse("intake:create_request", args=[order.pk])))
     assert BADGE in form and "la priorité « Urgente » est choisie" in form
     assert re.search(r'value="urgent"[^>]*(?:selected|checked)', form)
     assert initial_for(older)["priority"] == Priority.NORMAL

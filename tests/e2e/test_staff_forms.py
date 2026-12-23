@@ -78,7 +78,7 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     page.get_by_role("button", name="Ajouter l'employé").click()
     expect(page.get_by_text(f"Compte « e2e.{token} » créé.")).to_be_visible()
     expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
-    expect(page.locator(".emp-job")).to_have_text("Monteuse")
+    expect(page.locator(".emp-job")).to_have_text("Monteuse Jamais connecté")
     _checked(page)
 
     # Son nom tient aussi dans une liste où l'on choisit des personnes.
@@ -103,7 +103,7 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     page.get_by_label("La personne a donné son accord pour cette photo").check()
     page.get_by_role("button", name="Enregistrer la fiche").click()
     expect(page.get_by_text("Fiche enregistrée.")).to_be_visible()
-    expect(page.locator(".emp-job")).to_have_text("Cheffe d'équipe")
+    expect(page.locator(".emp-job")).to_have_text("Cheffe d'équipe Jamais connecté")
     expect(page.locator(".emp-portrait img")).to_be_visible()
 
     # Ses jours de travail : le jour et ses cases sur la même ligne (B-F10).

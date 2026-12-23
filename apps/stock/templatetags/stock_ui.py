@@ -26,11 +26,17 @@ def amount(value, unit) -> str:
 
 
 @register.filter
-def signed(value) -> str:
-    """« +20 », « −2 », « 0 » : quantité d'un mouvement avec son signe."""
+def agreed(unit, value) -> str:
+    """L'unité seule, accordée avec ce nombre : « boîtes », à côté d'un nombre en grand."""
+    return display.unit_text(value, unit)
+
+
+@register.filter
+def signed(value, unit) -> str:
+    """« +20 pce », « −2 boîtes », « 0 m » : un mouvement avec son signe et son unité."""
     if value is None or value == "":
         return ""
-    text = display.quantity_text(value)
+    text = display.amount_text(value, unit)
     return f"+{text}" if value > 0 else text
 
 
@@ -40,13 +46,20 @@ def negated(value):
     return -value if value is not None and value != "" else value
 
 
-TONES = {"take": "live", "cancel": "off", "entry": "ok", "count": "warn", "start": "off"}
+TONES = {
+    "take": "live",
+    "cancel": "off",
+    "entry": "ok",
+    "count": "warn",
+    "start": "off",
+    "unit": "off",
+}
 
 
 @register.filter
 def move_tone(move) -> str:
     """Couleur de la pastille d'un mouvement (G14) : prise en bleu, entrée en vert, inventaire
-    en orange, stock de départ, prise annulée et annulation en gris."""
+    en orange, stock de départ, unité changée, prise annulée et annulation en gris."""
     return "off" if move.cancellation else TONES.get(move.kind, "off")
 
 

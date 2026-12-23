@@ -80,7 +80,9 @@ TABS = {
         Tab("stock:settings", "Dépôt", policy="direction"),  # F9 (D-293) : notifications de prise
         # F7 (D-334) : rentabilité des chantiers
         Tab("hourly_cost:settings", "Coût horaire", policy="direction"),
-        Tab("usual_steps:settings", "Étapes des chantiers"),
+        # « Chantiers » (D-718) : une seule rangée d'onglets dès 1280 px ; la page garde son titre,
+        # « Étapes habituelles des chantiers ».
+        Tab("usual_steps:settings", "Chantiers"),
         # F13 (D-386) ; la recherche d'un article rouvre le même onglet
         Tab(
             "bexio:settings",
@@ -234,6 +236,9 @@ PREFIXES = (
     # Lot F15 (spec 021) : les tableaux, leurs exports, les statistiques et l'import.
     ("tables:", "tables"),
 )
+
+# Page ouverte depuis plusieurs rubriques : le menu reste sur celle où « ‹ » ramène (R05-11).
+FOLLOWS_BACK = frozenset({"interventions:create"})
 
 
 def section_of(match) -> str:

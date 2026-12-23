@@ -333,8 +333,9 @@ def test_each_row_names_the_step_to_follow(office, field, bureau, technicien, mo
     assert '<span class="ws-row-focus">Étape 2 sur 2 : Colonnes, jusqu&#x27;au 24.12</span>' in page
     assert '<span class="ws-row-focus">Étape 1 sur 1 : Chape, dès le 21.12</span>' in page
     assert "ws-row-late" not in page
-    mine = field.get(reverse("worksites:list")).content.decode()
-    assert '<span class="ws-row-focus">Étape 2 sur 2 : Colonnes, jusqu&#x27;au 24.12</span>' in mine
+    mine = field.get(reverse("worksites:list")).content.decode()  # la sienne (R39-3, D-802)
+    own = '<span class="ws-row-focus">Votre étape : Colonnes, du 14.12 au 24.12</span>'
+    assert own in mine.replace("\u00a0", " ")
     pages.assert_absent(mine, ("CHF", "Devis", "facturer", "Facture"))
 
 

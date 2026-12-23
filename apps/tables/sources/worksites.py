@@ -61,6 +61,7 @@ TABLE = Table(
     frozen=2,  # recette R37-6 : le nom et le numéro restent en vue
     empty="Aucun chantier ne correspond à ces filtres.",
     nothing="Aucun chantier pour l'instant.",
+    start=("worksites:create", "Nouveau chantier"),
 )
 HOURS_MISSING = Note("Heures pas disponibles")
 ZERO = Decimal("0.00")

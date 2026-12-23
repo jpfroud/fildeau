@@ -85,7 +85,7 @@ WORKSITES = (
     "Localité",
 )
 INTERVENTIONS = (*DIRECTORY, "Travail", "Date d'intervention", "N° de facture")
-DONE = re.compile(r"créée?, 0 déjà présente?s")
+DONE = re.compile(r"créée?, 0 déjà présente?\b")
 FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return !!f && "
 FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
 # R-16 (vrai Safari d'iPhone) : au téléphone, une carte par ligne, le tableau ne défile plus de
@@ -275,7 +275,7 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     )
     page.get_by_role("button", name="Importer").click()
     expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
-    expect(page.get_by_text("12 interventions créées, 0 déjà présentes")).to_be_visible()
+    expect(page.get_by_text("12 interventions créées, 0 déjà présente")).to_be_visible()
     _check(page, "interventions", content)
     counts = page.locator(".tbl-import-counts li")
     expect(counts).to_have_text(["0 À créer", "12 Déjà présentes", "0 Erreurs"])

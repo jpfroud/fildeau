@@ -319,6 +319,26 @@ def test_a_bar_with_free_halves_after_it_is_extended_and_one_without_is_tight(
     assert re.search(r'class="bar at-1 span-\d+ dat-1 dsp-2 bar--extended fill-1"', html)
 
 
+@pytest.mark.parametrize(
+    ("street", "roomy"), [("Boulevard des Essais", True), ("Boulevard de l'Essai-du-Rivage", False)]
+)
+def test_a_tight_label_goes_back_to_one_line_on_a_large_screen(
+    hours, direction, technicien, login_client, bureau, street, roomy
+):
+    """Deux journées qui se suivent : aucune place après le lundi. Un libellé un peu trop long à
+    1280 px tient sur une ligne dès 1440 px, où les jours sont plus larges (D-726) ; un libellé bien
+    plus long garde ses deux lignes."""
+    place = factories.location(factories.building(street=street, number="12"))
+    factories.planned(direction, [technicien], MONDAY, "journee", location_=place)
+    factories.planned(direction, [technicien], MONDAY + timedelta(days=1), "journee")
+    week = planning.office_week(MONDAY, today=TODAY, lane_px=planning.WEEK_LANE_PX)
+    [row] = [row for row in week.rows if row.worker == technicien]
+    assert (row.bars[0].tight, row.bars[0].roomy) == (True, roomy)
+    html = login_client(bureau).get(reverse("planning:week"), {"semaine": MONDAY.isoformat()})
+    name = "bar at-1 span-2 dat-1 dsp-2 bar--tight" + (" bar--roomy" if roomy else "")
+    assert f'class="{name}"' in html.content.decode()
+
+
 # Étape terminée avant sa date (recette R33-10, D-672) ------------------------------------------
 
 
@@ -380,6 +400,25 @@ def test_the_day_list_shows_the_steps_of_the_day_in_green(
     assert "Aucun rendez-vous ce jour." not in page
 
 
+# Lignes de barres qui se partagent la hauteur de l'écran (D-726) ------------------------------
+
+
+def test_the_week_counts_its_lines_of_bars():
+    """Une rangée compte une ligne, ou autant que de barres qui se croisent ; la feuille de style a
+    une règle par nombre, jusqu'à dix-neuf (au-delà, vingt)."""
+
+    def row(*places) -> planning.Row:
+        bars = [planning.Bar(None, start, span, False, False) for start, span in places]
+        return planning.Row(worker=None, cells=[], bars=bars)
+
+    assert [row().lines, row((1, 4), (5, 2)).lines, row((1, 4), (3, 2), (4, 6)).lines] == [1, 1, 3]
+    week = planning.OfficeWeek(MONDAY, [row(), row((1, 4), (3, 2))], MONDAY)
+    assert (week.lines, week.offer_lines) == (3, 0)
+    styles = SITE_CSS.read_text(encoding="utf-8")
+    missing = [n for n in range(1, 20) if f".lines-{n} {{ --lines: {n}; }}" not in styles]
+    assert missing == []
+
+
 # Offres à rendre dans la semaine (recette R26-4) ---------------------------------------------
 
 
@@ -402,12 +441,14 @@ def test_the_week_shows_the_offers_to_hand_in(hours, login_client, bureau, techn
     ).meeting
     week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
     assert week.offer_bars == [(5, offer)]
+    assert week.offer_lines == 1
     by_day = {shown.day: shown for shown in week.by_day}
     assert by_day[WEDNESDAY].offers == (offer,)
     assert by_day[WEDNESDAY].summary.startswith("1 offre à rendre")
     page = login_client(bureau).get(reverse("planning:week"), {"semaine": MONDAY.isoformat()})
     page = unescape(page.content.decode())
     assert '<tr class="offers-row">' in page
+    assert f'<table class="planning lines-{week.lines + 1}">' in page
     assert 'class="bar meeting-bar offer-bar at-5 span-2 dat-5 dsp-2 bar--tight"' in page
     assert "Offre à rendre – Rénovation Exemple" in page
     # Au bureau comme sur tablette, chaque barre a sa place dans la feuille de style : une classe

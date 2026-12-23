@@ -1,0 +1,12 @@
+{% comment %}
+Texte de l'e-mail, pour le bureau seul, jusqu'au traitement du bon (D-446, D-746) : tel qu'écrit,
+jamais interprété. Long, il montre ses premières lignes, puis « Voir tout le texte » l'ouvre en
+entier (R04-12).
+{% endcomment %}{% if order.message_start %}<div class="message-read">
+  <div class="message-text message-start">{{ order.message_start }}</div>
+  <details class="message-all">
+    <summary><span class="message-more">Voir tout le texte</span><span class="message-less">Réduire le texte</span></summary>
+    <div class="message-text">{{ order.message_text }}</div>
+    {% if order.message_cut %}<p class="hint">Texte coupé à 5 000 caractères : la suite est dans la boîte des bons.</p>{% endif %}
+  </details>
+</div>{% else %}<div class="message-text">{{ order.message_text }}</div>{% endif %}

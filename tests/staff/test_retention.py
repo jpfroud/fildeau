@@ -91,9 +91,11 @@ def _hidden(page: str) -> dict:
 
 
 def _page(response) -> str:
-    """La page, ses espaces insécables lues comme des espaces (« 1 congé »)."""
+    """La page comme on la lit : espaces insécables lues comme des espaces (« 1 congé »), et rien
+    entre deux balises qui se suivent (le retrait du gabarit)."""
     assert response.status_code == 200
-    return response.content.decode().replace("\u00a0", " ")
+    page = response.content.decode().replace("\u00a0", " ").replace("&nbsp;", " ")
+    return re.sub(r">\s+<", "><", page)
 
 
 def _ask(client, years) -> str:
@@ -145,7 +147,7 @@ def test_what_is_announced_is_what_the_night_erases(
     assert f"{QUESTION} : <strong>{told}</strong>." in page
     assert boss.post(URL, _hidden(page)).status_code == 302
     before = _page(boss.get(URL))
-    assert f"<dt>Cette nuit</dt>\n      <dd>{told}</dd>" in before
+    assert f"<dt>Cette nuit</dt><dd>{told}</dd>" in before
     assert "Rien n'a encore été effacé" in before
 
     clock(_at(2026, 12, 18, 2, 30))
@@ -153,9 +155,9 @@ def test_what_is_announced_is_what_the_night_erases(
         purge.purge()
     clock(_at(2026, 12, 18, 9))
     after = _page(boss.get(URL))
-    assert f"<dt>Le dernier effacement</dt>\n      <dd>Le 18.12.2026 : {told}</dd>" in after
+    assert f"<dt>Le dernier effacement</dt><dd>Le 18.12.2026 : {told}</dd>" in after
     # La nuit suivante prend le lendemain : le congé fini le 18.12.2024 a passé les deux ans.
-    assert "<dt>Cette nuit</dt>\n      <dd>1 congé, 1 absence, 0 document</dd>" in after
+    assert "<dt>Cette nuit</dt><dd>1 congé, 1 absence, 0 document</dd>" in after
 
 
 def test_a_number_that_changed_asks_again(boss, direction, technicien_b, old):
@@ -182,12 +184,12 @@ def test_the_same_duration_never_asks_again(boss, direction, old):
     purge.save_retention(2, actor=direction)
     response = boss.post(URL, {"retention_years": "2"}, follow=True)
     assert response.redirect_chain == [(URL, 302)]
-    assert "Rien n&#x27;a changé." in response.content.decode()
+    assert "Aucune modification." in response.content.decode()
 
 
 def test_without_a_duration_the_night_erases_nothing(boss, old):
     page = _page(boss.get(URL))
-    assert "<dt>Cette nuit</dt>\n      <dd>Rien ne sera effacé</dd>" in page
+    assert "<dt>Cette nuit</dt><dd>Rien ne sera effacé</dd>" in page
 
 
 def test_the_photo_of_a_closed_account_is_announced_too(boss, clock, direction, technicien):
@@ -197,7 +199,7 @@ def test_the_photo_of_a_closed_account_is_announced_too(boss, clock, direction, 
     technicien.save()
     page = _page(boss.get(URL))
     told = "0 congé, 0 absence, 0 document, 1 photo de compte désactivé"
-    assert f"<dt>Cette nuit</dt>\n      <dd>{told}</dd>" in page
+    assert f"<dt>Cette nuit</dt><dd>{told}</dd>" in page
     # Choisir une durée n'y change rien : pas de question pour elle.
     assert boss.post(URL, {"retention_years": "2"}).status_code == 302
 
@@ -220,7 +222,7 @@ def test_the_photo_of_a_closed_account_is_announced_too(boss, clock, direction, 
 def test_the_last_line_of_the_journal_is_read_whatever_its_age(boss, clock, value, told):
     AuditEntry.objects.create(action="staff.purge", new_value=value, at=_at(2026, 12, 16, 2, 31))
     page = _page(boss.get(URL))
-    assert f"<dt>Le dernier effacement</dt>\n      <dd>Le 16.12.2026 : {told}</dd>" in page
+    assert f"<dt>Le dernier effacement</dt><dd>Le 16.12.2026 : {told}</dd>" in page
 
 
 def test_the_next_night_is_the_one_of_the_server(clock):

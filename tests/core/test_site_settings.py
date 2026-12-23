@@ -138,7 +138,7 @@ def test_a_logo_missing_from_disk_gives_way_to_the_name(boss, login_client, tech
     assert '<span class="brand-name">Entreprise Fictive SA</span>' in page
     assert login_client(technicien).get(reverse("site_logo")).status_code == 404
     settings_page = boss.get(URL).content.decode()
-    assert "Le fichier du logo est introuvable : envoyez-le de nouveau." in settings_page
+    assert "Le fichier du logo est introuvable&nbsp;: envoyez-le de nouveau." in settings_page
     assert 'class="logo-preview"' not in settings_page
     assert 'name="remove_logo"' in settings_page  # la référence peut être retirée
 

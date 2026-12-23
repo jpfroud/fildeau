@@ -12,10 +12,12 @@ import html.parser
 import re
 import unicodedata
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from apps.core.uploads import PDF
 
-from . import labels
+from . import labels, quoted
+from .quoted import plain
 
 MAX_PARTS = 200  # parties parcourues au plus (relève, 009)
 MAX_PART_BYTES = 1_000_000  # octets lus par partie de texte
@@ -111,7 +113,7 @@ def _cells(line: str) -> str:
     """Ligne d'un tableau : chaque mot de champ connu avec sa valeur (« Étage : 5e ») ; sans mot
     connu, les cellules à la suite."""
     cells = [cell.strip() for cell in line.split("\t") if cell.strip()]
-    known = [labels.is_field(_plain(cell).replace("’", "'")) for cell in cells]
+    known = [labels.is_field(plain(cell)) for cell in cells]
     if len(cells) < 2 or not any(known):
         return line.replace("\t", " ")
     written = []
@@ -162,43 +164,50 @@ _POLITENESS = re.compile(
     r"(?:best |kind )?regards\b|(?:mit )?freundlichen? gr"
 )
 MAX_POLITENESS = 120  # une formule tient sur une ligne ; plus longue, c'est une phrase du message
-_FORWARDED = ("message transfere", "forwarded message", "message d'origine", "original message")
 SIGNATURE_LINES = 8  # lignes non vides au plus après la formule de politesse (bloc de signature)
-
-
-def _plain(line: str) -> str:
-    """Ligne comparée sans accents ni majuscules, espaces réduits."""
-    decomposed = unicodedata.normalize("NFKD", line.casefold())
-    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
-
-
-def _is_reply_intro(plain: str) -> bool:
-    """« Le … a écrit : » ou « On … wrote: » (introduction d'un message cité)."""
-    if not (plain.startswith("le ") or plain.startswith("on ")) or len(plain) > 300:
-        return False
-    return plain.endswith("a ecrit :") or plain.endswith("a ecrit:") or plain.endswith("wrote:")
 
 
 def is_politeness(line: str) -> bool:
     """Ligne qui commence par une formule de fin (« Avec nos meilleures salutations »)."""
-    plain = _plain(line).replace("’", "'")
-    return len(plain) <= MAX_POLITENESS and bool(_POLITENESS.match(plain))
+    text = plain(line)
+    return len(text) <= MAX_POLITENESS and bool(_POLITENESS.match(text))
 
 
-def message_and_signature(text: str) -> tuple[str, str]:
-    """Le message lui-même (R3), et sa signature : sans lignes citées « > », ni ce qui suit une
-    introduction de réponse ou le séparateur « -- », ni la dernière formule de politesse suivie de
-    8 lignes non vides au plus. Un message transféré n'est pas coupé à son en-tête ; un bloc de
-    champs écrit après la signature (« Étage : 4e ») fait encore partie du message (R03-5)."""
-    lines = []
-    for line in text.split("\n"):
-        stripped = line.strip()
-        if stripped.startswith(">"):
-            continue
-        if _is_reply_intro(_plain(stripped)) or stripped in ("--", "-- "):
-            break
-        lines.append(line)
-    signature: list[str] = []
+@dataclass(frozen=True)
+class Message:
+    """Ce qu'un e-mail dit lui-même, et sa signature ; ``writer`` et ``writer_name`` : l'adresse et
+    le nom de l'auteur d'un message transféré (R04-5)."""
+
+    text: str = ""
+    signature: str = ""
+    writer: str = ""
+    writer_name: str = ""
+
+
+def read_message(text: str, *, reply: bool = False, signer: str = "") -> Message:
+    """Le message lui-même (R3, R04-5) : sans ce qui y est cité (``quoted.parts``), ni la dernière
+    formule de politesse suivie de 8 lignes non vides au plus. D'un transfert, le message
+    transféré, précédé du mot de ``signer``, celui qui transfère, sans sa signature à lui. Un bloc
+    de champs écrit après la signature (« Étage : 4e ») fait encore partie du message (R03-5)."""
+    found = quoted.parts(text, reply=reply)
+    lines, signature = _signed(found.message)
+    if found.header is None:
+        return Message(_joined(lines), _joined(signature))
+    note = _before(_signed(found.note)[0], signer)
+    return Message(
+        _joined([*note, "", *lines]),
+        _joined(signature),
+        found.header.address,
+        found.header.name,
+    )
+
+
+def _joined(lines: list[str]) -> str:
+    return "\n".join(lines).strip("\n")
+
+
+def _signed(lines: list[str]) -> tuple[list[str], list[str]]:
+    """Les lignes d'un message, puis celles de sa signature."""
     for index in range(len(lines) - 1, -1, -1):
         if is_politeness(lines[index]):
             rest = lines[index + 1 :]
@@ -206,18 +215,26 @@ def message_and_signature(text: str) -> tuple[str, str]:
             signed = rest[:block]
             after = sum(1 for line in signed if line.strip())
             # Un court message transféré n'est pas une signature (revue GStack, I2).
-            forwarded = any(marker in _plain(line) for line in signed for marker in _FORWARDED)
-            if after <= SIGNATURE_LINES and not forwarded:
-                lines, signature = lines[:index] + rest[block:], signed
+            if after <= SIGNATURE_LINES and not any(map(quoted.is_marker, signed)):
+                return lines[:index] + rest[block:], signed
             break
-    return "\n".join(lines).strip("\n"), "\n".join(signature).strip("\n")
+    return lines, []
+
+
+def _before(note: list[str], signer: str) -> list[str]:
+    """Le mot de celui qui transfère s'arrête à son nom : dessous, c'est sa signature."""
+    name = set(plain(signer).replace(",", " ").split())
+    for index, line in enumerate(note):
+        if name and set(plain(line).replace(",", " ").split()) == name:
+            return note[:index]
+    return note
 
 
 def _fields_after(lines: list[str]) -> int:
     """Début d'un bloc de champs écrit sous une signature, après une ligne vide ; la longueur de
     ``lines`` s'il n'y en a pas. Un téléphone seul est celui de la signature."""
     for index, line in enumerate(lines):
-        if not labels.STRONG_FIELD.match(_plain(line).replace("’", "'")):
+        if not labels.STRONG_FIELD.match(plain(line)):
             continue
         start = index
         while start and lines[start - 1].strip():
@@ -229,7 +246,7 @@ def _fields_after(lines: list[str]) -> int:
 
 def message_part(text: str) -> str:
     """Le message sans sa signature."""
-    return message_and_signature(text)[0]
+    return read_message(text).text
 
 
 # Texte du corps --------------------------------------------------------------------------------

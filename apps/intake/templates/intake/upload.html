@@ -13,7 +13,7 @@
       {% if form.sent_files %}<p class="notice">Choisissez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>{% endif %}
     {% endif %}
     <div class="field{% if form.bons.errors %} has-error{% endif %}">{{ form.bons.as_field_group }}</div>
-    <p class="hint">Chaque fichier devient un bon à traiter. Le texte d'un PDF est lu pour proposer la régie, l'adresse et la référence du bon ; une photo n'est pas lue.</p>
+    <p class="hint">Chaque fichier devient un bon à traiter. Le texte d'un PDF est lu pour proposer la régie, l'adresse, le locataire et son téléphone, l'étage, le concierge, la référence et le problème. Une photo n'est pas lue.</p>
     <div class="actions"><button type="submit" class="cta i-send">Déposer</button> <a class="button secondary" href="{% url 'intake:inbox' %}">Annuler</a></div>
   </form>
 {% endblock %}

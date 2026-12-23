@@ -6,11 +6,12 @@ avec sa version : une page périmée est refusée sans rien écraser.
 """
 
 import re
+from collections import Counter
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Count
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -28,7 +29,7 @@ office = access_policy("office")
 FILTERS = {
     "actifs": (State.ACTIVE, "Actifs"),
     "suspendus": (State.SUSPENDED, "Suspendus"),
-    "arretes": (State.STOPPED, "Arrêtés"),
+    "arretes": (State.STOPPED, "Arrêtés et terminés"),
 }
 DEFAULT_FILTER = "actifs"
 # Recherche du lieu sur la page de saisie : quelques immeubles, leurs lieux connus (T014).
@@ -52,14 +53,18 @@ def rule_list(request):
     key = request.GET.get("etat", DEFAULT_FILTER)
     if key not in FILTERS:
         key = DEFAULT_FILTER
-    state = FILTERS[key][0]
-    counts = dict(
-        MaintenanceRule.objects.values("state").annotate(n=Count("pk")).values_list("state", "n")
-    )
+    today = timezone.localdate()
+    # « Terminé » : sa fin est passée, il ne demande plus rien ; il est avec les arrêtés (R08-11).
+    finished = display.finished(_rules().filter(state=State.ACTIVE), today=today)
+    ended = Q(pk__in=finished)
+    counts = Counter(MaintenanceRule.objects.exclude(ended).values_list("state", flat=True))
+    counts[State.STOPPED] += len(finished)
     filters = [
-        (name, label, counts.get(value, 0), name == key) for name, (value, label) in FILTERS.items()
+        (name, label, counts[state], name == key) for name, (state, label) in FILTERS.items()
     ]
-    rows = display.rows(_rules().filter(state=state), today=timezone.localdate())
+    shown = Q(state=FILTERS[key][0])
+    shown = shown | ended if key == "arretes" else shown & ~ended
+    rows = display.rows(_rules().filter(shown), today=today)
     return render(
         request,
         "maintenance/list.html",
@@ -72,7 +77,11 @@ def _place(request):
     pk = pickers.parse_id(request.GET.get("lieu"))
     if pk is None:
         return None
-    return Location.objects.select_related("building__managing_agency").filter(pk=pk).first()
+    return (
+        Location.objects.select_related("building__managing_agency", "building__concierge")
+        .filter(pk=pk)
+        .first()
+    )
 
 
 def _places(request) -> tuple[str, list]:
@@ -126,6 +135,8 @@ def _page(request, form, *, rule=None, location=None, due=None):
         }
         if form.new_place:
             context |= {"place": form.place_pickers(), "common_places": pickers.common_places()}
+        else:
+            context["contact"] = services.site_contact(location)
     return render(request, "maintenance/form.html", context)
 
 
@@ -188,10 +199,12 @@ def _preview_context(values, rule=None, *, note: str = "") -> dict | None:
     (services.update_rule) ; sinon elle part de la prochaine échéance saisie."""
     if values is None:
         return None
+    today = timezone.localdate()
+    words = schedule.describe(values["every"], values["unit"])
     rhythm = schedule.Rhythm(
         values["every"], values["unit"], values["next_due"], values["lead_days"], values["ends_on"]
     )
-    since, served = values["next_due"], set()
+    since, served, same = values["next_due"], set(), False
     if rule is not None:
         served = services.served_dates(rule)
         current = schedule.next_due(schedule.Rhythm.of(rule), rule.counts_from, served)
@@ -207,13 +220,16 @@ def _preview_context(values, rule=None, *, note: str = "") -> dict | None:
             since = rule.counts_from
         else:
             # Série changée : comptée d'aujourd'hui, une échéance déjà servie n'y revient pas.
-            served = services.served_dates(rule, since=timezone.localdate())
+            served = services.served_dates(rule, since=today)
+    if not same and values["next_due"] < today:
+        # Refusée à l'enregistrement : l'aperçu ne promet aucune demande (R08-7).
+        return {"rhythm": words, "past": forms.PAST_DUE}
     return {
-        "rhythm": schedule.describe(values["every"], values["unit"]),
+        "rhythm": words,
         "steps": schedule.upcoming(rhythm, since, served),
         "note": note,
         # Jour de création déjà arrivé : la demande vient au passage suivant (spec, cas limites).
-        "today": timezone.localdate(),
+        "today": today,
     }
 
 

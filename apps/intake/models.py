@@ -3,8 +3,8 @@
 Un bon reçu n'est pas encore une demande : le bureau le transforme en demande, le rattache à
 une demande existante ou le classe sans suite. Le fichier traité devient la pièce jointe
 « Bon de travail » de la demande (D-020) ; le texte lu dans un PDF n'est jamais gardé, seules
-les propositions le sont (FR-013). Seul le texte d'un e-mail sans aucune pièce jointe est gardé,
-pour le bureau, jusqu'au traitement du bon (spéc. 026, D-445, D-449).
+les propositions le sont (FR-013). Le texte d'un e-mail est gardé, pour le bureau seul, jusqu'au
+traitement de son bon (spéc. 026, D-446, D-746).
 """
 
 import re
@@ -13,9 +13,12 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import models
 from django.db.models import JSONField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from apps.interventions.models import ContactRole
+from apps.interventions.text import headline
 
 FOLDER = "bons-recus"
 
@@ -44,6 +47,24 @@ class Problem(models.TextChoices):
     UNREADABLE_MESSAGE = "unreadable_message", "E-mail illisible pour Fildeau"
 
 
+# Une pièce écartée à côté d'un texte ou d'un bon : dite, sans empêcher de créer l'intervention
+# (R03-1, D-746).
+LEFT_OUT = {
+    Problem.HEIC: "Photo jointe illisible : demandez-la en JPEG. Elle ne sera pas dans "
+    "l'intervention.",
+    Problem.TOO_LARGE: "Pièce jointe de plus de 20 Mo : demandez un fichier plus léger. Elle ne "
+    "sera pas dans l'intervention.",
+    Problem.UNSUPPORTED: "Pièce jointe d'un type que Fildeau ne lit pas : demandez un PDF ou un "
+    "JPEG. Elle ne sera pas dans l'intervention.",
+    Problem.TOO_MANY: "Plus de 10 pièces jointes : les suivantes ne sont pas reprises. Lisez "
+    "l'e-mail dans la boîte des bons.",
+}
+# Ce qu'un titre de liste montre d'un problème.
+TITLE_CHARS = 60
+# Au-delà, le texte d'un e-mail montre ses premières lignes, puis « Voir tout le texte » (R04-12).
+START_LINES, START_CHARS = 8, 500
+
+
 class Reading(models.TextChoices):
     NONE = "none", "Non lu"
     FOUND = "found", "Texte lu"
@@ -66,8 +87,12 @@ class ReadFrom(models.TextChoices):
 
 
 class ReceivedOrderQuerySet(models.QuerySet):
+    def orders(self):
+        """Les bons, sans les photos reçues avec l'un d'eux (R03-2) : listes, nombres, recherche."""
+        return self.filter(main=None)
+
     def to_process(self):
-        return self.filter(status=OrderStatus.A_TRAITER)
+        return self.orders().filter(status=OrderStatus.A_TRAITER)
 
     def with_duplicates(self):
         """Doublon (FR-020, D-176) : la première ligne reçue avant celle-ci avec le même contenu.
@@ -79,8 +104,10 @@ class ReceivedOrderQuerySet(models.QuerySet):
             .exclude(sha256="")
             .order_by("pk")
         )
+        # La même photo reçue avec un autre bon renvoie à ce bon.
+        first = earlier.annotate(order=Coalesce("main_id", "pk"))
         return self.annotate(
-            duplicate_of_id=Subquery(earlier.values("pk")[:1]),
+            duplicate_of_id=Subquery(first.values("order")[:1]),
             duplicate_received_at=Subquery(earlier.values("received_at")[:1]),
         )
 
@@ -210,8 +237,8 @@ class ReceivedOrder(models.Model):
         default="",
         db_default="",
     )
-    # Texte d'un e-mail sans aucune pièce jointe (D-445, D-449) : nettoyé, 5 000 caractères au
-    # plus (body.KEPT), pour le bureau seul ; effacé au traitement.
+    # Texte de l'e-mail, avec ou sans pièce jointe (D-746) : nettoyé, 5 000 caractères au plus
+    # (body.KEPT), pour le bureau seul ; effacé au traitement.
     message_text = models.TextField("texte de l'e-mail", blank=True, default="", db_default="")
     message_cut = models.BooleanField("texte coupé", default=False, db_default=False)
     # Recette du 22.12.2026 (D-742 à D-750). Plusieurs adresses possibles, chacune en un toucher ;
@@ -391,9 +418,39 @@ class ReceivedOrder(models.Model):
 
     @property
     def can_create(self) -> bool:
-        """« Créer l'intervention » (D-449) : un bon avec fichier, ou un e-mail sans aucune pièce
-        jointe, dont le texte tient lieu de bon ; jamais une ligne dont une pièce a été écartée."""
-        return self.has_file or self.problem == Problem.NO_ATTACHMENT
+        """« Créer l'intervention » : un fichier, ou le texte de l'e-mail, même si sa pièce jointe
+        est illisible (R03-1, D-746) ; un e-mail sans pièce jointe, même sans texte (D-449)."""
+        return self.has_file or bool(self.message_text) or self.problem == Problem.NO_ATTACHMENT
+
+    @cached_property
+    def photos(self) -> list:
+        """Photos à montrer : le bon s'il en est une, et celles reçues avec lui (R03-2)."""
+        rows = [self, *self.companions.order_by("pk")] if self.pk else [self]
+        return [row for row in rows if row.has_file and row.is_photo]
+
+    def from_same_email(self) -> list:
+        """Les autres bons du même e-mail (plusieurs PDF) : son texte est montré sur chacun, sans
+        rien remplir (D-447)."""
+        if not self.message_key or not self.pk:
+            return []
+        rows = type(self).objects.orders().filter(message_key=self.message_key)
+        return list(rows.exclude(pk=self.pk).order_by("pk"))
+
+    @property
+    def companion_count(self) -> int:
+        """Photos reçues avec ce bon, sans compter celle qui est le bon lui-même."""
+        return sum(1 for photo in self.photos if photo.pk != self.pk)
+
+    @property
+    def message_start(self) -> str:
+        """Premières lignes d'un long texte ; vide pour un court, montré en entier."""
+        lines = self.message_text.split("\n")
+        if len(lines) <= START_LINES and len(self.message_text) <= START_CHARS:
+            return ""
+        start = "\n".join(lines[:START_LINES])
+        if len(start) > START_CHARS:
+            start = start[:START_CHARS].rsplit(" ", 1)[0]
+        return start.rstrip() + " …"
 
     @classmethod
     def erased(cls) -> dict:
@@ -413,14 +470,31 @@ class ReceivedOrder(models.Model):
         return self.status == OrderStatus.A_TRAITER
 
     @property
+    def left_out(self) -> str:
+        """La pièce jointe qui ne sera pas dans l'intervention, dite sur un bon qui peut quand même
+        en devenir une (R03-1) ; vide pour les autres raisons."""
+        return LEFT_OUT.get(self.problem, "") if self.is_open and self.can_create else ""
+
+    @property
     def title(self) -> str:
-        """Nom du bon dans les listes et sur sa fiche (décision 25 du plan commun, D-441) :
-        l'objet du message sans la référence du bon, sinon l'adresse, sinon le nom du fichier."""
+        """Nom du bon dans les listes et sur sa fiche (R03-4, D-750 ; remplace D-441) : l'adresse
+        dès qu'elle est lue, sinon le problème, sinon l'objet du message sans la référence du bon,
+        sinon le nom du fichier."""
+        problem = headline(self.proposed_problem, TITLE_CHARS)
         subject = without_reference(self.subject, self.proposed_reference)
-        for text in (subject, self.proposed_address, self.original_name):
+        for text in (self.proposed_address, capital(problem), subject, self.original_name):
             if text.strip():
                 return text.strip()
         return "E-mail sans objet" if self.source == Source.EMAIL else f"Bon {self.pk}"
+
+    @property
+    def icon(self) -> str:
+        """Le triangle seulement tant qu'il y a quelque chose à vérifier (R07-3)."""
+        if self.problem and self.is_open:
+            return "i-alert"
+        if self.is_photo:
+            return "i-image"
+        return "i-file" if self.content_type else "i-mail"
 
     @property
     def tone(self) -> str:
@@ -430,10 +504,80 @@ class ReceivedOrder(models.Model):
         return "off" if self.status == OrderStatus.SANS_SUITE else "ok"
 
     @property
+    def in_pdf(self) -> str:
+        """« bon 2 sur 2 de ce PDF » (R01-8, D-755) ; vide pour un PDF qui n'en porte qu'un."""
+        return f"bon {self.part} sur {self.parts} de ce PDF" if self.part else ""
+
+    @property
+    def maybe_several(self) -> bool:
+        """Le PDF contient peut-être plusieurs bons : il n'a pas été coupé."""
+        return self.parts > 1 and not self.part
+
+    @property
+    def nothing_read(self) -> bool:
+        """Aucune proposition : ni demandeur, ni adresse, ni référence, ni personne, ni problème."""
+        return not any((
+            self.proposed_requester_id,
+            self.read_requester_name,
+            self.proposed_street,
+            self.proposed_addresses,
+            self.proposed_reference,
+            self.proposed_contact_name,
+            self.proposed_contact_phone,
+            self.proposed_concierge_name,
+            self.proposed_floor,
+            self.proposed_lodging,
+            self.proposed_problem,
+        ))  # fmt: skip
+
+    @property
+    def unread(self) -> str:
+        """Pourquoi le fichier du bon n'est pas lu, et quoi faire (R01-20, R02-2, R02-4)."""
+        if self.is_photo:
+            return "Une photo n'est pas lue : recopiez le bon."
+        if self.protected:
+            return (
+                "Ce PDF est protégé par un mot de passe : demandez-le sans protection à la régie, "
+                "ou recopiez-le ici."
+            )
+        if self.is_pdf and self.reading == Reading.NO_TEXT:
+            return "Ce PDF est une image : il n'est pas lu, recopiez le bon."
+        if self.is_pdf and self.reading == Reading.UNREADABLE:
+            return "Ce PDF n'a pas pu être lu : recopiez le bon."
+        return ""
+
+    @property
+    def has_several_requests(self) -> bool:
+        """Un e-mail sans PDF qui écrit plusieurs adresses : autant de demandes (R04-7, D-752)."""
+        in_mail = self.address_read_from == ReadFrom.EMAIL and not self.is_pdf
+        return in_mail and len(self.proposed_addresses) > 1
+
+    @property
+    def created_numbers(self) -> list[str]:
+        """Interventions déjà créées pour d'autres demandes de cet e-mail (R04-7, D-752) : ni un
+        doublon, ni une intervention à proposer."""
+        return [entry[DONE] for entry in self.proposed_addresses if entry.get(DONE)]
+
+    @property
+    def needs_postal_code(self) -> bool:
+        """Adresse lue sans NPA, d'un immeuble que le répertoire ne connaît pas (R04-3)."""
+        known = self.proposed_postal_code or self.proposed_building_id
+        return bool(self.proposed_street) and not known
+
+    @property
     def proposed_address(self) -> str:
         street = f"{self.proposed_street} {self.proposed_number}".strip()
         place = f"{self.proposed_postal_code} {self.proposed_city}".strip()
         return ", ".join(part for part in (street, place) if part)
+
+
+# Adresse d'un e-mail (``proposed_addresses``) : le numéro de l'intervention déjà créée pour elle.
+DONE = "done"
+
+
+def capital(text: str) -> str:
+    """Un titre commence par une majuscule, même pris au milieu d'une ligne du bon."""
+    return text[:1].upper() + text[1:]
 
 
 # Séparateurs laissés en bord d'objet quand la référence en est retirée.

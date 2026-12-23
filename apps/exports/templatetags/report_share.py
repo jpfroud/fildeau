@@ -6,20 +6,21 @@ from urllib.parse import quote
 
 from django import template
 
+from apps.exports import sending
+
 register = template.Library()
 
 
 @register.simple_tag
 def report_share(intervention) -> dict:
-    number = intervention.number
-    subject = f"Rapport de l'intervention {number}"
-    street = intervention.location.building.street_line
-    text = (
-        f"Bonjour,\n\nVoici le rapport de l'intervention {number} ({street}).\n\n"
-        "Meilleures salutations"
-    )
+    subject, text = sending.message(intervention)
     email = intervention.requester.email if intervention.requester_id else ""
     # RFC 6068 : espaces en %20, fins de ligne en %0D%0A ; l'adresse garde son « @ ».
     body = quote(text.replace("\n", "\r\n"), safe="")
-    mailto = f"mailto:{quote(email, safe='@')}?subject={quote(subject, safe='')}&body={body}"
-    return {"subject": subject, "text": text, "mailto": mailto, "file": f"rapport-{number}.pdf"}
+    return {
+        "subject": subject,
+        "text": text,
+        "mailto": f"mailto:{quote(email, safe='@')}?subject={quote(subject, safe='')}&body={body}",
+        "file": f"rapport-{intervention.number}.pdf",
+        **sending.offer(intervention),
+    }

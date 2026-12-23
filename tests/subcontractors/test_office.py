@@ -345,7 +345,10 @@ def test_username_and_password_follow_the_account_rules(office, firm, technicien
     different = office.post(
         CREATE, form_data(entreprise=str(firm.pk), mot_de_passe2=PROVISIONAL + "x")
     )
-    assert "Les deux mots de passe ne sont pas identiques." in different.content.decode()
+    assert "Les deux mots de passe ne sont pas les mêmes." in different.content.decode()
+    both = office.post(CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="court"))
+    errors = both.context["form"].errors
+    assert "trop court" in errors["mot_de_passe1"][0] and "mot_de_passe2" in errors
     weak = office.post(
         CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="12345", mot_de_passe2="12345")
     )
@@ -353,6 +356,38 @@ def test_username_and_password_follow_the_account_rules(office, firm, technicien
     assert not User.objects.filter(username="alex.essai").exists()
     office.post(CREATE, form_data(entreprise=str(firm.pk), identifiant="  Alex.ESSAI "))
     assert User.objects.filter(username="alex.essai").exists()
+
+
+def test_the_username_is_proposed_from_the_names_like_an_employee(office, firm):
+    """Recette P50-10 : le champ restait vide, et l'ajout était refusé. Il suit le prénom et le nom
+    pendant la saisie (accounts/propose_username.js) ; laissé vide, le serveur le propose."""
+    page = office.get(CREATE).content.decode()
+    assert 'data-username-from="id_prenom id_nom"' in page
+    assert "accounts/propose_username" in page
+    person = {"prenom": "Zoé", "nom": "Carrel d'Exemple", "identifiant": "", "email": ""}
+    office.post(CREATE, form_data(entreprise=str(firm.pk), **person))
+    office.post(CREATE, form_data(entreprise=str(firm.pk), **person))
+    added = User.objects.filter(last_name="Carrel d'Exemple").order_by("pk")
+    assert [account.username for account in added] == [
+        "zoe.carrel-d-exemple",
+        "zoe.carrel-d-exemple2",
+    ]
+
+
+def test_names_without_latin_letters_ask_for_the_username(office, firm):
+    count = User.objects.count()
+    data = form_data(entreprise=str(firm.pk), prenom="Ж", nom="字", identifiant="")
+    page = page_text(office.post(CREATE, data))
+    assert "Indiquez l'identifiant, par exemple prenom.nom." in page
+    assert User.objects.count() == count
+
+
+def test_a_missing_name_never_blames_the_username(office, firm):
+    page = page_text(
+        office.post(CREATE, form_data(entreprise=str(firm.pk), nom="", identifiant=""))
+    )
+    assert page.count("Indiquez le nom de famille.") == 1
+    assert "Ce champ est obligatoire." not in page
 
 
 def test_an_email_longer_than_the_column_is_refused(office, firm, subcontractor):

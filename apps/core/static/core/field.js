@@ -401,16 +401,17 @@
   Array.prototype.forEach.call(document.querySelectorAll("input[data-office-only]"), apply);
 })();
 
-/* Intervenants avec la journée de chacun (spéc. 023) : la liste revient du serveur quand le
-   premier jour change. Une case cochée ou décochée pendant ce temps reste comme la personne
-   l'a laissée : la réponse ne connaît que les cases cochées au moment de la demande. */
+/* Intervenants avec la journée de chacun (spéc. 023), équipe d'une étape de chantier (D-684) : la
+   liste revient du serveur quand un jour change. Une case cochée ou décochée pendant ce temps
+   reste comme la personne l'a laissée : la réponse ne connaît que les cases cochées au moment de
+   la demande. */
 (function () {
   "use strict";
 
   var chosen = null;
 
   function boxes(list) {
-    return list ? list.querySelectorAll("input[name='workers']") : [];
+    return list ? list.querySelectorAll("input[name='workers'], input[name='team']") : [];
   }
 
   document.addEventListener("htmx:beforeSwap", function (event) {
@@ -446,6 +447,30 @@
   Array.prototype.forEach.call(document.querySelectorAll("details[data-fold-below]"), function (part) {
     if (!window.matchMedia("(min-width: " + part.getAttribute("data-fold-below") + ")").matches) {
       part.open = false;
+    }
+  });
+})();
+
+/* « ‹ » ramène à la liste d'où l'on vient, à la même place et avec sa recherche (liste C2,
+   R45-8, R22-7, D-669) : quand la page d'avant est cette liste (sa recherche, sa page, comprises), c'est le retour du navigateur, qui rend aussi la hauteur. */
+(function () {
+  "use strict";
+
+  document.addEventListener("click", function (event) {
+    var link = event.target && event.target.closest ? event.target.closest("a.back[href]") : null;
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    var before;
+    try {
+      before = new URL(document.referrer);
+    } catch (error) {
+      return;
+    }
+    var target = new URL(link.href, window.location.href);
+    if (before.origin === window.location.origin && before.pathname === target.pathname && window.history.length > 1) {
+      event.preventDefault();
+      window.history.back();
     }
   });
 })();

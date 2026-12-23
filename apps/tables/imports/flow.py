@@ -59,14 +59,14 @@ def counted(number: int, noun: str) -> str:
 
 
 def summary(kind: Kind, created: int, present: int, filled: int = 0) -> str:
-    """« 20 articles créés, 0 déjà présents » : des nombres, jamais une valeur du fichier ; au
+    """« 20 articles créés, 0 déjà présent » : des nombres, jamais une valeur du fichier ; au
     besoin, « 3 fiches complétées par leur adresse » (R56-1, D-731)."""
     ending = "e" if kind.feminine else ""
 
     def plural(number: int) -> str:
-        return "" if number == 1 else "s"
+        return "" if number < 2 else "s"
 
-    noun = kind.one if created == 1 else kind.many
+    noun = kind.one if created < 2 else kind.many
     completed = ""
     if filled:
         sheets = "fiche complétée par son" if filled == 1 else "fiches complétées par leur"

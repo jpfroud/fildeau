@@ -1,6 +1,7 @@
 """Connexion avec la double authentification : délai, code, appareil reconnu (US1 à US3)."""
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
@@ -184,6 +185,37 @@ def test_wrong_code_is_refused_and_journaled(clock, enroll, bureau):
     assert _actions("auth.2fa_failed") == ["auth.2fa_failed"]
 
 
+def _code_field(response) -> str:
+    (field,) = re.findall(r'<input[^>]*name="code"[^>]*>', response.content.decode())
+    return field
+
+
+def test_the_cursor_waits_in_the_code_field(clock, enroll, bureau):
+    """R58-8 : il fallait cliquer dans le champ à chaque connexion, alors que le code change toutes
+    les 30 secondes."""
+    enroll(bureau)
+    client = Client()
+    post_login(client, "bureau.test", PASSWORD)
+    field = _code_field(client.get(CODE_URL))
+    for attribute in (" autofocus", 'inputmode="numeric"', 'autocomplete="one-time-code"'):
+        assert attribute in field
+    # Code faux : il ne ressert pas, le champ vide attend celui qui s'affiche maintenant.
+    wrong = _code_field(client.post(CODE_URL, {"code": "000000"}))
+    assert " autofocus" in wrong and "value=" not in wrong
+    # Un chiffre oublié : ce qui est tapé reste, à corriger.
+    assert 'value="12345"' in _code_field(client.post(CODE_URL, {"code": "12345"}))
+
+
+def test_the_cursor_waits_for_a_recovery_code_too(enroll, bureau):
+    """Des lettres et des chiffres : le clavier habituel. Faux, il reste, à comparer au papier."""
+    enroll(bureau)
+    client = Client()
+    post_login(client, "bureau.test", PASSWORD)
+    field = _code_field(client.get(RECOVERY_URL))
+    assert " autofocus" in field and "inputmode" not in field
+    assert 'value="AAAAA-AAAAA"' in _code_field(client.post(RECOVERY_URL, {"code": "AAAAA-AAAAA"}))
+
+
 def test_badly_typed_code_is_a_form_error_and_not_counted(enroll, bureau):
     enroll(bureau)
     client = Client()
@@ -257,7 +289,7 @@ def test_unreadable_secret_shows_a_message_never_an_error(clock, enroll, bureau)
     TwoFactor.objects.filter(user=bureau).update(secret="jeton-abime")
     response = client.post(CODE_URL, {"code": enrolled.code()})
     assert response.status_code == 200
-    assert "demandez à la direction de la réinitialiser" in response.content.decode()
+    assert "demandez à la Direction de la réinitialiser" in response.content.decode()
 
 
 # Code de secours ----------------------------------------------------------------------------

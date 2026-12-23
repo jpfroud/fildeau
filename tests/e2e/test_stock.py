@@ -251,9 +251,11 @@ def test_the_direction_turns_take_notifications_off_and_on(page: Page):
     each = page.get_by_label("Prévenir la Direction à chaque prise")
     for wanted in (False, True):
         each.set_checked(wanted)
-        page.get_by_role("button", name="Enregistrer", exact=True).click()
+        # La page rechargée, pas le message de la fois d'avant.
+        with page.expect_navigation():
+            page.get_by_role("button", name="Enregistrer", exact=True).click()
         expect(
-            page.get_by_text(re.compile("^(Réglage enregistré|Aucun changement)"))
+            page.get_by_text(re.compile("^(Réglage enregistré|Aucune modification)"))
         ).to_be_visible()
         if wanted:
             expect(each).to_be_checked()
@@ -291,6 +293,36 @@ def test_the_shopping_list_is_a_sheet_of_paper(page: Page):
 
 
 @pytest.mark.browser_context_args(viewport=PHONE)
+def test_another_unit_asks_for_the_stock_again(page: Page):
+    """R51-5, D-693 : des pièces deviennent des rouleaux ; la page redemande aussitôt le stock et le
+    seuil, sans perdre le nom tapé, et l'historique garde « au lieu de 40 pce »."""
+    csp = _csp_errors(page)
+    token = _token()
+    family, name = f"Tuyaux {token}", f"Tuyau {token}"
+    _login(page, "bureau.demo")
+    _family(page, family)
+    article = _article(page, family, name, start="40", threshold="10")
+    page.goto(f"{BASE_URL}{article}modifier/")
+    page.get_by_label(_label("Nom")).fill(f"{name} gris")
+    page.get_by_label(_label("Unité")).select_option("rouleau")
+    stock = page.get_by_label(_label("Stock en rouleaux"))
+    expect(stock).to_have_value("")
+    expect(page.get_by_text("Avant : 40 pce. Comptez le stock en rouleaux.")).to_be_visible()
+    _accessible(page)
+    _fits_narrow(page, PHONE)
+    stock.fill("2")
+    page.get_by_label(re.compile("^Seuil d'alerte en rouleaux")).fill("1")
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page.get_by_text("Article modifié.")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"{name} gris")).to_be_visible()
+    expect(page.locator(".stock-card-number")).to_have_text("2")
+    move = page.locator("main tr.stock-move").first
+    expect(move).to_contain_text("Unité changée")
+    expect(move).to_contain_text("au lieu de 40 pce")
+    assert not csp, csp
+
+
+@pytest.mark.browser_context_args(viewport=PHONE)
 def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     """Téléphone : la prise en quatre gestes depuis la fiche d'une intervention (SC-002), un
     double appui qui ne fait qu'une prise, une prise au clavier seul, « Annuler la prise » (US1,
@@ -312,6 +344,19 @@ def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     page.get_by_role("link", name="J'ai pris au dépôt").click()
     expect(page.get_by_role("heading", name="J'ai pris au dépôt")).to_be_visible()
     _accessible(page)
+    # Une famille est une page à elle, où la recherche couvre tout le dépôt ; « ‹ » revient aux
+    # familles, pour le même travail (R56-4, D-695).
+    page.get_by_role("link", name=family).click()
+    expect(page.get_by_role("heading", name=family)).to_be_visible()
+    count = page.locator("#take-count")
+    expect(count).to_have_text("1 article")
+    _accessible(page)
+    page.get_by_label("Chercher dans tout le dépôt").fill("zzzz")
+    expect(count).to_contain_text("aucun article trouvé")
+    page.get_by_label("Chercher dans tout le dépôt").fill("")
+    expect(count).to_have_text("1 article")
+    page.get_by_role("link", name="Retour aux familles").click()
+    expect(page).to_have_url(re.compile(rf"/depot/pris/\?intervention={number}$"))
     _choose(page, token, name)
     expect(page.locator(f"input[name='pour'][value='intervention-{number}']")).to_be_checked()
     expect(page.locator("main")).not_to_contain_text(PRICE)
@@ -427,10 +472,13 @@ def _narrow(page: Page, path: str, wide: list) -> None:
         for size in ({"width": 390, "height": 844}, {"width": 820, "height": 1180}, DESKTOP)
     ],
 )
-def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
-    """Relecture du 22.12.2026 : jusqu'à 1023 px, une carte par mouvement, l'article en titre et
-    en entier, puis la sorte et la quantité, puis la date et la personne ; les six filtres dans une
-    liste avec « Afficher », qui garde la recherche. Dès 1024 px, le tableau et les liens."""
+def test_movements_are_cards_on_a_phone_and_a_table_from_768_px(
+    page: Page, new_context, size: dict
+):
+    """R51-9 : au téléphone, une carte par mouvement, l'article en titre et en entier, puis la sorte
+    et la quantité, puis la date et la personne ; les six filtres dans une liste, qui agit au choix
+    et garde la recherche. Dès 768 px, la tablette du dépôt a le tableau et les liens, sans défiler
+    de côté : la personne sous la date, le stock après sous la quantité."""
     token = _token()
     family, name = f"Famille {token}", f"Raccord {token} {WIDE}"
     office = _other(new_context, DESKTOP)
@@ -443,10 +491,21 @@ def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
     page.goto(f"{BASE_URL}/depot/mouvements/?q={token}")
     move = page.locator("main tr.stock-move").first
     expect(move).to_contain_text("Stock de départ")
-    if size["width"] >= 1024:
+    if size["width"] >= 768:
         expect(page.locator(".stock-move-table thead")).to_be_visible()
         expect(page.locator("nav.stock-move-filters")).to_be_visible()
         expect(page.locator("form.stock-move-type")).to_be_hidden()
+        assert _no_horizontal_scroll(page), _sideways(page)
+        frame = page.locator(".stock-move-frame")
+        assert frame.evaluate("frame => frame.scrollWidth <= frame.clientWidth + 1")
+        places = {
+            name: move.locator(f".stock-move-{name}").bounding_box()
+            for name in ("when", "who", "qty", "after")
+        }
+        under = size["width"] < 1024
+        for above, below in (("when", "who"), ("qty", "after")):
+            assert (places[below]["y"] >= places[above]["y"] + 10) is under, places
+        _accessible(page)
         return
     expect(page.locator("nav.stock-move-filters")).to_be_hidden()
     title = move.locator(".stock-move-article > a")
@@ -465,10 +524,12 @@ def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
     )
     assert _no_horizontal_scroll(page), _sideways(page)
     _accessible(page)
+    # « Afficher » ne prend aucune place quand les scripts tournent (« filter-submit »).
+    shown = page.get_by_role("button", name="Afficher").bounding_box()
+    assert shown and shown["height"] <= 1, shown
     page.get_by_role("combobox", name="Type de mouvement").select_option(
         label="Stock de départ (1)"
     )
-    page.get_by_role("button", name="Afficher").click()
     expect(page).to_have_url(re.compile(rf"\?q={token}&type=depart$"))
     expect(page.locator("main tr.stock-move")).to_have_count(1)
 
@@ -506,6 +567,9 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
 
     _login(page, "technicien.demo")
     _narrow(page, "/depot/pris/", wide)
+    page.get_by_role("link", name=family).click()
+    expect(page.get_by_role("heading", name=family)).to_be_visible()
+    _narrow(page, "", wide)
     _narrow(page, f"/depot/pris/?q={token}", wide)
     page.goto(f"{BASE_URL}/chantiers/{site}/")
     page.locator(".stock-box").get_by_role("link", name="J'ai pris au dépôt").click()

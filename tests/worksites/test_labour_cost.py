@@ -61,19 +61,19 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
     assert "fin-cost-now" not in page and page.count("65.50") == 3  # message, champ, historique
     # R-82 (D-548) : le premier montant est saisi, les suivants sont modifiés ; la date et l'auteur
     # sur leur ligne, comme l'historique d'un chantier (D-615).
-    first = '<span class="ws-history-text">Montant saisi : CHF 65.50 de l\'heure</span>'
+    first = '<span class="ws-history-text">Montant saisi\u00a0: CHF 65.50 de l\'heure</span>'
     when = r'<span class="hint ws-history-when">\d\d\.\d\d\.\d{4} à \d\d:\d\d · '
     line = re.escape(first) + when + re.escape(direction.display_name)
     assert re.search(line, unescape(pages.as_read(page)))
     assert "Premier montant" not in page and "Montant modifié" not in page
     assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
     page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()
-    assert escape("Le coût horaire n'a pas changé.") in page
+    assert "Aucune modification." in page
     assert len(_journal()) == 1
-    page = client.post(URL, {"hourly_rate": "68"}, follow=True).content.decode()
-    changed = escape("Montant modifié : CHF 65.50 de l'heure → CHF 68.00 de l'heure")
+    page = unescape(client.post(URL, {"hourly_rate": "68"}, follow=True).content.decode())
+    changed = "Montant modifié\u00a0: CHF 65.50 de l'heure → CHF 68.00 de l'heure"
     assert f'<span class="ws-history-text">{changed}</span>' in page
-    assert page.count("Montant modifié : ") == page.count("Montant saisi : ") == 1
+    assert page.count("Montant modifié\u00a0: ") == page.count("Montant saisi\u00a0: ") == 1
 
 
 def test_the_page_says_how_the_profit_is_counted_without_a_formula(login_client, direction):

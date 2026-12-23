@@ -33,7 +33,19 @@ from apps.interventions.absences import with_reasons
 from apps.interventions.appointments import Appointment
 from apps.interventions.models import Absence, AppointmentSlot, PlanningColor, WorkerColor
 
-from . import balance, documents, holidays, hours, leave, photos, presence, purge, schedules
+from . import (
+    balance,
+    documents,
+    getting_started,
+    holidays,
+    hours,
+    leave,
+    photos,
+    presence,
+    purge,
+    readiness,
+    schedules,
+)
 from .employees import FIELDS, employee_of, save_employee
 from .forms import (
     PART_TIME_RIGHT,
@@ -78,6 +90,8 @@ class Row:
     user: object
     employee: object
     state: presence.Presence
+    # « Jamais connecté » ou « Alertes pas activées » (constat P50-2) ; vide sinon.
+    note: str = ""
 
     @property
     def photo_url(self) -> str:
@@ -133,7 +147,8 @@ def employee_list(request):
     states = presence.presences(users, _today(), at=timezone.localtime())
     # Rangées de la maquette (D-201) : identifiant, connexion et double authentification sont
     # dans « Compte et accès ».
-    rows = [Row(user, employee_of(user), states[user.pk]) for user in users]
+    notes = readiness.notes(users)
+    rows = [Row(user, employee_of(user), states[user.pk], notes.get(user.pk, "")) for user in users]
     return render(
         request,
         "staff/employee_list.html",
@@ -159,6 +174,7 @@ def employee_detail(request, pk):
             "employee": employee,
             "photo_url": photos.url(employee),
             "state": presence.presence(user, today, at=timezone.localtime()),
+            "note": readiness.notes([user]).get(user.pk, ""),
             "direction": _is_direction(request),
             "balance": balance.balance(user.pk, today.year),
             "pending_rows": _rows(
@@ -924,23 +940,21 @@ def my_leave_cancel(request, leave_id):
 # Jours fériés et fermetures ----------------------------------------------------------------------
 
 
+def _holidays_form(data, staff_settings, year):
+    """Le canton et ses jours fériés de cette année, tels qu'enregistrés ; une saisie s'y compare
+    (D-661)."""
+    canton, worked = staff_settings.canton, set(staff_settings.worked_holidays or ())
+    shown = [holiday.code for _, holiday in holidays.year_list(canton, year)]
+    observed = [code for code in shown if code not in worked]
+    initial = {"canton": canton, "observed": observed}
+    return HolidaySettingsForm(data, canton=canton, year=year, initial=initial)
+
+
 def _holidays_page(request, *, form=None, closure_form=None, status=200):
     staff_settings = holidays.current_settings()
     year = year_from(request.GET.get("annee"))
-    worked = set(staff_settings.worked_holidays or ())
     if form is None:
-        form = HolidaySettingsForm(
-            canton=staff_settings.canton,
-            year=year,
-            initial={
-                "canton": staff_settings.canton,
-                "observed": [
-                    holiday.code
-                    for holiday in holidays.canton_holidays(staff_settings.canton)
-                    if holiday.code not in worked
-                ],
-            },
-        )
+        form = _holidays_form(None, staff_settings, year)
     return render(
         request,
         "staff/holidays.html",
@@ -964,9 +978,8 @@ def holidays_settings(request):
     """« Jours fériés et fermetures » (Paramètres, FR-013, FR-014)."""
     if request.method == "GET":
         return _holidays_page(request)
-    staff_settings = holidays.current_settings()
     year = year_from(request.GET.get("annee"))
-    form = HolidaySettingsForm(request.POST, canton=staff_settings.canton, year=year)
+    form = _holidays_form(request.POST, locked_row(request, StaffSettings), year)
     if not form.is_valid():
         return _holidays_page(request, form=form)
     try:
@@ -980,11 +993,11 @@ def holidays_settings(request):
         form.add_error(None, error)
         return _holidays_page(request, form=form)
     if changed == "canton":
-        messages.success(request, "Canton enregistré : vérifiez la liste de ses jours fériés.")
+        messages.success(request, "Canton enregistré\u00a0: vérifiez la liste de ses jours fériés.")
     elif changed:
         messages.success(request, "Jours fériés enregistrés.")
     else:
-        messages.info(request, "Rien n'a changé.")
+        messages.info(request, "Aucune modification.")
     return redirect(f"{reverse('staff:holidays')}?annee={year}")
 
 
@@ -1001,7 +1014,9 @@ def closure_add(request):
         label=" ".join(data["label"].split()),
         actor=request.user,
     )
-    messages.success(request, "Fermeture ajoutée : ces jours sont « Fermé » au planning.")
+    messages.success(
+        request, "Fermeture ajoutée\u00a0: ces jours sont «\u00a0Fermé\u00a0» au planning."
+    )
     return redirect(f"{reverse('staff:holidays')}?annee={data['start_date'].year}")
 
 
@@ -1045,6 +1060,18 @@ def schedule(request, pk):
 
 
 @direction_only
+@require_GET
+def start_step(request, key):
+    """Un point de « À faire pour démarrer » (D-721) : l'écran à remplir, et la session retient que
+    l'on vient de la liste, pour y revenir après l'enregistrement."""
+    step = getting_started.step_called(key)
+    if step is None:
+        raise Http404
+    request.session[getting_started.FROM_LIST] = True
+    return redirect(step.url)
+
+
+@direction_only
 @require_http_methods(["GET", "POST"])
 def retention(request):
     """« Conservation », onglet de Paramètres (FR-019, FR-032, D-428) : la durée après laquelle
@@ -1062,7 +1089,7 @@ def retention(request):
         if purge.save_retention(years, actor=request.user):
             messages.success(request, "Durée de conservation enregistrée.")
         else:
-            messages.info(request, "Rien n'a changé.")
+            messages.info(request, "Aucune modification.")
         return redirect("staff:retention")
     context = {"form": form, "tonight": purge.coming(saved), "last": purge.last_erasure()}
     return render(request, "staff/retention.html", context)

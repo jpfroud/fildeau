@@ -9,7 +9,7 @@ montant dans les textes (règle du dépôt : les techniciens les lisent).
 from collections.abc import Sequence
 
 from apps.stock import services as stock
-from apps.stock.display import amount_text, quantity_text
+from apps.stock.display import amount_text, quantity_text, whole_refusal
 from apps.stock.models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_UNIT, Article, Family
 
 from . import values
@@ -80,6 +80,11 @@ class Articles(Kind):
             text = line.values.get(column.key)
             if isinstance(text, str) and stock.has_money(text):
                 line.refuse(column.title, stock.MONEY)
+            # Pièces, boîtes, rouleaux et sacs : des nombres entiers (D-690).
+            if column.key in ("quantity", "threshold"):
+                refusal = whole_refusal(text, line.values.get("unit") or "")
+                if refusal:
+                    line.refuse(column.title, refusal)
 
     def key(self, row: dict) -> tuple:
         return (same(row["family"]), same(row["name"]))

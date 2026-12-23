@@ -11,11 +11,14 @@ class StaffConfig(AppConfig):
         # Le planning (002) lit les jours fermés et protège l'absence d'un congé accepté sans
         # importer cette app (tests/test_boundaries.py) : elle s'y inscrit au démarrage.
         from apps.accounts import open_work
-        from apps.core import search
+        from apps.core import follow_up, search
         from apps.interventions import absences, closures, extensions, schedules
 
-        from . import signals  # noqa: F401  (une fiche pour chaque compte créé)
-        from .getting_started import home_box
+        from . import (
+            getting_started,
+            readiness,
+            signals,  # noqa: F401  (une fiche pour chaque compte créé)
+        )
         from .holidays import closed_days
         from .leave import absence_labels, office_leaves, removal_guard
         from .open_work import waiting_leaves
@@ -36,8 +39,14 @@ class StaffConfig(AppConfig):
         extensions.register_presences(presences)
         # Groupe « Employés » de la recherche globale (lot F8, R6).
         search.register("employes", EmployeeSearch())
-        # « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532).
-        extensions.register_home_box(home_box)
+        # « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532), et sa
+        # suite sous le message d'un réglage enregistré (D-721).
+        extensions.register_home_box(getting_started.home_box)
+        follow_up.register(getting_started.follow_up)
+        # Qui n'a pas activé ses alertes, à la fin de « À faire pour démarrer » (constat P50-2).
+        getting_started.register(
+            getting_started.Step("alertes", "staff:list", readiness.alerts_step)
+        )
         # Demandes en attente d'une personne qui part (lot L6, D-540).
         open_work.register(open_work.LEAVES, waiting_leaves)
 

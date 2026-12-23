@@ -123,14 +123,14 @@ def test_an_email_notifies_the_whole_office_once(
         assert secret not in kept
 
 
-def test_bons_and_a_line_of_one_email_make_one_notification(committed, connect, box, bureau):
-    """Un bon et une photo HEIC écartée (sa ligne « à vérifier », FR-005) : un seul e-mail, une
-    seule notification (revue GStack)."""
+def test_a_bon_and_a_photo_left_out_make_one_notification(committed, connect, box, bureau):
+    """Un bon et une photo HEIC écartée, dite sur le bon lui-même (D-746) : un seul e-mail, un seul
+    bon, une seule notification."""
     heic = ("photo.heic", samples.heic(), "image/heic")
     box.add(samples.message(samples.pdf_attachment(), heic))
     _, counts = committed(mailbox.fetch, SETTINGS, connect=connect)
-    assert counts.text() == "emails=1 bons=1 lignes=1"
-    assert _texts(bureau) == ["2 bons reçus par e-mail, dont 1 à vérifier"]
+    assert counts.text() == "emails=1 bons=1 lignes=0"
+    assert _texts(bureau) == ["Bon reçu par e-mail"]
 
 
 def test_one_relève_makes_one_notification(committed, connect, box, bureau, direction):

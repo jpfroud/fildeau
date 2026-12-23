@@ -22,11 +22,14 @@ from .models import (
 )
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
+USERNAME_PROPOSED = "Proposé d'après le prénom et le nom\u00a0; vous pouvez le changer."
+USERNAME_MISSING = "Indiquez l'identifiant, par exemple prenom.nom."
 LIMITED_LOGIN = (
     "Trop d'essais de connexion. Pour votre sécurité, la connexion est bloquée 15\u00a0minutes, "
     "jusqu'à\u00a0{}, sauf depuis un appareil où vous vous êtes déjà connecté."
 )
 SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
+PASSWORDS_DIFFER = "Les deux mots de passe ne sont pas les mêmes."
 # R-72 (D-548) : une ligne au lieu des quatre règles de Django, qui repoussaient la confirmation
 # hors de l'écran ; un refus dit laquelle manque (AUTH_PASSWORD_VALIDATORS).
 RULES_IN_ONE_LINE = "12 caractères au moins, pas un mot de passe courant."
@@ -40,8 +43,8 @@ NAME_IS_USERNAME = (
 )
 # Rôle changé pour Bureau ou Direction : sessions fermées (D-551, ``views_manage``).
 NEW_OFFICE_ROLE = (
-    "Donner le rôle Bureau ou Direction déconnecte la personne de tous ses appareils : elle se "
-    "reconnecte ensuite."
+    "Donner le rôle Bureau ou Direction déconnecte la personne de tous ses appareils\u00a0: "
+    "elle se reconnecte ensuite."
 )
 # Un gestionnaire de mots de passe ne doit pas prendre le prénom ou le nom pour l'identifiant.
 USERNAME_ATTRS = {"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false"}
@@ -59,21 +62,26 @@ class LoginForm(AuthenticationForm):
         super().__init__(request, *args, **kwargs)
         self.fields["username"].label = "Identifiant"
         self.fields["password"].label = "Mot de passe"
+        if normalize_username(self.data.get(self.add_prefix("username"))):
+            # Essai refusé : l'identifiant est écrit, le curseur attend le mot de passe (R58-7).
+            self.fields["username"].widget.attrs.pop("autofocus", None)
+            self.fields["password"].widget.attrs["autofocus"] = True
 
     def clean_username(self):
         return normalize_username(self.cleaned_data.get("username"))
 
     def confirm_login_allowed(self, user):
         """Appelé après un mot de passe juste seulement : la personne dont l'accès a pris fin
-        (lot F11, D-303) ou dont le mot de passe provisoire est trop ancien (D-556) lit quoi
-        demander. Un mot de passe faux garde le message habituel, qui ne dit rien du compte."""
-        super().confirm_login_allowed(user)
+        (lot F11, D-303), dont le mot de passe provisoire est trop ancien (D-556) ou dont le compte
+        est désactivé (D-722, ``auth.ClosedAccountBackend``) lit quoi demander. Un mot de passe
+        faux garde le message habituel, qui ne dit rien du compte."""
         refusal = user.refusal()
         if refusal:
             record(
                 "auth.login_refused", object_type="account", object_id=user.pk, new_value=refusal
             )
             raise forms.ValidationError(refusal, code=REFUSED_CODE)
+        super().confirm_login_allowed(user)
 
     def get_invalid_login_error(self):
         until = limits.limited_until(self.request)
@@ -83,9 +91,23 @@ class LoginForm(AuthenticationForm):
         return super().get_invalid_login_error()
 
 
+def check_passwords(form, first: str, second: str, user) -> None:
+    """Mot de passe donné à un compte, tapé deux fois : chaque erreur sous le champ à corriger,
+    toutes en une fois (R58-7). ``first`` et ``second`` sont les noms des deux champs."""
+    password, again = form.cleaned_data.get(first), form.cleaned_data.get(second)
+    if password and again and password != again:
+        form.add_error(second, PASSWORDS_DIFFER)
+    if password:
+        try:
+            password_validation.validate_password(password, user)
+        except forms.ValidationError as error:
+            form.add_error(first, error)
+
+
 class NewPasswordForm(PasswordChangeForm):
     """Changement de mot de passe : jamais le mot de passe actuel, provisoire compris."""
 
+    error_messages = PasswordChangeForm.error_messages | {"password_mismatch": PASSWORDS_DIFFER}
     # Fin de l'attente après des essais faux du mot de passe actuel (D-555) : la page répond 429.
     retry_at = None
 
@@ -97,6 +119,13 @@ class NewPasswordForm(PasswordChangeForm):
         self.fields["new_password1"].help_text = RULES_IN_ONE_LINE
         # A-F21 (D-394) : au lieu de « Saisissez le même mot de passe que précédemment… ».
         self.fields["new_password2"].help_text = "Retapez le nouveau mot de passe."
+        # P43-7 : un oubli dit quoi faire, comme partout.
+        for name, text in (
+            ("old_password", "Indiquez votre mot de passe actuel."),
+            ("new_password1", "Indiquez le nouveau mot de passe."),
+            ("new_password2", "Retapez le nouveau mot de passe."),
+        ):
+            self.fields[name].error_messages["required"] = text
 
     def clean_old_password(self):
         """Mot de passe actuel, avec la même attente que les codes (D-165, D-555) ; pendant
@@ -115,12 +144,17 @@ class NewPasswordForm(PasswordChangeForm):
             self.error_messages["password_incorrect"], code="password_incorrect"
         )
 
+    def validate_password_for_user(self, user, password_field_name):
+        """La règle manquée se lit sous le mot de passe à changer ; Django la dit sous sa
+        confirmation, qui est juste (R58-7)."""
+        super().validate_password_for_user(user, "new_password1")
+
     def clean(self):
         cleaned = super().clean()
-        new = cleaned.get("new_password2")
+        new = cleaned.get("new_password1")
         # old_password n'est dans cleaned_data que s'il est le bon mot de passe actuel.
         if new and new == cleaned.get("old_password"):
-            self.add_error("new_password2", SAME_AS_CURRENT)
+            self.add_error("new_password1", SAME_AS_CURRENT)
         return cleaned
 
 
@@ -130,15 +164,17 @@ class ProvisionalPasswordForm(forms.Form):
     password1 = forms.CharField(
         label="Mot de passe provisoire",
         strip=False,
+        error_messages={"required": "Indiquez le mot de passe provisoire."},
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
         help_text=(
-            "Au moins 12 caractères. À communiquer de vive voix ; il devra être changé dans les "
-            f"{PROVISIONAL_AGE.days} jours."
+            "Au moins 12 caractères. À communiquer de vive voix\u00a0; il devra être changé dans "
+            f"les {PROVISIONAL_AGE.days}\u00a0jours."
         ),
     )
     password2 = forms.CharField(
         label="Confirmation du mot de passe provisoire",
         strip=False,
+        error_messages={"required": "Retapez le mot de passe provisoire."},
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
@@ -148,14 +184,7 @@ class ProvisionalPasswordForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        first, second = cleaned.get("password1"), cleaned.get("password2")
-        if first and second and first != second:
-            self.add_error("password2", "Les deux mots de passe ne sont pas identiques.")
-        elif first:
-            try:
-                password_validation.validate_password(first, self.password_user)
-            except forms.ValidationError as error:
-                self.add_error("password1", error)
+        check_passwords(self, "password1", "password2", self.password_user)
         return cleaned
 
 
@@ -176,14 +205,34 @@ def _plain(name: str) -> str:
 
 def propose_username(first_name: str, last_name: str) -> str:
     """Identifiant proposé (E-G11, D-427) : « prenom.nom », suivi d'un numéro si un compte le porte
-    déjà ; vide quand les noms n'ont aucune lettre latine. La page « Ajouter un employé » propose
-    le même pendant la saisie (staff/new_employee.js)."""
+    déjà ; vide quand les noms n'ont aucune lettre latine. Les pages « Ajouter un employé » et
+    « Ajouter un sous-traitant » proposent le même pendant la saisie
+    (accounts/propose_username.js)."""
     base = ".".join(filter(None, (_plain(first_name), _plain(last_name))))[:140]
     if not base:
         return ""
     taken = set(User.objects.filter(username__startswith=base).values_list("username", flat=True))
     candidates = chain([base], (f"{base}{number}" for number in count(2)))
     return next(name for name in candidates if name not in taken)
+
+
+def follow_names(field, *names: str) -> None:
+    """Identifiant qui suit ces deux champs pendant la saisie (accounts/propose_username.js).
+    Laissé vide, il ne bloque rien : le serveur le propose (``fill_username``)."""
+    field.required = False
+    field.help_text = USERNAME_PROPOSED
+    field.widget.attrs["data-username-from"] = " ".join(f"id_{name}" for name in names)
+
+
+def fill_username(form, username: str, *names: str) -> None:
+    """Dans ``clean`` : l'identifiant laissé vide, d'après le prénom et le nom ; demandé seulement
+    s'ils n'ont aucune lettre latine."""
+    cleaned = form.cleaned_data
+    given = [cleaned.get(name) for name in names]
+    if all(given) and not cleaned.get(username) and username not in form.errors:
+        cleaned[username] = propose_username(*given)
+        if not cleaned[username]:
+            form.add_error(username, USERNAME_MISSING)
 
 
 def require_names(form) -> None:
@@ -233,21 +282,14 @@ class AccountCreateForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        first, second = cleaned.get("password1"), cleaned.get("password2")
-        if first and second and first != second:
-            self.add_error("password2", "Les deux mots de passe ne sont pas identiques.")
         if is_username(cleaned.get("last_name"), cleaned.get("username")):
             self.add_error("last_name", NAME_IS_USERNAME)
         return cleaned
 
     def _post_clean(self):
+        # Après l'écriture du compte dans ``instance`` : le mot de passe se compare à ses noms.
         super()._post_clean()
-        password = self.cleaned_data.get("password1")
-        if password and not self.has_error("password2"):
-            try:
-                password_validation.validate_password(password, self.instance)
-            except forms.ValidationError as error:
-                self.add_error("password1", error)
+        check_passwords(self, "password1", "password2", self.instance)
 
     def save(self, commit=True):
         user = super().save(commit=False)
@@ -346,6 +388,11 @@ class _RememberMixin(forms.Form):
         help_text="Seulement sur un appareil personnel, jamais sur un ordinateur partagé.",
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Le code change toutes les 30 secondes : le curseur l'attend dès l'ouverture (R58-8).
+        self.fields["code"].widget.attrs["autofocus"] = True
+
 
 # La case en second : les champs suivent l'ordre inverse des classes de base.
 class LoginCodeForm(_RememberMixin, TotpCodeForm):
@@ -362,7 +409,9 @@ class ConfirmCodeForm(forms.Form):
     code = forms.CharField(
         label="Code de l'application ou code de secours",
         max_length=40,
-        widget=_code_input(autocomplete="one-time-code", autocapitalize="characters"),
+        widget=_code_input(
+            autocomplete="one-time-code", autocapitalize="characters", autofocus=True
+        ),
     )
 
     def clean_code(self):

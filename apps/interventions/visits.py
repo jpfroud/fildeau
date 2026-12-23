@@ -25,9 +25,11 @@ from datetime import date, datetime
 from itertools import pairwise
 
 from django.core.exceptions import ValidationError
+from django.db.models import Value
 from django.utils import timezone
 from PIL import Image, ImageDraw
 
+from . import day_hours
 from .appointments import long_date
 from .models import (
     MAX_SIGNATURE_BYTES,
@@ -38,7 +40,7 @@ from .models import (
     duration_label,
 )
 from .planning import name_order
-from .text import used_label
+from .text import unit_text, used_label
 
 VERSION = 1
 OUTCOME_LINES = {
@@ -119,7 +121,7 @@ class MaterialRow:
     label: str
 
     def __str__(self) -> str:
-        return f"{self.quantity} {self.unit} · {self.label}"
+        return f"{self.quantity} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def used_label(self) -> str:
@@ -167,6 +169,14 @@ class Summary:
     @property
     def total_minutes(self) -> int:
         return sum(row.minutes for row in self.hours)
+
+    @property
+    def days(self) -> list:
+        """Une ligne par jour et par personne, son total et ses morceaux en petit (recette
+        R14-4, D-764) : pour l'écran seulement, l'attesté ne change pas."""
+        return day_hours.group(
+            (row.day, row.worker, row.start, row.end, row.minutes, row, None) for row in self.hours
+        )
 
     @property
     def total(self) -> str:
@@ -329,6 +339,48 @@ def build_summary(intervention) -> tuple[Summary, Covered]:
         photos=tuple(photos),
     )
     return summary, covered
+
+
+def already_reported(intervention) -> dict[str, str]:
+    """Photos et matériel que des passages déjà signés gardent (recette R19-1, D-762) : « Déjà
+    dans le rapport du 24.12 : 1 photo. » ; rien sans passage. Le rapport d'une intervention
+    rouverte ne montre que ce qu'aucun passage ne couvre (FR-005) : la phrase dit où est le
+    reste, comme « depuis le dernier passage » pour les heures. Une lecture."""
+    photos = (
+        intervention.attachments.filter(
+            kind=AttachmentKind.PHOTO,
+            visible_to_field=True,
+            removed_at__isnull=True,
+            visit__isnull=False,
+        )
+        .annotate(what=Value("photos"))
+        .values_list("what", "visit__recorded_at")
+    )
+    lines = (
+        MaterialLine.objects.filter(
+            intervention=intervention, removed_at__isnull=True, visit__isnull=False
+        )
+        .annotate(what=Value("material"))
+        .values_list("what", "visit__recorded_at")
+    )
+    moments = {"photos": [], "material": []}
+    for what, recorded_at in photos.union(lines, all=True):
+        moments[what].append(recorded_at)
+    return {
+        "photos": _already(moments["photos"], "photo", "photos"),
+        "material": _already(moments["material"], "ligne de matériel", "lignes de matériel"),
+    }
+
+
+def _already(moments, one: str, many: str) -> str:
+    moments = list(moments)
+    if not moments:
+        return ""
+    days = [f"du {day:%d.%m}" for day in sorted({timezone.localdate(at) for at in moments})]
+    where = f"le rapport {days[0]}"
+    if len(days) > 1:
+        where = f"les rapports {', '.join(days[:-1])} et {days[-1]}"
+    return f"Déjà dans {where} : {len(moments)} {one if len(moments) == 1 else many}."
 
 
 # Traits et image de la signature ------------------------------------------------------------

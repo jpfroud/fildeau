@@ -5,6 +5,23 @@
 (function () {
   "use strict";
 
+  // La fiche garde « Rapport envoyé le … par … » (R20-1, D-699) : relu au serveur, qui en a
+  // l'heure, une fois l'envoi fini. Sans réponse sûre, la phrase affichée reste.
+  function refresh(url) {
+    fetch(url, { credentials: "same-origin" })
+      .then(function (response) {
+        return response.ok && !response.redirected ? response.text() : "";
+      })
+      .then(
+        function (line) {
+          Array.prototype.forEach.call(document.querySelectorAll("[data-report-sent]"), function (place) {
+            place.textContent = line || place.textContent;
+          });
+        },
+        function () {}
+      );
+  }
+
   // Un bouton en haut de la fiche (ordinateur) et un dans la carte « Rapport » (téléphone, relecture
   // de la PR 77) : chacun a sa ligne d'état, nommée par « data-status ».
   function setup(button) {
@@ -38,16 +55,19 @@
       if (token) {
         data.append("csrfmiddlewaretoken", token.value);
       }
+      // R20-4 : la note survit à la page qui passe au message (keepalive) ; seule une vraie
+      // réponse d'erreur dit « pas noté » (une requête coupée en chemin ne dit rien de sûr).
       return fetch(button.dataset.sentUrl, {
         method: "POST",
         body: data,
         credentials: "same-origin",
+        keepalive: true,
       }).then(
         function (response) {
           return response.status === 204;
         },
         function () {
-          return false;
+          return null;
         }
       );
     }
@@ -96,11 +116,12 @@
         .then(function (file) {
           ready = file;
           save(file);
+          var noting = note("message");
           open(button.dataset.mailto);
-          return note("message");
+          return noting;
         })
         .then(function (noted) {
-          say("Rapport téléchargé : joignez-le au message qui s'ouvre." + (noted ? "" : UNNOTED));
+          say("Rapport téléchargé : joignez-le au message qui s'ouvre." + (noted === false ? UNNOTED : ""));
         });
     }
 
@@ -116,13 +137,14 @@
           return note("partage");
         })
         .then(function (noted) {
-          say("Rapport partagé." + (noted ? "" : UNNOTED));
+          say("Rapport partagé." + (noted === false ? UNNOTED : ""));
         });
     }
 
     function idle() {
       busy = false;
       button.disabled = false;
+      refresh(button.dataset.sentUrl);
     }
 
     button.hidden = false;

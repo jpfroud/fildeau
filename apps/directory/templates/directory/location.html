@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ location.place }}{% endblock %}
 {% block content %}
   {# Fiche d'un lieu en cartes (lot L5, C-G7) : son immeuble, les gestes, ses occupants dans une carte, puis l'historique et les blocs des apps du dessus. #}
@@ -20,34 +21,32 @@
     {% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}
     <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>
     {# Une seule action principale sur la fiche, « Nouvelle intervention » (D-597). #}
-    {% if location.is_logement %}<a class="button secondary" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
+    {% if location.is_logement %}<a class="button secondary i-user" href="{% url 'directory:occupant' location.pk %}">Nouvel occupant</a>{% endif %}
   </div>
 
   {% if location.is_logement %}
     <section class="dir-block" aria-labelledby="location-occupants">
       <h2 id="location-occupants">Occupants</h2>
-      {# Un occupant annoncé pour plus tard n'est pas l'occupant actuel (D-777). #}
-      {% for later in announced %}<p>À partir du {{ later.start_date|date:"d.m.Y" }} : <a href="{% url 'directory:person' later.person.pk %}">{{ later.person.name }}</a></p>{% endfor %}
       {% if occupancies %}
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th scope="col">Occupant</th><th scope="col">Entrée</th><th scope="col">Sortie</th></tr></thead>
-            <tbody>
-              {% for row in occupancies %}
-                <tr>
-                  <td><a href="{% url 'directory:person' row.person.pk %}">{{ row.person.name }}</a></td>
-                  <td>{{ row.start_date|date:"d.m.Y" }}</td>
-                  <td>{% if row == occupancy %}Occupant actuel{% if row.end_date %}, jusqu'au {{ row.end_date|date:"d.m.Y" }}{% endif %}{% else %}{{ row.end_date|date:"d.m.Y" }}{% endif %}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% elif not announced %}
+        {# Dans les rangées d'« Interventions », juste dessous (R09-15, R09-16) : le nom, ses dates, son numéro à toucher ; le plus récent d'abord. Un occupant annoncé pour plus tard n'est pas l'occupant actuel (D-777). #}
+        <ul class="row-list">
+          {% for row in occupancies %}
+            <li class="occ-row">
+              <span class="row-icon i-user" aria-hidden="true"></span>
+              <p class="occ-who"><a class="occ-name" href="{% url 'directory:person' row.person.pk %}">{{ row.person.name }}</a>{% if row == occupancy %} <span class="status status--ok">Occupant actuel</span>{% endif %}</p>
+              <p class="occ-when">{% include "directory/_period.html" %}</p>
+              <p class="occ-tel">{{ row.person.phone|phone_link }}</p>
+              <a class="occ-edit" href="{% url 'directory:occupancy_update' row.pk %}">Modifier<span class="visually-hidden"> les dates {{ row.person.name|de }}</span></a>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if occupancy and not occupancy.end_date %}<a class="button secondary i-calendar" href="{% url 'directory:occupancy_update' occupancy.pk %}?depart=1">Noter un départ</a>{% endif %}
+      {% else %}
         <p class="hint">Aucun occupant enregistré.</p>
       {% endif %}
     </section>
   {% endif %}
 
   {% for block in history %}{{ block }}{% endfor %}
+  {% if not removal.kept %}{% include "directory/_remove.html" %}{% endif %}
 {% endblock %}

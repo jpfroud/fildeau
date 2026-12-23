@@ -3,10 +3,10 @@
 Toutes les 5 minutes (minuteur du serveur, commande ``intake_fetch``) : IMAP sur TLS, certificat
 et nom du serveur vérifiés ; la boîte est ouverte en lecture seule (EXAMINE) et chaque e-mail
 lu par BODY.PEEK[] : rien n'est marqué, déplacé ni effacé. Sont gardés l'expéditeur, l'objet,
-la date et les pièces jointes PDF ou photo, jamais le corps (FR-004). Chaque réponse du serveur
-est contrôlée (R10). Un e-mail illisible devient une ligne « à lire dans la boîte des bons » et
-la relève passe au suivant ; une panne l'arrête et l'e-mail est relu, trois fois au plus : il ne
-bloque jamais la boîte (R4, D-553).
+la date, les pièces jointes PDF ou photo (FR-004) et, jusqu'au traitement du bon, le texte du
+message (D-746). Chaque réponse du serveur est contrôlée (R10). Un e-mail illisible devient une
+ligne « à lire dans la boîte des bons » et la relève passe au suivant ; une panne l'arrête et
+l'e-mail est relu, trois fois au plus : il ne bloque jamais la boîte (R4, D-553).
 
 Seul module qui écrit l'état de la relève (MailboxState) ; les bons passent par ``services``
 (R1). La configuration vient de l'environnement du seul conteneur de la relève, jamais des
@@ -31,8 +31,7 @@ from itertools import pairwise
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
-from django.db import DatabaseError, DataError, IntegrityError, connection, transaction
+from django.db import DatabaseError, DataError, IntegrityError, connection
 from django.utils import timezone
 
 from apps.core.uploads import HEIF_BRANDS, MEGABYTE
@@ -248,20 +247,12 @@ def _is_small_image(item: Attachment) -> bool:
 
 @dataclass
 class Received:
-    """Bons prêts à enregistrer pour un e-mail, la raison d'une ligne sans fichier, et le texte
-    du corps (spéc. 026), qui ne sert que si l'e-mail n'apporte qu'un bon (``reads_body``)."""
+    """Fichiers prêts à enregistrer pour un e-mail, la raison d'une pièce écartée ou absente, et
+    le texte du message (spéc. 026) ; ``services.store`` en fait un ou plusieurs bons (D-746)."""
 
     prepared: list = field(default_factory=list)
     problem: str = ""
     body: str = field(default="", repr=False)
-
-    @property
-    def reads_body(self) -> bool:
-        """Un seul bon (D-447, D-449) : un fichier sans ligne, ou une ligne « aucune pièce
-        jointe » ; plusieurs bons, ou une pièce écartée : le corps ne sert pas."""
-        if self.problem:
-            return not self.prepared and self.problem == Problem.NO_ATTACHMENT
-        return len(self.prepared) == 1
 
 
 def receive_parts(items: list[Attachment], *, left: float) -> Received:
@@ -532,36 +523,21 @@ class Fetcher:
         self.unreadable(uid, uidvalidity)
 
     def store(self, received: Received, envelope: services.Envelope) -> None:
-        orders = []
-        lines = []
-        text = received.body if received.reads_body else ""
         try:
-            with transaction.atomic():
-                if received.prepared:
-                    orders = services.store(
-                        received.prepared, source=Source.EMAIL, envelope=envelope, body=text
-                    )
-                if received.problem:
-                    lines.append(
-                        services.store_problem(received.problem, envelope=envelope, body=text)
-                    )
+            orders = services.store(
+                received.prepared,
+                source=Source.EMAIL,
+                envelope=envelope,
+                body=received.body,
+                problem=received.problem,
+            )
         except IntegrityError:
-            # Déjà reçu par une autre relève (contrainte unique) : rien n'est recréé.
-            self._forget(orders)
-            return
-        except BaseException:
-            self._forget(orders)
-            raise
-        self.received += orders + lines
+            return  # déjà reçu par une autre relève (contrainte unique) : rien n'est recréé
+        self.received += orders
         self.counts.emails += 1
-        self.counts.orders += len(orders)
-        self.counts.lines += 1 if received.problem else 0
-
-    @staticmethod
-    def _forget(orders) -> None:
-        for order in orders:
-            if order.file:
-                default_storage.delete(order.file.name)
+        with_file = sum(1 for order in orders if order.has_file)
+        self.counts.orders += with_file
+        self.counts.lines += len(orders) - with_file
 
     def unreadable(self, uid: int, uidvalidity: int) -> None:
         """E-mail illisible, ou troisième essai manqué : une ligne « à lire dans la boîte des

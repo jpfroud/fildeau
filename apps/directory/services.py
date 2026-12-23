@@ -172,8 +172,18 @@ def create_person(*, name, actor, phone="", email="") -> Person:
     return person
 
 
+def known_person(name: str, phone: str) -> Person | None:
+    """La fiche déjà faite de cette personne, où qu'elle habite : même nom et même numéro (R09-5,
+    D-782). Un même nom avec un autre numéro est un homonyme."""
+    if not phone.strip():
+        return None
+    same = Person.objects.filter(name_key=normalize.name_key(name)).order_by("pk")
+    return next((p for p in same if p.phone and normalize.same_number(p.phone, phone)), None)
+
+
 def find_or_create_person(*, name, location, actor, phone="", email="", also_known=None):
-    """Personne reprise si elle porte le même nom parmi les occupants du lieu, sinon créée.
+    """Personne reprise si elle porte le même nom parmi les occupants du lieu, ou le même nom et le
+    même numéro ailleurs (R09-5) ; sinon créée.
 
     ``also_known`` : autres personnes connues pour ce lieu (par exemple les contacts des
     demandes précédentes de l'immeuble), fournies par l'app qui les connaît (D-023).
@@ -186,7 +196,7 @@ def find_or_create_person(*, name, location, actor, phone="", email="", also_kno
         .distinct()
         .order_by("pk")
         .first()
-    )
+    ) or known_person(name, phone)
     if person:
         _complete(person, actor=actor, object_type="person", phone=phone, email=email)
         return person, False
@@ -207,7 +217,8 @@ def requester_on_site(requester, *, location, actor, phone="", chosen=None, also
     La personne déjà choisie (``chosen``) ou l'occupant du lieu, au même nom : c'est elle, et ce
     numéro devient le sien ; l'ancien passe dans ses notes. Une autre personne connue pour ce lieu
     (``also_known``) n'est reprise que si elle a ce numéro, ou aucun : un même nom avec un autre
-    numéro est peut-être un homonyme. Sinon, une nouvelle personne.
+    numéro est peut-être un homonyme. Sinon, la même personne ailleurs (même nom, même numéro), ou
+    une nouvelle.
     """
     number = phone.strip() or requester.phone
     key = normalize.name_key(requester.name)
@@ -221,7 +232,9 @@ def requester_on_site(requester, *, location, actor, phone="", chosen=None, also
         if not (number and person.phone) or normalize.same_number(person.phone, number):
             _complete(person, actor=actor, object_type="person", phone=number)
             return person
-    return create_person(name=requester.name, actor=actor, phone=number)
+    return known_person(requester.name, number) or create_person(
+        name=requester.name, actor=actor, phone=number
+    )
 
 
 def _renumber(person: Person, number: str, *, actor) -> None:
@@ -258,7 +271,7 @@ def set_concierge(building: Building, *, actor, person=None, name="", phone="") 
             completed = bool(phone.strip()) and not person.phone
             _complete(person, actor=actor, object_type="person", phone=phone)
         else:
-            person = create_person(name=name, actor=actor, phone=phone)
+            person = known_person(name, phone) or create_person(name=name, actor=actor, phone=phone)
     if (person.pk if person else None) == building.concierge_id:
         return completed
     before = snapshot(building, ["concierge"])
@@ -291,12 +304,17 @@ def next_occupancy(location, day: date | None = None) -> Occupancy | None:
     return announced.select_related("person").order_by("start_date", "pk").first()
 
 
+def last_entered(location) -> Occupancy | None:
+    """Le dernier occupant entré, encore là ou déjà parti."""
+    entered = location.occupancies.entered(timezone.localdate()).select_related("person")
+    return entered.order_by("-start_date", "-pk").first()
+
+
 def check_new_occupant(location, start_date: date) -> None:
     """Refus d'un nouvel occupant arrivé avant le dernier entré (D-024)."""
     if location.kind != LocationKind.LOGEMENT:
         raise ValidationError("Seul un logement a des occupants.")
-    today = timezone.localdate()
-    last = location.occupancies.entered(today).order_by("-start_date", "-pk").first()
+    today, last = timezone.localdate(), last_entered(location)
     if last and start_date < last.start_date:
         left = last.end_date is not None and last.end_date <= today
         raise ValidationError(
@@ -305,20 +323,29 @@ def check_new_occupant(location, start_date: date) -> None:
         )
 
 
-def _set_date(occupancy: Occupancy, field: str, day: date | None, *, action: str, actor) -> None:
-    """Une date d'entrée ou de sortie, au journal avec l'ancienne quand il y en avait une."""
-    old = getattr(occupancy, field)
-    setattr(occupancy, field, day)
-    occupancy.save(update_fields=[field])
-    record(
-        action,
-        actor=actor,
-        object_type="occupancy",
-        object_id=occupancy.pk,
-        field=field,
-        old_value=f"{old:%d.%m.%Y}" if old else "",
-        new_value=f"{day:%d.%m.%Y}" if day else "",
-    )
+def _set_dates(occupancy: Occupancy, *, action: str, actor, **dates) -> bool:
+    """Entrée, sortie ou les deux en une écriture ; au journal, chaque date avec l'ancienne quand
+    il y en avait une. Vrai si l'une a changé."""
+    changed = {
+        name: (getattr(occupancy, name), day)
+        for name, day in dates.items()
+        if getattr(occupancy, name) != day
+    }
+    for name, (_, day) in changed.items():
+        setattr(occupancy, name, day)
+    if changed:
+        occupancy.save(update_fields=list(changed))
+    for name, (old, day) in changed.items():
+        record(
+            action,
+            actor=actor,
+            object_type="occupancy",
+            object_id=occupancy.pk,
+            field=name,
+            old_value=f"{old:%d.%m.%Y}" if old else "",
+            new_value=f"{day:%d.%m.%Y}" if day else "",
+        )
+    return bool(changed)
 
 
 @transaction.atomic
@@ -336,10 +363,10 @@ def record_occupant(*, location, person, start_date: date, actor) -> Occupancy:
         return there
     after = next_occupancy(location, start_date)
     if there:
-        _set_date(there, "end_date", start_date, action="occupancy.end", actor=actor)
+        _set_dates(there, end_date=start_date, action="occupancy.end", actor=actor)
     if after and after.person_id == person.pk:
         # Déjà annoncée, elle entre plus tôt : sa date change, jamais deux lignes à son nom.
-        _set_date(after, "start_date", start_date, action="occupancy.update", actor=actor)
+        _set_dates(after, start_date=start_date, action="occupancy.update", actor=actor)
         return after
     occupancy = Occupancy.objects.create(
         location=location,
@@ -355,6 +382,66 @@ def record_occupant(*, location, person, start_date: date, actor) -> Occupancy:
         new_value=f"{person.name}, {location} ({start_date:%d.%m.%Y})",
     )
     return occupancy
+
+
+def neighbours(occupancy: Occupancy) -> tuple[Occupancy | None, Occupancy | None]:
+    """L'occupant d'avant et celui d'après, dans le même logement."""
+
+    def place(row):
+        return row.start_date, row.pk
+
+    others = occupancy.location.occupancies.exclude(pk=occupancy.pk).select_related("person")
+    rows = sorted(others, key=place)
+    before = [row for row in rows if place(row) < place(occupancy)]
+    after = [row for row in rows if place(row) > place(occupancy)]
+    return before[-1] if before else None, after[0] if after else None
+
+
+@transaction.atomic
+def correct_occupancy(
+    occupancy: Occupancy, *, start_date: date, end_date: date | None, actor
+) -> tuple[bool, Occupancy | None]:
+    """Dates d'un occupant corrigées, ou départ noté (R09-4, D-782). La sortie de l'occupant d'avant
+    suit cette entrée quand elle en venait, ou quand les deux se chevaucheraient :
+
+        A ────┤ B ──▶      entrée de B corrigée :      A ──┤ B ────▶
+
+    Vrai si quelque chose a changé, et l'occupant d'avant s'il a suivi."""
+    before, _ = neighbours(occupancy)
+    followed = before is not None and (
+        before.end_date is None
+        or before.end_date == occupancy.start_date
+        or before.end_date > start_date
+    )
+    changed = _set_dates(
+        occupancy, start_date=start_date, end_date=end_date, action="occupancy.update", actor=actor
+    )
+    if followed and _set_dates(before, end_date=start_date, action="occupancy.end", actor=actor):
+        return True, before
+    return changed, None
+
+
+@transaction.atomic
+def remove_occupancy(occupancy: Occupancy, *, actor) -> Occupancy | None:
+    """Ligne enregistrée par erreur : retirée, avec une ligne au journal (R09-4, D-782). L'occupant
+    d'avant, que cette entrée avait fait sortir, reprend sa place ; rendu s'il y en a un."""
+    before, _ = neighbours(occupancy)
+    pk, until = occupancy.pk, occupancy.end_date
+    period = f"dès le {occupancy.start_date:%d.%m.%Y}"
+    if until:
+        period = f"du {occupancy.start_date:%d.%m.%Y} au {until:%d.%m.%Y}"
+    occupancy.delete()
+    record(
+        "occupancy.remove",
+        actor=actor,
+        object_type="occupancy",
+        object_id=pk,
+        old_value=f"{occupancy.person.name}, {occupancy.location} ({period})",
+    )
+    if before is None or before.end_date != occupancy.start_date:
+        return None
+    _set_dates(before, end_date=until, action="occupancy.update", actor=actor)
+    return before
 
 
 @transaction.atomic

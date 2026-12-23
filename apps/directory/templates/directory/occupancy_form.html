@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}{% if leaving %}Noter un départ{% else %}Dates d'un occupant{% endif %}{% endblock %}
+{% block content %}
+  {# Dates d'un occupant corrigées, départ noté, ligne enregistrée par erreur retirée (R09-4, D-782). #}
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:location' location.pk %}"><span class="visually-hidden">Retour au lieu {{ location.place }}</span></a>
+    <h1 class="i-clipboard">{% if leaving %}Noter un départ{% else %}Dates d'un occupant{% endif %}</h1>
+  </div>
+  <p><strong>{{ occupancy.person.name }}</strong><br>{{ location }}</p>
+  {% if leaving %}<p class="hint">Après cette date, le logement n'a plus d'occupant, jusqu'au prochain.</p>{% endif %}
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer</button>
+      <a class="button secondary" href="{% url 'directory:location' location.pk %}">Annuler</a>
+    </div>
+  </form>
+
+  {% if not leaving %}
+    <h2>Enregistré par erreur ?</h2>
+    <details class="remove">
+      <summary class="button secondary">Retirer cet occupant</summary>
+      <form method="post" action="{% url 'directory:occupancy_remove' occupancy.pk %}">
+        {% csrf_token %}
+        <p>Retirer {{ occupancy.person.name }} des occupants de ce logement ? {% if back_again %}{{ back_again.person.name }} reprend sa place{% if occupancy.end_date %}, jusqu'au {{ occupancy.end_date|date:"d.m.Y" }}{% endif %}. {% endif %}Sa fiche et ses interventions restent.</p>
+        <div class="actions"><button type="submit" class="danger">Confirmer le retrait</button>{% include "core/_cancel.html" %}</div>
+      </form>
+    </details>
+  {% endif %}
+{% endblock %}

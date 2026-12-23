@@ -201,7 +201,7 @@ def test_a_holiday_absent_from_the_shown_year_keeps_its_choice(login_client, dir
     client = login_client(direction)
     url = f"{reverse('staff:holidays')}?annee=2026"
     page = client.post(url, {"canton": "NE", "observed": shown}, follow=True).content.decode()
-    assert "Rien n&#x27;a changé." in page
+    assert "Aucune modification." in page
     assert holidays.current_settings().worked_holidays == []
     client.post(url, {"canton": "NE", "observed": shown[1:]})
     assert holidays.current_settings().worked_holidays == [shown[0]]

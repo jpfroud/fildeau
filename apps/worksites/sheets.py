@@ -11,17 +11,18 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 
-from django.db.models import OuterRef, Q, Subquery
+from django.contrib.auth import get_user_model
+from django.db.models import Exists, OuterRef, Prefetch, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
 
+from . import crew, finance, states
 from . import extras as extra_works
-from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
-from .forms import ExtraStateForm, person_name, team_names
+from .forms import ExtraStateForm, person_name, team_names, written_order
 from .gallery import WITHOUT_STEP
 from .models import (
     Document,
@@ -275,23 +276,30 @@ class StepView:
     more: int
     observations: tuple
     can_act: bool
-    team: str = ""  # bureau seulement
+    team: str = ""  # bureau seulement : les employés
+    outsiders: tuple = ()  # bureau seulement : les sous-traitants, un par ligne (``crew.Outsider``)
+    shut: str = ""  # tous ses jours sont fermés (R28-2, D-684), pour tous ceux qui voient la fiche
     moment: str = ""  # spec 024 : vide pour « Toute la journée »
-    done_by: str = ""  # bureau seulement
+    # Étape terminée : quand et par qui pour le bureau ; ailleurs, le jour, à la place d'une fin
+    # annoncée (R38-7, D-803).
+    finished: str = ""
+    was_announced: bool = False  # la fin annoncée que ``finished`` remplace
     # Début et fin, pour la ligne « En cours : …, jusqu'au … » de la carte (lot L5, C-B1).
     start: date | None = None
     end: date | None = None
-    # Rangée de gestes (photo, observation…) : le bureau partout, le terrain sur l'étape en
-    # cours, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
+    # Ses gestes (« ⋯ », D-803) : le bureau partout, l'ouvrier sur l'étape où l'on travaille et sur
+    # les siennes, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
     gestures: bool = False
     # Fin annoncée par un sous-traitant (lot F11, FR-025), montrée à tous ceux qui voient la
-    # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe, dans la rangée de gestes.
+    # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe.
     announced: str = ""
     announced_note: str = ""
     # Écart d'une fin annoncée après la fin prévue (V7, D-534) : « 3 jours après la fin prévue ».
     announced_gap: str = ""
     can_announce: bool = False
     has_extras: bool = False  # un travail supplémentaire non retiré : l'étape ne se retire pas
+    # Au terrain : il est dans l'équipe de cette étape, et pas de toutes (R39-3, D-802).
+    mine: bool = False
 
     @property
     def is_done(self) -> bool:
@@ -299,8 +307,14 @@ class StepView:
 
     @property
     def working(self) -> bool:
-        """Étape en cours ou en retard : celle où l'on travaille, avec tous ses gestes."""
+        """Étape en cours ou en retard : celle où l'on travaille."""
         return self.state in (states.CURRENT, states.LATE)
+
+    @property
+    def leads(self) -> bool:
+        """Son bouton principal a sa ligne sous la carte : « Terminer », ou « Annoncer la fin »
+        pour un sous-traitant ; tous les autres gestes sont dans « ⋯ » (D-803)."""
+        return self.gestures and self.working and (self.can_act or self.can_announce)
 
     @property
     def tone(self) -> str:
@@ -404,25 +418,58 @@ class Focus:
     late_text: str = ""
 
 
-def focus(worksites, today: date) -> dict[str, Focus]:
+def _late_text(step: Step, today: date) -> str:
+    """« Fin prévue le 20.12, 2 jours de retard » ; vide tant qu'elle n'est pas en retard."""
+    if step.end_date >= today:
+        return ""
+    return f"Fin prévue le {step.end_date:%d.%m}, {late_days((today - step.end_date).days)}"
+
+
+def _own_focus(own: list[Step], today: date) -> Focus:
+    """« Votre étape : Carrelage, du 19.01 au 26.01 » : la prochaine des siennes, et combien
+    d'autres suivent (R39-3, D-802)."""
+    step = min(own, key=lambda item: (item.end_date, item.start_date, item.pk))
+    text = f"Votre étape : {step.label}"
+    late = _late_text(step, today)
+    if not late:  # la date est dans la ligne du retard, pas deux fois
+        # Ses dates passent entières à la ligne.
+        days = crew.days_text([step.start_date, step.end_date]).replace(" ", "\u00a0")
+        text = f"{text}, {days}"
+    if others := len(own) - 1:
+        text = f"{text}, puis {others} autre{'s' if others > 1 else ''}"
+    return Focus(text, late)
+
+
+def focus(worksites, today: date, *, person=None) -> dict[str, Focus]:
     """Étape à suivre de chaque chantier, par numéro, en une requête quel que soit leur
     nombre : « Étape 2 sur 3 : Colonnes et attentes, jusqu'au 24.12 » ; en retard, « Fin
-    prévue le 20.12, 2 jours de retard ». Un chantier sans étape ouverte n'en a pas."""
+    prévue le 20.12, 2 jours de retard ». Un chantier sans étape ouverte n'en a pas.
+    ``person`` : au terrain, sa propre étape d'abord ; un sous-traitant qui n'en a plus ne lit pas
+    celle d'une autre équipe (R39-3, D-802)."""
     numbers = {worksite.pk: worksite.number for worksite in worksites}
     found: dict[str, list] = {}
-    for step in Step.objects.filter(worksite_id__in=list(numbers), removed_at__isnull=True):
+    steps = Step.objects.filter(worksite_id__in=list(numbers), removed_at__isnull=True)
+    if person is not None:
+        teams = Step.team.through.objects.filter(step_id=OuterRef("pk"), user_id=person.pk)
+        steps = steps.annotate(own=Exists(teams))
+    for step in steps:
         found.setdefault(numbers[step.worksite_id], []).append(step)
     result = {}
     for number, steps in found.items():
         ordered = states.ordered(steps)
         open_ = [step for step in ordered if step.done_at is None]
+        if person is not None:
+            if own := [step for step in open_ if step.own]:
+                result[number] = _own_focus(own, today)
+                continue
+            if person.is_subcontractor:
+                continue
         if not open_:
             continue
         step = min(open_, key=lambda item: (item.end_date, item.start_date, item.pk))
         name = f"Étape {ordered.index(step) + 1} sur {len(ordered)} : {step.label}"
-        if step.end_date < today:  # la date est dans la ligne du retard, pas deux fois
-            late = late_days((today - step.end_date).days)
-            result[number] = Focus(name, f"Fin prévue le {step.end_date:%d.%m}, {late}")
+        if late := _late_text(step, today):  # la date est dans cette ligne, pas deux fois
+            result[number] = Focus(name, late)
         elif step.start_date > today:
             result[number] = Focus(f"{name}, dès le {step.start_date:%d.%m}")
         else:
@@ -565,6 +612,13 @@ class Sheet:
     # chaque contrôle (``views_files.document_send``).
     can_send_document: bool = False
 
+    @property
+    def can_shift(self) -> bool:
+        """« Décaler la suite » (R32-1, D-801), au bureau : au moins une étape reste à faire."""
+        return (
+            self.office is not None and not self.frozen and any(not s.is_done for s in self.steps)
+        )
+
 
 # Action du journal sans libellé à elle : jamais sa clé brute à l'écran (planche f7-6) ; chaque
 # action écrite dans le code a le sien (tests/worksites/test_history_labels.py).
@@ -606,6 +660,16 @@ def step_moment(step: Step) -> str:
     return "" if moment.all_day else moment.when
 
 
+def finished_text(step: Step, *, office: bool) -> str:
+    """Une étape terminée ne dit plus la fin annoncée, mais le jour où elle l'a été (R38-7) ; le
+    bureau lit toujours l'heure et la personne."""
+    if step.done_at is None:
+        return ""
+    if office:
+        return f"Terminée {_when(step.done_at, step.done_by)}"
+    return done_on(step) if step.announced_end else ""
+
+
 def done_on(step: Step) -> str:
     """« Terminée le 26.01.2027 » ; vide tant qu'elle ne l'est pas."""
     if step.done_at is None:
@@ -613,9 +677,20 @@ def done_on(step: Step) -> str:
     return f"Terminée le {timezone.localtime(step.done_at):%d.%m.%Y}"
 
 
+def _announced(step: Step) -> date | None:
+    """Fin annoncée, tant qu'elle vaut encore : une étape terminée, ou déplacée après elle
+    (« Modifier », « Décaler la suite »), n'a plus de fin annoncée ; l'historique la garde
+    (D-685, D-801, D-803)."""
+    if step.done_at is not None or step.announced_end is None:
+        return None
+    if step.announced_end < step.start_date:
+        return None
+    return step.announced_end
+
+
 def announced_text(step: Step) -> str:
     """« Fin annoncée le JJ.MM.AAAA par Prénom Nom (Entreprise) » (lot F11, FR-025)."""
-    if step.announced_end is None:
+    if _announced(step) is None:
         return ""
     return f"Fin annoncée le {step.announced_end:%d.%m.%Y} par {author_name(step.announced_by)}"
 
@@ -623,7 +698,7 @@ def announced_text(step: Step) -> str:
 def announced_gap(step: Step) -> str:
     """« 3 jours après la fin prévue » quand la fin annoncée dépasse la fin prévue (V7, D-534) ;
     rien sinon. Jours du calendrier, comme les deux dates."""
-    if step.announced_end is None or step.announced_end <= step.end_date:
+    if _announced(step) is None or step.announced_end <= step.end_date:
         return ""
     days = (step.announced_end - step.end_date).days
     return f"{days} jour{'s' if days > 1 else ''} après la fin prévue"
@@ -871,7 +946,9 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
     all_steps = list(
         Step.objects.filter(worksite=worksite)
         .select_related("done_by", "announced_by__company")
-        .prefetch_related("team")
+        .prefetch_related(
+            Prefetch("team", queryset=get_user_model().objects.select_related("company"))
+        )
         .order_by("start_date", "end_date", "pk")
     )
     by_pk = {step.pk: step for step in all_steps}
@@ -926,6 +1003,13 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
             )
         )
     frozen = worksite.is_cancelled or worksite.is_invoiced
+    closed_steps = {} if frozen else crew.shut(active)
+    # « Votre étape », au terrain, seulement si d'autres étapes ne sont pas les siennes (D-802).
+    own = set()
+    if not office:
+        own = {step.pk for step in active if user.pk in {member.pk for member in step.team.all()}}
+        if len(own) == len(active):
+            own = set()
     current_works = [work for work in works if work.removed_at is None]
     steps_with_works = {work.step_id for work in current_works if work.step_id}
     step_views = []
@@ -936,14 +1020,16 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
             end_date=step.end_date,
             today=today,
         )
+        can_act = can_act_on_step(user, step, worksite=worksite)
         if office:
             gestures = not frozen
         elif user.is_subcontractor:
             in_team = any(member.pk == user.pk for member in step.team.all())
             gestures = not frozen and in_team and state != states.DONE
         else:
-            gestures = not frozen and state in (states.CURRENT, states.LATE)
+            gestures = not frozen and (can_act or state in (states.CURRENT, states.LATE))
         shown = by_step.get(step.pk, [])
+        team = list(step.team.all()) if office else []
         step_views.append(
             StepView(
                 pk=step.pk,
@@ -958,15 +1044,23 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 photos=tuple(shown[:THUMBS_SHOWN]),
                 more=max(0, len(shown) - THUMBS_SHOWN),
                 observations=tuple(notes.get(step.pk, ())),
-                can_act=can_act_on_step(user, step, worksite=worksite),
-                team=team_names(step.team.all()) if office else "",
-                done_by=_when(step.done_at, step.done_by) if office else "",
+                can_act=can_act,
+                team=team_names(person for person in team if not person.is_subcontractor),
+                outsiders=tuple(
+                    crew.outsider(person, step, today, moving=not frozen)
+                    for person in sorted(team, key=written_order)
+                    if person.is_subcontractor
+                ),
+                shut=closed_steps.get(step.pk, ""),
+                finished=finished_text(step, office=office),
+                was_announced=step.done_at is not None and step.announced_end is not None,
                 gestures=gestures,
                 announced=announced_text(step),
                 announced_gap=announced_gap(step),
-                announced_note=step.announced_note if step.announced_end else "",
+                announced_note=step.announced_note if _announced(step) else "",
                 can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,
+                mine=step.pk in own,
                 start=step.start_date,
                 end=step.end_date,
             )

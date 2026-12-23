@@ -28,6 +28,7 @@ from apps.interventions import visits
 from apps.interventions.appointments import long_date
 from apps.interventions.models import AttachmentKind, VisitProof, duration_label
 from apps.interventions.planning import name_order
+from apps.interventions.text import unit_text
 
 from . import pdf
 
@@ -116,11 +117,16 @@ def _hours(intervention, has_visits: bool):
     )
 
 
-def _photos(intervention) -> tuple[pdf.Photo, ...]:
-    """Photos visibles par le technicien et non retirées, dans l'ordre d'ajout (D-020, D-055)."""
-    shown = intervention.attachments.filter(
+def _shown_photos(intervention):
+    """Photos visibles par le technicien et non retirées (D-020, D-055)."""
+    return intervention.attachments.filter(
         kind=AttachmentKind.PHOTO, visible_to_field=True, removed_at__isnull=True
-    ).select_related("uploaded_by")
+    )
+
+
+def _photos(intervention) -> tuple[pdf.Photo, ...]:
+    """Les photos du rapport, dans l'ordre d'ajout."""
+    shown = _shown_photos(intervention).select_related("uploaded_by")
     photos = []
     for number, attachment in enumerate(shown.order_by("uploaded_at", "pk"), start=1):
         added = timezone.localtime(attachment.uploaded_at)
@@ -195,6 +201,19 @@ def _visits(intervention) -> tuple[tuple[pdf.Visit, ...], bool]:
     return tuple(blocks), visits.report_changed_after(last, intervention.report)
 
 
+def is_filled(intervention) -> bool:
+    """Le rapport dit quelque chose du travail fait (R20-2, D-699) : un compte rendu, une durée, un
+    passage signé, des heures, du matériel ou une photo ; sinon le PDF n'a que la demande."""
+    return bool(
+        intervention.report.strip()
+        or intervention.counted_minutes
+        or intervention.visits.exists()
+        or intervention.time_entries.filter(removed_at__isnull=True).exists()
+        or intervention.material_lines.filter(removed_at__isnull=True).exists()
+        or _shown_photos(intervention).exists()
+    )
+
+
 def build(intervention, *, produced_at) -> pdf.Report:
     """Le rapport d'une intervention, établi à ``produced_at`` (heure de Zurich)."""
     company, logo = _company()
@@ -231,7 +250,7 @@ def build(intervention, *, produced_at) -> pdf.Report:
         material=tuple(
             pdf.MaterialRow(
                 line.quantity_display,
-                line.unit,
+                unit_text(line.quantity, line.unit),
                 line.label,
                 added_after=visits.added_after_last_visit(line, has_visits),
             )

@@ -7,6 +7,7 @@ un formulaire ou un bouton périmés sont refusés sans rien écraser (comme FR-
 passage quotidien prend le même verrou : l'un passe avant l'autre, jamais un mélange.
 """
 
+from dataclasses import dataclass
 from datetime import date
 
 from django.core.exceptions import ValidationError
@@ -14,6 +15,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.directory.models import Location, Person
+from apps.directory.services import current_occupancy
+from apps.interventions.models import ContactRole
 from apps.interventions.text import squeeze
 
 from . import schedule
@@ -107,6 +111,28 @@ def restart(rule, *, every: int, unit: str, today: date) -> schedule.Restart | N
     if last is None:
         return None
     return schedule.restart(schedule.Rhythm.of(rule), every, unit, last, today)
+
+
+@dataclass(frozen=True)
+class SiteContact:
+    """Qui appeler sur place (R08-8, D-779) ; ``person`` vide : personne n'est noté."""
+
+    role: str
+    person: Person | None
+
+    def fields(self) -> dict:
+        """Ce que la demande en garde."""
+        if self.person is None:
+            return {}
+        return {"onsite_contact": self.person, "onsite_contact_role": self.role}
+
+
+def site_contact(location: Location, day: date | None = None) -> SiteContact:
+    """L'occupant du jour d'un logement ; dans une partie commune, le concierge de l'immeuble."""
+    if not location.is_logement:
+        return SiteContact(ContactRole.CONCIERGE, location.building.concierge)
+    occupancy = current_occupancy(location, day)
+    return SiteContact(ContactRole.OCCUPANT, occupancy.person if occupancy else None)
 
 
 def _check(rule, version: int) -> None:

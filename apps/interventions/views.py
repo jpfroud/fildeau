@@ -13,14 +13,27 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import back
 from apps.core.policies import access_policy
-from apps.directory.models import COMMON_PLACES, Building, Location, Requester
-from apps.directory.services import current_occupancy, current_occupants
+from apps.directory.models import COMMON_PLACES, Building, Location, Person, Requester
+from apps.directory.search import current_places
+from apps.directory.services import current_occupants, record_occupant
 
-from . import attachments, creation, extensions, fieldwork, planning, services, tracking, visits
+from . import (
+    attachments,
+    creation,
+    day_hours,
+    extensions,
+    fieldwork,
+    occupants,
+    overdue,
+    planning,
+    services,
+    tracking,
+    visits,
+)
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
@@ -50,12 +63,17 @@ def visible_intervention(request, number):
 TO_PLAN = "Retour à « À planifier »"
 
 
+# Sous « Description », toujours : ni prix ni nom de régie à cet endroit (recette, R04-2, D-743).
+DESCRIPTION_READ = "Le technicien lit ce texte."
+
+
 def request_form_page(request, form, *, template="interventions/request_form.html", **context):
     """Formulaire d'une demande (FR-021) ; aussi celui d'un bon reçu, prérempli (spec 009, R3).
 
     Le gabarit d'un bon étend celui des demandes par deux blocs neutres (``form_intro``,
     ``work_order_field``) : ce gabarit-ci ne connaît pas l'app des bons.
     """
+    form.fields["description"].help_text = DESCRIPTION_READ
     context |= {"form": form, "pickers": form.pickers(), "common_places": COMMON_PLACES}
     return render(request, template, context)
 
@@ -73,14 +91,14 @@ def with_workers(queryset):
 @back.remembered("Retour à « À planifier »")
 def intervention_list(request):
     """Onglet « À planifier » de « Bons régie / Demandes » (décision 27, D-144) : les
-    interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes (FR-030,
-    D-021, US3-1) ; les autres sont dans « Suivi ». Le contact sur place et ses intervenants
-    sont lus avec la liste."""
+    interventions pas encore planifiées, urgentes d'abord, puis les entretiens en retard (D-780),
+    puis les plus anciennes (FR-030, D-021, US3-1) ; les autres sont dans « Suivi ». Le contact
+    sur place et ses intervenants sont lus avec la liste."""
     interventions = with_workers(
         interventions_visible_to(request.user)
         .filter(status=Status.A_PLANIFIER)
         .select_related("requester", "location__building", "onsite_contact")
-        .order_by(URGENT_FIRST, "created_at", "pk")
+        .order_by(URGENT_FIRST, overdue.late_visits_first(), "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
@@ -93,10 +111,11 @@ def intervention_list(request):
     return render(request, "interventions/list.html", context)
 
 
-# Depuis la fiche d'une régie, d'un immeuble ou d'un logement (C-G7, D-597) : la page de saisie
-# reçoit la régie ou l'adresse. Seul un objet trouvé est repris, comme pour le rendez-vous
-# (TM-097) ; le formulaire contrôle chaque choix à l'envoi.
+# Depuis la fiche d'une régie, d'un immeuble, d'un logement (C-G7, D-597) ou d'une personne
+# (R09-6) : la page de saisie reçoit la régie, l'adresse ou le contact. Seul un objet trouvé est
+# repris, comme pour le rendez-vous (TM-097) ; le formulaire contrôle chaque choix à l'envoi.
 SHEET_REQUESTER, SHEET_BUILDING, SHEET_PLACE = "demandeur", "immeuble", "logement"
+SHEET_CONTACT = "contact"  # « personne » est déjà l'intervenant choisi au planning (FR-013)
 
 
 def _sheet_id(query, name: str) -> int | None:
@@ -105,7 +124,7 @@ def _sheet_id(query, name: str) -> int | None:
 
 
 def from_sheet(query) -> dict:
-    """Régie, immeuble, ou logement et son immeuble, d'après l'adresse de la page."""
+    """Régie, immeuble, logement et son immeuble, ou contact, d'après l'adresse de la page."""
     initial: dict = {}
     pk = _sheet_id(query, SHEET_REQUESTER)
     if pk and Requester.objects.filter(pk=pk).exists():
@@ -119,7 +138,24 @@ def from_sheet(query) -> dict:
                 initial["contact_id"] = living.person_id
     elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
         initial["building_id"] = pk
+    elif pk := _sheet_id(query, SHEET_CONTACT):
+        initial |= _from_contact(pk)
     return initial
+
+
+def _from_contact(pk: int) -> dict:
+    """La personne, contact sur place : dans le logement qu'elle habite, ou dans l'immeuble dont
+    elle est le concierge s'il n'y en a qu'un."""
+    person = Person.objects.filter(pk=pk).first()
+    if person is None:
+        return {}
+    if home := current_places([person]).get(pk):
+        return {"contact_id": pk, "location_id": home.pk, "building_id": home.building_id}
+    buildings = list(person.concierge_of.values_list("pk", flat=True)[:2])
+    if not buildings:
+        return {"contact_id": pk}
+    only = {"building_id": buildings[0]} if len(buildings) == 1 else {}
+    return {"contact_id": pk, "contact_role": ContactRole.CONCIERGE, **only}
 
 
 @office
@@ -272,21 +308,13 @@ def _nobody_to_call(request, intervention) -> bool:
     return intervention.status in PLANNABLE or just_done
 
 
-def detail_page(request, intervention, *, add_form=None):
+def detail_page(request, intervention, *, add_form=None, moved_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
-    location, contact = intervention.location, intervention.onsite_contact
-    occupancy = current_occupancy(location) if location.is_logement else None
-    # Un appel ne remplace jamais l'occupant : le bureau le fait sur la fiche du logement (D-024).
-    other_occupant = (
-        contact is not None
-        and intervention.onsite_contact_role == ContactRole.OCCUPANT
-        and occupancy is not None
-        and occupancy.person_id != contact.pk
-    )
+    boxes = extensions.detail_boxes(request, intervention)
     context = {
         "intervention": intervention,
-        "occupancy": occupancy,
-        "other_occupant": other_occupant,
+        # Un appel ne remplace jamais l'occupant (D-024) : le bureau répond ici (D-782).
+        **occupants.question(intervention, moved_form),
         "nobody_to_call": _nobody_to_call(request, intervention),
         "attachments": intervention.attachments.select_related("uploaded_by", "removed_by"),
         "add_form": add_form or LaterWorkOrderForm(),
@@ -300,8 +328,15 @@ def detail_page(request, intervention, *, add_form=None):
         # Intervenant absent pendant le rendez-vous (recette R46-3, D-626) : dit sous son nom.
         "away_workers": planning.away_from(intervention),
         "hours_prompt": _hours_prompt(request, intervention),
+        # Commande arrivée par un e-mail sans pièce jointe (R06-7, D-778) : aucun bon à attendre.
+        "email_order": extensions.email_order(intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
-        "detail_boxes": extensions.detail_boxes(request, intervention),
+        "detail_boxes": boxes,
+        # Urgente pas encore planifiée : la carte « Urgence » en tête, « Planifier » en second
+        # (constat R16-3).
+        "urgent_first": bool(boxes)
+        and intervention.is_urgent
+        and intervention.status == Status.A_PLANIFIER,
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».
         **_filed(request, intervention),
         "label_choices": list(attachments.LABELS.items()),
@@ -360,6 +395,8 @@ def fieldwork_summary(intervention) -> dict:
         totals.setdefault(entry.worker_id, [entry.worker, 0])[1] += entry.minutes
     return {
         "hours": entries,
+        # Une ligne par jour et par personne, comme le PDF (recette R14-4, D-764).
+        "hour_days": day_hours.from_entries(entries, name_order),
         # Lot F6 : heures facturables, dépassement (FR-019, FR-020) et chronomètre (FR-024).
         "billable": billable(entries, intervention.counted_minutes),
         "timer": fieldwork.running_timer(intervention),
@@ -378,6 +415,39 @@ def fieldwork_summary(intervention) -> dict:
 @require_GET
 def detail(request, number):
     return detail_page(request, visible_intervention(request, number))
+
+
+@office
+@require_POST
+def occupant(request, number):
+    """« … y habite maintenant » ou « Laisser » (R09-1, R09-3, D-782)."""
+    intervention = visible_intervention(request, number)
+    sheet = redirect("interventions:detail", number=intervention.number)
+    noted, contact = occupants.still_noted(intervention), intervention.onsite_contact
+    if noted is None or request.POST.get("vu") != occupants.seen(intervention, noted):
+        messages.info(request, occupants.CHANGED)
+        return sheet
+    if request.POST.get("reponse") == "laisser":
+        occupants.leave(intervention, noted, actor=request.user)
+        messages.info(request, f"Le répertoire garde {noted.person.name} dans ce logement.")
+        return sheet
+    form = occupants.MovedInForm(request.POST, location=intervention.location)
+    if form.is_valid():
+        day = form.cleaned_data["start_date"]
+        try:
+            record_occupant(
+                location=intervention.location, person=contact, start_date=day, actor=request.user
+            )
+        except ValidationError as error:  # un autre occupant enregistré au même instant
+            form.add_error("start_date", error)
+        else:
+            messages.success(
+                request,
+                f"Occupant enregistré : {contact.name}, depuis le {day:%d.%m.%Y}. "
+                f"{noted.person.name} reste dans l'historique du logement.",
+            )
+            return sheet
+    return detail_page(request, intervention, moved_form=form)
 
 
 @office

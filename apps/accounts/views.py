@@ -17,7 +17,7 @@ from .sessions import passive_view
 
 REFUSED_WITHOUT_TWO_FACTOR = (
     "Connexion refusée : la double authentification n'a pas été activée dans les 7 jours. "
-    "Demandez à la direction de la réinitialiser."
+    "Demandez à la Direction de la réinitialiser."
 )
 
 
@@ -30,7 +30,8 @@ class LimitedLoginView(LoginView):
     sans application n'est jamais refusé : sa session est limitée à l'activation (lot F11,
     D-307), comme celle de la Direction quand personne d'autre ne peut réinitialiser la sienne
     (D-720). Mot de passe juste d'un compte qui n'entre plus : 403, avec la raison (accès d'un
-    sous-traitant terminé, D-303 ; mot de passe provisoire trop ancien, D-556).
+    sous-traitant terminé, D-303 ; mot de passe provisoire trop ancien, D-556 ; compte désactivé,
+    D-722).
     """
 
     template_name = "accounts/login.html"
@@ -38,6 +39,9 @@ class LimitedLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
+        # Ce que la page de connexion avait à dire (session finie) ne se lit plus une fois le mot
+        # de passe accepté : ces phrases sont lues ici (R58-6).
+        list(messages.get_messages(self.request))
         user = form.get_user()
         step = two_factor.password_step(self.request, user)
         if step.kind == "code":
@@ -58,7 +62,7 @@ class LimitedLoginView(LoginView):
         if limits.limited_until(self.request) is not None:
             response.status_code = 429
         elif form.has_error(NON_FIELD_ERRORS, REFUSED_CODE):
-            # Compte qui n'entre plus, après un mot de passe juste (D-303, D-556).
+            # Compte qui n'entre plus, après un mot de passe juste (D-303, D-556, D-722).
             response.status_code = 403
         return response
 

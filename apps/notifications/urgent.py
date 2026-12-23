@@ -119,6 +119,20 @@ def available_workers(now: datetime, *, exclude=None) -> list:
 # Journal ---------------------------------------------------------------------------------------
 
 
+def unreached_text(people) -> str:
+    """Qui ne sera pas averti, en une phrase (constat R16-2) : personne sans appareil inscrit,
+    rien ne sonne chez elle ; vide quand chacun reçoit les notifications."""
+    people = list(people)
+    receiving = services.with_devices(people)
+    missing = [person for person in people if person.pk not in receiving]
+    if not missing:
+        return ""
+    if len(missing) == 1:
+        return f"{services.name_of(missing[0])} ne reçoit pas les notifications."
+    names = ", ".join(services.name_of(person) for person in missing)
+    return f"{len(missing)} ne reçoivent pas les notifications : {names}."
+
+
 def _journal(action: str, dispatch: UrgentDispatch, actor, value: str) -> None:
     """Journal de l'intervention (bureau seulement) : jamais le message ni la raison donnée."""
     record(
@@ -545,26 +559,28 @@ def fire_alerts(dispatch_ids, now: datetime | None = None) -> int:
 
 
 @transaction.atomic
-def set_alert_delay(minutes: int, *, actor) -> NotificationSettings:
-    """Réglage de la Direction (FR-021, D-219) : vaut pour les envois suivants."""
+def set_alert_delay(minutes: int, *, actor) -> bool:
+    """Réglage de la Direction (FR-021, D-219) : vaut pour les envois suivants. Rend ``False``,
+    sans rien écrire, quand c'est déjà celui-là."""
     NotificationSettings.load()
     found = NotificationSettings.objects.select_for_update().get(pk=1)
     before = found.alert_delay
+    if before == minutes:
+        return False
     found.alert_delay = minutes
     found.updated_at = timezone.now()
     found.updated_by = actor
     found.save()
-    if before != minutes:
-        record(
-            "notifications.alert_delay",
-            actor=actor,
-            object_type="notifications",
-            object_id=1,
-            field="alert_delay",
-            old_value=before,
-            new_value=minutes,
-        )
-    return found
+    record(
+        "notifications.alert_delay",
+        actor=actor,
+        object_type="notifications",
+        object_id=1,
+        field="alert_delay",
+        old_value=before,
+        new_value=minutes,
+    )
+    return True
 
 
 def on_deactivated(user) -> None:

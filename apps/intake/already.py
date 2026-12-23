@@ -77,7 +77,7 @@ def when(intervention) -> str:
 
 
 def _others(order: ReceivedOrder):
-    return ReceivedOrder.objects.exclude(pk=order.pk).filter(main=None)
+    return ReceivedOrder.objects.orders().exclude(pk=order.pk)
 
 
 def already(order: ReceivedOrder, visible) -> Already:
@@ -89,7 +89,7 @@ def already(order: ReceivedOrder, visible) -> Already:
     if order.sha256:
         joined = _others(order).filter(sha256=order.sha256).exclude(intervention=None)
         same |= Q(pk__in=joined.values("intervention"))
-    found = visible.exclude(status=Status.ANNULEE)
+    found = visible.exclude(status=Status.ANNULEE).exclude(number__in=order.created_numbers)
     if key:
         found = found.annotate(reference_key=ReferenceKey(F("work_order_ref")))
         same |= Q(reference_key=key)
@@ -112,7 +112,11 @@ def already(order: ReceivedOrder, visible) -> Already:
 def known_references(orders) -> set[int]:
     """Bons d'une liste dont la référence est déjà celle d'une intervention pas annulée ou d'un
     bon reçu avant : « Déjà reçu » dans la liste, en deux requêtes."""
-    keys = {order.pk: reference_key(order.proposed_reference) for order in orders if order.is_open}
+    keys = {
+        order.pk: reference_key(order.proposed_reference)
+        for order in orders
+        if order.is_open and not order.created_numbers
+    }
     wanted = {key for key in keys.values() if key}
     if not wanted:
         return set()
@@ -124,9 +128,7 @@ def known_references(orders) -> set[int]:
         .values_list("key", flat=True)
     )
     first: dict[str, int] = {}
-    others = ReceivedOrder.objects.filter(main=None).annotate(
-        key=ReferenceKey(F("proposed_reference"))
-    )
+    others = ReceivedOrder.objects.orders().annotate(key=ReferenceKey(F("proposed_reference")))
     for key, pk in others.filter(key__in=wanted - taken).values_list("key", "pk"):
         first[key] = min(pk, first.get(key, pk))
     return {pk for pk, key in keys.items() if key and (key in taken or first.get(key, pk) != pk)}

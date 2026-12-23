@@ -30,7 +30,7 @@
     <h2 id="building-places">Logements et parties communes ({{ locations|length }})</h2>
     {% if locations %}
       <ul class="row-list">
-        {% for location in locations %}<li><a class="row-card" href="{% url 'directory:location' location.pk %}"><span class="row-card-title">{{ location.place }}</span></a></li>{% endfor %}
+        {% for location in locations %}<li><a class="row-card" href="{% url 'directory:location' location.pk %}"><span><span class="row-card-title">{{ location.place }}</span>{% if location.occupancy %}<span class="hint">{% dot %}{{ location.occupancy.person.name }}</span>{% endif %}</span></a></li>{% endfor %}
       </ul>
     {% else %}
       <p class="hint">Aucun lieu enregistré : ils sont ajoutés à la saisie d'une demande.</p>
@@ -38,4 +38,5 @@
   </section>
 
   {% for block in history %}{{ block }}{% endfor %}
+  {% if not removal.kept %}{% include "directory/_remove.html" %}{% endif %}
 {% endblock %}

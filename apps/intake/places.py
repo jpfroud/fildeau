@@ -16,7 +16,7 @@ from .body import is_politeness
 from .words import LEGAL_FORMS, MIN_NAME, Lines, fold, lines_of, sentences
 
 # Rue et numéro ---------------------------------------------------------------------------
-_TYPE = (
+TYPE = (
     r"(?:grand[ '-]?rue|rue|avenue|ave|av|chemin|chem|ch|route|rte|boulevard|boul|bld|bd|place|pl|"
     r"quai|promenade|prom|allee|impasse|imp|passage|sentier|ruelle|rampe|square|esplanade|cours|"
     r"clos|parc|voie|montee|faubourg|fbg|cite|carrefour|rond-point|terrasse|plateau)"
@@ -24,7 +24,7 @@ _TYPE = (
 _MONTH = r"(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)"
 _DATE = rf"\d{{1,2}}(?:er)?[ -]{_MONTH}(?![a-z])"
 # Nom de la voie, sans chiffre sauf une date (« rue du 31-Décembre ») : 60 signes au plus.
-_WAY = rf"\b{_TYPE}(?:\. ?| )(?:[^\d,;:()]|(?<=[ -]){_DATE}){{1,60}}?"
+_WAY = rf"\b{TYPE}(?:\. ?| )(?:[^\d,;:()]|(?<=[ -]){_DATE}){{1,60}}?"
 _STREET = re.compile(rf"({_WAY}),? ?(?=\d)(?!{_DATE})")
 _GRAND_RUE = re.compile(r"\b(grand[ '-]?rue),? (?=\d)")
 # « 14, chemin du Modèle – 1090 … », « au 42 rue du Courriel à … » : le numéro d'abord.
@@ -42,7 +42,7 @@ _NEXT_NUMBER = re.compile(r"(?: ?[-/] ?| et )(\d{1,3})[a-z]?(?![a-z0-9'.])")
 _UNIT = re.compile(
     rf" ?(?:(?:er|ere|e|eme|nd|nde)?\.? ?etages?|pieces?|pces?|heures?|h|jours?|{_MONTH})(?![a-z])"
 )
-_INNER_TYPE = re.compile(rf"(?<=[ '-]){_TYPE}(?:\. ?| )")
+_INNER_TYPE = re.compile(rf"(?<=[ '-]){TYPE}(?:\. ?| )")
 _ARTICLE_BEFORE = re.compile(r"(?:\b(?:du|de|des|la|le|les|au|aux)[ -]|\b[dl]'|-)$")
 # Mots qui commencent comme une voie sans en être une.
 _NOT_A_WAY = re.compile(

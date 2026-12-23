@@ -224,7 +224,7 @@ def test_existing_occupant_is_never_replaced_by_a_call(office, bureau):
     _created(response)
     assert logement.occupancies.get().person == occupant
     follow = office.get(response.url).content.decode()
-    assert "Nouvel occupant" in follow
+    assert "Autre Personne y habite maintenant" in follow  # la question est au bureau (D-782)
 
 
 def test_existing_building_is_not_changed_by_a_request(office):
@@ -254,10 +254,10 @@ def test_missing_information_is_explained_in_french(office):
         "Indiquez la rue.",
         "Indiquez le NPA.",
         "Indiquez la localité.",
-        "Indiquez l&#x27;étage ou le logement",
         "Décrivez la demande.",
     ):
         assert message in page, message
+    assert "Indiquez l&#x27;étage" not in page  # facultatif (D-737)
     assert not Intervention.objects.exists()
 
 
@@ -308,9 +308,14 @@ def test_concierge_of_the_building_is_reused_for_its_other_places(office):
             contact_role="concierge",
         )
     )
-    elsewhere = _created(_post(office, contact_name="Concierge Fictif", contact_role="concierge"))
     assert second.onsite_contact == first.onsite_contact
-    assert elsewhere.onsite_contact != first.onsite_contact
+    # Dans un autre immeuble : le même numéro, la même personne (R09-5) ; un autre, un homonyme.
+    concierge = {"contact_name": "Concierge Fictif", "contact_role": "concierge"}
+    elsewhere = _created(_post(office, **concierge))
+    assert elsewhere.onsite_contact == first.onsite_contact
+    away = {"street": "Rue des Homonymes", "contact_phone": "000 000 00 98"}
+    namesake = _created(_post(office, **concierge, **away))
+    assert namesake.onsite_contact != first.onsite_contact
 
 
 def test_longest_entries_are_recognised_the_second_time(office):

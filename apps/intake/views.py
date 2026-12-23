@@ -20,15 +20,16 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
+from apps.directory import pickers
 from apps.interventions import tracking
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.forms import RequestForm
-from apps.interventions.models import MAX_SUBJECT
+from apps.interventions.models import Priority
 from apps.interventions.views import request_form_page
 
-from . import second, services
-from .already import already, known_references
-from .body import KEPT, message_part
+from . import homes, offered, proposals, rows, second, services, titles
+from .already import already
+from .body import KEPT
 from .candidates import candidates, nearby
 from .forms import REPLACE, AttachForm, DismissForm, OtherDocumentsForm, UploadForm
 from .models import (
@@ -39,7 +40,6 @@ from .models import (
     OrderStatus,
     ReceivedOrder,
     Source,
-    without_reference,
 )
 from .people import same_name
 from .search import ALL, searched
@@ -80,7 +80,8 @@ STOPPED = (
 
 
 def _orders():
-    return ReceivedOrder.objects.select_related(
+    """Les bons ; une photo reçue avec l'un d'eux n'a pas de page à elle (R03-2)."""
+    return ReceivedOrder.objects.orders().select_related(
         "proposed_requester", "proposed_building", "intervention", "uploaded_by", "processed_by"
     )
 
@@ -103,20 +104,21 @@ def _banner(now):
 @office
 @require_GET
 def inbox(request):
-    """Bons à traiter, les plus anciens d'abord ; « Traités » et « Sans suite » (FR-014)."""
+    """Bons à traiter, les urgents puis les plus anciens d'abord ; « Traités » et « Sans suite »
+    (FR-014)."""
     state = request.GET.get("etat") or TO_PROCESS
     if state not in STATES and state != ALL:
         state = TO_PROCESS
-    # La liste ne montre ni le texte de l'e-mail ni le problème proposé : ils restent en base
-    # (revue technique R3).
-    listed = _orders().defer("message_text", "proposed_problem")
+    # La liste ne montre pas le texte de l'e-mail : il reste en base (revue technique R3).
+    listed = _orders().defer("message_text")
     if state == ALL:
         # Tous les bons, les plus récents d'abord : la liste du « Voir tout » de la recherche
         # globale (lot F8), sans onglet à elle.
         orders = listed.with_duplicates().order_by("-received_at", "-pk")
     elif state == TO_PROCESS:
         orders = listed.filter(status__in=STATES[state][1]).with_duplicates()
-        orders = orders.order_by("received_at", "pk")
+        # « Urgent » écrit sur le bon : en tête (R01-6, D-753).
+        orders = orders.order_by("-urgent", "received_at", "pk")
     else:
         orders = listed.filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("-processed_at", "-pk")
@@ -124,10 +126,8 @@ def inbox(request):
     search = (request.GET.get("q") or "").strip()[:100]
     orders = searched(orders, search)
     page = Paginator(orders, PAGE_SIZE).get_page(request.GET.get("page"))
-    known = known_references(page.object_list)
-    for order in page.object_list:
-        order.known = order.pk in known
-    counts = ReceivedOrder.objects.aggregate(
+    page.object_list = rows.prepared(list(page.object_list))
+    counts = ReceivedOrder.objects.orders().aggregate(
         **{
             key.replace("-", "_"): Count("pk", filter=Q(status__in=statuses))
             for key, (_, statuses) in STATES.items()
@@ -183,6 +183,7 @@ def upload(request):
 def detail(request, pk):
     """Fichier, provenance, propositions, doublon et actions possibles (FR-015)."""
     order = get_object_or_404(_orders().with_duplicates(), pk=pk)
+    proposals.recognise(order)
     duplicate = None
     if order.duplicate_of_id:
         duplicate = ReceivedOrder.objects.filter(pk=order.duplicate_of_id).first()
@@ -193,7 +194,9 @@ def detail(request, pk):
         "already": already(order, interventions_visible_to(request.user)),
         "joined": joined,
         "effects": services.detach_effects(order) if joined else [],
+        "offers": offered.offers(order) if order.is_open else [],
         "nearby": nearby(request.user, order),
+        "together": order.from_same_email(),
     }
     return render(request, "intake/detail.html", context)
 
@@ -226,7 +229,7 @@ def _open_order(request, pk, *, need_file: bool):
     """Bon encore à traiter, et que l'action accepte ; sinon un message et la fiche (FR-019).
 
     ``need_file`` : « Rattacher » demande un fichier ; « Créer l'intervention » accepte aussi
-    une ligne « aucune pièce jointe » (D-449, ``ReceivedOrder.can_create``)."""
+    un e-mail qui n'a que son texte (D-746, ``ReceivedOrder.can_create``)."""
     order = get_object_or_404(_orders(), pk=pk)
     if not order.is_open:
         status = order.get_status_display().lower()
@@ -235,6 +238,7 @@ def _open_order(request, pk, *, need_file: bool):
     if not (order.has_file if need_file else order.can_create):
         messages.info(request, services.no_file_message(order))
         return order, redirect("intake:detail", pk=order.pk)
+    proposals.recognise(order)
     return order, None
 
 
@@ -244,15 +248,27 @@ def _processed(request, order, error: ValidationError):
     return redirect("intake:detail", pk=order.pk)
 
 
-def _already_done(request, pk):
+def _already_done(request, pk, number: str = ""):
     """Bon traité par une autre personne pendant que celle-ci écrivait (R07-1, D-748) : qui l'a
     traité, l'intervention, et ce qui a été écrit ici et n'y est pas. Un second envoi de la même
-    personne, sans rien de plus, ouvre simplement son intervention."""
+    personne, sans rien de plus, ouvre simplement son intervention. ``number`` : l'intervention
+    d'une seule des demandes de l'e-mail, qui reste à traiter (R04-7)."""
     order = get_object_or_404(_orders(), pk=pk)
-    written = second.not_kept(request.POST, order.intervention)
-    if order.intervention and not written and order.processed_by_id == request.user.pk:
-        return redirect("interventions:detail", number=order.intervention.number)
-    context = {"order": order, "written": written, "files": bool(request.FILES)}
+    intervention, who = order.intervention, order.processed_by
+    if number:
+        found = interventions_visible_to(request.user).select_related("created_by")
+        intervention = get_object_or_404(found, number=number)
+        who = intervention.created_by
+    written = second.not_kept(request.POST, intervention)
+    if intervention and not written and who == request.user:
+        return redirect("interventions:detail", number=intervention.number)
+    context = {
+        "order": order,
+        "intervention": intervention,
+        "who": who,
+        "written": written,
+        "files": bool(request.FILES),
+    }
     return render(request, "intake/already_done.html", context, status=409)
 
 
@@ -274,35 +290,21 @@ def created_message(number: str, others: int, with_bon: bool = True) -> str:
     )
 
 
-# Préfixes d'une réponse ou d'un transfert, en tête de l'objet d'un e-mail.
-REPLY_PREFIXES = {"re", "tr", "fw", "fwd", "aw", "wg"}
-# Bords laissés quand l'objet est coupé.
-EDGES = " -–—:/|,;."
-
-
-def subject_for(order: ReceivedOrder) -> str:
-    """« Objet » de l'intervention d'après celui de l'e-mail (N-G13, liste t1 n° 7) : sans la
-    référence du bon (écrite à part) ni « RE : », « TR : » ou « Fwd : », coupé entre deux mots
-    sous 80 caractères. Vide pour un bon déposé à la main."""
-    text = " ".join(order.subject.split())
-    head, sep, rest = text.partition(":")
-    while sep and head.strip().lower() in REPLY_PREFIXES:
-        text = rest.strip()
-        head, sep, rest = text.partition(":")
-    text = without_reference(text, order.proposed_reference)
-    if len(text) > MAX_SUBJECT:
-        cut = text[: MAX_SUBJECT + 1].rsplit(" ", 1)[0]
-        text = cut if cut != text[: MAX_SUBJECT + 1] else text[:MAX_SUBJECT]
-    return text.strip(EDGES)
-
-
 def initial_for(order: ReceivedOrder) -> dict:
-    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; objet de
-    l'e-mail ; contact sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone,
-    l'étage et la description (spéc. 026, data-model.md « Formulaire prérempli »)."""
+    """Formulaire de la V1 prérempli : demandeur connu, ou nouveau s'il est écrit sur le bon
+    (R01-7, R04-6) ; immeuble connu ou adresse lue, référence ; titre ; contact sur place, son
+    rôle (« Occupant » s'il n'est pas lu), son téléphone, l'étage et la description (spéc. 026,
+    data-model.md « Formulaire prérempli »). Le technicien lit le titre et la description : le
+    problème seul, jamais le texte brut de l'e-mail (R04-2, D-743)."""
     initial = dict(RequestForm.INITIAL)
     if order.proposed_requester_id:
         initial["requester_id"] = order.proposed_requester_id
+    else:
+        initial |= {
+            f"requester_{part}": value
+            for part in ("name", "kind", "phone", "email")
+            if (value := getattr(order, f"read_requester_{part}"))
+        }
     if order.proposed_building_id:
         initial["building_id"] = order.proposed_building_id
     elif order.proposed_street:
@@ -312,17 +314,24 @@ def initial_for(order: ReceivedOrder) -> dict:
             "postal_code": order.proposed_postal_code,
             "city": order.proposed_city,
         }
+    # Le locataire connu dans cet immeuble, ou un nouveau logement à son nom (R01-11, R01-12).
+    home = homes.home_of(order)
+    if home.location:
+        initial["location_id"] = home.location.pk
+    # Le concierge de l'immeuble reste choisi ; le bon en nomme un autre : « Remplacer » (R01-13).
+    known = order.proposed_building.concierge if order.proposed_building else None
+    if known and not same_name(known.name, order.proposed_concierge_name):
+        initial["concierge_id"] = known.pk
     if order.proposed_reference:
         initial["work_order_ref"] = order.proposed_reference
-    description = order.proposed_problem
-    if not description and not order.has_file and order.message_text:
-        description = message_part(order.message_text)
+    if order.urgent:
+        initial["priority"] = Priority.URGENT
     # Chaque saut de ligne part en CR LF (deux caractères) : la description préremplie tient
     # dans ses 5 000 caractères une fois envoyée (revue GStack, I1).
-    description = description[:KEPT]
+    description = titles.told_problem(order)[:KEPT]
     description = description[: KEPT - description.count("\n")]
     for name, value in (
-        ("subject", subject_for(order)),
+        ("subject", titles.proposed_title(order)),
         ("contact_name", order.proposed_contact_name),
         ("contact_role", order.proposed_contact_role),
         ("contact_phone", order.proposed_contact_phone),
@@ -330,6 +339,8 @@ def initial_for(order: ReceivedOrder) -> dict:
         ("concierge_name", order.proposed_concierge_name),
         ("concierge_phone", order.proposed_concierge_phone),
         ("floor", order.proposed_floor),
+        # « 42 », « porte 12 », « gauche » : l'étage à part (R01-5).
+        ("designation", order.proposed_lodging or home.designation),
         ("description", description),
     ):
         if value:
@@ -337,16 +348,31 @@ def initial_for(order: ReceivedOrder) -> dict:
     return initial
 
 
+def named_by(order: ReceivedOrder) -> str:
+    """Devant l'autre concierge écrit, à côté de celui de l'immeuble (R01-13)."""
+    return "Le bon nomme" if order.has_file else "L'e-mail nomme"
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def create_request(request, pk):
     """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001) ; d'un bon avec
-    fichier, ou d'une ligne « aucune pièce jointe » d'après le texte de l'e-mail (D-449)."""
+    fichier, ou d'après le texte de l'e-mail (D-746)."""
     if request.method == "POST" and services.is_processed(pk):
         return _already_done(request, pk)
     order, refused = _open_order(request, pk, need_file=False)
     if refused:
         return refused
+    # « ?adresse=2 » : une autre des adresses du bon, ou des demandes de l'e-mail (D-742, D-752).
+    rank = offered.asked(order, request.GET.get("adresse"))
+    if number := offered.number_of(order, rank):
+        if request.method == "POST":
+            return _already_done(request, pk, number)
+        return redirect("interventions:detail", number=number)
+    if rank and "adresse" in request.GET:
+        offered.choose(order, rank)
+    left = offered.left(order, rank)
+    keep = request.method != "POST" or "keep_email" in request.POST
     form = RequestForm(request.POST or None, initial=initial_for(order))
     files = OtherDocumentsForm(request.POST or None, request.FILES or None, formats_above=True)
     if request.method == "POST" and form.is_valid() and files.is_valid():
@@ -360,16 +386,22 @@ def create_request(request, pk):
                 actor=request.user,
                 shown=files.cleaned_data["shown"],
                 has_prices=files.cleaned_data["has_prices"],
+                rank=rank,
+                keep=keep and left > 0,
             )
         except ValidationError as error:
             if error.code == services.PROCESSED:
-                return _already_done(request, pk)
+                order.refresh_from_db()
+                return _already_done(request, pk, offered.number_of(order, rank))
             if error.code == services.NO_FILE:
                 return _processed(request, order, error)
             form.add_error(None, error)
         else:
             others = len(added) - (1 if had_file else 0)
-            messages.success(request, created_message(intervention.number, others, had_file))
+            said = created_message(intervention.number, others, had_file)
+            if keep and left:
+                said += " L'e-mail reste à traiter pour ses autres demandes."
+            messages.success(request, said)
             return redirect("interventions:detail", number=intervention.number)
     return request_form_page(
         request,
@@ -379,7 +411,40 @@ def create_request(request, pk):
         title="Créer l'intervention",
         order=order,
         already=already(order, interventions_visible_to(request.user)),
+        named_by=named_by(order),
+        home=homes.home_of(order) if request.method == "GET" else None,
+        offers=offered.offers(order, rank),
+        left=left,
+        keep=keep,
     )
+
+
+@office
+@require_GET
+def choose_address(request, pk, rank):
+    """Une des adresses d'un bon, en un toucher (R01-1, D-742) : l'adresse remplit « Lieu », ce qui
+    est déjà écrit ailleurs dans le formulaire reste. L'étage et le logement écrits suivent."""
+    order = get_object_or_404(_orders(), pk=pk)
+    if not 0 < rank <= len(order.proposed_addresses):
+        raise Http404
+    address, building = offered.located(order, rank)
+    typed = {name: request.GET.get(name, "")[:200] for name in ("floor", "designation")}
+    typed["kind"] = request.GET.get("location_kind", "")
+    order.proposed_building = building
+    # Rien n'a été changé à la main : le logement connu du locataire est choisi (R01-11).
+    read = (order.proposed_floor, order.proposed_lodging)
+    as_read = (typed["floor"], typed["designation"]) == read
+    place = homes.home_of(order).location if as_read else None
+    chosen = [
+        pickers.building_picker(selected=building, values=address.as_dict()),
+        pickers.location_picker(building=building, selected=place, values=typed, oob=True),
+    ]
+    if known := building.concierge if building else None:
+        named = {"name": order.proposed_concierge_name, "phone": order.proposed_concierge_phone}
+        values = {} if same_name(known.name, named["name"]) else named
+        chosen.append(pickers.person_picker("concierge", selected=known, values=values, oob=True))
+    context = {"pickers": chosen, "named_by": named_by(order)}
+    return render(request, "directory/pickers/fragment.html", context)
 
 
 def _contact_question(order, intervention):
@@ -473,7 +538,7 @@ def dismiss(request, pk):
 @require_POST
 def restore(request, pk):
     """« Remettre à traiter » un bon classé sans suite (FR-018)."""
-    order = get_object_or_404(ReceivedOrder, pk=pk)
+    order = get_object_or_404(_orders(), pk=pk)
     try:
         services.restore(order, actor=request.user)
     except ValidationError as error:
@@ -487,7 +552,7 @@ def restore(request, pk):
 def detach(request, pk):
     """« Détacher ce bon » (décision 25 du plan commun, D-442) : depuis sa page ou la fiche de
     l'intervention ; le bon revient « À traiter » avec son fichier, prêt à être rattaché."""
-    order = get_object_or_404(ReceivedOrder.objects.select_related("intervention"), pk=pk)
+    order = get_object_or_404(_orders(), pk=pk)
     number = order.intervention.number if order.intervention else ""
     effects = services.detach_effects(order) if order.intervention else []
     try:
@@ -511,9 +576,8 @@ def mailbox(request):
     context = {"state": state, "status": status}
     if status != MAILBOX_OFF:
         context["received"] = (
-            ReceivedOrder.objects.filter(
-                source=Source.EMAIL, received_at__gte=now - timedelta(days=30)
-            )
+            ReceivedOrder.objects.orders()
+            .filter(source=Source.EMAIL, received_at__gte=now - timedelta(days=30))
             .exclude(sha256="")
             .count()
         )

@@ -5,7 +5,8 @@
 {% block content %}
   {# Fiche d'un article (FR-020) : carte (nom, famille, emplacement, stock en grand, unité, seuil, état), gestes, les dix derniers mouvements puis « Voir tout » (décision 9) : tous, par pages de 50. Aucun prix (FR-027). #}
   <div class="page-head">
-    <a class="back" href="{% url 'stock:index' %}"><span class="visually-hidden">Retour au dépôt</span></a>
+    {# La liste d'où l'on vient, sa famille, ses filtres et sa page compris (R51-8). #}
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
     <h1 id="stock-article-name" class="page-title i-box">{{ article.name }}</h1>
   </div>
   <section class="card stock-card" aria-labelledby="stock-article-name">
@@ -13,9 +14,9 @@
       <p class="stock-card-meta">{{ article.family.name }}{% if article.location %}{% dot %}{{ article.location }}{% endif %}</p>
       {% if article.is_archived %}<span class="status status--off">Archivé</span>{% elif article.is_negative %}<span class="status status--late">Stock négatif</span>{% elif article.is_low %}<span class="status status--warn">À racheter</span>{% endif %}
     </div>
-    <p class="stock-card-qty{% if article.is_negative %} is-negative{% endif %}"><span class="stock-card-number">{{ article.quantity|qty }}</span> {{ article.unit }}</p>
+    <p class="stock-card-qty{% if article.is_negative %} is-negative{% endif %}"><span class="stock-card-number">{{ article.quantity|qty }}</span> {{ article.unit|agreed:article.quantity }}</p>
     <dl class="stock-card-facts">
-      <div><dt>Seuil d'alerte</dt><dd>{% if article.threshold is None %}Aucun : alerte seulement en stock négatif{% else %}{{ article.threshold|qty }} {{ article.unit }}{% endif %}</dd></div>
+      <div><dt>Seuil d'alerte</dt><dd>{% if article.threshold is None %}Aucun : alerte seulement en stock négatif{% else %}{{ article.threshold|amount:article.unit }}{% endif %}</dd></div>
       {% if article.is_archived %}<div><dt>Archivé</dt><dd>le {{ article.archived_at|date:"d.m.Y" }}{% if article.archived_by %} par {{ article.archived_by|short_name }}{% endif %}</dd></div>{% endif %}
     </dl>
     <div class="actions stock-actions">

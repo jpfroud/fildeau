@@ -1,7 +1,8 @@
 """Tableau « Sans bon reçu » (US2, FR-005, data-model.md « Tableau Sans bon reçu »).
 
 Les interventions que le bureau voit, sauf les annulées, sans aucune pièce jointe « Bon de
-travail » gardée : une référence du bon écrite sans fichier joint ne suffit pas.
+travail » gardée : une référence du bon écrite sans fichier joint ne suffit pas. Ni les entretiens,
+qui n'ont jamais de bon, ni les commandes arrivées par un e-mail sans pièce jointe (D-778).
 « Reçue depuis » : jours depuis la réception de la demande, comptés en heure suisse. Les
 colonnes de son tableau Excel (rang 8, D-470) : date d'intervention (celle de « Suivi »),
 travail, numéro de facture ; à l'écran, « Intervention » ne montre que le rendez-vous (D-586).
@@ -17,7 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.directory.models import RequesterKind
-from apps.interventions import planning, tracking
+from apps.interventions import extensions, planning, tracking
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.models import Assignment, Attachment, AttachmentKind, Status
 from apps.interventions.templatetags.intervention_ui import TONES
@@ -48,6 +49,7 @@ TABLE = Table(
     # Cahier de recette : rien ne dit « tout a son bon » quand il n'y a rien.
     empty="Aucune intervention sans bon de travail pour ces filtres.",
     nothing="Aucune intervention pour l'instant.",
+    start=("interventions:create", "Nouvelle intervention"),
 )
 # R-89 : « Sans bon depuis : N'importe quand », pas « Toutes ».
 SINCE = [("", "N'importe quand"), *((str(days), f"Plus de {days} jours") for days in (7, 14, 30))]
@@ -78,7 +80,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         intervention=OuterRef("pk"), kind=AttachmentKind.BON, removed_at__isnull=True
     )
     queryset = (
-        interventions_visible_to(user)
+        extensions.expecting_order(interventions_visible_to(user))
         .exclude(status=Status.ANNULEE)
         .filter(~Exists(kept_orders))
         .annotate(intervention_date=tracking.INTERVENTION_DATE)

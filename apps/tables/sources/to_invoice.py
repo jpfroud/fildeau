@@ -38,6 +38,7 @@ TABLE = Table(
     order="asc",
     empty="Rien à facturer pour ces filtres.",
     nothing="Rien à facturer pour l'instant.",
+    start=("billing:tracking", "Voir le suivi"),
     related=("billing:to_invoice", "Facturer depuis la page « À facturer »"),
 )
 TYPES = [("", "Tous"), ("interventions", "Interventions"), ("chantiers", "Chantiers")]

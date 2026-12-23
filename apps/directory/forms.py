@@ -3,8 +3,11 @@
 import re
 
 from django import forms
+from django.urls import reverse
+from django.utils.html import format_html
 
 from apps.core.seen import SeenMixin
+from apps.core.templatetags.texts import de
 
 from . import normalize, pickers, services
 from .models import Building, Location, LocationKind, Person, Requester, RequesterKind
@@ -23,7 +26,9 @@ def clean_postal_code(value: str) -> str:
 
 class PhoneField(forms.CharField):
     """Le champ de téléphone de tous les formulaires : la règle de ``normalize.phone`` (R56-10,
-    D-732), avant le contrôle de la longueur."""
+    D-732), avant le contrôle de la longueur, et le clavier du téléphone (P43-9)."""
+
+    widget = forms.TelInput
 
     def to_python(self, value):
         return normalize.phone(super().to_python(value))
@@ -53,6 +58,12 @@ class RequesterForm(SeenMixin, forms.ModelForm):
         }
 
 
+def _already(text: str, kind: str, same):
+    """Un doublon : ce qui existe déjà, avec le lien vers sa fiche (R09-13)."""
+    url = reverse(f"directory:{kind}", args=[same.pk])
+    return format_html('{} : <a href="{}">{}</a>.', text, url, getattr(same, "place", "") or same)
+
+
 class BuildingForm(SeenMixin, forms.ModelForm):
     optional_fields = ("managing_agency",)
     # Concierge de l'immeuble (demande A10, D-617) : choisi ou écrit, comme le contact sur place.
@@ -66,6 +77,7 @@ class BuildingForm(SeenMixin, forms.ModelForm):
         # « N° », comme dans « Nouvelle intervention » : « Numéro (facultatif) » passait sur deux
         # lignes au téléphone, et le champ descendait sous celui de la rue (constat R09-17).
         labels = {"number": "N°", "postal_code": "NPA", "managing_agency": "Régie"}
+        widgets = {"postal_code": forms.TextInput(attrs={"inputmode": "numeric"})}
         error_messages = {
             "street": {"required": "Indiquez la rue."},
             "postal_code": {"required": "Indiquez le NPA."},
@@ -89,9 +101,10 @@ class BuildingForm(SeenMixin, forms.ModelForm):
         parts = [cleaned.get(name, "") for name in ("street", "number", "postal_code", "city")]
         if all(parts[i] for i in (0, 2, 3)):
             key = normalize.building_key(*parts)
-            if Building.objects.filter(normalized_key=key).exclude(pk=self.instance.pk).exists():
+            known = Building.objects.filter(normalized_key=key).exclude(pk=self.instance.pk)
+            if same := known.first():
                 raise forms.ValidationError(
-                    "Cette adresse existe déjà dans le répertoire : corrigez plutôt cet immeuble."
+                    _already("Cette adresse existe déjà dans le répertoire", "building", same)
                 )
         self._clean_concierge(cleaned)
         return cleaned
@@ -148,16 +161,18 @@ class LocationForm(SeenMixin, forms.ModelForm):
         elif not floor_key and not designation_key:
             self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
         elif (
-            Location.objects.filter(
-                building=self.instance.building,
+            same := Location.objects.filter(
+                building=self.instance.building_id,
                 kind=self.instance.kind,
                 floor_key=floor_key,
                 designation_key=designation_key,
             )
             .exclude(pk=self.instance.pk)
-            .exists()
+            .first()
         ):
-            raise forms.ValidationError("Ce lieu existe déjà dans cet immeuble.")
+            raise forms.ValidationError(
+                _already("Ce lieu existe déjà dans cet immeuble", "location", same)
+            )
         return cleaned
 
 
@@ -172,35 +187,159 @@ class PersonForm(SeenMixin, forms.ModelForm):
         error_messages = {"name": {"required": "Indiquez le nom."}}
 
 
+def _date_input() -> forms.DateInput:
+    return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+
+
 class OccupantForm(forms.Form):
-    """Nouvel occupant d'un logement : l'occupation en cours est close à sa date d'entrée."""
+    """Nouvel occupant d'un logement : celui qui habite là ce jour-là sort à sa date d'entrée.
 
-    optional_fields = ("phone",)
+    La personne se choisit ou s'écrit comme le contact d'une intervention (R09-5). Une entrée avant
+    celle du dernier occupant demande de corriger aussi la sienne, sur la même page (R09-4) : celle
+    d'une personne venue d'un bon est le jour du bon, pas le jour où elle a emménagé."""
 
-    person = forms.ModelChoiceField(
-        queryset=Person.objects.all(), required=False, widget=forms.HiddenInput
-    )
-    name = forms.CharField(label="Nom", max_length=200, required=False)
-    phone = PhoneField(label="Téléphone", max_length=50, required=False)
+    # Une page ouverte avant la mise en ligne envoie encore ces noms (D-071).
+    FORMER_NAMES = {"person": "contact_id", "name": "contact_name", "phone": "contact_phone"}
+
+    contact_id = forms.CharField(required=False)
+    contact_name = forms.CharField(required=False, max_length=200)
+    contact_phone = PhoneField(required=False, max_length=50)
     start_date = forms.DateField(
         label="Date d'entrée",
-        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        widget=_date_input(),
         error_messages={"required": "Indiquez la date d'entrée."},
     )
+    previous_start = forms.DateField(required=False, widget=_date_input())
 
-    def __init__(self, *args, location, **kwargs):
+    def __init__(self, data=None, *args, location, **kwargs):
         self.location = location
-        super().__init__(*args, **kwargs)
+        # Le dernier entré, quand sa date est à corriger : son champ se montre.
+        self.previous = None
+        if data is not None and "contact_id" not in data and "contact_name" not in data:
+            data = data.copy()
+            for former, name in self.FORMER_NAMES.items():
+                data[name] = data.get(former, "")
+        super().__init__(data, *args, **kwargs)
 
     def clean(self):
         cleaned = super().clean()
-        if not cleaned.get("person") and not normalize.text(cleaned.get("name")):
-            self.add_error("name", "Indiquez le nom du nouvel occupant.")
+        pk = pickers.parse_id(cleaned.get("contact_id"))
+        cleaned["person"] = Person.objects.filter(pk=pk).first() if pk else None
+        if pk and cleaned["person"] is None:
+            self.add_error("contact_id", GONE_PERSON)
+        elif not pk and not normalize.text(cleaned.get("contact_name")):
+            self.add_error("contact_name", "Indiquez le nom du nouvel occupant.")
         if start_date := cleaned.get("start_date"):
-            try:
-                services.check_new_occupant(self.location, start_date)
-            except forms.ValidationError as error:
-                self.add_error("start_date", error)
+            self._clean_order(cleaned, start_date)
+        return cleaned
+
+    def _clean_order(self, cleaned, start_date) -> None:
+        last = services.last_entered(self.location)
+        if last is None or start_date >= last.start_date:
+            return
+        if cleaned["person"] == last.person:
+            self.add_error("start_date", entered_before(last))
+            return
+        self.previous = last
+        shown = self["previous_start"]
+        shown.label = f"Date d'entrée {de(last.person.name)}"
+        moved = cleaned.get("previous_start")
+        if moved is None:
+            # Sa date d'aujourd'hui, à corriger ; un refus de saisie garde le sien.
+            shown.field.widget.attrs["value"] = f"{last.start_date:%Y-%m-%d}"
+            if "previous_start" not in self.errors:
+                self.add_error(
+                    "start_date", f"{_since(last)} : corrigez aussi sa date d'entrée, ci-dessous."
+                )
+        elif moved > start_date:
+            self.add_error(
+                "previous_start",
+                f"Au plus tard le {start_date:%d.%m.%Y}, l'entrée du nouvel occupant.",
+            )
+        else:
+            for text in occupancy_errors(last, moved, last.end_date).values():
+                self.add_error("previous_start", text)
+
+    def picker(self) -> pickers.Picker:
+        """Sélecteur de la personne : celle qui est choisie, ou ce qui vient d'être écrit."""
+        pk = pickers.parse_id(self["contact_id"].value())
+        names = {"id": "contact_id", "name": "contact_name", "phone": "contact_phone"}
+        return pickers.contact_picker(
+            selected=Person.objects.filter(pk=pk).first() if pk else None,
+            values={short: self[f"contact_{short}"].value() or "" for short in ("name", "phone")},
+            errors={
+                short: self.errors[name] for short, name in names.items() if name in self.errors
+            },
+        )
+
+
+def _since(occupancy) -> str:
+    """« Mme Modèle habite là depuis le 10.01.2026 » ; « habitait », si elle en est partie."""
+    there = services.current_occupancy(occupancy.location) == occupancy
+    verb = "habite" if there else "habitait"
+    return f"{occupancy.person.name} {verb} là depuis le {occupancy.start_date:%d.%m.%Y}"
+
+
+def _dates_link(occupancy):
+    """« Corriger ses dates » : la page des dates de cet occupant."""
+    url = reverse("directory:occupancy_update", args=[occupancy.pk])
+    return format_html('<a href="{}">Corriger ses dates</a>', url)
+
+
+def entered_before(occupancy):
+    """Refus d'une entrée avant celle de cet occupant : où corriger la sienne d'abord (R09-4)."""
+    return format_html("{}. {}", _since(occupancy), _dates_link(occupancy))
+
+
+def occupancy_errors(occupancy, start_date, end_date) -> dict:
+    """Ce qui empêche ces dates : une sortie avant l'entrée, l'occupant d'avant recouvert, ou celui
+    d'après déjà entré ; chaque refus mène aux dates à corriger d'abord (R09-4)."""
+    before, after = services.neighbours(occupancy)
+    if before and start_date < before.start_date:
+        return {"start_date": entered_before(before)}
+    if end_date and end_date < start_date:
+        return {"end_date": "La sortie ne peut pas précéder l'entrée."}
+    if after and (start_date > after.start_date or end_date is None or end_date > after.start_date):
+        late = "start_date" if start_date > after.start_date else "end_date"
+        return {
+            late: format_html(
+                "{} y entre le {} : indiquez ce jour-là au plus tard. {}",
+                after.person.name,
+                f"{after.start_date:%d.%m.%Y}",
+                _dates_link(after),
+            )
+        }
+    return {}
+
+
+class OccupancyForm(SeenMixin, forms.Form):
+    """Dates d'un occupant corrigées, ou son départ noté (R09-4, D-782)."""
+
+    optional_fields = ("end_date",)
+
+    start_date = forms.DateField(
+        label="Entrée",
+        widget=_date_input(),
+        error_messages={"required": "Indiquez la date d'entrée."},
+    )
+    end_date = forms.DateField(
+        label="Sortie",
+        required=False,
+        widget=_date_input(),
+        help_text="Vide tant que la personne habite là.",
+    )
+
+    def __init__(self, *args, occupancy, **kwargs):
+        self.occupancy = occupancy
+        saved = {"start_date": occupancy.start_date, "end_date": occupancy.end_date}
+        super().__init__(*args, initial=saved, **kwargs)
+
+    def clean(self):
+        cleaned = super().clean()
+        if (start_date := cleaned.get("start_date")) and "end_date" not in self.errors:
+            errors = occupancy_errors(self.occupancy, start_date, cleaned.get("end_date"))
+            for name, text in errors.items():
+                self.add_error(name, text)
         return cleaned
 
 

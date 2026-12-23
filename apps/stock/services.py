@@ -89,6 +89,8 @@ def take(*, actor, article, quantity, unit, token, intervention=None, worksite=N
         raise PermissionDenied
     quantity = parse_quantity(quantity)
     unit = squeeze(unit)
+    if refusal := display.whole_refusal(quantity, unit):
+        raise ValidationError(refusal)
     target = (getattr(intervention, "pk", None), getattr(worksite, "pk", None))
     try:
         with transaction.atomic():
@@ -274,6 +276,13 @@ FIELD_LABELS = {
 }
 
 
+SAME_MOMENT = (
+    "Quelqu'un vient de modifier cet article. Rien n'est enregistré : vérifiez, puis enregistrez "
+    "de nouveau."
+)
+COUNT_AGAIN = "L'unité change : comptez le stock et redites le seuil dans la nouvelle."
+
+
 class StaleArticleError(ValidationError):
     """Écran de modification périmé : une autre modification, un archivage ou une réactivation
     est passé depuis son ouverture (FR-006)."""
@@ -289,11 +298,22 @@ def _check_texts(**texts) -> None:
         raise ValidationError(errors)
 
 
-def _check_start(quantity: Decimal) -> None:
+def _check_whole(unit: str, **quantities) -> None:
+    """Pièces, boîtes, rouleaux et sacs : des nombres entiers (D-690), dits près de leur champ."""
+    errors = {
+        name: refusal
+        for name, quantity in quantities.items()
+        if (refusal := display.whole_refusal(quantity, unit))
+    }
+    if errors:
+        raise ValidationError(errors)
+
+
+def _check_start(quantity: Decimal, field: str = "quantity") -> None:
     if quantity < 0:
-        raise ValidationError({"quantity": NEGATIVE})
+        raise ValidationError({field: NEGATIVE})
     if quantity > LIMIT:
-        raise ValidationError({"quantity": TOO_LARGE})
+        raise ValidationError({field: TOO_LARGE})
 
 
 @contextmanager
@@ -400,6 +420,7 @@ def create_article(*, actor, family, name, unit, quantity, threshold=None, locat
     _check_texts(name=name, unit=unit, location=location)
     quantity = Decimal(quantity)
     _check_start(quantity)
+    _check_whole(unit, quantity=quantity, threshold=threshold)
     locked = _locked_family(family.pk)
     _check_duplicate(locked, name)
     with _unique_as(ARTICLE_UNIQUE, {"name": ARTICLE_TAKEN}):
@@ -425,18 +446,53 @@ def create_article(*, actor, family, name, unit, quantity, threshold=None, locat
         actor=actor,
         object_type=ARTICLE_TYPE,
         object_id=article.pk,
-        new_value=f"{display.quantity_text(quantity)} {unit}",
+        new_value=display.amount_text(quantity, unit),
     )
     return article
 
 
+def recounts(article: Article) -> bool:
+    """Changer l'unité de cet article demande de recompter (R51-5, D-693) : il a un stock ou un
+    seuil, et leurs nombres ne veulent plus rien dire dans une autre unité."""
+    return bool(article.quantity) or article.threshold is not None
+
+
+def _recounted(locked: Article, counted: Decimal | None, unit: str, seen: int | None) -> Decimal:
+    """Le stock redit dans la nouvelle unité, refusé comme un inventaire si un mouvement est
+    passé depuis l'ouverture ; 0 quand il n'y avait rien à redire."""
+    if counted is None:
+        if recounts(locked):
+            raise ValidationError({"unit": COUNT_AGAIN})
+        return Decimal(0)
+    if seen is not None and last_movement(locked) != seen:
+        raise StockChangedError(stock_changed(locked))
+    _check_start(counted, "stock")
+    _check_whole(unit, stock=counted)
+    if abs(counted - locked.quantity) > LIMIT:
+        raise ValidationError({"stock": TOO_LARGE})
+    return counted
+
+
 def update_article(
-    article: Article, *, actor, version: int, family, name, unit, threshold, location
+    article: Article,
+    *,
+    actor,
+    version: int,
+    family,
+    name,
+    unit,
+    threshold,
+    location,
+    counted: Decimal | None = None,
+    seen: int | None = None,
 ) -> list[str]:
-    """Famille, nom, unité, seuil et emplacement ; jamais le stock (FR-006). Refusée si l'écran
-    est périmé ; rend les éléments changés (rien n'est écrit s'il n'y en a aucun)."""
+    """Famille, nom, unité, seuil et emplacement (FR-006). Le stock ne se corrige pas ici, sauf
+    avec l'unité (D-693) : ``counted`` le redit dans la nouvelle, et l'histoire de l'article garde
+    un mouvement « Unité changée ». Refusée si l'écran est périmé ; rend les éléments changés
+    (rien n'est écrit s'il n'y en a aucun)."""
     name, unit, location = squeeze(name), squeeze(unit), squeeze(location)
     _check_texts(name=name, unit=unit, location=location)
+    _check_whole(unit, threshold=threshold)
     current = Article.objects.filter(pk=article.pk).values_list("family_id", flat=True).first()
     arrival = _locked_family(family.pk) if family.pk != current else None
     locked = Article.objects.select_for_update().select_related("family").get(pk=article.pk)
@@ -460,11 +516,26 @@ def update_article(
     if "family" in changed or "name" in changed:
         _check_duplicate(target, name, exclude=locked.pk)
     before = {key: _shown(key, getattr(locked, key)) for key in changed}
+    recount = None
+    if "unit" in changed:
+        stock = _recounted(locked, counted, unit, seen)
+        recount = Movement(
+            article=locked,
+            kind=Kind.UNIT,
+            quantity=stock - locked.quantity,
+            unit=unit,
+            balance=stock,
+            note=display.amount_text(locked.quantity, locked.unit),
+            actor=actor,
+        )
+        locked.quantity = stock
     for key in changed:
         setattr(locked, key, values[key])
     locked.version += 1
     with _unique_as(ARTICLE_UNIQUE, {"name": ARTICLE_TAKEN}):
         locked.save()
+    if recount is not None:
+        recount.save()
     for key in changed:
         record(
             "stock.article.update",
@@ -514,7 +585,7 @@ class StockChangedError(ValidationError):
 def stock_changed(article: Article) -> str:
     return (
         "Le stock a changé pendant votre saisie : il est maintenant de "
-        f"{display.quantity_text(article.quantity)} {article.unit}. Vérifiez votre comptage, "
+        f"{display.amount_text(article.quantity, article.unit)}. Vérifiez votre comptage, "
         "puis recommencez."
     )
 
@@ -530,6 +601,7 @@ def entry(article: Article, *, actor, quantity, unit, note="") -> Movement:
     depuis l'ouverture (revue R3) ; jamais d'alerte (le stock monte), la ligne « À racheter »
     déjà reçue suit (D-687)."""
     quantity = Decimal(quantity)
+    _check_whole(unit, quantity=quantity)
     locked = Article.objects.select_for_update().get(pk=article.pk)
     if locked.unit != unit:
         raise ValidationError({"quantity": UNIT_CHANGED})
@@ -556,6 +628,7 @@ def count(article: Article, *, actor, counted, unit, seen: int, note="") -> Move
     un mouvement est passé depuis l'ouverture (``seen``) ou si l'unité a changé ; alerte
     possible (R6), jamais pour un article archivé (revue R7)."""
     counted = Decimal(counted)
+    _check_whole(unit, quantity=counted)
     locked = Article.objects.select_for_update().get(pk=article.pk)
     if last_movement(locked) != seen:
         raise StockChangedError(stock_changed(locked))

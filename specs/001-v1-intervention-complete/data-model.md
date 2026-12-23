@@ -1,6 +1,6 @@
 # Data Model — V1 (phase 1)
 
-Noms de code en anglais, libellés en français. Clés primaires entières auto-incrémentées. Horodatages en UTC, affichage en Europe/Zurich. Aucune suppression physique des objets métier : désactivation, statut ou marque de retrait. Les livraisons indiquent quand chaque modèle apparaît ; une migration ne fait qu'ajouter (FR-019).
+Noms de code en anglais, libellés en français. Clés primaires entières auto-incrémentées. Horodatages en UTC, affichage en Europe/Zurich. Aucune suppression physique des objets métier : désactivation, statut ou marque de retrait ; seules exceptions, dans le répertoire, une fiche à laquelle rien ne se rattache (D-784) et un occupant enregistré par erreur (D-782), avec une ligne au journal. Les livraisons indiquent quand chaque modèle apparaît ; une migration ne fait qu'ajouter (FR-019).
 
 ## L0
 
@@ -15,7 +15,7 @@ Noms de code en anglais, libellés en français. Clés primaires entières auto-
 | `must_change_password` | booléen | Vrai après création ou réinitialisation par la Direction |
 | `provisional_since` | horodatage (migration `accounts/0004`) | Mot de passe provisoire donné le ; ne compte que tant que `must_change_password` est vrai, 30 jours (D-556). Heure de la migration pour les comptes déjà créés, remplie par la base elle-même si la version précédente écrit un compte |
 | `password_failures`, `last_password_failure_at` | petit entier positif (0) et horodatage, nullable (migration `accounts/0004`) | Essais faux de suite du mot de passe actuel, demandé pour le changer : attente de D-555 ; remis à zéro par un essai juste ou un nouveau mot de passe provisoire |
-| `is_active` | booléen | Faux = connexion et sessions refusées ; l'historique reste attribué |
+| `is_active` | booléen | Faux = connexion et sessions refusées, la raison dite après le mot de passe juste seulement (D-722) ; l'historique reste attribué |
 | `sessions_revoked_at` | horodatage, nullable | Posé par « Fermer les sessions », par la réinitialisation du mot de passe et quand le compte reçoit le rôle Bureau ou Direction (D-551) ; toute session ouverte avant est refusée (revue D6) |
 | `email` | texte, facultatif | Non utilisé en V1 |
 | `is_staff`, `is_superuser` | booléens hérités | Faux pour tous les comptes de l'interface ; administration Django désactivée sur le dev partagé |
@@ -28,7 +28,7 @@ Invariants : un compte `technicien` n'a jamais accès aux écrans du bureau, que
 |---|---|---|
 | `at` | horodatage | Défaut : maintenant |
 | `actor` | FK User, nullable | Nul pour une action système (commande, migration) |
-| `action` | texte court | Ex. `account.create`, `account.role_change`, `account.deactivate`, `account.password_reset`, `account.sessions_closed` ; `auth.login_refused` (bon mot de passe d'un compte qui n'entre plus, avec la raison, D-556), `auth.current_password_failed` et `auth.current_password_throttled` (essai faux du mot de passe actuel, essai refusé par l'attente avec l'heure de reprise, D-555) ; en L1+ `intervention.update`, `attachment.remove`… |
+| `action` | texte court | Ex. `account.create`, `account.role_change`, `account.deactivate`, `account.password_reset`, `account.sessions_closed` ; `auth.login_refused` (bon mot de passe d'un compte qui n'entre plus, avec la raison, D-556 ; compte désactivé compris, D-722), `auth.current_password_failed` et `auth.current_password_throttled` (essai faux du mot de passe actuel, essai refusé par l'attente avec l'heure de reprise, D-555) ; en L1+ `intervention.update`, `attachment.remove`… |
 | `object_type`, `object_id` | texte, texte | Objet concerné |
 | `field` | texte, facultatif | Élément modifié |
 | `old_value`, `new_value` | texte, facultatif | Jamais de mot de passe ni de secret |
@@ -57,11 +57,11 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Person (occupant ou contact)
 
-`name`, `name_key` (nom normalisé, indexé), `phone`, `email` (facultatif), `notes`. Coordonnées corrigeables ou effaçables (FR-053) sans supprimer la personne liée aux interventions ; le journal note l'élément modifié sans ses valeurs (D-027).
+`name`, `name_key` (nom normalisé, indexé), `phone`, `email` (facultatif), `notes`. Coordonnées corrigeables ou effaçables (FR-053) sans supprimer la personne liée aux interventions ; le journal note l'élément modifié sans ses valeurs (D-027). Écrite avec le même nom et le même numéro, une personne est reprise, jamais créée deux fois (D-782).
 
 ### directory.Occupancy (occupation)
 
-`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777).
+`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777). Ses dates se corrigent (`occupancy.update` au journal), et une ligne enregistrée par erreur se retire de la base (`occupancy.remove`, avec le nom, le lieu et les dates ; D-782).
 
 ### interventions.Intervention
 
@@ -128,7 +128,7 @@ Photos du terrain (L3, D-038) : des `Attachment` de nature `photo`, visibles par
 
 ### core.SiteSettings (réglages, L1)
 
-Instance unique (identifiant 1, contrainte en base) : `company_name`, `logo` (image PNG, JPEG ou WebP de 2 Mo et 16 millions de points au plus (D-057), nom de fichier généré). Créée au premier enregistrement de `/reglages/`, jamais à la lecture.
+Instance unique (identifiant 1, contrainte en base) : `company_name` (80 lettres au plus dans le formulaire, D-716), `logo` (image PNG, JPEG ou WebP de 2 Mo et 4 000 points de côté au plus (D-057, D-716), lue en entier avant d'être gardée, nom de fichier généré ; gardée telle quelle, ses versions pour l'écran et pour le papier sont calculées, D-715). Créée au premier enregistrement de `/reglages/`, jamais à la lecture.
 
 Journal (L1) : les actions sur une demande et ses pièces jointes portent `object_type = intervention` et l'identifiant de la demande (le journal d'une intervention se lit d'une seule requête, L4) ; celles du répertoire portent le type de la fiche (`requester`, `building`, `location`, `person`, `occupancy`).
 

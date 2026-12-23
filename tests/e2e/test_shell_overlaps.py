@@ -85,7 +85,9 @@ BOXES = """() => {
     return {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
   };
   const brand = document.querySelector('.site-header .brand');
+  // La goutte cachée du plus petit téléphone (D-716) n'a pas de boîte : elle ne compte pas.
   const parts = [brand, ...brand.querySelectorAll('.brand-logo, .brand-mark, .brand-name')]
+    .filter((element) => element.getClientRects().length)
     .filter((element) => !element.classList.contains('visually-hidden'))
     .map(box);
   const union = parts.reduce((a, b) => ({
@@ -174,6 +176,34 @@ def test_the_wave_of_the_menu_stays_under_its_last_link(page: Page, username: st
                 streak = wave.bounding_box()
                 where = f"{width} × {height}, {last} {state}"
                 assert streak["y"] + streak["height"] <= height, f"{where} : traînée coupée"
+
+
+NAME_LINES = """() => {
+  const name = document.querySelector('.site-header .brand-name');
+  const own = name.getBoundingClientRect(), block = name.parentElement.getBoundingClientRect();
+  return {
+    lines: own.height / parseFloat(getComputedStyle(name).lineHeight),
+    whole: own.top >= block.top - 0.5 && own.bottom <= block.bottom + 0.5,
+  };
+}"""
+
+
+def test_a_long_company_name_takes_three_whole_lines_in_the_menu(page: Page):
+    """R57-6 (D-716) : sans logo, trois lignes du nom au plus au-dessus du menu, puis « … » ; la
+    quatrième se voyait tranchée. À la hauteur des maquettes, et sur un écran bas."""
+    _login(page, "direction.demo")
+    for width, height in sorted(MOCKUP_SIZES):
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(f"{BASE_URL}/")
+        for text, most in (
+            (LONG_NAME, 3),
+            ("Entreprise Fictive de Sanitaire " * 3, 3),
+            ("Exemple", 1),
+        ):
+            page.evaluate(BRAND, {"kind": "name", "text": text})
+            found = page.evaluate(NAME_LINES)
+            where = f"{width} × {height}, {text[:12]} : {found}"
+            assert found["whole"] and round(found["lines"], 1) <= most, where
 
 
 @pytest.mark.parametrize("touch", [False, True], ids=["souris", "doigt"])

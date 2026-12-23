@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from django.urls import reverse
 from django.utils import timezone
 
-from . import search
+from . import normalize, search
 from .models import COMMON_PLACES, LocationKind, Occupancy, Requester, RequesterKind
 from .services import current_occupants
 
@@ -163,6 +163,15 @@ class Picker:
             else (self.values.get("name"), self.values.get("phone"))
         )
         return ", ".join(" ".join(text.split()) for text in told if text and text.strip())
+
+    @property
+    def other(self) -> bool:
+        """Quelqu'un d'autre est écrit à côté de la personne choisie : un bon nomme un autre
+        concierge que celui de l'immeuble (constat R01-13)."""
+        name = str(self.values.get("name") or "").strip()
+        if self.selected is None or not name:
+            return False
+        return normalize.name_key(name) != normalize.name_key(self.selected.name)
 
     @property
     def who_kind(self) -> str:

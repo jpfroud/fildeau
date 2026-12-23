@@ -30,6 +30,7 @@ ORDER = (
     "immeubles",
     "demandeurs",
     "personnes",
+    "entreprises",
     "employes",
     "depot",
     "bons",
@@ -86,6 +87,19 @@ def registered() -> tuple[str, ...]:
 
 def providers() -> list[tuple[str, Provider]]:
     return [(key, _providers[key]) for key in ORDER if key in _providers]
+
+
+_closest = None
+
+
+def register_closest(find) -> None:
+    """Qui propose des noms quand rien n'est trouvé (« Vouliez-vous dire : … ? », R09-9)."""
+    global _closest
+    _closest = find
+
+
+def closest(text: str) -> list[str]:
+    return _closest(text) if _closest else []
 
 
 # Correspondance du texte ------------------------------------------------------------------

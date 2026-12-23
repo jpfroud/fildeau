@@ -28,6 +28,8 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
   et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
 - ``presences`` : état du jour de chaque employé (D-181), pour le point vert de sa ligne au
   tableau de bord (s1-13, lot L8), une lecture par page.
+- ``email_order`` : commande arrivée par un e-mail sans pièce jointe, que les bons reçus gardent ;
+  avec les entretiens, ``expecting_order`` dit de qui on attend encore un bon (D-778).
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -35,11 +37,13 @@ Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'ava
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from django.utils.html import format_html_join
 from django.utils.safestring import SafeString
 
 from .appointments import Appointment
+from .models import Kind
 
 URGENT = "urgent"
 # Travail déjà fait, noté après coup (spéc. 023, D-461) : planifié puis terminé dans le même
@@ -397,6 +401,37 @@ def presences(workers: Iterable, day) -> dict[int, object]:
     for reader in _presence_readers:
         found.update(reader(employees, day))
     return found
+
+
+@dataclass(frozen=True)
+class EmailOrder:
+    """Commande arrivée par un e-mail sans pièce jointe : l'heure de l'e-mail et sa page."""
+
+    at: datetime
+    url: str
+
+
+# (identifiants des interventions commandées ainsi, en sous-requête ; commande d'une intervention)
+EmailOrders = tuple[Callable[[], object], Callable[..., EmailOrder | None]]
+_email_orders: list[EmailOrders] = []
+
+
+def register_email_orders(ordered: Callable[[], object], of: Callable[..., EmailOrder | None]):
+    if (ordered, of) not in _email_orders:
+        _email_orders.append((ordered, of))
+
+
+def expecting_order(queryset):
+    """Celles dont le bon doit encore arriver (R08-3, R06-7, D-778) : ni un entretien, qui n'en a
+    jamais, ni une commande arrivée par un e-mail sans pièce jointe."""
+    queryset = queryset.exclude(kind=Kind.ENTRETIEN)
+    for ordered, _ in _email_orders:
+        queryset = queryset.exclude(pk__in=ordered())
+    return queryset
+
+
+def email_order(intervention) -> EmailOrder | None:
+    return next((order for _, of in _email_orders if (order := of(intervention))), None)
 
 
 @contextmanager

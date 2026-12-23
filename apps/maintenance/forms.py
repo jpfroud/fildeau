@@ -39,6 +39,8 @@ KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
 REQUESTER_DETAILS = ("name", "kind", "phone", "email")
 GONE = "Ce demandeur n'est plus dans le répertoire : recherchez-le à nouveau."
 LOCATION_MISSING = "Choisissez le lieu de l'entretien."
+# La même phrase dans l'aperçu et au refus (R08-7).
+PAST_DUE = "Cette date est passée : mettez aujourd'hui pour une visite en retard."
 # Paramètre de « Ajouter cette adresse » dans l'adresse de la page, puis champ caché (D-431).
 NEW_PLACE = "nouvelle"
 # Unités dans l'ordre d'usage : un entretien revient le plus souvent tous les 6 ou 12 mois ;
@@ -226,11 +228,7 @@ class RuleForm(DirectoryChoices, forms.Form):
             return cleaned
         changed = self._rhythm_changed(cleaned)
         if changed and next_due < self.today:
-            self.add_error(
-                "next_due",
-                "La prochaine échéance est aujourd'hui ou plus tard : les échéances passées ne "
-                "sont pas rattrapées.",
-            )
+            self.add_error("next_due", PAST_DUE)
             return cleaned
         ends_on = cleaned.get("ends_on")
         # Fin comparée à la prochaine échéance effective, nouvelle comprise (revue technique

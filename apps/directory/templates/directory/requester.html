@@ -48,4 +48,5 @@
       </ul>
     </section>
   {% endif %}
+  {% if not removal.kept %}{% include "directory/_remove.html" %}{% endif %}
 {% endblock %}

@@ -211,6 +211,7 @@ def test_the_order_of_the_groups_is_fixed():
         "immeubles",
         "demandeurs",
         "personnes",
+        "entreprises",
         "employes",
         "depot",
         "bons",
@@ -343,4 +344,5 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
         "Groupes de discussion",
     ):
         assert f'class="search-group-name">{title}<' in page, title
-    assert len(full) - len(empty) <= len(search.providers()) + 2
+    # Une lecture par groupe ; pour les personnes, deux de plus : qui elles sont (R09-21).
+    assert len(full) - len(empty) <= len(search.providers()) + 3

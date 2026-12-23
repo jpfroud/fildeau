@@ -81,7 +81,7 @@ def test_the_requester_sheet_lists_its_interventions_newest_first(office, bureau
     Intervention.objects.filter(pk=older.pk).update(created_at=MOMENT - timedelta(days=3))
     other = factories.intervention(bureau, requester_=factories.requester(name="Sacha Exemple"))
     page = _requester_page(office, regie)
-    block = page[page.index('id="requester-interventions-title"') :]
+    block = page[page.index('id="history-title"') :]
     assert "Interventions (2)" in block
     assert block.index(newer.number) < block.index(older.number)
     assert "Robinet fictif qui goutte" in block and "Fuite fictive au 2e" in block
@@ -103,7 +103,7 @@ def test_only_the_latest_are_listed_with_the_count_and_the_tracking_link(
     for days, item in enumerate(reversed(made)):
         Intervention.objects.filter(pk=item.pk).update(created_at=MOMENT - timedelta(days=days))
     page = _requester_page(office, regie)
-    block = page[page.index('id="requester-interventions-title"') :]
+    block = page[page.index('id="history-title"') :]
     assert "Interventions (3)" in block and "Les 2 plus récentes." in block
     assert made[0].number not in block
     url = reverse("billing:tracking") + "?etat=toutes&amp;demandeur=Exemple+G%C3%A9rance+SA"

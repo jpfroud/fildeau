@@ -97,7 +97,7 @@ def nearby(user, order) -> list:
         return []
     if not (order.proposed_building_id or order.proposed_requester_id or order.proposed_reference):
         return []
-    found = interventions_visible_to(user)
+    found = interventions_visible_to(user).exclude(number__in=order.created_numbers)
     close = found.annotate(nearness=_nearness(order, found)).filter(nearness__lt=OTHERS)
     close = close.select_related("requester", "location__building")
     return list(close.order_by("nearness", "-created_at", "-pk")[:NEARBY])

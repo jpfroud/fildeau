@@ -87,9 +87,15 @@ def _add_subcontractor(
     expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Sous-traitants")
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
     expect(page.get_by_role("heading", name="Ajouter un sous-traitant")).to_be_visible()
+    # L'identifiant suit le prénom et le nom, comme pour un employé, puis reste celui du bureau.
+    proposed = page.get_by_label(_label("Identifiant"))
+    page.get_by_label(_label("Prénom")).press_sequentially("Zoé")
+    page.get_by_label(_label("Nom de famille")).press_sequentially("d'Exemple")
+    expect(proposed).to_have_value("zoe.d-exemple")
+    proposed.fill(username)
     page.get_by_label(_label("Prénom")).fill(first)
     page.get_by_label(_label("Nom de famille")).fill(last)
-    page.get_by_label(_label("Identifiant")).fill(username)
+    expect(proposed).to_have_value(username)
     if trade:
         page.get_by_label("Nouvelle entreprise", exact=True).check()
         page.get_by_label(_label("Nom de la nouvelle entreprise")).fill(company)
@@ -175,7 +181,8 @@ def _activate_two_factor(page: Page) -> pyotp.TOTP:
     page.get_by_label(_label("Code à 6 chiffres")).fill(totp.now())
     page.get_by_role("button", name="Activer").click()
     expect(page.get_by_role("heading", name="Vos codes de secours")).to_be_visible()
-    page.get_by_role("link", name="J'ai noté mes codes").click()
+    page.get_by_label("Je les ai gardés dans un endroit sûr").check()
+    page.get_by_role("button", name="J'ai noté mes codes").click()
     return totp
 
 
@@ -291,7 +298,11 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     phone.get_by_role("button", name="Enregistrer l'observation").click()
     expect(phone.get_by_text("Observation enregistrée.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")
-    phone.get_by_role("link", name=re.compile("^Annoncer la fin")).first.click()
+    announce = phone.get_by_role("link", name=re.compile("^Annoncer la fin")).first
+    if not announce.is_visible():  # une étape à venir : dans « ⋯ » (D-803)
+        his = phone.locator(".ws-step", has_text=f"Carrelage {token}")
+        his.locator(".ws-gestures > summary").click()
+    announce.click()
     expect(phone.get_by_role("heading", name="Annoncer la fin")).to_be_visible()
     _accessible(phone)
     end = _today() + timedelta(days=10)

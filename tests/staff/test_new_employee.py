@@ -130,8 +130,8 @@ def test_the_page_starts_with_the_person(client):
     ]
     assert order == sorted(order)
     assert page.index("La personne") < page.index("Sa connexion")
-    # La proposition pendant la saisie suit la même règle que le serveur (new_employee.js).
+    # La proposition pendant la saisie suit la même règle que le serveur (propose_username.js).
     assert 'data-username-from="id_first_name id_last_name"' in page
-    assert "staff/new_employee" in page
-    script = Path("apps/staff/static/staff/new_employee.js").read_text(encoding="utf-8")
+    assert "accounts/propose_username" in page
+    script = Path("apps/accounts/static/accounts/propose_username.js").read_text(encoding="utf-8")
     assert "[^a-z0-9]+" in script and 'normalize("NFD")' in script

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load static stock_ui texts %}
-{% block title %}J'ai pris au dépôt{% endblock %}
+{% block title %}{% if family_title %}{{ family_title }}{% else %}J'ai pris au dépôt{% endif %}{% endblock %}
 {% block content %}
   {# Écran du téléphone comme s1-07 et s1-08 : chercher, toucher l'article, saisir la quantité, dire pour quoi (FR-008, SC-002). Aucun prix (FR-027). #}
   <div class="page-head">
     <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
-    <h1 class="i-box">J'ai pris au dépôt</h1>
+    <h1 class="i-box stock-title">{% if family_title %}{{ family_title }}{% else %}J'ai pris au dépôt{% endif %}</h1>
     {# Pour quoi l'on prend, quand on vient d'une fiche ou d'un chantier (T-A2) ; l'article choisi, la ligne « Pour » le dit et suit un autre choix. #}
     {% if article %}{% elif target.job %}{% include "interventions/_head_context.html" with intervention=target.job %}{% elif target.site %}{% include "core/_head_context.html" with work=target.site.name street=target.site.building.street_line %}{% endif %}
   </div>
@@ -50,7 +50,9 @@
     {% include "interventions/field/_errors.html" %}
     <form method="get" action="{% url 'stock:take' %}" class="take-search" role="search">
       {% for name, value in keep.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-      <label for="take-q">Chercher un article</label>
+      {# Dans une famille, on cherche quand même dans tout le dépôt, et le champ le dit (D-695) ; vidé, il rend la famille. #}
+      {% if family %}<input type="hidden" name="famille" value="{{ family.pk }}">{% endif %}
+      <label for="take-q">{% if family %}Chercher dans tout le dépôt{% else %}Chercher un article{% endif %}</label>
       <div class="take-search-row">
         <input type="search" id="take-q" name="q" value="{{ q }}" autocomplete="off" enterkeyhint="search" hx-get="{% url 'stock:take' %}" hx-trigger="input changed delay:300ms, search" hx-target="#take-results" hx-sync="this:replace" hx-include="closest form">
         <button type="submit" class="secondary">Chercher</button>

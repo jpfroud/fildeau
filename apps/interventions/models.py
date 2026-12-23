@@ -12,7 +12,7 @@ from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
 from .appointments import Appointment, AppointmentSlot, long_date
-from .text import headline, used_label
+from .text import headline, unit_text, used_label
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 MAX_SUBJECT = 80
@@ -514,9 +514,10 @@ class Attachment(models.Model):
 
     @property
     def has_thumbnail(self) -> bool:
-        """Photo du terrain, réduite en JPEG à l'envoi : le serveur en tire une vignette
-        (D-147). Les autres pièces gardent leur tuile à icône."""
-        return self.kind == AttachmentKind.PHOTO and self.content_type == "image/jpeg"
+        """Le serveur en tire une vignette (D-147) : photo du terrain, réduite en JPEG à l'envoi,
+        ou photo JPEG jointe par le bureau (recette R10-13, D-765). Les autres pièces (un PDF,
+        une image d'un autre format) gardent leur tuile à icône."""
+        return self.content_type == "image/jpeg"
 
 
 class Assignment(models.Model):
@@ -742,7 +743,7 @@ class MaterialLine(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.quantity_display} {self.unit} · {self.label}"
+        return f"{self.quantity_display} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def is_removed(self) -> bool:

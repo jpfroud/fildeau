@@ -36,7 +36,7 @@ class ArticleSearch:
         hits = [
             Hit(
                 article.name,
-                f"{article.family.name} · {display.quantity_text(article.quantity)} {article.unit}",
+                f"{article.family.name} · {display.amount_text(article.quantity, article.unit)}",
                 reverse("stock:article", args=[article.pk]),
                 "i-box",
             )

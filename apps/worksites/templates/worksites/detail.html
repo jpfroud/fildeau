@@ -18,21 +18,19 @@
       {% include "worksites/_photo.html" with card=card %}
       <div class="ws-card-text">
         <h2 id="ws-name">{{ card.name }}</h2>
-        <p class="ws-number">{{ card.number }}</p>
         <p class="ws-line i-pin">{{ card.place }}</p>
         <p class="ws-line i-calendar">{{ card.period }}</p>
+        {# Le numéro et l'itinéraire depuis l'adresse (lien des interventions, D-487), sur une ligne sous les dates (D-803). #}
+        <p class="ws-way"><span class="ws-number">{{ card.number }}</span> <a href="{{ route }}" target="_blank" rel="noopener noreferrer">Itinéraire<span class="visually-hidden"> vers {{ card.place }} (ouvre le service de cartes)</span></a></p>
       </div>
     </div>
-    {# Lot L5 (rang 12, D-487) : itinéraire depuis l'adresse (lien des interventions) et contact sur place, pour toute l'équipe. #}
-    <div class="ws-reach">
-      {% if sheet.contact_name or sheet.contact_phone %}
+    {# Contact sur place (D-487), pour toute l'équipe : son nom, son numéro et « Appeler » sur une rangée. #}
+    {% if sheet.contact_name or sheet.contact_phone %}
+      <div class="ws-reach">
         <p class="ws-contact i-user"><span class="ws-contact-label">Contact sur place</span> <span class="ws-contact-who">{% if sheet.contact_name %}<span>{{ sheet.contact_name }}</span>{% endif %}{% if sheet.contact_phone %} <span class="ws-contact-phone">{{ sheet.contact_phone }}</span>{% endif %}</span></p>
-      {% endif %}
-      <div class="ws-reach-actions">
-        <a class="button secondary i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer">Itinéraire<span class="visually-hidden"> vers {{ card.place }} (ouvre le service de cartes)</span></a>
         {% if sheet.contact_phone %}<a class="button call i-phone" href="{{ sheet.contact_phone|tel_href }}">Appeler<span class="visually-hidden"> {{ sheet.contact_name|default:"le contact sur place" }}</span></a>{% endif %}
       </div>
-    </div>
+    {% endif %}
     {% if office.facts %}
       <dl class="ws-key-facts">
         {% for fact in office.facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}{% if fact.alert %} <span class="ws-key-alert i-alert">{{ fact.alert }}</span>{% endif %}</dd></div>{% endfor %}
@@ -73,14 +71,15 @@
     <section class="ws-steps-block" aria-labelledby="ws-steps-title">
       <h2 id="ws-steps-title" class="visually-hidden">Étapes</h2>
       {% if sheet.steps %}
-        <ol class="ws-steps{% if office %} ws-steps--office{% endif %}">
+        <ol class="ws-steps">
           {% for step in sheet.steps %}{% include "worksites/_step.html" %}{% endfor %}
         </ol>
       {% else %}
         <p class="hint">Aucune étape pour l'instant.{% if office and not sheet.frozen %} Ajoutez la première avec « Ajouter une étape ».{% endif %}</p>
       {% endif %}
-      {% if office and not sheet.frozen %}<p class="ws-add-step"><a class="button secondary i-plus" href="{% url 'worksites:step_add' number %}">Ajouter une étape</a></p>{% endif %}
       {% include "worksites/_actions.html" %}
+      {# Après les quatre tuiles, comme s1-10 (R33-9, D-803) ; « Décaler la suite » (R32-1, D-801) : quand le client reporte les travaux. #}
+      {% if office and not sheet.frozen %}<p class="ws-add-step"><a class="button secondary i-plus" href="{% url 'worksites:step_add' number %}">Ajouter une étape</a>{% if sheet.can_shift %} <a class="button secondary i-calendar" href="{% url 'worksites:steps_shift' number %}">Décaler la suite</a>{% endif %}</p>{% endif %}
       {% if sheet.observations %}
         <h3 class="ws-sub">Observations du chantier</h3>
         <ul class="ws-notes">{% for note in sheet.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>

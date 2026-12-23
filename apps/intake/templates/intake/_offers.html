@@ -1,0 +1,20 @@
+{% load texts %}{% comment %}
+Plusieurs adresses sur un même bon (R01-1, D-742) ou plusieurs demandes dans un e-mail (R04-7,
+D-752) : chacune en un toucher. Dans le formulaire (``creating``), une adresse d'un PDF remplit
+« Lieu » sans rien changer d'autre ; une demande d'un e-mail rouvre le formulaire, tout y change.
+{% endcomment %}{% if offers %}
+<div class="notice offers" role="note">
+  {% if order.has_several_requests %}
+    <p><strong>{{ offers|length }} adresses dans cet e-mail :</strong> une intervention pour chacune.</p>
+  {% else %}
+    <p><strong>Plusieurs adresses sur ce bon :</strong> touchez celle des travaux.</p>
+  {% endif %}
+  <ul class="offer-list">
+    {% for offer in offers %}
+      <li>{% if offer.number %}<span class="offer-done">{{ offer.text }}{% dot %}<a href="{% url 'interventions:detail' offer.number %}">{{ offer.number }}</a></span>
+        {% elif offer.current and order.has_several_requests %}<span class="offer-done" aria-current="true"><strong>{{ offer.text }}</strong><span class="hint">{% dot %}ci-dessous</span></span>
+        {% else %}<a class="button secondary" href="{% url 'intake:create_request' order.pk %}?adresse={{ offer.rank }}"{% if creating and not order.has_several_requests %} hx-get="{% url 'intake:choose_address' order.pk offer.rank %}" hx-target="#picker-building" hx-swap="outerHTML" hx-include="[name='floor'], [name='designation'], [name='location_kind']"{% endif %}>{{ offer.text }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}

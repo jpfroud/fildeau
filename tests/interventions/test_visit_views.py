@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
-from apps.interventions import fieldwork, visits
+from apps.interventions import billing, fieldwork, photos, visits
 from apps.interventions.models import (
     Intervention,
     Status,
@@ -24,7 +24,7 @@ from apps.interventions.models import (
     VisitProof,
     VisitSignature,
 )
-from tests import factories, field_ends, pages
+from tests import factories, field_ends, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -190,8 +190,48 @@ def test_material_and_duration_lead_to_their_entry_when_empty(field, planned):
     row = f'<a class="row-link" href="{material}">Aucun matériel noté<span class="row-add">'
     assert row in page
     hours = _url("hours", planned) + "?retour=fin"
-    assert f'<a class="duration duration-add" href="{hours}">' in _recap(page)
+    assert f'<a class="duration duration-add" href="{hours}" data-worker-only>' in _recap(page)
     assert "À saisir" in _recap(page) and "Aucune" not in _recap(page)
+
+
+def _worker_only(page: str) -> list[str]:
+    """Les balises que « Le client signe » cache (site.css) : leur nom, leur id ou leur classe."""
+    tags = re.findall(r"<(\w+)([^>]*\bdata-worker-only\b[^>]*)>", page)
+    names = []
+    for tag, attributes in tags:
+        found = re.search(r'aria-labelledby="([^"]+)"', attributes) or re.search(
+            r'class="([^"]+)"', attributes
+        )
+        names.append(found.group(1) if found else tag)
+    return names
+
+
+def test_the_client_page_leaves_out_what_only_the_worker_needs(field, planned, technicien, today):
+    """Recette R13-3, R13-4 (D-761) : pendant que le client signe, ni rappel ni lien de l'ouvrier
+    (durée « À saisir », crayon, « Saisir », « Ajouter une photo », « À compléter avant
+    d'envoyer ») ni carte vide ; une carte remplie reste, sans son lien."""
+    empty = _worker_only(field.get(_url("visit", planned)).content.decode())
+    assert empty == [
+        "duration duration-add",
+        "travaux",
+        "report-edit i-pen",
+        "photos-passage",
+        "li",
+        "materiel",
+        "heures",
+        "see-all",
+        "notice end-reminders",
+    ]
+    _hours(planned, technicien, today)
+    fieldwork.save_report(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        text="Joint changé.",
+        base=fieldwork.fingerprint(""),
+    )
+    filled = _worker_only(field.get(_url("visit", planned)).content.decode())
+    assert filled == ["report-edit i-pen", "photos-passage", "li", "materiel", "see-all"]
 
 
 def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, today):
@@ -199,6 +239,35 @@ def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, t
     recap = _recap(field.get(_url("visit", planned)).content.decode())
     assert '<strong class="duration-value">1 h 30</strong>' in recap
     assert "duration-add" not in recap
+
+
+def test_a_reopened_intervention_says_what_the_signed_report_holds(
+    field, planned, technicien, bureau
+):
+    """Recette R19-1 (D-762) : rouverte, l'intervention garde sa photo et son matériel dans le
+    rapport déjà signé ; le nouveau rapport le dit (jamais « Photos (0) » sans un mot) et ne
+    les reprend pas, comme les heures « depuis le dernier passage »."""
+    page = field.get(_url("visit", planned)).content.decode()
+    assert "Déjà dans" not in page  # aucun passage encore
+    reduced = photos.reduce(files.image("chantier.jpg", "JPEG", (64, 48)))
+    fieldwork.add_photos(planned, [reduced], actor=technicien, token=uuid.uuid4())
+    fieldwork.add_material(
+        planned, actor=technicien, token=uuid.uuid4(), quantity="1", unit="pce", label="Joint"
+    )
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
+    planned.refresh_from_db()
+    billing.apply(planned, billing.REOPEN, actor=bureau, version=planned.version)
+    signed = timezone.localdate(Visit.objects.get(intervention=planned).recorded_at)
+    page = field.get(_url("visit", planned)).content.decode()
+    photos_card = page[page.index('id="photos-passage"') : page.index('id="materiel"')]
+    assert "Photos (0)</h2>" in photos_card
+    assert f'<p class="hint already">Déjà dans le rapport du {signed:%d.%m} : 1 photo.</p>' in (
+        photos_card
+    )
+    material = page[page.index('id="materiel"') : page.index('id="heures"')]
+    line = f"Déjà dans le rapport du {signed:%d.%m} : 1 ligne de matériel."
+    assert f'<p class="hint already">{line}</p>' in material
+    assert "Aucun matériel noté" in material and "Joint" not in material
 
 
 def test_the_recap_writes_the_street_and_the_town(field, planned):

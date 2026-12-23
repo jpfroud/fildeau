@@ -151,9 +151,8 @@ def test_his_list_names_the_step_to_follow_and_never_an_amount(
         end=date(2026, 12, 18),
     )
     page = subcontractor_client.get(LIST).content.decode()
-    assert (
-        '<span class="ws-row-focus">Étape 1 sur 1 : Carrelage, jusqu&#x27;au 18.12</span>' in page
-    )
+    own = '<span class="ws-row-focus">Votre étape : Carrelage, du 14.12 au 18.12</span>'
+    assert own in page.replace("\u00a0", " ")
     pages.assert_absent(page, (*HIDDEN, "CHF", "déjà versé"), LIST)
     form = subcontractor_client.get(reverse("worksites:deposit_add", args=[site.number]))
     assert form.status_code == 403

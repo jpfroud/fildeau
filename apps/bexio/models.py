@@ -8,6 +8,7 @@ réutilise jamais un lien ni un brouillon de la première.
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class ConnectionState(models.TextChoices):
@@ -113,6 +114,9 @@ class DraftProblem(models.TextChoices):
     STATUS_DIFFERS = "status_differs", "Statut différent dans Fildeau"
     CONTACT_MISSING = "contact_missing", "Contact introuvable dans bexio"
     DUPLICATE = "duplicate", "Plusieurs factures de même référence"
+    # Heures, matériel ou destinataire changés entre le brouillon et la facture (R21-3, D-840) :
+    # le bureau le marque vu.
+    MODIFIED = "modified", "Modifiée après le brouillon"
 
 
 class Draft(models.Model):
@@ -177,6 +181,16 @@ class Draft(models.Model):
 
     def __str__(self):
         return f"Brouillon bexio {self.document_nr or self.api_reference}"
+
+    @property
+    def in_progress(self) -> bool:
+        """Un geste prépare ce brouillon en ce moment ; sinon, « en préparation » veut dire que
+        bexio n'a pas répondu : à réessayer (R21-4)."""
+        return (
+            self.state == DraftState.PENDING
+            and self.claimed_until is not None
+            and self.claimed_until > timezone.now()
+        )
 
 
 class DepositOutcome(models.TextChoices):

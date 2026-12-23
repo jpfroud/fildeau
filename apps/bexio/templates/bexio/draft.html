@@ -12,9 +12,11 @@
     <p class="hint">{{ plan.title }}{% dot %}Fildeau crée un brouillon ; les prix, la TVA et l'envoi restent dans bexio.</p>
     {% if existing %}
       <section class="card bx-existing" aria-labelledby="bx-existing">
-        <h2 class="card-title i-receipt" id="bx-existing">Déjà préparée</h2>
-        {% if existing.state == "pending" %}
-          <p class="notice" role="status">Préparation en cours ou interrompue : un nouvel essai reprend le brouillon s'il existe déjà dans bexio, sans en créer un second.</p>
+        <h2 class="card-title i-receipt" id="bx-existing">{% if existing.in_progress %}Préparation en cours{% elif existing.state == "pending" %}À réessayer{% else %}Déjà préparée{% endif %}</h2>
+        {% if existing.in_progress %}
+          <p class="notice" role="status">Quelqu'un prépare cette facture en ce moment. Attendez une minute, puis rechargez.</p>
+        {% elif existing.state == "pending" %}
+          <p class="notice" role="status">bexio n'a pas répondu la dernière fois. Un nouvel essai reprend le brouillon s'il existe déjà dans bexio, sans en créer un second.</p>
         {% else %}
           <p>Brouillon n° <strong>{{ existing.document_nr }}</strong> du {{ existing.prepared_at|date:"d.m.Y" }} par {{ existing.prepared_by.display_name|default:"—" }}.</p>
         {% endif %}
@@ -43,8 +45,8 @@
         <p>« {{ plan.recipient.name }} », destinataire de la facture, n'est relié à aucun contact bexio : rien ne peut être créé.</p>
         {% if usable %}
           <div class="actions">
-            <a class="button secondary i-search" href="{% url 'bexio:contact_search' plan.recipient.pk %}?q={{ plan.recipient.name|urlencode }}">Relier à un contact bexio</a>
-            <a class="button secondary i-plus" href="{% url 'bexio:contact_create' plan.recipient.pk %}">Créer dans bexio</a>
+            <a class="button secondary i-search" href="{% url 'bexio:contact_search' plan.recipient.pk %}?pour={{ item.number }}&amp;q={{ plan.recipient.name|urlencode }}">Relier à un contact bexio</a>
+            <a class="button secondary i-plus" href="{% url 'bexio:contact_create' plan.recipient.pk %}?pour={{ item.number }}">Créer dans bexio</a>
           </div>
         {% endif %}
       </section>

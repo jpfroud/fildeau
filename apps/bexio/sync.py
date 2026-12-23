@@ -24,7 +24,7 @@ from apps.worksites.models import Deposit, Worksite
 
 from . import connection as bexio_connection
 from .client import BexioError, Deadline, bexio_id, bexio_status, read_amount, read_id
-from .drafts import CLAIM
+from .drafts import CLAIM, changes, intervention_plan
 from .models import (
     ConnectionState,
     DepositCheck,
@@ -55,7 +55,8 @@ BUTTON = Limits(reads=30, seconds=15)  # « Relire bexio maintenant »
 @dataclass
 class Result:
     state: str = "ok"  # « off », « renew », « paused », « ok » ; « stopped » : panne en cours
-    read: int = 0
+    read: int = 0  # lectures faites dans bexio, acomptes et paiements compris
+    drafts: int = 0  # brouillons et factures relus (R21-9)
     invoiced: int = 0
     problems: int = 0
     stopped_by: str = ""
@@ -152,6 +153,7 @@ def _read(api, pk, result: Result) -> None:
             raise
         invoice = None
     result.read += 1
+    result.drafts += 1
     _settle(pk, invoice, result)
 
 
@@ -235,6 +237,7 @@ def _adopt(api, draft: Draft, result: Result) -> None:
         Draft.objects.filter(pk=draft.pk).update(claimed_until=None)
         raise
     result.read += 1
+    result.drafts += 1
     found = [row for row in found if isinstance(row, dict) and row.get("id")]
     fields = {"claimed_until": None, "read_at": timezone.now()}
     if found:
@@ -283,7 +286,16 @@ def _settle(pk, invoice: dict | None, result: Result) -> None:
 
 
 def _invoice_object(draft: Draft, number: str, result: Result) -> None:
-    """« Facturée » par les règles de la saisie à la main ; jamais une saisie écrasée."""
+    """« Facturée » par les règles de la saisie à la main ; jamais une saisie écrasée. Ce qui a
+    changé depuis le brouillon ne se perd pas avec lui : un point à vérifier (R21-3, D-840)."""
+    _pass_to_invoiced(draft, number, result)
+    if draft.intervention_id and draft.state == DraftState.INVOICED and not draft.problem:
+        item = Intervention.objects.get(pk=draft.intervention_id)
+        if changes(draft, intervention_plan(item).sent):
+            draft.problem = DraftProblem.MODIFIED
+
+
+def _pass_to_invoiced(draft: Draft, number: str, result: Result) -> None:
     if draft.intervention_id:
         item = Intervention.objects.get(pk=draft.intervention_id)
         if item.status == Status.TERMINEE:

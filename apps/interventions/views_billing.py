@@ -648,6 +648,7 @@ ACTIONS = {
     "bexio.contact_create": "Contact créé dans bexio",
     "bexio.draft": "Facture préparée dans bexio",
     "bexio.invoiced": "Facturée d'après bexio",
+    "bexio.seen": "Écart avec la facture bexio vu",
 }
 FIELDS = {
     "status": "État",

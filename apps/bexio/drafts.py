@@ -33,6 +33,7 @@ from .models import OPEN_DRAFT_STATES, ContactLink, Draft, DraftProblem, DraftSt
 CLAIM = timedelta(seconds=60)
 TEXT_MAX = 1000  # H-11
 LINES_MAX = 150  # R8
+HOURS = "heures facturables"  # ce qui a changé depuis la préparation (« changes »)
 
 
 class DraftRefused(Exception):
@@ -243,7 +244,7 @@ def changes(draft: Draft, now: dict) -> list[str]:
     sent = draft.sent or {}
     found = []
     if sent.get("minutes") != now.get("minutes"):
-        found.append("heures facturables")
+        found.append(HOURS)
     if sent.get("material_digest") != now.get("material_digest"):
         found.append("matériel")
     if sent.get("extras_digest") != now.get("extras_digest"):
@@ -262,6 +263,22 @@ def open_draft(obj, kind: str) -> Draft | None:
         .select_related("prepared_by")
         .first()
     )
+
+
+def mark_seen(intervention, *, actor) -> bool:
+    """Le bureau a vu ce qui a changé entre le brouillon et la facture (D-840) ; vrai si c'était
+    encore à voir."""
+    seen = Draft.objects.filter(
+        intervention=intervention, state=DraftState.INVOICED, problem=DraftProblem.MODIFIED
+    ).update(problem="")
+    if seen:
+        record(
+            "bexio.seen",
+            actor=actor,
+            object_type="intervention",
+            object_id=intervention.pk,
+        )
+    return bool(seen)
 
 
 def contact_for(plan: Plan, connection) -> ContactLink:

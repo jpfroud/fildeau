@@ -64,6 +64,8 @@
       {% endif %}
     </dl>
 
+    {# bexio, d'une app du dessus : « Préparer », le brouillon, l'écart avec la facture (R21-1, R21-3). #}
+    {% invoice_notes intervention "sheet" %}
     {% if noted %}{% include "interventions/_still_noted.html" %}{% endif %}
 
     {% if hours_prompt %}

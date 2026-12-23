@@ -347,6 +347,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
         "devis": "quote_reference",
         "montant": "quote_amount",
         "client": "requester_id",
+        "client_nom": "requester_name",  # client d'un devis bexio pas encore au répertoire (R21-5)
     }
 
     @classmethod

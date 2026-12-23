@@ -2213,7 +2213,7 @@ table.row-table td.num .hint { white-space: normal; text-wrap: balance; }
 table.row-table.invoice-table th.num { white-space: normal; }
 @media (min-width: 48.01rem) {
   table.row-table.invoice-table td.row-work { width: 30%; }
-  table.row-table.invoice-table td.row-bill-to { min-width: 9.5rem; }
+  table.row-table.invoice-table td.row-bill-to { min-width: 9.5rem; overflow-wrap: anywhere; }
   table.row-table.invoice-table td.num { min-width: 8.5rem; }
 }
 /* Tablette : la colonne est étroite, une rue longue et son logement prennent trois lignes. */
@@ -8514,18 +8514,16 @@ html:has(> .viewer) { background: #000000; }
   table.row-table:is(.invoice-table, .reschedule-table) tbody td { width: auto; min-width: 0; }
   table.row-table:is(.invoice-table, .reschedule-table) td.iv-cell { flex: 1 1 100%; }
   table.row-table:is(.invoice-table, .reschedule-table) td.row-action { flex: none; margin-left: auto; }
-  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { padding-left: 0; }
-  table.row-table.invoice-table tr.row-below > td:has(.bx-draft, .bx-flag) { flex: 1 1 100%; }
+  table.row-table.invoice-table tr.row-below > td { flex: 1 1 100%; }
 }
 /* Sur la tablette, l'action se met au bout de la ligne en plus de la carte, qui garde sa place : une
    rangée de moins par intervention (R21-8) ; la flèche reste au milieu des lignes du dessus. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   :is(.invoice-table, .reschedule-table) .iv-extra { align-items: center; min-height: var(--touch); padding-right: 7.5rem; }
-  .invoice-table tbody:has(> tr.row-below) .iv-extra { padding-right: 14rem; }
+  .invoice-table tbody:has(td.row-action .bx-link) .iv-extra { padding-right: 17rem; }
   :is(.invoice-table, .reschedule-table) .iv-extra::before { margin-top: 0; }
   :is(.invoice-table, .reschedule-table) .iv-card a.row-go { top: calc((100% - var(--touch)) / 2); }
-  table.row-table:is(.invoice-table, .reschedule-table) td.row-action,
-  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { margin-top: calc(-1 * var(--touch) - 0.35rem); }
+  table.row-table:is(.invoice-table, .reschedule-table) td.row-action { margin-top: calc(-1 * var(--touch) - 0.35rem); }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -11119,7 +11117,17 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 /* Brouillon et signaux d'une ligne d'« À facturer ». L'ancre du retour de « Préparer » garde la
    ligne visible sous l'en-tête. */
 .bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
-.bx-note[id] { scroll-margin-top: 10rem; }
+.bx-note[id], .invoice-table tbody[id] { scroll-margin-top: 10rem; }
+/* « Préparer dans bexio » à côté de « Facturer », sur une ligne (R21-7). */
+.invoice-table td.row-action:has(.bx-link) { white-space: nowrap; }
+.invoice-table td.row-action .bx-link { margin-right: 0.9rem; font-size: 0.875rem; }
+.invoice-table td.row-action .bx-link .hint { display: inline; margin-left: 0.35rem; }
+@media (min-width: 64rem) and (max-width: 89.99rem) {
+  .invoice-table td.row-action .bx-link { display: flex; flex-direction: column; align-items: flex-end; margin: 0 0 0.25rem; }
+}
+/* bexio sur la fiche et sur « État et facturation » (R21-1). */
+.bx-sheet { margin: 0.9rem 0; }
+.bx-sheet > .notice { flex: 1 1 100%; margin: 0; }
 .fin-line > .bx-note:has(.bx-draft, .bx-flag) { flex: 1 1 100%; padding: 0 0.75rem 0.4rem; }
 .bx-draft { color: var(--sky-text); }
 .bx-flag { padding: 0.15rem 0.6rem; border-radius: 0.85rem; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; }

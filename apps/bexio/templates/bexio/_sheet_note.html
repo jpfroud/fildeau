@@ -1,0 +1,21 @@
+{# bexio sur la fiche d'une intervention et sur « État et facturation » (R21-1, R21-3, D-840) : « Préparer dans bexio », le brouillon et ce qui a changé depuis ; une fois facturée, l'écart jusqu'à « C'est vu ». Bureau seulement. #}
+<div class="bx-note bx-sheet">
+  {% if gap %}
+    <div class="notice" role="status">
+      <p>{% if hours %}{{ hours }}.{% else %}Modifiée entre le brouillon et la facture.{% endif %}{% if others %} Changé aussi depuis le brouillon&nbsp;: {{ others|join:", " }}.{% endif %} Facture bexio n° <span class="bx-whole">{{ draft.document_nr|default:"—" }}</span>&nbsp;: corrigez-la dans bexio s'il le faut.</p>
+      <form method="post" action="{% url 'bexio:intervention_seen' intervention.number %}">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <button type="submit" class="secondary">C'est vu</button>
+      </form>
+    </div>
+  {% elif draft.state == "draft" %}
+    <span class="bx-draft">Brouillon bexio n° {{ draft.document_nr }} du {{ draft.prepared_at|date:"d.m.Y" }} par {{ draft.prepared_by.display_name|default:"—" }}</span>
+    {% if draft.problem %}<span class="bx-flag">{{ draft.get_problem_display }}</span>{% endif %}
+    {% if changed %}<span class="bx-flag">Modifiée depuis la préparation du brouillon&nbsp;: {{ changed|join:", " }}</span>{% endif %}
+  {% elif draft.in_progress %}
+    <a class="button secondary i-receipt" href="{% url 'bexio:intervention_draft' intervention.number %}">Préparation en cours</a>
+  {% else %}
+    {% if draft and draft.state != "pending" %}<span class="bx-flag">{{ draft.get_state_display }}</span>{% endif %}
+    {% if usable %}<a class="button secondary i-receipt" href="{% url 'bexio:intervention_draft' intervention.number %}">Préparer dans bexio</a>{% if draft.state == "pending" %}<span class="bx-flag">À réessayer : bexio n'a pas répondu</span>{% endif %}{% endif %}
+  {% endif %}
+</div>

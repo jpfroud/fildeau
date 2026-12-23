@@ -142,11 +142,9 @@ def test_the_office_prepares_a_draft_and_reads_its_number(page: Page):
             page.get_by_role("button", name="Chercher", exact=True).click()
         page.get_by_label(re.compile("Camille Exemple")).check()
         page.get_by_role("button", name="Relier à ce contact").click()
-        # Le nom seul : la question « Défaire le lien… », repliée dans l'encadré, le cite aussi.
-        linked = page.locator(".bx-requester").get_by_text("Camille Exemple", exact=True)
-        expect(linked).to_be_visible()
-        _screen(page)
-        page.goto(draft_page)
+        # Constat R21-2 : la liaison finie, on revient à la facture à préparer.
+        expect(page).to_have_url(draft_page)
+        expect(page.get_by_role("button", name="Préparer dans bexio")).to_be_visible()
     _screen(page)
     page.get_by_role("button", name="Préparer dans bexio").click()
     done = page.get_by_text(re.compile(r"Brouillon n° RE-[0-9]+ préparé dans bexio"))

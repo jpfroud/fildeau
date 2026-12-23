@@ -304,11 +304,12 @@ def register_invoice_notes(maker: NoteMaker) -> NoteMaker:
     return maker
 
 
-def invoice_notes(request, intervention) -> SafeString:
-    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription."""
-    return format_html_join(
-        "", "{}", ((maker(request, intervention=intervention),) for maker in _invoice_notes)
-    )
+def invoice_notes(request, intervention, part: str = "below") -> SafeString:
+    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription.
+    ``part`` : « below », sous la ligne d'« À facturer » ; « action », à côté de son bouton
+    « Facturer » (R21-7) ; « sheet », sur la fiche et sur « État et facturation » (R21-1)."""
+    notes = ((maker(request, intervention=intervention, part=part),) for maker in _invoice_notes)
+    return format_html_join("", "{}", notes)
 
 
 def register_invoice_header(maker: NoteMaker) -> NoteMaker:

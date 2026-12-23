@@ -101,11 +101,12 @@ def field_status_class(intervention) -> str:
 
 
 @register.simple_tag(takes_context=True)
-def invoice_notes(context, intervention):
-    """Note d'une app du dessus sur une ligne d'« À facturer » (lot F13), vide sans inscription."""
+def invoice_notes(context, intervention, part="below"):
+    """Note d'une app du dessus sur une ligne d'« À facturer » ou sur la fiche (lot F13), vide
+    sans inscription ; ``part`` : sa place (``extensions.invoice_notes``)."""
     from ..extensions import invoice_notes as notes
 
-    return notes(context.get("request"), intervention)
+    return notes(context.get("request"), intervention, part)
 
 
 @register.simple_tag(takes_context=True)

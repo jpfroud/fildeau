@@ -9,7 +9,7 @@
       {% for quote in quotes %}
         <li class="bx-quote">
           <span class="bx-quote-text"><strong>{{ quote.number }}</strong>{% dot %}{{ quote.title }}</span>
-          <span class="hint">{% if quote.client %}{{ quote.client.name }}{% else %}Contact bexio pas relié : choisissez le client à la main{% endif %}{% if quote.amount_text %}{% dot %}{{ quote.amount_text }}{% endif %}</span>
+          <span class="hint">{% if quote.client %}{{ quote.client.name }}{% elif quote.client_name %}{{ quote.client_name }}, contact bexio pas relié : vérifiez le client{% else %}Contact bexio pas relié : choisissez le client à la main{% endif %}{% if quote.amount_text %}{% dot %}{{ quote.amount_text }}{% endif %}</span>
           <a class="button secondary bx-use" href="{{ quote.url }}">Utiliser ce devis<span class="visually-hidden"> {{ quote.number }}</span></a>
         </li>
       {% endfor %}

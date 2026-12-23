@@ -4,9 +4,9 @@ Calculé à la lecture, jamais enregistré : droit + report − jours pris. Jour
 vendredi des « Vacances » acceptées de l'année, hors jours fériés observés et fermetures
 actuels, 0,5 par demi-journée travaillée : 1 par jour en Journée et 0,5 le matin ou l'après-midi,
 sauf ce que la personne ne travaille pas d'après ses jours de travail (temps partiel, D-268) ;
-une demande à cheval sur deux années compte dans chacune pour ses jours. Les demandes en attente
-sont comptées à part. Un « Congé » ne compte pas. Lectures en nombre fixe, quel que soit le
-nombre d'employés.
+une demande à cheval sur deux années compte dans chacune pour ses jours ; plus les jours « déjà
+pris avant Fildeau », saisis avec le droit (D-790). Les demandes en attente sont comptées à part.
+Un « Congé » ne compte pas. Lectures en nombre fixe, quel que soit le nombre d'employés.
 """
 
 from collections import defaultdict
@@ -65,6 +65,8 @@ class Balance:
     pending: Decimal
     # Faux tant que le canton n'est pas choisi : les jours fériés ne sont pas déduits.
     holidays_known: bool = True
+    # « Déjà pris avant Fildeau » (recette P50-6, D-790), compris dans ``taken``.
+    before: Decimal = ZERO
 
     @property
     def available(self) -> Decimal | None:
@@ -117,14 +119,16 @@ def balances_by_year(
                 counted[employee_id, year] += counted_days(
                     start, end, period, closed.days, worked.works(employee_id), year=year
                 )
+    before = {key: row.taken_before for key, row in rights.items()}
     return {
         key: Balance(
             year=key[1],
             entitlement=rights[key].days if key in rights else None,
             carryover=rights[key].carryover if key in rights else ZERO,
-            taken=taken[key],
+            taken=taken[key] + before.get(key, ZERO),
             pending=pending[key],
             holidays_known=closed.known,
+            before=before.get(key, ZERO),
         )
         for key in ((pk, year) for pk in ids for year in years)
     }

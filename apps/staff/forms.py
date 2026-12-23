@@ -298,6 +298,13 @@ PART_TIME_RIGHT = (
 )
 
 
+# Recette P50-6 (D-790) : une entreprise qui commence avec Fildeau en cours d'année.
+TAKEN_BEFORE_HELP = (
+    "Si l'entreprise commence avec Fildeau en cours d'année\u00a0: les jours de vacances de "
+    "l'année déjà pris avant. Ils comptent dans «\u00a0Pris\u00a0» et sont retirés du solde."
+)
+
+
 class EntitlementForm(SeenMixin, forms.Form):
     """Droit annuel et report d'une année (Direction, FR-017) ; une correction n'efface plus celle
     d'une autre Direction (recette R46-13, D-661), sur chaque ligne de « Droits annuels » aussi."""
@@ -321,10 +328,21 @@ class EntitlementForm(SeenMixin, forms.Form):
         widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
         help_text="De l'année précédente\u00a0; négatif si pris d'avance.",
     )
+    taken_before = forms.DecimalField(
+        label="Déjà pris avant Fildeau (jours)",
+        required=False,
+        min_value=0,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        initial=0,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+        help_text=TAKEN_BEFORE_HELP,
+    )
 
     def clean(self):
         cleaned = super().clean()
-        for name in ("days", "carryover"):
+        for name in ("days", "carryover", "taken_before"):
             try:
                 _check_half(cleaned.get(name), name)
             except ValidationError as error:
@@ -352,6 +370,16 @@ class EntitlementLineForm(EntitlementForm):
         label="Report",
         required=False,
         min_value=-365,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        show_hidden_initial=True,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+    )
+    taken_before = forms.DecimalField(
+        label="Déjà pris avant Fildeau",
+        required=False,
+        min_value=0,
         max_value=365,
         max_digits=4,
         decimal_places=1,

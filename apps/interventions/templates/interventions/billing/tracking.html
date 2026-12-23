@@ -99,8 +99,8 @@
         <summary class="button secondary">Exporter</summary>
         <div class="list-exports-choices">
           <div class="actions">
-            <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter vers Excel</a>
-            <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
+            <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}" data-export>Exporter vers Excel</a>
+            <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}" data-export>Exporter en CSV</a>
           </div>
           <p class="hint">Excel garde chaque valeur telle quelle ; le CSV est un format brut, pour d'autres logiciels.{% if page.paginator.num_pages > 1 %} Le fichier contient toute la liste filtrée ({{ page.paginator.count|count_text }} interventions), pas seulement cette page.{% endif %}</p>
         </div>

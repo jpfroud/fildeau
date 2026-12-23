@@ -301,8 +301,13 @@ def test_the_screen_offers_both_exports_with_its_filters(office, world):
     page = office.get(TRACKING, {"demandeur": "Alpha", "page": "1"}).content.decode()
     # Liens ordinaires (sans attribut download) : si la session a pris fin, la connexion
     # s'affiche au lieu d'être enregistrée comme un fichier.
-    assert '<a class="button secondary" href="/exports/liste.xlsx?demandeur=Alpha">' in page
-    assert '<a class="button secondary" href="/exports/liste.csv?demandeur=Alpha">' in page
+    assert (
+        '<a class="button secondary" href="/exports/liste.xlsx?demandeur=Alpha" data-export>'
+        in page
+    )
+    assert (
+        '<a class="button secondary" href="/exports/liste.csv?demandeur=Alpha" data-export>' in page
+    )
     assert ">Exporter vers Excel</a>" in page
     assert ">Exporter en CSV</a>" in page
     # Un seul « Exporter », replié, sous la liste (N-G11, décision 23).

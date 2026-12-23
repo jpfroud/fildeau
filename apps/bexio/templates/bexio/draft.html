@@ -33,7 +33,7 @@
         <dt>Lignes de texte</dt>
         <dd>{% if plan.texts %}<ul class="plain-list bx-lines">{% for text in plan.texts %}<li>{{ text }}</li>{% endfor %}</ul>{% else %}Aucune{% endif %}</dd>
       </dl>
-      {% if kind == "i" %}<p class="bx-report"><a class="button secondary i-report" href="{% url 'exports:report_pdf' item.number %}">Rapport PDF</a> <span class="hint">À joindre à la facture dans bexio si besoin.</span></p>{% endif %}
+      {% if kind == "i" %}<p class="bx-report"><a class="button secondary i-report" href="{% url 'exports:report_pdf' item.number %}" data-export>Rapport PDF</a> <span class="hint">À joindre à la facture dans bexio si besoin.</span></p>{% endif %}
     </section>
     {% if not open %}
       <p class="notice" role="status">{% if kind == "i" %}Seule une intervention « Terminée » se prépare dans bexio.{% else %}Seul un chantier terminé, ni annulé ni facturé, se prépare dans bexio.{% endif %}</p>

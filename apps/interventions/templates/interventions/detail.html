@@ -80,7 +80,7 @@
       {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer «&nbsp;Terminée&nbsp;»</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
       <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
       <span class="sheet-tools desk-report">
-        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}" data-export>Rapport PDF</a>
         {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
         {% report_share intervention as share %}{% csrf_token %}
         {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
@@ -206,7 +206,7 @@
       <div class="actions">
         {% csrf_token %}
         {% include "interventions/_send_report_button.html" with status="envoi-rapport-carte" extra="" %}
-        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}" data-export>Rapport PDF</a>
         <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
       </div>
       <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>

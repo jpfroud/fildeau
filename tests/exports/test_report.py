@@ -584,7 +584,10 @@ def test_the_detail_page_offers_the_report(office, done):
     page = office.get(f"/interventions/{done.number}/").content.decode()
     # Un lien ordinaire : le serveur demande le téléchargement (Content-Disposition) ; si la
     # session a pris fin, le navigateur affiche la connexion au lieu d'en faire un fichier.
-    assert f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf">' in page
+    assert (
+        f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf" data-export>'
+        in page
+    )
     assert "Rapport PDF" in page
     assert "seules les photos visibles par le technicien" in page
 

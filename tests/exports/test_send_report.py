@@ -224,7 +224,7 @@ def test_on_the_phone_the_report_buttons_sit_in_their_own_card(office, intervent
     inside = page[card : page.index("</section>", card)]
     order = [
         inside.index("Envoyer le rapport"),
-        inside.index(f'href="/interventions/{number}/rapport.pdf">Rapport PDF'),
+        inside.index(f'href="/interventions/{number}/rapport.pdf" data-export>Rapport PDF'),
         inside.index(">Journal</a>"),
     ]
     assert order == sorted(order)

@@ -10546,6 +10546,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-export-more > summary { list-style: none; }
 .tbl-export-more > summary::-webkit-details-marker { display: none; }
 .tbl-export-menu { position: absolute; z-index: 6; top: calc(100% + 0.35rem); right: 0; min-width: 15rem; padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
+a[data-export][aria-disabled="true"] { opacity: 0.7; cursor: progress; }
 .tbl-export-menu a { display: flex; align-items: center; min-height: var(--touch); padding: 0 0.6rem; border-radius: 8px; }
 .tbl-export-menu a:focus-visible { background: rgba(126, 170, 196, 0.14); }
 @media (hover: hover) { .tbl-export-menu a:hover { background: rgba(126, 170, 196, 0.14); } }

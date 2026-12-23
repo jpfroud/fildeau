@@ -37,10 +37,10 @@
     {# Exports sous la liste, avec leur phrase d'aide (relecture de l'iPad, R-113 : comme le Suivi). F13 : Excel en clair ; le CSV, pour un autre logiciel, dans un menu. #}
     <div class="list-exports">
       <div class="actions tbl-exports">
-        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter vers Excel</a>
+        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}" data-export>Exporter vers Excel</a>
         <details class="tbl-export-more">
           <summary class="button secondary">Autre format</summary>
-          <div class="tbl-export-menu"><a href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Fichier CSV, pour un autre logiciel</a></div>
+          <div class="tbl-export-menu"><a href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}" data-export>Fichier CSV, pour un autre logiciel</a></div>
         </details>
       </div>
       {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}

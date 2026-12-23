@@ -255,7 +255,7 @@ def test_the_bon_page_says_only_what_helps(office, deposit):
     assert "Lecture du PDF" not in page and "Texte lu" not in page
     assert not re.search(r"\d\s?(octets|Ko|Mo)\b", page)
     scanned = deposit(samples.text_pdf())
-    page = office.get(reverse("intake:detail", args=[scanned.pk])).content.decode()
+    page = samples.as_read(office.get(reverse("intake:detail", args=[scanned.pk])))
     assert "Ce PDF est une image : il n&#x27;est pas lu, recopiez le bon." in page
 
 

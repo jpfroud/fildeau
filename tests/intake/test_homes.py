@@ -57,7 +57,7 @@ def _bon(deposit, *lines, **changes):
 def _form(client, order) -> str:
     response = client.get(reverse("intake:create_request", args=[order.pk]))
     assert response.status_code == 200
-    return response.content.decode()
+    return samples.as_read(response)
 
 
 def _send(client, order, **extra) -> Intervention:

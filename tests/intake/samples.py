@@ -43,6 +43,11 @@ def text_pdf(*lines: str, pages: int = 1, encrypt=None) -> bytes:
     return buffer.getvalue()
 
 
+def as_read(response) -> str:
+    """La page telle qu'on la lit : ses espaces insécables comme les autres."""
+    return response.content.decode().replace("&nbsp;", " ").replace("\u00a0", " ")
+
+
 def paged_pdf(*pages) -> bytes:
     """PDF dont chaque page a ses propres lignes."""
     buffer = io.BytesIO()

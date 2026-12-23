@@ -193,7 +193,9 @@ def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: 
     frame = page.locator(".document-pane > iframe")
     if screen == "1280":
         expect(frame).to_be_visible()
-        expect(frame).to_have_attribute("src", re.compile(r"^/bons/\d+/fichier/$"))
+        # Sur toute la largeur du cadre, sans barre d'outils (R01-9).
+        view = re.compile(r"^/bons/\d+/fichier/#toolbar=0&navpanes=0&view=FitH$")
+        expect(frame).to_have_attribute("src", view)
         form, pane = page.locator("form.request-form").bounding_box(), frame.bounding_box()
         assert pane["x"] >= form["x"] + form["width"], (form, pane)
         assert pane["height"] >= 600, pane
@@ -217,6 +219,22 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     expect(page.get_by_text("Lecture du PDF")).to_have_count(0)
     assert _no_horizontal_scroll(page)
     _accessible(page)
+
+    # Rien n'est lu dans une photo : elle reste en haut de l'écran pendant la saisie, et se replie
+    # (R02-1) ; « Enregistrer » est entier au-dessus du menu dès l'ouverture (R04-11).
+    page.get_by_role("link", name="Créer l'intervention").click()
+    expect(page.get_by_text("Une photo n'est pas lue : recopiez le bon.")).to_be_visible()
+    shown = page.locator(".bon-view img")
+    expect(shown).to_be_in_viewport()
+    save = page.get_by_role("button", name="Enregistrer l'intervention").bounding_box()
+    assert save["y"] + save["height"] <= page.locator(".tabbar").bounding_box()["y"], save
+    page.locator("#id_work_order_ref").scroll_into_view_if_needed()
+    expect(shown).to_be_in_viewport()
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    page.get_by_text("Voir le bon", exact=True).click()
+    expect(shown).to_be_hidden()
+    page.go_back()
 
     page.get_by_role("link", name="Classer sans suite").click()
     page.get_by_label(re.compile("^Motif")).fill("Essai du passage au téléphone")

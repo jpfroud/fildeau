@@ -1665,8 +1665,9 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
   .with-document > .document-pane { display: block; position: sticky; top: 1rem; height: calc(100dvh - 2rem); overflow: hidden; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
   .document-pane > iframe { display: block; width: 100%; height: 100%; border: 0; }
   .document-pane > img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  /* Les photos d'un bon sont dans le cadre : pas une seconde fois sur sa fiche. */
-  .with-document:has(> .document-pane[data-kind="photo"]) .intake-file :is(.intake-photo, .intake-photos, .intake-photos-hint) { display: none; }
+  /* La photo d'un bon est dans le cadre : pas une seconde fois sur sa fiche. Plusieurs photos
+     gardent leurs vignettes, qui les ouvrent une par une en grand. */
+  .with-document:has(> .document-pane[data-kind="photo"]) .intake-file > .intake-photo { display: none; }
   .content .with-document > form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "head" "who" "what" "more" "actions"; max-width: none; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
@@ -5606,6 +5607,8 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
 table.intake-table td.row-end .hint { margin-top: 0.3rem; }
+/* « Urgent » respire entre l'adresse et « Reçu le ». */
+table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
 .intake-title { overflow-wrap: anywhere; }
 .intake-form, .intake-file, dl.intake-facts { max-width: var(--form-width); }
 .intake-form .actions { margin-top: 1rem; }
@@ -5640,7 +5643,7 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
    référence reste à gauche de son champ, la barre reste basse. */
 @media (max-width: 47.99rem) {
   .request-actions.attach-actions { flex-wrap: wrap; gap: 0.5rem; }
-  .request-actions.attach-actions > :is(.cta, .button.secondary) { flex: 1 1 100%; }
+  .request-actions.attach-actions:has(> .cta) > :is(.cta, .button.secondary) { flex: 1 1 100%; }
   .attach-actions > .field { display: flex; flex: 1 1 100%; align-items: center; gap: 0.6rem; }
   .attach-actions > .field > label { flex: 0 1 auto; margin: 0; }
   .attach-actions > .field > input { flex: 1 1 8rem; width: 8rem; min-width: 0; }
@@ -5708,7 +5711,10 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(1, 10, 18, 0.55); border: 1px solid var(--edge); border-radius: 12px; }
 .document-pane:has(> img + img) { overflow-y: auto; }
 .document-pane:has(> img + img) > img { height: auto; }
+/* En tête du formulaire, la première note est à la hauteur du bon affiché à droite. */
+.request-head > .notice:first-child { margin-top: 0; }
 .intake-file > p { margin: 0; }
+.intake-file > .intake-photos-hint { margin-bottom: 0.6rem; }
 /* « Voir le bon » en haut du formulaire, au téléphone et à la tablette (R02-1, D-755) : il reste en
    haut de l'écran pendant la saisie ; dès 1280 px, le bon est à droite. Un champ qui reçoit le
    focus s'arrête sous lui. */
@@ -5720,6 +5726,10 @@ details.fold.bon-view[open] { padding-bottom: 0.6rem; }
 .bon-view-page > a + a { margin-top: 0.5rem; }
 .bon-view-page img { display: block; width: 100%; height: auto; }
 .bon-view-page iframe { display: block; width: 100%; height: 36dvh; background: #fff; border: 0; }
+/* À la tablette, la feuille en entier ou presque, plutôt que son en-tête en très grand. */
+@media (min-width: 48rem) {
+  .bon-view-page img { max-width: 32rem; margin-inline: auto; }
+}
 @media (max-width: 79.99rem) {
   html:has(.bon-view:not([hidden])) { scroll-padding-top: 5rem; }
   html:has(.bon-view[open]:not([hidden])) { scroll-padding-top: calc(36dvh + 5.5rem); }

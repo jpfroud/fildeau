@@ -3,10 +3,11 @@ Le bon en haut du formulaire au téléphone et à la tablette (recette du 22.12.
 il reste en haut de l'écran pendant la saisie et se replie d'un toucher ; dès 1280 px, il est à
 droite (_document_pane.html). Ouvert quand rien n'est lu : tout est à recopier. Les photos ne se
 chargent qu'à l'ouverture ; le PDF aussi, et seulement si le navigateur sait le montrer dans une
-page (document_pane.js) : ailleurs, « Ouvrir le bon » suffit.
-{% endcomment %}<details class="fold bon-view"{% if order.nothing_read %} open{% endif %}{% if order.is_pdf %} hidden data-bon-view data-title="Bon {{ order.title }}" data-src="{% url 'intake:file' order.pk %}"{% endif %}>
+page (document_pane.js) : ailleurs, « Ouvrir le bon » suffit. Rien pour un PDF protégé, qui
+demanderait son mot de passe.
+{% endcomment %}{% if not order.protected %}<details class="fold bon-view"{% if order.nothing_read %} open{% endif %}{% if order.is_pdf %} hidden data-bon-view data-title="Bon {{ order.title }}" data-src="{% url 'intake:file' order.pk %}"{% endif %}>
   <summary>Voir le bon</summary>
   <div class="bon-view-page"{% if not order.is_pdf %} tabindex="0" role="group" aria-label="Photos du bon"{% endif %}>
     {% if not order.is_pdf %}{% for photo in order.photos %}<a href="{% url 'intake:file' photo.pk %}" target="_blank" rel="noopener"><img src="{% url 'intake:file' photo.pk %}" alt="Bon {{ order.title }}{% if order.photos|length > 1 %}, photo {{ forloop.counter }}{% endif %} (nouvel onglet)" loading="lazy"></a>{% endfor %}{% endif %}
   </div>
-</details>
+</details>{% endif %}

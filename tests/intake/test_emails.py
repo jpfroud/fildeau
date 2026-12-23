@@ -75,7 +75,7 @@ def receive(*attachments, body="", subject="Dégât d'eau", key="1", sender=None
 
 
 def _page(client, name, order):
-    return client.get(reverse(f"intake:{name}", args=[order.pk])).content.decode()
+    return samples.as_read(client.get(reverse(f"intake:{name}", args=[order.pk])))
 
 
 def _create(client, order, **extra):

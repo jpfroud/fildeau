@@ -28,10 +28,11 @@
     </div>
     {% if intervention %}<input type="hidden" name="version" value="{{ form.version.value }}">{% endif %}
 
-    {# hx-vals et hx-include : chaque choix de ce groupe dit que la page montre « Son adresse » et quels client et immeuble sont choisis (R56-1, D-731). #}
+    {# hx-vals et hx-include : chaque choix de ce groupe dit que la page montre « Son adresse » et la régie de l'immeuble, et quels client et immeuble sont choisis (R56-1, D-731 ; R09-7, D-740). #}
     <div class="request-who" hx-vals='{"adresse": "1"}' hx-include="[name='requester_id'], [name='building_id']">
       <fieldset class="section">
         <legend>Demandeur</legend>
+        {% include pickers.agency.template with picker=pickers.agency %}
         {% include pickers.requester.template with picker=pickers.requester %}
       </fieldset>
 

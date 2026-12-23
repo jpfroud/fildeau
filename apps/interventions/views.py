@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.core import back
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Requester
-from apps.directory.services import current_occupancy
+from apps.directory.services import current_occupancy, current_occupants
 
 from . import attachments, creation, extensions, fieldwork, planning, services, tracking, visits
 from .access import interventions_visible_to, worker_note
@@ -114,6 +114,9 @@ def from_sheet(query) -> dict:
         building = Location.objects.filter(pk=pk).values_list("building_id", flat=True).first()
         if building:
             initial |= {"location_id": pk, "building_id": building}
+            # L'occupant du jour vient avec son logement, comme par l'adresse (constat R09-7).
+            if living := current_occupants([pk]).get(pk):
+                initial["contact_id"] = living.person_id
     elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
         initial["building_id"] = pk
     return initial

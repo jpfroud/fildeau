@@ -187,6 +187,7 @@ Le client énumère, pour une nouvelle intervention, « type, priorité, régie,
 - **FR-029**: Sans contact sur place ni concierge, la fiche du bureau DOIT dire en jaune « Le technicien ne verra ni nom ni téléphone. », avec « Ajouter un contact », tant que le travail reste à faire, et une fois à l'enregistrement d'un travail déjà fait ; jamais pour un entretien ; rien n'est bloqué. Le terrain NE DOIT lire que ce contact : ni une régie, ni la personne à facturer (essais négatifs, D-735).
 - **FR-030**: « Étage » et « N° ou nom du logement » DOIVENT être facultatifs, avec « Une maison : laissez vide. » dessous ; vides, le lieu est l'adresse seule (« Nouvelle intervention », sa modification, un bon reçu, un entretien). « Emplacement » reste demandé pour une partie commune (R05-2, D-737).
 - **FR-031**: Dans un champ à propositions, les flèches DOIVENT aller dans la liste, Entrée prendre la ligne choisie sans jamais envoyer la page, Échap fermer ; la liste se ferme quand un autre champ est atteint et revient avec le sien (P43-3, R05-7, R05-8, D-740).
+- **FR-032**: Une proposition DOIT dire qui et où : chaque lieu connu d'un immeuble avec son occupant du jour, une personne avec sa rue puis son logement, un ancien occupant et un futur avec leur date. Ouverte depuis un logement, la page DOIT remplir l'occupant du jour ; la régie de l'immeuble DOIT être proposée sous « Demandeur » vide, jamais choisie d'office (D-740).
 
 ### Key Entities
 

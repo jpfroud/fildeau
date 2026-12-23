@@ -1,0 +1,3 @@
+{% load texts %}
+{# « Régie Exemple, régie de cet immeuble » en tête de « Demandeur » encore vide (constat R09-7, D-740) : le même geste que « Son adresse ». Écrit d'un trait : vide, il ne prend aucune place. #}
+<div id="building-agency" class="suggestions"{% if picker.oob %} hx-swap-oob="innerHTML"{% endif %} aria-live="polite">{% if picker.agency %}<ul class="suggestion-list"><li><button type="button" class="suggestion" hx-get="{{ picker.choose_url }}" hx-target="#picker-requester" hx-swap="outerHTML">{{ picker.agency.name }}, régie de cet immeuble<span class="hint">{% dot %}Choisir</span></button></li></ul>{% endif %}</div>

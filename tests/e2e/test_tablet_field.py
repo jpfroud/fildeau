@@ -417,8 +417,10 @@ DAY = """() => {
   const first = list.querySelector('li.has-action');
   const plain = list.querySelector('li.job:not(.has-action, .ws-job)');
   list.replaceChildren(first, plain, plain.cloneNode(true), plain.cloneNode(true));
-  list.querySelectorAll('.job-tags').forEach((tags) => tags.remove());
-  const write = (selector, text) => {
+  // La carte de tête comme sur s1-07 : un seul bouton, même si un autre essai a laissé un travail
+  // en cours (« En cours depuis », « Ajouter des photos »).
+  // La carte de tête comme sur s1-07 : un seul bouton, même si un autre essai a laissé un
+  // travail en cours (« En cours depuis », « Ajouter des photos »).
     for (const line of list.querySelectorAll(selector)) line.textContent = text;
   };
   write('.job-time', '08:00 – 09:30');

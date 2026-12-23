@@ -426,13 +426,17 @@ def test_attachments_of_a_request(page: Page, screen: str, tmp_path):
     assert served.body() == files.PDF
 
     # Refus expliqués, rien n'est ajouté ; le navigateur ne garde pas les fichiers.
+    # Trop lourd : refusé dès le choix, avant tout envoi (D-845).
     page.get_by_label(_label("Bon de travail")).set_input_files(heavy)
+    expect(page.get_by_role("alert").filter(has_text="dépasse 20 Mo")).to_be_visible()
+    page.get_by_label(_label("Bon de travail")).set_input_files([])
+    expect(page.get_by_text("dépasse 20 Mo")).to_have_count(0)
     page.get_by_label(_label("Autres documents")).set_input_files(notes)
     page.get_by_role("button", name="Ajouter").click()
-    # Sous chaque champ, et dans le message du haut en lien vers lui (liste C2, R26-1).
-    for refusal in ("dépasse 20 Mo", "ni un PDF ni une image"):
-        expect(page.locator(".errorlist").get_by_text(refusal)).to_be_visible()
-        expect(page.get_by_role("alert").get_by_role("link", name=refusal)).to_be_visible()
+    # Sous le champ, et dans le message du haut en lien vers lui (liste C2, R26-1).
+    refusal = "ni un PDF ni une image"
+    expect(page.locator(".errorlist").get_by_text(refusal)).to_be_visible()
+    expect(page.get_by_role("alert").get_by_role("link", name=refusal)).to_be_visible()
     expect(page.get_by_text("Joignez à nouveau vos fichiers")).to_be_visible()
     expect(page.locator("ul.attachments > li")).to_have_count(2)
     _accessible(page)

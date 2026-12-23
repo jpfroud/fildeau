@@ -6,6 +6,7 @@ techniciens de ``seed_demo``, 10 intervenants (SC-002). L'absence saisie ici est
 fin : les autres parcours ne la voient pas.
 """
 
+import gzip
 import os
 import re
 from datetime import datetime
@@ -100,9 +101,15 @@ def _tab(page: Page, name: str) -> None:
 
 
 def _load_time(page: Page, url: str) -> float:
-    page.goto(url)
+    """Temps de chargement tel qu'en ligne : Caddy y compresse les pages (``encode zstd gzip`` du
+    Caddyfile), pas le serveur des essais. Le temps des octets en trop, au débit simulé, est donc
+    ôté (D-857) ; tout le reste, feuille, scripts et police, est déjà compressé et compté."""
+    body = page.goto(url).body()
     page.wait_for_function("() => performance.getEntriesByType('navigation')[0]?.loadEventEnd > 0")
-    return page.evaluate("() => performance.getEntriesByType('navigation')[0].loadEventEnd")
+    loaded = page.evaluate("() => performance.getEntriesByType('navigation')[0].loadEventEnd")
+    extra = len(body) - len(gzip.compress(body))
+    print(f"{url} : {loaded:.0f} ms, page de {len(body)} octets, {extra} de trop")
+    return loaded - extra / SLOW_4G["downloadThroughput"] * 1000
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)

@@ -1458,14 +1458,16 @@ div.section {
   .sheet-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "buttons buttons" "facts work" "urgency work" "passages work" "files files";
-    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas: "lead lead" "buttons buttons" "facts work" "urgency work" "passages work" "files files";
+    grid-template-rows: auto auto auto auto 1fr auto;
     column-gap: 1.25rem;
     align-items: start;
   }
   .sheet-buttons { grid-area: buttons; }
   .sheet-facts { grid-area: facts; }
   .sheet-urgency { grid-area: urgency; }
+  /* Urgente pas encore planifiée : la carte « Urgence » en tête (constat R16-3). */
+  .sheet-urgency--first { grid-area: lead; }
   .sheet-work { grid-area: work; }
   .sheet-urgency .urg-box { max-width: none; }
   .sheet-flow, .sheet-files { display: contents; }

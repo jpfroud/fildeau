@@ -281,6 +281,7 @@ def _nobody_to_call(request, intervention) -> bool:
 
 def detail_page(request, intervention, *, add_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
+    boxes = extensions.detail_boxes(request, intervention)
     location, contact = intervention.location, intervention.onsite_contact
     occupancy = current_occupancy(location) if location.is_logement else None
     # Un appel ne remplace jamais l'occupant : le bureau le fait sur la fiche du logement (D-024).
@@ -310,7 +311,12 @@ def detail_page(request, intervention, *, add_form=None):
         # Commande arrivée par un e-mail sans pièce jointe (R06-7, D-778) : aucun bon à attendre.
         "email_order": extensions.email_order(intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
-        "detail_boxes": extensions.detail_boxes(request, intervention),
+        "detail_boxes": boxes,
+        # Urgente pas encore planifiée : la carte « Urgence » en tête, « Planifier » en second
+        # (constat R16-3).
+        "urgent_first": bool(boxes)
+        and intervention.is_urgent
+        and intervention.status == Status.A_PLANIFIER,
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».
         **_filed(request, intervention),
         "label_choices": list(attachments.LABELS.items()),

@@ -1101,7 +1101,8 @@ class OfficeWeek:
 
     @property
     def has_entries(self) -> bool:
-        return any(cell for row in self.rows for cell in row.cells)
+        """Un travail, un chantier, un rendez-vous ou une absence cette semaine (R29-7)."""
+        return bool(self.offers) or any(row.bars for row in self.rows)
 
     @property
     def by_day(self) -> list[WeekDay]:
@@ -1199,7 +1200,7 @@ def name_order(worker) -> tuple:
 
 
 def office_week(
-    monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX
+    monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX, extra=()
 ) -> OfficeWeek:
     """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine,
     puis une par sous-traitant qui a une étape dans la semaine (lot F11, R8).
@@ -1211,6 +1212,8 @@ def office_week(
         worker.pk: worker
         for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
     }
+    # La personne dont on regarde le planning a sa ligne, le bureau compris (R29-4, D-832).
+    workers |= {person.pk: person for person in extra if person.pk not in workers}
     for assignment in assignments:
         workers.setdefault(assignment.worker_id, assignment.worker)
     # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne cette semaine,
@@ -1448,6 +1451,21 @@ class Day:
     # Pourquoi ce jour n'a pas de travail (T-A20) : « Fermé · Noël », « Congé »,
     # « Formation le matin », « Non travaillé ».
     note: str = ""
+    folded: bool = False  # jour passé de la semaine en cours, replié (R30-6, D-832)
+
+    @property
+    def count_words(self) -> str:
+        """Ce que dit un jour replié : « 2 interventions, 1 étape de chantier »."""
+        parts = [
+            f"{count} {one if count == 1 else many}"
+            for count, one, many in (
+                (len(self.entries), "intervention", "interventions"),
+                (len(self.meetings), "rendez-vous", "rendez-vous"),
+                (len(self.sites), "étape de chantier", "étapes de chantier"),
+            )
+            if count
+        ]
+        return ", ".join(parts)
 
     @property
     def name(self) -> str:
@@ -1533,6 +1551,9 @@ def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWee
             days.append(found)
         if entries or cards or found.meetings or day.weekday() in opened:
             calendar.append(found)
+    for found in calendar:
+        past = monday <= current <= sunday and found.day < current
+        found.folded = past and bool(found.items)  # rien ce jour-là : une ligne suffit
     return WorkerWeek(monday=monday, days=days, calendar=calendar)
 
 

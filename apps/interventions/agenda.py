@@ -51,6 +51,8 @@ from .models import IN_PLANNING, AbsenceReason, Assignment, Intervention, Meetin
 # les deux « +N », que la feuille de style choisit selon la largeur.
 MAX_CHIPS = 4
 WIDE_CHIPS = 8
+# Au planning d'une personne, ce qu'elle fait ce jour-là : trois lignes, puis « +N » (D-832).
+MAX_WORKS = 3
 
 
 def month_from(value, *, today: date | None = None) -> date:
@@ -230,6 +232,22 @@ class MonthDay:
     offers: int = 0
     # Moments des étapes d'une partie du jour (spec 024, FR-010), par personne : « matin ».
     on_site_when: dict[int, str] = field(default_factory=dict)
+    # Au planning d'une personne : ce qu'elle fait (``planning_person.Work``, D-832) ; None sinon.
+    works: list | None = None
+
+    @property
+    def shown_works(self) -> list:
+        return (self.works or [])[:MAX_WORKS]
+
+    @property
+    def more_works(self) -> int:
+        return max(0, len(self.works or []) - MAX_WORKS)
+
+    @property
+    def dots(self) -> list[Chip]:
+        """Au téléphone, sous le nombre (recette R24-3, D-832) : jusqu'à quatre points à la couleur
+        de chaque personne, puis « +3 » (``more``)."""
+        return self.chips[:MAX_CHIPS]
 
     @property
     def chips(self) -> list[Chip]:
@@ -280,6 +298,9 @@ class MonthDay:
             head += f", fermé : {self.holiday}"
         elif self.closed:
             head += ", jour fermé"
+        if self.works is not None:
+            found = [work.sentence for work in self.works]
+            return f"{head} : {' ; '.join(found) if found else 'rien de prévu'}."
         details = []
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
@@ -357,7 +378,7 @@ def _month_marks(day, marks, away_all_day, busy, in_meeting, on_site, absent) ->
     }
 
 
-def month(first: date, *, today: date | None = None) -> Month:
+def month(first: date, *, today: date | None = None, extra=()) -> Month:
     """La grille du lundi au dimanche qui couvre le mois, avec les repères de chaque jour."""
     today = today or planning.today()
     last = first.replace(day=monthrange(first.year, first.month)[1])
@@ -369,7 +390,7 @@ def month(first: date, *, today: date | None = None) -> Month:
     # Absents toute la journée (recette R47-1, D-626) : comptés et montrés absents même avec un
     # travail à leur nom, qui est alors à redonner.
     away_all_day = {day: set() for day in days}
-    people = {}
+    people = {person.pk: person for person in extra}  # le planning d'une personne (D-832)
     for assignment in _in_planning(start, end).select_related("worker", "intervention"):
         people[assignment.worker_id] = assignment.worker
         for day in _covered(Appointment.of(assignment.intervention), start, end):
@@ -783,10 +804,10 @@ def _away(visit: Visit, sources: _DaySources, day: date) -> tuple:
     return tuple(found)
 
 
-def day(day: date, *, today: date | None = None) -> DayView:
+def day(day: date, *, today: date | None = None, extra=()) -> DayView:
     """Les rendez-vous d'un jour dans l'ordre, puis l'état de chaque intervenant (FR-017)."""
     today = today or planning.today()
-    sources = _sources(day, today)
+    sources = _sources(day, today, extra=extra)
     marks = sources.marks
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
     # Les rendez-vous de chaque personne, pour voir qui est pris deux fois en même temps (N-G2).

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Planning de {{ person.display_name }}, liste{% endblock %}
+{% block content %}
+  <h1 class="i-calendar planning-title">Planning</h1>
+  {% include "interventions/planning/_bar.html" %}
+  {% include "interventions/planning/_person.html" %}
+  {# Tout ce qui l'attend (recette R29-2, D-832) : chaque chose une fois, à son premier jour qui vient, comme « À venir » du terrain. #}
+  <section class="person-list" aria-label="Tout ce qui est prévu">
+    {% for day, works in days %}
+      <h2 class="person-list-day">{% if day == today %}<span class="plan-day-now">Aujourd'hui</span> {% endif %}{{ day|long_day|capfirst }}</h2>
+      <ul class="day-items">
+        {% for work in works %}
+          <li>{% if work.url %}<a class="day-item day-item--{{ work.kind }} {{ work.icon }}" href="{{ work.url }}">{% else %}<div class="day-item day-item--away {{ work.icon }}">{% endif %}
+            {% if work.when %}<span class="day-item-when">{{ work.when|capfirst }}</span>{% endif %}
+            <span class="day-item-what">{{ work.text }}</span>
+            <span class="day-item-meta">{% if work.kind == "urgent" %}<strong class="bar-urgent">Urgent</strong>{% dot %}{% elif work.kind == "late" %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{% if work.end != work.start %}Jusqu'au {{ work.end|long_day }}{% if work.meta %}{% dot %}{% endif %}{% endif %}{{ work.meta|dotted }}</span>
+          {% if work.url %}</a>{% else %}</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% empty %}
+      <p class="hint">Rien de prévu pour l'instant.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

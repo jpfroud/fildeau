@@ -8,9 +8,10 @@
      s'ouvre par ce bouton, après une erreur, depuis un jour du planning (?jour=) ou quand rien n'est listé.{% endcomment %}
   <div class="planning-bar">
     {% include "interventions/planning/_tabs.html" %}
-    <a class="button i-plus" href="{% url 'planning:absences' %}?ajouter#ajouter">Ajouter une absence</a>
+    {% if can_add %}<a class="button i-plus" href="{% url 'planning:absences' %}?ajouter{% if person_keep %}&amp;{{ person_keep }}{% endif %}#ajouter">Ajouter une absence</a>{% endif %}
   </div>
-  {% if add_open %}
+  {% include "interventions/planning/_person.html" %}
+  {% if add_open and can_add %}
   <section class="add-absence" aria-labelledby="ajouter">
     <h2 id="ajouter">Ajouter une absence</h2>
     <form method="post" class="request-form" novalidate>
@@ -33,7 +34,7 @@
       <div class="field{% if form.reason.errors %} has-error{% endif %}">{{ form.reason.as_field_group }}</div>
       {# E-B1 (D-394) : les vacances se saisissent ailleurs, où elles sont déduites du solde. #}
       <p class="hint">Des vacances ? {% if direction %}Saisissez-les dans <a href="{% url 'staff:leave' %}">« Congés / Vacances »</a>{% else %}Demandez à la Direction de les saisir dans « Congés / Vacances »{% endif %} : elles sont déduites du solde.</p>
-      <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'absence</button>{% if worker %}<a class="button secondary" href="{% url 'staff:employee_absences' worker.pk %}">Annuler</a>{% elif absences %}<a class="button secondary" href="{% url 'planning:absences' %}">Annuler</a>{% endif %}</div>
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'absence</button>{% if worker %}<a class="button secondary" href="{% url 'staff:employee_absences' worker.pk %}">Annuler</a>{% elif absences or person %}<a class="button secondary" href="{% url 'planning:absences' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Annuler</a>{% endif %}</div>
     </form>
   </section>
   {% endif %}
@@ -41,6 +42,8 @@
     <h2 id="liste">Absences récentes et à venir</h2>
     {% if absences %}
       {% include "interventions/planning/_absence_lines.html" with show_worker=True %}
+    {% elif office_leaves %}
+      <ul>{% for leave in office_leaves %}<li>{{ leave.start_date|period:leave.end_date|capfirst }} : {{ leave.get_reason_display }}</li>{% endfor %}</ul>
     {% else %}
       <p class="hint">Aucune absence en cours ni à venir.</p>
     {% endif %}

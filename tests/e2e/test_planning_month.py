@@ -170,7 +170,9 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     page.get_by_role("button", name="Enregistrer l'absence").click()
     expect(page.get_by_text("Absence enregistrée.")).to_be_visible()
     _tab(page, "Jour")
-    expect(page.locator(".availability")).to_contain_text("Absent l'après-midi (formation)")
+    expect(page.locator(".availability")).to_contain_text("Absent l'après-midi")
+    # Jamais le motif au planning (recette R28-8, D-830).
+    expect(page.locator(".availability")).not_to_contain_text("ormation")
     _tab(page, "Semaine")
     expect(page.locator("table.planning")).to_contain_text(WORKER)
     _tab(page, "Absences")

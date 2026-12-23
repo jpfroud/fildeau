@@ -6,6 +6,8 @@ L'accueil s'adapte au compte : le bureau voit son résumé et la semaine, l'inte
 planning (D-031, D-035). Fonctionnalité 002 : mois, jour et absences (D-072).
 """
 
+from datetime import timedelta
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -144,6 +146,10 @@ def _person(request):
     return planning_person.person_from(request.GET.get(planning_person.PARAM))
 
 
+def _only(person) -> tuple:
+    return () if person is None else (person,)
+
+
 def _person_context(person, team_url: str) -> dict:
     """Ce que les gabarits du planning montrent et gardent d'une seule personne : son nom, le
     morceau d'adresse qui la suit d'une vue à l'autre et le retour à toute l'équipe."""
@@ -156,8 +162,8 @@ def _person_context(person, team_url: str) -> dict:
 def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
     today = planning.today()
-    shown = planning.office_week(monday, lane_px=planning.WEEK_LANE_PX)
     person = _person(request)
+    shown = planning.office_week(monday, lane_px=planning.WEEK_LANE_PX, extra=_only(person))
     if person is not None:
         planning_person.only_week(shown, person)
     context = {
@@ -175,13 +181,14 @@ def week(request):
 @back.remembered("Retour au planning")
 def month(request):
     """Le mois (US1) : qui travaille chaque jour ; toucher un jour ouvre ce jour."""
-    current = agenda.month(agenda.month_from(request.GET.get("mois")))
-    shown = (current.weeks[0][0].day, current.weeks[-1][-1].day)
     person = _person(request)
+    current = agenda.month(agenda.month_from(request.GET.get("mois")), extra=_only(person))
+    shown = (current.weeks[0][0].day, current.weeks[-1][-1].day)
     if person is not None:
         planning_person.only_month(current, person)
     context = {
         "month": current,
+        "empty": planning_person.is_empty(current) if person else not current.legend,
         "tab": "month",
         "tab_day": current.tab_day,
         # Spec 004, FR-023 : l'état des urgences ouvertes sur le jour de leur rendez-vous ;
@@ -197,8 +204,8 @@ def month(request):
 @back.remembered("Retour au planning")
 def day(request):
     """Le jour (US2, US4) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant."""
-    view = agenda.day(agenda.day_from(request.GET.get("jour")))
     person = _person(request)
+    view = agenda.day(agenda.day_from(request.GET.get("jour")), extra=_only(person))
     if person is not None:
         planning_person.only_day(view, person)
     shown = planning.shown_interventions(
@@ -215,12 +222,34 @@ def day(request):
 
 
 @office
+@require_GET
+@back.remembered("Retour au planning")
+def person_list(request):
+    """« Liste » (recette R29-2, D-832) : tout ce qui attend une personne, jour après jour ; sans
+    personne choisie, la semaine de l'équipe."""
+    person = _person(request)
+    if person is None:
+        return redirect("planning:week")
+    today = planning.today()
+    context = {
+        "days": planning_person.coming(person, today=today),
+        "today": today,
+        "tab": "list",
+        "tab_day": today,
+        **_person_context(person, reverse("planning:week")),
+    }
+    return render(request, "interventions/planning/person_list.html", context)
+
+
+@office
 @require_http_methods(["GET", "POST"])
 def absence_list(request):
     """Absences (US3) : la liste et la saisie ; ``?jour=`` préremplit le premier jour,
     ``?intervenant=`` la personne. Venu de la fiche d'un employé, on y revient (E-G7, D-429)."""
     today = planning.today()
     worker = _asked_worker(request.GET.get("intervenant", ""))
+    # Venu du planning d'une personne : ses absences, puis retour à son planning (R29-3, D-832).
+    person = _person(request)
     if request.method == "POST":
         form = AbsenceForm(request.POST)
         if form.is_valid():
@@ -233,16 +262,25 @@ def absence_list(request):
                 messages.success(request, "Absence enregistrée.")
                 for alert in added.alerts:
                     messages.warning(request, alert)
-                return _to_absences(added.absence.worker_id if worker else None)
+                return _to_absences(added.absence.worker_id if worker else None, person)
     else:
-        initial = {"worker": worker}
+        known = person if person and person.is_field_worker and person.is_active else None
+        initial = {"worker": worker or known}
         if request.GET.get("jour"):
             initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
         form = AbsenceForm(initial=initial)
     listed = absences.with_reasons(absences.recent(today))
+    leaves = ()
+    if person is not None:
+        listed = [absence for absence in listed if absence.worker_id == person.pk]
+        if not person.is_field_worker:
+            year = today + timedelta(days=planning_person.LIST_DAYS)
+            leaves = meetings.office_absences([person.pk], today, year)
     context = {
         "form": form,
         "absences": listed,
+        "office_leaves": leaves,
+        "can_add": person is None or person.is_field_worker,
         "worker": worker,
         # R-33 et R-118 : la saisie s'ouvre par « Ajouter une absence » (?ajouter), après une
         # erreur, depuis un jour du planning (?jour=), depuis la fiche d'un employé
@@ -251,12 +289,13 @@ def absence_list(request):
             bool(form.errors)
             or "start_date" in form.initial
             or worker is not None
-            or not listed
+            or (not listed and person is None)
             or "ajouter" in request.GET
         ),
         "direction": request.user.allows("direction"),
         "tab": "absences",
         "tab_day": today,
+        **_person_context(person, reverse("planning:absences")),
     }
     return render(request, "interventions/planning/absences.html", context)
 
@@ -268,11 +307,12 @@ def _asked_worker(value: str):
     return field_workers().filter(pk=value).first()
 
 
-def _to_absences(worker_id: int | None = None):
+def _to_absences(worker_id: int | None = None, person=None):
     """Après une saisie ou un retrait : les absences de la personne si l'on vient de sa fiche,
     sinon la page « Absences » du planning."""
     if worker_id is None:
-        return redirect("planning:absences")
+        kept = f"?{planning_person.keep(person)}" if person else ""
+        return redirect(f"{reverse('planning:absences')}{kept}")
     return redirect("staff:employee_absences", worker_id)
 
 
@@ -285,6 +325,7 @@ def absence_remove(request, absence_id):
     if "back" in request.POST:  # « Retirer » depuis les absences de la personne
         found = Absence.objects.filter(pk=absence_id)
         worker_id = found.values_list("worker_id", flat=True).first()
+    person = planning_person.person_from(request.POST.get(planning_person.PARAM))
     try:
         removed = absences.remove_absence(absence_id, actor=request.user, tell=True)
     except Absence.DoesNotExist:
@@ -292,12 +333,12 @@ def absence_remove(request, absence_id):
     except ValidationError as error:
         for message in error.messages:
             messages.error(request, message)
-        return _to_absences(worker_id)
+        return _to_absences(worker_id, person)
     if removed:
         messages.success(request, "Absence retirée.")
     else:
         messages.info(request, "Cette absence était déjà retirée.")
-    return _to_absences(worker_id)
+    return _to_absences(worker_id, person)
 
 
 @office

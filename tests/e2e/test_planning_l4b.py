@@ -340,7 +340,9 @@ def test_the_month_counts_people_on_the_phone(page: Page, width: int):
     expect(page.locator("table.month .count-taken").first).to_be_visible()
     expect(page.locator("table.month .chips--counted").first).to_be_hidden()
     expect(page.locator(".legend-counts")).to_be_visible()
-    expect(page.locator(".legend ul")).to_be_hidden()
+    # Les noms avec leur couleur : elle lit les points sous le nombre (recette R24-3, D-832).
+    expect(page.locator(".legend ul")).to_be_visible()
+    expect(page.locator("table.month .day-dot").first).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 

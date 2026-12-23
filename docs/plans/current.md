@@ -1394,6 +1394,10 @@ quelles.
 - **CI de `5157cbb0`** (run 51231171817) : 12 211 essais réussis et 1 en échec, 439 parcours réussis et 1 en échec. Les
   deux étaient des essais à corriger, pas l'application : un numéro de rue tiré par la fabrique égal au budget interdit,
   et un parcours qui lisait « Disponible » d'un seul tenant. Corrigés (`1e9fbc31`, `265b997c`), 13 parcours rejoués.
+- **CI de `c80991dd`** (run 51239685009) : 12 279 essais et 444 parcours réussis, aucun en échec ; `security` rouge pour
+  Pillow, CodeQL pour une redirection déjà limitée à une liste (réécrite). Ajoutés depuis : D-800, D-806, D-817 à D-823.
+- **Valeurs aberrantes** dans chaque adresse et formulaire (Direction, Bureau, ouvrier) : 27 129 envois, aucune page en
+  erreur ; le sous-traitant n'a pas été essayé.
 - **Vrai Safari** (iPhone 17 Pro Max, iOS 26.5, version `ee23cb83`) : 170 pages de la Direction, 170 du Bureau et 25 du
   sous-traitant mesurées, sans débordement, texte coupé ni chevauchement ; 74 pages regardées une par une.
 - **R60, une personne qui n'avait rien lu** : 9 demandes sur 11 faites seules ; le point bloquant (un matériel oublié

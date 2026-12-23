@@ -90,6 +90,29 @@ FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return
 FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
 # R-16 (vrai Safari d'iPhone) : au téléphone, une carte par ligne, le tableau ne défile plus de
 # côté ; chaque valeur porte le titre de sa colonne. Au bureau, il défile dans son cadre (F10).
+# Recette R55-7, suite (D-821) : à chaque pas du glissement, les titres des colonnes de chiffres
+# coupées au bord droit sans que l'ombre les cache en entier.
+CUT_FIGURES = """async () => {
+  const frame = document.querySelector('.tbl-frame'), view = document.querySelector('.tbl-view');
+  const figures = '.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days';
+  const paint = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  const bad = [];
+  for (let left = 0; left < frame.scrollWidth - frame.clientWidth; left += 40) {
+    frame.scrollLeft = left;
+    await paint(); await paint();
+    if (!view.classList.contains('tbl-view--more')) { bad.push(`ombre ${left}`); continue; }
+    const edge = frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
+    const shade = edge - parseFloat(getComputedStyle(view, '::after').width);
+    for (const head of frame.querySelectorAll('thead th')) {
+      const box = head.getBoundingClientRect();
+      if (head.matches(figures) && box.left < shade - 2 && box.right > shade + 2) {
+        bad.push(`${head.innerText.trim()} ${left}`);
+      }
+    }
+  }
+  frame.scrollLeft = 0;
+  return bad;
+}"""
 ROWS_ARE_CARDS = "(() => { const r = document.querySelector('.tbl-cards tbody tr'); return !!r "
 ROWS_ARE_CARDS += "&& getComputedStyle(r).display === 'flex' "
 ROWS_ARE_CARDS += "&& !!r.querySelector('td[data-label]'); })()"
@@ -410,6 +433,8 @@ def test_tables_screens_are_accessible_and_fit(page: Page, screen):
             assert page.evaluate(FIRST_COLUMN_FIXED), path
         elif folded:
             assert page.evaluate(ROWS_ARE_CARDS), path
+        else:
+            assert page.evaluate(CUT_FIGURES) == [], path
         table = page.locator(".tbl-frame").bounding_box()
         exports = page.locator(".list-exports").bounding_box()
         assert table and exports and exports["y"] >= table["y"] + table["height"], path

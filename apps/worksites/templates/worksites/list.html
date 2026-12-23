@@ -30,7 +30,7 @@
       {% endfor %}
     </ul>
   {% elif elsewhere %}
-    <div class="card empty-state"><span class="row-icon i-helmet" aria-hidden="true"></span><p>Aucun chantier ne correspond à «&nbsp;{{ query }}&nbsp;» dans «&nbsp;{{ chosen_label }}&nbsp;».</p><a class="button secondary" href="?etat=tous&amp;q={{ query|urlencode }}">Voir dans «&nbsp;Tous&nbsp;»{% dot %}{{ elsewhere }}</a></div>
+    <div class="card empty-state"><span class="row-icon i-helmet" aria-hidden="true"></span><p>Aucun chantier ne correspond à «&nbsp;{{ query }}&nbsp;» dans «&nbsp;{{ chosen_label }}&nbsp;».</p><a class="button secondary" href="?etat=tous&amp;q={{ query|urlencode }}"><span>Voir dans «&nbsp;Tous&nbsp;»{% dot %}{{ elsewhere }}</span></a></div>
   {% elif query %}
     <p>Aucun chantier ne correspond à «&nbsp;{{ query }}&nbsp;».</p>
   {% elif user.is_subcontractor %}

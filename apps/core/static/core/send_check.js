@@ -12,8 +12,9 @@
       les choix des sélecteurs compris, redemandés au serveur (R05-1),
       dit « Votre saisie a été gardée. » et propose « Effacer ». Effacée dès que le serveur a
       enregistré ; un autre compte ne voit rien ; plus de 12 heures (une heure après une fin de
-      session) : effacée sans rien montrer. Session finie, avec ou sans HTMX : la page reste et
-      « Se reconnecter » mène à la connexion, puis ramène à la page. */
+      session), ou page corrigée entre-temps par quelqu'un d'autre : effacée sans rien montrer.
+      Session finie, avec ou sans HTMX : la page reste et « Se reconnecter » mène à la connexion,
+      puis ramène à la page. */
 (function () {
   "use strict";
 
@@ -27,6 +28,7 @@
   // Champs cachés gardés : ce qui était montré, pour qu'une correction faite entre-temps soit vue
   // à l'envoi (D-661), et la signature ; jamais un jeton, qui serait déjà servi.
   var MARKS = /(^|-)(seen|version)$/;
+  var LATEST = "Ouvrir la dernière version"; // le lien d'un refus (core/seen.py, D-665)
   var MESSAGES = {
     network: "Pas de réseau, ou réseau trop faible\u00a0: rien n'est envoyé. Votre saisie est gardée\u00a0: réessayez.",
     ended: "Votre session est finie. Votre saisie est gardée sur cet appareil.",
@@ -257,6 +259,38 @@
 
   function refusedForm(form) {
     return Boolean(form.querySelector(REFUSED));
+  }
+
+  function marks(form) {
+    return Array.prototype.filter.call(form.elements, function (field) {
+      return kind(field) === "hidden" && MARKS.test(field.name) && field.value !== "";
+    });
+  }
+
+  // La page a été corrigée depuis cette saisie. Remise avec sa marque d'avant, elle serait refusée à
+  // chaque envoi ; sans elle, elle effacerait la correction de quelqu'un d'autre sans un mot (D-661).
+  function outdated(form, items) {
+    return marks(form).some(function (field) {
+      var kept = items.filter(function (item) {
+        return item.name === field.name;
+      });
+      return kept.length > 0 && !kept.some(function (item) {
+        return item.value === field.value;
+      });
+    });
+  }
+
+  // Au « Retour » du navigateur, il remet lui-même, et après nous, ce qui était écrit : la page finit
+  // par montrer ce qui est enregistré, sauf si la personne écrit déjà.
+  function asServed(form) {
+    if (document.readyState === "complete") {
+      return;
+    }
+    window.addEventListener("pageshow", function () {
+      if (!dirty.has(form)) {
+        form.reset();
+      }
+    }, { once: true });
   }
 
   // Ce que le serveur a donné (le navigateur peut avoir déjà remis la saisie au rechargement).
@@ -491,6 +525,11 @@
       if (refusedForm(form)) {
         // Revenu refusé : la page montre ce qui a été envoyé ; c'est la saisie gardée.
         save(form);
+        return;
+      }
+      if (outdated(form, entry.fields)) {
+        box.removeItem(key);
+        asServed(form);
         return;
       }
       var used = new Set();
@@ -835,14 +874,18 @@
     dirty.delete(form);
   });
 
-  // « Annuler » dans un formulaire : la personne renonce, sa saisie gardée part avec elle.
+  // Deux gestes effacent la saisie gardée d'un formulaire. « Annuler » : la personne renonce.
+  // « Ouvrir la dernière version », après le refus d'une page corrigée entre-temps (D-661) : elle
+  // veut voir ce qui est enregistré ; un formulaire déjà servi, sans marque, garde sa saisie.
   document.addEventListener("click", function (event) {
     var control = event.target && event.target.closest ? event.target.closest("a, button") : null;
     var form = control ? formOf(control) : null;
     if (!form || !draftable(form) || (control.tagName === "BUTTON" && control.type !== "button")) {
       return;
     }
-    if (!control.hasAttribute("data-cancel") && control.textContent.trim() !== "Annuler") {
+    var words = control.textContent.trim();
+    var reopened = words === LATEST && refusedForm(form) && marks(form).length > 0;
+    if (!control.hasAttribute("data-cancel") && words !== "Annuler" && !reopened) {
       return;
     }
     forget(form);

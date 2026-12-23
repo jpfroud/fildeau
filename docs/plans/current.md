@@ -1398,6 +1398,9 @@ quelles.
   Pillow, CodeQL pour une redirection déjà limitée à une liste (réécrite). Ajoutés depuis : D-800, D-806, D-817 à D-823.
 - **Valeurs aberrantes** dans chaque adresse et formulaire (Direction, Bureau, ouvrier) : 27 129 envois, aucune page en
   erreur ; le sous-traitant n'a pas été essayé.
+- **Préproduction, seconde clé** (lot T4, étape 7) : script lancé par JP le 23.12.2026 ; environnement GitHub `preprod` réservé à `main`, trois
+  secrets ; sur le serveur à 23 h 26, heure suisse : `RESULT deploy-key ok preprod`, clé de la production gardée. `RESULT check ok steps=20`.
+  Reste l'étape 8 (`PREPROD_ENABLED`), avec l'accord de JP, puis 9 et 10.
 - **Recette rejouée le 23.12.2026** (version `5baba7a3`, les 60 parcours vont au bout) : 83 corrections décidées au premier
   tour n'avaient jamais été appliquées. Faites depuis : D-829 à D-833, D-840 à D-848, D-850 à D-853. Reste à rejouer sur la
   version réunie, puis la revue GStack officielle. Migration de plus : `bexio/0002_draft_modified` (choix seulement).

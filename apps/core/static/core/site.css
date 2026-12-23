@@ -3321,6 +3321,8 @@ table.row-table td.iv-cell { display: none; }
   font-weight: 700;
   white-space: nowrap;
 }
+/* Une phrase entière dans la pastille : elle passe à la ligne au téléphone étroit (recette R39-12). */
+.status.status--wraps { padding-block: 0.25rem; border-radius: 1rem; line-height: 1.25; white-space: normal; }
 .status::before, .urg-state::before {
   content: "";
   flex: none;

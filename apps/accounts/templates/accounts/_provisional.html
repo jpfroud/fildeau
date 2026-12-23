@@ -1,5 +1,5 @@
 {% comment %}
 Mot de passe provisoire pas encore changé par ``person`` (D-556) : jusqu'à quand il vaut, ou qu'il en
-faut un nouveau. La page écrit le libellé, et rien une fois changé (``provisional_until``). La date
-seule dans la pastille : elle tient au téléphone (D-393).
-{% endcomment %}{% if person.provisional_ended %}<span class="status status--late">Plus valable</span> Donnez-en un nouveau.{% else %}<span class="status status--warn">à changer avant le {{ person.provisional_until|date:"d.m.Y" }}</span>{% endif %}
+faut un nouveau. La page écrit le libellé, et rien une fois changé (``provisional_until``). Toute
+la phrase dans la pastille (recette R39-12), sur deux lignes si le téléphone est étroit (D-393).
+{% endcomment %}{% if person.provisional_ended %}<span class="status status--late">Plus valable</span> Donnez-en un nouveau.{% else %}<span class="status status--warn status--wraps">à changer avant le {{ person.provisional_until|date:"d.m.Y" }}</span>{% endif %}

@@ -340,7 +340,10 @@ def test_the_office_sees_until_when_a_provisional_password_works(
     client = login_client(direction)
     page = client.get(reverse("accounts:detail", args=[newcomer.pk])).content.decode()
     until = timezone.localtime(timezone.now() + timedelta(days=30))
-    assert f'<span class="status status--warn">à changer avant le {until:%d.%m.%Y}</span>' in page
+    assert (
+        f'<span class="status status--warn status--wraps">à changer avant le {until:%d.%m.%Y}</span>'
+        in page
+    )
     _given(newcomer, days=30)
     page = client.get(reverse("accounts:detail", args=[newcomer.pk])).content.decode()
     assert "Plus valable" in page and "Donnez-en un nouveau" in page

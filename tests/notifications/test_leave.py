@@ -72,9 +72,9 @@ def test_decisions_go_to_the_employee(committed, direction, technicien, monday):
     committed(leave.withdraw, first.pk, actor=direction, note="Chantier imprévu")
     later = monday + timedelta(days=7)
     assert _texts(technicien) == [
-        f"Congé accepté : le {monday:%d.%m.%Y}",
-        f"Congé refusé : le {later:%d.%m.%Y} (matin)",
-        f"Congé retiré : le {monday:%d.%m.%Y}",
+        f"Votre congé est accepté : le {monday:%d.%m.%Y}",
+        f"Votre congé est refusé : le {later:%d.%m.%Y} (matin)",
+        f"Votre congé est retiré : le {monday:%d.%m.%Y}",
     ]
     assert not Notification.objects.filter(text__contains="monde").exists()
     # Constat R44-2 : l'alerte ouvre l'année du congé (fin décembre, le suivant est en janvier).
@@ -98,7 +98,7 @@ def test_decisions_go_to_the_employee(committed, direction, technicien, monday):
 
 def test_an_added_leave_and_a_cancelled_request(committed, direction, technicien, monday):
     committed(leave.add_leave, technicien, leave_data(monday), actor=direction)
-    assert _texts(technicien) == [f"Congé ajouté : le {monday:%d.%m.%Y}"]
+    assert _texts(technicien) == [f"Un congé vous a été ajouté : le {monday:%d.%m.%Y}"]
     # Constat R44-3 (D-641) : pas « Réponse à votre demande », il n'y en a pas eu.
     assert _device(Notification.objects.get(recipient=technicien)) == "Un congé vous a été ajouté"
     later = monday + timedelta(days=14)

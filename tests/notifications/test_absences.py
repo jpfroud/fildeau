@@ -1,6 +1,6 @@
 """Absence notée au planning pour un jour à venir (constat R28-11, D-642).
 
-La sorte « Congé » est réutilisée : la cloche dit « Absence ajoutée : le … (matin) », jamais le
+La sorte « Congé » est réutilisée : la cloche dit « Votre absence est ajoutée : le … », jamais le
 motif ; l'appareil « Absence ajoutée » ; le lien ouvre la semaine de ce jour. Une seule alerte
 par enregistrement, jamais à l'auteur du geste ni pour un jour passé ; de même au retrait.
 """
@@ -58,7 +58,7 @@ def test_an_absence_to_come_is_told_without_its_reason(committed, login_client, 
     assert Absence.objects.filter(worker=technicien).count() == 1
     [note] = _notes(technicien)
     assert note.kind == Kind.LEAVE_DECISION
-    assert note.text == f"Absence ajoutée : le {day:%d.%m.%Y} (matin)"
+    assert note.text == f"Votre absence est ajoutée : le {day:%d.%m.%Y} (matin)"
     assert _device(note) == "Absence ajoutée"
     week = f"{reverse('field:week')}?semaine={monday_of(day):%Y-%m-%d}"
     assert services.rows(technicien, [note])[0].url == week
@@ -74,8 +74,8 @@ def test_a_removed_absence_is_told_too(committed, login_client, bureau, technici
     committed(office.post, reverse("planning:absence_remove", args=[absence.pk]))
     notes = _notes(technicien)
     assert [note.text for note in notes] == [
-        f"Absence ajoutée : le {day:%d.%m.%Y}",
-        f"Absence retirée : le {day:%d.%m.%Y}",
+        f"Votre absence est ajoutée : le {day:%d.%m.%Y}",
+        f"Votre absence est retirée : le {day:%d.%m.%Y}",
     ]
     assert [_device(note) for note in notes] == ["Absence ajoutée", "Absence retirée"]
 
@@ -100,4 +100,6 @@ def test_a_leave_keeps_its_single_alert(committed, direction, technicien):
     """L'absence née d'un congé n'ajoute rien : l'alerte du congé suffit."""
     monday = next_monday()
     committed(leave.add_leave, technicien, leave_data(monday), actor=direction)
-    assert [note.text for note in _notes(technicien)] == [f"Congé ajouté : le {monday:%d.%m.%Y}"]
+    assert [note.text for note in _notes(technicien)] == [
+        f"Un congé vous a été ajouté : le {monday:%d.%m.%Y}"
+    ]

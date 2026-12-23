@@ -5,8 +5,8 @@ Demande et annulation par l'employé → la Direction active ; saisie directe, a
 et retrait par la Direction → l'employé ; jamais l'auteur du geste (FR-009). La cloche donne
 le prénom et l'initiale de l'employé (pour la Direction) et les dates ; jamais la remarque ni
 le motif. Appelé après la validation : ``services.notify`` crée les lignes dans sa propre
-transaction. Une absence notée pour un jour à venir réutilise la sorte « Congé » : « Absence
-ajoutée : le 05.01.2027 (matin) », jamais le motif, rien pour un jour passé ni pour l'absence
+transaction. Une absence notée pour un jour à venir réutilise la sorte « Congé » : « Votre absence
+est ajoutée : le 05.01.2027 (matin) », jamais le motif, rien pour un jour passé ni pour l'absence
 née d'un congé (son alerte suffit) ; le lien ouvre la semaine de ce jour.
 """
 
@@ -18,13 +18,14 @@ from . import services
 from .models import Kind
 
 PERIODS = {AppointmentSlot.MATIN: " (matin)", AppointmentSlot.APRES_MIDI: " (après-midi)"}
+# La cloche dit que c'est le vôtre : la Direction lit aussi les congés des autres (R60-12, D-848).
 DECISIONS = {
-    "add": "ajouté",
-    "accept": "accepté",
-    "refuse": "refusé",
-    "withdraw": "retiré",
+    "add": "Un congé vous a été ajouté",
+    "accept": "Votre congé est accepté",
+    "refuse": "Votre congé est refusé",
+    "withdraw": "Votre congé est retiré",
 }
-ABSENCE_EVENTS = {"add": "Absence ajoutée", "remove": "Absence retirée"}
+ABSENCE_EVENTS = {"add": "Votre absence est ajoutée", "remove": "Votre absence est retirée"}
 
 
 def dates(leave) -> str:
@@ -52,7 +53,7 @@ def on_leave_event(leave, event: str, actor) -> None:
             Kind.LEAVE_DECISION,
             actor=actor,
             leave=leave,
-            facts=f"Congé {DECISIONS[event]} : {dates(leave)}",
+            facts=f"{DECISIONS[event]} : {dates(leave)}",
         )
 
 

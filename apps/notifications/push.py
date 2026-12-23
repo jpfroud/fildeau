@@ -89,6 +89,11 @@ def push_text(kind: str, number: str) -> str:
 # Une décision de congé n'est pas toujours une réponse (constats R44-3 et R46-6, D-641) : le
 # téléphone dit le geste d'après le début du texte de la cloche, jamais les dates ni le motif.
 LEAVE_DEVICE = (
+    ("Un congé vous a été ajouté", "Un congé vous a été ajouté"),
+    ("Votre congé est retiré", "Votre congé a été retiré"),
+    ("Votre absence est ajoutée", "Absence ajoutée"),
+    ("Votre absence est retirée", "Absence retirée"),
+    # Textes d'avant la recette R60-12, encore dans la cloche.
     ("Congé ajouté", "Un congé vous a été ajouté"),
     ("Congé retiré", "Votre congé a été retiré"),
     # Absence notée au planning (constat R28-11, D-642) : jamais le motif ni les jours.

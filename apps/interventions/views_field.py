@@ -118,7 +118,8 @@ CONTINUES = "Heures enregistrées. Ce travail continue {day} : rien d'autre à f
 def _return_to(request) -> str:
     """« fin » si l'envoi ou l'adresse le demande, sinon "" (toute autre valeur est ignorée)."""
     value = request.POST.get("retour") or request.GET.get("retour", "")
-    return value if value in RETURNS else ""
+    # Le mot de la liste, jamais celui reçu : l'adresse d'une redirection ne vient pas de l'envoi.
+    return next((known for known in RETURNS if known == value), "")
 
 
 def _back(request, intervention, *, closed=False, to=""):

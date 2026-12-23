@@ -251,7 +251,8 @@ def test_the_direction_turns_take_notifications_off_and_on(page: Page):
     each = page.get_by_label("Prévenir la Direction à chaque prise")
     for wanted in (False, True):
         each.set_checked(wanted)
-        page.get_by_role("button", name="Enregistrer", exact=True).click()
+        with page.expect_navigation():  # le message de la page d'avant dit déjà « enregistré »
+            page.get_by_role("button", name="Enregistrer", exact=True).click()
         expect(
             page.get_by_text(re.compile("^(Réglage enregistré|Aucune modification)"))
         ).to_be_visible()

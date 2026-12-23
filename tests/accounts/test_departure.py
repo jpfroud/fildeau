@@ -357,14 +357,24 @@ def test_a_deactivated_account_counts_until_its_last_day(leaving):
     )
 
 
-def test_weeks_with_hours_before_the_account_count_from_the_entry(direction, leaving):
-    """Recette R48-2 (D-647) : aussi les semaines d'avant la création du compte où la personne a des
-    heures, depuis son entrée en fonction ; pas celles où elle n'a rien."""
+def test_every_week_the_hours_page_asks_is_listed(direction, leaving, login_client):
+    """Constat R48-2 (D-847) : toutes les semaines « À valider » de « Heures », depuis l'entrée et
+    le début du suivi, aussi celles d'avant la création du compte sans une seule saisie ; jamais
+    une semaine d'avant le suivi."""
     Employee.objects.filter(user=leaving).update(start_date=date(2024, 8, 12))
-    hours_entry(factories.intervention(direction), leaving, date(2026, 11, 30), minutes=90)
+    hours_entry(factories.intervention(direction), leaving, date(2026, 12, 1), minutes=90)
     group = _groups(leaving)["heures"]
-    assert group.count == 4
-    assert group.items[0].url.endswith("?semaine=2026-11-30")
+    assert [item.text for item in group.items] == [
+        "Semaine du 30.11 au 06.12.2026",
+        "Semaine du 07 au 13.12.2026",
+        "Semaine du 14 au 20.12.2026",
+        "Semaine du 21 au 27.12.2026",
+    ]
+    client = login_client(direction)
+    for item in group.items:
+        assert client.get(item.url).context["week"].state.label in ("À valider", "En cours")
+    hours_entry(factories.intervention(direction), leaving, date(2026, 11, 3), minutes=90)
+    assert _groups(leaving)["heures"].count == 9  # suivi dès le 01.11, sans trou
 
 
 def test_an_account_that_never_goes_on_site_has_no_weeks(direction, bureau):

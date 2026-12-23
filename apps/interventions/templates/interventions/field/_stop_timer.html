@@ -1,0 +1,12 @@
+{# Une confirmation avant toute action sans retour (D-392, lot L1). #}
+<div class="actions">
+  <details class="remove">
+    <summary class="button secondary">Arrêter sans enregistrer</summary>
+    <form method="post" action="{% url 'field:stop' intervention.number %}">
+      {% csrf_token %}
+      <input type="hidden" name="timer" value="{{ timer.reference }}">
+      <p>Arrêter le chronomètre sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
+      <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
+    </form>
+  </details>
+</div>

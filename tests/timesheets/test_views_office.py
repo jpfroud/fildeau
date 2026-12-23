@@ -353,7 +353,7 @@ def test_the_person_page_reads_a_fixed_number_of_queries(clock, login_client, di
     assert count() == few
 
 
-def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
+def test_a_disabled_person_keeps_her_weeks_and_a_readable_page(
     clock, login_client, direction, bureau, worker, worker_b
 ):
     hours_entry(factories.intervention(bureau), worker, WEEK, time(18), time(19))
@@ -361,7 +361,8 @@ def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
     worker.save(update_fields=["is_active"])
     client = login_client(bureau)
     page = _page(client.get(WEEK_URL))
-    assert "Tom Terrain" not in page and "Lou Lavabo" in page
+    # Constat T2c-2 (D-848) : encore dans l'équipe de la semaine travaillée.
+    assert "Tom Terrain" in page and "Compte désactivé" in page and "Lou Lavabo" in page
     page = _page(client.get(_person_url(worker)))
     # Recette R48 (D-647) : ses semaines se valident sans rouvrir le compte.
     assert "est désactivé : ses journées comptent jusqu'à son dernier jour" in page
@@ -548,3 +549,23 @@ def test_a_day_with_a_waiting_request_says_so(clock, login_client, worker):
     assert f'href="#demande-{asked.pk}">Demande en attente' in page
     assert f'id="demande-{asked.pk}"' in page
     assert "correction/?jour=2026-12-21" not in page and "correction/?jour=2026-12-22" in page
+
+
+def test_a_departed_person_stays_in_the_weeks_she_worked(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """Constat T2c-2 (D-848) : partie, elle reste dans « Heures » jusqu'à la semaine de son départ,
+    se valide avec les autres, et n'y est plus après."""
+    Employee.objects.filter(user=worker_b).update(inactive_since=WEEK + timedelta(days=3))
+    worker_b.is_active = False
+    worker_b.save(update_fields=["is_active"])
+    client = login_client(direction)
+    name = worker_b.display_name
+    page = _page(client.get(WEEK_URL, {"semaine": f"{WEEK:%Y-%m-%d}"}))
+    assert name in page and "Compte désactivé" in page
+    after = f"{WEEK + timedelta(days=7):%Y-%m-%d}"
+    assert name not in _page(client.get(WEEK_URL, {"semaine": after}))
+    confirm = _page(client.get(reverse("timesheets:validate_all"), {"semaine": f"{WEEK}"}))
+    assert name in confirm
+    client.post(reverse("timesheets:validate_all"), {"semaine": f"{WEEK}"})
+    assert WeekValidation.objects.filter(worker=worker_b, monday=WEEK).exists()

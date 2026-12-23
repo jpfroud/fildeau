@@ -62,12 +62,12 @@ def counts(user, employed: Employment, day: date) -> bool:
     )
 
 
-def may_validate(user, monday: date) -> bool:
+def may_validate(user, monday: date, employed: Employment | None = None) -> bool:
     """Ses heures de cette semaine se valident ou se rouvrent : une personne suivie, ou un compte
     fermé qui intervenait et qui était encore là cette semaine, sans le rouvrir (D-647)."""
     if user.is_active:
         return tracked(user)
-    return counts(user, employment(user), monday)
+    return counts(user, employed or employment(user), monday)
 
 
 def start_missing(user) -> bool:

@@ -348,6 +348,13 @@ class RunningTimer:
     text: str
     url: str = ""
     number: str = ""
+    started: datetime | None = None
+
+    @property
+    def reference(self) -> str:
+        """Pour l'arrêter depuis la réponse à une demande (constat T2c-1) ; une lecture."""
+        timer = fieldwork.timer_at(self.number, self.started)
+        return timer.reference if timer else ""
 
 
 # Au-delà, un chronomètre oublié se lit dans « Suivi » : la recherche reste bornée.
@@ -373,6 +380,7 @@ def running_timer(person, *, viewer, now: datetime) -> RunningTimer | None:
         "heures ne sont pas comptées tant qu'il n'est pas arrêté.",
         reverse(name, args=[number]) if visible else "",
         number,
+        started,
     )
 
 

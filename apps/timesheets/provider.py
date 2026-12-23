@@ -6,6 +6,7 @@ garde des semaines validées, l'annonce des heures changées par le bureau (D-54
 from apps.interventions import timekeeping
 
 from . import guard, home, notify
+from .models import Overtime
 
 
 class Keeper:
@@ -14,6 +15,10 @@ class Keeper:
 
     def changed(self, worker_id, days, what, *, actor) -> None:
         notify.hours_changed(worker_id, days, what, actor=actor)
+
+    def noted(self, worker_ids, day) -> set[int]:
+        rows = Overtime.objects.filter(worker__in=worker_ids, day=day, removed_at__isnull=True)
+        return set(rows.values_list("worker_id", flat=True))
 
     def home(self, user, now) -> timekeeping.HomeHours:
         return home.home_hours(user, now)

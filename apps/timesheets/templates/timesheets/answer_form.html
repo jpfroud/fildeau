@@ -10,6 +10,21 @@
   {% include "timesheets/_notices.html" %}
   <div class="form-with-aid">
     <aside class="form-aid ts-aid ts-requests" aria-label="La demande">
+      {# Constat T2c-1 (D-846) : ses heures ajoutées ici, le chronomètre oublié les proposerait encore à « Terminer ». #}
+      {% if timer.url %}
+        <div class="notice ts-timer">
+          <p>Si vous notez ses heures vous-même, arrêtez aussi ce chronomètre&nbsp;: sinon, «&nbsp;Terminer&nbsp;» les proposerait une deuxième fois.</p>
+          <details class="remove">
+            <summary class="button secondary">Arrêter le chronomètre sans enregistrer</summary>
+            <form method="post" action="{% url 'timesheets:request_timer_stop' row.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="timer" value="{{ timer.reference }}">
+              <p>Arrêter le chronomètre de l'intervention {{ timer.number }} sans enregistrer&nbsp;? Le temps compté jusqu'ici sera perdu.</p>
+              <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
+            </form>
+          </details>
+        </div>
+      {% endif %}
       <ul class="ts-request-list">{% include "timesheets/_request.html" with show_person=False %}</ul>
       {% include "timesheets/_counted.html" with day=counted %}
       <div class="ts-aid-actions">

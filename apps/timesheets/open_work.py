@@ -3,9 +3,9 @@ D-540, revue par D-647).
 
 Ses journées de base comptent jusqu'à son dernier jour, même une fois le compte désactivé, et ses
 semaines jusqu'à ce jour se valident sans le rouvrir (spec 015, FR-013, FR-015, FR-016, recette
-R48). Les semaines vont de la création du compte à la semaine en cours, avec celles d'avant le
-compte où la personne a des heures depuis son entrée ; celles d'avant l'entrée ou d'après le
-départ ne sont pas à valider, comme dans les pages des heures (``days.Employment.outside``, D-611).
+R48). Les semaines vont de son entrée, ou du début du suivi des heures, à la semaine en cours
+(D-847) ; celles d'avant l'entrée ou d'après le départ ne sont pas à valider, comme dans les pages
+des heures (``days.Employment.outside``, D-611).
 """
 
 from datetime import date, timedelta
@@ -14,12 +14,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.open_work import Group, Item
-from apps.interventions.models import TimeEntry
 from apps.interventions.planning import monday_of
 
 from . import days
 from .guard import week_span
-from .models import CorrectionRequest, Overtime, RequestStatus, WeekValidation
+from .models import CorrectionRequest, RequestStatus, WeekValidation
 
 # Au-delà, le nombre suffit : la plus ancienne se règle d'abord.
 SHOWN = 12
@@ -42,29 +41,21 @@ def _advice(account, mondays, employment: days.Employment, today: date) -> str:
     return text
 
 
-def _earlier_weeks(account, first: date, before: date) -> set[date]:
-    """Semaines d'avant la création du compte où elle a des heures, depuis son entrée (R48-2)."""
-    found = set()
-    for rows in (
-        TimeEntry.objects.filter(worker=account, removed_at__isnull=True),
-        Overtime.objects.filter(worker=account),
-    ):
-        days_worked = rows.filter(day__gte=first, day__lt=before).values_list("day", flat=True)
-        found.update(monday_of(day) for day in days_worked.distinct())
-    return found
-
-
 def weeks(account) -> Group | None:
     """Ses semaines sans validation active, la plus ancienne d'abord."""
     if not account.is_field_worker:
         return None
     today = timezone.localdate()
     employment = days.employment(account)
-    created = monday_of(timezone.localdate(account.date_joined))
-    count = (monday_of(today) - created).days // 7 + 1
-    candidates = {created + number * WEEK for number in range(max(count, 0))}
-    if employment.first < created:
-        candidates |= _earlier_weeks(account, employment.first, created)
+    # Les mêmes semaines que « Heures » (``weeks.late_weeks``), toutes celles « À valider » : depuis
+    # son entrée et le début du suivi, une semaine de journées de base comprise (constat R48-2,
+    # D-847). Rien n'est encore noté pour personne : depuis la création du compte.
+    if employment.since is None:
+        first = monday_of(timezone.localdate(account.date_joined))
+    else:
+        first = monday_of(max(employment.first, employment.since))
+    count = (monday_of(today) - first).days // 7 + 1
+    candidates = {first + number * WEEK for number in range(max(count, 0))}
     validated = set(
         WeekValidation.objects.filter(
             worker=account, monday__in=candidates, reopened_at__isnull=True

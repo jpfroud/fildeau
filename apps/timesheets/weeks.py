@@ -78,6 +78,23 @@ def tracked_people():
     return sorted(people, key=name_order)
 
 
+def _departed():
+    """Comptes fermés qui intervenaient : leurs semaines jusqu'au départ se valident encore."""
+    people = get_user_model().objects.filter(is_active=False, is_field_worker=True)
+    return [person for person in people if not person.is_subcontractor]
+
+
+def people_of(monday: date, *, today: date) -> list:
+    """L'équipe de cette semaine : les personnes suivies et celles parties depuis, tant que la
+    semaine n'est pas entièrement après leur départ ou avant leur entrée (constat T2c-2, D-848)."""
+    left = _departed()
+    if not left:
+        return tracked_people()
+    employments = days.employments(left, today=today)
+    there = [person for person in left if not employments[person.pk].outside(monday)]
+    return sorted([*tracked_people(), *there], key=name_order)
+
+
 # Refus ---------------------------------------------------------------------------------------
 
 
@@ -149,11 +166,13 @@ def _timer_refusal(started: datetime, number: str) -> Refusal:
     )
 
 
-def person_refusals(people, monday: date) -> dict[int, Refusal]:
-    """Ce qui empêche de valider la semaine de chacune de ces personnes (une requête)."""
+def person_refusals(people, monday: date, employments=None) -> dict[int, Refusal]:
+    """Ce qui empêche de valider la semaine de chacune de ces personnes (une requête, avec leurs
+    ``employments`` déjà lus)."""
     found: dict[int, Refusal] = {}
     for person in people:
-        if not days.may_validate(person, monday):
+        known = employments.get(person.pk) if employments else None
+        if not days.may_validate(person, monday, known):
             found[person.pk] = _account_refusal(person)
     running = fieldwork.running_starts(
         [person.pk for person in people if person.pk not in found],
@@ -194,7 +213,7 @@ def validate(
     people = sorted(accounts, key=name_order)
     sunday = monday + timedelta(days=6)
     sheet = days.read(people, monday, sunday, now=now)
-    refusals = person_refusals(people, monday)
+    refusals = person_refusals(people, monday, sheet.employments)
     outcomes = []
     for person in people:
         if outside := sheet.employments[person.pk].outside(monday):
@@ -422,7 +441,7 @@ def late_weeks(today: date, *, shown: date) -> Late:
     """Les semaines finies pas encore validées pour toute l'équipe, sauf celle que la page montre
     (constat R41-1, D-841) : une semaine oubliée peut encore changer et ne se voyait qu'en
     reculant. Depuis l'entrée de chacun et le début du suivi ; trois lectures."""
-    people = tracked_people()
+    people = [*tracked_people(), *_departed()]
     employments = days.employments(people, today=today)
     last = monday_of(today) - timedelta(days=7)
     done = set(
@@ -437,6 +456,8 @@ def late_weeks(today: date, *, shown: date) -> Late:
             return Late()  # rien n'est encore suivi
         monday = monday_of(max(employment.first, employment.since))
         while monday <= last:
+            if employment.last is not None and monday > employment.last:
+                break
             if monday != shown and (person.pk, monday) not in done:
                 counts[monday] = counts.get(monday, 0) + 1
             monday += timedelta(days=7)
@@ -448,9 +469,9 @@ def week_rows(monday: date, *, now: datetime) -> Week:
     """La semaine de chaque personne suivie : un nombre fixe de requêtes."""
     now = timezone.localtime(now)
     today = now.date()
-    people = tracked_people()
+    people = people_of(monday, today=today)
     sheet = days.read(people, monday, monday + timedelta(days=6), now=now)
-    refusals = person_refusals(people, monday)
+    refusals = person_refusals(people, monday, sheet.employments)
     pending = pending_requests([person.pk for person in people], monday)
     rows = []
     for person in people:

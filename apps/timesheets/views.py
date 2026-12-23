@@ -23,7 +23,9 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.core.templatetags.texts import de
-from apps.interventions import agenda, planning
+from apps.interventions import agenda, fieldwork, planning
+from apps.interventions import corrections as office_hours
+from apps.interventions.access import interventions_visible_to
 from apps.staff import photos
 from apps.staff.models import Employee
 
@@ -271,8 +273,12 @@ def validate_all(request):
     if monday is None:
         messages.error(request, "Semaine introuvable : rien n'est validé.")
         return redirect("timesheets:week")
-    people = [person.pk for person in weeks.tracked_people()]
+    people = [person.pk for person in weeks.people_of(monday, today=_now().date())]
     seen = _shown(request.POST, {pk: f"total-{pk}" for pk in people})
+    if seen:
+        # Constat R41-3 (D-848) : seulement les semaines que la confirmation montrait ; une
+        # personne devenue « À valider » depuis attend d'être lue.
+        people = [pk for pk in people if pk in seen]
     outcomes = weeks.validate(people, monday, actor=request.user, seen=seen)
     # Avant l'entrée ou après le départ, la semaine n'était pas proposée : rien à en dire (D-611).
     _report(
@@ -575,3 +581,24 @@ def request_answer(request, pk):
         "note_url": f"{note_url}?{urlencode({'jour': item.day.isoformat(), 'demande': item.pk})}",
     }
     return render(request, "timesheets/answer_form.html", context)
+
+
+@access_policy("direction")
+@require_POST
+def request_timer_stop(request, pk):
+    """Arrête sans heures le chronomètre oublié, depuis la réponse à une demande de correction
+    (constat T2c-1, D-846), puis y revient."""
+    item = get_object_or_404(CorrectionRequest.objects.select_related("worker"), pk=pk)
+    timer = pages.running_timer(item.worker, viewer=request.user, now=_now())
+    intervention = (
+        interventions_visible_to(request.user).filter(number=timer.number).first()
+        if timer
+        else None
+    )
+    if intervention and office_hours.stop_timer(
+        intervention, actor=request.user, timer=request.POST.get("timer", "")
+    ):
+        messages.success(request, "Chronomètre arrêté : aucune heure n'est enregistrée.")
+    else:
+        messages.info(request, fieldwork.TIMER_NOT_RUNNING)
+    return redirect("timesheets:request_answer", item.pk)

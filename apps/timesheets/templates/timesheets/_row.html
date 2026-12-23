@@ -4,7 +4,7 @@
     <th scope="row" role="rowheader" class="ts-who">
       <a class="ts-person" href="{% url 'timesheets:person' row.person.pk %}?semaine={{ week.monday|date:'Y-m-d' }}">
         {% include "staff/_avatar.html" with person=row.person url=photo_url %}
-        <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.total }}{% if row.totals.extra %}, dont {{ row.extra }} suppl.{% endif %}</span></span>
+        <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.total }}{% if row.totals.extra %}, dont {{ row.extra }} suppl.{% endif %}</span>{% if not row.person.is_active %}<span class="hint">Compte désactivé</span>{% endif %}</span>
       </a>
       {% if row.pending %}<a class="ts-asks" href="{% url 'timesheets:requests' %}"><span class="badge ts-waiting">{{ row.pending }} demande{{ row.pending|pluralize }}</span><span class="visually-hidden"> de correction en attente {{ row.person.display_name|de }}</span></a>{% endif %}
     </th>

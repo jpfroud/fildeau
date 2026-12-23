@@ -316,6 +316,33 @@ def running_timer(intervention, user=None) -> Timer | None:
     )
 
 
+def timer_at(number: str, started_at: datetime) -> Timer | None:
+    """Le chronomètre rendu par ``running_starts``, avec sa référence pour l'arrêter."""
+    return timer_among(
+        Assignment.objects.filter(
+            intervention__number=number, started_at=started_at
+        ).select_related("worker")
+    )
+
+
+def already_noted(intervention, timer, workers, *, today: date) -> list:
+    """Parmi ces personnes, celles dont « Terminer » compterait les heures en double (constat
+    T2c-1, D-846). Démarré un autre jour : des heures gardées ce jour-là, sur n'importe quel
+    travail, ou des heures supplémentaires (le bureau a corrigé la journée, le chronomètre oublié
+    tournait encore). Démarré aujourd'hui : des heures de ce travail notées depuis le démarrage et
+    qui ne finissent pas avant lui ; la matinée passée ailleurs n'empêche rien."""
+    started = timezone.localtime(timer.started_at)
+    rows = TimeEntry.objects.filter(worker__in=workers, day=started.date(), removed_at__isnull=True)
+    if started.date() == today:
+        rows = rows.filter(intervention=intervention, created_at__gte=timer.started_at).exclude(
+            end_time__lte=started.time()
+        )
+    found = set(rows.values_list("worker_id", flat=True))
+    if started.date() != today:
+        found |= timekeeping.noted([worker.pk for worker in workers], started.date())
+    return [worker for worker in workers if worker.pk in found]
+
+
 def _parse_timer(reference: str) -> tuple[int, datetime] | None:
     key, _, moment = (reference or "").partition("|")
     try:

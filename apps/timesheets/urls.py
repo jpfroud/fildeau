@@ -22,6 +22,11 @@ urlpatterns = [
     ),
     path("heures/demandes/", views.requests, name="requests"),
     path("heures/demandes/<int:pk>/repondre/", views.request_answer, name="request_answer"),
+    path(
+        "heures/demandes/<int:pk>/chronometre/arreter/",
+        views.request_timer_stop,
+        name="request_timer_stop",
+    ),
     path("profil/heures/", views_mine.mine, name="mine"),
     path("profil/heures/correction/", views_mine.my_request_new, name="my_request_new"),
     path(

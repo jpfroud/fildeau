@@ -12,7 +12,8 @@ HX-Redirect ; en cas d'erreur, la page revient avec la saisie gardée, et l'adre
 (en-tête HX-Push-Url). Sans JavaScript, ce sont de simples envois suivis d'une redirection.
 """
 
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import date, timedelta
 from functools import partial
 from urllib.parse import urlencode
 
@@ -575,6 +576,27 @@ def _finish_values(timer, now) -> tuple[dict, bool]:
     }, False
 
 
+@dataclass(frozen=True)
+class Noted:
+    """« Terminer » : ceux qui ont déjà des heures ce jour-là ne sont pas cochés, et la page le
+    dit (constat T2c-1, D-846). ``everyone`` : personne d'autre, aucune heure n'est proposée."""
+
+    whom: str
+    day: date
+    everyone: bool
+
+
+def _noted(intervention, timer, team, user, now) -> tuple[list, Noted | None]:
+    """L'équipe à cocher, et ceux qui restent sans coche (None : personne)."""
+    noted = fieldwork.already_noted(intervention, timer, team, today=now.date())
+    if not noted:
+        return team, None
+    rest = [worker for worker in team if worker not in noted]
+    others = [worker.display_name for worker in noted if worker.pk != user.pk]
+    whom = _joined(["vous", *others] if user in noted else others)
+    return rest, Noted(whom, timezone.localtime(timer.started_at).date(), not rest)
+
+
 def _continue_note(intervention, passages) -> str:
     """« À poursuivre depuis le 23.12 : pièce manquante, Thermostat 200 litres à commander. »
     (recette R12-1, D-759) : tant que le dernier passage est « À poursuivre » et que le travail
@@ -614,16 +636,22 @@ def hours(request, number):
     initial = {"day": now.date(), "workers": [request.user.pk]}
     timer = fieldwork.running_timer(intervention, request.user)
     finishing = bool(request.GET.get("terminer")) and timer is not None
-    too_long = False
+    too_long, noted = False, None
     if finishing:
         values, too_long = _finish_values(timer, now)
         initial |= values
     form = TimeEntryForm(
         request.POST or None, intervention=intervention, user=request.user, initial=initial
     )
-    if finishing and not form.is_bound:
-        # Toute l'équipe active, cochée : les mêmes heures pour chacun, décochables (D-036).
-        form.initial["workers"] = [worker.pk for worker in form.fields["workers"].queryset]
+    if finishing:
+        # Toute l'équipe active, cochée : les mêmes heures pour chacun, décochables (D-036) ; sauf
+        # qui a déjà ses heures, jamais comptées deux fois sans le dire (constat T2c-1).
+        team = list(form.fields["workers"].queryset)
+        rest, noted = _noted(intervention, timer, team, request.user, now)
+        form.initial["workers"] = [worker.pk for worker in rest]
+        if noted and noted.everyone:
+            for name in ("start_time", "end_time", "duration", "outside_hours"):
+                form.initial.pop(name, None)
     elif not form.is_bound and (team := _last_team(intervention, request.user, now)) is not None:
         # Recette R14-3 : les cochés de sa dernière saisie du jour, encore affectés.
         form.initial["workers"] = team or [request.user.pk]
@@ -664,6 +692,7 @@ def hours(request, number):
         "entries": _removable_entries(intervention, request.user),
         "timer": timer if finishing else None,
         "too_long": too_long,
+        "already": noted,
     }
     return _form_page(request, "interventions/field/hours.html", context)
 

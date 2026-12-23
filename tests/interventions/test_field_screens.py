@@ -23,6 +23,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFile
 
 from apps.core import decoding
 from apps.core.submissions import ALREADY
+from apps.directory.models import Person
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
@@ -306,6 +307,19 @@ def test_detail_offers_the_actions_while_open(field, planned):
         assert f'href="{_url(name, planned)}"' in page, name
     assert 'href="tel:0002222222"' in page
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
+
+
+def test_the_contact_number_is_plain_and_the_button_calls(field, planned):
+    """Recette R10-17 (maquette s1-08) : le numéro se lit en blanc sous le nom ; un seul lien
+    appelle, « Appeler ». Un numéro sans chiffre n'a pas de bouton."""
+    contact = planned.onsite_contact
+    page = _page(field.get(_url("detail", planned)))
+    assert f"<p>{contact.name}<br>{contact.phone}</p>" in page
+    assert page.count('href="tel:') == 1 and 'class="tel"' not in page
+    Person.objects.filter(pk=contact.pk).update(phone="voir la loge")
+    page = _page(field.get(_url("detail", planned)))
+    assert f"<p>{contact.name}<br>voir la loge</p>" in page
+    assert ">Appeler" not in page
 
 
 def test_an_absent_contact_and_no_file_take_one_line_each(field, planned, bureau):

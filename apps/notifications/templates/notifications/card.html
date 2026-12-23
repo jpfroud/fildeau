@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load texts %}
+{% load intervention_ui texts %}
 {% block title %}Urgence {{ intervention.number }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -35,24 +35,10 @@
 
       {# Le contact, seulement pour qui voit déjà la fiche (l'urgence lui est envoyée ou il l'a prise) ; jamais pour une proposition encore ouverte (FR-026). #}
       {% if show_contact %}
-        <section class="info-card i-user" aria-labelledby="urg-contact">
-          <div class="info-body">
-            <h2 id="urg-contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
-            <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
-          </div>
-          {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
-        </section>
+        {% include "interventions/field/_call_card.html" with card_id="urg-contact" label=intervention|contact_label person=intervention.onsite_contact %}
       {% elif show_concierge %}
         {# Sans contact sur place, le concierge de l'immeuble (spéc. 023, FR-026), aux mêmes conditions que le contact. #}
-        {% with concierge=intervention.location.building.concierge %}
-        <section class="info-card i-user" aria-labelledby="urg-concierge">
-          <div class="info-body">
-            <h2 id="urg-concierge" class="info-label">Concierge</h2>
-            <p>{{ concierge.name }}{% if concierge.phone %}<br>{{ concierge.phone|phone_link }}{% endif %}</p>
-          </div>
-          {% if concierge.phone %}<a class="button call i-phone" href="{{ concierge.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ concierge.name }}</span></a>{% endif %}
-        </section>
-        {% endwith %}
+        {% include "interventions/field/_call_card.html" with card_id="urg-concierge" label="Concierge" person=intervention.location.building.concierge %}
       {% endif %}
 
       <section class="info-card i-file" aria-labelledby="urg-description">

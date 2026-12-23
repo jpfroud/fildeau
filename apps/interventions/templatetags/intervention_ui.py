@@ -9,7 +9,7 @@ from django import template
 
 from .. import overdue
 from ..colors import known_colors
-from ..models import BILLING_STATUSES, Status
+from ..models import BILLING_STATUSES, ContactRole, Status
 
 register = template.Library()
 
@@ -53,6 +53,14 @@ def billing_status_label(intervention) -> str:
 def billing_status_class(intervention) -> str:
     reading = BILLING_READING.get(intervention.status)
     return f"status {reading[1]}" if reading else _classes(intervention.status)
+
+
+@register.filter
+def contact_label(intervention) -> str:
+    """« Contact occupant », « Contact concierge », sinon « Contact sur place » (maquette s1-08)."""
+    if intervention.onsite_contact_role in (ContactRole.OCCUPANT, ContactRole.CONCIERGE):
+        return f"Contact {intervention.get_onsite_contact_role_display().lower()}"
+    return "Contact sur place"
 
 
 @register.filter

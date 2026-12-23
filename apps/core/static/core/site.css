@@ -3849,7 +3849,7 @@ dl.details dd { margin: 0; }
      texte de l'autre. Les numéros du demandeur et du contact, dans la ligne pâle qui suit leur nom,
      aussi (ils faisaient 16 px, relevé par l'E2E des cibles du téléphone). Un lien seul sous son
      libellé a sa règle avec les cartes (`.info-body`) : elle n'agrandit pas la carte. Chez le
-     technicien, « Appeler » double déjà le numéro : sa carte reste celle de la maquette. */
+     technicien, le numéro n'est pas un lien : « Appeler » appelle (R10-17). */
   dl.details dd > a:not(.button), dl.details dd > .hint > a.tel, .ws-facts dd > a:not(.button),
   .info-body > p:not(.info-label + p:last-child) > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }

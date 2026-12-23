@@ -42,28 +42,16 @@
 
     {# Sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne chacun, pour que la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont. #}
     {% if intervention.onsite_contact %}
-    <section class="info-card i-user" aria-labelledby="contact">
-      <div class="info-body">
-        <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
-        <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
-      </div>
-      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
-    </section>
+      {% include "interventions/field/_call_card.html" with card_id="contact" label=intervention|contact_label person=intervention.onsite_contact %}
     {% else %}
     <section class="info-card info-card--line i-user" aria-labelledby="contact">
-      <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %} : <span class="info-value">aucun</span></h2>
+      <h2 id="contact" class="info-label">{{ intervention|contact_label }} : <span class="info-value">aucun</span></h2>
     </section>
     {% endif %}
 
     {# Concierge de l'immeuble (spéc. 023, FR-026, maquette s1-08) : même carte que le contact, jamais deux fois la même personne. #}
     {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
-    <section class="info-card i-user" aria-labelledby="concierge">
-      <div class="info-body">
-        <h2 id="concierge" class="info-label">Concierge</h2>
-        <p>{{ concierge.name }}{% if concierge.phone %}<br>{{ concierge.phone|phone_link }}{% endif %}</p>
-      </div>
-      {% if concierge.phone %}<a class="button call i-phone" href="{{ concierge.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ concierge.name }}</span></a>{% endif %}
-    </section>
+      {% include "interventions/field/_call_card.html" with card_id="concierge" label="Concierge" person=concierge %}
     {% endif %}{% endwith %}
 
     <section class="info-card i-file" aria-labelledby="description">

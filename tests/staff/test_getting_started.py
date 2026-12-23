@@ -269,6 +269,31 @@ def test_the_two_factor_deadline_of_the_reader_comes_first(login_client, directi
     assert "Activer votre double authentification" not in _home(client)
 
 
+@pytest.mark.parametrize(
+    ("reader", "line", "notice"), [("direction", 2, 0), ("bureau", 0, 2), ("technicien", 0, 0)]
+)
+def test_the_two_factor_deadline_is_said_once_on_the_home_page(
+    request, login_client, reader, line, notice
+):
+    """La Direction le lit en tête de la liste, sans l'avis du haut qui disait la même chose ; le
+    bureau, qui n'a pas la liste, garde l'avis (D-720) ; le terrain n'a rien à activer. Deux fois
+    dans la page : la mise en page du bureau et celle du téléphone. Lu là, il ne revient pas le
+    même jour sur la page suivante."""
+    user = request.getfixturevalue(reader)
+    deadline = timezone.now() + timedelta(days=6)
+    TwoFactor.objects.create(user=user, deadline=deadline)
+    client = login_client(user)
+    session = client.session
+    two_factor.mark_deadline(session, deadline)
+    session.save()
+    said = "Activez la double authentification avant le"
+    for _ in range(2):
+        page = _home(client)
+        assert page.count("Activer votre double authentification avant le") == line
+        assert page.count(said) == notice
+    assert said not in client.get(reverse("accounts:profile")).content.decode()
+
+
 def test_only_the_two_factor_line_when_everything_else_is_set(login_client, direction, technicien):
     """Une nouvelle personne de la Direction, dans une entreprise déjà réglée : la carte revient
     avec cette seule ligne."""

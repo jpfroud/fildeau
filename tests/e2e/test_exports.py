@@ -226,6 +226,24 @@ def test_the_export_buttons_at_both_sizes(page: Page, screen: str, tmp_path):
     for name in ("Exporter vers Excel", "Exporter en CSV"):
         expect(page.get_by_role("link", name=name, exact=True)).to_be_visible()
     _, content = _download(page, "Exporter en CSV", tmp_path)
+    # Recette R22-10 (D-822) : « Préparation du fichier… » jusqu'au fichier, sans deuxième envoi,
+    # puis le bouton revient avec son nom.
+    link = page.locator('a[data-export][href*="/exports/liste.csv"]')
+    expect(link).not_to_have_attribute("aria-disabled", "true")  # le fichier d'avant est arrivé
+    with page.expect_download():
+        second = link.evaluate(
+            """link => {
+              window.seen = [];
+              new MutationObserver(() => window.seen.push(link.textContent))
+                .observe(link, {childList: true});
+              link.click();
+              return link.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true}));
+            }"""
+        )
+    assert second is False  # le deuxième toucher ne part pas
+    expect(link).to_have_text("Exporter en CSV")
+    expect(link).not_to_have_attribute("aria-disabled", "true")
+    assert page.evaluate("window.seen") == ["Préparation du fichier…", "Exporter en CSV"]
     assert [row[0] for row in _csv(content)] == ["Numéro", number]
 
     _detail(page, number)

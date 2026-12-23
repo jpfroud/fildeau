@@ -77,8 +77,8 @@ def test_a_search_in_the_active_ones_leads_to_the_worksite_found_elsewhere(boss,
         page = _page(boss, worksites.TABLE, q=typed, page="2")
         said = f"Aucun chantier ne correspond à «&nbsp;{typed}&nbsp;» dans «&nbsp;Actifs&nbsp;»."
         assert said in page and escape(worksites.TABLE.empty) not in page
-        assert f'href="?q={typed}&amp;etat=tous">Voir dans «&nbsp;Tous&nbsp;»' in page
-        assert ">1 chantier</a>" in page.replace('<span class="dot"> </span>', ">")
+        assert f'href="?q={typed}&amp;etat=tous"><span>Voir dans «&nbsp;Tous&nbsp;»' in page
+        assert ">1 chantier</span></a>" in page.replace('<span class="dot"> </span>', ">")
     # Dans « Tous », il est là ; et une recherche qui ne trouve rien nulle part ne promet rien.
     assert site.number in _page(boss, worksites.TABLE, q="RE-2027-0031", etat="tous")
     for params in ({"q": "RE-2027-9999"}, {"q": "RE-2027-0031", "reste": "on"}):

@@ -33,9 +33,9 @@ def test_columns_are_drawn_to_scale_from_the_zero_axis():
     first, second, third, fourth = chart.bars
     zero_y = chart.zero[1]
     assert (first.text, third.text) == ("5", "8")  # échelle 8 : la plus haute remplit tout
-    assert third.y == pytest.approx(22)  # haut de la zone de dessin (F14)
+    assert third.y == pytest.approx(32)  # haut de la zone de dessin (F14)
     assert first.y + first.height == third.y + third.height == pytest.approx(zero_y)
-    assert third.height / first.height == pytest.approx(8 / 5)
+    assert third.height / first.height == pytest.approx(8 / 5, rel=0.01)  # au dixième
     # Relecture du 22.12.2026 : rien d'écrit au-dessus d'une barre vide, zéro ou sans valeur.
     assert (second.hatched, second.height, second.text) == (True, 0, "")
     assert (fourth.height, fourth.text) == (0, "")
@@ -71,7 +71,7 @@ def test_a_negative_value_starts_on_the_other_side_of_the_axis():
     assert loss.x + loss.width == pytest.approx(zero_x, abs=0.2) and loss.negative  # au dixième
     assert loss.text.startswith("CHF -1") and loss.text_x > zero_x  # signe écrit, lisible
     assert gain.width / loss.width == pytest.approx(3000 / 1200.5, rel=0.01)  # valeurs exactes
-    assert gain.x + gain.width == pytest.approx(640 - 100, abs=0.2)  # jusqu'aux chiffres (F14)
+    _texts_fit(chart, charts.WIDE_CHAR)  # la plus longue va jusqu'aux chiffres (F14)
 
 
 def test_the_svg_is_accessible_without_style_and_the_table_repeats_every_value():
@@ -95,17 +95,18 @@ def test_the_svg_is_accessible_without_style_and_the_table_repeats_every_value()
         assert f">{value}</t" in html.split("<table", 1)[1]
 
 
-def _texts_fit(chart):
+def _texts_fit(chart, char=charts.PHONE_CHAR):
     """Aucune valeur ni libellé ne sort du graphique ni ne touche une barre : estimation large
-    d'un caractère (``PHONE_CHAR``), valeurs alignées sur le bord droit."""
+    d'un caractère (``char``), valeurs alignées sur le bord droit."""
     for bar in chart.bars:
         assert bar.anchor == "end" and bar.text_x <= chart.width
-        assert (
-            bar.x >= 0 and bar.x + bar.width + 4 <= bar.text_x - len(bar.text) * charts.PHONE_CHAR
-        )
-    for tick in chart.ticks:
-        assert tick.x + len(tick.text) * charts.PHONE_CHAR <= chart.width + charts.PHONE_CHAR
-        assert tick.x > chart.zero[0]  # le libellé ne croise jamais l'axe zéro
+        assert bar.x >= 0 and bar.x + bar.width + 4 <= bar.text_x - len(bar.text) * char
+    for tick in chart.ticks:  # le libellé ne croise jamais l'axe zéro
+        if tick.anchor == "end":
+            assert tick.x < chart.zero[0] and tick.x - len(tick.text) * char >= -char
+        else:
+            assert tick.x > chart.zero[0]
+            assert tick.x + len(tick.text) * char <= chart.width + char
 
 
 def test_each_chart_has_a_phone_variant_with_one_row_per_label():
@@ -130,8 +131,32 @@ def test_the_phone_variant_keeps_losses_and_long_names_inside():
     gain, loss = phone.bars
     zero_x = phone.zero[0]
     assert gain.x == pytest.approx(zero_x) and loss.x + loss.width == pytest.approx(zero_x, abs=0.2)
-    assert phone.ticks[0].text.endswith("…") and phone.ticks[1].text == names[1]
+    # Recette R55-10 : le nom entier, sur plusieurs lignes au besoin.
+    assert " ".join(tick.text for tick in phone.ticks) == " ".join(names)
+    assert phone.ticks[-1].y < loss.y and phone.ticks[1].y < gain.y
     _texts_fit(phone)
+
+
+@pytest.mark.parametrize("values", [("16504", "-1200.50"), ("1200", "-16504"), ("-3", "-16504")])
+def test_a_name_is_whole_on_the_widest_side_of_the_axis(values):
+    names = ["Rénovation complète de la salle de bain et de la cuisine · CH-1", "Atelier · CH-2"]
+    series = charts.Series("Rentabilité", tuple(map(Decimal, values)), money_text)
+    chart = charts.rows("essai-chantiers", "Rentabilité", "Une barre.", names, series)
+    for drawing, char in ((chart, charts.WIDE_CHAR), (chart.phone, charts.PHONE_CHAR)):
+        assert " ".join(tick.text for tick in drawing.ticks) == " ".join(names)
+        _texts_fit(drawing, char)
+
+
+def test_months_say_the_year_once_and_neighbour_numbers_do_not_touch():
+    delays = [
+        charts.Series("Début", (Decimal("12.5"), Decimal("1"), Decimal("2"))),
+        charts.Series("Fin", (Decimal("12.5"), Decimal("9"), Decimal("3"))),
+    ]
+    labels = ["nov. 26", "déc. 26", "janv. 27"]
+    chart = charts.columns("essai-ans", "Délais", "Barres.", labels, delays)
+    assert [tick.text for tick in chart.ticks] == ["nov.", "2026", "déc.", "janv.", "2027"]
+    assert abs(chart.bars[0].text_y - chart.bars[1].text_y) >= 14
+    assert min(bar.text_y for bar in chart.bars) >= 13
 
 
 def test_the_chart_html_has_both_drawings_and_the_figures_fold():

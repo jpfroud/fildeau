@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.directory import services
-from apps.directory.models import Building, Location, Requester
+from apps.directory.models import Building, Location, Occupancy, Requester
 from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.models import Intervention, Status
 from apps.stock import services as stock
@@ -603,6 +603,54 @@ def test_interventions_are_created_closed_at_an_unspecified_place(direction):
         str(made.pk) for made in (invoiced, completed, new_place)
     )
     assert not AuditEntry.objects.filter(action__in=["intervention.create", "intervention.status"])
+
+
+FLAT = {"Étage": "2e étage", "Logement": "App. 21", "Occupant": " Mme  Exemple "}
+
+
+@pytest.mark.django_db
+def test_the_flat_and_the_occupant_of_a_line(direction):
+    """R56-14, D-823 : trois colonnes facultatives, le répertoire ne dit pas qui habite là."""
+    factories.requester(name="Régie Exemple SA")
+    create = interventions.KIND.create
+    line = _line(interventions.KIND, {**INTERVENTION, **FLAT})
+    shown = dict(zip(interventions.KIND.shown, interventions.KIND.show(line), strict=True))
+    assert shown["Adresse"].endswith("Genève, App. 21, étage 2")
+    assert shown["Occupant"] == "Mme Exemple"
+    create(line.values, actor=direction)
+    other = {"Étage": "", "Logement": "3", "Occupant": "MME EXEMPLE"}
+    create(_line(interventions.KIND, {**INTERVENTION, **other}).values, actor=direction)
+    create(_line(interventions.KIND, INTERVENTION).values, actor=direction)
+    first, second, bare = Intervention.objects.order_by("pk")
+    assert (first.location.place, second.location.place) == ("App. 21, étage 2", "Logement 3")
+    assert (first.onsite_contact.name, first.onsite_contact_role) == ("Mme Exemple", "occupant")
+    assert second.onsite_contact == first.onsite_contact  # connue dans l'immeuble
+    assert (bare.location.place, bare.onsite_contact, bare.onsite_contact_role) == ("", None, "")
+    assert not Occupancy.objects.exists()
+
+
+@pytest.mark.parametrize(("title", "limit"), [("Étage", 50), ("Logement", 100), ("Occupant", 200)])
+def test_each_optional_place_length(title, limit):
+    assert _line(interventions.KIND, {**INTERVENTION, title: "x" * limit}).problems == []
+    too_much = _line(interventions.KIND, {**INTERVENTION, title: "x" * (limit + 1)})
+    assert _reasons(too_much) == {(title, too_long(limit))}
+
+
+@pytest.mark.django_db
+def test_the_same_work_in_two_flats_is_two_interventions(direction):
+    """D-823 : deux logements différents ; sans logement d'un côté, l'adresse suffit."""
+    factories.requester(name="Régie Exemple SA")
+    kind = interventions.KIND
+
+    def found(**place):
+        return kind.look_up([_line(kind, {**INTERVENTION, **place})])
+
+    kind.create(_line(kind, {**INTERVENTION, **FLAT}).values, actor=direction)
+    assert found(Étage="2", Logement="21") == [PRESENT]
+    assert found(Étage="3", Logement="31") == [NEW]
+    assert found() == [PRESENT]
+    kind.create(_line(kind, INTERVENTION).values, actor=direction)
+    assert found(Étage="3", Logement="31") == [PRESENT]
 
 
 @pytest.mark.django_db

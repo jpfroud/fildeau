@@ -3091,6 +3091,8 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
   .emp-balances > tbody > tr:hover { background: rgba(34, 211, 245, 0.06); }
   .emp-balances > tbody > tr:hover .emp-who a { color: var(--cyan); }
 }
+/* Recette P43-15 : au doigt, le lien a lui aussi la hauteur d'un doigt, sans agrandir la rangée. */
+@media (pointer: coarse) { .emp-balances .emp-who a { display: inline; padding-block: calc((var(--touch) - 1.2em) / 2); } }
 .emp-balances .emp-who a:focus-visible { outline: none; }
 .emp-balances .emp-who a:focus-visible::after { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .emp-rights > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.35rem; padding: 0.7rem 0; }
@@ -10573,6 +10575,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-export-more > summary { list-style: none; }
 .tbl-export-more > summary::-webkit-details-marker { display: none; }
 .tbl-export-menu { position: absolute; z-index: 6; top: calc(100% + 0.35rem); right: 0; min-width: 15rem; padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
+a[data-export][aria-disabled="true"] { opacity: 0.7; cursor: progress; }
 .tbl-export-menu a { display: flex; align-items: center; min-height: var(--touch); padding: 0 0.6rem; border-radius: 8px; }
 .tbl-export-menu a:focus-visible { background: rgba(126, 170, 196, 0.14); }
 @media (hover: hover) { .tbl-export-menu a:hover { background: rgba(126, 170, 196, 0.14); } }
@@ -10639,13 +10642,15 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 
 /* Statistiques de la Direction (lot F15, US5, research.md R6) : graphiques SVG lisibles sans
    couleur (valeurs écrites, hachures, axe zéro), puis le tableau de leurs chiffres. */
-.tbl-stat { margin-top: 1rem; }
-.tbl-chart { margin: 0 0 0.75rem; }
-.tbl-chart-svg { display: block; width: 100%; max-width: 48rem; height: auto; }
+/* Recette R55-10 (D-806) : toute la largeur du cadre, deux graphiques par rangée dès 1280 px. */
+.tbl-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
+.tbl-stats > .tbl-stat { margin: 0; }
+@media (min-width: 80rem) { .tbl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tbl-chart { margin: 0 0 0.75rem; container-type: inline-size; }
+.tbl-chart-svg { display: block; width: 100%; height: auto; }
 /* R-15 (vrai Safari d'iPhone : textes à 6 px, tableaux de 4 000 px) : au téléphone, la variante
-   d'une rangée par libellé, 320 de large, textes de 16 (12 px au moins à 320 px), et les chiffres
-   repliés sous « Voir les chiffres ». Au bureau, le graphique large et ses chiffres affichés
-   (D-347), sans le bouton, comme les filtres repliés (D-354). */
+   d'une rangée par libellé, 320 de large, textes de 16 (12 px au moins à 320 px). À toutes les
+   tailles, les chiffres repliés sous « Voir les chiffres » (D-806). */
 .tbl-chart-phone { display: none; }
 @media (max-width: 47.99rem) {
   .tbl-chart-wide { display: none; }
@@ -10656,19 +10661,18 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-figures-fold > summary { list-style: none; }
 .tbl-figures-fold > summary::-webkit-details-marker { display: none; }
 .tbl-figures-fold[open] > summary { margin-bottom: 0.6rem; }
-@media (min-width: 48rem) {
-  @supports selector(::details-content) {
-    .tbl-figures-fold > summary { display: none; }
-    .tbl-figures-fold::details-content { display: block; content-visibility: visible; }
-  }
-}
 .tbl-bar { fill: var(--accent); }
 .tbl-bar--neg { fill: var(--muted); }
 .tbl-hatch-bg { fill: var(--surface); }
 /* « Terminées » (la seconde série, en hachures) dans le vert de l'application (F14). */
 .tbl-hatch-line { stroke: var(--green); stroke-width: 3; }
-.tbl-value { fill: var(--text); font-size: 11px; font-weight: 700; }
-.tbl-tick { fill: var(--muted); font-size: 11px; }
+/* Le dessin suit la largeur de son cadre ; son texte grandit moins vite que lui. */
+.tbl-value, .tbl-tick { font-size: 14px; }
+.tbl-value { fill: var(--text); font-weight: 700; }
+.tbl-chart-wide .tbl-value { font-size: 13px; }
+.tbl-tick { fill: var(--muted); }
+@container (min-width: 40rem) { .tbl-chart-wide :is(.tbl-tick, .tbl-value) { font-size: 12px; } }
+@container (min-width: 50rem) { .tbl-chart-wide :is(.tbl-tick, .tbl-value) { font-size: 10px; } }
 .tbl-zero { stroke: var(--text); stroke-width: 1.5; }
 .tbl-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tbl-legend-key { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -2px; }
@@ -10699,6 +10703,11 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-import-name { max-width: none; margin: 0.25rem 0 0; }
 /* En cartes sous 1024 px, le tableau n'en est plus un : son titre s'écrivait une lettre par ligne. */
 @media (max-width: 63.99rem) { .tbl-import-first > caption { display: block; } }
+/* Titres, dates et états d'un seul tenant, jamais « 04.11.202 » puis « 6 » (D-823). */
+@media (min-width: 64rem) {
+  .tbl-import-first th { overflow-wrap: normal; }
+  .tbl-import-first td:is([data-label="Date"], [data-label="État"]) { white-space: nowrap; }
+}
 .summary.tbl-import-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: var(--form-width); margin: 0.75rem 0 1rem; }
 .summary :is(.tbl-tile--new, .tbl-tile--ready) { --icon: var(--i-plus-circle); }
 .summary .tbl-tile--known { --icon: var(--i-check-circle); }

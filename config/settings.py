@@ -127,6 +127,8 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
+    # Témoin d'un export, retiré à l'arrivée du fichier (recette R22-10, D-822).
+    "apps.core.middleware.ExportMarkMiddleware",
     # Celui de Django, sauf qu'une requête passive (pastille) ne prolonge pas la session (R17).
     "apps.accounts.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

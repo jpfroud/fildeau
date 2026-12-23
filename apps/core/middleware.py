@@ -95,6 +95,25 @@ class PlainAddressMiddleware:
             raise Http404("Caractère nul dans l'adresse.")
 
 
+class ExportMarkMiddleware:
+    """« Préparation du fichier… » (recette R22-10, D-822) : la page pose un témoin au toucher
+    d'un export (``core/shell.js``) ; la réponse qui apporte le fichier le retire, et la page
+    rend son bouton. Un témoin sans valeur ni secret : il ne donne et ne change aucun droit."""
+
+    COOKIE = "fildeau-export"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if self.COOKIE in request.COOKIES and response.get("Content-Disposition", "").startswith(
+            "attachment"
+        ):
+            response.delete_cookie(self.COOKIE, samesite="Lax")
+        return response
+
+
 class SecurityHeadersMiddleware:
     """En-têtes non couverts par SecurityMiddleware : CSP stricte, Permissions-Policy et cache.
 

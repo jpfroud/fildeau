@@ -135,6 +135,15 @@ def test_the_office_finds_files_by_the_name_of_the_regie(bureau, world):
     assert _titles(bureau, "Exemple Gérance") == AROUND_THE_BUILDING
 
 
+def test_a_far_page_and_the_first_ones_are_the_same_list(bureau, world, monkeypatch):
+    """Recette R22-5 (D-800) : une page lue par ses clés ou en deux fois, la même liste."""
+    filters = catalog.Filters(view=catalog.VIEW_ALL, text="e")
+    near = [catalog.page(bureau, filters, number, size=2) for number in (1, 2, 99)]
+    monkeypatch.setattr(catalog, "FIRST", 0)
+    far = [catalog.page(bureau, filters, number, size=2) for number in (1, 2, 99)]
+    assert near == far and near[0].total > 2 and near[0].rows
+
+
 def test_the_label_and_the_name_still_count(bureau, world):
     assert _titles(bureau, "robinetterie") == {"Notice robinetterie"}
     assert _titles(bureau, "schema colonne") == {"schema-colonne.pdf"}

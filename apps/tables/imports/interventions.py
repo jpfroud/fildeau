@@ -2,11 +2,13 @@
 bon » ; D-472 à D-479).
 
 Une intervention déjà faite, tenue dans un tableur. Client déjà dans le répertoire (sinon :
-l'importer d'abord) ; immeuble repris ou créé ; lieu : l'adresse seule (D-475, D-737). Déjà
+l'importer d'abord) ; immeuble repris ou créé ; lieu : l'étage et le logement de la ligne, sinon
+l'adresse seule (D-475, D-737) ; l'occupant de la ligne est le contact sur place (D-823). Déjà
 présente : même client, même immeuble, même date d'intervention (date de « Suivi » : premier jour
 du rendez-vous, sinon jour de réception) et même travail comparé sans majuscules, accents ni
-espaces en trop (D-473). Créée close par ``create_closed_intervention`` : « Terminée » sans numéro
-de facture, « Facturée » avec (D-476, D-478).
+espaces en trop (D-473) ; deux logements connus et différents : deux interventions. Créée close
+par ``create_closed_intervention`` : « Terminée » sans numéro de facture, « Facturée » avec
+(D-476, D-478).
 """
 
 from collections import defaultdict
@@ -19,7 +21,7 @@ from django.utils import timezone
 
 from apps.directory import normalize
 from apps.directory import services as directory_services
-from apps.directory.models import LocationKind, Requester, RequesterKind
+from apps.directory.models import UNSPECIFIED, Location, LocationKind, Requester, RequesterKind
 from apps.interventions.models import Intervention, Status
 from apps.interventions.services import create_closed_intervention
 from apps.interventions.text import clean_reference
@@ -63,6 +65,21 @@ def work_key(text: str) -> str:
     return values.heading(text)
 
 
+def flat(floor: str, designation: str) -> tuple[str, str]:
+    """Le logement comparé comme au répertoire ; ``ADDRESS_ONLY`` pour l'adresse seule."""
+    return normalize.floor_key(floor), normalize.designation_key(designation)
+
+
+ADDRESS_ONLY = flat("", "")
+
+
+def flat_label(row: dict) -> str:
+    """« App. 21, étage 2 », comme partout ; « » pour l'adresse seule."""
+    if flat(row["floor"], row["designation"]) == ADDRESS_ONLY:
+        return ""
+    return Location(floor=row["floor"], designation=row["designation"]).place
+
+
 def _client_problem(count: int) -> str:
     return UNKNOWN_CLIENT if count == 0 else NAMESAKES if count > 1 else ""
 
@@ -78,6 +95,23 @@ class Interventions(WithClient):
     columns = (
         *client_columns("client", example=("Régie", "Régie Exemple SA")),
         *address_columns(required=True, example=("Chemin des Essais", "5", "1200", "Genève")),
+        Column("Étage", "floor", limit=50, example="2", names=("Niveau",), added=True),
+        Column(
+            "Logement",
+            "designation",
+            limit=100,
+            example="App. 21",
+            names=("Appartement", "N° ou nom du logement", "N° de logement", "N° d'appartement"),
+            added=True,
+        ),
+        Column(
+            "Occupant",
+            "occupant",
+            limit=200,
+            example="Mme Exemple",
+            names=("Locataire", "Nom de l'occupant", "Nom du locataire"),
+            added=True,
+        ),
         Column(
             "Travail",
             "description",
@@ -109,12 +143,14 @@ class Interventions(WithClient):
         "Le client doit être dans le répertoire : importez d'abord le répertoire.",
         "Une intervention déjà présente (même client, même adresse, même date et même travail) "
         "est laissée de côté.",
+        "Étage, logement et occupant sont facultatifs. L'occupant devient le contact sur place de "
+        "l'intervention.",
         "Avec un numéro de facture, l'intervention est « Facturée » ; sans, elle est "
         "« Terminée » et entre dans « À facturer ».",
         f"Au plus {max_rows:_} lignes par fichier : partagez un fichier plus long, puis importez "
         "les parties l'une après l'autre.".replace("_", "\u202f"),
     )
-    shown = ("Client", "Adresse", "Travail", "Date", "N° de facture", "État")
+    shown = ("Client", "Adresse", "Occupant", "Travail", "Date", "N° de facture", "État")
     created_link = "Voir les interventions créées"
     list_route = "tables:no_order"
     # Sans ces filtres, « Sans bon reçu » cache les closes et les particuliers (D-471).
@@ -136,12 +172,14 @@ class Interventions(WithClient):
             place(row),
             row["day"],
             work_key(row["description"]),
+            flat(row["floor"], row["designation"]),
         )
 
     def look_up(self, lines: list[Line]) -> list:
         """Deux lectures pour tout le fichier (D-473) : les clients par leur nom, puis les
         interventions de ces clients à ces immeubles et à ces dates ; jamais une lecture par ligne
-        ni de toutes les interventions."""
+        ni de toutes les interventions. Sans logement d'un côté ou de l'autre, l'adresse suffit :
+        une ligne déjà reprise sans son étage ne revient pas une deuxième fois avec (D-823)."""
         names = {normalize.name_key(line.values["client"]) for line in lines}
         clients = defaultdict(list)
         for pk, kind, key in Requester.objects.filter(name_key__in=names).values_list(
@@ -150,7 +188,7 @@ class Interventions(WithClient):
             clients[(kind, key)].append(pk)
         alone = [pks[0] for pks in clients.values() if len(pks) == 1]
         days = {line.values["day"] for line in lines}
-        known = set()
+        known = defaultdict(set)  # les logements de chaque même travail
         rows = Intervention.objects.filter(
             Q(appointment_start_date__in=days)
             | Q(appointment_start_date__isnull=True, created_at__date__in=days),
@@ -163,15 +201,23 @@ class Interventions(WithClient):
             "appointment_start_date",
             "created_at",
             "description",
+            "location__floor_key",
+            "location__designation_key",
         )
-        for kind, key, building, start, created, description in rows:
+        unspecified = ("", normalize.designation_key(UNSPECIFIED))
+        for kind, key, building, start, created, description, *place_keys in rows:
             day = start or timezone.localdate(created)
-            known.add((kind, key, building, day, work_key(description)))
+            there = tuple(place_keys)
+            known[(kind, key, building, day, work_key(description))].add(
+                ADDRESS_ONLY if there == unspecified else there
+            )
         found = []
         for line in lines:
             row = line.values
             count = len(clients[(row["kind"], normalize.name_key(row["client"]))])
-            if self.key(row) in known:
+            *work, wanted = self.key(row)
+            there = known.get(tuple(work), set())
+            if there and (wanted == ADDRESS_ONLY or there & {wanted, ADDRESS_ONLY}):
                 found.append(PRESENT)
             elif _client_problem(count):
                 found.append(Problem("Nom du client", _client_problem(count)))
@@ -234,7 +280,8 @@ class Interventions(WithClient):
         row = line.values
         return (
             client_name(row),
-            address_text(row),
+            ", ".join(part for part in (address_text(row), flat_label(row)) if part),
+            row["occupant"],
             values.cut(values.text(row["description"]), SHOWN_WORK),
             f"{row['day']:%d.%m.%Y}",
             row["invoice_ref"],
@@ -258,12 +305,12 @@ class Interventions(WithClient):
             actor=actor,
             managing_agency=client if client.kind == RequesterKind.REGIE else None,
         )
-        # Le tableur ne dit que l'adresse : un lieu par immeuble, corrigé à la main au besoin.
+        # Sans étage ni logement : l'adresse seule, un lieu par immeuble (D-737).
         location, _ = directory_services.find_or_create_location(
             building=building,
             kind=LocationKind.LOGEMENT,
-            floor="",
-            designation="",
+            floor=row["floor"],
+            designation=row["designation"],
             actor=actor,
         )
         create_closed_intervention(
@@ -273,6 +320,7 @@ class Interventions(WithClient):
             description=row["description"],
             day=row["day"],
             invoice_ref=row["invoice_ref"],
+            occupant=row["occupant"],
         )
 
 

@@ -11,8 +11,8 @@
   </div>
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.office_label }}</span>{% include "interventions/_overdue.html" %}{% if intervention|is_late_visit %} <span class="status status--overdue">Échéance dépassée : {{ intervention.due_date|date:"d.m.Y" }}</span>{% endif %}{% if intervention.invoice_ref %}{% dot %}facture {{ intervention.invoice_ref }}{% endif %}</p>
   {# Sur sa ligne, sous les pastilles, en gris (liste t1, V5). #}
-  {# Demande d'un entretien : créée par la tâche de nuit, par personne (R08-4, D-779). #}
-  <p class="detail-received">{% if intervention.is_maintenance and intervention.due_date %}Créée automatiquement le {{ intervention.created_at|date:"d.m.Y" }} pour l'échéance du {{ intervention.due_date|date:"d.m.Y" }}{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}{% endif %}</p>
+  {# Demande d'un entretien : créée par la tâche de nuit, par personne (R08-4, D-779) ; reprise d'un tableur : le jour de l'import (R56-14, D-823). #}
+  <p class="detail-received">{% if taken_over %}Reprise d'Excel le {{ taken_over.at|date:"d.m.Y" }}{% elif intervention.is_maintenance and intervention.due_date %}Créée automatiquement le {{ intervention.created_at|date:"d.m.Y" }} pour l'échéance du {{ intervention.due_date|date:"d.m.Y" }}{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}{% endif %}</p>
   {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait ; les passages à gauche sous l'urgence et les pièces jointes sur toute la largeur, dessous (liste t1, V3) ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
   <div class="sheet-grid">
     {% if urgent_first %}<div class="sheet-urgency sheet-urgency--first">
@@ -80,7 +80,7 @@
       {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer «&nbsp;Terminée&nbsp;»</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
       <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
       <span class="sheet-tools desk-report">
-        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}" data-export>Rapport PDF</a>
         {# « Envoyer le rapport » (rang 9, D-469) : montré par le script, qui partage le PDF ou, sans partage de fichiers, le télécharge et ouvre le message prérempli. #}
         {% report_share intervention as share %}{% csrf_token %}
         {% include "interventions/_send_report_button.html" with status="envoi-rapport-haut" extra=" desk-report" %}
@@ -206,7 +206,7 @@
       <div class="actions">
         {% csrf_token %}
         {% include "interventions/_send_report_button.html" with status="envoi-rapport-carte" extra="" %}
-        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
+        <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}" data-export>Rapport PDF</a>
         <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
       </div>
       <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>

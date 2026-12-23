@@ -9,7 +9,9 @@
    Ce qui s'ouvre sous un bouton ou sous un champ vient à l'écran (D-766, D-767) ; sans ce fichier,
    on fait défiler la page.
    Bouton qui remplit un champ ([data-fill], étapes habituelles d'une nouvelle étape, relecture
-   iOS R-139) : le nom écrit sur le bouton passe dans le champ ; sans ce fichier, on le tape. */
+   iOS R-139) : le nom écrit sur le bouton passe dans le champ ; sans ce fichier, on le tape.
+   Export ([data-export], recette R22-10, D-822) : « Préparation du fichier… » jusqu'à l'arrivée du
+   fichier ; sans ce fichier, le lien télécharge sans rien dire. */
 (function () {
   "use strict";
 
@@ -53,6 +55,67 @@
     }, function () {
       button.textContent = "Copie impossible : recopiez la clé";
     });
+  });
+
+  // Export : un témoin (cookie d'une minute, sans valeur) posé au toucher, retiré par la réponse qui
+  // apporte le fichier (ExportMarkMiddleware). Le bouton ne se touche plus tant qu'il est là ; il
+  // se libère au bout d'une minute, et au retour sur la page après un refus.
+  var MARK = "fildeau-export";
+  var preparing = [];
+  var watch = null;
+
+  function mark(seconds) {
+    document.cookie = MARK + "=1; path=/; max-age=" + seconds + "; samesite=lax" +
+      (window.location.protocol === "https:" ? "; secure" : "");
+  }
+
+  function release() {
+    window.clearInterval(watch);
+    watch = null;
+    preparing.splice(0).forEach(function (item) {
+      item.link.textContent = item.text;
+      item.link.removeAttribute("aria-disabled");
+      item.link.removeAttribute("aria-busy");
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest("a[data-export]");
+    if (!link) {
+      return;
+    }
+    if (link.getAttribute("aria-disabled") === "true") {
+      event.preventDefault();
+      return;
+    }
+    if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    mark(60);
+    if (document.cookie.indexOf(MARK + "=") === -1) {
+      return; // témoins refusés par le navigateur : rien ne dirait la fin
+    }
+    preparing.push({ link: link, text: link.textContent });
+    link.setAttribute("aria-live", "polite");
+    link.setAttribute("aria-disabled", "true");
+    link.setAttribute("aria-busy", "true");
+    // Après le départ du lien : le toucher en cours garde son adresse et son nom.
+    window.setTimeout(function () {
+      if (link.getAttribute("aria-busy") === "true") {
+        link.textContent = "Préparation du fichier…";
+      }
+    }, 0);
+    watch = watch || window.setInterval(function () {
+      if (document.cookie.indexOf(MARK + "=") === -1) {
+        release();
+      }
+    }, 250);
+  });
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted && preparing.length) {
+      mark(0);
+      release();
+    }
   });
 
   // Phase de capture : le lien ne part ni vers la page ni par HTMX (formulaire renforcé).

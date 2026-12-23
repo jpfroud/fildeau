@@ -6,6 +6,7 @@ Réservés au Bureau et à la Direction (FR-005) ; chaque lecture passe par
 
 import re
 from dataclasses import dataclass
+from datetime import time
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -13,9 +14,11 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import back
+from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Person, Requester
 from apps.directory.search import current_places
@@ -308,11 +311,25 @@ def _nobody_to_call(request, intervention) -> bool:
     return intervention.status in PLANNABLE or just_done
 
 
+def _taken_over(intervention) -> AuditEntry | None:
+    """L'entrée « Importée » d'une intervention reprise d'Excel (R56-14, D-823) : « Reçue le … à
+    00:00 » serait une heure que personne n'a notée. Une demande reçue à une autre heure que minuit
+    ne lit rien : l'import date la sienne du début du jour (D-476)."""
+    if timezone.localtime(intervention.created_at).time() != time.min:
+        return None
+    return AuditEntry.objects.filter(
+        action="intervention.import",
+        object_type="intervention",
+        object_id=str(intervention.pk),
+    ).first()
+
+
 def detail_page(request, intervention, *, add_form=None, moved_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
     boxes = extensions.detail_boxes(request, intervention)
     context = {
         "intervention": intervention,
+        "taken_over": _taken_over(intervention),
         # Un appel ne remplace jamais l'occupant (D-024) : le bureau répond ici (D-782).
         **occupants.question(intervention, moved_form),
         "nobody_to_call": _nobody_to_call(request, intervention),

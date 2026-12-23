@@ -1168,6 +1168,23 @@ Demandé par la session principale (plan commun des lots ; relectures des employ
 - **Vérifié pour cette suite** : essais unitaires des fichiers touchés, deux séries vertes (1 737, puis 2 328 sur le code final), et 28 fichiers de parcours au navigateur, en polices de la CI ; `ruff`, Bandit, `makemigrations --check` et essais des migrations verts, Gitleaks sans fuite. 123 pages et états du lot à 320 px, avec un nom de trente lettres larges dans l'équipe : aucun défilement de côté. Un cas reste rouge ici : `test_desktop_lists`, quand il passe après `test_billing` (« À facturer » à 820 px, 3 à 10 px de trop ; pareil avant cette suite) ; le lot L4a remplace ce tableau. Pas vérifié : un iPhone, la CI, une revue indépendante.
 - **Mise en ligne** : pas de PR ; une autre session relit la branche et l'assemble avec les autres lots. Deux migrations, compatibles avec la version en service (D-071) : `staff.0003` (deux colonnes et une table) et `notifications.0010` (un type de notification et une colonne facultative). Aucune étape sur le serveur. Pendant les quelques secondes du remplacement, une durée écrite dans les deux cases et reçue par l'ancienne version est refusée avec son message, et se ressaisit ; une durée comptée, facultative, est lue comme vide et retirée, avec son message. Après la mise en ligne, relire les droits annuels déjà saisis des temps partiels : ils se comptent en jours de travail de la personne.
 
+## Corrections de la recette, agent f4 (22 et 23.12.2026, D-643, D-645, D-771) — branche locale `recette-corrections`, sans PR
+
+Demandé par la session principale (recette finale, `corrections-tour-1.md` et sa partie N, hors dépôt), fait par l'agent
+f4. Branche reprise sur les versions communes du groupe (`683bcd52`, `c82272b1`, puis `f87f54d9`) ; à réunir par la
+session principale. Suivi constat par constat dans `corrections-suivi.md` (hors dépôt).
+
+- **Fait** (commits locaux) : R05-9, R16-1, R05-3 (D-771), R16-4 (D-645 : démarrer l'intervention ou noter ses heures
+  répond à l'urgence), R19-3, R16-5, R16-2, P50-2 (`c0e0533c`, refait par la session principale sans clé d'essai),
+  R16-3 (`f87f54d9`, de même), P43-12 (`a90f2e32`) ; documents montrés au technicien rendus explicites dans les essais
+  (D-643).
+- **Essais** : ceux des apps touchées, à chaque point (1 992 réussis sur la version réunie `d502ecd2`, puis 892, 218,
+  126, 120 et 27 réussis sur les points suivants) ; parcours navigateur laissés à la CI de la PR 86.
+- **Reste** : P43-14 (pastille d'état et sélecteur d'« Envoyer en urgence » sur iPad), bexio R21 et R57-12, R48-5 (D-644,
+  scripts prêts hors dépôt) ; pas d'image avant/après pour R16-3 et R16-5 (l'essai suffit, accord de la session
+  principale).
+- **Arrêt propre** (quota hebdomadaire à 92 %) : kit arrêté, copies jetables retirées, rien poussé.
+
 ## Envois, comptes et fichiers reçus avant la recette finale (22.12.2026, D-550 à D-558, TM-112 à TM-119) — dans la livraison réunie
 
 - Branche `durcissement` (`35d107f`) depuis `affichage-groupe-2` (`db43d97`), relue par la session principale, puis

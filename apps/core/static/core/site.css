@@ -4801,6 +4801,11 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
   .bars > .bar { height: 2.5rem; max-height: none; }
   .bars > .bar.bar--tight .bar-place { font-size: 0.78rem; line-height: 1.15; }
 }
+/* Un libellé trop long à 1280 px, mais qui a la place sur un grand écran, y reprend sa taille, sur une
+   ligne (D-726). */
+@media screen and (min-width: 90.01rem) {
+  .bars > .bar.bar--roomy .bar-place { display: block; font-size: inherit; line-height: inherit; white-space: nowrap; }
+}
 /* Rang 13 : une absence à la semaine et au tableau de bord, en barre grise en pointillé comme le
    repère « absent » du mois (.chip--absent) : « Congé » ou « Absent », jamais le motif ; ni lien,
    ni halo, ni survol ; au téléphone, ses jours et son moment sous le libellé, comme les autres. */

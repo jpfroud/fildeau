@@ -139,13 +139,13 @@ def create_intervention(
     return intervention
 
 
-@transaction.atomic
 def _known_contacts(location):
     """Les contacts des demandes de cet immeuble, repris avant de créer une personne (D-023)."""
     found = Intervention.objects.filter(location__building=location.building)
     return found.values("onsite_contact")
 
 
+@transaction.atomic
 def create_closed_intervention(
     *, actor, requester, location, description, day, invoice_ref="", occupant=""
 ):

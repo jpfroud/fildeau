@@ -15,7 +15,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.interventions import billing, text
+from apps.directory.models import Person
+from apps.interventions import billing, services, text
 from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.models import Intervention, InterventionCounter, Status
 from apps.interventions.services import create_closed_intervention
@@ -59,6 +60,20 @@ def test_the_invoice_number_follows_the_rule_of_the_office(direction, reference)
     # Refusée avant tout : ni intervention ni numéro pris.
     assert not Intervention.objects.exists()
     assert not InterventionCounter.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_creation_that_fails_leaves_nothing_behind(direction, monkeypatch):
+    """Tout ou rien : ni occupant au répertoire, ni numéro pris, ni intervention."""
+
+    def broken(*args, **values):
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(services, "record", broken)
+    with pytest.raises(RuntimeError):
+        _closed(direction, occupant="Mme Occupante Fictive")
+    assert not Person.objects.filter(name="Mme Occupante Fictive").exists()
+    assert not Intervention.objects.exists() and not InterventionCounter.objects.exists()
 
 
 def test_one_rule_for_the_invoice_number_with_its_messages():

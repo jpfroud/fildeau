@@ -2092,8 +2092,10 @@ table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vi
   table.journal td:nth-child(5), table.journal td:nth-child(6) { order: 5; margin-top: 0.2rem; }
 }
 @media (min-width: 64rem) {
-  table.journal tr { padding: 0.55rem 0.9rem; column-gap: 0.75rem; }
-  table.journal td:nth-child(1) { flex: none; width: 9.5rem; }
+  /* La date et la personne dans la marge de gauche : une longue valeur, et « → nouvelle valeur »,
+     passent à la ligne sous l'action, jamais sous la date (R19-2). */
+  table.journal tr { padding: 0.55rem 0.9rem 0.55rem 22.9rem; column-gap: 0.75rem; }
+  table.journal td:nth-child(1) { flex: none; width: 9.5rem; margin-left: -22rem; }
   table.journal td:nth-child(2) { flex: none; width: 11rem; overflow-wrap: anywhere; }
   /* « avant → après » à la suite de l'action, après deux-points. */
   table.journal td:nth-child(4):not(:empty)::after { content: " :"; content: " :" / ""; color: var(--muted); }
@@ -3038,7 +3040,10 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
   table.row-table, table.row-table tbody, table.row-table tr, table.row-table td { display: block; width: 100%; }
   table.row-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   table.row-table { margin: 0; border-spacing: 0; }
-  table.row-table tbody tr {
+  /* « À facturer » : une intervention et sa ligne de bexio sont un même groupe, une seule carte
+     (R21-8) ; ailleurs, chaque rangée est sa carte. */
+  table.row-table.invoice-table tbody tr { display: contents; }
+  table.row-table:not(.invoice-table) tbody tr, table.row-table.invoice-table tbody {
     position: relative;
     margin-bottom: 0.65rem;
     padding: 0.55rem 0;
@@ -3084,15 +3089,20 @@ table.row-table td.iv-cell { display: none; }
 }
 .iv-title { grid-area: title; display: flex; align-items: center; min-width: 0; min-height: var(--touch); color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
 @media (hover: hover) { .iv-title:hover { color: var(--cyan); text-decoration: underline; } }
-.iv-state { grid-area: state; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; align-self: center; }
+.iv-state { grid-area: state; display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; align-self: center; }
+/* Deux pastilles d'une même case (« En cours », « Date passée ») : le même espace côte à côte et
+   l'une sous l'autre (R22-8). */
+.pills { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; vertical-align: middle; }
 .iv-state .status { white-space: nowrap; }
-.iv-when, .iv-where { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
+.iv-when, .iv-where, .iv-extra { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
 .iv-when { grid-area: when; }
 .iv-where { grid-area: where; }
-.iv-when::before, .iv-where::before { width: 1rem; height: 1rem; margin-top: 0.15rem; background-color: var(--cyan); }
+:is(.iv-when, .iv-where, .iv-extra)::before { width: 1rem; height: 1rem; margin-top: 0.15rem; background-color: var(--cyan); }
 .iv-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
 .iv-num { font-weight: 600; }
-.iv-extra { grid-area: extra; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; font-size: 0.85rem; }
+.iv-extra { grid-area: extra; font-size: 0.85rem; }
+.iv-extra::before { margin-top: 0.05rem; }
+.iv-extra > span { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; }
 /* « Voir la photo » du motif (À reprogrammer) : 44 px au doigt (D-357), la ligne grandit seulement
    quand la photo est là. */
 .iv-extra a { display: inline-flex; align-items: center; min-height: var(--touch); }
@@ -3110,13 +3120,14 @@ table.row-table td.iv-cell { display: none; }
 }
 @media (min-width: 48rem) {
   /* Deux lignes (décision 13, R-132) : l'objet, le numéro en petit et l'état ; puis l'adresse, la
-     date et le demandeur. Chaque ligne partage sa largeur : l'objet et l'adresse prennent le reste
-     et se coupent d'un point de suspension ; la ligne en plus de la page vient dessous. */
+     date et le demandeur. Chaque ligne partage sa largeur : l'objet prend le reste et se coupe d'un
+     point de suspension ; l'adresse se lit entière, au besoin sur deux lignes (R12-6) ; la ligne en
+     plus de la page vient dessous. */
   .iv-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 1rem; }
   .iv-card::after { content: ""; order: 4; flex-basis: 100%; height: 0; }
   .iv-meta { display: contents; }
   .iv-title { order: 1; flex: 1 1 0; }
-  .iv-title .clamp-2, .iv-where .clamp-2 { -webkit-line-clamp: 1; line-clamp: 1; }
+  .iv-title .clamp-2 { -webkit-line-clamp: 1; line-clamp: 1; }
   .iv-meta .job-kind { order: 2; }
   .iv-num { order: 2; color: var(--muted); font-size: 0.85rem; }
   .iv-state { order: 3; flex-direction: row; align-items: center; }
@@ -3124,6 +3135,9 @@ table.row-table td.iv-cell { display: none; }
   .iv-when { order: 6; flex: none; }
   .iv-who { order: 7; flex: 0 1 auto; max-width: 13rem; overflow: hidden; color: var(--muted); font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
   .iv-extra { order: 8; flex-basis: 100%; }
+  /* « Dernier rendez-vous : du 04.01 au 06.01.2027, journée » ne laissait que onze lettres à
+     l'adresse : elle a sa rangée (R12-6). */
+  .reschedule-table .iv-where { flex-basis: 100%; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -7986,14 +8000,27 @@ html:has(> .viewer) { background: #000000; }
   .ws-to-invoice .dash-row .status { grid-column: 2; grid-row: 1; }
   .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
 }
-/* Cartes d'« À facturer » au téléphone : la carte unique (R-131) prend toute la largeur, comme
-   dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse est courte) ;
-   « Facturer » dessous, à droite, comme « Reprogrammer » (liste t1, V11). Les autres cellules sont cachées sous 1024 px. */
-@media (max-width: 48rem) {
-  table.row-table:is(.invoice-table, .reschedule-table) tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
+/* Cartes d'« À facturer » et d'« À reprogrammer » sous 1024 px : la carte unique (R-131) prend toute
+   la largeur, comme dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse
+   est courte) ; dessous, à droite, « Facturer » ou « Reprogrammer » (liste t1, V11) et, à côté,
+   « Préparer dans bexio » (R21-8) ; un brouillon et ses signaux ont leur rangée. */
+@media (max-width: 63.99rem) {
+  table.row-table.reschedule-table tbody tr, table.row-table.invoice-table tbody { display: flex; flex-wrap: wrap; align-items: center; }
   table.row-table:is(.invoice-table, .reschedule-table) tbody td { width: auto; min-width: 0; }
   table.row-table:is(.invoice-table, .reschedule-table) td.iv-cell { flex: 1 1 100%; }
   table.row-table:is(.invoice-table, .reschedule-table) td.row-action { flex: none; margin-left: auto; }
+  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { padding-left: 0; }
+  table.row-table.invoice-table tr.row-below > td:has(.bx-draft, .bx-flag) { flex: 1 1 100%; }
+}
+/* Sur la tablette, l'action se met au bout de la ligne en plus de la carte, qui garde sa place : une
+   rangée de moins par intervention (R21-8) ; la flèche reste au milieu des lignes du dessus. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  :is(.invoice-table, .reschedule-table) .iv-extra { align-items: center; min-height: var(--touch); padding-right: 7.5rem; }
+  .invoice-table tbody:has(> tr.row-below) .iv-extra { padding-right: 14rem; }
+  :is(.invoice-table, .reschedule-table) .iv-extra::before { margin-top: 0; }
+  :is(.invoice-table, .reschedule-table) .iv-card a.row-go { top: calc((100% - var(--touch)) / 2); }
+  table.row-table:is(.invoice-table, .reschedule-table) td.row-action,
+  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { margin-top: calc(-1 * var(--touch) - 0.35rem); }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -9895,7 +9922,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
   .tbl-frame:has(> .tbl-cards) { overflow: visible; border: 0; background: none; box-shadow: none; }
   .tbl-cards, .tbl-cards :is(tbody, tfoot) { display: block; width: 100%; }
   .tbl-cards thead { display: none; }
-  .tbl-cards tr { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0 0 0.6rem; padding: 0.7rem 0.9rem; background: var(--surface-2); border: 1px solid var(--edge); border-radius: 12px; }
+  .tbl-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0 0 0.6rem; padding: 0.7rem 0.9rem; background: var(--surface-2); border: 1px solid var(--edge); border-radius: 12px; }
   .tbl-cards td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
   .tbl-cards td:not(:first-child) { font-size: 0.9375rem; line-height: 1.4; }
   /* Un lien coule avec le texte (un mot très long passe à la ligne) ; sa cible du doigt garde
@@ -10352,7 +10379,7 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 /* Une ligne sous sa rangée, dans le même cadre et sur toute sa largeur : dans la dernière colonne,
    la note serrait les noms et la rangée prenait dix lignes. La rangée n'a plus de trait en bas ; sa
    ligne prolonge son fond (« --list-low ») et ses deux bords, et finit par le trait du bas. Dès
-   1024 px, comme les rangées ; en dessous, elles sont des cartes (R-113). */
+   1024 px ; en dessous, la rangée et sa ligne font une seule carte (R21-8). */
 @media (min-width: 64rem) {
   table.row-table tr:has(+ tr.row-below) > td { border-bottom: 0; }
   table.row-table tr:has(+ tr.row-below) > td:first-child { border-bottom-left-radius: 0; }
@@ -10391,19 +10418,6 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
     table.row-table tbody tr:has(+ tr.row-below:hover) > td { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); }
     table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td,
     table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td::before { background: rgb(11, 31, 45); border-color: rgba(34, 211, 245, 0.4); }
-  }
-}
-@media (max-width: 63.99rem) {
-  table.row-table tbody tr:has(+ tr.row-below) { margin-bottom: 0; padding-bottom: 0.2rem; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
-  /* Un pixel l'une sur l'autre, sans l'ombre de la seconde sur la première : sinon, un filet noir
-     les sépare. */
-  table.row-table tbody tr.row-below {
-    margin-top: -1px;
-    padding-top: 0;
-    background: linear-gradient(var(--card-low), var(--card-low)) padding-box, var(--card-light);
-    border-top: 0;
-    border-radius: 0 0 var(--radius) var(--radius);
-    clip-path: inset(0 -1.25rem -1.25rem);
   }
 }
 /* « Chantiers terminés » : un nom long passe à la ligne au lieu d'être coupé, au bureau aussi. */

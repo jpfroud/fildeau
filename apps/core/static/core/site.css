@@ -5446,7 +5446,7 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   html:has(.attach-actions) { scroll-padding-bottom: calc(18rem + env(safe-area-inset-bottom)); }
 }
 /* Le contact du bon, à ajouter à l'intervention choisie (R06-3) : une case, sur sa hauteur de doigt. */
-.attach-contact label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; }
+.attach-contact label { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); cursor: pointer; }
 .attach-contact input { flex: none; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--cyan); }
 .contact-question fieldset { margin: 0; }
 .contact-question .radios { flex-direction: column; gap: 0; }
@@ -5488,6 +5488,18 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .message-all > summary { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--cyan); font-weight: 600; text-decoration: underline; list-style: none; cursor: pointer; }
 .message-all > summary::-webkit-details-marker { display: none; }
 .message-all:not([open]) > summary .message-less, .message-all[open] > summary .message-more { display: none; }
+/* Un bon nomme un autre concierge que celui de l'immeuble : son nom, puis « Remplacer » (R01-13). */
+.named-other { margin: 0.6rem 0; }
+.named-other > p { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+/* Plusieurs adresses sur un bon, ou plusieurs demandes dans un e-mail : un bouton par adresse, sur
+   toute la largeur au téléphone (R01-1, R04-7). */
+.offer-list { display: grid; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+.offer-list > li { min-width: 0; }
+.offer-list .button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.offer-done { display: block; padding: 0.6rem 0; overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  .offer-list .button { width: auto; }
+}
 /* Photos reçues avec un bon (R03-2, D-746) : en vignettes sur sa fiche, l'une sous l'autre dans le
    cadre de droite. */
 .intake-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: 0.6rem; }

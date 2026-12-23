@@ -210,7 +210,7 @@ def test_the_provenance_of_the_body_is_said_on_the_bon(office):
 
 
 def test_a_proposal_without_its_source_ends_without_a_separator(office, regie):
-    """D-407 : « Régie proposée » et les autres propositions ne finissent jamais par « · » quand
+    """D-407 : « Demandeur proposé » et les autres propositions ne finissent jamais par « · » quand
     rien ne dit d'où elles viennent."""
     line = services.store_problem(
         Problem.NO_ATTACHMENT, envelope=services.Envelope(message_key="u" * 64)
@@ -224,7 +224,7 @@ def test_a_proposal_without_its_source_ends_without_a_separator(office, regie):
         proposed_problem="Fuite sous l'évier.",
     )
     detail = pages.as_read(office.get(reverse("intake:detail", args=[line.pk])).content.decode())
-    facts = detail[detail.index("Régie proposée") : detail.index("</dl>")]
+    facts = detail[detail.index("Demandeur proposé") : detail.index("</dl>")]
     assert regie.name in facts and "M. Paul Fictif" in facts and "Fuite sous l" in facts
     assert "·" not in facts
 
@@ -256,7 +256,7 @@ def test_the_bon_page_says_only_what_helps(office, deposit):
     assert not re.search(r"\d\s?(octets|Ko|Mo)\b", page)
     scanned = deposit(samples.text_pdf())
     page = office.get(reverse("intake:detail", args=[scanned.pk])).content.decode()
-    assert "<dt>Lecture du PDF</dt>" in page and scanned.get_reading_display() in page
+    assert "Ce PDF est une image : il n&#x27;est pas lu, recopiez le bon." in page
 
 
 def test_several_files_make_several_bons(office):

@@ -27,7 +27,7 @@
     {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if page.object_list %}
-    <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons les plus anciens d'abord.{% elif state == "tous" %}es bons de tous les états, les plus récents d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons urgents, puis les plus anciens d'abord.{% elif state == "tous" %}es bons de tous les états, les plus récents d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
     {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
       <table class="row-table intake-table">
@@ -42,8 +42,8 @@
         <tbody>
           {% for order in page.object_list %}
             <tr>
-              <td class="number"><div class="row-lead"><span class="row-icon {{ order.icon }}" aria-hidden="true"></span><span class="row-name"><a href="{% url 'intake:detail' order.pk %}">{{ order.title|truncatechars:60 }}</a><span class="hint">Reçu le {{ order.received_at|date:"d.m.Y à H:i" }}</span></span></div></td>
-              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.photo_count > 1 %}{% dot %}{{ order.photo_count }} photos{% elif order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% endif %}</td>
+              <td class="number"><div class="row-lead"><span class="row-icon {{ order.icon }}" aria-hidden="true"></span><span class="row-name"><a href="{% url 'intake:detail' order.pk %}">{{ order.title|truncatechars:60 }}</a>{% if order.urgent and order.is_open %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}<span class="hint">Reçu le {{ order.received_at|date:"d.m.Y à H:i" }}</span></span></div></td>
+              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.photo_count > 1 %}{% dot %}{{ order.photo_count }} photos{% elif order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}{% if order.in_pdf %}{% dot %}{{ order.in_pdf }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}{% if order.in_pdf %}{% dot %}{{ order.in_pdf }}{% endif %}</span>{% endif %}</td>
               <td class="row-place">
                 {% if order.status == "demande" or order.status == "rattache" %}
                   <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a><span class="hint clamp-2">{{ order.intervention.title }}</span>

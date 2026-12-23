@@ -6,7 +6,8 @@ l'utilisateur), avec un environnement vide. Ce script n'importe que la biblioth�
 et pypdf, jamais Django ni le code de l'application.
 
 Entrée standard : le PDF. Sortie standard : un JSON
-``{"status": "found" | "no_text" | "unreadable", "pages": n, "text": "…"}``.
+``{"status": "found" | "no_text" | "unreadable", "pages": n, "text": "…"}``, et
+``"protected": true`` pour un PDF qu'un mot de passe ouvre.
 Avant de lire, le processus se limite lui-même : mémoire, temps de processeur, aucun fichier
 écrit, pas de fichier core, premier tué si la mémoire du conteneur manque.
 """
@@ -75,8 +76,8 @@ def read(data: bytes) -> dict:
     result = {"status": UNREADABLE, "pages": 0, "text": ""}
     reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
     if reader.is_encrypted and not reader.decrypt(""):
-        # Mot de passe d'ouverture : illisible, le bon est reçu quand même.
-        return result
+        # Mot de passe d'ouverture : illisible, le bon est reçu quand même, et sa page le dit.
+        return result | {"protected": True}
     pages = len(reader.pages)
     parts: list[str] = []
     size = 0

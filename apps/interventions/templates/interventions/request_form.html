@@ -112,6 +112,8 @@
     </div>
 
     <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
+    {# Dernière question d'un gabarit qui étend celui-ci (bon reçu, R04-7). #}
+    {% block last_question %}{% endblock %}
     {# Bouton toujours visible, collé en bas de la fenêtre, au-dessus des onglets au téléphone (s1-09, D-468). #}
     <div class="actions request-actions">
       {# « Enregistrer », puis « Annuler » à sa droite, comme sur chaque formulaire (D-409, décision 29) : il ramène où mène « ‹ ». #}

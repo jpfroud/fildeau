@@ -83,9 +83,15 @@ def test_two_regie_names_of_same_length_propose_nothing(regie):
 
 
 @pytest.mark.django_db
-def test_only_regies_are_proposed():
-    factories.requester("Locataire Fictif", kind="particulier", email="loc@prive-fictif.test")
-    assert proposals.propose("Locataire Fictif", "loc@prive-fictif.test").requester is None
+def test_another_requester_is_proposed_by_his_own_address_only():
+    """Un particulier connu qui écrit : sa fiche est choisie (R04-6, D-751) ; jamais parce que le
+    texte porte son nom, ni pour une autre adresse du même domaine."""
+    known = factories.requester(
+        "Locataire Fictif", kind="particulier", email="loc@prive-fictif.test"
+    )
+    assert proposals.propose("Locataire Fictif", "loc@prive-fictif.test").requester == known
+    assert proposals.propose("Locataire Fictif", "autre@prive-fictif.test").requester is None
+    assert proposals.propose("Locataire Fictif").requester is None
 
 
 @pytest.mark.parametrize(

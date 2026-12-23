@@ -102,8 +102,9 @@ def test_three_titled_groups_in_order(office, deposit, regie, bureau):
 
 
 def test_an_empty_group_is_not_shown(office, deposit, bureau):
+    # Une autre régie : celle du bon, ajoutée depuis au répertoire, serait reconnue (D-751).
     order = deposit()
-    factories.intervention(bureau)
+    factories.intervention(bureau, factories.requester("Gérance Autre"))
     page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
     assert ">Autres interventions</h3>" in page
     assert ">Même immeuble</h3>" not in page and ">Même régie</h3>" not in page

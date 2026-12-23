@@ -62,13 +62,8 @@ def world(bureau, technicien):
         number="3",
         work_order_ref="BT-100",
     )
-    past = factories.person("Camille Occupante")
-    Occupancy.objects.create(
-        location=lac.location,
-        person=past,
-        start_date=date(2020, 1, 1),
-        end_date=date(2025, 6, 30),
-    )
+    tenant = factories.person("Camille Occupante")
+    Occupancy.objects.create(location=lac.location, person=tenant, start_date=date(2020, 1, 1))
     contact = factories.person("Dominique Contact")
     pins = _planned(
         bureau,

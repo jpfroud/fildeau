@@ -9,10 +9,12 @@ import datetime
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core import search
 from apps.directory import normalize
 from apps.directory.models import Occupancy
+from apps.interventions.models import Intervention
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -118,8 +120,8 @@ def test_the_global_search_finds_the_company_too(login_client, bureau, direction
 
 
 def test_the_number_finds_the_interventions(bureau):
-    """Le contact sur place, le demandeur, l'occupant actuel ou ancien du logement ; pas l'occupant
-    qui doit encore arriver (D-777)."""
+    """Le contact sur place, le demandeur, l'occupant du logement ce jour-là (D-794), même parti
+    depuis ; pas l'occupant qui doit encore arriver (D-777)."""
     contact = factories.person("Mme Camille Modèle", phone="+41 78 000 12 34")
     agency = factories.requester("Régie Fictive des Pins", phone="0780001234")
     home, former, awaited = (factories.location() for _ in range(3))
@@ -134,6 +136,9 @@ def test_the_number_finds_the_interventions(bureau):
         factories.intervention(bureau, location_=home, subject="Son logement"),
         factories.intervention(bureau, location_=former, subject="Son ancien logement"),
     ]
+    long_ago = timezone.now() - datetime.timedelta(days=200)
+    Intervention.objects.filter(pk=found[-1].pk).update(created_at=long_ago, status="terminee")
+    factories.intervention(bureau, location_=former, subject="Chez son successeur")
     factories.intervention(bureau, location_=awaited, subject="Son futur logement")
     factories.intervention(bureau, subject="Un autre")
     numbers = sorted(intervention.number for intervention in found)

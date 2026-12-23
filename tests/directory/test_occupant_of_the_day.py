@@ -292,7 +292,8 @@ def test_no_other_code_decides_who_lives_there():
         text = path.read_text(encoding="utf-8")
         elsewhere = not name.startswith("directory/")
         by_hand = re.search(r"(?<!appointment_)\bend_date__isnull", text)
-        without_day = re.search(r"Occupancy\.objects\.(?!on\(|entered\(|upcoming\()", text)
+        by_day = r"on\(|during\(|entered\(|upcoming\("
+        without_day = re.search(rf"Occupancy\.objects\.(?!{by_day})", text)
         if by_hand or (elsewhere and without_day):
             wrong.append(name)
     assert wrong == []

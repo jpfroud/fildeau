@@ -11,8 +11,8 @@ from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
-from django.db.models import Case, DateField, F, IntegerField, Q, Value, When
-from django.db.models.functions import Coalesce, TruncDate
+from django.db.models import Case, DateField, Exists, F, IntegerField, OuterRef, Q, Value, When
+from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
 
 from apps.core import search
@@ -21,7 +21,7 @@ from apps.directory.models import Building, Location, Occupancy, Person, Request
 from apps.directory.search import address_patterns, at_address, phone_matches, starting_with
 
 from . import overdue
-from .models import Priority, Status
+from .models import Intervention, Priority, Status
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
@@ -144,10 +144,33 @@ class TrackingForm(forms.Form):
         return cleaned
 
 
+# Encore à faire, en partie ou en entier : ce sera chez qui habite là aujourd'hui.
+_OPEN = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE)
+
+
+def _at_home(people):
+    """Celles du logement d'une de ces personnes, pendant qu'elle y habitait (R22-4, D-794) : les
+    jours du rendez-vous, sinon celui de la réception ; encore ouverte, jusqu'à aujourd'hui. Pas
+    celles de l'occupant d'avant : « nous sommes déjà venus chez elle » serait faux."""
+    end = Coalesce("appointment_end_date", TruncDate("created_at"))
+    until_today = Greatest(end, Value(timezone.localdate(), output_field=DateField()))
+    dated = Intervention.objects.alias(
+        first_day=INTERVENTION_DATE,
+        last_day=Case(When(status__in=_OPEN, then=until_today), default=end),
+    )
+    stays = Occupancy.objects.during(OuterRef("first_day"), OuterRef("last_day"))
+    theirs = stays.filter(location=OuterRef("location"), person__in=people)
+    return dated.filter(Exists(theirs)).values("pk")
+
+
+def _of_people(people) -> Q:
+    """Celles où l'une de ces personnes est le contact sur place, et celles de leur logement."""
+    return Q(onsite_contact__in=people) | Q(pk__in=_at_home(people))
+
+
 def of_person(person) -> Q:
-    """Celles où elle est le contact sur place, et celles du logement qu'elle habite (R09-6)."""
-    homes = Occupancy.objects.on(timezone.localdate()).filter(person=person)
-    return Q(onsite_contact=person) | Q(location__in=homes.values("location"))
+    """Celles d'une personne : sa fiche (R09-6) et « Voir toutes »."""
+    return _of_people(Person.objects.filter(pk=person.pk))
 
 
 # Ce que la recherche lit dans l'intervention elle-même, par début de mot et sans accents.
@@ -157,13 +180,6 @@ _READ = ("subject", "description", "work_order_ref", "invoice_ref")
 _SMALL = re.compile(
     "a|au|aux|chez|d|de|des|du|en|et|l|la|le|les|m|madame|mlle|mm|mme|mmes|monsieur|mr"
 )
-
-
-def _of_people(people) -> Q:
-    """Celles où l'une de ces personnes est le contact sur place, et celles de leur logement."""
-    entered = Occupancy.objects.entered(timezone.localdate())
-    lived_there = entered.filter(person__in=people).values("location")
-    return Q(onsite_contact__in=people) | Q(location__in=lived_there)
 
 
 def _each_word(text: str) -> Q:

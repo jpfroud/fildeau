@@ -66,13 +66,13 @@ def test_the_workers_are_listed_by_name(bureau, make_user):
     assert list(RuleForm(today=TODAY).fields["usual_workers"].queryset) == [early, late]
 
 
-def test_the_usual_workers_come_in_first_name_order(rule, make_user):
-    """F9 : on lit le prénom d'abord, comme les membres d'un groupe."""
+def test_the_usual_workers_come_in_the_order_of_the_employees_page(rule, make_user):
+    """R45-7, D-824 : par nom de famille, partout."""
     make_user("tech.zoe", role="technicien", first_name="Zoé", last_name="Abel")
     make_user("tech.alix", role="technicien", first_name="Alix", last_name="Zed")
     form = RuleForm(rule=rule, today=TODAY)
     names = [worker.first_name for worker in form.fields["usual_workers"].queryset]
-    assert names.index("Alix") < names.index("Zoé")
+    assert names.index("Zoé") < names.index("Alix")
 
 
 def test_the_lead_days_are_asked_in_plain_words():

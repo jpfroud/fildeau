@@ -63,6 +63,7 @@ class Link:
 
     text: str
     url: str
+    order: str = ""  # ce qui le range, s'il ne se range pas comme il s'écrit
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,7 @@ def _sort_value(value):
     if isinstance(value, Pill):
         return _natural(_plain(value.text))
     if isinstance(value, Link):
-        return _natural(_plain(value.text))
+        return _natural(_plain(value.order or value.text))
     if isinstance(value, str):
         return _natural(_plain(value))
     return value

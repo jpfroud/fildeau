@@ -576,14 +576,14 @@ def test_the_hourly_cost_is_the_same_for_the_whole_team(login_client, direction)
     assert "intervenants" not in page
 
 
-def test_the_team_is_listed_as_it_is_written_first_name_first(
+def test_the_team_is_listed_in_the_order_of_the_employees_page(
     office, bureau, technicien, technicien_b, make_user
 ):
-    """C-G9, point 14 de f4 dans « décidé contre fait » : les cases de l'équipe d'un chantier et
-    d'une étape, et l'équipe écrite sur la fiche, rangées comme on les lit, prénom d'abord."""
+    """R45-7, D-824 : les cases de l'équipe d'un chantier et d'une étape, et l'équipe écrite sur la
+    fiche, rangées par nom de famille, comme la page « Employés »."""
     alain = make_user("alain.test", role="technicien", first_name="Alain", last_name="Zimmer")
     site = make.worksite(bureau, name="Villa Ordre", team=[technicien, technicien_b, alain])
-    written = ["Alain Zimmer", "Lou Lavabo", "Tom Terrain"]  # par nom : Lavabo, Terrain, Zimmer
+    written = ["Lou Lavabo", "Tom Terrain", "Alain Zimmer"]
 
     def order(url: str) -> list[str]:
         page = office.get(url).content.decode()

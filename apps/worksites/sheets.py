@@ -19,12 +19,13 @@ from django.utils import timezone
 from apps.core.models import AuditEntry
 from apps.core.templatetags import french
 from apps.core.templatetags.texts import chf
+from apps.interventions.planning import name_order
 
 from . import crew, finance, states
 from . import extras as extra_works
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove, can_withdraw
-from .forms import ExtraStateForm, person_name, team_names, written_order
+from .forms import ExtraStateForm, person_name, team_names
 from .gallery import WITHOUT_STEP
 from .models import (
     Document,
@@ -1161,7 +1162,7 @@ def sheet(
                 team=team_names(person for person in team if not person.is_subcontractor),
                 outsiders=tuple(
                     crew.outsider(person, step, today, moving=not frozen)
-                    for person in sorted(team, key=written_order)
+                    for person in sorted(team, key=name_order)
                     if person.is_subcontractor
                 ),
                 shut=closed_steps.get(step.pk, ""),

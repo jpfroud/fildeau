@@ -37,6 +37,7 @@ from apps.interventions.forms import (
     MultipleFileInput,
 )
 from apps.interventions.forms_field import PHOTO_TYPES
+from apps.interventions.planning import name_order
 
 from . import crew, services, shift
 from .models import (
@@ -79,20 +80,16 @@ LABEL_FOR_ONE = (
 )
 
 
-# Rangés comme on les lit, prénom d'abord (C-G9) : « Alain Zimmer » avant « Lou Lavabo ».
-WRITTEN_ORDER = ("first_name", "last_name", "username")
-
-
-def written_order(person) -> tuple:
-    """Clé de :data:`WRITTEN_ORDER` pour une liste déjà lue."""
-    return (person.first_name.casefold(), person.last_name.casefold(), person.username)
+# Le même ordre partout, celui de la page « Employés » (R45-7, D-824) ; une liste déjà lue se range
+# par ``planning.name_order``.
+PEOPLE_ORDER = ("last_name", "first_name", "username")
 
 
 def _people(queryset, keep=()):
-    """Comptes proposés, plus ceux déjà choisis ; dans l'ordre où leurs noms s'écrivent."""
+    """Comptes proposés, plus ceux déjà choisis ; dans l'ordre des noms."""
     keep_ids = [person.pk for person in keep if person is not None]
     found = queryset | get_user_model().objects.filter(pk__in=keep_ids)
-    return found.distinct().order_by(*WRITTEN_ORDER)
+    return found.distinct().order_by(*PEOPLE_ORDER)
 
 
 def field_workers(keep=()):
@@ -114,7 +111,7 @@ def step_people(keep=()):
     return (
         found.select_related("company")
         .annotate(subcontractor_last=subcontractor_last)
-        .order_by("subcontractor_last", *WRITTEN_ORDER)
+        .order_by("subcontractor_last", *PEOPLE_ORDER)
     )
 
 
@@ -1219,8 +1216,8 @@ class TeamDocumentForm(OnceForm):
 
 
 def team_names(users) -> str:
-    """« Lou Lavabo, Tom Terrain » : une équipe dans l'ordre où les noms s'écrivent (C-G9)."""
-    return ", ".join(person_name(person) for person in sorted(users, key=written_order))
+    """« Lou Lavabo, Tom Terrain » : une équipe dans l'ordre des noms (D-824)."""
+    return ", ".join(person_name(person) for person in sorted(users, key=name_order))
 
 
 # Ce que lit la recherche d'un chantier (R36-1, R38-11, D-678) : un morceau de ces textes, ou le

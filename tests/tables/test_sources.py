@@ -20,7 +20,7 @@ from apps.interventions.templatetags.intervention_ui import TONES
 from apps.maintenance import generate, schedule
 from apps.maintenance.models import MaintenanceRule, Occurrence
 from apps.maintenance.models import State as MaintenanceState
-from apps.tables.columns import Column, Link, Note, Pill, file_rows
+from apps.tables.columns import Column, Link, Note, Ordering, Pill, file_rows, sort_rows
 from apps.tables.sources import hours as month_hours
 from apps.tables.sources import maintenance as upcoming
 from apps.tables.sources import no_order, to_invoice
@@ -374,6 +374,23 @@ def test_hours_of_a_month_are_those_of_the_person_card(
     assert december[technicien.display_name]["extra"] == 180  # le 2 décembre seulement
     counted = december[technicien_b.display_name]["weeks"].split(" sur ")[1]
     assert december[technicien.display_name]["weeks"] == f"1 sur {counted}"  # semaine du 30.11
+
+
+def test_the_hours_are_listed_in_the_order_of_the_employees_page(
+    bureau, technicien, technicien_b, team_hours
+):
+    """R45-7, D-824 : par nom de famille, à l'ouverture comme au tri de la colonne « Personne »."""
+    for person, last_name in ((technicien, "Zimmer"), (technicien_b, "Aubert")):
+        person.last_name = last_name
+        person.save()
+    found = list(
+        month_hours.rows(
+            bureau, month_hours.Filters({"mois": "2026-11"}).filters(), make.HOURS_NOW.date()
+        )
+    )
+    listed = sort_rows(found, month_hours.TABLE.columns, Ordering("person", "asc"))
+    names = [row["person"].text for row in listed]
+    assert names == [technicien_b.display_name, technicien.display_name]
 
 
 def test_the_total_is_the_sum_of_the_rows(bureau, team_hours):

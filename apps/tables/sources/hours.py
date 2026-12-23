@@ -116,7 +116,12 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         validated, counted = _weeks(sheet, person.pk, first, last)
         lines.append(
             {
-                "person": Link(person.display_name, reverse("timesheets:person", args=[person.pk])),
+                "person": Link(
+                    person.display_name,
+                    reverse("timesheets:person", args=[person.pk]),
+                    # Rangé par le nom de famille, comme « Employés » (R45-7, D-824).
+                    f"{person.last_name} {person.first_name}".strip(),
+                ),
                 "worked": totals.total,
                 # « Heures supplémentaires » de la carte : rien quand le mois reste sous la base.
                 "extra": max(totals.extra, 0),

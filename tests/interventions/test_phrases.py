@@ -263,6 +263,30 @@ def test_a_phrase_is_added_on_a_new_line_and_saved(field, planned, direction):
     assert "Fuite réparée.\nJoint remplacé.</textarea>" in page
 
 
+def test_a_phrase_keeps_the_way_back_to_the_signed_report(field, planned, direction):
+    """Recette R10-2 (D-816) : ouvert depuis le rapport d'intervention, le compte rendu y ramène
+    encore après une phrase type : « ‹ », « Annuler » et « Enregistrer »."""
+    (phrase,) = _add("Joint remplacé.", actor=direction)
+    url, signed = _report_url(planned), reverse("field:visit", args=[planned.number])
+    page = field.get(f"{url}?retour=fin").content.decode()
+    for text in ("", "Joint remplacé."):
+        data = {"token": str(uuid.uuid4()), "text": text, "base": _base(page), "retour": "fin"}
+        response = field.post(url, data | {"phrase": phrase.pk})
+        assert response.url == f"{url}?retour=fin"
+        page = field.get(response.url).content.decode()
+        assert page.count(f'href="{signed}"') == 2  # « ‹ » et « Annuler »
+        assert '<input type="hidden" name="retour" value="fin">' in page
+    data = {"token": str(uuid.uuid4()), "text": "Fini.", "base": _base(page), "retour": "fin"}
+    assert field.post(url, data).url == signed
+    # Ouvert depuis la fiche : rien ne change.
+    data = {"token": str(uuid.uuid4()), "text": "Fini.", "base": _base(_page_of(field, url))}
+    assert field.post(url, data | {"phrase": phrase.pk, "retour": "ailleurs"}).url == url
+
+
+def _page_of(client, url) -> str:
+    return client.get(url).content.decode()
+
+
 def test_a_phrase_sent_again_is_added_once(field, planned, direction):
     """Renvoyée (D-040, D-566), elle ramène au compte rendu, qui montre le texte enregistré."""
     (phrase,) = _add("Joint remplacé.", actor=direction)

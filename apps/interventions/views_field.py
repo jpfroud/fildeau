@@ -908,12 +908,16 @@ def report(request, number):
 
 
 def _phrase_added(request, intervention, outcome):
-    """Phrase ajoutée et enregistrée : l'écran du compte rendu reste ouvert (FR-020)."""
+    """Phrase ajoutée et enregistrée : l'écran du compte rendu reste ouvert (FR-020), et garde la
+    page où revenir : ouvert depuis le rapport, « Enregistrer », « ‹ » et « Annuler » y ramènent
+    (recette R10-2, D-816)."""
     if outcome.replayed:
         messages.info(request, _already(intervention))
     else:
         messages.success(request, "Phrase ajoutée au compte rendu.")
-    return redirect("field:report", number=intervention.number)
+    url = reverse("field:report", args=[intervention.number])
+    to = _return_to(request)
+    return redirect(f"{url}?retour={to}" if to else url)
 
 
 # Fin de l'intervention : le passage signé (F1, US1, D-191 à D-194) -------------------------

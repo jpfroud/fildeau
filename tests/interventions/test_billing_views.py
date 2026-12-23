@@ -163,7 +163,7 @@ def test_status_page_says_the_state_once(office, planned):
     _at(planned, "terminee")
     page = _page(office.get(_url("status", planned)))
     assert "<dt>État</dt>" not in page and '<dl class="details">' not in page
-    assert page.count(">Terminée<") == 1
+    assert page.count(">À facturer<") == 1 and ">Terminée<" not in page  # R22-6, D-798
     _status_post(office, planned, billing.INVOICE, reference="FA-12")
     page = _page(office.get(_url("status", planned)))
     assert "<dt>Référence de facture</dt>" in page and "<dt>État</dt>" not in page

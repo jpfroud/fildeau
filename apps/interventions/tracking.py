@@ -43,7 +43,15 @@ from apps.directory.search import (
 )
 
 from . import overdue
-from .models import Assignment, Intervention, Priority, Status, TimeEntry, Visit
+from .models import (
+    OFFICE_STATES,
+    Assignment,
+    Intervention,
+    Priority,
+    Status,
+    TimeEntry,
+    Visit,
+)
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
@@ -52,13 +60,13 @@ ALL = "toutes"
 # (liens et favoris gardés).
 HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
 # « Date passée » suit « En cours » : les deux états qu'elle concerne (N-B1, D-440).
-_SPLIT = [value for value, _ in Status.choices].index(Status.EN_COURS) + 1
+_SPLIT = [value for value, _ in OFFICE_STATES].index(Status.EN_COURS) + 1
 STATES = [
     (TO_PROCESS, "À suivre"),
     (ALL, "Toutes"),
-    *Status.choices[:_SPLIT],
+    *OFFICE_STATES[:_SPLIT],
     (overdue.STATE, overdue.LABEL),
-    *Status.choices[_SPLIT:],
+    *OFFICE_STATES[_SPLIT:],
 ]
 UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
@@ -402,7 +410,7 @@ def row(intervention) -> tuple[str, ...]:
         intervention.title,
         intervention.requester.name,
         "\n".join(part for part in (str(location.building), location.place) if part),
-        intervention.get_status_display(),
+        intervention.office_label,
         intervention.invoice_ref,
     )
 

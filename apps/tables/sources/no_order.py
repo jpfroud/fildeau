@@ -20,7 +20,13 @@ from django.utils import timezone
 from apps.directory.models import RequesterKind
 from apps.interventions import extensions, planning, tracking
 from apps.interventions.access import interventions_visible_to
-from apps.interventions.models import Assignment, Attachment, AttachmentKind, Status
+from apps.interventions.models import (
+    OFFICE_STATES,
+    Assignment,
+    Attachment,
+    AttachmentKind,
+    Status,
+)
 from apps.interventions.templatetags.intervention_ui import TONES
 
 from ..columns import Column, Link, Pill, Table
@@ -60,7 +66,7 @@ ALL = "toutes"
 STATES = [
     ("", "À traiter"),
     (ALL, "Toutes"),
-    *(choice for choice in Status.choices if choice[0] != Status.ANNULEE),
+    *(choice for choice in OFFICE_STATES if choice[0] != Status.ANNULEE),
 ]
 # Un particulier n'envoie jamais de bon (D-471) : hors du tableau, sauf si on le demande.
 PRIVATE, EVERYONE = "particuliers", "tous"
@@ -121,7 +127,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
                 "place": intervention_place(intervention.location),
                 "work": intervention.title,
                 "state": Pill(
-                    intervention.get_status_display(),
+                    intervention.office_label,
                     TONES.get(intervention.status, "").removeprefix("status--"),
                 ),
                 "workers": ", ".join(worker.display_name for worker in workers),

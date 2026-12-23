@@ -286,9 +286,9 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}")
     found = page.locator(".tbl tbody tr", has_text=token)
     expect(found).to_have_count(8)
-    expect(found.filter(has_text="Terminée")).to_have_count(8)
-    # G10 : l'état dans sa pastille, de la couleur de la fiche (vert pour « Terminée »).
-    expect(found.first.locator(".status.status--ok")).to_have_text("Terminée")
+    expect(found.filter(has_text="À facturer")).to_have_count(8)
+    # G10 : l'état dans sa pastille, de la couleur de la fiche (jaune, D-798).
+    expect(found.first.locator(".status.status--due")).to_have_text("À facturer")
     expect(found.first).to_contain_text(street)
     expect(page.get_by_text("Lieu non précisé")).to_have_count(0)
     if screen == "bureau":  # un tableau dès 1024 px ; en dessous, des cartes (R-113)
@@ -303,7 +303,7 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
         expect(billed.filter(has_text=f"F-{token}-{n}")).to_have_count(1)
     if screen == "telephone":
         assert page.evaluate(ROWS_ARE_CARDS)
-        expect(found.first.locator('td[data-label="État"]')).to_have_text("Terminée")
+        expect(found.first.locator('td[data-label="État"]')).to_have_text("À facturer")
     _fits(page, back)
     assert errors == []
 

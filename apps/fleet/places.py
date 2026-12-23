@@ -72,7 +72,7 @@ def _intervention(intervention, workers) -> Place:
         when=capfirst(appointment.when()),
         title=intervention.title,
         workers=_names(workers),
-        state=intervention.get_status_display(),
+        state=intervention.office_label,
         url=reverse("interventions:detail", args=[intervention.number]),
         order=(start, end, intervention.number),
         tone=TONES.get(intervention.status, ""),

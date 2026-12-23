@@ -44,7 +44,7 @@ class InterventionSearch:
                     (
                         intervention.kind_label,
                         str(intervention.location.building),
-                        intervention.get_status_display(),
+                        intervention.office_label,
                     )
                 ),
                 url=reverse("interventions:detail", args=[intervention.number]),

@@ -59,6 +59,9 @@ IN_PLANNING = (
 )
 # Statuts de facturation, montrés « Terminée » à l'intervenant (FR-004, D-031).
 BILLING_STATUSES = (Status.FACTUREE, Status.NON_FACTURABLE)
+# Au bureau, « Terminée » se lit du côté de la facturation (recette R22-6, D-798).
+OFFICE_LABELS = {Status.TERMINEE: "À facturer"}
+OFFICE_STATES = [(value, OFFICE_LABELS.get(value, label)) for value, label in Status.choices]
 # Seules ces interventions se modifient sur le terrain ; ensuite, plus rien (FR-039, D-035), sauf
 # un oubli (D-809) : du matériel ou une photo, tant qu'elle est « Terminée ».
 FIELD_OPEN = (Status.PLANIFIEE, Status.EN_COURS)
@@ -356,6 +359,12 @@ class Intervention(models.Model):
     @property
     def appointment(self) -> Appointment:
         return Appointment.of(self)
+
+    @property
+    def office_label(self) -> str:
+        """Statut montré au bureau et à la Direction : « À facturer » tant qu'une intervention
+        terminée n'est pas facturée (D-798). Le terrain lit ``field_label``, jamais celui-ci."""
+        return OFFICE_LABELS.get(self.status, self.get_status_display())
 
     @property
     def field_status_display(self) -> str:

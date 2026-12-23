@@ -46,13 +46,20 @@ def negated(value):
     return -value if value is not None and value != "" else value
 
 
-TONES = {"take": "live", "cancel": "off", "entry": "ok", "count": "warn", "start": "off"}
+TONES = {
+    "take": "live",
+    "cancel": "off",
+    "entry": "ok",
+    "count": "warn",
+    "start": "off",
+    "unit": "off",
+}
 
 
 @register.filter
 def move_tone(move) -> str:
     """Couleur de la pastille d'un mouvement (G14) : prise en bleu, entrée en vert, inventaire
-    en orange, stock de départ, prise annulée et annulation en gris."""
+    en orange, stock de départ, unité changée, prise annulée et annulation en gris."""
     return "off" if move.cancellation else TONES.get(move.kind, "off")
 
 

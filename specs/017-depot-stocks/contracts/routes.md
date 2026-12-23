@@ -9,7 +9,7 @@ Toutes les routes sont sous `/depot/` (`apps/stock/urls.py`, espace de noms `sto
 | `stock:index` | `/depot/` | GET | office | Liste des articles par famille ; `q` (recherche), `filtre` (`tous`, `a-racheter`, `negatif`, `archives`), `page` |
 | `stock:article_new` | `/depot/articles/nouveau/` | GET, POST | office | Nouvel article : famille, nom, unité, stock de départ, seuil, emplacement ; `famille` préchoisie par GET |
 | `stock:article` | `/depot/articles/<int:pk>/` | GET | office | Fiche et mouvements de l'article ; `page` |
-| `stock:article_edit` | `/depot/articles/<int:pk>/modifier/` | GET, POST | office | Famille, nom, unité, seuil, emplacement, `version` cachée (refus si périmée) |
+| `stock:article_edit` | `/depot/articles/<int:pk>/modifier/` | GET, POST | office | Famille, nom, unité, seuil, emplacement, `seen` caché (refus si une autre personne a changé la fiche, D-661) ; unité changée : `stock` et `counted_in`, demandés par un GET HTMX de la page avec `unit` (D-693) |
 | `stock:entry` | `/depot/articles/<int:pk>/entree/` | GET, POST | office | Quantité (> 0), note, `unit` cachée (refus si l'unité a changé), `token` caché (un formulaire renvoyé ne compte qu'une fois : « Déjà enregistré », D-562) |
 | `stock:count` | `/depot/articles/<int:pk>/inventaire/` | GET, POST | office | Quantité comptée (≥ 0), note, `last_movement` et `unit` cachés (refus si un mouvement est passé ou si l'unité a changé) |
 | `stock:archive` | `/depot/articles/<int:pk>/archiver/` | POST | office | Archive (sans effet s'il l'est déjà) |

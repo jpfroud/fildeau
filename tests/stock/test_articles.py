@@ -294,10 +294,11 @@ def test_a_rename_or_new_unit_leaves_past_movements_and_lines(technicien, bureau
         token=uuid.uuid4(),
         intervention=job,
     )
-    edit(item, bureau, name="Joint 40 mm renommé", unit="m")
+    edit(item, bureau, name="Joint 40 mm renommé", unit="m", counted=Decimal("8"))
     line = MaterialLine.objects.get()
     assert (line.label, line.unit) == ("Joint d'essai 40 mm", "pce")
-    assert set(Movement.objects.values_list("unit", flat=True)) == {"pce"}
+    past = Movement.objects.exclude(kind=Kind.UNIT)
+    assert set(past.values_list("unit", flat=True)) == {"pce"}
 
 
 def test_an_update_onto_a_name_taken_in_the_arrival_family_is_refused(bureau, item):

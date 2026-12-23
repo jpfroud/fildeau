@@ -7,6 +7,7 @@ ignorés (``apps.core.search.containing``) ; jamais un article archivé hors du 
 « Archivés » (FR-004, FR-019).
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -21,7 +22,7 @@ from apps.worksites import states
 from apps.worksites.access import worksites_visible_to
 from apps.worksites.models import Step, Worksite
 
-from .models import Article, Family, Kind, Movement
+from .models import RECOUNTS, Article, Family, Kind, Movement
 from .services import LINE_GONE, UNIT_CHANGED_SINCE, day_bounds  # noqa: F401 (lus par les tests)
 
 # Résultats de la recherche du téléphone (R7).
@@ -353,7 +354,8 @@ def families_with_counts() -> list[Family]:
 
 # Mouvements (US4 ; FR-020) ------------------------------------------------------------------
 
-# Filtre « type » de la page des mouvements : clé de l'adresse, type, libellé.
+# Filtre « type » de la page des mouvements : clé de l'adresse, type, libellé. « Inventaires »
+# montre aussi les unités changées : le stock y a été recompté (D-693).
 MOVEMENT_TYPES = (
     ("prises", Kind.TAKE, "Prises"),
     ("annulations", Kind.CANCEL, "Annulations"),
@@ -383,15 +385,17 @@ def movements(kind: str = "", worksite=None, number: int = 1, text: str = "") ->
     chaque type, pour les filtres (décision 16), où une prise annulée ne compte pas, comme sur la
     fiche du chantier (D-686). Lectures fixes (SC-007)."""
     found = _moved(worksite, text)
-    types = {
-        row["kind"]: row
-        for row in found.order_by()
+    lines, counts = Counter(), Counter()
+    for row in (
+        found.order_by()
         .values("kind")
         .annotate(rows=Count("pk"), kept=Count("pk", filter=~undone()))
-    }
+    ):
+        name = Kind.COUNT.value if row["kind"] in RECOUNTS else row["kind"]
+        lines[name] += row["rows"]
+        counts[name] += row["kept"]
     if kind:
-        found = found.filter(kind=kind)
-    total = sum(row["rows"] for name, row in types.items() if kind in ("", name))
+        found = found.filter(kind__in=RECOUNTS if kind == Kind.COUNT else (kind,))
+    total = lines[kind] if kind else lines.total()
     number, pages = _bounds(total, number)
-    counts = {name: row["kept"] for name, row in types.items()}
     return Page(_read(found, _slice(number)), total, number, pages, counts)

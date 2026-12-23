@@ -291,6 +291,36 @@ def test_the_shopping_list_is_a_sheet_of_paper(page: Page):
 
 
 @pytest.mark.browser_context_args(viewport=PHONE)
+def test_another_unit_asks_for_the_stock_again(page: Page):
+    """R51-5, D-693 : des pièces deviennent des rouleaux ; la page redemande aussitôt le stock et le
+    seuil, sans perdre le nom tapé, et l'historique garde « au lieu de 40 pce »."""
+    csp = _csp_errors(page)
+    token = _token()
+    family, name = f"Tuyaux {token}", f"Tuyau {token}"
+    _login(page, "bureau.demo")
+    _family(page, family)
+    article = _article(page, family, name, start="40", threshold="10")
+    page.goto(f"{BASE_URL}{article}modifier/")
+    page.get_by_label(_label("Nom")).fill(f"{name} gris")
+    page.get_by_label(_label("Unité")).select_option("rouleau")
+    stock = page.get_by_label(_label("Stock en rouleaux"))
+    expect(stock).to_have_value("")
+    expect(page.get_by_text("Avant : 40 pce. Comptez le stock en rouleaux.")).to_be_visible()
+    _accessible(page)
+    _fits_narrow(page, PHONE)
+    stock.fill("2")
+    page.get_by_label(re.compile("^Seuil d'alerte en rouleaux")).fill("1")
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page.get_by_text("Article modifié.")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"{name} gris")).to_be_visible()
+    expect(page.locator(".stock-card-number")).to_have_text("2")
+    move = page.locator("main tr.stock-move").first
+    expect(move).to_contain_text("Unité changée")
+    expect(move).to_contain_text("au lieu de 40 pce")
+    assert not csp, csp
+
+
+@pytest.mark.browser_context_args(viewport=PHONE)
 def test_a_take_from_the_intervention_sheet(page: Page, new_context):
     """Téléphone : la prise en quatre gestes depuis la fiche d'une intervention (SC-002), un
     double appui qui ne fait qu'une prise, une prise au clavier seul, « Annuler la prise » (US1,

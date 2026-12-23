@@ -39,7 +39,7 @@
       <div class="actions tbl-exports">
         <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter vers Excel</a>
         <details class="tbl-export-more">
-          <summary>Autre format</summary>
+          <summary class="button secondary">Autre format</summary>
           <div class="tbl-export-menu"><a href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Fichier CSV, pour un autre logiciel</a></div>
         </details>
       </div>
@@ -47,7 +47,7 @@
     </div>
   {% else %}
     {# Liste vide (D-606) : la carte commune, une seule phrase toujours annoncée (F12), « Effacer les filtres » dans la carte s'il y en a un. #}
-    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span><p>{{ empty }}</p>{% if filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% elif everything.count %}<a class="button secondary" href="{{ everything.url }}">Voir tous</a>{% endif %}</div>
+    <div class="card empty-state" role="status"><span class="row-icon i-chart" aria-hidden="true"></span><p>{{ empty }}</p>{% if filtered %}<a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>{% elif everything.count %}<a class="button secondary" href="{{ everything.url }}">Voir tous</a>{% elif start %}<a class="button secondary" href="{% url start.0 %}">{{ start.1 }}</a>{% endif %}</div>
   {% endif %}
   </div>
 {% endblock %}

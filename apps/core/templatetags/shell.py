@@ -42,6 +42,25 @@ def nav_section(context) -> str:
     return section_of(match)
 
 
+def _opens(user, tab) -> bool:
+    """Le rôle peut ouvrir l'onglet, et son réglage, s'il en a un, est posé."""
+    return user.allows(tab.policy) and (
+        not tab.setting or bool(getattr(settings, tab.setting, False))
+    )
+
+
+@register.simple_tag(takes_context=True)
+def tab_url(context, section: str, label: str) -> str:
+    """Adresse de l'onglet ``label`` d'une rubrique pour qui peut l'ouvrir, vide sinon : une carte
+    vide mène à « Import » ou à « Coût horaire » (recette, P50-9) sans nommer la route d'une autre
+    app (tests/test_boundaries.py)."""
+    user = getattr(context.get("request"), "user", None)
+    if not getattr(user, "is_office", False):
+        return ""
+    [tab] = [tab for tab in TABS[section] if tab.label == label]
+    return reverse(tab.view) if _opens(user, tab) else ""
+
+
 @register.inclusion_tag("core/_section_tabs.html", takes_context=True)
 def section_tabs(context) -> dict:
     """Onglets de la rubrique de la page (D-144), au bureau seulement ; l'onglet ouvert marqué.
@@ -62,9 +81,7 @@ def section_tabs(context) -> dict:
     tabs = []
     opened = ""
     for tab in TABS[section]:
-        if not user.allows(tab.policy):
-            continue
-        if tab.setting and not getattr(settings, tab.setting, False):
+        if not _opens(user, tab):
             continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
         current = match.view_name in (tab.view, *tab.also)

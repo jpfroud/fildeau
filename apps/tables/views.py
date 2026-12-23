@@ -79,6 +79,7 @@ def _page(request, slug: str):
             "page": page,
             "count": count,
             "empty": empty,
+            "start": listing.table.start if empty == listing.table.nothing else None,
             "query": query,
             "export_query": f"?{query}" if query else "",
         },

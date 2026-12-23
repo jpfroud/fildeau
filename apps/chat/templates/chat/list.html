@@ -20,7 +20,8 @@
       {% for row in active %}{% include "chat/_group_row.html" %}{% endfor %}
     </ul>
   {% else %}
-    <p class="hint">{% if user.is_office %}Vous n'êtes dans aucun groupe pour l'instant.{% if sees_all %} <a href="{% url 'chat:all' %}">Voir tous les groupes</a>.{% endif %} Créez-en un avec « Nouveau groupe » : les personnes choisies seront prévenues.{% else %}Vous ne faites partie d'aucun groupe pour l'instant. Le bureau vous ajoutera aux groupes de vos chantiers.{% endif %}</p>
+    {# Liste vide en carte, comme partout (D-606 ; recette, P50-9). #}
+    <div class="card empty-state"><span class="row-icon i-chat" aria-hidden="true"></span><p>{% if user.is_office %}Vous n'êtes dans aucun groupe pour l'instant. Créez-en un : les personnes choisies seront prévenues.{% else %}Vous ne faites partie d'aucun groupe pour l'instant. Le bureau vous ajoutera aux groupes de vos chantiers.{% endif %}</p>{% if sees_all %}<a class="button secondary" href="{% url 'chat:all' %}">Voir tous les groupes</a>{% elif user.is_office %}<a class="button secondary" href="{% url 'chat:create' %}">Nouveau groupe</a>{% endif %}</div>
   {% endif %}
   {% if archived %}
     <details class="chat-archived">

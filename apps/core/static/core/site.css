@@ -3492,8 +3492,8 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
    ne réserve de place après le mot (liste t1, V6). */
 .filters-fold > summary { display: inline-flex; align-items: center; gap: 0.4rem; }
 .filters-fold > summary > #filters-active:empty { display: none; }
-.filters-fold > summary::after { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
-.filters-fold[open] > summary::after { transform: rotate(180deg); }
+:is(.filters-fold, .tbl-export-more) > summary::after { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
+:is(.filters-fold, .tbl-export-more)[open] > summary::after { transform: rotate(180deg); }
 .filters-fold[open] > summary { margin-bottom: 0.6rem; }
 /* Aucun choix fait : le nombre, vide, ne garde pas sa place ; « Filtrer » reste au milieu (D-615). */
 .filters-fold > summary > :empty { display: none; }
@@ -9863,6 +9863,8 @@ legend + .take-group { margin-top: 0; }
   .tbl :is(th, td):first-child { position: static; background: none; box-shadow: none; }
 }
 .tbl-related { margin: 0.75rem 0 0; }
+/* « Facturer depuis la page « À facturer » » (recette, P43-2) : 44 px au doigt, la ligne ne bouge pas. */
+@media (max-width: 47.99rem), (pointer: coarse) { .tbl-related > a { padding-block: calc((var(--touch) - 1.1em) / 2); } }
 /* Recette R55-7, R37-6, R55-1, R55-9 (D-786) : à l'ordinateur, un tableau se lit comme un
    tableur. Son cadre prend la hauteur de la fenêtre et défile à l'intérieur : les titres des
    colonnes restent en haut, le numéro (et le nom) à gauche, la barre de glissement en bas du
@@ -9909,10 +9911,9 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 }
 /* F13 : « Autre format » ouvre un petit menu sous lui, par-dessus la liste. */
 .tbl-export-more { position: relative; }
-.tbl-export-more > summary { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 1rem; color: var(--text); font-weight: 700; border: 1px solid var(--edge-strong); border-radius: 12px; cursor: pointer; list-style: none; }
+/* Le même bouton que son voisin (recette, P50-8), avec la flèche de « Filtrer ». */
+.tbl-export-more > summary { list-style: none; }
 .tbl-export-more > summary::-webkit-details-marker { display: none; }
-.tbl-export-more > summary::after { content: "▾" / ""; margin-left: 0.5rem; font-size: 0.8em; }
-.tbl-export-more > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tbl-export-menu { position: absolute; z-index: 6; top: calc(100% + 0.35rem); right: 0; min-width: 15rem; padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
 .tbl-export-menu a { display: flex; align-items: center; min-height: var(--touch); padding: 0 0.6rem; border-radius: 8px; }
 .tbl-export-menu a:focus-visible { background: rgba(126, 170, 196, 0.14); }

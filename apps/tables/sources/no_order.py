@@ -48,6 +48,7 @@ TABLE = Table(
     # Cahier de recette : rien ne dit « tout a son bon » quand il n'y a rien.
     empty="Aucune intervention sans bon de travail pour ces filtres.",
     nothing="Aucune intervention pour l'instant.",
+    start=("interventions:create", "Nouvelle intervention"),
 )
 # R-89 : « Sans bon depuis : N'importe quand », pas « Toutes ».
 SINCE = [("", "N'importe quand"), *((str(days), f"Plus de {days} jours") for days in (7, 14, 30))]

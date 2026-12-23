@@ -61,10 +61,8 @@
     {% if results.empty %}<p class="hint dir-empty">Rien trouvé parmi : {{ results.empty }}.</p>{% endif %}
   {% elif results.browsing %}
     {# Répertoire vide (cahier de recette, partie 5.3 ; V15, D-533) : dire comment il se remplit. #}
-    <div class="card notice-card dir-empty-card">
-      <span class="row-icon i-clipboard" aria-hidden="true"></span>
-      <p>Le répertoire est vide. Il se remplit avec les demandes : chaque nouveau client, immeuble ou lieu y est rangé. {# Sans lien : seuls le menu et les rubriques nomment les routes des Tableaux (tests/test_boundaries.py). #}{% if can_import %}Vous pouvez aussi importer vos fichiers Excel depuis «&nbsp;Tableaux&nbsp;», onglet «&nbsp;Import&nbsp;».{% else %}La Direction peut aussi importer ses fichiers Excel.{% endif %}</p>
-    </div>
+    {% tab_url "tables" "Import" as import_url %}
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Le répertoire est vide. Il se remplit avec les demandes : chaque nouveau client, immeuble ou lieu y est rangé. {% if import_url %}Vous pouvez aussi importer vos fichiers Excel.{% else %}La Direction peut aussi importer ses fichiers Excel.{% endif %}</p>{% if import_url %}<a class="button secondary" href="{{ import_url }}">Importer des fichiers</a>{% endif %}</div>
   {% elif query and query|length < 2 %}
     <p>Tapez au moins deux lettres.</p>
   {% elif results %}

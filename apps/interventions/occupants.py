@@ -15,6 +15,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.models import AuditEntry
 from apps.directory import services as directory
+from apps.directory.forms import entered_before
 from apps.directory.models import Occupancy
 
 from .models import ContactRole
@@ -88,7 +89,9 @@ class MovedInForm(forms.Form):
 
     def clean_start_date(self) -> date:
         day = self.cleaned_data["start_date"]
-        directory.check_new_occupant(self.location, day)
+        last = directory.last_entered(self.location)
+        if last and day < last.start_date:
+            raise forms.ValidationError(entered_before(last))
         return day
 
 

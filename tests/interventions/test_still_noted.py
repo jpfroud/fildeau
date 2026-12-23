@@ -128,7 +128,9 @@ def test_an_entry_before_the_noted_occupant_is_refused_on_the_sheet(office, bure
     response = _answer(office, job, "habite", start_date="2023-01-01")
     page = response.content.decode()
     assert response.status_code == 200 and QUESTION in page
-    assert "ne peut pas précéder" in page and "10.01.2024" in page
+    assert "Mme Ancienne Modèle habite là depuis le 10.01.2024." in page
+    noted = reverse("directory:occupancy_update", args=[home.occupancies.get().pk])
+    assert f'<a href="{noted}">Corriger ses dates</a>' in page
     assert 'value="2023-01-01"' in page  # la saisie reste
     assert "Indiquez la date d" in _answer(office, job, "habite").content.decode()
     assert _rows(home) == UNTOUCHED

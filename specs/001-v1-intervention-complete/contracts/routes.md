@@ -46,7 +46,9 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/repertoire/immeubles/<id>/modifier/` | GET, POST | office | Correction de l'adresse ou de la régie ; adresse déjà connue refusée |
 | `/repertoire/lieux/<id>/` | GET | office | Fiche d'un logement ou d'une partie commune, occupants successifs, historique (FR-029, CA-9) |
 | `/repertoire/lieux/<id>/modifier/` | GET, POST | office | Correction de l'étage ou de la désignation |
-| `/repertoire/lieux/<id>/occupant/` | GET, POST | office | Nouvel occupant ; l'occupation courante est close (D-024) |
+| `/repertoire/lieux/<id>/occupant/` | GET, POST | office | Nouvel occupant, choisi ou écrit (`contact_id`, `contact_name`, `contact_phone`) avec `start_date` ; l'occupation courante est close (D-024). Entré avant le dernier : `previous_start` corrige la date de celui-ci (D-782) |
+| `/repertoire/occupants/<id>/modifier/` | GET, POST | office | Dates d'un occupant : entrée, sortie ; `?depart=1` propose aujourd'hui comme sortie (D-782) |
+| `/repertoire/occupants/<id>/retirer/` | POST | office | Occupant enregistré par erreur : la ligne est retirée, au journal ; celui d'avant reprend sa place (D-782) |
 | `/repertoire/personnes/<id>/` | GET, POST | office | Fiche et correction des coordonnées (FR-053) ; ses logements, ses interventions et celles de son logement (D-785) |
 | `/repertoire/personnes/<id>/effacer/` | POST | office | Effacement des coordonnées (téléphone, e-mail, notes), journalisé sans valeurs (D-027) |
 | `/suggestions/<type>/` | GET | office | Fragment HTMX : propositions pendant la frappe (demandeurs, immeubles, lieux, personnes) ; pour un immeuble, le numéro tapé se compare au numéro de l'immeuble et le NPA à son NPA (D-740) |

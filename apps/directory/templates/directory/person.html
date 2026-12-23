@@ -46,8 +46,8 @@
     <section class="dir-block" aria-labelledby="person-homes">
       <h2 id="person-homes">Logements</h2>
       <ul class="row-list">
-        {% for occupancy in occupancies %}
-          <li><a class="row-card" href="{% url 'directory:location' occupancy.location.pk %}"><span class="row-name"><span class="row-card-title">{{ occupancy.location }}</span> <span class="hint">{% if occupancy.start_date > today %}à partir du{% else %}depuis le{% endif %} {{ occupancy.start_date|date:"d.m.Y" }}{% if occupancy.end_date %} jusqu'au {{ occupancy.end_date|date:"d.m.Y" }}{% endif %}</span></span></a></li>
+        {% for row in occupancies %}
+          <li><a class="row-card" href="{% url 'directory:location' row.location.pk %}"><span class="row-name"><span class="row-card-title">{{ row.location }}</span> <span class="hint">{% include "directory/_period.html" %}</span></span></a></li>
         {% endfor %}
       </ul>
     </section>

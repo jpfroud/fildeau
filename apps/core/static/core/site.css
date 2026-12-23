@@ -2312,6 +2312,33 @@ a.row-card::after {
 }
 @media (hover: hover) { a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); } }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
+/* « Occupants » d'un logement (R09-15, R09-16, D-782) : les rangées d'« Interventions », juste
+   dessous. Au téléphone, une carte : le nom et « Occupant actuel », ses dates, puis son numéro et
+   « Modifier » ; dès 768 px, une rangée, chaque colonne à la même place d'un occupant à l'autre. */
+.occ-row {
+  display: grid;
+  grid-template: "icon who who" "icon when when" "icon tel edit" / auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  background: var(--list);
+  border: 1px solid var(--list-edge);
+  border-radius: var(--radius);
+}
+.occ-row > p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.occ-row > .row-icon { grid-area: icon; }
+.occ-who { grid-area: who; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
+.occ-when { grid-area: when; color: var(--muted); }
+.occ-tel { grid-area: tel; }
+.occ-edit { grid-area: edit; }
+.occ-name, .occ-edit, .occ-tel > a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.occ-name { color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
+/* « Corriger ses dates », dans un refus : la zone touchée grandit, la ligne ne bouge pas. */
+.errorlist li > a { padding-block: calc((var(--touch) - 1.1em) / 2); }
+@media (hover: hover) { .occ-name:hover { color: var(--cyan); text-decoration: underline; } }
+@media (min-width: 48rem) {
+  .occ-row { grid-template: "icon who when tel edit" / auto minmax(0, 1fr) 13.5rem 8.5rem auto; column-gap: 1rem; min-height: 3.7rem; }
+  .occ-row > .row-icon { margin-right: 0; }
+}
 /* Un nom d'un seul mot très long passe à la ligne : la page ne glisse jamais sur le côté. */
 .row-card-title, .row-list .row-name .hint { overflow-wrap: anywhere; }
 /* Fiche d'un client : une adresse e-mail longue passe à la ligne (lot L5, C-G7). */

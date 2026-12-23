@@ -181,9 +181,14 @@ def _set_rate(page: Page, amount: str) -> None:
     section_tab(page, "Paramètres", "Coût horaire", heading="Paramètres")
     page.get_by_label(_label("Coût horaire moyen (CHF de l'heure)")).fill(amount)
     page.get_by_role("button", name="Enregistrer").click()
-    # La réponse, pas l'historique : il est déjà à l'écran quand ce coût était déjà réglé.
-    answer = re.compile(r"^(Coût horaire enregistré|Aucune modification)")
-    expect(page.get_by_text(answer)).to_be_visible()
+    # La réponse, pas l'historique : il est déjà à l'écran quand ce coût était déjà réglé. Un autre
+    # montant pose d'abord la question (R37-3).
+    answer = page.get_by_text(re.compile(r"^(Coût horaire enregistré|Aucune modification)"))
+    question = page.get_by_role("heading", name="Changer le coût horaire ?")
+    expect(answer.or_(question)).to_be_visible()
+    if question.is_visible():
+        page.get_by_role("button", name="Enregistrer").click()
+    expect(answer).to_be_visible()
     expect(page.locator(".fin-cost-changes")).to_contain_text("de l'heure")
 
 

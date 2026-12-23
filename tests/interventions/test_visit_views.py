@@ -574,6 +574,17 @@ def test_a_closed_door_is_said_from_the_sheet_before_starting(field, planned, te
     assert "Personne sur place ?" not in field.get(_url("detail", planned)).content.decode()
 
 
+def test_each_closed_door_page_has_its_own_token(field, planned):
+    """Le compte rendu suivant, d'une autre intervention ou d'une autre personne, n'est ni refusé
+    ni pris pour un second envoi du premier."""
+    door = f"{_url('visit', planned)}?acces=1"
+    tokens = {
+        re.search(r'name="token" value="([^"]+)"', field.get(door).content.decode()).group(1)
+        for _ in range(2)
+    }
+    assert len(tokens) == 2
+
+
 @pytest.mark.parametrize("left", [{"proof": ""}, {"proof": "signature"}])
 def test_an_absent_occupant_is_an_absent_client(field, planned, left):
     """La signature n'est pas redemandée ; une signature commencée avant n'est pas gardée."""

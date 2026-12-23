@@ -116,7 +116,7 @@ def test_saving_a_step_tells_who_is_away(office, bureau, technicien, technicien_
     _away(technicien_b, start, end, bureau)
     page = _add(office, site, start, end, technicien, technicien_b)
     assert "Attention : absence de Lou Lavabo pendant l'étape « Pose des appareils »" in page
-    assert "congé" in page
+    assert "(journée)." in page and "(congé" not in page  # jamais le motif (D-771)
     assert "Tom Terrain pendant" not in page
 
 

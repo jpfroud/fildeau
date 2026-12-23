@@ -12,14 +12,16 @@ jamais le nom du fichier.
 """
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.http import FileResponse
+from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.core.uploads import check_file, generated_name, private_file, save_upload
 
 from .employees import check_direction
@@ -121,11 +123,25 @@ def erase(name: str) -> bool:
 
 
 def mark_departures(today: date) -> None:
-    """Tient ``Employee.inactive_since`` à jour, chaque nuit : la date du premier passage qui
-    voit le compte désactivé ; vide dès qu'il est de nouveau actif."""
-    Employee.objects.filter(user__is_active=False, inactive_since__isnull=True).update(
-        inactive_since=today
-    )
+    """Tient ``Employee.inactive_since`` à jour, chaque nuit : le lendemain de la désactivation
+    notée au journal, au plus tard ce passage ; vide dès que le compte est de nouveau actif. Un
+    compte fermé avant que cette date existe garde ainsi son vrai départ, et aucune heure de base
+    ne lui est comptée depuis."""
+    gone = Employee.objects.filter(user__is_active=False, inactive_since__isnull=True)
+    for pk, user_id in list(gone.values_list("pk", "user_id")):
+        last = (
+            AuditEntry.objects.filter(
+                object_type="account",
+                object_id=str(user_id),
+                action__in=("account.deactivate", "account.reactivate"),
+            )
+            .order_by("-at", "-pk")
+            .first()
+        )
+        since = today
+        if last is not None and last.action == "account.deactivate":
+            since = min(today, timezone.localdate(last.at) + timedelta(days=1))
+        Employee.objects.filter(pk=pk).update(inactive_since=since)
     Employee.objects.filter(user__is_active=True, inactive_since__isnull=False).update(
         inactive_since=None
     )

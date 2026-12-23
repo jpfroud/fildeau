@@ -222,6 +222,14 @@ class WorkingHoursForm(SeenMixin, forms.Form):
             for part in PARTS:
                 self.fields[f"{weekday}-{part}"] = _time_field(part)
 
+    def _marks(self) -> dict[str, str]:
+        """La date seulement proposée change d'un mois à l'autre sans que personne ne la corrige :
+        elle ne vaut que « pas encore choisie »."""
+        marks = super()._marks()
+        if hours_since() is None:
+            marks["hours_since"] = ""
+        return marks
+
     def day_options(self) -> list[tuple]:
         """Pour le gabarit : chaque case de « Jours ouverts » et son nom court (« Lun »)."""
         return list(zip(self["days"], CHIPS, strict=True))

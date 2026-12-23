@@ -57,7 +57,9 @@ class OnceForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not self.is_bound:
-            self.initial.setdefault("token", uuid.uuid4())
+            # Une copie : Django garde le dictionnaire reçu, et le jeton écrit dans une constante
+            # partagée resservirait à toutes les pages suivantes.
+            self.initial = {"token": uuid.uuid4(), **self.initial}
 
 
 @contextmanager

@@ -33,8 +33,11 @@ def _text(entry: dict) -> str:
 
 
 def number_of(order: ReceivedOrder, rank: int) -> str:
-    """Numéro de l'intervention déjà créée pour cette adresse ; vide sinon."""
-    return order.proposed_addresses[rank - 1].get(DONE, "") if rank else ""
+    """Numéro de l'intervention déjà créée pour cette adresse ; vide sinon, ou quand le bon vient
+    d'être clos par une autre personne (ses adresses sont effacées)."""
+    if not 0 < rank <= len(order.proposed_addresses):
+        return ""
+    return order.proposed_addresses[rank - 1].get(DONE, "")
 
 
 def left(order: ReceivedOrder, rank: int = 0) -> int:

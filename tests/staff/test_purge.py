@@ -193,6 +193,27 @@ def test_a_recent_departure_and_a_late_document_wait(
     assert Employee.objects.get(user=technicien_b).inactive_since == TODAY
 
 
+def test_an_account_closed_long_ago_keeps_its_real_departure(technicien):
+    """Fermé avant que la date existe : le lendemain de la désactivation du journal, pas ce soir,
+    et la dernière désactivation seulement."""
+    technicien.is_active = False
+    technicien.save()
+
+    def noted(action, day):
+        AuditEntry.objects.create(
+            action=action,
+            object_type="account",
+            object_id=str(technicien.pk),
+            at=timezone.make_aware(datetime(2026, 10, day, 23, 30)),
+        )
+
+    noted("account.deactivate", 1)
+    noted("account.reactivate", 2)
+    noted("account.deactivate", 9)
+    purge.purge(TODAY)
+    assert Employee.objects.get(user=technicien).inactive_since == date(2026, 10, 10)
+
+
 def test_the_departure_date_is_kept_then_cleared_when_the_account_reopens(technicien):
     card = Employee.objects.filter(user=technicien)
     technicien.is_active = False

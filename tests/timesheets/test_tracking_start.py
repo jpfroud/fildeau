@@ -92,3 +92,24 @@ def test_a_validated_week_across_two_months_never_opens_the_month_before(worker,
     )
     assert days.tracking_start() == date(2026, 12, 1)
     assert working_hours.proposed_since(WEEK) == date(2026, 12, 1)
+
+
+def test_a_proposed_date_that_moves_is_not_a_correction(monkeypatch):
+    """Page ouverte le dernier soir du mois, envoyée le lendemain : la date proposée a changé,
+    personne n'a rien corrigé. Une date choisie entre-temps, elle, se dit."""
+
+    def lost(opened):
+        page = working_hours.initial_values()
+        data = {"seen": opened, "hours_since": "2026-11-15"}
+        form = working_hours.WorkingHoursForm(data, initial=page)
+        form.is_valid()
+        return form._lost()
+
+    for first in (date(2026, 12, 1), date(2027, 1, 1)):
+        monkeypatch.setattr(working_hours, "proposed_since", lambda today, first=first: first)
+        if first.year == 2026:
+            blank = working_hours.WorkingHoursForm(initial=working_hours.initial_values())
+            opened = blank["seen"].value()
+    assert lost(opened) == []
+    track_from(date(2026, 12, 7))
+    assert lost(opened) == ["hours_since"]

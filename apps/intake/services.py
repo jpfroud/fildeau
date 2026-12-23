@@ -452,7 +452,8 @@ def remember_sender(order: ReceivedOrder, requester) -> None:
         return
     message = proposals.message_of(order.message_text, order.subject, order.sender_name)
     writers = authors(order.sender, order.sender_name, message)
-    if not writers:
+    longest = SenderMemory._meta.get_field("address").max_length
+    if not writers or len(writers[0].address) > longest:  # lue dans le texte : rien à retenir
         return
     memory, created = SenderMemory.objects.get_or_create(
         address=writers[0].address, defaults={"requester": requester}

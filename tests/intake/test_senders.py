@@ -113,6 +113,15 @@ def test_the_author_of_a_forward_is_recognised_and_remembered(box, bureau):
     assert list(SenderMemory.objects.values_list("address", flat=True)) == [WRITER]
 
 
+def test_a_very_long_address_in_the_text_is_not_remembered(box, bureau):
+    """Lue dans le texte, elle ne se retient pas, et le bon se traite quand même."""
+    regie = factories.requester("Régie Modèle")
+    long = f"{'a' * 60}@{'.'.join(['b' * 60] * 4)}.test"
+    [order] = receive(body=(OUTLOOK + LEAK).replace(WRITER, long), sender=OFFICE, subject="TR : x")
+    services.create_request(order, _request_data(requester_id=regie.pk), actor=bureau)
+    assert not SenderMemory.objects.filter(address__startswith="a" * 60).exists()
+
+
 def test_an_address_of_the_office_designates_nobody(box):
     """Une ancienne mémoire avec l'adresse du bureau ne propose plus la régie d'un autre bon."""
     regie = factories.requester("Régie Voisine", email="info@regie-voisine.test")

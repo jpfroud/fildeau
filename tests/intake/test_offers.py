@@ -229,6 +229,23 @@ def test_a_request_already_created_is_never_created_twice(office, bureau, login_
     assert office.get(_url("create_request", order, adresse=1)).status_code == 302
 
 
+def test_a_bon_closed_meanwhile_opens_its_intervention(office, monkeypatch):
+    """Une collègue crée la dernière demande entre l'ouverture de l'envoi et son verrou : le bon
+    est clos, ses adresses sont effacées, et la réponse s'affiche quand même."""
+    [order] = receive(body=TWO)
+    office.post(_url("create_request", order, adresse=1), _sent(order, keep_email="1"))
+    create = services.create_request
+
+    def second(*args, **values):
+        create(ReceivedOrder.objects.get(pk=order.pk), *args[1:], **values)
+        return create(*args, **values)
+
+    monkeypatch.setattr(services, "create_request", second)
+    answer = office.post(_url("create_request", order, adresse=2), _sent(order))
+    assert answer.status_code in (302, 409)
+    assert ReceivedOrder.objects.get(pk=order.pk).proposed_addresses == []
+
+
 def test_the_same_page_sent_twice_never_creates_the_next_request(office):
     """Page ouverte sans choisir d'adresse : elle montre la première demande de l'e-mail, et son
     second envoi reste celui de cette demande, jamais de la suivante."""

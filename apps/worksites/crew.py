@@ -156,12 +156,11 @@ def _absence_warnings(step, team: dict, days: list[date], found) -> list[str]:
         touched = [day for day in overlapping_days(span, absence.span()) if day in days]
         if not touched:
             continue
-        reason = absence.get_reason_display().lower()
-        if absence.period != AppointmentSlot.JOURNEE:
-            reason = f"{reason}, {SHORT[absence.period]}"
+        # Jamais le motif, comme l'alerte d'une intervention (D-771).
         texts.append(
             f"Attention : absence {de(team[absence.worker_id].display_name)} pendant l'étape "
-            f"« {step.label} », {days_text(touched)} ({reason})."
+            f"« {step.label} », {days_text(touched)} "
+            f"({SHORT[absence.period]})."
         )
     return texts
 

@@ -55,7 +55,8 @@ def test_without_canton_nobody_is_available(login_client, bureau, technicien):
     page = login_client(bureau).get(reverse("planning:day"), {"jour": ORDINARY.isoformat()})
     assert "Jours fériés pas encore réglés" in page.content.decode()
     month = login_client(bureau).get(reverse("planning:month"), {"mois": "2026-05"})
-    assert "La Direction choisit le canton dans « Paramètres »." in month.content.decode()
+    settle = "La Direction choisit le canton dans «&nbsp;Paramètres&nbsp;»."
+    assert settle in month.content.decode()
 
 
 def test_with_the_canton_an_ordinary_day_shows_who_is_available(geneva, technicien):

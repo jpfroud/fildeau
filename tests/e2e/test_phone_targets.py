@@ -71,6 +71,8 @@ PAGES = {
         # « À planifier » ne montre que ce qui n'est pas encore planifié (décision 27), parfois rien
         # dans les données fictives : la fiche et ses liens s'ouvrent depuis le « Suivi ».
         "/interventions/",
+        # « Qui est disponible » : un numéro par travail, un « + » par plage libre (P43-11).
+        "/planning/jour/",
         ("/suivi/", (REQUEST,), ""),
         ("/suivi/", (REQUEST, r"/repertoire/demandeurs/\d+/"), ""),
         ("/suivi/", (REQUEST, BUILDING), ""),

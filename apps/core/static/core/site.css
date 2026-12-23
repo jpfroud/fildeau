@@ -6097,6 +6097,13 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
    s1-08 quand ils y sont. « Ajouter une photo » se touche sur 44 px sans grandir la carte. */
 .content section.info-card--line { padding-block: 0.55rem; }
 .info-card--line .info-value { color: var(--text); font-weight: 400; }
+/* « Personne sur place ? » (recette R13-5, D-810) : un lien discret de la carte du contact, sur sa
+   ligne sous le numéro, ou au bout de la ligne sans contact ; 44 px au doigt, la carte grandit peu. */
+.content section.info-card:has(> .nobody-there) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; }
+.nobody-there { grid-column: 2 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: var(--touch); font-size: 0.875rem; }
+.content section.info-card > .nobody-there:last-child { margin-block: -0.5rem -0.65rem; }
+.content section.info-card--line:has(> .nobody-there) { display: flex; flex-wrap: wrap; }
+.content section.info-card--line > .nobody-there:last-child { margin-block: -0.7rem; margin-left: auto; }
 .content section.media-card--line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-block: 0.55rem; }
 .media-card--line h2#documents { margin: 0; }
 .content .media-card--line > .media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
@@ -6773,7 +6780,19 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
    jamais montrée. */
 .outcome-line { display: none; margin: 0.45rem 0 0; color: var(--sky-text); font-weight: 700; }
 .outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre, .outcome-line > .outcome-continue { display: none; }
+/* « Occupant absent » (recette R13-5, D-810) : la carte de la signature s'efface, une ligne le dit. */
+.absent-said { display: none; }
+/* « Envoyer le rapport », sans « Terminer », quand il faut revenir ou continuer (R12-5, D-811). */
+.visit-form .send-more { display: none; }
 @supports selector(:has(*)) {
+  .visit-form:has(input[name="outcome"]:is([value="a_poursuivre"], [value="continue"]):checked) {
+    & .send-done { display: none; }
+    & .send-more { display: inline; }
+  }
+  .visit-form:has(input[name="outcome"][value="a_poursuivre"]:checked):has(input[name="kind"][value="acces_impossible"]:checked):has(input[name="access"][value="occupant_absent"]:checked) {
+    & > .visit-proof { display: none; }
+    & > .absent-said { display: block; }
+  }
   .visit-page:has(input[name="outcome"]:checked) .outcome-line { display: block; }
   .visit-page:has(input[name="outcome"][value="terminee"]:checked) .outcome-line > .outcome-terminee,
   .visit-page:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre,

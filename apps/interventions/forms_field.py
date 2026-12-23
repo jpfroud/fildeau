@@ -490,6 +490,8 @@ class VisitForm(FieldForm):
                     photos.check(cleaned["photo"])  # contenu et en-tête seulement
                 except ValidationError as error:
                     self.add_error("photo", error)
+            if cleaned.get("access") == ContinueAccess.OCCUPANT_ABSENT:
+                self._occupant_absent(cleaned)
         if "proof" in cleaned:
             problems, _ = proof_problems(
                 cleaned["proof"],
@@ -502,6 +504,13 @@ class VisitForm(FieldForm):
                 if field not in self.errors:
                     self.add_error(field, message)
         return cleaned
+
+    def _occupant_absent(self, cleaned) -> None:
+        """« Occupant absent » vaut « Client absent » (recette R13-5, D-810) : la signature n'est
+        pas redemandée ; ce qui en restait à l'écran n'est pas enregistré."""
+        for field in ("proof", "signer_name", "strokes"):
+            self.errors.pop(field, None)
+        cleaned |= {"proof": VisitProof.ABSENT, "signer_name": "", "strokes": ""}
 
     def reduce(self) -> photos.ReducedPhoto | None:
         """Photo du motif réduite, ou None ; ValidationError sous le champ si elle est illisible

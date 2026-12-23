@@ -157,8 +157,12 @@
         <div class="field proof-remark{% if form.remark.errors %} has-error{% endif %}">{{ form.remark.as_field_group }}</div>
       </fieldset>
 
+      {# « Occupant absent » vaut « Client absent » (recette R13-5, D-810) : la carte de la signature s'efface (site.css), le serveur l'écrit. #}
+      <p class="hint absent-said">Occupant absent : pas de signature à demander.</p>
+
       {% include "interventions/field/_send.html" %}
-      <button type="submit" class="cta i-send">Terminer et envoyer le rapport</button>
+      {# Le bouton dit ce que l'envoi fait (recette R12-5, D-811) : « Terminer » s'en va dès que le travail n'est pas fini (site.css) ; sans `:has`, le premier texte seul. #}
+      <button type="submit" class="cta i-send"><span class="send-done">Terminer et envoyer le rapport</span><span class="send-more">Envoyer le rapport</span></button>
     </form>
   </div>
 {% endblock %}

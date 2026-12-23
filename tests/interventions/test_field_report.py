@@ -157,7 +157,8 @@ def test_report_reads_like_the_mockup(field, technicien, mine):
     assert f'href="{_url("photos", mine)}?retour=fin">Ajouter une photo</a>' in page
     assert "Signature du client" in page
     assert "Le client signe dans le cadre, au doigt." in page
-    assert ">Terminer et envoyer le rapport</button>" in page
+    # Le texte montré suit l'issue (recette R12-5, D-811) : essais du navigateur.
+    assert ">Terminer et envoyer le rapport</span>" in page and ">Envoyer le rapport</span>" in page
     # « À poursuivre » est l'autre issue du même envoi (F1, D-194).
     assert 'name="outcome" value="a_poursuivre"' in page
     # Le retour du rapport mène à la fiche.

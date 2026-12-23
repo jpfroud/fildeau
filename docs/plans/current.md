@@ -898,9 +898,9 @@ R33-10, R39-8, R24-2 et R25-2 faits. Partie F faite : R18-1, R18-2, R10-1, R10-5
 R12-2, R13-4, R13-3, R19-1, R14-1, R14-2, R14-3, R14-4, R10-13 (décisions D-756 à D-765, toutes prises).
 Chaque numéro a sa ligne dans le suivi de la recette (dossier de notes, hors Git).
 
-- Faits depuis (branche locale `recette-courriels`) : R10-14, P43-11, R06-10, R10-17, R60-1 (terrain et bureau) et R60-5 (D-807 à D-809).
-  Reste, dans cet ordre : R13-5, R12-5,
-  R15-1, R15-2, R12-3, R10-2, R11-1, R10-4, R10-8, R10-9, R10-11, R10-15, R10-16, R13-2 (décisions libres : D-810 à D-812).
+- Faits depuis (branche locale `recette-courriels`) : R10-14, P43-11, R06-10, R10-17, R60-1 (terrain et bureau), R60-5, R13-5 et R12-5
+  (D-807 à D-811). Reste, dans cet ordre :
+  R15-1, R15-2, R12-3, R10-2, R11-1, R10-4, R10-8, R10-9, R10-11, R10-15, R10-16, R13-2 (décision libre : D-812).
 - Reste de la partie P : R24-3, R25-4, R23-1, R26-3, R23-3, R23-4, R26-1, R26-13, R26-16, R27-1, R28-5, R28-8,
   R44-1, le groupe « comme écrit dans Attendu », les tuiles du téléphone et les couleurs.
 - Pas encore fait : les images avant et après de la partie F (440, 375, 820, 1180, 1280 et 1440 px) et la

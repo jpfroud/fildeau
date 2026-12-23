@@ -286,7 +286,8 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label(_label("Précision")).fill(f"Pièce {token} à commander")
     _sign(phone)
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
-    phone.get_by_role("button", name=SEND).click()
+    expect(phone.get_by_role("button", name=SEND)).to_have_count(0)  # rien n'est terminé (R12-5)
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
     _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
     expect(_line(phone, f"À poursuivre Signé par {SIGNER} le ")).to_be_visible()
 

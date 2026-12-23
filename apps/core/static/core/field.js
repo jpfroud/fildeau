@@ -374,10 +374,28 @@
 })();
 
 // « Contient des prix » coché impose « Bureau seulement » tout de suite (C-G11) : le rond
-// « Montré à l'équipe » du même formulaire se grise tant que la case reste cochée. La case porte
-// le nom du groupe de ronds (data-office-only) ; le serveur refait le contrôle.
+// « Montré à l'équipe » du même formulaire se grise tant que la case reste cochée, et l'aide du
+// groupe, avec les deux ronds, dit pourquoi (R34-1). La case porte le nom du groupe de ronds
+// (data-office-only) ; le serveur refait le contrôle.
 (function () {
   "use strict";
+  var OTHER = "data-other-words";  // l'aide habituelle du groupe, gardée le temps du refus
+
+  function explain(radio) {
+    var group = radio.closest("fieldset");
+    var help = group && group.querySelector(".helptext");
+    if (!help || !radio.labels.length || radio.disabled === help.hasAttribute(OTHER)) {
+      return;
+    }
+    if (radio.disabled) {
+      help.setAttribute(OTHER, help.textContent);
+      help.textContent = radio.labels[0].textContent.trim() + "\u00a0: impossible avec des prix.";
+    } else {
+      help.textContent = help.getAttribute(OTHER);
+      help.removeAttribute(OTHER);
+    }
+  }
+
   function apply(prices) {
     var group = prices.getAttribute("data-office-only");
     var radios = prices.form ? prices.form.querySelectorAll("input[type=radio]") : [];
@@ -387,6 +405,7 @@
       }
       if (radio.value === "equipe") {
         radio.disabled = prices.checked;
+        explain(radio);
       } else if (prices.checked) {
         radio.checked = true;
       }

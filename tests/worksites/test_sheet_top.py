@@ -117,6 +117,27 @@ def test_a_finished_or_cancelled_site_says_no_more(office, bureau):
     assert _outlook(office, site) == []
 
 
+def test_nothing_is_late_on_a_cancelled_site(office, bureau):
+    """R35-5 : la fiche disait « Annulé », son étape restait « En retard », cernée de rouge."""
+    site = make.worksite(bureau, name="Villa Annulée")
+    make.finish(make.step(site, bureau, start=date(2026, 12, 7), end=date(2026, 12, 9)), bureau)
+    make.step(site, bureau, label="Colonnes", start=date(2026, 12, 10), end=date(2026, 12, 14))
+    make.step(site, bureau, label="Pose", start=date(2026, 12, 15), end=date(2026, 12, 18))
+
+    def read() -> list:
+        page = office.get(_detail(site)).content.decode()
+        shown = r'class="ws-step ws-step--(\w+)".*?status status--(\w+)">([^<]*)<'
+        return re.findall(shown, page, flags=re.S)
+
+    late, running = ("late", "late", "En retard"), ("current", "live", "En cours")
+    assert read() == [("done", "ok", "Terminée"), late, running]
+    services.cancel(site, actor=bureau)
+    off = ("cancelled", "off", "Annulée")
+    assert read() == [("done", "ok", "Terminée"), off, off]
+    services.restore(site, actor=bureau)
+    assert read() == [("done", "ok", "Terminée"), late, running]
+
+
 def _facts(client, site) -> str:
     page = client.get(_detail(site)).content.decode()
     start = page.index('<dl class="ws-key-facts">')

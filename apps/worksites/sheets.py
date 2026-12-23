@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
+from apps.core.templatetags.texts import chf
 
 from . import crew, finance, states
 from . import extras as extra_works
@@ -48,7 +49,13 @@ STATE_TONES = {
     states.INVOICED: "off",
     states.CANCELLED: "off",
 }
-STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
+STEP_TONES = {
+    states.DONE: "ok",
+    states.CURRENT: "live",
+    states.TODO: "off",
+    states.LATE: "late",
+    states.CANCELLED: "off",
+}
 # Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
 # « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19) ;
 # « Compris dans la facture … » neutre, comme « Facturé » (R38-4, D-673).
@@ -63,6 +70,7 @@ STEP_ICONS = {
     states.CURRENT: "i-play",
     states.TODO: "i-clock",
     states.LATE: "i-alert",
+    states.CANCELLED: "i-x",
 }
 
 
@@ -226,7 +234,8 @@ class ObservationView:
 @dataclass(frozen=True)
 class ExtraWorkView:
     """Un travail supplémentaire tel que l'équipe le lit (spec 020, FR-006) : jamais son état
-    ni son classement ; ``can_remove`` dit seulement si son auteur peut encore le retirer."""
+    ni son classement ; ``can_remove`` dit seulement si son auteur peut encore le retirer, et
+    ``ask_office`` qu'il doit le demander au bureau (R35-2)."""
 
     pk: int
     text: str
@@ -235,6 +244,7 @@ class ExtraWorkView:
     step_label: str
     photos: tuple
     can_remove: bool
+    ask_office: bool
     remove_url: str
 
 
@@ -509,6 +519,7 @@ class DocumentView:
     look: str
     url: str
     at: datetime
+    author: str = ""  # comme « Documents » et l'onglet « Photos » (R34-3)
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
     # Rangé ailleurs que dans le chantier (« Immeuble », R52-4) : ses gestes sont sur sa fiche.
@@ -738,14 +749,46 @@ def _day(value: str) -> str:
 
 def _from_to(entry: AuditEntry) -> str:
     """« avant → après » ; une première valeur se lit seule, une valeur effacée se lit « vide » :
-    jamais un tiret à la place d'un mot (relecture iOS du groupe 3, constat 21, D-615)."""
-    if not entry.old_value:
-        return entry.new_value
-    return f"{entry.old_value} → {entry.new_value or 'vide'}"
+    jamais un tiret à la place d'un mot (relecture iOS du groupe 3, constat 21, D-615). Le montant
+    du devis s'écrit comme partout, « CHF 12'500.00 » (R31-10) : le journal, lui, ne change pas."""
+    old, new = entry.old_value, entry.new_value
+    if entry.field == "quote_amount":
+        old, new = chf(old) or old, chf(new) or new
+    if not old:
+        return new
+    return f"{old} → {new or 'vide'}"
 
 
 def _change(entry: AuditEntry) -> str:
     return f"{FIELD_NAMES.get(entry.field, entry.field)} : {_from_to(entry)}"
+
+
+# Une case d'un document qui change, dite d'un trait (R34-4), jamais « oui → non ».
+DOCUMENT_SAYS = {
+    ("team_visible", "oui"): "montré à l'équipe",
+    ("team_visible", "non"): "n'est plus montré à l'équipe",
+    ("has_prices", "oui"): "contient des prix",
+    ("has_prices", "non"): "ne contient plus de prix",
+}
+
+
+def _document_text(entry: AuditEntry) -> str:
+    """Document corrigé (R34-4) : le journal garde « titre : valeur » avant et après, l'historique
+    n'écrit le titre qu'une fois. Une entrée d'une autre forme se lit comme elle est."""
+    if entry.field == "label":
+        # Après un changement de titre, la valeur est le titre lui-même, ou rien s'il est effacé.
+        new = entry.new_value
+        title = new.removesuffix(" : ") if new.endswith(" : ") else new[: (len(new) - 3) // 2]
+        if title and new in (f"{title} : ", f"{title} : {title}"):
+            old = entry.old_value.removeprefix(f"{title} : ")
+            return f"Document {f'« {old} » ' if old else ''}renommé « {title} »"
+    title, _, new = entry.new_value.rpartition(" : ")
+    if said := DOCUMENT_SAYS.get((entry.field, new)):
+        return f"{title} : {said}"
+    if entry.field == "kind" and title:
+        old = entry.old_value.removeprefix(f"{title} : ")
+        return f"Document « {title} », {FIELD_NAMES['kind']} : {old} → {new}"
+    return f"Document modifié, {_change(entry)}"
 
 
 EXTRA_ACTIONS = ("worksite.extra_add", "worksite.extra_classify", "worksite.extra_remove")
@@ -775,6 +818,8 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         return _announce_history(entry, step.label if step else "étape")
     if action in EXTRA_ACTIONS:
         return _extra_text(entry, works or {})
+    if action == "worksite.document_update":
+        return _document_text(entry)
     if action in STEP_ACTIONS:
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         label = step.label if step else (entry.new_value or entry.old_value)
@@ -802,7 +847,6 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         "worksite.observation_add": "Observation ajoutée",
         "worksite.observation_remove": "Observation retirée",
         "worksite.document_add": f"Document ajouté : {entry.new_value}",
-        "worksite.document_update": f"Document modifié, {_change(entry)}",
         "worksite.document_remove": f"Document retiré : {entry.old_value}",
         "worksite.document_withdraw": f"Document retiré par son auteur : {entry.old_value}",
         "worksite.deposit_add": f"Acompte ajouté : {entry.new_value}",
@@ -940,6 +984,7 @@ def _document_view(
         look=document.look,
         url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
         at=timezone.localtime(document.uploaded_at),
+        author=author_name(document.uploaded_by),
         has_prices=document.has_prices if office else False,
         team_visible=document.team_visible if office else False,
         withdrawn=withdrawn if office else "",
@@ -958,6 +1003,7 @@ def _paper_view(paper, *, office: bool) -> DocumentView:
         look=paper.look,
         url=paper.url,
         at=timezone.localtime(paper.at),
+        author=paper.author,
         has_prices=paper.has_prices if office else False,
         team_visible=paper.team_visible if office else False,
         origin=paper.origin,
@@ -967,6 +1013,7 @@ def _paper_view(paper, *, office: bool) -> DocumentView:
 def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: dict, *, office):
     """Vue d'un travail : celle du terrain n'a ni état ni classement (FR-006, D-330)."""
     step = steps.get(work.step_id)
+    can_remove = extra_works.removable(worksite, work, user)
     common = {
         "pk": work.pk,
         "text": work.text,
@@ -974,7 +1021,8 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
         "at": timezone.localtime(work.created_at),
         "step_label": step.label if step else "",
         "photos": tuple(photos.get(work.pk, ())),
-        "can_remove": extra_works.removable(worksite, work, user),
+        "can_remove": can_remove,
+        "ask_office": not office and work.author_id == user.pk and not can_remove,
         "remove_url": reverse("worksites:extra_remove", args=[worksite.number, work.pk]),
     }
     if not office:
@@ -1082,6 +1130,7 @@ def sheet(
             start_date=step.start_date,
             end_date=step.end_date,
             today=today,
+            cancelled=worksite.is_cancelled,
         )
         can_act = can_act_on_step(user, step, worksite=worksite)
         if office:
@@ -1131,7 +1180,9 @@ def sheet(
     lines = ()
     if summary.state != states.CANCELLED:
         lines = outlook(step_views, today, active=summary.is_active)
-    documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
+    documents = list(
+        documents.select_related("uploaded_by__company").order_by("-uploaded_at", "-pk")
+    )
     withdrawals = _withdrawals(worksite, documents) if office else {}
     shown_documents = [
         _document_view(

@@ -302,7 +302,7 @@ def test_a_deposit_noted_meanwhile_is_not_noted_twice(office, boss, site):
         other={"amount": "3'000.00", "reference": "AC-01"},
         label="(Déjà versé)",
     )
-    assert "Déjà versé CHF\xa03&#x27;000.00" in page
+    assert "<dt>Déjà versé</dt><dd>CHF 3&#x27;000.00</dd>" in page
     assert Deposit.objects.count() == 1
     # C'en était bien un autre : depuis la page à jour, il passe.
     assert boss.post(url, opened(boss, url) | {"amount": "3'000.00"}).status_code == 302

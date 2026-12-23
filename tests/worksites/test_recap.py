@@ -115,14 +115,14 @@ def test_a_work_noted_after_the_invoice_is_flagged(office, site, step, bureau, t
 
 def test_the_excess_and_a_missing_quote_are_written(office, bureau):
     for quote, expected in (
-        (Decimal("1000"), "Acomptes au-delà du devis de CHF 500.00"),
+        (Decimal("1000"), "Acomptes au-delà du devis</dt><dd>CHF 500.00</dd>"),
         (None, "Saisissez le montant du devis pour le calculer."),
     ):
         site = make.worksite(bureau, name=f"Villa {quote}", quote_amount=quote)
         make.finish(make.step(site, bureau), bureau)
         _deposit(site, bureau, "1500.00", make.today())
         page = office.get(_recap_url(site)).content.decode()
-        assert escape(expected) in page, quote
+        assert expected in page, quote
 
 
 def test_before_the_end_the_recap_sends_back_to_the_sheet(office, site, step, bureau):

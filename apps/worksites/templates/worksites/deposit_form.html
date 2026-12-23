@@ -8,7 +8,7 @@
   {# Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse (« 12'500.50 »), date proposée aujourd'hui, référence bexio en simple texte, sans appel à bexio (lot F13). Bureau seulement. #}
   {# Lot L5 (C-G17) : devis, déjà versé et reste sous les yeux, pour ne pas revenir à la fiche ; décision 14 (D-368), point 8 de f4 : au-dessus du formulaire au téléphone, à sa droite dès 1024 px, comme le stock d'un article. #}
   <div class="form-with-aid">
-  <aside class="form-aid" aria-label="Devis et acomptes"><ul class="fin-deposit-context" id="acompte-contexte">{% for line in balance_lines %}<li>{{ line }}</li>{% endfor %}</ul></aside>
+  <aside class="form-aid" aria-label="Devis et acomptes"><dl class="fin-balance" id="acompte-contexte">{% for name, text in balance_lines %}<div><dt>{{ name }}</dt><dd>{{ text }}</dd></div>{% endfor %}</dl></aside>
   <form method="post" class="stack ws-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
     {% csrf_token %}{{ form.seen }}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>L'acompte n'est pas enregistré : corrigez les éléments signalés.</p></div>{% endif %}

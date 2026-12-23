@@ -3403,6 +3403,9 @@ fieldset.choices { margin-bottom: 1rem; }
   font-weight: 400;
   cursor: pointer;
 }
+/* Choix impossible (R34-1) : grisé, sa raison dans l'aide du groupe. */
+.radios label:has(> input:disabled) { color: #7f93a1; cursor: default; }
+.radios input:disabled { opacity: 0.45; }
 /* Pas la marge d'un libellé posé au-dessus de son champ : les rangées de choix se touchent (D-405). */
 .field .radios label { margin-bottom: 0; }
 input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }
@@ -7222,6 +7225,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-state .status--ok { --ws-state-icon: var(--i-check); }
 .ws-step-state .status--live { --ws-state-icon: var(--i-play); }
 .ws-step-state .status--off { --ws-state-icon: var(--i-clock); }
+.ws-step--cancelled .ws-step-state .status--off { --ws-state-icon: var(--i-x); }
 /* Chantier : « En cours » avec la lecture, « En préparation » avec l'horloge, « Terminé » avec
    la coche, comme l'étape terminée ; tous deux en vert (décision 19, lot L5, C-G15) ; « Facturé »
    avec la coche, comme une intervention facturée (D-456), « Annulé » avec la croix : l'icône
@@ -7707,6 +7711,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-extra .hint { overflow-wrap: anywhere; }
 .ws-extra-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; margin-top: 0.5rem; }
 .ws-extra-actions > form { margin: 0; }
+/* « Retirer » sous une observation, un travail, une photo ou un acompte (R35-6) : à la distance des
+   autres lignes. Sa cible garde 44 px : elle déborde sur le vide autour du mot, jamais sur les
+   petites photos juste au-dessus ; ouvert, le mot reste en place. */
+.ws-extra-actions:not(:has(> form)) { margin-top: 0; }
+:is(.ws-note, .ws-gallery-item, .fin-deposit) details.remove > summary.link-button { margin-top: -0.5rem; }
+:is(.ws-note, .ws-gallery-item, .fin-deposit) details.remove:not([open]) > summary.link-button { margin-bottom: -0.5rem; }
+.ws-note-photos + :is(details.remove, .ws-extra-actions) summary.link-button { margin-top: 0; }
 .fin-extra-state { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.35rem; }
 .fin-frozen { margin: 0 0 0.5rem; }
 
@@ -7731,12 +7742,9 @@ p > .fin-recap-link { padding-inline: 0; }
 /* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
 .fin-recap-site-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
 .fin-recap-site-head h2.card-title { margin: 0; overflow-wrap: anywhere; }
-/* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem, chaque montant aligné à droite sur le
-   total ; la référence sous sa ligne. Puis le travail en plus du devis, rappelé (C-G14). */
+/* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem. Puis le travail en plus du devis,
+   rappelé (C-G14). */
 .fin-recap-card .fin-deposits, .fin-recap-card .fin-balance { max-width: 28rem; }
-.fin-recap-card .fin-deposit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 1rem; }
-.fin-recap-card .fin-deposit-amount { justify-self: end; }
-.fin-recap-card .fin-deposit-ref { grid-column: 1 / -1; }
 .fin-recap-extra { display: flex; align-items: center; gap: 0.45rem; max-width: 28rem; margin: 0.75rem 0 0; color: var(--amber-text); font-weight: 600; }
 .fin-recap-extra::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 .fin-works { list-style: none; display: grid; gap: 0.6rem; margin: 0; padding: 0; }
@@ -7744,17 +7752,21 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-work-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
 .fin-work .hint { margin: 0; overflow-wrap: anywhere; }
 .fin-work .status { margin-left: 0.35rem; }
-.fin-deposits { list-style: none; display: grid; gap: 0.35rem; margin: 0 0 0.75rem; padding: 0; }
-.fin-deposit { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; align-items: baseline; }
-.fin-deposit-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+/* Un acompte (C-G4, R37-4), sur la fiche comme sur le récapitulatif : la date, et le montant à
+   droite, aligné sur les totaux ; dessous, sa référence, et « Retirer » à droite sur la fiche. */
+.fin-deposits { list-style: none; display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0; }
+.fin-deposit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 1rem; align-items: baseline; }
+.fin-deposit-amount { justify-self: end; font-variant-numeric: tabular-nums; font-weight: 600; }
+.fin-deposit > details.remove, .fin-deposits > .fin-deposit > details.remove[open] > summary { justify-self: end; }
+.fin-deposit > .bx-deposit { grid-column: 1 / -1; }
 .fin-deposit-ref { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
 .fin-balance { display: grid; gap: 0.35rem; margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--edge); }
 .fin-balance > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; }
 .fin-balance dt { color: var(--label); font-weight: 600; }
 /* Montants à droite, même seuls sur leur ligne ; une référence de facture d'un seul long mot se
-   coupe (relecture iOS R-125 et R-1, D-536). Une phrase (aide, excédent) reste à gauche. */
+   coupe (relecture iOS R-125 et R-1, D-536). Une phrase (aide) reste à gauche. */
 .fin-balance dd { min-width: 0; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.fin-balance dd.hint, .fin-excess dd { margin-left: 0; text-align: left; }
+.fin-balance dd.hint { margin-left: 0; text-align: left; }
 .fin-balance-rest dd { font-weight: 700; }
 .fin-excess dt, .fin-excess dd { color: #ffbf47; }
 .fin-excess dt::before { width: 1rem; height: 1rem; margin-right: 0.3rem; background-color: currentColor; vertical-align: -0.15rem; }
@@ -7769,10 +7781,9 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-reserve { margin: 0 0 0.5rem; color: var(--amber-text); font-weight: 600; }
 .fin-to-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0.6rem 0 0; }
 .fin-to-classify a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
-/* Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant d'un nouvel acompte. */
-/* Devis, déjà versé et reste dans l'encadré d'aide d'un nouvel acompte (form-aid, décision 14). */
-.fin-deposit-context { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; color: #e3edf4; font-variant-numeric: tabular-nums; }
-.fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
+/* Le devis seul, et l'encadré d'aide d'un nouvel acompte (C-G17, décision 14) : sans filet. */
+:is(.fin-quote, .form-aid > .fin-balance) { padding-top: 0; border-top: 0; }
+.fin-quote { margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
 .fin-add { margin: 0.6rem 0 0.75rem; }
 .fin-extra-more { margin: 0.6rem 0 0; color: #ffd479; overflow-wrap: anywhere; }
@@ -7866,10 +7877,12 @@ p > .fin-recap-link { padding-inline: 0; }
 .ws-doc-link .hint { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
 .ws-doc-link::after { content: ""; grid-column: 3; grid-row: 1 / span 2; width: var(--chevron-size); height: var(--chevron-size); background: var(--chevron) center / contain no-repeat; }
 .ws-doc-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ws-doc-link .hint .file-name { display: inline-flex; max-width: 100%; font-weight: 400; vertical-align: bottom; }
 @media (min-width: 48rem) {
-  .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  /* Un titre garde sa place : à côté, c'est le long nom du fichier qui se coupe. */
+  .ws-doc-link { grid-template-columns: auto minmax(45%, 1fr) minmax(0, auto) auto; }
   .ws-doc-link > .doc-tile { grid-row: auto; }
-  .ws-doc-link .hint { grid-column: 3; text-align: right; }
+  .ws-doc-link .hint { grid-column: 3; min-width: 0; text-align: right; }
   .ws-doc-link::after { grid-column: 4; grid-row: auto; }
 }
 .ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem 0.45rem; margin: 0.35rem 0 0; }
@@ -7877,7 +7890,7 @@ p > .fin-recap-link { padding-inline: 0; }
 /* « Ajouter à l'immeuble », sous la rangée des ajouts au chantier (R52-4, D-538). */
 .doc-building-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 1rem 0 1.25rem; }
 .doc-building-add .hint { margin: 0; }
-.ws-doc-note { margin: 0.35rem 0 0; }
+.ws-line-note { margin: 0.35rem 0 0; }
 
 /* Panneau du bureau : client, devis, responsable, équipe en deux colonnes ; référence de facture. */
 .ws-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0 0 0.9rem; }
@@ -8695,7 +8708,7 @@ div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) 
 /* Journée de chacun sous son nom (spéc. 023, D-460) : chaque ligne passe à la ligne dans sa
    carte, jamais au-delà. Liste serrée (D-468) : deux colonnes dès qu'elles tiennent, cases
    moins hautes, toujours 44 px au moins. */
-.workers-day .pick-list { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.3rem; }
+:is(.workers-day, .ws-form) .pick-list { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.3rem; }
 .workers-day .pick-list label { padding-block: 0.15rem; }
 .workers-day .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
 .workers-day .day { display: flex; flex-direction: column; color: var(--muted); font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
@@ -8735,12 +8748,13 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 
 /* Lot L5 (rang 10, D-485, D-413) : étapes habituelles de « Nouveau chantier », une carte par
    étape : nom, puis début et fin. Les morceaux passent à la ligne quand la place manque (deux
-   colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel. */
+   colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel. Alignés par
+   le haut : le message d'une date refusée ne fait plus descendre le nom de l'étape (R31-2). */
 .ws-plan-rows { display: grid; gap: 0.6rem; margin: 0.4rem 0 0.75rem; padding: 0; list-style: none; }
 .ws-plan-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0 0.75rem;
   padding: 0.55rem 0.75rem 0;
   background: var(--frame);
@@ -8749,10 +8763,11 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 }
 .ws-plan-row .field { min-width: 0; margin-bottom: 0.6rem; }
 .ws-plan-label { flex: 1 1 14rem; }
-/* Début et fin côte à côte dès qu'ils tiennent (téléphone compris), l'un sous l'autre sinon. */
+/* Début et fin côte à côte dès qu'ils tiennent (téléphone compris), l'un sous l'autre sinon ;
+   à côté du nom seulement s'ils y tiennent tous les deux (deux fois 9 rem et leur écart). */
 .ws-plan-dates {
   display: grid;
-  flex: 1 1 17rem;
+  flex: 1 1 18.75rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 0 0.75rem;
   min-width: 0;
@@ -8938,10 +8953,11 @@ button.chat-head-action { box-shadow: none; }
 }
 .chat-doc::before { grid-row: 1 / span 2; width: 1.2rem; height: 1.2rem; background-color: var(--cyan); }
 @media (hover: hover) { .chat-doc:hover { border-color: rgba(34, 211, 245, 0.7); } }
-/* Un nom trop long est coupé au milieu : le début et la fin (« ce C.pdf ») se lisent. */
-.chat-doc-name { display: flex; min-width: 0; font-weight: 600; line-height: 1.3; white-space: pre; }
-.chat-doc-start { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.chat-doc-end { flex: none; }
+/* Nom d'un fichier ({% file_name %}), ici et dans les documents d'un chantier : une seule ligne,
+   jamais coupée à un trait d'union ; trop long, il perd son milieu et sa fin se lit encore. */
+.file-name { display: flex; min-width: 0; font-weight: 600; line-height: 1.3; white-space: pre; }
+.file-name-start { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.file-name-end { flex: none; }
 .chat-doc-size { flex: none; color: var(--muted); font-size: 0.8rem; }
 /* Vidéo d'un message (lot L7, D-510, D-515) : boîte carrée de taille fixe (une vidéo du téléphone,
    en hauteur comme en largeur, y tient et la page ne saute pas) ; rien n'est chargé avant
@@ -10830,7 +10846,7 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0 0.75rem;
   min-width: 0;
 }

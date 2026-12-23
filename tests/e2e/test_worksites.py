@@ -421,6 +421,14 @@ def _document(page: Page, sheet: str, word: str) -> None:
     page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
+    # Son fichier sur une seule ligne, sa fin lisible (« Wmm…mmmm.pdf »).
+    page.goto(f"{BASE_URL}{sheet}?onglet=plans")
+    name = page.locator(".ws-doc .file-name")
+    expect(name.locator(".file-name-end")).to_be_visible()
+    box, sheet_box = name.bounding_box(), page.locator(".ws-doc").bounding_box()
+    assert box["x"] + box["width"] <= sheet_box["x"] + sheet_box["width"]
+    lines = "(n) => n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)"
+    assert round(name.evaluate(lines)) == 1
 
 
 @pytest.mark.browser_context_args(viewport=NARROW)
@@ -610,6 +618,36 @@ def test_the_gestures_come_into_view_and_the_notes_stay_folded(page: Page):
             page.locator(".ws-tab", has_text="Étapes").click()
             expect(notes).to_have_count(1)
         expect(page.locator(".ws-step-notes:not([open])")).to_have_count(1 if folded else 0)
+    logout(page)
+
+
+def test_a_priced_document_says_why_the_team_cannot_see_it(page: Page):
+    """Recette R34-1 : « Contient des prix » coché, « Montré à l'équipe » est grisé et la raison
+    est écrite avec les deux choix ; décochée, l'aide du groupe revient."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Atelier {token}")
+    page.goto(f"{BASE_URL}/chantiers/{number}/documents/ajouter/")
+    choices = page.get_by_role("group", name="Visibilité")
+    prices = page.get_by_label(_label("Contient des prix"))
+    office, team = (
+        choices.get_by_label(name, exact=True) for name in ("Bureau seulement", "Montré à l'équipe")
+    )
+    usual = "Montré à l'équipe : l'équipe du chantier le voit au téléphone."
+    why = "Montré à l'équipe : impossible avec des prix."
+    colour = "(input) => getComputedStyle(input.closest('label')).color"
+    expect(choices).to_contain_text(usual)
+    assert team.evaluate(colour) == office.evaluate(colour)
+    prices.check()
+    expect(team).to_be_disabled()
+    expect(choices).to_contain_text(why)
+    expect(choices).not_to_contain_text(usual)
+    assert team.evaluate(colour) != office.evaluate(colour)
+    _accessible(page)
+    prices.uncheck()
+    expect(team).to_be_enabled()
+    expect(choices).to_contain_text(usual)
+    expect(choices).not_to_contain_text(why)
     logout(page)
 
 

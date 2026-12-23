@@ -55,6 +55,15 @@ def test_step_state(done, start, end, expected):
         today=TODAY,
     )
     assert state == expected
+    # Un chantier annulé n'a plus d'étape en cours ni en retard (R35-5).
+    kept = states.step_state(
+        done=done,
+        start_date=TODAY + timedelta(days=start),
+        end_date=TODAY + timedelta(days=end),
+        today=TODAY,
+        cancelled=True,
+    )
+    assert kept == (states.DONE if done else states.CANCELLED)
 
 
 @pytest.mark.parametrize(

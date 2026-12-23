@@ -64,6 +64,7 @@ class Paper:
     url: str
     at: datetime
     origin: str  # où il est rangé, écrit sur sa ligne : « Immeuble »
+    author: str = ""  # qui l'a ajouté, écrit après la date (R34-3)
     has_prices: bool = False
     team_visible: bool = False
 

@@ -6,12 +6,14 @@ from pathlib import Path
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.worksites import files, services
 from apps.worksites.models import Document, DocumentKind, Worksite
+from tests import factories, pages
 from tests import files as test_files
-from tests import pages
+from tests.subcontractors.conftest import activate_two_factor
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -88,6 +90,43 @@ def test_team_never_reaches_a_priced_or_office_document(field, office, site, bur
     assert field.get(_file_url(site, shown)).status_code == 200
     page = office.get(detail, {"onglet": "documents"}).content.decode()
     assert "doc-price-mark" in page and "Bureau seulement" in page
+
+
+def test_each_line_says_who_sent_the_document(
+    office, field, login_client, site, bureau, technicien
+):
+    """R34-3 : la date puis l'auteur, comme la rubrique « Documents » ; un sous-traitant avec son
+    entreprise, comme sous ses photos. Les mêmes mots pour chacun."""
+    person = factories.subcontractor(factories.company(bureau, name="Carrelage Exemple"))
+    activate_two_factor(person)
+    step = make.step(site, bureau, label="Colonnes", team=[technicien, person])
+    _add(site, bureau, "consignes.pdf", visible=True)
+    for author, name in ((technicien, "bon.pdf"), (person, "faience.pdf")):
+        files.add_team_document(site, test_files.pdf(name), actor=author, step=step, label="")
+    day = f"{timezone.localdate():%d.%m.%Y}"
+    url = reverse("worksites:detail", args=[site.number])
+    for client in (office, field, login_client(person)):
+        page = pages.as_read(client.get(url, {"onglet": "documents"}).content.decode())
+        for title, who in (
+            ("consignes.pdf", bureau.display_name),
+            ("bon.pdf", technicien.display_name),
+            ("faience.pdf", f"{person.display_name} (Carrelage Exemple)"),
+        ):
+            line = page[page.index(title) :]
+            assert f"{day} · {who}" in line[: line.index("</a>")]
+
+
+def test_a_file_name_stays_whole_and_a_title_wraps_as_text(office, site, bureau):
+    """« photo- » puis « facade.pdf » sur deux lignes : un nom de fichier reste sur la sienne
+    (``file_name``), titre ou nom d'origine ; un titre écrit à la main passe à la ligne."""
+    _add(site, bureau, "photo-facade.pdf")
+    titled = _add(site, bureau, "plan-masse-v2.pdf")
+    files.update_document(titled, actor=bureau, label="Plan-masse du rez")
+    url = reverse("worksites:detail", args=[site.number])
+    page = office.get(url, {"onglet": "documents"}).content.decode()
+    assert '<span class="ws-doc-title"><span class="file-name" title="photo-facade.pdf">' in page
+    assert '<span class="ws-doc-title">Plan-masse du rez</span>' in page
+    assert page.count('<span class="file-name" title="plan-masse-v2.pdf">') == 1
 
 
 def test_a_priced_document_cannot_be_shared_afterwards(office, site, bureau):

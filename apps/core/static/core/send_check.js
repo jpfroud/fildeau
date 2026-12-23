@@ -27,8 +27,9 @@
   var HOUR = 3600 * 1000;
   var KEPT = "fildeau-saisie:";
   // Champs cachés gardés : ce qui était montré, pour qu'une correction faite entre-temps soit vue
-  // à l'envoi (D-661), et la signature ; jamais un jeton, qui serait déjà servi.
-  var MARKS = /(^|-)(seen|version)$/;
+  // à l'envoi (D-661), et la signature ; jamais un jeton, qui serait déjà servi. « base » : le compte
+  // rendu montré (D-039) ; « shown » : le récapitulatif que le client a signé (D-193, D-850).
+  var MARKS = /(^|-)(seen|version|base|shown)$/;
   var LATEST = "Ouvrir la dernière version"; // le lien d'un refus (core/seen.py, D-665)
   var MESSAGES = {
     network: "Pas de réseau, ou réseau trop faible\u00a0: rien n'est envoyé. Votre saisie est gardée\u00a0: réessayez.",
@@ -345,6 +346,20 @@
     });
   }
 
+  // L'heure du moment (« data-now ») que la personne n'a pas touchée reste celle de l'horloge, jamais
+  // celle de l'ouverture d'avant ; écrite par elle, elle revient toujours (D-850).
+  function clocked(form, kept, items) {
+    return items.map(function (item, index) {
+      var proposed = Array.prototype.some.call(form.elements, function (field) {
+        return field.name === item.name && field.hasAttribute("data-now");
+      });
+      if (!proposed) {
+        return item;
+      }
+      return typed(kept[index]) ? kept[index] : { name: item.name, value: item.value, skip: true };
+    });
+  }
+
   // Au « Retour » du navigateur, il remet lui-même, et après nous, tout ce qui était écrit : un champ
   // passé reprend ce qui est enregistré, sauf si la personne écrit déjà.
   function afterBrowser(form, kept, items) {
@@ -634,6 +649,9 @@
       var lost = false; // écrit par la personne, changé aussi par quelqu'un d'autre
       if (newer) {
         items = merged(form, items);
+      }
+      items = clocked(form, entry.fields, items);
+      if (newer) {
         lost = !entry.refused && entry.fields.some(function (item, index) {
           return typed(item) && items[index].skip;
         });

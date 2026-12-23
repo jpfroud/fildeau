@@ -575,6 +575,13 @@ def _finish_values(timer, now) -> tuple[dict, bool]:
     }, False
 
 
+def _follow_clock(form, name):
+    """La fin proposée est l'heure du moment (D-850) : la page la fait avancer (hours.js), ni un
+    brouillon ni le navigateur ne remettent celle d'une ouverture précédente (send_check.js)."""
+    if form.initial.get(name) is not None:
+        form.fields[name].widget.attrs |= {"data-now": "", "autocomplete": "off"}
+
+
 def _continue_note(intervention, passages) -> str:
     """« À poursuivre depuis le 23.12 : pièce manquante, Thermostat 200 litres à commander. »
     (recette R12-1, D-759) : tant que le dernier passage est « À poursuivre » et que le travail
@@ -622,6 +629,7 @@ def hours(request, number):
         request.POST or None, intervention=intervention, user=request.user, initial=initial
     )
     if finishing and not form.is_bound:
+        _follow_clock(form, "end_time")
         # Toute l'équipe active, cochée : les mêmes heures pour chacun, décochables (D-036).
         form.initial["workers"] = [worker.pk for worker in form.fields["workers"].queryset]
     elif not form.is_bound and (team := _last_team(intervention, request.user, now)) is not None:
@@ -1043,6 +1051,7 @@ def visit(request, number):
                 "hours_start": values.get("start_time"),
                 "hours_end": values.get("end_time"),
             }
+            _follow_clock(form, "hours_end")
     elif form.data.get("shown") != shown:
         form = _summary_changed(request, shown, timer=timer, now=now, next_day=next_day)
     tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}

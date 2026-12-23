@@ -65,15 +65,45 @@
       total.textContent = minutes ? `Durée à enregistrer : ${label(minutes)}` : "";
     }
   };
+  // La fin proposée est l'heure du moment (« data-now », D-850) : page restée ouverte, elle avance
+  // avec l'horloge, tant que la personne ne l'a pas changée ; jamais après minuit.
+  const opened = new WeakMap();
+  const advance = () => {
+    document.querySelectorAll("input[data-now]").forEach((field) => {
+      if (!opened.has(field)) {
+        opened.set(field, { at: Date.now(), from: toMinutes(field.defaultValue) });
+      }
+      const { at, from } = opened.get(field);
+      if (from === null || field.value !== field.defaultValue || field === document.activeElement) {
+        return;
+      }
+      const now = Math.min(from + Math.floor((Date.now() - at) / 60000), 23 * 60 + 59);
+      const text = `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}`;
+      if (now > from && text !== field.value) {
+        field.defaultValue = text;
+        field.value = text;
+        const box = field.closest("[data-hours-box]");
+        if (box) {
+          update(box);
+        }
+      }
+    });
+  };
   const refresh = (event) => {
     const box = event.target.closest && event.target.closest("[data-hours-box]");
     if (box) {
       update(box);
     }
   };
-  const all = () => document.querySelectorAll("[data-hours-box]").forEach(update);
+  const all = () => {
+    document.querySelectorAll("[data-hours-box]").forEach(update);
+    advance();
+  };
   document.addEventListener("input", refresh);
   document.addEventListener("change", refresh);
   document.addEventListener("DOMContentLoaded", all);
   document.addEventListener("htmx:afterSettle", all);
+  document.addEventListener("visibilitychange", advance);
+  window.addEventListener("pageshow", advance);
+  window.setInterval(advance, 15000);
 })();

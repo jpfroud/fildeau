@@ -117,6 +117,84 @@ def test_the_signature_and_the_choices_stay_while_the_tab_lives(new_context):
     assert _stored(phone) == 0
 
 
+def test_an_older_draft_never_covers_a_newer_report(new_context):
+    """R10-T1, D-850 : ce qui est enregistré depuis se lit, et la page le dit."""
+    number = _planned_today(new_context, _token())
+    phone = _touch_phone(new_context)
+    phone.goto(_field_url(number, "compte-rendu/"))
+    report = phone.get_by_label(_label("Compte rendu"))
+    report.fill("Siphon démonté.")
+    # Quittée sans enregistrer ; un texte plus récent s'enregistre par une autre adresse de la page.
+    phone.goto(_field_url(number, "compte-rendu/?retour=fin"))
+    phone.get_by_label(_label("Compte rendu")).fill("Joint remplacé, plus de fuite.")
+    phone.get_by_role("button", name="Enregistrer le compte rendu").click()
+    _message(phone, "Compte rendu enregistré.")
+
+    phone.goto(_field_url(number, "compte-rendu/"))
+    expect(report).to_have_value("Joint remplacé, plus de fuite.")
+    expect(phone.get_by_text(re.compile(CHANGED))).to_be_visible()
+
+
+def _started(new_context) -> tuple[str, Page]:
+    number = _planned_today(new_context, _token())
+    phone = _touch_phone(new_context)
+    phone.goto(_field_url(number, ""))
+    phone.get_by_role("button", name=re.compile("Démarrer")).first.click()
+    expect(phone.get_by_role("link", name=re.compile("Terminer")).first).to_be_visible()
+    return number, phone
+
+
+def _later(phone: Page, minutes: int) -> None:
+    """La page croit que tant de minutes ont passé."""
+    phone.evaluate(
+        "(gap) => { const real = Date.now; Date.now = () => real() + gap * 60000;"
+        " document.dispatchEvent(new Event('visibilitychange')); }",
+        minutes,
+    )
+
+
+def test_the_proposed_end_follows_the_clock(new_context):
+    """R10-T2, D-850 : ni la page restée ouverte, ni la saisie gardée ne figent l'heure de fin."""
+    number, phone = _started(new_context)
+    phone.goto(_field_url(number, "terminer/"))
+    end = phone.locator('[name="hours_end"]')
+    opened = end.input_value()
+    # À 23:59 l'heure n'avance plus : rien à voir dans la dernière minute du jour.
+    hour, minute = map(int, opened.split(":"))
+    ahead = min(hour * 60 + minute + 1, 23 * 60 + 59)
+    _later(phone, 1)
+    expect(end).to_have_value(re.compile(f"^{ahead // 60:02}:{ahead % 60:02}$"))
+
+    # Un brouillon d'une ouverture précédente : les choix reviennent, pas l'heure d'alors.
+    phone.reload()  # l'horloge de la page redevient la vraie
+    phone.get_by_label("Intervention terminée", exact=True).check()
+    phone.goto(f"{BASE_URL}/")
+    phone.evaluate(
+        """() => Object.keys(sessionStorage).filter((key) => key.startsWith('fildeau-saisie:'))
+            .forEach((key) => {
+              const entry = JSON.parse(sessionStorage.getItem(key));
+              entry.fields.filter((field) => field.name === 'hours_end')
+                .forEach((field) => { field.value = field.was = '00:01'; });
+              sessionStorage.setItem(key, JSON.stringify(entry));
+            })"""
+    )
+    phone.goto(_field_url(number, "terminer/"))
+    expect(phone.get_by_label("Intervention terminée", exact=True)).to_be_checked()
+    expect(end).not_to_have_value("00:01")
+
+    # Écrite par la personne, elle reste, et l'horloge n'y touche plus.
+    proposed = end.input_value()
+    end.focus()
+    end.press("ArrowUp")  # au clavier : la saisie gardée ne suit que la personne
+    typed = end.input_value()
+    assert typed != proposed
+    end.blur()
+    phone.reload()
+    expect(end).to_have_value(typed)
+    _later(phone, 3)
+    expect(end).to_have_value(typed)
+
+
 def test_one_message_at_a_time(new_context):
     """R10-10 : « Pas de réseau » fait partir la confirmation d'avant."""
     number = _planned_today(new_context, _token())

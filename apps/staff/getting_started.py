@@ -11,6 +11,10 @@ retour à la liste (``follow_up``) : la session retient seulement que l'on vient
 Elle s'inscrit au tableau de bord par ``interventions.extensions.register_home_box`` : le
 planning n'importe pas cette app (tests/test_boundaries.py). Une app du dessus ajoute son point à
 la fin de la liste par ``register``.
+
+Une ligne est au choix, la dernière : reprendre ses fichiers Excel (R56-5, D-739). Elle part après
+un premier import ; sinon elle s'en va avec les réglages de l'entreprise : jamais seule dans la
+carte, elle ne la garde pas ouverte et ne la ramène pas.
 """
 
 from collections.abc import Callable
@@ -24,7 +28,8 @@ from django.utils import timezone
 
 from apps.accounts import two_factor
 from apps.accounts.models import Role
-from apps.core.models import WorkingDay
+from apps.core.models import AuditEntry, WorkingDay
+from apps.core.sections import tab_named
 from apps.core.site_settings import current_settings
 from apps.interventions.extensions import Box
 
@@ -118,6 +123,15 @@ STEPS = (
 _registered: list[Step] = []
 
 
+def _files(facts: Facts) -> str:
+    # Le journal garde chaque import (« import.done ») ; aucun fichier n'est gardé (D-346).
+    done = AuditEntry.objects.filter(action="import.done").exists()
+    return "" if done else "Reprendre vos fichiers Excel (facultatif)"
+
+
+FILES = Step("fichiers", tab_named("tables", "Import").view, _files)
+
+
 def register(step: Step) -> Step:
     """Point d'une app du dessus, à la fin de la liste (une seule fois par point)."""
     if step not in _registered:
@@ -130,7 +144,7 @@ def steps() -> list[Step]:
 
 
 def step_called(key: str) -> Step | None:
-    return next((step for step in steps() if step.key == key), None)
+    return next((step for step in (*steps(), FILES) if step.key == key), None)
 
 
 def missing(user) -> list[tuple[Step, str]]:
@@ -148,6 +162,12 @@ def home_box(request) -> list[Box]:
         return []
     request.session.pop(FROM_LIST, None)  # revenue à la liste
     lines = missing(request.user)
+    # Au choix : dite pendant que l'entreprise se règle ; la double authentification d'une nouvelle
+    # personne ou les alertes d'un nouvel employé ne la ramènent pas.
+    setting_up = any(step in STEPS[1:] for step, _line in lines)
+    files = FILES.line(Facts(request.user)) if setting_up else ""
+    if files:
+        lines.append((FILES, files))
     return [Box(TEMPLATE, {"lines": lines})] if lines else []
 
 
@@ -157,7 +177,7 @@ def follow_up(request) -> str:
     page = request.resolver_match
     if page is None or not request.session.get(FROM_LIST) or not request.user.allows("direction"):
         return ""
-    listed = steps()
+    listed = [*steps(), FILES]
     pages = [step.saved_on or step.view for step in listed]
     if page.view_name not in pages:
         return ""

@@ -151,7 +151,7 @@ def test_an_empty_shelf_invites_to_add_the_first_article(office):
     new = reverse("stock:article_new")
     assert (
         f'{CARD}<p>Aucun article pour l\'instant.</p><a class="button secondary" '
-        f'href="{new}">Nouvel article</a></div>'
+        f'href="{new}">Nouvel article</a>'
     ) in html
     assert 'class="pagination' not in html
 

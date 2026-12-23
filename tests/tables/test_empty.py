@@ -35,7 +35,7 @@ def test_with_nothing_at_all_each_table_says_nothing_yet(boss, slug):
         assert escape(table.empty) not in page
     # La carte des listes vides mène à la première saisie (recette, P50-9).
     route, label = table.start
-    start = f'<a class="button secondary" href="{reverse(route)}">{label}</a></div>'
+    start = f'</p><a class="button secondary" href="{reverse(route)}">{label}</a>'
     assert start in _page(boss, table)
 
 

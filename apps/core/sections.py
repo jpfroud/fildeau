@@ -241,6 +241,13 @@ PREFIXES = (
 FOLLOWS_BACK = frozenset({"interventions:create"})
 
 
+def tab_named(section: str, label: str) -> Tab:
+    """L'onglet d'une rubrique, par son nom : une liste vide ou la liste de la mise en route y mène
+    sans nommer la route d'une autre app (tests/test_boundaries.py)."""
+    [tab] = [tab for tab in TABS[section] if tab.label == label]
+    return tab
+
+
 def section_of(match) -> str:
     """Rubrique du menu à marquer comme ouverte pour la vue demandée ("" : aucune)."""
     if match is None:

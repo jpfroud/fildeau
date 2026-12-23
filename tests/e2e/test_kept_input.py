@@ -23,8 +23,11 @@ pytestmark = pytest.mark.e2e
 
 KEPT = "Votre saisie a été gardée."
 SIGNER = "Nom de la personne qui signe"
+KEPT_BACK = "Votre saisie a été gardée : relisez-la, puis enregistrez."
 CHANGED = "Cette page a changé depuis que vous l'avez ouverte"
 LATEST = "Ouvrir la dernière version"
+SAVED = "Modifications enregistrées."
+LONG = "Accès par la cour, clé chez la concierge. " * 12
 
 
 def _kept(page: Page):
@@ -230,11 +233,12 @@ def _save(page: Page, field: str, text: str, told: str) -> None:
     expect(page.get_by_text(told)).to_be_visible()
 
 
-def test_a_sheet_corrected_meanwhile_opens_in_its_latest_version(new_context):
+def test_a_sheet_corrected_meanwhile_keeps_what_both_wrote(new_context):
     """D-661 et D-662 : la saisie refusée revenait avec la marque d'avant, et « Enregistrer » était
     refusé sans fin. Par le lien, par le menu, par « Retour » ou rechargée, la fiche d'une
-    entreprise montre ce qui est enregistré, et la correction suivante passe. Rien de changé
-    entre-temps : la saisie gardée revient, comme avant."""
+    entreprise rend ce que la personne a écrit, sauf là où quelqu'un d'autre a corrigé ; elle
+    s'enregistre du premier coup. Le même champ corrigé par les deux montre ce qui est enregistré,
+    et le dit."""
     token = _token()
     boss, office = _two(new_context)
     _add_subcontractor(
@@ -252,7 +256,10 @@ def test_a_sheet_corrected_meanwhile_opens_in_its_latest_version(new_context):
     expect(office).to_have_url(re.compile(r"/repertoire/entreprises/\d+/$"))
     sheet = f"{office.url}modifier/"
     notes = office.get_by_label(re.compile("^Remarques"))
+    trade = office.get_by_label(re.compile("^Métier"))
     refusal = office.get_by_role("alert").filter(has_text=CHANGED)
+    told = office.get_by_role("status").filter(has_text=CHANGED)
+    kept = office.get_by_role("status").filter(has_text=KEPT_BACK)
 
     def refused() -> None:
         office.get_by_role("button", name="Enregistrer", exact=True).click()
@@ -272,18 +279,34 @@ def test_a_sheet_corrected_meanwhile_opens_in_its_latest_version(new_context):
         office.go_back()
 
     for way in (by_the_link, by_the_menu, back, office.reload):
+        name = way.__name__
+        # Le métier corrigé par la Direction, un long texte du Bureau : les deux restent.
         for page in (boss, office):
             page.goto(sheet)
-        _save(boss, "Remarques", f"Direction, {way.__name__}", "Modifications enregistrées.")
-        notes.fill(f"Bureau, {way.__name__}")
+        _save(boss, "Métier", f"Métier {name}", SAVED)
+        notes.fill(f"{LONG}{name}")
         way()
-        expect(notes).to_have_value(f"Direction, {way.__name__}")
-        expect(refusal).to_have_count(0)
-        expect(office.locator(".send-kept")).to_have_count(0)
+        expect(kept).to_be_visible()
+        expect(notes).to_have_value(f"{LONG}{name}")
+        expect(trade).to_have_value(f"Métier {name}")
+        expect(refusal.or_(told)).to_have_count(0)
+        office.get_by_role("button", name="Enregistrer", exact=True).click()
+        expect(office.get_by_text(SAVED)).to_be_visible()
         assert _stored(office) == 0
-    _save(office, "Remarques", "Bureau, relu", "Modifications enregistrées.")
+        # Les remarques corrigées par les deux : celles qui sont enregistrées.
+        for page in (boss, office):
+            page.goto(sheet)
+        expect(notes).to_have_value(f"{LONG}{name}")
+        _save(boss, "Remarques", f"Direction, {name}", SAVED)
+        notes.fill(f"Bureau, {name}")
+        way()
+        expect(notes).to_have_value(f"Direction, {name}")
+        expect(told).to_have_count(0 if way in (by_the_link, by_the_menu) else 1)
+        expect(refusal.or_(kept)).to_have_count(0)
+        assert _stored(office) == 0
+        _save(office, "Remarques", f"Bureau, relu, {name}", SAVED)
 
-    # Rien de changé entre-temps : la saisie revient.
+    # Rien de changé entre-temps : la saisie revient entière, comme avant.
     office.goto(sheet)
     notes.fill("Bureau, pas encore envoyé")
     office.goto(directory)
@@ -291,20 +314,25 @@ def test_a_sheet_corrected_meanwhile_opens_in_its_latest_version(new_context):
     expect(_kept(office)).to_be_visible()
     expect(notes).to_have_value("Bureau, pas encore envoyé")
 
-    # Refusée, puis la Direction remet la valeur d'avant : le lien montre la fiche, pas la saisie.
-    boss.goto(sheet)
-    _save(boss, "Remarques", "Direction, un instant", "Modifications enregistrées.")
-    refused()
-    boss.goto(sheet)
-    _save(boss, "Remarques", "Bureau, relu", "Modifications enregistrées.")
+    # Refusée, puis la Direction remet la valeur d'avant : plus rien ne s'oppose à sa saisie.
+    before = f"Bureau, relu, {name}"
+    for text in ("Direction, un instant", before):
+        boss.goto(sheet)
+        _save(boss, "Remarques", text, SAVED)
+        if text != before:
+            refused()
     refusal.get_by_role("link", name=LATEST).click()
-    expect(notes).to_have_value("Bureau, relu")
-    expect(office.locator(".send-kept")).to_have_count(0)
+    expect(notes).to_have_value("Bureau, pas encore envoyé")
+    expect(kept).to_be_visible()
+    kept.get_by_role("button", name="Effacer").click()
+    expect(notes).to_have_value(before)
+    assert _stored(office) == 0
 
 
 def test_an_article_corrected_meanwhile_shows_the_version_it_announces(new_context):
     """Dépôt : refusé, l'article revient avec « voici la version à jour » ; la saisie d'avant se
-    remettait par-dessus avec son ancienne version, refusée à chaque envoi."""
+    remettait par-dessus avec son ancienne version, refusée à chaque envoi. Ce qui n'a pas changé
+    ailleurs revient."""
     token = _token()
     boss, office = _two(new_context)
     _family(office, f"Famille {token}")
@@ -312,7 +340,9 @@ def test_an_article_corrected_meanwhile_shows_the_version_it_announces(new_conte
     for page in (boss, office):
         page.goto(f"{BASE_URL}{article}modifier/")
     _save(boss, "Emplacement", "Rayon A", "Article modifié.")
+    office.get_by_label(re.compile("^Seuil d'alerte")).fill("3")
     _save(office, "Emplacement", "Rayon B", "voici la version à jour")
     expect(office.get_by_label(re.compile("^Emplacement"))).to_have_value("Rayon A")
-    expect(office.locator(".send-kept")).to_have_count(0)
+    expect(office.get_by_label(re.compile("^Seuil d'alerte"))).to_have_value("3")
+    expect(office.get_by_role("status").filter(has_text=KEPT_BACK)).to_be_visible()
     _save(office, "Emplacement", "Rayon B", "Article modifié.")

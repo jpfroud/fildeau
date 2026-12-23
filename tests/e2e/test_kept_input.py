@@ -330,9 +330,9 @@ def test_a_sheet_corrected_meanwhile_keeps_what_both_wrote(new_context):
 
 
 def test_an_article_corrected_meanwhile_shows_the_version_it_announces(new_context):
-    """Dépôt : refusé, l'article revient avec « voici la version à jour » ; la saisie d'avant se
-    remettait par-dessus avec son ancienne version, refusée à chaque envoi. Ce qui n'a pas changé
-    ailleurs revient."""
+    """Dépôt : refusé, l'article dit quel champ a changé ailleurs et mène à sa dernière version.
+    L'emplacement de l'autre s'y lit, le seuil écrit avant revient, et l'envoi suivant passe : la
+    saisie d'avant se remettait avec son ancienne version, refusée à chaque envoi."""
     token = _token()
     boss, office = _two(new_context)
     _family(office, f"Famille {token}")
@@ -341,7 +341,8 @@ def test_an_article_corrected_meanwhile_shows_the_version_it_announces(new_conte
         page.goto(f"{BASE_URL}{article}modifier/")
     _save(boss, "Emplacement", "Rayon A", "Article modifié.")
     office.get_by_label(re.compile("^Seuil d'alerte")).fill("3")
-    _save(office, "Emplacement", "Rayon B", "voici la version à jour")
+    _save(office, "Emplacement", "Rayon B", f"{CHANGED} (Emplacement). Rien n'est enregistré")
+    office.get_by_role("alert").get_by_role("link", name=LATEST).click()
     expect(office.get_by_label(re.compile("^Emplacement"))).to_have_value("Rayon A")
     expect(office.get_by_label(re.compile("^Seuil d'alerte"))).to_have_value("3")
     expect(office.get_by_role("status").filter(has_text=KEPT_BACK)).to_be_visible()

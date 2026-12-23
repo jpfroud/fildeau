@@ -13,6 +13,8 @@ PARAM = "personne"
 # Un numéro de compte : des chiffres ASCII (« ² » passe ``isdigit`` mais pas ``int``), assez
 # courts pour la colonne de la base.
 MAX_DIGITS = 9
+# Les vues du planning du bureau : ce qui est noté depuis l'une d'elles y ramène (R25-4).
+VIEWS = ("planning:month", "planning:week", "planning:day")
 
 
 def person_from(value):

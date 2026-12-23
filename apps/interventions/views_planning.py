@@ -350,6 +350,7 @@ def workers_day(request):
         intervention = visible_intervention(request, number)
         assigned = list(intervention.assignments.values_list("worker", flat=True))
     form = AppointmentFields(request.GET, assigned=assigned)
+    form.moved = intervention
     context = {"form": form, "intervention": intervention, "day_changed": True}
     return render(request, "interventions/planning/_workers.html", context)
 

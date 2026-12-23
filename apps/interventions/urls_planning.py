@@ -18,6 +18,7 @@ urlpatterns = [
         name="absence_remove",
     ),
     path("planning/rendez-vous/nouveau/", views_meetings.meeting_new, name="meeting_new"),
+    path("planning/rendez-vous/personnes/", views_meetings.meeting_people, name="meeting_people"),
     path("planning/rendez-vous/<int:meeting_id>/", views_meetings.meeting_detail, name="meeting"),
     path(
         "planning/rendez-vous/<int:meeting_id>/modifier/",

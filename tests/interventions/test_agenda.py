@@ -294,7 +294,7 @@ def test_day_states_with_hours_and_confirmed_absences(bureau, technicien, techni
     view = agenda.day(DAY)
     lines = {worker.marker.name: [line.text for line in worker.lines] for worker in view.workers}
     assert lines == {
-        "Lou Lavabo": ["Absent le matin (formation)", "Disponible 13:00–17:00"],
+        "Lou Lavabo": ["Absent le matin", "Disponible 13:00–17:00"],
         "Tom Terrain": [
             "En intervention 08:00–10:00",
             "Disponible 07:30–08:00, 10:00–12:00, 13:00–17:00",

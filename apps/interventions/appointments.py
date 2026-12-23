@@ -58,10 +58,10 @@ def _minutes(moment: time) -> int:
 
 
 def slot_errors(
-    slot: str, start_time: time | None, end_time: time | None, *, noun: str = "créneau"
+    slot: str, start_time: time | None, end_time: time | None, *, noun: str = "moment"
 ) -> dict[str, str]:
     """Erreurs du créneau et de ses heures, par champ (spec 024, R2) : celles du rendez-vous
-    d'une intervention (« créneau ») et du moment d'une étape de chantier (« moment »)."""
+    d'une intervention et du moment d'une étape de chantier, avec le même mot (recette R26-14)."""
     if slot not in AppointmentSlot.values:
         return {"slot": f"Choisissez un {noun}."}
     if slot == AppointmentSlot.HEURE:

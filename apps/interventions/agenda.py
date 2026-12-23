@@ -43,7 +43,7 @@ from .availability import (
     lines_for,
 )
 from .colors import Marker, markers
-from .models import IN_PLANNING, Assignment, Intervention, Meeting, Status
+from .models import IN_PLANNING, AbsenceReason, Assignment, Intervention, Meeting, Status
 
 # Repères montrés dans une case du mois ; au-delà, « +N » (FR-003). Quatre au bureau (un nom par
 # ligne) et au planning d'une personne ; deux rangées de quatre à la tablette, où la case a la
@@ -607,11 +607,17 @@ class _DaySources:
     steps: list = field(default_factory=list)
 
 
-def _sources(day: date, today: date) -> _DaySources:
-    assignments = list(
-        _in_planning(day, day).select_related("worker", "intervention__location__building")
-    )
-    absences = list(in_force(day, day))
+def _sources(day: date, today: date, *, extra=(), leaving=None) -> _DaySources:
+    """``extra`` : des personnes à montrer même sans rien ce jour-là, le bureau compris, avec leurs
+    congés (rendez-vous, planning d'une personne) ; ``leaving`` : l'intervention ou le rendez-vous
+    qu'on déplace, qui n'est pas un autre travail (recette R27-1)."""
+    in_planning = _in_planning(day, day)
+    if isinstance(leaving, Intervention):
+        in_planning = in_planning.exclude(intervention=leaving)
+    assignments = list(in_planning.select_related("worker", "intervention__location__building"))
+    extra = {person.pk: person for person in extra if not person.is_subcontractor}
+    office = [pk for pk, person in extra.items() if not person.is_field_worker]
+    absences = [*in_force(day, day), *meetings.office_absences(office, day, day)]
     hours = _hours()
     day_hours = hours.get(day.weekday()) if hours else None
     closed = closures.closed_days(day, day)
@@ -626,11 +632,13 @@ def _sources(day: date, today: date) -> _DaySources:
         worker.pk: worker
         for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
     }
+    people |= extra
     for item in (*assignments, *absences):
-        people.setdefault(item.worker_id, item.worker)
+        if item.worker_id not in people:
+            people[item.worker_id] = item.worker
     # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne ce jour-là.
     found = list(meetings.in_period(day, day))
-    held = [meeting for meeting in found if not meeting.is_offer]
+    held = [meeting for meeting in found if not meeting.is_offer and meeting != leaving]
     for meeting in held:
         for person in meeting.people.all():
             people.setdefault(person.pk, person)
@@ -699,7 +707,9 @@ def _worker_days(
             works[person.pk].append(work)
     offs: dict[int, list[DayAbsence]] = defaultdict(list)
     for absence in sources.absences:
-        reason = absence.get_reason_display().lower() if reasons else ""
+        # « Absent » ou « Congé », jamais un autre motif au planning (recette R28-8, D-830).
+        on_leave = reasons and absence.reason == AbsenceReason.CONGE
+        reason = AbsenceReason.CONGE.label.lower() if on_leave else ""
         offs[absence.worker_id].append(DayAbsence(absence.period, reason))
     day_hours, closed = sources.day_hours, sources.closed
     workers = []
@@ -726,11 +736,14 @@ def _worker_days(
     return workers
 
 
-def worker_lines(day: date, *, reasons: bool = False, today: date | None = None) -> dict:
+def worker_lines(
+    day: date, *, reasons: bool = False, today: date | None = None, extra=(), leaving=None
+) -> dict:
     """La journée de chaque intervenant (spéc. 023, D-460, D-462) : les lignes de la vue du jour
     en mots courts (« En intervention le matin », lignes identiques réunies, D-468), sans le
-    motif des absences par défaut ; ``{identifiant du compte: [Line]}``."""
-    sources = _sources(day, today or planning.today())
+    motif des absences par défaut ; ``{identifiant du compte: [Line]}``. ``extra`` et ``leaving`` :
+    voir ``_sources``."""
+    sources = _sources(day, today or planning.today(), extra=extra, leaving=leaving)
     return {
         worker.marker.worker.pk: worker.lines
         for worker in _worker_days(sources, day, reasons=reasons, brief=True)

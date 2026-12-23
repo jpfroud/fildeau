@@ -194,6 +194,12 @@ class Line:
     free: tuple[tuple[int, int], ...] = ()
 
     @property
+    def is_away(self) -> bool:
+        """Absent, ou jour non travaillé : en orange avec son signe au choix des personnes, et
+        l'encadré au-dessus du bouton quand elle est choisie (recette R28-5, D-830)."""
+        return self.kind in (ABSENT, NOT_WORKING_KIND)
+
+    @property
     def plannable(self) -> bool:
         """La personne a du temps ce jour : « Disponible … » ou « Rien de planifié »."""
         return self.kind in (AVAILABLE, NOTHING)

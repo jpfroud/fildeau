@@ -11,8 +11,10 @@ from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import back
 from apps.core.policies import access_policy
 from apps.core.seen import sentences
 from apps.core.submissions import AlreadyRecordedError, already, recorded_once
@@ -22,9 +24,11 @@ from . import agenda, meetings, planning
 from .appointments import AppointmentSlot
 from .forms_meetings import MeetingForm, initial_of
 from .models import Meeting, MeetingKind
+from .planning_person import VIEWS
 
 office = access_policy("office")
 signed_in = access_policy("authenticated")
+TO_PLANNING = "Retour au planning"
 
 
 def _initial(request, today) -> dict:
@@ -44,11 +48,26 @@ def _initial(request, today) -> dict:
     return initial
 
 
-def _saved(request, saved: meetings.Saved, text: str):
+def _saved(request, saved: meetings.Saved, text: str, target: str):
+    """Le message, les alertes, puis la page : la fiche après « Modifier » ; le planning d'où l'on
+    vient après « Nouveau rendez-vous », avec un lien vers la fiche (recette R25-4, D-830)."""
+    sheet = reverse("planning:meeting", args=[saved.meeting.pk])
+    if target != sheet:
+        text = format_html('{} <a href="{}">Voir la fiche</a>', text, sheet)
     messages.success(request, text)
     for alert in saved.alerts:
         messages.warning(request, alert)
-    return redirect("planning:meeting", meeting_id=saved.meeting.pk)
+    return redirect(target)
+
+
+def _already_removed(request, meeting_id):
+    """Un collègue vient de le retirer (recette R26-8) : c'est dit, au planning de sa semaine ; un
+    numéro inconnu reste une page introuvable."""
+    meeting = Meeting.objects.filter(pk=meeting_id, removed_at__isnull=False).first()
+    if meeting is None:
+        raise Http404
+    messages.info(request, "Ce rendez-vous a déjà été retiré.")
+    return redirect(_week_url(meeting))
 
 
 @office
@@ -71,15 +90,24 @@ def meeting_new(request):
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                return _saved(request, saved, "Rendez-vous enregistré.")
+                target = back.came_from(request, *VIEWS) or _week_url(saved.meeting)
+                return _saved(request, saved, "Rendez-vous enregistré.", target)
     else:
         form = MeetingForm(initial=_initial(request, today))
-    day = form.initial.get("start_date") or today
+    # « Annuler » et « ‹ » ramènent au planning d'où l'on vient (recette R25-4), sinon à la semaine
+    # du jour choisi (C-F9, D-409 ; relecture de f4).
+    week = _week_url_of(form.initial.get("start_date") or today)
+    cancel_url, cancel_label = back.back_to(request, week, TO_PLANNING)
     return render(
         request,
         "interventions/meetings/form.html",
-        # « Annuler » ramène à la semaine du jour choisi (C-F9, D-409 ; relecture de f4).
-        {"form": form, "meeting": None, "tab_day": today, "cancel_url": _week_url_of(day)},
+        {
+            "form": form,
+            "meeting": None,
+            "tab_day": today,
+            "cancel_url": cancel_url,
+            "cancel_label": cancel_label,
+        },
     )
 
 
@@ -93,7 +121,21 @@ def _week_url_of(day) -> str:
 
 
 def _gone(request):
-    return render(request, "interventions/meetings/gone.html", status=404)
+    context = {"to_planning": request.user.allows("office")}
+    return render(request, "interventions/meetings/gone.html", context, status=404)
+
+
+@office
+@require_GET
+def meeting_people(request):
+    """Les personnes avec la journée de chacune pour le premier jour choisi (recette R26-16) ; ce
+    rendez-vous (``rendez_vous``) n'y compte pas comme un autre. N'écrit jamais rien."""
+    known = parse_id(request.GET.get("rendez_vous"))
+    meeting = Meeting.objects.filter(pk=known, removed_at__isnull=True).first() if known else None
+    form = MeetingForm(request.GET, meeting=meeting)
+    return render(
+        request, "interventions/meetings/_people.html", {"form": form, "meeting": meeting}
+    )
 
 
 @signed_in
@@ -104,12 +146,16 @@ def meeting_detail(request, meeting_id):
         meeting = meetings.openable(request.user, meeting_id)
     except Meeting.DoesNotExist:
         return _gone(request)
-    span = meeting.span()
+    can_edit = request.user.allows("office")
+    back_url, back_label = reverse("home"), "Retour à l'accueil"
+    if can_edit:
+        back_url, back_label = back.back_to(request, _week_url(meeting), TO_PLANNING)
     context = {
         "meeting": meeting,
-        "span": span,
-        "can_edit": request.user.allows("office"),
-        "week_url": _week_url(meeting),
+        "span": meeting.span(),
+        "can_edit": can_edit,
+        "back_url": back_url,
+        "back_label": back_label,
     }
     return render(request, "interventions/meetings/detail.html", context)
 
@@ -120,7 +166,8 @@ def meeting_edit(request, meeting_id):
     """« Modifier » (FR-014) ; une version dépassée est refusée, rien n'est écrit (FR-015)."""
     meeting = Meeting.objects.filter(pk=meeting_id, removed_at__isnull=True).first()
     if meeting is None:
-        raise Http404
+        return _already_removed(request, meeting_id)
+    sheet = reverse("planning:meeting", args=[meeting.pk])
     if request.method == "POST":
         form = MeetingForm(request.POST, meeting=meeting)
         if form.is_valid():
@@ -133,17 +180,23 @@ def meeting_edit(request, meeting_id):
                     **form.values(),
                 )
             except Meeting.DoesNotExist:
-                return _gone(request)
+                return _already_removed(request, meeting_id)
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                return _saved(request, saved, "Rendez-vous modifié.")
+                return _saved(request, saved, "Rendez-vous modifié.", sheet)
     else:
         form = MeetingForm(initial=initial_of(meeting), meeting=meeting)
     return render(
         request,
         "interventions/meetings/form.html",
-        {"form": form, "meeting": meeting, "tab_day": planning.today()},
+        {
+            "form": form,
+            "meeting": meeting,
+            "tab_day": planning.today(),
+            "cancel_url": sheet,
+            "cancel_label": "Retour au rendez-vous",
+        },
     )
 
 
@@ -153,14 +206,14 @@ def meeting_remove(request, meeting_id):
     """« Retirer le rendez-vous » (FR-014) : confirmation, puis la semaine du rendez-vous."""
     meeting = Meeting.objects.filter(pk=meeting_id, removed_at__isnull=True).first()
     if meeting is None:
-        raise Http404
+        return _already_removed(request, meeting_id)
     if request.method == "POST":
         try:
             meetings.remove_meeting(
                 meeting.pk, actor=request.user, version=parse_id(request.POST.get("version"))
             )
-        except Meeting.DoesNotExist as error:
-            raise Http404 from error
+        except Meeting.DoesNotExist:
+            return _already_removed(request, meeting_id)
         except ValidationError as error:
             for text in error.messages:
                 messages.error(request, text)
@@ -177,7 +230,7 @@ def meeting_remove(request, meeting_id):
 @office
 @require_POST
 def meeting_handed(request, meeting_id):
-    """« Rendue » ou « Pas encore rendue » pour une offre (FR-013)."""
+    """« Marquer comme rendue » ou « Remettre à rendre » une offre (FR-013, recette R26-11)."""
     version = request.POST.get("version", "")
     handed = request.POST.get("rendue", "")
     known = parse_id(version)  # chiffres ASCII, longueur bornée : jamais 500 (relecture de f4)
@@ -185,10 +238,12 @@ def meeting_handed(request, meeting_id):
         return redirect("planning:meeting", meeting_id=meeting_id)
     try:
         meetings.set_handed(meeting_id, actor=request.user, handed=handed == "1", version=known)
-    except Meeting.DoesNotExist as error:
-        raise Http404 from error
+    except Meeting.DoesNotExist:
+        return _already_removed(request, meeting_id)
     except ValidationError as error:
         messages.error(request, sentences(error.messages))
     else:
-        messages.success(request, "Offre rendue." if handed == "1" else "Offre pas encore rendue.")
+        messages.success(
+            request, "Offre marquée comme rendue." if handed == "1" else "Offre remise à rendre."
+        )
     return redirect("planning:meeting", meeting_id=meeting_id)

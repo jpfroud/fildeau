@@ -86,6 +86,7 @@
   --amber-fill: #2a1f04;
   --amber-text: #ffd85a;
   --warning: #f5c400;
+  --away: #ffab4a; /* une personne absente, au choix des personnes */
   /* Rond rouge d'un nombre (menu, onglets, cloche, accès rapide, discussions) : éclairé par le
      haut, assez sombre derrière le chiffre blanc (4,5 pour 1 au moins, I-19). */
   --count-disc: linear-gradient(180deg, #f8221c, #e40807 28%, #de0405);
@@ -8888,6 +8889,13 @@ div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) 
 :is(.workers-day, .ws-form) .pick-list { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.3rem; }
 .workers-day .pick-list label { padding-block: 0.15rem; }
 .workers-day .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+/* Absent ce jour-là : en orange avec son signe, et l'encadré au-dessus du bouton dès qu'une personne
+   absente est cochée (recette R28-5, D-830). */
+.workers-day .away-line { display: flex; align-items: flex-start; gap: 0.3rem; color: var(--away); font-weight: 600; }
+.away-line::before { flex: none; width: 0.95rem; height: 0.95rem; margin-top: 0.1rem; background-color: currentColor; }
+.notice.away-notice { display: none; align-items: center; gap: 0.6rem; color: var(--away); font-weight: 600; border-left-color: var(--away); }
+.away-notice::before { flex: none; width: 1.3rem; height: 1.3rem; background-color: currentColor; }
+form:has(input.is-away:checked) .away-notice { display: flex; }
 .workers-day .day { display: flex; flex-direction: column; color: var(--muted); font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
 
 /* Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, la choisie cernée de
@@ -10997,7 +11005,8 @@ a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: 
 .field-list > li.job.meeting-job { border-left-color: var(--meeting-edge); box-shadow: var(--card-shadow), -3px 0 12px rgba(40, 220, 200, 0.3); }
 @media (hover: hover) { .field-list > li.job.meeting-job:hover { border-left-color: var(--meeting-edge); } }
 .field-list > li.job.meeting-job::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='30' y='18' width='90' height='78' rx='8'/%3E%3Cpath d='M50 10v18M100 10v18M30 40h90'/%3E%3Ccircle cx='75' cy='60' r='9'/%3E%3Cpath d='M58 86a17 17 0 0 1 34 0'/%3E%3C/svg%3E"); }
-.meeting-kind::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235ff0dc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4'/%3E%3Ccircle cx='12' cy='12.5' r='2.3'/%3E%3Cpath d='M7.8 19a4.2 4.2 0 0 1 8.4 0'/%3E%3C/svg%3E"); box-shadow: inset 0 0 0 1px rgba(111, 240, 222, 0.7); }
+/* Une seule icône dans le rond (recette R26-2), celle d'un rendez-vous. */
+.job-kind.meeting-kind { --icon: var(--i-meeting); --kind: #0a5a50; --kind-low: #0f7e70; --kind-edge: #6ff0de; }
 .meeting-kind span { color: #dcfff9; background: rgba(10, 90, 80, 0.6); border-color: rgba(111, 240, 222, 0.65); }
 .meeting-job .job-note { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
 .meeting-job .job-subject, .meeting-job .job-addr { overflow-wrap: anywhere; }
@@ -11016,9 +11025,9 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .meeting-title, .meeting-text, .meeting-details dd { overflow-wrap: anywhere; }
 .meeting-handed { display: contents; }
 /* Formulaire : une offre à rendre n'a qu'un jour, sans moment, heures ni personnes (D-525). */
-.meeting-offer-hint { display: none; }
+.meeting-offer-hint, .meeting-form .meeting-offer-only { display: none; }
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-not-offer { display: none; }
-.meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
+.meeting-form:has(input[name="kind"][value="offre"]:checked) :is(.meeting-offer-hint, .meeting-offer-only) { display: block; }
 @media (forced-colors: active) {
   .bar.meeting-bar, a.day-item--meeting, a.day-item--offer, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
 }

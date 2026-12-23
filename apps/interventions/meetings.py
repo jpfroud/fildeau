@@ -331,7 +331,14 @@ def alerts(meeting: Meeting, people) -> list[str]:
                 f"Attention : {names[assignment.worker_id]} a l'intervention "
                 f"{assignment.intervention.number} {days_phrase(days)} ({appointment.when()})."
             )
-    return found + meeting_alerts(span, names, exclude=meeting.pk)
+    # Une étape de chantier au même moment (recette R26-16, D-830), comme après « Planifier ».
+    from .absences import site_alerts  # ce module lit celui-ci : lu à l'appel
+
+    return [
+        *found,
+        *site_alerts(span, set(names), closed),
+        *meeting_alerts(span, names, exclude=meeting.pk),
+    ]
 
 
 # Enregistrements -------------------------------------------------------------------------------

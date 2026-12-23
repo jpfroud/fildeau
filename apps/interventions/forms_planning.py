@@ -113,6 +113,9 @@ class AppointmentFields(forms.Form):
             cleaned["appointment"] = appointment
         return cleaned
 
+    # L'intervention qu'on déplace : pas un autre travail de ses intervenants (recette R27-1).
+    moved = None
+
     def chosen_workers(self) -> list:
         return sorted(self.cleaned_data["workers"], key=name_order)
 
@@ -133,7 +136,7 @@ class AppointmentFields(forms.Form):
         """Chaque case d'intervenant avec sa journée du premier jour (vide : le nom seul) ; une
         lecture par source, quel que soit le nombre d'intervenants (spéc. 023, US2)."""
         day = self.shown_day()
-        lines = agenda.worker_lines(day) if day else {}
+        lines = agenda.worker_lines(day, leaving=self.moved) if day else {}
         return [
             (choice, lines.get(int(str(choice.data["value"])), [])) for choice in self["workers"]
         ]
@@ -143,6 +146,7 @@ class PlanForm(AppointmentFields):
     version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
     def __init__(self, *args, intervention, **kwargs):
+        self.moved = intervention
         appointment = Appointment.of(intervention)
         assigned = list(intervention.assignments.values_list("worker", flat=True))
         # Aucun intervenant affecté : ceux que proposent les apps inscrites (intervenants

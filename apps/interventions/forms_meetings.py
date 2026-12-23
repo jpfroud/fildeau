@@ -6,18 +6,27 @@ heures ni personnes : ces champs se cachent quand elle est choisie (feuille comm
 et ce qui y resterait n'est pas gardé (D-525).
 """
 
+from datetime import date, time
+
 from django import forms
 from django.core.exceptions import ValidationError
 
 from apps.core.submissions import OnceForm
 
-from . import meetings
+from . import agenda, meetings
 from .access import worker_note
-from .appointments import Appointment, AppointmentSlot
+from .appointments import Appointment, AppointmentSlot, slot_errors
 from .models import MAX_MEETING_NOTE, MAX_MEETING_PLACE, MAX_MEETING_TITLE, MeetingKind
 
 # Moments proposés (FR-001) : ceux de « Planifier », « Heures précises » compris.
 SLOT_CHOICES = AppointmentSlot.choices
+OFFER_DAY = "Indiquez le jour où l'offre est à rendre."
+
+
+def one_hour_after(start: time) -> time:
+    """La fin proposée d'un rendez-vous (recette R26-1, D-830) ; 23:59 au plus tard."""
+    end = min(start.hour * 60 + start.minute + 60, 23 * 60 + 59)
+    return time(end // 60, end % 60)
 
 
 class PersonChoiceField(forms.ModelMultipleChoiceField):
@@ -32,8 +41,8 @@ def _date_input():
     return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
-def _time_input():
-    return forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
+def _time_input(**attrs):
+    return forms.TimeInput(attrs={"type": "time", **attrs}, format="%H:%M")
 
 
 class MeetingForm(OnceForm):
@@ -69,7 +78,12 @@ class MeetingForm(OnceForm):
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         help_text="Le même moment pour chaque jour du rendez-vous.",
     )
-    start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
+    # La fin se propose une heure après le début (core/field.js) ; laissée vide, elle est la même.
+    start_time = forms.TimeField(
+        label="Début",
+        required=False,
+        widget=_time_input(**{"data-proposes-end": "id_end_time"}),
+    )
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
     people = PersonChoiceField(
         label="Personnes",
@@ -105,25 +119,58 @@ class MeetingForm(OnceForm):
         self.fields["people"].error_messages["invalid_pk_value"] = meetings.NOT_PROPOSED
 
     def clean(self):
+        """Tout ce qui manque se dit la première fois, le titre comme le jour et le moment (recette
+        R26-13, D-830) : un champ déjà refusé garde sa seule phrase."""
         data = super().clean()
-        if self.errors:
-            return data
         if data.get("kind") == MeetingKind.OFFRE:
+            if "start_date" in self.errors and not self.data.get("start_date"):
+                self.errors["start_date"] = self.error_class([OFFER_DAY])
             return data
-        if not data.get("people"):
+        if not data.get("people") and "people" not in self.errors:
             self.add_error("people", meetings.NO_PEOPLE)
-        end = data.get("end_date") or data.get("start_date")
         slot = data.get("slot") or ""
-        times = (data.get("start_time"), data.get("end_time"))
+        start, end = data.get("start_time"), data.get("end_time")
         if slot != AppointmentSlot.HEURE:
-            times = (None, None)
+            start = end = None
+        elif start and end is None and "end_time" not in self.errors:
+            end = data["end_time"] = one_hour_after(start)
+        first = data.get("start_date")
         try:
-            Appointment(data.get("start_date"), end, slot, *times).validate()
+            if first:
+                last = data.get("end_date") or first
+                Appointment(first, last, slot, start, end).validate()
+            elif found := slot_errors(slot, start, end):
+                raise ValidationError(found)
         except ValidationError as error:
-            for name, messages in error.message_dict.items():
-                for message in messages:
-                    self.add_error(name if name in self.fields else None, message)
+            for name, texts in error.message_dict.items():
+                if name in self.errors:
+                    continue
+                for text in texts:
+                    self.add_error(name if name in self.fields else None, text)
         return data
+
+    def shown_day(self) -> date | None:
+        """Le premier jour dont la liste montre la journée de chacun, comme « Planifier »."""
+        if self.is_bound:
+            return agenda.parse_day(self.data.get("start_date"))
+        value = self.initial.get("start_date")
+        return value if isinstance(value, date) else None
+
+    def closed_words(self) -> str:
+        day = self.shown_day()
+        return agenda.closed_words(day) if day else ""
+
+    def people_rows(self) -> list[tuple]:
+        """Chaque personne avec sa journée du premier jour, sans motif d'absence et sans ce
+        rendez-vous-ci (recette R26-16, D-830)."""
+        day = self.shown_day()
+        lines = {}
+        if day:
+            everyone = self.fields["people"].queryset
+            lines = agenda.worker_lines(day, extra=everyone, leaving=self.meeting)
+        return [
+            (choice, lines.get(int(str(choice.data["value"])), [])) for choice in self["people"]
+        ]
 
     def values(self) -> dict:
         """Les champs du rendez-vous, pour ``meetings.create_meeting`` et ``update_meeting``."""

@@ -61,7 +61,7 @@ def test_precise_hours_are_valid_when_the_end_follows_the_start():
 
 def test_an_unknown_moment_is_named_with_the_word_of_the_form():
     assert slot_errors("", None, None, noun="moment") == {"slot": "Choisissez un moment."}
-    assert slot_errors("soir", None, None) == {"slot": "Choisissez un créneau."}
+    assert slot_errors("soir", None, None) == {"slot": "Choisissez un moment."}
 
 
 @pytest.mark.parametrize("times", [(None, None), (time(10), None), (None, time(15))])

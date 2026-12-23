@@ -161,6 +161,7 @@ _FLOORS = (
     re.compile(r"\b(" + "|".join(_ORDINALS) + r") etage(?![a-z])"),
     re.compile(r"\b(rez-de-chaussee|rez de chaussee)(?![a-z])"),
 )
+_BASEMENT = re.compile(r"(?:^|, ?)(sous-sol|sous sol)(?= ?(?:[.,;]|$))")
 # « Appartement 42 », « N° d'appartement : 21 », « app. 3B » ; jamais « appartement 3 pièces »
 # ni « appartement 2e étage ».
 _LODGING = re.compile(
@@ -330,7 +331,8 @@ def _in_sentences(text: Lines) -> tuple[Contact | None, bool]:
                 continue
             position = max(position, named[1])
             before = folded[max(0, start - _BEFORE_PERSON) : start]
-            before = re.split(r"[.;!?:]", before)[-1]
+            # « Concierge : M. Exemple » : le mot juste avant les deux-points compte (R04-T1).
+            before = re.split(r"[.;!?:]", before.rstrip(" :"))[-1]
             after = folded[named[1] : named[1] + _BEFORE_PERSON]
             role = re.match(r"[ ,(-]{1,3}(?:l'|la |le |notre |votre )?(?=[a-z])", after)
             if _OTHER_PERSON.search(before) or (role and _OTHER_PERSON.match(after, role.end())):
@@ -561,12 +563,17 @@ def written_floor(text: Lines) -> tuple[str, bool]:
     """Étage tel qu'écrit (« premier » : « 1er »), et vrai si un étage est écrit ; deux étages
     différents : rien."""
     values: dict[str, str] = {}
-    for line, folded in zip(text.lines, text.folded, strict=True):
-        for pattern in _FLOORS:
-            for match in pattern.finditer(folded):
-                value = line[match.start(1) : match.end(1)].rstrip(". ")
-                value = _ORDINALS.get(fold(value), value)
-                values.setdefault(normalize.floor_key(value), value)
+    # « Rue …, sous-sol. » (R04-T1) : seulement quand aucun étage n'est écrit autrement, jamais
+    # au milieu d'une phrase (« cave au sous-sol inondée »).
+    for patterns in (_FLOORS, (_BASEMENT,)):
+        for line, folded in zip(text.lines, text.folded, strict=True):
+            for pattern in patterns:
+                for match in pattern.finditer(folded):
+                    value = line[match.start(1) : match.end(1)].rstrip(". ")
+                    value = _ORDINALS.get(fold(value), value)
+                    values.setdefault(normalize.floor_key(value), value)
+        if values:
+            break
     if not values:
         return "", False
     return (next(iter(values.values())) if len(values) == 1 else ""), True

@@ -13,10 +13,14 @@ from django.core.exceptions import ValidationError
 TITLE_CHARS = 80
 
 # Fin de la première phrase (D-146, D-190) : « . », « ! » ou « ? » (espace française admise), puis
-# un espace et une majuscule ; jamais après une abréviation, mot de trois lettres au plus qui
+# un espace et une majuscule (« 2. » devant elle admis) ; jamais après une abréviation, mot de trois lettres au plus qui
 # commence par une majuscule (« M. Dupont », « Mme. Favre ») ; « App. 21 » ne coupe pas non plus.
-_SENTENCE_END = re.compile(r"[ \u00a0\u202f]?[.!?](?=\s+[A-ZÀ-ÖØ-Þ])")
+_SENTENCE_END = re.compile(r"[ \u00a0\u202f]?[.!?](?=\s+(?:\d{1,2}[.)]\s+)?[A-ZÀ-ÖØ-Þ])")
 _ABBREVIATION = re.compile(r"(?<!\w)(?:[A-ZÀ-ÖØ-Þ]\w{0,2}|Mlle)$")
+
+
+# « 1. Fuite au raccord », « 2) … », « - … » : la marque d'une liste ne titre rien (R01-T1).
+_LIST_MARK = re.compile(r"^(?:(?:\d{1,2}[ \u00a0]?[.)]|[-–*•·])(?:\s+(?!étage)|$))+")
 
 
 def _first_sentence(line: str) -> str:
@@ -34,7 +38,8 @@ def headline(text: str, limit: int = TITLE_CHARS) -> str:
     La première phrase de la première ligne écrite, coupée au dernier mot entier avant ``limit``
     caractères, avec « … » quand elle est coupée.
     """
-    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    lines = (_LIST_MARK.sub("", line.strip(), count=1) for line in text.splitlines())
+    first = next((line for line in lines if line), "")
     first = _first_sentence(first).rstrip(".!?;:, ")
     if len(first) <= limit:
         return first

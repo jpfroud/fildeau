@@ -28,7 +28,7 @@ from apps.interventions.models import Priority
 from apps.interventions.views import request_form_page
 
 from . import homes, offered, proposals, rows, second, services, titles
-from .already import already
+from .already import already, of_an_older_request
 from .body import KEPT
 from .candidates import candidates, nearby
 from .forms import REPLACE, AttachForm, DismissForm, OtherDocumentsForm, UploadForm
@@ -322,7 +322,7 @@ def initial_for(order: ReceivedOrder) -> dict:
     known = order.proposed_building.concierge if order.proposed_building else None
     if known and not same_name(known.name, order.proposed_concierge_name):
         initial["concierge_id"] = known.pk
-    if order.proposed_reference:
+    if order.proposed_reference and not of_an_older_request(order):
         initial["work_order_ref"] = order.proposed_reference
     if order.urgent:
         initial["priority"] = Priority.URGENT

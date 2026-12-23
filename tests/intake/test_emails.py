@@ -484,3 +484,32 @@ def test_a_scanned_pdf_with_a_text_is_filled_from_the_text():
         "Mme Tess Modèle",
         ReadFrom.EMAIL,
     )
+
+
+def test_the_caretaker_of_an_email_is_not_the_tenant():
+    """R04-T1 : « Concierge : M. … » dans un e-mail devenait l'occupant ; « sous-sol » est lu."""
+    text = (
+        "Bonjour,\nFuite sur la colonne, Rue des Essais 12, 1000 Exempleville, sous-sol. "
+        "Concierge : M. Cid Modèle, 079 000 09 10.\nMerci"
+    )
+    [order] = receive(body=text)
+    assert order.proposed_contact_name == "M. Cid Modèle"
+    assert order.proposed_contact_role == "concierge"
+    assert order.proposed_contact_phone == "079 000 09 10"
+    assert order.proposed_floor == "sous-sol"
+    [both] = receive(body="Fuite, sous-sol, chez Mme Lou Modèle, 2e étage.", key="2")
+    assert (both.proposed_contact_role, both.proposed_floor) == ("occupant", "2e")
+
+
+def test_a_reply_about_something_else_does_not_take_the_old_reference(office, bureau):
+    """R04-T2 : la référence d'une réponse reste dite, mais n'est plus reprise d'office."""
+    text = "Autre problème : la porte de la cave ne ferme plus, Rue des Essais 12."
+    subject = f"RE: Bon {samples.REFERENCE}"
+    [order] = receive(body=text, subject=subject)
+    field = f'name="work_order_ref" value="{samples.REFERENCE}"'
+    assert field in _page(office, "create_request", order)  # aucune intervention ne la porte
+    job = factories.intervention(bureau, work_order_ref=samples.REFERENCE)
+    page = _page(office, "create_request", order)
+    assert field not in page and job.number in page
+    [again] = receive(body=f"{text} Réf. {samples.REFERENCE}", subject=subject, key="2")
+    assert field in _page(office, "create_request", again)

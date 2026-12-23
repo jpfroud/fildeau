@@ -25,7 +25,7 @@
       <dl class="details intake-facts written-facts">
         {% for item in written %}
           <dt>{{ item.label }}</dt>
-          <dd><span class="message-text">{{ item.value }}</span>{% if intervention %}<span class="hint">Dans l'intervention : {{ item.kept|default:"rien" }}</span>{% endif %}</dd>
+          <dd><div class="message-text">{{ item.value }}</div>{% if intervention %}<div class="hint">Dans l'intervention : {{ item.kept|default:"rien" }}</div>{% endif %}</dd>
         {% endfor %}
       </dl>
     </section>

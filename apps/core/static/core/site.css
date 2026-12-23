@@ -5791,6 +5791,7 @@ table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
 .request-head > .notice:first-child { margin-top: 0; }
 .intake-file > p { margin: 0; }
 .intake-file > .intake-photos-hint { margin-bottom: 0.6rem; }
+.intake-file > p + dl.written-facts { margin: 0.75rem 0 0; } /* R07-T1 */
 /* « Voir le bon » en haut du formulaire, au téléphone et à la tablette (R02-1, D-755) : il reste en
    haut de l'écran pendant la saisie ; dès 1280 px, le bon est à droite. Un champ qui reçoit le
    focus s'arrête sous lui. */

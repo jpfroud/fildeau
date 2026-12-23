@@ -16,6 +16,8 @@ from django.utils import timezone
 from apps.interventions.models import Intervention, Status
 
 from .models import ReceivedOrder
+from .proposals import message_of
+from .quoted import is_reply
 from .words import fold
 
 MIN_REFERENCE = 4  # « 12 » ou « A1 » se répètent d'une régie à l'autre
@@ -107,6 +109,20 @@ def already(order: ReceivedOrder, visible) -> Already:
     waiting = waiting.filter(key=key).exclude(sha256=order.sha256 or "-")
     orders = list(waiting.order_by("received_at", "pk")[:MAX_SHOWN])
     return Already(orders=orders, what=order.proposed_reference)
+
+
+def of_an_older_request(order: ReceivedOrder) -> bool:
+    """Vrai si la référence n'est que dans l'objet d'une réponse (« RE: Bon … ») et qu'elle est déjà
+    celle d'une intervention pas annulée : la page le dit, mais la nouvelle demande ne la reprend
+    pas (R04-T2)."""
+    key = reference_key(order.proposed_reference)
+    if not key or order.has_file or not is_reply(order.subject):
+        return False
+    message = message_of(order.message_text, order.subject, order.sender_name)
+    if order.proposed_reference.casefold() in message.text.casefold():
+        return False
+    others = Intervention.objects.exclude(status=Status.ANNULEE).exclude(work_order_ref="")
+    return others.annotate(key=ReferenceKey(F("work_order_ref"))).filter(key=key).exists()
 
 
 def known_references(orders) -> set[int]:

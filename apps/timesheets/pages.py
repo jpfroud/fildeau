@@ -20,8 +20,9 @@ from apps.interventions.availability import DayHours
 from apps.interventions.models import Intervention, duration_label
 from apps.interventions.planning import TITLE_LEAD, week_title
 from apps.staff import schedules as staff_schedules
+from apps.worksites.access import worksites_visible_to
 
-from . import days, overtime, rules
+from . import days, overtime, rules, sites
 from .models import CorrectionRequest, RequestStatus
 
 # État d'une semaine (FR-009) : libellé, ton de la pastille (research.md R10).
@@ -89,6 +90,16 @@ class ItemView:
 
 
 @dataclass(frozen=True)
+class SiteLine:
+    """Un chantier du jour et sa part de la journée (recette R17-1, D-789) ; ``url`` : sa fiche,
+    pour qui peut l'ouvrir."""
+
+    name: str
+    hours: str
+    url: str = ""
+
+
+@dataclass(frozen=True)
 class DayView:
     """Un jour de la semaine montrée."""
 
@@ -97,6 +108,7 @@ class DayView:
     future: bool
     links: dict[str, str] = field(default_factory=dict)
     works: dict[str, str] = field(default_factory=dict)
+    sites: tuple[SiteLine, ...] = ()
 
     @property
     def day(self) -> date:
@@ -299,6 +311,26 @@ def item_works(people, start: date, end: date) -> dict[str, str]:
     return {intervention.number: intervention.title for intervention in found}
 
 
+def site_lines(person, sheet, monday: date, *, viewer, now) -> dict[date, tuple[SiteLine, ...]]:
+    """Recette R17-1 (D-789) : chaque jour, les chantiers de la personne avec leur part de sa
+    journée, lue dans ``sites.worker_days`` : le calcul de la fiche du chantier (D-683), jamais
+    recopié. Le nom mène à la fiche pour qui peut l'ouvrir ; le total du jour ne change pas."""
+    found = sites.worker_days(person, monday, monday + timedelta(days=6), now=now, sheet=sheet)
+    numbers = {line.number for lines in found.values() for line in lines}
+    if not numbers:
+        return {}
+    visible = set(
+        worksites_visible_to(viewer).filter(number__in=numbers).values_list("number", flat=True)
+    )
+    return {
+        day: tuple(
+            SiteLine(line.name, line.text, line.url if line.number in visible else "")
+            for line in lines
+        )
+        for day, lines in found.items()
+    }
+
+
 def month_shown(monday: date, today: date) -> date:
     """Un jour du mois de la carte quand ``?mois=`` manque (recette R44-6, D-653) : aujourd'hui
     pour la semaine en cours, sinon le jeudi de la semaine montrée, le mois qui en a le plus de
@@ -320,12 +352,21 @@ def person_week(
     validation = sheet.validation(person.pk, monday)
     links = item_links(viewer, [person], monday, sunday)
     works = item_works([person], monday, sunday)
+    on_sites = site_lines(person, sheet, monday, viewer=viewer, now=now)
     return PersonWeek(
         person=person,
         monday=monday,
         today=today,
         days=tuple(
-            DayView(count, count.day == today, count.day > today, links, works) for count in week
+            DayView(
+                count,
+                count.day == today,
+                count.day > today,
+                links,
+                works,
+                on_sites.get(count.day, ()),
+            )
+            for count in week
         ),
         totals=rules.totals(week),
         state=week_state(

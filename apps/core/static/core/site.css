@@ -4043,6 +4043,17 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
      et la page défilait de 102 px (réunion des lots). */
   .dashboard .dash-planning { min-height: calc(max(13rem, 100vh - 36.25rem) + 3.375rem); }
 }
+/* Sur un grand écran, « Échéances chantiers » ne finit plus par un vide à côté du planning (D-726) :
+   ses deux lignes de plus se montrent dès qu'elles tiennent sous deux urgentes (sauf avec « Mes
+   rendez-vous » dessous), puis ses lignes prennent la hauteur qui reste, jusqu'à 3,2 rem chacune. */
+@media screen and (min-width: 90.01rem) and (max-width: 105rem) and (min-height: 54rem), screen and (min-width: 105.01rem) and (min-height: 57rem) {
+  .dash-side:not(:has(> .my-meetings)) .ws-deadlines .dash-more { display: block; }
+}
+@media screen and (min-width: 90.01rem) {
+  .dash-side > .ws-deadlines { display: flex; flex-direction: column; }
+  .dash-side .ws-deadline-rows { flex: 1 0 auto; grid-auto-rows: auto; max-height: calc(var(--lines, 5) * 3.2rem); }
+  .dash-side .ws-deadline-rows > li { min-height: 2rem; }
+}
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
 .dash-planning { container: dash-planning / inline-size; }
 @container dash-planning (max-width: 45rem) {

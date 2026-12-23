@@ -268,9 +268,19 @@
     }
   }
 
+  // Les photos choisies ont leur propre règle (photo_pick.js : le message part quand une photo
+  // est là et qu'aucune refusée ne reste) : une photo de plus n'y efface rien.
+  function ownRule(target) {
+    return Boolean(
+      target && target.type === "file" && target.closest && target.closest("form[data-photo-pick]")
+    );
+  }
+
   ["input", "change"].forEach(function (type) {
     document.addEventListener(type, function (event) {
-      corrected(event.target);
+      if (!ownRule(event.target)) {
+        corrected(event.target);
+      }
     }, true);
   });
   // La signature tracée au doigt : son champ caché est rempli à la fin du trait.

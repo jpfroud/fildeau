@@ -11,6 +11,8 @@ from tests.e2e.test_billing import TECHNICIAN, _detail, _plan, _today
 from tests.e2e.test_desktop_lists import _bon
 from tests.e2e.test_planning import BASE_URL, _login, _new_request
 from tests.e2e.test_stabilisation import _token
+from tests.e2e.test_worksite_photos import _png, _site
+from tests.e2e.test_worksites import _label
 
 pytestmark = pytest.mark.e2e
 
@@ -99,3 +101,23 @@ def test_a_choice_in_a_table_clears_both_red_messages(page: Page):
     expect(group.locator("#demande-error")).to_have_count(0)
     expect(group).not_to_have_attribute("aria-invalid", "true")
 
+
+def test_a_new_photo_leaves_the_refused_one_signalled(page: Page):
+    """Une photo de plus ne fait pas partir le message d'une photo refusée encore dans la liste
+    (règle de ``photo_pick.js``) ; la retirer, si."""
+    sheet = _site(page)
+    page.goto(f"{sheet}observations/nouvelle/")
+    gallery = page.get_by_label(_label("Choisir des photos"))
+    fake = {"name": "abimee.png", "mimeType": "image/png", "buffer": b"%PDF-1.4 rien d'une photo"}
+    gallery.set_input_files(files=[_png("mur", 40), fake])
+    expect(page.get_by_text("2 photos choisies")).to_be_visible()
+    page.get_by_label(_label("Votre observation")).fill("Mur humide derrière la colonne")
+    page.get_by_role("button", name="Enregistrer l'observation").click()
+    error = page.locator("#id_gallery_error")
+    expect(error).to_contain_text("abimee.png")
+    gallery.set_input_files(files=[_png("sol", 24)])
+    expect(page.get_by_text("3 photos choisies")).to_be_visible()
+    expect(error).to_contain_text("abimee.png")
+    expect(page.locator("#id_gallery")).to_have_attribute("aria-invalid", "true")
+    page.get_by_role("button", name="Retirer la photo 2").click()
+    expect(error).to_have_count(0)

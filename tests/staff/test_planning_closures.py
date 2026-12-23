@@ -71,6 +71,21 @@ def test_a_holiday_is_closed_and_never_available(login_client, bureau, geneva, t
     assert "Entreprise fermée ce jour : Ascension." in page.content.decode()
 
 
+def test_a_closed_day_chosen_for_an_appointment_is_said_at_once(
+    login_client, bureau, geneva, technicien
+):
+    """D-828 : en jaune dès le choix du premier jour ; rien un jour ouvert, vide ou faux."""
+    office, url = login_client(bureau), reverse("interventions:workers_day")
+
+    def chosen(day):
+        return pages.as_read(office.get(url, {"start_date": day}).content.decode())
+
+    words = "Attention : le jeudi 14.05.2026 est fermé (Ascension)."
+    assert f'<p class="notice" role="status">{words}</p>' in chosen(ASCENSION.isoformat())
+    for day in (ORDINARY.isoformat(), "", "demain"):
+        assert "Attention : le" not in chosen(day)
+
+
 def test_month_and_week_mark_the_holiday(login_client, bureau, geneva, technicien):
     office = login_client(bureau)
     month = pages.as_read(

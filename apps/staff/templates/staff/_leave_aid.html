@@ -7,7 +7,7 @@
       <ul class="emp-aid-years">
         {% for line in aid.lines %}
           <li>
-            <p class="emp-after{% if line.missing %} emp-after--short{% endif %}">{% include "staff/_year_after.html" %}</p>
+            <p class="emp-after{% if line.missing %} emp-after--short{% endif %}">{% include "staff/_year_after.html" with own=True %}</p>
             {% if line.balance.pending %}<p class="hint">En attente de décision : {{ line.balance.pending|days }}.</p>{% endif %}
           </li>
         {% endfor %}

@@ -163,7 +163,7 @@ def test_leave_request_decision_and_planning(page: Page, screen: str):
     accepted = page.locator(".emp-leave", has_text=when).filter(has_text=WORKER)
     accepted.locator("summary", has_text=re.compile("^Retirer le congé")).click()  # encadré (D-392)
     accepted.get_by_role("button", name=re.compile("^Retirer le congé")).click()
-    withdrawn = re.compile(rf"^Congé de {WORKER} retiré, .* : il a quitté le planning\.$")
+    withdrawn = re.compile(rf"^Congé de {WORKER} retiré, .*\s: il a quitté le planning\.$")
     expect(page.get_by_text(withdrawn)).to_be_visible()
     page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")
     expect(_worker_day(page)).not_to_contain_text("(congé)")

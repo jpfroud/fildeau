@@ -35,6 +35,8 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from apps.core.templatetags.texts import unbroken
+
 FONTS = Path(__file__).resolve().parent / "fonts"
 FONT = "DejaVuSans"
 BOLD = "DejaVuSans-Bold"
@@ -179,7 +181,7 @@ def _text(value: str) -> str:
     value = unicodedata.normalize("NFC", value or "")
     value = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
     value = "".join(char if ord(char) in GLYPHS else "?" for char in CONTROL.sub("", value))
-    return html.escape(value, quote=False).replace("\n", "<br/>")
+    return html.escape(unbroken(value), quote=False).replace("\n", "<br/>")
 
 
 def _paragraph(value: str, style: ParagraphStyle = BODY) -> Paragraph:

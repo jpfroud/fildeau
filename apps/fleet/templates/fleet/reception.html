@@ -15,10 +15,10 @@
   <section class="card reception-card" aria-labelledby="reception-cles">
     <h2 id="reception-cles" class="card-title">Ce qu'il faut pour recevoir les positions</h2>
     <dl class="details reception-details">
-      <dt>Fournisseur des traceurs</dt><dd>{% if secret %}branché{% else %}pas encore branché{% endif %}</dd>
-      <dt>Activation dans Fildeau</dt><dd>{% if settings.reception_on %}activée{% else %}coupée{% endif %}</dd>
-      <dt>Employés informés par écrit le</dt><dd>{{ settings.informed_on|date:"d.m.Y"|default:"pas encore" }}</dd>
-      <dt>Dernière position reçue</dt><dd>{% if last %}{{ last.vehicle.name }} ({{ last.vehicle.plate }}), le {{ last.received_at|date:"d.m.Y à H:i" }}{% else %}aucune{% endif %}</dd>
+      <dt>Fournisseur des traceurs</dt><dd>{% if secret %}Branché{% else %}Pas encore branché{% endif %}</dd>
+      <dt>Activation dans Fildeau</dt><dd>{% if settings.reception_on %}Activée{% else %}Coupée{% endif %}</dd>
+      <dt>Employés informés par écrit le</dt><dd>{{ settings.informed_on|date:"d.m.Y"|default:"Pas encore" }}</dd>
+      <dt>Dernière position reçue</dt><dd>{% if last %}{{ last.vehicle.name }} ({{ last.vehicle.plate }}), le {{ last.received_at|date:"d.m.Y à H:i" }}{% else %}Aucune{% endif %}</dd>
     </dl>
     <p class="hint">Positions gardées seulement pendant les heures de travail, 30 jours au plus, vues par la Direction seule. Jamais de localisation des téléphones.</p>
   </section>

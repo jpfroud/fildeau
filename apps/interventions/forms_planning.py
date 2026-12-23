@@ -124,6 +124,11 @@ class AppointmentFields(forms.Form):
         value = self.initial.get("start_date")
         return value if isinstance(value, date) else None
 
+    def closed_words(self) -> str:
+        """Un jour fermé choisi s'annonce en jaune, au-dessus des intervenants (D-828)."""
+        day = self.shown_day()
+        return agenda.closed_words(day) if day else ""
+
     def worker_rows(self) -> list[tuple]:
         """Chaque case d'intervenant avec sa journée du premier jour (vide : le nom seul) ; une
         lecture par source, quel que soit le nombre d'intervenants (spéc. 023, US2)."""

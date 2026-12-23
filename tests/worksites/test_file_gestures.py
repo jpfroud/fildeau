@@ -88,7 +88,7 @@ def test_document_pages_are_prefilled(office, bureau):
     data = {"label": "Notice", "visibility": "equipe"}
     response = office.post(edit, data, follow=True)
     assert response.redirect_chain[-1][0] == _detail(site, "documents")
-    assert _said(response, "Aucun changement.")
+    assert _said(response, "Aucune modification.")
 
 
 def test_htmx_sends_keep_the_address_then_redirect_by_header(login_client, bureau, technicien):

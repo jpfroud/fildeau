@@ -147,6 +147,16 @@ def _hours() -> dict[int, DayHours]:
     return {day.weekday: DayHours.of(day) for day in days}
 
 
+def closed_words(day: date) -> str:
+    """« Attention : le vendredi 25.12.2026 est fermé (Noël). », « » un jour ouvert : dit dès le
+    choix d'un rendez-vous, avec les mots des alertes d'après l'enregistrement (R60, D-828)."""
+    name = closures.closed_days(day, day).name(day)
+    hours = _hours().get(day.weekday())
+    if not name and not (hours and hours.closed):
+        return ""
+    return f"Attention : le {long_date(day)} est fermé{f' ({name})' if name else ''}."
+
+
 def _by_name(found) -> list[Marker]:
     """Par nom, les sous-traitants après les employés (lot F11, R8)."""
     return sorted(

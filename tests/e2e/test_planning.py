@@ -142,7 +142,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     _accessible(page)
     first = _new_request(page, token, ("Bon de travail", work_order), ("Autres documents", drawing))
     # Le plan est montré au technicien en un toucher ; le bon reste au bureau (D-020, D-643).
-    shown = re.compile(rf"^Montrer au technicien : {re.escape(drawing.name)}$")
+    shown = re.compile(rf"^Montrer au technicien\s: {re.escape(drawing.name)}$")
     page.get_by_role("button", name=shown).click()
     rows = page.locator("ul.attachments > li")
     expect(rows.filter(has_text=drawing.name)).to_contain_text("Visible par le technicien")

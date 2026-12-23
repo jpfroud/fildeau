@@ -343,7 +343,10 @@ def edit(request, pk):
             done = "Entretien modifié."
             if due.note:
                 done = f"{done} Prochaine échéance le {due.value:%d.%m.%Y}, {due.note}."
-            messages.success(request, done if changed else "Aucun changement à enregistrer.")
+            if changed:
+                messages.success(request, done)
+            else:
+                messages.info(request, "Aucune modification.")
             return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
         return _page(request, form, rule=rule, location=location, due=due)

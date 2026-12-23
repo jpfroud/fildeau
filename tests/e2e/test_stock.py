@@ -213,7 +213,8 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
     page.get_by_label(_label("Quantité comptée (pce)")).fill("15")
     page.get_by_role("button", name="Corriger le stock").click()
     changed = "Le stock a changé pendant votre saisie : il est maintenant de 6 pce."
-    expect(page.get_by_text(re.compile(rf"^{re.escape(changed)}"))).to_be_visible()
+    words = r"\s".join(re.escape(word) for word in changed.split(" "))  # espaces insécables (D-826)
+    expect(page.get_by_text(re.compile(rf"^{words}"))).to_be_visible()
     page.get_by_label(_label("Quantité comptée (pce)")).fill("7")
     after = "Stock après cette correction : 7 pce (1 pce de plus)."
     expect(page.locator(".stock-form-after")).to_have_text(after)

@@ -165,9 +165,9 @@ class RuleForm(DirectoryChoices, forms.Form):
         # Adresse saisie : demandée par la page (``?nouvelle=1``), puis envoyée avec le formulaire.
         self.new_place = bool(self.data.get(NEW_PLACE)) if self.is_bound else new_place
         workers = get_user_model().objects.filter(is_active=True, is_field_worker=True)
-        # F9 : l'ordre des prénoms, comme les membres d'un groupe (on lit le prénom d'abord).
+        # Le même ordre que la page « Employés » (R45-7, D-824).
         self.fields["usual_workers"].queryset = workers.order_by(
-            "first_name", "last_name", "username"
+            "last_name", "first_name", "username"
         )
 
     @classmethod

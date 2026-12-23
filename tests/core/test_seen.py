@@ -47,13 +47,19 @@ def _page(kind: str, bureau) -> tuple[str, dict, dict, str]:
         found = factories.person()
         url = reverse("directory:person_update", args=[found.pk])
         return url, {"phone": PHONE}, {"email": EMAIL}, "Téléphone"
+    if kind == "sous-traitant":  # D-825
+        found = factories.subcontractor(factories.company(bureau))
+        url = reverse("subcontractors:edit", args=[found.pk])
+        return url, {"telephone": PHONE}, {"email": EMAIL}, "Téléphone"
     found = factories.company(bureau)
     url = reverse("directory:company_update", args=[found.pk])
     return url, {"telephone": PHONE}, {"email": EMAIL}, "Téléphone"
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("kind", ["client", "immeuble", "logement", "personne", "entreprise"])
+@pytest.mark.parametrize(
+    "kind", ["client", "immeuble", "logement", "personne", "entreprise", "sous-traitant"]
+)
 def test_the_second_correction_never_erases_the_first(two, bureau, kind):
     url, change, other, label = _page(kind, bureau)
 

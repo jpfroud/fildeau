@@ -41,7 +41,7 @@ def _page(client) -> str:
 def test_without_the_secret_the_page_says_absent_and_offers_no_activation(login_client, direction):
     """A-G19 (D-394) : l'état et l'action en mots simples, sans « secret » ni « runbook »."""
     page = _page(login_client(direction))
-    assert "<dt>Fournisseur des traceurs</dt><dd>pas encore branché</dd>" in page
+    assert "<dt>Fournisseur des traceurs</dt><dd>Pas encore branché</dd>" in page
     assert "Réception coupée" in page
     assert 'action="/geolocalisation/positions/activer/"' not in page
     # V-G15 (D-439) : la phrase décidée, sur la page même, sans mot d'informaticien.
@@ -52,7 +52,7 @@ def test_without_the_secret_the_page_says_absent_and_offers_no_activation(login_
 
 def test_with_the_secret_the_page_says_set_but_never_shows_it(login_client, direction, secret):
     page = _page(login_client(direction))
-    assert "<dd>branché</dd>" in page and BEARER not in page
+    assert "<dd>Branché</dd>" in page and BEARER not in page
     assert 'action="/geolocalisation/positions/activer/"' in page
     assert "Réception coupée" in page
 

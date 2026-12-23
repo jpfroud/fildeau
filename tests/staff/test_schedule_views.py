@@ -98,7 +98,7 @@ def test_nothing_changes_without_a_difference(login_client, direction, technicie
     assert WorkSchedule.objects.count() == 1
     assert AuditEntry.objects.filter(action="work_schedule.set").count() == 1
     page = _page(client.get(response.url))
-    assert "Rien n'a changé." in page
+    assert "Aucune modification." in page
 
 
 def test_a_wrong_date_is_refused(login_client, direction, technicien):

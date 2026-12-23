@@ -38,8 +38,9 @@ def size_limits() -> dict[str, str]:
 
 
 def active_accounts(*, other_than=()):
-    """Comptes actifs du personnel, par rôle (Direction, Bureau, Techniciens) puis par nom ;
-    jamais un sous-traitant : les étapes de ses chantiers décident de ses groupes (lot F11)."""
+    """Comptes actifs du personnel, par rôle (Direction, Bureau, Techniciens) puis dans l'ordre
+    des noms (D-824) ; jamais un sous-traitant : les étapes de ses chantiers décident de ses
+    groupes (lot F11)."""
     rank = Case(
         When(role="direction", then=Value(0)),
         When(role="bureau", then=Value(1)),
@@ -51,7 +52,7 @@ def active_accounts(*, other_than=()):
         .objects.staff()
         .filter(is_active=True)
         .exclude(pk__in=list(other_than))
-        .order_by(rank, "first_name", "last_name", "username")
+        .order_by(rank, "last_name", "first_name", "username")
     )
 
 

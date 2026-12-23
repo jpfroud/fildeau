@@ -283,7 +283,7 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     shown = page.locator("ul.shown-filters").get_by_role(
         "link", name=re.compile("^Retirer le filtre")
     )
-    expect(shown).to_have_text([re.compile("État : Toutes$"), re.compile("Adresse : Exemple$")])
+    expect(shown).to_have_text([re.compile(r"État\s: Toutes$"), re.compile(r"Adresse\s: Exemple$")])
     first, second = shown.nth(0).bounding_box(), shown.nth(1).bounding_box()
     assert first["height"] >= 44 and second["height"] >= 44
     assert screen != "440" or first["y"] == second["y"]

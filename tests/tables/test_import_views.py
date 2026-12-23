@@ -88,8 +88,8 @@ def test_the_import_page_shows_each_kind_and_its_templates(boss):
             assert reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}) in page
     # D-646 : sous le formulaire, la limite plus courte des interventions.
     assert (
-        "Au plus 5\u202f000 lignes (2\u202f000 pour «\u00a0Interventions sans bon\u00a0») et 5 Mo, "
-        "un fichier Excel ou CSV."
+        "Au plus 5\u202f000 lignes (2\u202f000 pour «\u00a0Interventions sans bon\u00a0») "
+        "et 5\u00a0Mo, un fichier Excel ou CSV."
     ) in page
 
 

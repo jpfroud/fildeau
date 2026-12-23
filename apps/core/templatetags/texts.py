@@ -118,14 +118,25 @@ def keep_number(street) -> str:
     return f"{head}\u00a0{last}"
 
 
-# Espaces d'une durée (« 1 h 30 », « 45 min »), d'une part (« 74 % ») et de la ponctuation double :
-# insécables à l'écran.
-_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b|%)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
+# Espaces insécables (D-425, D-826), les mêmes règles que ``core/static/core/spacing.js`` pour les
+# pages : ``tests/e2e/test_spacing.py`` compare les deux.
+_UNBROKEN = re.compile(
+    r"(?<=\d) (?=(?:h|min|Ko|Mo|Go|mm|cm|km|kg|m)(?![a-zà-ÿ²³0-9])|%)"  # « 7 h », « 20 Mo »
+    r"|(?<=\d h) (?=\d\d(?!\d))"  # « 7 h 35 »
+    r"|(?<!\s) (?=[:;?!»])|(?<=«) (?=\S)"  # ponctuation double, « guillemets »
+    r"|(?<=\d) (?=– \d)|(?<=\d –) (?=\d)"  # « 10:00 – 15:30 »
+    r"|(?<=\b[Éé]tage) (?=-?\d)"  # « étage 1 »
+    r"|(?:(?<=\b[DdAa]u)|(?<=\b[Ll]e)) (?=\d\d\.\d\d)"  # « du 02.12.2026 »
+    r"|(?<=\b\d{4}) (?=[A-ZÀ-Ý][a-zà-ÿ])"  # « 1200 Genève »
+    r"|(?<=CHF) (?=-?\d)"
+)
 
 
 @register.filter
 def unbroken(text) -> str:
-    """Le même texte, sans coupure au milieu d'une durée ni avant « % » ou « : » (D-425). À l'écran
+    """Le même texte, sans coupure au milieu d'une durée, d'une plage, d'un nombre et de son unité,
+    ni avant « : » (D-425, D-826). Toutes les pages le font aussi au chargement ; ce filtre sert au
+    PDF et aux textes qui doivent l'avoir sans script. À l'écran et au PDF
     seulement : les exports et le journal gardent leurs espaces ordinaires."""
     return _UNBROKEN.sub("\u00a0", str(text or ""))
 

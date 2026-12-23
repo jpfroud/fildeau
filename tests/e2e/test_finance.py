@@ -155,8 +155,10 @@ def _field_safe(page: Page) -> None:
 
 def _classify(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}?onglet=etapes")
-    page.get_by_role("button", name=re.compile(rf"^Classer à facturer : {re.escape(text)}")).click()
-    expect(page.get_by_text(re.compile("classé « À facturer »"))).to_be_visible()
+    page.get_by_role(
+        "button", name=re.compile(rf"^Classer à facturer\s: {re.escape(text)}")
+    ).click()
+    expect(page.get_by_text(re.compile(r"classé «\sÀ facturer\s»"))).to_be_visible()
 
 
 def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:
@@ -166,7 +168,7 @@ def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:
     page.get_by_label(_label("Montant (CHF)")).fill(amount)
     page.get_by_label(_label("Référence bexio (facultatif)")).fill(reference)
     page.get_by_role("button", name="Enregistrer l'acompte").click()
-    expect(page.get_by_text(re.compile(r"^Acompte de CHF .+ enregistré\.$"))).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^Acompte de CHF\s.+ enregistré\.$"))).to_be_visible()
 
 
 def _budget(page: Page, sheet: str, hours: str) -> None:
@@ -200,7 +202,7 @@ def _finish(page: Page, sheet: str, rank: int) -> None:
         page.locator(".ws-step").nth(rank - 1).locator(".ws-gestures > summary").click()
     finish.click()
     reminder = page.get_by_role("button", name="Terminer quand même")
-    finished = page.get_by_text(re.compile(r"^Étape « .+ » terminée\.$"))
+    finished = page.get_by_text(re.compile(r"^Étape «\s.+\s» terminée\.$"))
     expect(reminder.or_(finished)).to_be_visible()
     if reminder.is_visible():
         reminder.click()
@@ -254,8 +256,8 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")
     expect(card).to_contain_text(f"réf. AC-{token}")
-    expect(card).to_contain_text(re.compile(r"Acomptes\s*CHF 3'000\.50"))
-    expect(card).to_contain_text(re.compile(r"Reste à facturer\s*CHF 41'999\.50"))
+    expect(card).to_contain_text(re.compile(r"Acomptes\s*CHF\s3'000\.50"))
+    expect(card).to_contain_text(re.compile(r"Reste à facturer\s*CHF\s41'999\.50"))
     expect(card).to_contain_text("En plus du devis : 1 travail supplémentaire à facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")

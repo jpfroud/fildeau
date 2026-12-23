@@ -67,8 +67,11 @@ def test_a_right_not_entered_leads_the_direction_to_it(
     target = f'<a href="{RIGHTS}?annee={monday.year}">Droit {monday.year} à saisir</a>'
     assert target in login_client(direction).get(reverse("staff:leave")).content.decode()
     page = login_client(bureau).get(reverse("staff:leave"))
-    assert f"Droit {monday.year} pas encore saisi" in _text(page)
+    assert f"Jours {monday.year} pas encore notés" in _text(page)
     assert RIGHTS not in page.content.decode()
+    # À la personne elle-même (R60) : « vos jours », jamais « droit ».
+    mine = login_client(technicien).get(reverse("staff:my_leave"), {"annee": monday.year})
+    assert f"Vos jours {monday.year} ne sont pas encore notés" in _text(mine)
 
 
 def test_a_special_leave_says_it_is_not_taken_from_the_balance(

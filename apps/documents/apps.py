@@ -25,7 +25,9 @@ class DocumentsConfig(AppConfig):
         history.register(boxes.place_documents)
         # Documents rangés sur la fiche d'une intervention, au bureau et au téléphone (R4).
         extensions.register_file_tiles(boxes.intervention_tiles)
-        # Documents de l'immeuble sous les plans et documents d'un chantier (D-289).
-        worksite_boxes.register(boxes.worksite_documents)
+        # Documents de l'immeuble parmi les plans et documents d'un chantier (D-289, R52-4), et
+        # « Ajouter à l'immeuble » dessous, au bureau.
+        worksite_boxes.register_papers(boxes.building_papers)
+        worksite_boxes.register(boxes.building_add)
         # Tuile et bloc « Documents récents » du tableau de bord (s1-13, D-282).
         library.register(boxes.LIBRARY)

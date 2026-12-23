@@ -504,6 +504,8 @@ class DocumentView:
     at: datetime
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
+    # Rangé ailleurs que dans le chantier (« Immeuble », R52-4) : ses gestes sont sur sa fiche.
+    origin: str = ""
 
     @property
     def icon(self) -> str:
@@ -904,6 +906,22 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
     )
 
 
+def _paper_view(paper, *, office: bool) -> DocumentView:
+    """Un document de l'immeuble (``boxes.papers``) dans la même liste que ceux du chantier."""
+    return DocumentView(
+        pk=paper.pk,
+        title=paper.title,
+        original_name=paper.original_name,
+        kind=DocumentKind.PLAN if paper.look == "plan" else DocumentKind.DOCUMENT,
+        look=paper.look,
+        url=paper.url,
+        at=timezone.localtime(paper.at),
+        has_prices=paper.has_prices if office else False,
+        team_visible=paper.team_visible if office else False,
+        origin=paper.origin,
+    )
+
+
 def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: dict, *, office):
     """Vue d'un travail : celle du terrain n'a ni état ni classement (FR-006, D-330)."""
     step = steps.get(work.step_id)
@@ -936,9 +954,12 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
     )
 
 
-def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool = False) -> Sheet:
+def sheet(
+    worksite: Worksite, user, today: date, documents, *, papers=(), history_all: bool = False
+) -> Sheet:
     """Fiche d'un chantier pour ``user`` ; ``documents`` : ceux qu'il peut ouvrir
-    (``access.field_documents``, le seul choix des documents, revue du plan R4) ;
+    (``access.field_documents``, le seul choix des documents, revue du plan R4) ; ``papers`` :
+    ceux de l'immeuble qu'il peut ouvrir (``boxes.papers``), dans les mêmes listes (R52-4) ;
     ``history_all`` : tout l'historique du bureau (« Voir tout », R-11)."""
     office = user.allows("office")
     row = rows(Worksite.objects.filter(pk=worksite.pk), today).get()
@@ -1070,6 +1091,8 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
         lines = outlook(step_views, today, active=summary.is_active)
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
     shown_documents = [_document_view(worksite, item, office=office) for item in documents]
+    shown_documents += [_paper_view(item, office=office) for item in papers]
+    shown_documents.sort(key=lambda item: item.at, reverse=True)
     # Membre de l'équipe d'une étape, chantier ni annulé ni facturé ; pour un sous-traitant,
     # chantier non terminé.
     can_send_document = (

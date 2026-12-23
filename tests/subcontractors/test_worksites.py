@@ -93,7 +93,7 @@ def test_without_a_step_the_list_says_what_to_expect(subcontractor_client):
 def test_the_record_is_the_field_record(subcontractor_client, bureau, subcontractor, technicien):
     site = make.worksite(bureau, name="Villa Une", team=[technicien])
     make.step(site, bureau, label="Carrelage", team=[subcontractor])
-    factories.document(bureau, building=site.building, team_visible=True)
+    factories.document(bureau, building=site.building, label="Notice", team_visible=True)
     for tab in ("", "etapes", "photos", "plans", "documents"):
         response = subcontractor_client.get(detail(site, tab))
         assert response.status_code == 200, tab
@@ -101,7 +101,8 @@ def test_the_record_is_the_field_record(subcontractor_client, bureau, subcontrac
         assert tab not in ("", "etapes") or "Carrelage" in page, tab
         for marker in make.OFFICE_MARKERS:
             assert marker not in page, (tab, marker)
-        assert "Documents de l&#x27;immeuble" not in page, tab
+        # Un document de l'immeuble, même montré à l'équipe : ni compté ni listé pour lui (R52-4).
+        assert "Documents (0)" in page and "Notice" not in page and "Immeuble" not in page, tab
         pages.assert_absent(page, HIDDEN, tab)
 
 

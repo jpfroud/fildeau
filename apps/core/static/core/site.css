@@ -7810,6 +7810,9 @@ p > .fin-recap-link { padding-inline: 0; }
 }
 .ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem 0.45rem; margin: 0.35rem 0 0; }
 .ws-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0; }
+/* « Ajouter à l'immeuble », sous la rangée des ajouts au chantier (R52-4, D-538). */
+.doc-building-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 1rem 0 1.25rem; }
+.doc-building-add .hint { margin: 0; }
 
 /* Panneau du bureau : client, devis, responsable, équipe en deux colonnes ; référence de facture. */
 .ws-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0 0 0.9rem; }

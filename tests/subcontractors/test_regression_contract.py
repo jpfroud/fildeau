@@ -80,11 +80,12 @@ def test_2_technician_sees_his_worksites_and_404_elsewhere(login_client, technic
     assert client.get(reverse("worksites:detail", args=[other.number])).status_code == 404
 
 
-def test_2_technician_detail_keeps_its_boxes(login_client, technicien, sites):
+def test_2_technician_detail_keeps_its_building_documents(login_client, bureau, technicien, sites):
     in_step = sites[2]
+    factories.document(bureau, building=in_step.building, label="Notice", team_visible=True)
     url = reverse("worksites:detail", args=[in_step.number])
     page = login_client(technicien).get(url, {"onglet": "documents"}).content.decode()
-    assert "Documents de l'immeuble" in page or "Documents de l&#x27;immeuble" in page
+    assert "Documents (1)" in page and "Notice" in page and "Immeuble" in page
 
 
 def test_2_technician_files_answer_as_before(login_client, bureau, technicien, sites):

@@ -65,7 +65,7 @@
   {% elif tab == "documents" %}
     {% include "worksites/_documents_tab.html" with items=sheet.documents kind="document" empty="Aucun document." %}
     {% include "worksites/_actions.html" %}
-    {# Lot F8 (D-289) : les documents de l'immeuble du chantier, rangés dans la rubrique. #}
+    {# « Ajouter à l'immeuble » (bureau) ; ses documents sont dans la liste (R52-4, D-289). #}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% else %}
     <section class="ws-steps-block" aria-labelledby="ws-steps-title">

@@ -1577,6 +1577,8 @@ div.errors ul.refused-links { margin: 0; padding: 0; list-style: none; }
 /* « Reprogrammer » (recette R12-2) : l'ancien rendez-vous au-dessus des jours vides. */
 .hint.previous-appointment { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; color: var(--text); overflow-wrap: anywhere; }
 .previous-appointment::before { flex: none; width: 1rem; height: 1rem; background-color: var(--cyan); }
+/* Échéance de l'entretien à planifier (R08-9) : la pastille, la date, puis si le jour est après. */
+.plan-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0 0 0.75rem; font-variant-numeric: tabular-nums; }
 p.hint:where(:has(+ :not(p, .hint-more, .button))) { margin-bottom: 0.9rem; }
 /* Au bureau, 70 à 80 caractères par ligne au plus (D-F1, D-607), sans laisser un mot seul sur la
    dernière ; au téléphone et sur une tablette tenue droite, toute la largeur (R-130). */
@@ -1606,6 +1608,9 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
   }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
+  /* Sous les colonnes, la marge de la dernière carte est perdue : la carte suivante la reprend
+     (« Intervenants habituels », R08-6). */
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section + div.section { margin-top: 1rem; }
 }
 /* « Nouvelle intervention » et sa correction (spéc. 023, D-468, D-792) : trois groupes dans l'ordre
    du téléphone. Dès 1024 px, deux colonnes : qui et où, puis la facture à gauche ; la demande, son

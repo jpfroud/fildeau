@@ -552,6 +552,32 @@ def test_a_due_stays_with_its_request_and_every_due_of_the_period_shows(bureau, 
     assert later[1]["state"] == Pill("Actif", "ok") and later[1]["created"] > today
 
 
+def test_a_late_visit_stays_until_it_is_planned(bureau, upkeep):
+    """R08-10, D-780 : sa demande attend toujours un rendez-vous, et son échéance est passée ;
+    elle reste, en tête, même si son entretien est arrêté depuis. L'échéance suivante d'un
+    entretien arrêté n'est plus là."""
+    today = upkeep
+    rule = factories.maintenance_rule(
+        bureau,
+        every=1,
+        unit="month",
+        first_due=today + timedelta(days=5),
+        subject="Contrôle mensuel",
+    )
+    generate.run(today)
+    visit = Occurrence.objects.get(rule=rule).intervention
+    before = today - timedelta(days=3)
+    Occurrence.objects.filter(rule=rule).update(due_date=before)
+    type(visit).objects.filter(pk=visit.pk).update(due_date=before)
+    row = _monthly(bureau, today, 30)[0]
+    assert row["due"] == before and row["state"] == Pill("Échéance dépassée", "overdue")
+    assert row["request"].text == visit.number and row["created"] == today
+    MaintenanceRule.objects.filter(pk=rule.pk).update(state=MaintenanceState.STOPPED)
+    assert [row["due"] for row in _monthly(bureau, today, 90)] == [before]
+    factories.force_status(visit, "terminee")
+    assert _monthly(bureau, today, 90) == []
+
+
 def test_the_file_takes_the_value_kept_for_the_export():
     """D-586 : la page montre « Intervention » (le rendez-vous, rien sans rendez-vous) ; le
     fichier garde « Date » et sa valeur, la date de « Suivi » (D-470), lue sous ``export_key``."""

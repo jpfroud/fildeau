@@ -124,7 +124,10 @@ def test_photos_are_reduced_without_position_and_documents_kept(media, technicie
 @pytest.mark.parametrize(
     ("upload", "fragment"),
     [
-        (lambda: SimpleUploadedFile("IMG_0002.HEIC", HEIC), "« IMG_0002.heic » est une photo HEIC"),
+        (
+            lambda: SimpleUploadedFile("IMG_0002.HEIC", HEIC),
+            "«\u00a0IMG_0002.heic\u00a0» est une photo HEIC",
+        ),
         (lambda: SimpleUploadedFile("script.pdf", b"<script>alert(1)</script>"), "script.pdf"),
         (lambda: SimpleUploadedFile("vide.pdf", b""), "vide.pdf"),
         (lambda: image("anime.gif", fmt="GIF"), "anime.gif"),

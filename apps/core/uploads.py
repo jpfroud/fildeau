@@ -48,11 +48,13 @@ TEXT_ADVICE = (
     "envoyez le PDF."
 )
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
+# Les guillemets restent avec leur mot (R10-9).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
-    "« {name} » est une photo HEIC (format de l'iPhone), que Fildeau ne lit pas. Envoyez-la "
-    "depuis le téléphone avec « Choisir des photos » : l'iPhone la convertit alors en JPEG. "
-    "Ou réglez l'iPhone sur « Le plus compatible » (Réglages > Appareil photo > Formats)."
+    "«\u00a0{name}\u00a0» est une photo HEIC (format de l'iPhone), que Fildeau ne lit pas. "
+    "Envoyez-la depuis le téléphone avec «\u00a0Choisir des photos\u00a0» : l'iPhone la convertit "
+    "alors en JPEG. Ou réglez l'iPhone sur «\u00a0Le plus compatible\u00a0» "
+    "(Réglages > Appareil photo > Formats)."
 )
 
 

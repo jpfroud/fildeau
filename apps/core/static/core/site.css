@@ -3484,7 +3484,7 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 
 /* Deux tuiles côte à côte : « Prendre une photo » et « Choisir des photos » (D-367). */
 .file-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; }
-.file-pair > .field .file-tile { max-width: none; }
+.file-pair > .field .file-tile { justify-content: flex-start; max-width: none; } /* icônes à la même hauteur (R10-8) */
 /* Une rangée de tuiles, puis une rangée d'aides : la même hauteur dans une rangée, qu'un titre ou
    une aide prenne une ligne ou trois (recette). */
 .file-pair > .field { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
@@ -6156,6 +6156,7 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
   color: var(--text);
   background: linear-gradient(180deg, rgba(2, 22, 34, 0.95), rgba(1, 15, 25, 0.95));
   border: 1px solid rgba(34, 211, 245, 0.5);
+  justify-content: flex-start; /* icônes et noms à la même hauteur dans une rangée (R10-8) */
   border-radius: var(--radius);
   box-shadow: 0 0 12px rgba(34, 211, 245, 0.16), inset 0 0 14px rgba(34, 211, 245, 0.05);
 }

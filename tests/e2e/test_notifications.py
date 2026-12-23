@@ -317,7 +317,8 @@ def test_the_bell_changes_in_place_and_urgent_screens_stay_quick(page: Page):
         page.goto(f"{BASE_URL}/notifications/")
         read_all = page.get_by_role("button", name="Tout marquer comme lu")
         if read_all.count():
-            read_all.click()
+            with page.expect_navigation():  # l'envoi vérifie d'abord la session (D-662)
+                read_all.click()
         page.goto(f"{BASE_URL}/")
         dot = page.locator("a.bell .bell-dot")
         expect(dot).to_be_hidden()

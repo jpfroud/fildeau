@@ -252,6 +252,14 @@
     var count = (pending.get(form) || 0) + delta;
     pending.set(form, count);
     var status = slot(form, "preparing");
+    if (!status && count > 0 && form.querySelector(".actions")) {
+      status = document.createElement("p");
+      status.className = "hint file-sending";
+      status.setAttribute("data-preparing", "");
+      status.setAttribute("role", "status");
+      status.textContent = "Préparation de la photo…";
+      form.querySelector(".actions").insertAdjacentElement("beforebegin", status);
+    }
     if (status) {
       status.hidden = count === 0;
     }
@@ -298,6 +306,109 @@
         setPreparing(form, -1);
       }
     });
+  });
+
+  /* Un fichier trop lourd se dit dès le choix, et rien ne part (R49-5, R49-6, D-845) : la limite et
+     la phrase sont celles du serveur, écrites dans le champ. Une photo que le téléphone allège ne
+     compte qu'au moment de l'envoi. La conversation et « Ajouter un document » ont leur contrôle. */
+  function heavy(input, atChoice) {
+    var most = Number(input.getAttribute("data-max-file"));
+    var mostVideo = Number(input.getAttribute("data-max-video")) || most;
+    var mostTotal = Number(input.getAttribute("data-max-total"));
+    var videos = (input.getAttribute("data-video-types") || "").split(",");
+    var sum = 0;
+    var found = "";
+    Array.prototype.forEach.call(input.files || [], function (file) {
+      if (atChoice && input.hasAttribute("data-reduce") && file.type.indexOf("image/") === 0) {
+        return;
+      }
+      var dot = file.name.lastIndexOf(".");
+      var video = (file.type && videos.indexOf(file.type) >= 0) || (dot > 0 && videos.indexOf(file.name.slice(dot).toLowerCase()) >= 0);
+      sum += file.size;
+      if (!found && file.size > (video ? mostVideo : most)) {
+        found = (input.getAttribute(video ? "data-too-large-video" : "data-too-large-file") || "")
+          .replace("{name}", function () { return file.name; }); // nom tel quel, « $& » compris
+      }
+    });
+    return found || (mostTotal && sum > mostTotal ? input.getAttribute("data-too-large-total") || "" : "");
+  }
+
+  function limited(form) {
+    return !form || form.matches(".chat-compose, [data-max-total]")
+      ? [] : Array.prototype.slice.call(form.querySelectorAll("input[type=file][data-max-file]"));
+  }
+
+  function tellHeavy(input, words) {
+    var place = input.closest(".file-tile") || input;
+    var note = place.nextElementSibling;
+    if (!note || !note.hasAttribute("data-heavy")) {
+      if (!words) {
+        return;
+      }
+      note = document.createElement("p");
+      note.className = "limit-note";
+      note.setAttribute("data-heavy", "");
+      note.setAttribute("role", "alert");
+      place.insertAdjacentElement("afterend", note);
+    }
+    note.textContent = words;
+  }
+
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.matches && input.matches("input[type=file][data-max-file]") && limited(input.form).indexOf(input) >= 0) {
+      tellHeavy(input, heavy(input, true));
+    }
+  });
+
+  document.addEventListener("submit", function (event) {
+    var first = null;
+    limited(event.target).forEach(function (input) {
+      var words = heavy(input, false);
+      tellHeavy(input, words);
+      first = first || (words ? input : null);
+    });
+    if (first) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      first.focus();
+      (first.closest(".file-tile") || first).scrollIntoView({ block: "center" });
+    }
+  }, true);
+
+  /* Envoi ordinaire d'un fichier : la page dit qu'il part et combien il pèse, jusqu'à la réponse. */
+  window.addEventListener("submit", function (event) {
+    var form = event.target;
+    var sum = 0;
+    if (event.defaultPrevented) {
+      return;
+    }
+    limited(form).forEach(function (input) {
+      Array.prototype.forEach.call(input.files || [], function (file) { sum += file.size; });
+    });
+    if (!sum) {
+      return;
+    }
+    var line = form.querySelector("[data-file-sending]") || document.createElement("p");
+    var weight = sum < 1000 * 1024
+      ? Math.max(Math.round(sum / 1024), 1) + "\u00a0Ko"
+      : (sum / (1024 * 1024)).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + "\u00a0Mo";
+    line.className = "hint file-sending";
+    line.setAttribute("data-file-sending", "");
+    line.setAttribute("role", "status");
+    if (!line.parentNode) {
+      var actions = form.querySelector(".actions");
+      if (actions) {
+        actions.insertAdjacentElement("beforebegin", line);
+      } else {
+        form.appendChild(line);
+      }
+    }
+    line.textContent = "Envoi en cours… " + weight + ". Gardez cette page ouverte.";
+  });
+
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("[data-file-sending]").forEach(function (line) { line.remove(); });
   });
 
   /* Rien ne part pendant la préparation (avant HTMX, en phase de capture). */

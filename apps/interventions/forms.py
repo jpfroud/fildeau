@@ -7,13 +7,14 @@ il est alors repris s'il est déjà connu, ou créé à l'enregistrement (D-023 
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.uploads import size_attrs
 from apps.directory import addresses, normalize, pickers
 from apps.directory import services as directory
 from apps.directory.forms import PhoneField, clean_postal_code
 from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
 from . import attachments
-from .models import MAX_SUBJECT, AttachmentKind, ContactRole, Priority
+from .models import MAX_ATTACHMENT_SIZE, MAX_SUBJECT, AttachmentKind, ContactRole, Priority
 from .text import squeeze
 
 KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
@@ -364,6 +365,9 @@ class RequestUpdateForm(RequestForm):
 # Pièces jointes ----------------------------------------------------------------------------
 
 ACCEPTED_FILES = "application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+# Un fichier trop lourd est refusé dès le choix (D-845). La photo d'un bon est allégée avant
+# l'envoi, comme sur le terrain ; pas les autres documents, où un plan doit rester net.
+FILE_ATTRS = {"accept": ACCEPTED_FILES, **size_attrs(MAX_ATTACHMENT_SIZE)}
 FILES_HINT = "PDF ou image JPEG, PNG ou WebP ; 20 Mo au plus par fichier."
 
 
@@ -375,7 +379,7 @@ class MultipleFileField(forms.FileField):
     """Plusieurs fichiers dans un seul champ ; liste vide si aucun."""
 
     def __init__(self, *args, **kwargs):
-        kwargs.setdefault("widget", MultipleFileInput(attrs={"accept": ACCEPTED_FILES}))
+        kwargs.setdefault("widget", MultipleFileInput(attrs=dict(FILE_ATTRS)))
         super().__init__(*args, **kwargs)
 
     def clean(self, data, initial=None):
@@ -411,7 +415,7 @@ class AttachmentForm(forms.Form):
         label="Bon de travail",
         required=False,
         help_text=f"{FILES_HINT} {BON_SEEN}",
-        widget=forms.FileInput(attrs={"accept": ACCEPTED_FILES}),
+        widget=forms.FileInput(attrs={**FILE_ATTRS, "data-reduce": ""}),
     )
     documents = MultipleFileField(
         label="Autres documents",

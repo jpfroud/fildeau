@@ -1709,6 +1709,12 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
    une rangée alignée, elle a sa ligne, au-dessus de l'aide et de l'erreur. */
 .limit-note { margin: 0.3rem 0 0; color: var(--amber-text); font-size: 0.9rem; }
 .limit-note:empty { position: absolute; }
+.ts-late-count { white-space: nowrap; }
+.file-sending { margin: 0.6rem 0; }
+/* Un fichier s'envoie : une lueur passe, la page travaille (R49-5). */
+.file-sending[data-file-sending]::before { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.45em; border: 2px solid var(--edge-strong); border-top-color: var(--cyan); border-radius: 999px; vertical-align: -0.1em; animation: file-sending 0.9s linear infinite; }
+@keyframes file-sending { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .file-sending[data-file-sending]::before { animation: none; } }
 .field-row.aligned > .field:has(> .limit-note:not(:empty)) { grid-row: span 5; }
 /* Choix groupés refusés (D-609) : le titre du groupe en rouge et le message juste dessous, avant les
    choix ; des ronds ne se colorent pas comme le bord d'un champ. */
@@ -2745,7 +2751,8 @@ table.planning th[scope="row"] .hint,
 .emp-balance-cell { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.2rem; padding: 0.7rem 0.5rem; text-align: center; }
 .emp-balance-cell + .emp-balance-cell { border-left: 1px solid var(--edge); }
 .emp-balance-label { color: #d4e0e9; font-size: 0.875rem; }
-.emp-balance strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 24rem) { .emp-balance .emp-balance-cell { padding-inline: 0.2rem; } .emp-balance .emp-balance-cell strong { font-size: 1.05rem; } }
+.emp-balance strong { white-space: nowrap; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .emp-taken { color: var(--green-text); }
 .emp-left { color: var(--cyan); }
 /* Demandes de congé (B-F17, D-426) : une carte par demande, l'état toujours en haut à droite, puis
@@ -2838,6 +2845,13 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
      son nom reste lu par les lecteurs d'écran. */
   .emp-doc-remove { width: 44px; min-width: 44px; padding: 0; justify-content: center; gap: 0; }
   .emp-doc-remove-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (max-width: 20rem) {
+  /* 320 px (R49-3) : la sorte du document se lit en entier ; la rangée reste le lien, sans flèche. */
+  .emp-doc .doc-row { grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0.6rem; padding-right: 0.5rem; }
+  .emp-doc .doc-row::after { display: none; }
+  .emp-doc .doc-tile { width: 2.4rem; height: 2.4rem; }
+  .emp-doc .doc-row-title { display: block; overflow: visible; font-size: 1rem; }
 }
 .emp-no-health { margin: 0; font-weight: 600; }
 .emp-doc-named { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
@@ -2987,7 +3001,7 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 @media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
 /* « Ajouter un employé » : le taux seulement à temps partiel (R45-2). */
 .request-form:has(input[name="working_time"][value="plein"]:checked) .emp-part-rate { display: none; }
-.emp-to-complete { margin-block: 1rem; }
+.content .emp-to-complete { margin-block: 1rem; }
 .profile-photo > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .emp-short-form > :first-child { margin-top: 0; }
 /* Ce qui se déplie (jours fériés, code QR) : le chevron des autres pages, pas le triangle du
@@ -4705,6 +4719,8 @@ table.planning td.lane { position: relative; }
 /* La hauteur de sa case, jamais plus : les 44 px d'un lien de tableau dépassaient sous la dernière
    rangée, et une barre de défilement se posait sur le planning. */
 .slots a { display: block; height: 100%; min-height: 0; }
+/* Demi-journée où un temps partiel ne travaille pas : hachurée claire, comme un jour fermé (R44-1). */
+.slots > .is-off { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.09) 6px 12px); }
 .lane .bars { position: relative; pointer-events: none; }
 .lane .bars > .bar { pointer-events: auto; }
 @media (hover: hover) {
@@ -9419,6 +9435,12 @@ button.chat-head-action { box-shadow: none; }
 .ts-request-link .badge { margin-left: 0.3rem; }
 .ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
 .ts-differs { overflow-wrap: anywhere; }
+@container (max-width: 23.99rem) {
+  /* Téléphone étroit (R44-8) : quatre jours, puis trois ; « 10 h 30 » tient sur une ligne et
+     « Congé » ne touche plus « Fermé ». */
+  .ts-row > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ts-strip-value { white-space: nowrap; }
+}
 @container (max-width: 18.99rem) {
   /* Très étroit (320 px) : le geste passe sous le nom, qui garde toute la largeur. */
   .ts-row .ts-who { padding-right: 0; }

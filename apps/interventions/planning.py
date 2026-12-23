@@ -867,6 +867,19 @@ class Row:
     bars: list[Bar] = field(default_factory=list)
     presence: object = None  # état du jour (D-181), lu pour le tableau de bord seulement
     absences: tuple = ()  # ses absences de la semaine (D-626), pour la semaine au téléphone
+    # Les jours montrés, avec le matin puis l'après-midi où un temps partiel ne travaille pas
+    # (constat R44-1, FR-031 de 015).
+    halves: tuple[tuple[date, bool, bool], ...] = ()
+
+    @property
+    def off_text(self) -> str:
+        """« ven., mer. après-midi » : pour les lecteurs d'écran, sous son nom ; vide sinon."""
+        found = []
+        for day, morning, afternoon in self.halves:
+            if morning or afternoon:
+                part = "" if morning and afternoon else " matin" if morning else " après-midi"
+                found.append(f"{WEEKDAYS[day.weekday()]}{part}")
+        return ", ".join(found)
 
     @property
     def lines(self) -> int:
@@ -1286,6 +1299,7 @@ def office_week(
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.absences = tuple(away.get(row.worker.pk, ()))
+        row.halves = _halves_off(row.worker.pk, week)
         row.bars = [
             _with_absence(bar, row, week)
             for bar in _bars(
@@ -1334,6 +1348,17 @@ def _with_absence(bar: Bar, row: Row, week: OfficeWeek) -> Bar:
     if off is None:
         return bar
     return replace(bar, absent=off.sentence(row.marker.name if row.marker else str(row.worker)))
+
+
+def _halves_off(worker_id: int, week: OfficeWeek) -> tuple[tuple[date, bool, bool], ...]:
+    """Les demi-journées où cette personne ne travaille jamais, un jour où l'entreprise ouvre : un
+    jour fermé l'est pour tous, son titre le dit déjà."""
+    found = []
+    for day in week.shown:
+        half = week.worked.of(worker_id, day)
+        closed = day in week.holidays
+        found.append((day, not half.morning and not closed, not half.afternoon and not closed))
+    return tuple(found)
 
 
 def _away_on(row: Row, span: Appointment, day: date, worked) -> str:

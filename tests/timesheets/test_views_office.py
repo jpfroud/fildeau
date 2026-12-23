@@ -508,7 +508,7 @@ def test_older_weeks_still_to_validate_are_listed(clock, login_client, direction
     assert "Pas encore validées :" in page
     assert f'href="{WEEK_URL}?semaine=2026-12-21">' in page
     assert f'href="{WEEK_URL}?semaine=2026-12-28">' in page
-    assert "2 personnes</li>" in page
+    assert "2 personnes</span></li>" in page
     weeks.validate([worker.pk, worker_b.pk], WEEK, actor=direction)
     page = _page(client.get(WEEK_URL))
     assert "?semaine=2026-12-21" not in page and "?semaine=2026-12-28" in page

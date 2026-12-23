@@ -15,7 +15,15 @@ from .decoding import BUSY, UNREADABLE, decoding_turn, reduced
 from .logo import LONGEST_SIDE, MAX_PIXELS, MAX_SIDE
 from .models import SiteSettings
 from .seen import SeenMixin
-from .uploads import IMAGES, MEGABYTE, CheckedFile, check_file, generated_name, save_upload
+from .uploads import (
+    IMAGES,
+    MEGABYTE,
+    CheckedFile,
+    check_file,
+    generated_name,
+    save_upload,
+    size_attrs,
+)
 
 # La colonne admet 100 lettres ; au-delà de 80, le nom ne tient plus en trois lignes dans le menu.
 MAX_NAME = 80
@@ -49,6 +57,7 @@ class SiteSettingsForm(SeenMixin, forms.Form):
         # La tuile parle d'une image, pas d'une photo (« Aucune image choisie »).
         widget=forms.FileInput(
             attrs={"accept": ",".join(sorted(IMAGES.values())), "data-file-noun": "image"}
+            | size_attrs(MAX_LOGO_SIZE, images_only=True)
         ),
     )
     remove_logo = forms.BooleanField(label="Retirer le logo actuel", required=False)

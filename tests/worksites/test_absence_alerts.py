@@ -4,6 +4,7 @@ Recette R46-4 (D-649) : la demande de congé montre, avant « Accepter », le tr
 jours-là, avec un lien vers chacun, et le congé accepté le garde tant qu'il reste à redonner."""
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
@@ -87,10 +88,11 @@ def test_the_leave_request_lists_the_work_planned_before_accepting(
     page = _page(client.get(reverse("staff:leave")))
     assert page.count("Déjà prévu ces jours-là") == 1
     assert f'<a href="{reverse("interventions:detail", args=[intervention.number])}">' in page
-    assert f"L'intervention {intervention.number}</a>, le " in page
+    read = re.sub(r"<[^>]+>", "", page)  # le numéro est gardé entier, le lieu suit (D-842)
+    assert re.search(rf"L'intervention {intervention.number}, [^<]*, le [a-z]+ \d", read)
     assert f'<a href="{reverse("planning:meeting", args=[meeting.pk])}">' in page
-    assert "Le rendez-vous « Visite fictive »</a>, le " in page
-    assert f"L'étape « Gros œuvre » du chantier {site.number}</a>, du " in page
+    assert re.search(r"Le rendez-vous « Visite fictive »(, [^<]+)?, le ", read)
+    assert re.search(rf"L'étape « Gros œuvre » du chantier {site.number}(, [^<]+)?, du ", read)
     assert later.number not in page and other.number not in page
     # Accepté, le congé garde la liste tant que le travail n'est pas redonné.
     client.post(reverse("staff:leave_accept", args=[asked.pk]))

@@ -19,11 +19,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
-from apps.core import office_files
+from apps.core import office_files, video
 from apps.core.search import containing, full_text, matching, words
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
+from apps.core.uploads import size_attrs
 from apps.directory.forms import PhoneField
 from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
@@ -36,7 +37,8 @@ from apps.interventions.forms import (
     MultipleFileField,
     MultipleFileInput,
 )
-from apps.interventions.forms_field import PHOTO_TYPES
+from apps.interventions.forms_field import PHOTO_ATTRS
+from apps.interventions.models import MAX_ATTACHMENT_SIZE
 from apps.interventions.planning import name_order
 
 from . import crew, services, shift
@@ -316,7 +318,8 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
     cover_upload = forms.FileField(
         label="Photo du chantier",
         required=False,
-        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        widget=forms.FileInput(attrs=dict(PHOTO_ATTRS)),
+        help_text="JPEG, PNG ou WebP, 20 Mo au plus.",
     )
 
     def __init__(self, *args, worksite=None, **kwargs):
@@ -870,7 +873,7 @@ class PhotosMixin:
 
 
 # ``hx-preserve`` : quand la page revient avec un refus, HTMX y garde le champ et ses fichiers.
-_PHOTOS = {"accept": PHOTO_TYPES, "data-reduce": "", "hx-preserve": "true"}
+_PHOTOS = {**PHOTO_ATTRS, "hx-preserve": "true"}
 
 
 def _camera(label):
@@ -1147,7 +1150,12 @@ class DocumentAddForm(DocumentForm):
         label="Choisir des fichiers",
         help_text=office_files.HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
-        widget=MultipleFileInput(attrs={"accept": office_files.ACCEPT}),
+        widget=MultipleFileInput(
+            attrs={
+                "accept": office_files.ACCEPT,
+                **video.size_attrs(office_files.DOCUMENT_MAX_SIZE),
+            }
+        ),
     )
 
     field_order = ["uploads", "is_plan", "label", "has_prices", "visibility"]
@@ -1192,7 +1200,9 @@ class TeamDocumentForm(OnceForm):
         label="Choisir un fichier",
         help_text=TEAM_HINT,
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.FileInput(attrs={"accept": TEAM_TYPES}),
+        widget=forms.FileInput(
+            attrs={"accept": TEAM_TYPES, "data-reduce": "", **size_attrs(MAX_ATTACHMENT_SIZE)}
+        ),
     )
     label = forms.CharField(
         label="Titre",  # une seule règle, « Titre » (R-65)

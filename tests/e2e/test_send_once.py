@@ -177,7 +177,7 @@ def test_an_ordinary_form_sent_comes_back_with_a_fresh_token(new_context):
         entry.locator("summary").click()
         entry.get_by_role("button", name=re.compile("^Confirmer le retrait")).click()
         _message(phone, "Heures supplémentaires retirées.")
-        expect(entry).to_have_count(0)
+        expect(entry).to_have_class("is-removed")  # lisibles, barrées (D-841)
 
 
 def test_a_form_without_a_token_comes_back_as_it_was(new_context):

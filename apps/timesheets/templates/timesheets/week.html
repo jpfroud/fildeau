@@ -13,7 +13,7 @@
   {% if late.weeks %}
     <div class="notice ts-late">
       <p>Pas encore validées&nbsp;:</p>
-      <ul>{% for item in late.weeks %}<li><a href="{% url 'timesheets:week' %}?semaine={{ item.monday|date:'Y-m-d' }}">Semaine du {{ item.dates }}</a>{% dot %}{{ item.count }} personne{{ item.count|pluralize }}</li>{% endfor %}</ul>
+      <ul>{% for item in late.weeks %}<li><a href="{% url 'timesheets:week' %}?semaine={{ item.monday|date:'Y-m-d' }}">Semaine du {{ item.dates }}</a>{% dot %}<span class="ts-late-count">{{ item.count }} personne{{ item.count|pluralize }}</span></li>{% endfor %}</ul>
       {% if late.more %}<p>Et {{ late.more }} semaine{{ late.more|pluralize }} plus récente{{ late.more|pluralize }}.</p>{% endif %}
     </div>
   {% endif %}

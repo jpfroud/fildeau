@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from apps.core.durations import DurationField
 from apps.core.seen import reopen
 from apps.core.submissions import OnceForm
+from apps.core.uploads import size_attrs
 
 from . import attachments, photos
 from .counted import parse_minutes
@@ -29,6 +30,7 @@ from .fieldwork import (
 )
 from .forms import MultipleFileField, MultipleFileInput
 from .models import (
+    MAX_ATTACHMENT_SIZE,
     MAX_DAY_MINUTES,
     MAX_REMARK,
     MAX_SIGNER_NAME,
@@ -248,7 +250,12 @@ class MaterialForm(FieldForm, MaterialFields):
 
 
 # ``hx-preserve`` : quand la page revient avec un refus, HTMX y garde le champ et ses fichiers.
-_PHOTOS = {"accept": PHOTO_TYPES, "data-reduce": "", "hx-preserve": "true"}
+PHOTO_ATTRS = {
+    "accept": PHOTO_TYPES,
+    "data-reduce": "",
+    **size_attrs(MAX_ATTACHMENT_SIZE, images_only=True),
+}
+_PHOTOS = {**PHOTO_ATTRS, "hx-preserve": "true"}
 
 
 class PhotoForm(FieldForm):
@@ -407,7 +414,7 @@ class VisitForm(FieldForm):
     photo = forms.FileField(
         label="Photo",
         required=False,
-        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        widget=forms.FileInput(attrs=dict(PHOTO_ATTRS)),
         help_text="Par exemple la pièce à commander, ou l'accès fermé.",
     )
     proof = forms.ChoiceField(

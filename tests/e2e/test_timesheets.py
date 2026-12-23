@@ -283,7 +283,9 @@ def test_the_technician_notes_hours_and_asks_for_a_correction(new_context):
     entry.locator("summary").click()
     entry.get_by_role("button", name=re.compile("^Confirmer le retrait")).click()
     _message(phone, "Heures supplémentaires retirées.")
-    expect(phone.locator(".ts-overtime-list > li", has_text=note)).to_have_count(0)
+    # Retirées, elles restent lisibles, barrées et sans « Retirer » (constat R43-2, D-841).
+    expect(entry).to_have_class("is-removed")
+    expect(entry.locator("summary")).to_have_count(0)
     _no_office_word(phone)
 
 

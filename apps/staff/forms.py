@@ -15,6 +15,7 @@ from django.utils.html import format_html
 
 from apps.accounts.forms import AccountCreateForm, fill_username, follow_names, require_names
 from apps.core.seen import SeenMixin
+from apps.core.uploads import size_attrs
 from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.directory.forms import PhoneField
 from apps.interventions import photos as field_photos
@@ -25,6 +26,7 @@ from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
 from . import holidays, leave, schedules
 from .models import (
     ACTIVITY_RATES,
+    DOCUMENT_MAX_SIZE,
     KIND_LABELS,
     RETENTION_YEARS,
     YEARS,
@@ -124,7 +126,13 @@ class EmployeeForm(SeenMixin, CardFields):
     photo = forms.FileField(
         label="Photo",
         required=False,
-        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES}),
+        widget=forms.FileInput(
+            attrs={
+                "accept": PHOTO_TYPES,
+                "data-reduce": "",
+                **size_attrs(DOCUMENT_MAX_SIZE, images_only=True),
+            }
+        ),
         help_text="JPEG, PNG ou WebP, 20 Mo au plus.",
     )
     consent = forms.BooleanField(
@@ -172,7 +180,6 @@ class NewEmployeeForm(AccountCreateForm, CardFields):
     """« Ajouter un employé » : la personne et sa connexion, d'une page (E-G11, D-427) ; plein
     temps ou temps partiel (constat R45-2, D-843) : les jours de travail se cochent ensuite."""
 
-    optional_fields = (*CardFields.optional_fields, "activity_rate")
     FULL, PART = "plein", "partiel"
 
     working_time = forms.ChoiceField(
@@ -223,7 +230,9 @@ class DocumentForm(forms.Form):
     )
     file = forms.FileField(
         label="Choisir un fichier",
-        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=forms.FileInput(
+            attrs={"accept": DOCUMENT_TYPES, "data-reduce": "", **size_attrs(DOCUMENT_MAX_SIZE)}
+        ),
         help_text="PDF ou image, 20 Mo au plus.",
         error_messages={"required": "Choisissez un fichier."},
     )

@@ -41,6 +41,19 @@ TOO_LARGE_FILE = (
     "Le fichier « {name} » dépasse {limit} : réduisez-le, ou envoyez un PDF en plusieurs parties."
 )
 TOO_LARGE_IMAGE = "L'image « {name} » dépasse {limit} : choisissez-en une plus légère."
+
+
+def size_attrs(max_size: int, *, images_only: bool = False) -> dict[str, str]:
+    """La limite d'un champ de fichier et sa phrase, écrites dans le champ : la page refuse un
+    fichier trop lourd dès le choix, avec les mots du serveur, qui refait le contrôle
+    (core/field.js ; constats R49-5 et R49-6, D-845)."""
+    text = TOO_LARGE_IMAGE if images_only else TOO_LARGE_FILE
+    return {
+        "data-max-file": str(max_size),
+        "data-too-large-file": text.format(name="{name}", limit=f"{max_size // MEGABYTE} Mo"),
+    }
+
+
 # Une lettre Word ou semblable, reconnue à son nom : l'erreur la plus courante (R52-3, D-694).
 TEXTS = frozenset({".doc", ".docx", ".docm", ".odt", ".rtf", ".pages"})
 TEXT_ADVICE = (

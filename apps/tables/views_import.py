@@ -44,7 +44,14 @@ class ImportForm(forms.Form):
     )
     fichier = forms.FileField(
         label="Fichier (Excel ou CSV)",
-        widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"}),
+        widget=forms.FileInput(
+            attrs={
+                "accept": ".xlsx,.csv",
+                "data-max-file": str(uploads.MAX_BYTES),
+                "data-too-large-file": uploads.TOO_BIG,
+            }
+        ),
+        help_text="5 Mo au plus.",
         error_messages={"required": "Choisissez un fichier.", "empty": "Ce fichier est vide."},
     )
     jeton = forms.CharField(required=False, widget=forms.HiddenInput)

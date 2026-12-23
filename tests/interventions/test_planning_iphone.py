@@ -214,7 +214,7 @@ def test_the_absence_form_is_open_after_an_error(office, bureau, technicien):
     assert "L'absence n'est pas enregistrée" in page
 
 
-def test_the_absence_form_is_open_when_nothing_is_listed(office):
+def test_the_absence_form_is_open_when_nothing_is_listed(office, technicien):
     page = office.get(reverse("planning:absences")).content.decode()
     assert ADD_FORM in page
     assert "Aucune absence en cours ni à venir." in page

@@ -26,6 +26,7 @@ n'apprend jamais l'état d'un travail : le refus du retrait à son auteur ne le 
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.core.audit import record
@@ -116,6 +117,22 @@ def removable(worksite: Worksite, work: ExtraWork, user) -> bool:
     if user.allows("office"):
         return not settled(worksite, work)
     return work.author_id == user.pk and work.state == ExtraWorkState.TO_CLASSIFY
+
+
+def to_decide(worksite_ids) -> dict[int, int]:
+    """Nombre de travaux « À classer » de ces chantiers, annulés exclus (R35-1, D-805) : ce que le
+    bureau doit encore décider ; une seule requête. Jamais montré au terrain (D-330)."""
+    return dict(
+        ExtraWork.objects.filter(
+            worksite_id__in=worksite_ids,
+            worksite__cancelled_at__isnull=True,
+            removed_at__isnull=True,
+            state=ExtraWorkState.TO_CLASSIFY,
+        )
+        .order_by()
+        .values_list("worksite_id")
+        .annotate(count=Count("pk"))
+    )
 
 
 def _locked(worksite: Worksite) -> Worksite:

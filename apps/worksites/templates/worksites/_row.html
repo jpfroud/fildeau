@@ -8,6 +8,7 @@
     {% if card.client %}<span class="ws-row-client i-user"><span class="visually-hidden">Client :</span> <span class="ws-row-client-name">{{ card.client }}</span></span>{% endif %}
     {% if card.focus %}<span class="ws-row-focus">{{ card.focus }}</span>{% endif %}
     {% if card.focus_late %}<span class="ws-row-late i-alert">{{ card.focus_late }}</span>{% endif %}
+    {% if card.to_decide %}<span class="ws-row-decide i-plus">{{ card.to_decide }}</span>{% endif %}
   </span>
   <span class="ws-row-progress">
     {% include "worksites/_progress.html" with card=card %}

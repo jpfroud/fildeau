@@ -1,4 +1,16 @@
 {% load texts worksite_hooks %}{# « Chantiers terminés (n) » en tête de « À facturer » (FR-060) : chacun mène à sa fiche, où le bureau saisit la référence de facture. Lot F7 : ses travaux supplémentaires « À facturer » et « À classer » (« à décider » ici, mots de la relecture du bureau, G9, D-443), et le lien « Récapitulatif » à côté de la ligne, jamais dedans (constat 2.3) ; à part, les chantiers facturés dont la facture ne comprend pas un travail : à décider, ou à facturer en plus (D-331, D-673). Lot F13 : sous un chantier, sa facture bexio (worksite_invoice_notes). Nombres lus au rendu de cette boîte seulement (constat 4.1). #}
+{# Avant eux, les travaux en plus que le bureau doit encore classer sur les chantiers pas terminés (R35-1, D-805). #}
+{% with waiting=box.context.lines.to_decide %}{% if waiting %}
+  <section class="card ws-to-decide" aria-labelledby="travaux-a-decider">
+    <h2 id="travaux-a-decider" class="card-title i-plus">Travaux supplémentaires à décider ({{ box.context.lines.to_decide_count }})</h2>
+    <p class="hint">Sur des chantiers pas encore terminés&nbsp;: à facturer ou non&nbsp;?</p>
+    <ul class="dash-rows">
+      {% for item in waiting %}
+        <li><a class="dash-row" href="{{ item.url }}"><span class="dash-row-text"><span class="dash-row-title">{{ item.name }}</span> <span class="dash-row-sub">{{ item.number }}{% dot %}{{ item.text }}</span></span><span class="status status--warn">À décider</span></a></li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}{% endwith %}
 <section class="card ws-to-invoice" aria-labelledby="chantiers-a-facturer">
   <h2 id="chantiers-a-facturer" class="card-title i-helmet">Chantiers terminés ({{ box.context.cards|length }})</h2>
   {% if box.context.cards %}

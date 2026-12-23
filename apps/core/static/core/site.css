@@ -7866,6 +7866,9 @@ p > .fin-recap-link { padding-inline: 0; }
 .ws-row-focus { color: #e3edf4; font-size: 0.85rem; overflow-wrap: anywhere; }
 .ws-row-main > .ws-row-late { display: flex; align-items: center; gap: 0.35rem; color: var(--danger-text); font-size: 0.85rem; font-weight: 600; }
 .ws-row-late::before { flex: none; width: 0.95rem; height: 0.95rem; background-color: #ff4b4b; }
+/* Au bureau, travaux supplémentaires à décider (R35-1, D-805), la couleur d'« À décider ». */
+.ws-row-main > .ws-row-decide { display: flex; align-items: center; gap: 0.35rem; color: #ffd479; font-size: 0.85rem; font-weight: 600; }
+.ws-row-decide::before { flex: none; width: 0.95rem; height: 0.95rem; background-color: #ffd479; }
 /* L'état est dans la case de l'avancement : sa propre colonne dès la tablette ; au téléphone
    (B-G16), à droite de la barre, ou dessous quand les deux ne tiennent pas (« En préparation »
    à 360 px). À côté du nom, il laisserait 90 px au nom à 390 px. */
@@ -8263,11 +8266,11 @@ html:has(> .viewer) { background: #000000; }
    22.12.2026) : le nom entier et sa pastille sur la première rangée, le détail dessous sur toute
    la largeur, au lieu d'un texte serré à côté de la pastille. */
 @media (max-width: 47.99rem) {
-  .ws-to-invoice .dash-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.6rem; }
-  .ws-to-invoice .dash-row-text { display: contents; }
-  .ws-to-invoice .dash-row-title { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; white-space: normal; }
-  .ws-to-invoice .dash-row .status { grid-column: 2; grid-row: 1; }
-  .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
+  :is(.ws-to-invoice, .ws-to-decide) .dash-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.6rem; }
+  :is(.ws-to-invoice, .ws-to-decide) .dash-row-text { display: contents; }
+  :is(.ws-to-invoice, .ws-to-decide) .dash-row-title { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; white-space: normal; }
+  :is(.ws-to-invoice, .ws-to-decide) .dash-row .status { grid-column: 2; grid-row: 1; }
+  :is(.ws-to-invoice, .ws-to-decide) .dash-row-sub { grid-column: 1 / -1; }
 }
 /* Cartes d'« À facturer » et d'« À reprogrammer » sous 1024 px : la carte unique (R-131) prend toute
    la largeur, comme dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse
@@ -10872,7 +10875,7 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
   }
 }
 /* « Chantiers terminés » : un nom long passe à la ligne au lieu d'être coupé, au bureau aussi. */
-.ws-to-invoice .dash-row-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+:is(.ws-to-invoice, .ws-to-decide) .dash-row-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 .bx-quote-list { display: grid; gap: 0; margin: 0.7rem 0 0; padding: 0; list-style: none; }
 .bx-quote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--edge); overflow-wrap: anywhere; }
 .bx-quote:first-child { border-top: 0; padding-top: 0; }

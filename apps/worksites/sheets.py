@@ -117,6 +117,8 @@ class Card:
     # Étape à suivre et son retard, sur la liste (lot L5, C-G6) : ni prix ni facturation.
     focus: str = ""
     focus_late: str = ""
+    # Bureau seulement, sur la liste : travaux supplémentaires « À classer » (R35-1, D-805).
+    to_decide: str = ""
 
     @property
     def period(self) -> str:
@@ -482,6 +484,11 @@ def with_focus(item: Card, found: Focus | None) -> Card:
     if found is None:
         return item
     return replace(item, focus=found.text, focus_late=found.late_text)
+
+
+def with_to_decide(item: Card, count: int) -> Card:
+    """« 2 travaux supplémentaires à décider » sur la carte de la liste du bureau (D-805)."""
+    return replace(item, to_decide=finance.works_left(0, count)) if count else item
 
 
 def count_text(count: int) -> str:

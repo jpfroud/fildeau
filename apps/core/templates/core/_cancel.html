@@ -1,0 +1,2 @@
+{# « Annuler » d'un encadré de confirmation (D-392) : referme l'encadré (core/shell.js) ; sans JavaScript, recharge la page, encadré fermé. cancel_label remplace le mot quand le geste s'appelle déjà « Annuler … ». #}
+<a class="button secondary" href="{{ request.get_full_path }}" data-close>{{ cancel_label|default:"Annuler" }}</a>

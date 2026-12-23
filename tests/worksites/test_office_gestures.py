@@ -220,7 +220,7 @@ def test_a_negative_quote_is_refused_and_the_redisplayed_amount_reads_back(offic
     assert escape("Le montant du devis ne peut pas être négatif.") in page
     assert Worksite.objects.get(pk=site.pk).quote_amount == make.QUOTE_AMOUNT
     page = office.get(url).content.decode()
-    assert 'value="48763.20"' in page and 'inputmode="decimal"' in page
+    assert 'value="48&#x27;763.20"' in page and 'inputmode="decimal"' in page
     response = office.post(url, _sheet_data(site, quote_amount="48763.20"), follow=True)
     assert _said(response, "Aucun changement.")  # réaffiché, il se relit tel quel
     office.post(url, _sheet_data(site, quote_amount="50'000"))

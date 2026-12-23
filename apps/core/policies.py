@@ -59,6 +59,17 @@ def access_policy(policy: str):
 
 public_view = access_policy(PUBLIC)
 
+READS_ANONYMOUS_BODY = "reads_anonymous_body"
+
+
+def reads_anonymous_body(view):
+    """Vue publique qui lit le contenu d'une requête sans compte (D-550) : à poser en dernier,
+    au-dessus de ``public_view``. Toutes les autres répondent sans lire un envoi sans compte
+    (``apps.accounts.middleware.AnonymousSubmissionMiddleware``, qui dit aussi ses limites). La
+    liste est tenue par ``tests/test_access_inventory.py``."""
+    setattr(view, READS_ANONYMOUS_BODY, True)
+    return view
+
 
 def refuse_head(view):
     """405 à ``HEAD`` (T1, D-152) : pour une vue qui produit et journalise un fichier

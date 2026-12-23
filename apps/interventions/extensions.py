@@ -31,6 +31,9 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from django.utils.html import format_html_join
+from django.utils.safestring import SafeString
+
 from .appointments import Appointment
 
 URGENT = "urgent"
@@ -223,6 +226,37 @@ def field_actions(request, intervention) -> list[FieldAction]:
 # (ligne, auteur) ; lève pour refuser le retrait (rien n'est retiré).
 MaterialListener = Callable[..., None]
 _material_listeners: list[MaterialListener] = []
+
+
+# « À facturer » (lot F13, revue RV7) : une note par intervention et un en-tête, rendus par une
+# app du dessus (bexio) ; muets sans inscription. Le rendu demande les droits de la personne
+# connectée à l'app qui les fournit.
+NoteMaker = Callable[..., SafeString]
+_invoice_notes: list[NoteMaker] = []
+_invoice_headers: list[NoteMaker] = []
+
+
+def register_invoice_notes(maker: NoteMaker) -> NoteMaker:
+    if maker not in _invoice_notes:
+        _invoice_notes.append(maker)
+    return maker
+
+
+def invoice_notes(request, intervention) -> SafeString:
+    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription."""
+    return format_html_join(
+        "", "{}", ((maker(request, intervention=intervention),) for maker in _invoice_notes)
+    )
+
+
+def register_invoice_header(maker: NoteMaker) -> NoteMaker:
+    if maker not in _invoice_headers:
+        _invoice_headers.append(maker)
+    return maker
+
+
+def invoice_header(request) -> SafeString:
+    return format_html_join("", "{}", ((maker(request),) for maker in _invoice_headers))
 
 
 def register_material_listener(listener: MaterialListener) -> MaterialListener:

@@ -14,11 +14,17 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Case, Q, When
+from django.forms.utils import ErrorDict
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
-from apps.directory.models import Building
+from apps.core.submissions import OnceForm
+from apps.core.templatetags.texts import swiss_amount
+from apps.directory.models import Building, Requester
+from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import (
@@ -34,9 +40,11 @@ from . import services
 from .models import (
     MAX_AMOUNT,
     MAX_ANNOUNCE_NOTE,
+    MAX_CONTACT,
     MAX_LABEL,
     MAX_NAME,
     MAX_OBSERVATION,
+    MAX_PHONE,
     MAX_REFERENCE,
     DocumentKind,
 )
@@ -47,9 +55,12 @@ DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 GROUPING = str.maketrans("", "", "'’ \u00a0\u202f\u2009")
 AMOUNT_PATTERN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
+# Téléphone du contact sur place (rang 12, D-487) : la règle des employés (apps/staff/forms.py).
+PHONE = re.compile(r"[0-9 +().\-]*")
+PHONE_ONLY = "Chiffres, espaces et « + ( ) - . » seulement."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
 PRICES_HIDDEN = (
-    "Un document qui contient des prix n'est jamais visible par l'équipe : décochez l'une des "
+    "Un document qui contient des prix n'est jamais montré à l'équipe : décochez l'une des "
     "deux cases."
 )
 
@@ -90,8 +101,8 @@ class AmountField(forms.Field):
     Champ texte (``inputmode="decimal"``) : un ``type="number"`` refuserait « 12'500 » dans le
     navigateur (revue, constat 2.2). Lu ici, sur le serveur : « 12'500.50 », « 12 500,50 »,
     « 12’500 » ; refusés : point et virgule mêlés, plus de deux décimales, hors des bornes que
-    chaque champ donne. Un montant enregistré se réaffiche sans séparateur (« 48763.20 ») et
-    se relit tel quel.
+    chaque champ donne. Un montant enregistré se réaffiche à la suisse (« 48'763.20 », D-391)
+    et se relit tel quel.
     """
 
     widget = forms.TextInput
@@ -123,7 +134,7 @@ class AmountField(forms.Field):
 
     def prepare_value(self, value):
         if isinstance(value, Decimal):
-            return format(value, "f")
+            return swiss_amount(value)
         return value
 
     def _refuse(self, code: str):
@@ -160,6 +171,26 @@ class PeopleField(forms.ModelMultipleChoiceField):
         return obj.display_name
 
 
+class PhotoChoice(forms.RadioSelect):
+    """Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, à choisir, au lieu
+    d'un menu de noms de fichiers ; « La plus récente » d'abord. Le nom du fichier reste pour les
+    lecteurs d'écran."""
+
+    option_template_name = "worksites/widgets/photo_option.html"
+
+    def __init__(self, *args, number="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.number = number
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        photo = getattr(value, "instance", None)
+        option["thumb"] = (
+            reverse("worksites:photo_thumb", args=[self.number, photo.pk]) if photo else ""
+        )
+        return option
+
+
 class PersonField(forms.ModelChoiceField):
     def label_from_instance(self, obj) -> str:
         return obj.display_name
@@ -167,6 +198,8 @@ class PersonField(forms.ModelChoiceField):
 
 class WorksiteForm(DirectoryChoices, forms.Form):
     """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
+
+    optional_fields = ("contact_name", "contact_phone", "hours_budget", "manager")
 
     REQUESTER_MISSING = "Indiquez le client."
     REQUESTER_KIND_MISSING = "Choisissez le type de client."
@@ -187,6 +220,22 @@ class WorksiteForm(DirectoryChoices, forms.Form):
     number = forms.CharField(required=False, max_length=20)
     postal_code = forms.CharField(required=False, max_length=10)
     city = forms.CharField(required=False, max_length=100)
+    # Contact sur place (lot L5, rang 12, D-487) : facultatif, lu par toute l'équipe.
+    contact_name = forms.CharField(
+        label="Contact sur place",
+        required=False,
+        max_length=MAX_CONTACT,
+        help_text="Concierge ou responsable sur place. Visible par l'équipe du chantier, "
+        "sous-traitants compris : ni prix ni nom de régie.",
+    )
+    # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
+    contact_phone = forms.CharField(
+        label="Téléphone",
+        required=False,
+        max_length=MAX_PHONE,
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
+        help_text="L'équipe l'appelle depuis la fiche, d'un toucher.",
+    )
     quote_reference = forms.CharField(
         label="Référence du devis (bexio)", required=False, max_length=MAX_REFERENCE
     )
@@ -199,7 +248,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         error_messages={"negative": "Le montant du devis ne peut pas être négatif."},
     )
     hours_budget = forms.IntegerField(
-        label="Budget d'heures (facultatif)",
+        label="Budget d'heures",
         required=False,
         min_value=1,
         max_value=99999,
@@ -212,7 +261,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         },
     )
     manager = PersonField(
-        label="Responsable (facultatif)",
+        label="Responsable",
         required=False,
         queryset=get_user_model().objects.none(),
         empty_label="Aucun",
@@ -221,13 +270,15 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         label="Équipe par défaut",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
         help_text="Elle est proposée pour chaque nouvelle étape, qui peut en changer.",
     )
+    # Tuile de la maquette s1-09 (D-367) : « Photo du chantier » à la création, « Ajouter une
+    # autre photo » ensuite, sous les vignettes de « Photo affichée » (B-G17).
     cover_upload = forms.FileField(
-        label="Photo du chantier (facultative)",
+        label="Photo du chantier",
         required=False,
-        widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
     )
 
     def __init__(self, *args, worksite=None, **kwargs):
@@ -242,12 +293,44 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         if worksite is not None:
             photos = worksite.photos.filter(removed_at__isnull=True).order_by("-uploaded_at")
             self.fields["cover"] = forms.ModelChoiceField(
-                label="Photo du chantier",
+                label="Photo affichée",
                 required=False,
+                blank=True,
                 queryset=photos,
-                empty_label="La plus récente de ses photos",
+                empty_label="La plus récente",
+                widget=PhotoChoice(attrs={"class": "photo-pick"}, number=worksite.number),
             )
+            self.fields["cover_upload"].label = "Ajouter une autre photo"
             self.order_fields([*self.fields])
+
+    # Valeurs de départ de « Nouveau chantier » (spec 022, R1, R10) : nom de l'adresse → champ.
+    START = {
+        "nom": "name",
+        "devis": "quote_reference",
+        "montant": "quote_amount",
+        "client": "requester_id",
+    }
+
+    @classmethod
+    def start_values(cls, query) -> dict:
+        """Valeurs de départ lues dans l'adresse : chacune passe par son champ, une valeur
+        invalide est ignorée ; rien n'est enregistré (la page reste un formulaire vide)."""
+        fields = cls().fields
+        found = {}
+        for key, name in cls.START.items():
+            raw = str(query.get(key, "")).strip()
+            if not raw:
+                continue
+            try:
+                value = fields[name].clean(raw)
+            except ValidationError:
+                continue
+            if isinstance(value, str):
+                value = " ".join(value.split())
+            if name == "requester_id" and not Requester.objects.filter(pk=value).exists():
+                continue
+            found[name] = value
+        return found
 
     @staticmethod
     def initial_for(worksite) -> dict:
@@ -255,6 +338,8 @@ class WorksiteForm(DirectoryChoices, forms.Form):
             "name": worksite.name,
             "requester_id": worksite.requester_id,
             "building_id": worksite.building_id,
+            "contact_name": worksite.contact_name,
+            "contact_phone": worksite.contact_phone,
             "quote_reference": worksite.quote_reference,
             "quote_amount": worksite.quote_amount,
             "hours_budget": worksite.hours_budget,
@@ -268,6 +353,16 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         if not name:
             raise ValidationError("Indiquez le nom du chantier.")
         return name
+
+    def clean_contact_name(self) -> str:
+        return " ".join(self.cleaned_data["contact_name"].split())
+
+    def clean_contact_phone(self) -> str:
+        """La règle du téléphone des employés (lot F4) : le lien « Appeler » reste un numéro."""
+        phone = " ".join(self.cleaned_data["contact_phone"].split())
+        if not PHONE.fullmatch(phone):
+            raise ValidationError(PHONE_ONLY)
+        return phone
 
     def clean_quote_reference(self) -> str:
         return " ".join(self.cleaned_data.get("quote_reference", "").split())
@@ -297,6 +392,10 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         }
 
 
+# Liste des noms proposés au libellé d'une étape (lot L5, D-413).
+SUGGESTIONS_ID = "ws-usual-steps"
+
+
 class StepForm(forms.Form):
     """Étape datée avec son équipe (FR-005) ; l'équipe par défaut est proposée à l'ajout."""
 
@@ -323,12 +422,22 @@ class StepForm(forms.Form):
         label="Équipe de l'étape",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
 
-    def __init__(self, *args, keep=(), **kwargs):
+    def __init__(self, *args, keep=(), suggestions=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["team"].queryset = step_people(keep)
+        # Étapes habituelles pas encore sur ce chantier (lot L5, D-485, D-413) : proposées dans
+        # la liste du champ et nommées dans son aide (échappées : la liste se tape dans Paramètres).
+        self.suggestions = list(suggestions)
+        if self.suggestions:
+            self.fields["label"].widget.attrs["list"] = SUGGESTIONS_ID
+            self.fields["label"].help_text = format_html(
+                "Étapes habituelles pas encore créées : {}. Choisissez-en une dans la liste, ou "
+                "tapez un autre libellé.",
+                " · ".join(self.suggestions),
+            )
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
@@ -344,6 +453,112 @@ class StepForm(forms.Form):
         return cleaned
 
 
+class PlannedStepForm(forms.Form):
+    """Une étape habituelle de « Nouveau chantier » (lot L5, rang 10, D-485, D-413) : une rangée,
+    son nom et ses dates. Avec ses deux dates, elle est créée avec le chantier ; sans date, elle
+    ne l'est pas, sans erreur, et reste proposée sur la fiche (le bureau crée souvent un chantier
+    avant d'en connaître les dates) ; une seule date : erreur sous celle qui manque."""
+
+    label = forms.CharField(label="Nom de l'étape", required=False, max_length=MAX_LABEL)
+    start_date = forms.DateField(
+        label="Début",
+        required=False,
+        widget=DATE_INPUT,
+        error_messages={"invalid": "Date de début invalide."},
+    )
+    end_date = forms.DateField(
+        label="Fin",
+        required=False,
+        widget=DATE_INPUT,
+        error_messages={"invalid": "Date de fin invalide."},
+    )
+
+    def __init__(self, *args, number=1, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.number = number
+        # Nom lu par les lecteurs d'écran : la ligne, en plus du mot affiché (WCAG 2.5.3).
+        for name, text in (("label", "Nom"), ("start_date", "Début"), ("end_date", "Fin")):
+            self.fields[name].widget.attrs["aria-label"] = f"{text} de l'étape {number}"
+
+    def _typed(self, name: str) -> bool:
+        """Quelque chose est tapé dans ce champ de la rangée (même une date invalide)."""
+        return bool(str(self.data.get(self.add_prefix(name), "")).strip())
+
+    def full_clean(self):
+        super().full_clean()
+        if self.is_bound and not (self._typed("start_date") or self._typed("end_date")):
+            # Sans date : l'étape n'est pas créée et rien n'est contrôlé, pas même son nom.
+            self._errors = ErrorDict()
+            self.cleaned_data = {"dated": False}
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["dated"] = True
+        cleaned["label"] = " ".join((cleaned.get("label") or "").split())
+        if not cleaned["label"]:
+            self.add_error("label", "Indiquez le nom de l'étape, ou effacez ses dates.")
+        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        if not start and "start_date" not in self.errors:
+            self.add_error("start_date", "Indiquez la date de début, ou effacez la date de fin.")
+        if not end and "end_date" not in self.errors:
+            self.add_error("end_date", "Indiquez la date de fin, ou effacez la date de début.")
+        if start and end and end < start:
+            self.add_error("end_date", ORDER_FIRST)
+        return cleaned
+
+
+class BasePlannedSteps(forms.BaseFormSet):
+    """Lignes d'étapes de « Nouveau chantier » : les étapes habituelles, 10 au plus."""
+
+    default_error_messages = {
+        **forms.BaseFormSet.default_error_messages,
+        "too_many_forms": "10 étapes au plus à la création : ajoutez les autres sur la fiche.",
+    }
+
+    def get_form_kwargs(self, index):
+        return {**super().get_form_kwargs(index), "number": index + 1}
+
+    def dated(self) -> list[dict]:
+        """Étapes qui ont leurs dates, dans l'ordre de la page (la fiche les range ensuite par
+        dates)."""
+        return [form.cleaned_data for form in self.forms if form.cleaned_data.get("dated")]
+
+
+PlannedSteps = forms.formset_factory(
+    PlannedStepForm,
+    formset=BasePlannedSteps,
+    extra=0,
+    max_num=10,
+    absolute_max=10,
+    validate_max=True,
+)
+PLANNED_PREFIX = "etapes"
+
+
+def planned_steps(data=None, labels=()):
+    """Lignes d'étapes : leurs noms sans dates pour la page, lues de l'envoi sinon. Un envoi sans
+    ses lignes (page ouverte avant la mise en ligne, D-071) n'en a aucune ; la case « chosen »
+    d'une page plus ancienne est ignorée : seules les dates comptent."""
+    if data is None:
+        initial = [{"label": label} for label in labels]
+        return PlannedSteps(prefix=PLANNED_PREFIX, initial=initial)
+    if f"{PLANNED_PREFIX}-TOTAL_FORMS" not in data:
+        return PlannedSteps(prefix=PLANNED_PREFIX, initial=[])
+    return PlannedSteps(data, prefix=PLANNED_PREFIX)
+
+
+class UsualStepsForm(forms.Form):
+    """Étapes habituelles, une par ligne (lot L5, rang 10, D-485) ; le contrôle est celui du
+    service (``usual.clean``)."""
+
+    labels = forms.CharField(
+        label="Étapes habituelles",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 6}),
+        help_text="Une étape par ligne, dans l'ordre du chantier : 10 au plus.",
+    )
+
+
 class InvoiceForm(forms.Form):
     """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
 
@@ -356,9 +571,11 @@ class AnnounceForm(forms.Form):
     """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) : de aujourd'hui
     à 366 jours, remarque facultative de 200 caractères au plus."""
 
+    optional_fields = ("remarque",)
+
     fin = forms.DateField(label="Fin prévue de vos travaux", widget=DATE_INPUT)
     remarque = forms.CharField(
-        label="Remarque (facultative)",
+        label="Remarque",
         required=False,
         max_length=MAX_ANNOUNCE_NOTE,
         widget=forms.Textarea(attrs={"rows": 3}),
@@ -432,7 +649,7 @@ def _step_field():
     )
 
 
-class PhotoForm(PhotosMixin, forms.Form):
+class PhotoForm(PhotosMixin, OnceForm):
     """Photos d'un chantier ou d'une étape au choix (FR-014) : plusieurs à la fois."""
 
     PHOTOS_REQUIRED = True
@@ -451,19 +668,19 @@ class PhotoForm(PhotosMixin, forms.Form):
         return cleaned
 
 
-class ObservationForm(PhotosMixin, forms.Form):
+class ObservationForm(PhotosMixin, OnceForm):
     """Observation écrite ou dictée, avec des photos facultatives (FR-015) ; jamais notifiée."""
 
     step = _step_field()
     text = forms.CharField(
-        label="Observation / Remarque",
+        label="Votre remarque",
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Écrivez l'observation."},
-        help_text="Le micro du clavier du téléphone permet de la dicter.",
+        help_text="Le micro du clavier permet de la dicter.",
     )
-    camera = _camera("Prendre une photo (facultatif)")
-    gallery = _gallery("Choisir des photos (facultatif)")
+    camera = _camera("Prendre une photo")
+    gallery = _gallery("Choisir des photos")
 
     def __init__(self, *args, worksite, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -481,7 +698,7 @@ class ObservationForm(PhotosMixin, forms.Form):
         return cleaned
 
 
-class ExtraWorkForm(PhotosMixin, forms.Form):
+class ExtraWorkForm(PhotosMixin, OnceForm):
     """Travail supplémentaire écrit ou dicté (spec 020, FR-001), comme une observation : étape
     et photos facultatives. Jamais d'état ni de montant : le bureau le classe à part."""
 
@@ -491,10 +708,10 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Décrivez le travail."},
-        help_text="Le micro du clavier du téléphone permet de la dicter.",
+        help_text="Le micro du clavier permet de la dicter.",
     )
-    camera = _camera("Prendre une photo (facultatif)")
-    gallery = _gallery("Choisir des photos (facultatif)")
+    camera = _camera("Prendre une photo")
+    gallery = _gallery("Choisir des photos")
 
     def __init__(self, *args, worksite, **kwargs):
         super().__init__(*args, **kwargs)
@@ -513,14 +730,14 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
 
 
 class LabourCostForm(forms.Form):
-    """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0,01 à CHF 999,99 de l'heure, le
+    """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
     même pour tous les intervenants ; réglé par la Direction."""
 
     hourly_rate = AmountField(
         label="Coût horaire moyen (CHF de l'heure)",
         max_value=Decimal("999.99"),
         help_text="Salaire et charges d'une heure de travail, en moyenne. Par exemple 65.00.",
-        error_messages={"max_value": "Le coût horaire ne dépasse pas CHF 999,99 de l'heure."},
+        error_messages={"max_value": "Le coût horaire ne dépasse pas CHF 999.99 de l'heure."},
     )
 
 
@@ -531,6 +748,8 @@ class DepositForm(forms.Form):
     """Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse, date
     (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative."""
 
+    optional_fields = ("reference",)
+
     amount = AmountField(label="Montant (CHF)")
     day = forms.DateField(
         label="Date",
@@ -539,7 +758,7 @@ class DepositForm(forms.Form):
     )
     # Espaces de bord retirés par le champ lui-même (data-model.md).
     reference = forms.CharField(
-        label="Référence bexio (facultative)",
+        label="Référence bexio",
         required=False,
         max_length=MAX_REFERENCE,
         help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
@@ -562,6 +781,8 @@ class DepositForm(forms.Form):
 class DocumentForm(forms.Form):
     """Plan ou document ajouté par le bureau (FR-040) : jamais « avec prix » et visible."""
 
+    optional_fields = ("label",)
+
     kind = forms.ChoiceField(
         label="Classer dans",
         choices=DocumentKind.choices,
@@ -569,16 +790,17 @@ class DocumentForm(forms.Form):
         widget=forms.RadioSelect(attrs={"class": "radios"}),
     )
     label = forms.CharField(
-        label="Libellé (facultatif)",
+        label="Libellé",
         required=False,
         max_length=MAX_LABEL,
-        help_text="À défaut, le nom du fichier.",
+        help_text="Sans libellé, on affiche le nom du fichier.",
     )
     has_prices = forms.BooleanField(label="Contient des prix", required=False)
+    # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
     team_visible = forms.BooleanField(
-        label="Visible par l'équipe",
+        label="Montré à l'équipe",
         required=False,
-        help_text="Les intervenants du chantier le voient au téléphone.",
+        help_text="L'équipe du chantier le voit au téléphone.",
     )
 
     def clean_label(self) -> str:
@@ -591,16 +813,65 @@ class DocumentForm(forms.Form):
         return cleaned
 
 
+DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+
+
 class DocumentAddForm(DocumentForm):
     file = forms.FileField(
         label="Fichier (PDF ou image)",
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.ClearableFileInput(
-            attrs={"accept": "application/pdf,image/jpeg,image/png,image/webp"}
-        ),
+        widget=forms.ClearableFileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
 
     field_order = ["file", "kind", "label", "has_prices", "team_visible"]
+
+
+def team_steps(worksite, user):
+    """Étapes non retirées de ce chantier dont la personne est dans l'équipe (rang 17)."""
+    return worksite.steps.active().in_order().filter(team=user)
+
+
+class TeamDocumentForm(OnceForm):
+    """Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102) : une de ses
+    étapes, le fichier, un libellé facultatif. Ni classement, ni prix, ni visibilité : le
+    serveur range « Documents », sans prix, montré à l'équipe (``files.add_team_document``)."""
+
+    optional_fields = ("label",)
+
+    step = StepChoiceField(
+        label="Étape",
+        queryset=None,
+        empty_label=None,
+        error_messages={
+            "required": "Choisissez l'étape.",
+            "invalid_choice": "Choisissez une de vos étapes.",
+        },
+    )
+    file = forms.FileField(
+        label="Fichier (PDF ou image)",
+        error_messages={"required": "Choisissez le fichier."},
+        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+    )
+    label = forms.CharField(
+        label="Libellé",
+        required=False,
+        max_length=MAX_LABEL,
+        help_text="À défaut, le nom du fichier.",
+    )
+
+    def __init__(self, *args, worksite, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["step"].queryset = team_steps(worksite, user)
+
+    def clean_file(self):
+        """La chaîne des documents du bureau (20 Mo, type reconnu sur le contenu), refaite
+        par le service : un refus s'écrit sous le champ."""
+        uploaded = self.cleaned_data["file"]
+        attachment_chain.check(uploaded)
+        return uploaded
+
+    def clean_label(self) -> str:
+        return " ".join(self.cleaned_data.get("label", "").split())
 
 
 def team_names(users) -> str:

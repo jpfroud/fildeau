@@ -34,6 +34,8 @@ SILENT = {
     "finish_step",
     "reopen_step",
     "check_announced_end",
+    # Lot F13 (spec 022, FR-030) : facture relue dans bexio, sans geste sur l'équipe.
+    "invoice_by_system",
 }
 
 

@@ -3,6 +3,7 @@ rappel sans photo et réouverture ; photos et observations ; jamais le devis, le
 facturation ni le journal."""
 
 import re
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
@@ -54,7 +55,9 @@ def test_list_shows_only_his_worksites(field, site, bureau):
 def test_detail_has_no_office_data(field, site, step, bureau):
     page = field.get(_detail(site)).content.decode()
     assert site.name in page and step.label in page
-    assert 'id="ws-office-title"' not in page and "Historique" not in page
+    for marker in make.OFFICE_MARKERS:
+        assert marker not in page, marker
+    assert "Historique" not in page
     assert make.CLIENT not in page
 
 
@@ -464,7 +467,8 @@ def test_the_team_reads_the_works_newest_first_without_any_state(
     field, site, step, bureau, technicien
 ):
     first = extras.add(site, actor=technicien, text="Premier travail fictif", step=step)
-    ExtraWork.objects.filter(pk=first.pk).update(created_at=first.created_at.replace(year=2025))
+    # Plus d'un an avant (et non « la même date en 2025 », qui n'existe pas un 29 février).
+    ExtraWork.objects.filter(pk=first.pk).update(created_at=first.created_at - timedelta(days=400))
     extras.add(site, actor=bureau, text="Second travail fictif")
     gone = extras.add(site, actor=technicien, text="Travail retiré fictif")
     extras.remove(gone, actor=technicien)

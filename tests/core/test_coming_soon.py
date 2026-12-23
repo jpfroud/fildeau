@@ -110,6 +110,11 @@ class _Match:
         ("staff:leave", "employees"),
         ("staff:employee_leave", "employees"),
         ("accounts:profile", "profile"),
+        # E-G15 (D-394) : sa double authentification allume « Profil », pas « Employés ».
+        ("accounts:two_factor", "profile"),
+        ("accounts:two_factor_replace", "profile"),
+        ("accounts:two_factor_recovery_codes", "profile"),
+        ("accounts:two_factor_reset", "employees"),
         # « Mes congés » relève du profil ; les jours fériés, des paramètres (lot F4).
         ("staff:my_leave", "profile"),
         ("staff:my_leave_new", "profile"),
@@ -134,8 +139,21 @@ class _Match:
         ("soon:inconnue", ""),
         ("soon:tableaux", ""),
         ("site_settings", "settings"),
+        # Lot F13 (spec 022) : chaque page de bexio reste dans la rubrique d'où elle s'ouvre.
+        ("bexio:settings", "settings"),
+        ("bexio:articles", "settings"),
+        ("bexio:contact_search", "requests"),
+        ("bexio:contact_create", "requests"),
+        ("bexio:intervention_draft", "interventions"),
+        ("bexio:worksite_draft", "interventions"),
         ("field:planning", "planning"),
         ("field:detail", "home"),
+        # T-A21 : sa double authentification sous « Profil » ; la remise à zéro du compte d'un
+        # autre ne bouge pas.
+        ("accounts:two_factor", "profile"),
+        ("accounts:two_factor_replace", "profile"),
+        ("accounts:two_factor_recovery_codes", "profile"),
+        ("accounts:two_factor_reset", "employees"),
         ("inconnue", ""),
     ],
 )

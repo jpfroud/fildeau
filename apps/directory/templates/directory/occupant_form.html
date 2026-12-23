@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Nouvel occupant{% endblock %}
 {% block content %}
-  <p><a href="{% url 'directory:location' location.pk %}">← {{ location.place }}</a></p>
-  <h1>Nouvel occupant</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:location' location.pk %}"><span class="visually-hidden">Retour au lieu {{ location.place }}</span></a>
+    <h1 class="i-clipboard">Nouvel occupant</h1>
+  </div>
   <p>{{ location }}</p>
   {% if occupancy %}
     <p>Occupant actuel : <strong>{{ occupancy.person.name }}</strong>, depuis le {{ occupancy.start_date|date:"d.m.Y" }}. Son occupation sera close à la date d'entrée du nouvel occupant ; elle reste dans l'historique.</p>
@@ -19,6 +21,9 @@
     {% else %}
       {% include "core/form.html" %}
     {% endif %}
-    <button type="submit">Enregistrer le nouvel occupant</button>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer le nouvel occupant</button>
+      <a class="button secondary" href="{% url 'directory:location' location.pk %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

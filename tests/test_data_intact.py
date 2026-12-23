@@ -13,7 +13,7 @@ sont donc écrites ici directement.
 
 import hashlib
 import uuid
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 import pytest
@@ -246,16 +246,19 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
         before = manifest(media_root=tmp_path)
         assert before["tables"]["accounts_user"] == 3
 
+        started = timezone.now() - timedelta(minutes=1)
         executor = MigrationExecutor(connection)
         executor.migrate(head)
 
         assert compare(before, manifest(media_root=tmp_path)) == []
-        notifications = executor.loader.project_state(head).apps.get_model(
-            "notifications", "Notification"
-        )
+        head_apps = executor.loader.project_state(head).apps
+        notifications = head_apps.get_model("notifications", "Notification")
         assert list(
             notifications.objects.values_list("kind", "count", "chat_group", "worksite")
         ) == [("assigned", 1, None, None)]
+        # D-556 : pour un compte déjà créé, les 30 jours partent de la mise en ligne.
+        accounts = head_apps.get_model("accounts", "User")
+        assert accounts.objects.filter(provisional_since__gte=started).count() == 3
     finally:
         MigrationExecutor(connection).migrate(head)
 

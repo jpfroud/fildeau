@@ -66,11 +66,11 @@ def test_progress_is_an_integer_rounded_down(done, total, expected):
 
 def test_dates_text():
     assert states.dates_text(None, None) == "Dates à fixer"
-    assert states.dates_text(TODAY, TODAY) == "21.12.2026"
-    assert states.dates_text(TODAY, date(2027, 1, 8)) == "21.12.2026 – 08.01.2027"
-    assert states.step_dates(TODAY, TODAY) == "21.12.2026"
-    assert states.step_dates(TODAY, date(2026, 12, 23)) == "21.12 – 23.12.2026"
-    assert states.step_dates(TODAY, date(2027, 1, 8)) == "21.12.2026 – 08.01.2027"
+    assert states.dates_text(TODAY, TODAY) == "Le 21.12.2026"
+    assert states.dates_text(TODAY, date(2027, 1, 8)) == "Du 21.12.2026 au 08.01.2027"
+    assert states.step_dates(TODAY, TODAY) == "Le 21.12.2026"
+    assert states.step_dates(TODAY, date(2026, 12, 23)) == "Du 21.12.2026 au 23.12.2026"
+    assert states.step_dates(TODAY, date(2027, 1, 8)) == "Du 21.12.2026 au 08.01.2027"
 
 
 def _step(pk, start, end, done=False, removed=False):

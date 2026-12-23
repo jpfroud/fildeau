@@ -20,6 +20,18 @@ QUOTE_REFERENCE = "DEV-ESSAI-4271"
 CLIENT = "Régie Chantier Essai SA"
 STREET = "Chemin des Essais"
 CITY = "Testville"
+# Lot L5 : ce que seules les cartes du bureau écrivent sur la fiche, jamais au terrain (D-221).
+OFFICE_MARKERS = (
+    'id="suivi-financier"',
+    'id="ws-hours-title"',
+    'id="ws-people-title"',
+    'id="ws-history-title"',
+    "ws-key-facts",
+    "Reste à facturer",
+    "Client et équipe",
+    "Rentabilité",
+    "Sans le matériel",
+)
 
 
 def today() -> date:

@@ -48,3 +48,19 @@ def field_status_class(intervention) -> str:
     """Classes de la pastille montrée au terrain : celle de « Terminée » après la facturation."""
     status = intervention.status
     return _classes(Status.TERMINEE if status in BILLING_STATUSES else status)
+
+
+@register.simple_tag(takes_context=True)
+def invoice_notes(context, intervention):
+    """Note d'une app du dessus sur une ligne d'« À facturer » (lot F13), vide sans inscription."""
+    from ..extensions import invoice_notes as notes
+
+    return notes(context.get("request"), intervention)
+
+
+@register.simple_tag(takes_context=True)
+def invoice_header(context):
+    """En-tête d'une app du dessus sur « À facturer » (lot F13), vide sans inscription."""
+    from ..extensions import invoice_header as header
+
+    return header(context.get("request"))

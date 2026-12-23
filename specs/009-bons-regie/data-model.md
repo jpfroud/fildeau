@@ -20,7 +20,7 @@ Une ligne par fichier reçu (dépôt ou pièce jointe d'un e-mail), ou une ligne
 | `sender` | texte 254 | adresse de l'expéditeur, en minuscules ; vide pour un dépôt ou une adresse invalide |
 | `sender_name` | texte 200 | nom affiché, nettoyé |
 | `subject` | texte 300 | objet, nettoyé et coupé |
-| `sent_at` | date et heure, nulle | en-tête `Date` valide |
+| `sent_at` | date et heure, nulle | en-tête `Date` valide et plausible, du 1.1.2000 à un jour après la relève (D-553) ; sinon nulle, « Date inconnue » |
 | `message_key` | texte 64 | SHA-256 du `Message-ID`, à défaut de `<UIDVALIDITY>:<UID>` ; vide pour un dépôt |
 | `uploaded_by` | → `accounts.User`, nul, PROTECT | auteur du dépôt |
 | `reading` | texte 12 : `none`, `found`, `no_text`, `unreadable` | `none` : photo ou ligne sans fichier |
@@ -75,7 +75,7 @@ Une seule ligne (`id = 1`, contrainte), écrite par la relève seulement (`intak
 | `uidvalidity` | entier, nul | numéro de la boîte (IMAP) |
 | `last_uid` | entier | dernier e-mail relevé |
 | `pending_uid` | entier, nul | e-mail en cours de lecture, noté et validé avant sa lecture (research.md R3, plan R4) |
-| `pending_tries` | entier | essais sur cet e-mail ; au troisième manqué (erreur ou processus tué), il devient une ligne `unreadable_message` et la relève passe au suivant |
+| `pending_tries` | entier | essais sur cet e-mail ; au troisième manqué (panne ou processus tué), il devient une ligne `unreadable_message` et la relève passe au suivant ; un e-mail illisible le devient dès le premier essai (D-553) |
 | `last_run_at` | date et heure, nulle | dernière relève (réussie ou non) |
 | `last_success_at` | date et heure, nulle | dernière relève réussie |
 | `problem` | texte 12 : vide, `auth`, `connection`, `certificate`, `limit`, `other` | panne en cours |

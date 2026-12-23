@@ -10,6 +10,7 @@ import re
 import threading
 import uuid
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -20,6 +21,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image, ImageFile
 
+from apps.core.submissions import ALREADY
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
@@ -36,6 +38,8 @@ pytestmark = pytest.mark.django_db
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile"
 ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Mobile"
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
 # Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
 MAX_QUERIES = 16
@@ -290,12 +294,44 @@ def test_detail_offers_the_actions_while_open(field, planned):
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
 
 
-def test_route_opens_apple_maps_on_an_iphone(login_client, technicien, planned):
-    page = _page(login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=IPHONE))
-    assert "https://maps.apple.com/?daddr=" in page
-    assert "google.com/maps" not in page
-    android = login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=ANDROID)
-    assert "google.com/maps" in _page(android)
+def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
+    """TAB-G5 et G1 (D-400) : le lieu, le contact, la description et les photos dans une colonne ;
+    les tuiles et la grande action dans l'autre. Dans la page, l'ordre de s1-08 au téléphone."""
+    page = _page(field.get(_url("detail", planned)))
+    marks = [
+        '<div class="sheet-columns">',
+        '<div class="sheet-main">',
+        'class="job-card"',
+        'id="contact"',
+        'id="description"',
+        'id="documents"',
+        '<div class="sheet-side">',
+        'class="field-menu"',
+        'class="field-actions"',
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+
+
+def test_route_opens_google_maps_on_every_phone(login_client, technicien, planned):
+    """Demande B5 du client, D-480 : Google Maps partout, iPhone et iPad compris."""
+    for agent in (IPHONE, IPAD, ANDROID):
+        page = _page(login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=agent))
+        assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page, agent
+        assert "maps.apple.com" not in page, agent
+
+
+def test_every_tile_of_the_sheet_has_its_icon(field, planned):
+    """Chaque tuile de la fiche a son icône : une classe, ou une règle de site.css sur la fin de son
+    adresse (la tuile « Rapport d'intervention » visait encore l'ancienne adresse `/fin/`)."""
+    page = _page(field.get(_url("detail", planned)))
+    menu = re.search(r'<nav class="field-menu".*?</nav>', page, re.S).group(0)
+    css = SITE_CSS.read_text(encoding="utf-8")
+    tiles = re.findall(r'<a class="([^"]*)" href="([^"]+)"', menu)
+    assert len(tiles) >= 6
+    for classes, href in tiles:
+        end = "/" + href.split("?")[0].rstrip("/").rsplit("/", 1)[1] + "/"
+        assert " i-" in f" {classes}" or f'.field-menu a[href$="{end}"]' in css, href
 
 
 def test_detail_shows_what_was_entered(field, technicien, technicien_b, planned, today):
@@ -318,13 +354,33 @@ def test_detail_shows_what_was_entered(field, technicien, technicien_b, planned,
         text="Joint changé.",
         base=fieldwork.fingerprint(""),
     )
+    # Ouverte (T-E3) : l'état dans les tuiles, aucune carte qui les répète ; le détail sur la
+    # page de chaque saisie.
     page = _page(field.get(_url("detail", planned)))
-    assert "1 h 30" in page
-    assert "Lou Lavabo" in page
-    assert "saisi par Tom Terrain" in page
-    assert "2 pce · Joint" in page
-    assert "Joint changé." in page
+    # 1 h 30 chacun : le total des deux, comme la « Durée » du rapport.
+    states = {"etat-heures": "3 h", "etat-materiel": "1 ligne", "etat-compte-rendu": "Écrit"}
+    for state, text in states.items():
+        assert f'id="{state}" aria-hidden="true">{text}</span>' in page
+        assert f'aria-describedby="{state}"' in page
+    for card in ('id="heures"', 'id="materiel"', 'id="compte-rendu"', "Joint changé."):
+        assert card not in page
+    hours = _page(field.get(_url("hours", planned)))
+    assert "Lou Lavabo" in hours and "saisi par Tom Terrain" in hours
+    assert "modifié par Lou Lavabo" in _page(field.get(_url("report", planned)))
+    # Fermée : plus de tuiles, ce qui a été saisi reste sur la fiche.
+    factories.force_status(planned, Status.TERMINEE)
+    page = _page(field.get(_url("detail", planned)))
+    assert 'class="field-menu"' not in page
+    for text in ("1 h 30", "saisi par Tom Terrain", "2 pce · Joint", "Joint changé."):
+        assert text in page
     assert "modifié par Lou Lavabo" in page
+
+
+def test_tiles_say_when_nothing_is_entered(field, planned):
+    page = _page(field.get(_url("detail", planned)))
+    states = {"etat-heures": "Aucune", "etat-materiel": "Aucun", "etat-compte-rendu": "À écrire"}
+    for state, text in states.items():
+        assert f'id="{state}" aria-hidden="true">{text}</span>' in page
 
 
 # Démarrer et heures -------------------------------------------------------------------------
@@ -706,21 +762,22 @@ def test_end_page_names_a_colleague_who_started_without_hours(
 
 
 def test_end_page_lists_the_material_lines(field, technicien, planned):
-    """Matériel utilisé ligne par ligne, comme la maquette s1-09 (D-148) ; rien noté : une phrase.
+    """Matériel utilisé ligne par ligne, comme la maquette s1-09 (D-148) ; rien noté : une rangée
+    « Aucun matériel noté » qui mène à la saisie (T-E6).
 
     Remplace le comptage « 0 ligne / 1 ligne / 2 lignes » de la QA de L3 (ISSUE-002) : le
     rapport montre les lignes elles-mêmes (« Joint × 1 »), chacune menant au matériel, d'où
     l'on revient au rapport.
     """
     page = _page(field.get(_url("visit", planned)))
-    assert "Aucun matériel noté." in page
     material = _url("material", planned)
+    assert f'<a class="row-link" href="{material}?retour=fin">Aucun matériel noté<span' in page
     for label in ("Joint", "Siphon"):
         fieldwork.add_material(
             planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label=label
         )
     page = _page(field.get(_url("visit", planned)))
-    assert "Aucun matériel noté." not in page
+    assert "Aucun matériel noté" not in page
     for label in ("Joint", "Siphon"):
         link = f'<a class="row-link" href="{material}?retour=fin">{label} × 1<span'
         assert link in page
@@ -792,18 +849,110 @@ def test_nothing_is_editable_after_the_end(field, technicien, planned, today, na
     assert not line.is_removed
 
 
-def test_a_resent_form_says_already_recorded(field, technicien, planned, today):
-    data = {
-        "token": _token(),
-        "day": today.isoformat(),
-        "duration": "1",
-        "workers": [technicien.pk],
+# Formulaire renvoyé (D-040, D-566) ----------------------------------------------------------
+
+# Chaque saisie, et la tuile de la fiche qui en montre le détail (T-E3) ; les photos y sont en
+# vignettes.
+RESENT = [
+    ("hours", "Saisir des heures"),
+    ("material", "Matériel"),
+    ("report", "Compte rendu"),
+    ("photos", ""),
+]
+# La première saisie, comme une page la montre : « vérifiez » n'est vrai que là.
+SHOWN = {
+    "hours": r"Tom Terrain · [^<]*\b1 h\b",
+    "material": r"2 pce · Joint|Joint × 2",
+    "report": r"Joint changé\.<",
+    "photos": r'alt="Photo photo\.jpg"',
+}
+ARRIVED = "Déjà enregistré : votre premier envoi était bien arrivé."
+
+
+def _resend(client, name, intervention, worker, today):
+    """Le même formulaire, à renvoyer autant de fois qu'on veut, avec des changements ou non."""
+    token = _token()
+
+    def send(**changes):
+        data = {
+            "token": token,
+            "day": today.isoformat(),
+            "duration": "1",
+            "workers": [worker.pk],
+            "quantity": "2",
+            "unit": "pce",
+            "label": "" if name == "photos" else "Joint",
+            "text": "Joint changé.",
+            "base": fieldwork.fingerprint(""),
+            "camera": _jpeg(),
+        }
+        response = client.post(_url(name, intervention), data | changes)
+        assert response.status_code == 302
+        return response
+
+    return send
+
+
+def _recorded(intervention) -> dict:
+    intervention.refresh_from_db()
+    return {
+        "hours": [entry.minutes for entry in TimeEntry.objects.all()],
+        "material": [str(line) for line in MaterialLine.objects.all()],
+        "report": intervention.report,
+        "photos": Attachment.objects.count(),
     }
-    field.post(_url("hours", planned), data)
-    response = field.post(_url("hours", planned), data)
-    assert response.status_code == 302
-    assert "Déjà enregistré" in _messages(field, response)
-    assert TimeEntry.objects.count() == 1
+
+
+@pytest.mark.parametrize(("name", "tile"), RESENT)
+def test_a_resent_form_says_where_to_check(field, technicien, planned, today, name, tile):
+    """Une saisie changée entre les deux envois n'est ni comparée ni enregistrée : le message le
+    dit et mène à ce qui l'est. La fiche n'en montre que l'état ; le rapport montre tout."""
+    send = _resend(field, name, planned, technicien, today)
+    assert send().url == _url("detail", planned)
+    before = _recorded(planned)
+    assert before[name]
+    changes = {"duration": "2", "quantity": "9", "text": "Joint changé, siphon à revoir."}
+
+    page = _messages(field, send(**changes))
+    where = f"ouvrez « {tile} », vérifiez" if tile else "vérifiez ici"
+    assert (
+        f"{ARRIVED} Si vous avez changé quelque chose depuis, {where} et ajoutez ce qui manque."
+    ) in page
+    if tile:
+        assert re.search(rf'<a class="button secondary"[^>]*>{tile}<', page)
+        page = _page(field.get(_url(name, planned)))
+    assert re.search(SHOWN[name], page)
+
+    again = send(retour="fin", **changes)
+    assert again.url == _url("visit", planned)
+    page = _messages(field, again)
+    assert ALREADY in page
+    assert re.search(SHOWN[name], page)
+    assert _recorded(planned) == before
+
+
+@pytest.mark.parametrize("name", [name for name, _ in RESENT])
+def test_a_form_resent_after_the_end_leads_to_the_office(field, technicien, planned, today, name):
+    """L'intervention s'est terminée entre les deux envois : l'intervenant n'y ajoute plus rien,
+    la fiche fermée montre tout ce qui a été noté."""
+    send = _resend(field, name, planned, technicien, today)
+    send()
+    factories.force_status(planned, Status.TERMINEE)
+    page = _messages(field, send())
+    assert (
+        f"{ARRIVED} Si vous avez changé quelque chose depuis, "
+        "vérifiez ici et dites au bureau ce qui manque."
+    ) in page
+    assert re.search(SHOWN[name], page)
+
+
+def test_a_start_sent_again_only_says_it_arrived(field, planned):
+    """« Démarrer » n'a rien à saisir : rien n'a pu changer entre les deux envois."""
+    data = {"token": _token()}
+    field.get(field.post(_url("start", planned), data).url)
+    page = _messages(field, field.post(_url("start", planned), data))
+    assert ARRIVED in page
+    assert "Si vous avez changé" not in page
 
 
 # Envoi par HTMX et réseau faible (D-040) ----------------------------------------------------
@@ -874,6 +1023,19 @@ def test_manifest_and_icons_are_complete():
         with Image.open(finders.find(f"core/{name}")) as icon:
             assert icon.format == "PNG" and icon.size == size
             assert icon.mode == "RGB"  # opaque : iOS remplirait la transparence de noir
+
+
+@pytest.mark.parametrize("name", ["hours", "material", "photos", "report"])
+def test_an_entry_page_says_which_job_under_its_title(field, planned, name):
+    """T-A2 : sur chaque saisie, l'objet de l'intervention et sa rue sous le titre, pour ne
+    jamais saisir sur la mauvaise après une interruption ; jamais son état chez le technicien."""
+    html = field.get(_url(name, planned)).content.decode()
+    start = html.index('<p class="head-context">')
+    line = html[start : html.index("</p>", start)]
+    assert html.index("</h1>") < start < html.index("</div>", start)
+    assert escape(planned.subject or planned.kind_label) in line
+    assert escape(planned.location.building.street_line) in line
+    assert planned.get_status_display() not in line
 
 
 # Écrans légers (SC-008, D-042) --------------------------------------------------------------

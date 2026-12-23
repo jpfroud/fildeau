@@ -4,8 +4,10 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Fiche d'un article (FR-020) : carte (nom, famille, emplacement, stock en grand, unité, seuil, état), gestes, mouvements par pages de 50. Aucun prix (FR-027). #}
-  <p><a href="{% url 'stock:index' %}">← Dépôt</a></p>
-  <h1 id="stock-article-name" class="page-title i-box">{{ article.name }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'stock:index' %}"><span class="visually-hidden">Retour au dépôt</span></a>
+    <h1 id="stock-article-name" class="page-title i-box">{{ article.name }}</h1>
+  </div>
   <section class="card stock-card" aria-labelledby="stock-article-name">
     <div class="stock-card-head">
       <p class="stock-card-meta">{{ article.family.name }}{% if article.location %} · {{ article.location }}{% endif %}</p>

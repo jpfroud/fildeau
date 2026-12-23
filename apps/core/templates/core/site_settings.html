@@ -25,6 +25,6 @@
     {% endif %}
     <div class="field{% if form.logo.errors %} has-error{% endif %}">{{ form.logo.as_field_group }}</div>
     {% if saved.logo %}<div class="field">{{ form.remove_logo.as_field_group }}</div>{% endif %}
-    <div class="actions"><button type="submit">Enregistrer</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
   </form>
 {% endblock %}

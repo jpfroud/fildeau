@@ -199,7 +199,7 @@ def test_a_long_report_runs_over_pages_with_the_footer_on_each():
     for number, page in enumerate(reader.pages, start=1):
         footer = page.extract_text()
         assert f"page {number} sur {total}" in footer
-        assert "Demande 2026-0042" in footer
+        assert "Intervention 2026-0042" in footer
         assert "Rapport établi le 16.12.2026 à 10:05" in footer
 
 
@@ -248,12 +248,29 @@ def test_the_document_properties_name_no_person():
         assert private not in values
 
 
+def test_reports_are_written_one_at_a_time(monkeypatch):
+    """Les polices de ReportLab servent à tous les fils, et l'écriture d'un PDF lit leur fichier
+    avec une position commune : chaque rapport s'écrit sous le verrou du module (D-375). Sans
+    lui, deux rapports simultanés mêlaient leurs lectures (IndexError dans makeSubset)."""
+    held = []
+    save = pdf._NumberedCanvas.save
+
+    def watched(canvas):
+        held.append(pdf._BUILD_LOCK.locked())
+        save(canvas)
+
+    monkeypatch.setattr(pdf._NumberedCanvas, "save", watched)
+    assert "2026-0145" in text(read(pdf.render(report(number="2026-0145"))))
+    assert held == [True]
+    assert not pdf._BUILD_LOCK.locked()
+
+
 def test_reports_made_at_the_same_time_stay_apart():
     numbers = [f"2026-{n:04d}" for n in range(1, 7)]
     with ThreadPoolExecutor(max_workers=3) as pool:
         made = list(pool.map(lambda number: pdf.render(report(number=number)), numbers))
     for number, data in zip(numbers, made, strict=True):
-        assert f"Demande {number}" in text(read(data))
+        assert f"Intervention {number}" in text(read(data))
 
 
 # Bon de travail signé (F1, FR-016, FR-026, FR-027 ; revue T7) ---------------------------------

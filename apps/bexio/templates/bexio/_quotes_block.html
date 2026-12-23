@@ -1,0 +1,5 @@
+{# Devis acceptés de bexio sur « Nouveau chantier » (spec 022, US6, R10) : chargés après la page, qui ne les attend jamais. #}
+<section class="card bx-quotes" aria-labelledby="bx-quotes" hx-get="{% url 'bexio:quotes' %}" hx-trigger="load" hx-swap="outerHTML">
+  <h2 class="card-title i-receipt" id="bx-quotes">Devis acceptés dans bexio</h2>
+  <p class="hint" role="status">Recherche des devis acceptés…</p>
+</section>

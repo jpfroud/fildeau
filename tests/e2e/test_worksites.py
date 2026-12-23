@@ -275,7 +275,12 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     _screen_ok(page, f"/planning/jour/?jour={day.isoformat()}", screen)
     _screen_ok(page, f"/planning/mois/?mois={day:%Y-%m}", screen)
     expect(page.get_by_text("Repère vert : sur chantier.")).to_be_attached()
-    assert page.locator("a.day-link .ws-chip").count() >= 1
+    # La phrase du jour, et non un repère vert visible : le planning de démonstration remplit
+    # chaque jour du mois en cours (seed_demo_planning) et la case montre d'abord qui est en
+    # intervention ; le vert passe alors dans « +n ». Le premier mois qui finit un dimanche
+    # (janvier 2027, sans jour du mois suivant dans la grille) en était vide (D-375).
+    cell = page.locator(f'a.day-link[href$="?jour={day.isoformat()}"]')
+    expect(cell).to_contain_text("sur chantier :")
     logout(page)
 
     # Chacun le trouve dans son onglet « Chantiers », sans le client ni le devis (D-221).
@@ -351,7 +356,7 @@ def _links(page: Page, path: str, selector: str) -> list[str]:
 
 def _observe(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}observations/nouvelle/")
-    page.get_by_label(_label("Observation / Remarque")).fill(text)
+    page.get_by_label(_label("Votre remarque")).fill(text)
     page.get_by_role("button", name="Enregistrer l'observation").click()
     expect(page.get_by_text("Observation enregistrée.")).to_be_visible()
 
@@ -372,7 +377,7 @@ def _document(page: Page, sheet: str, word: str) -> None:
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
     page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")
-    page.get_by_label("Visible par l'équipe").check()
+    page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
 

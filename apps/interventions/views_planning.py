@@ -30,7 +30,7 @@ from . import (
     timekeeping,
     tracking,
 )
-from .access import interventions_assigned_to, interventions_visible_to
+from .access import interventions_visible_to
 from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
 from .models import Absence, Assignment, Status
@@ -94,19 +94,19 @@ def _field_home(request, user, today, context) -> None:
         found = timekeeping.home(user, timezone.now())
         context["hours_today"] = found.label
         context["hours_url"] = found.url
-    # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; le bouton vert sur la
-    # prochaine à démarrer du jour, sauf si une autre est déjà en cours.
+    # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; en tête du jour, le
+    # bouton vert sur la prochaine à démarrer, sauf si une autre est déjà en cours (D-359).
     context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"
-    jobs = [entry.intervention for entry in lists.today]
-    if not any(job.status == Status.EN_COURS for job in jobs):
-        ready = next((job for job in jobs if job.status == Status.PLANIFIEE), None)
-        if ready is not None:
-            context["start_number"] = ready.number
-            context["start_form"] = StartForm()
-    # « Ajouter des photos » (D-119, FR-040) : vers chaque intervention en cours où il intervient.
-    context["photo_jobs"] = list(
-        interventions_assigned_to(user).filter(status=Status.EN_COURS).order_by("number")
-    )
+    lead = lists.lead
+    if lead is not None and lead.intervention.status == Status.PLANIFIEE:
+        context["start_number"] = lead.intervention.number
+        context["start_form"] = StartForm()
+    # « Ajouter des photos » (D-119, FR-040) : dans la carte de chaque intervention en cours
+    # où il intervient, comme « Démarrer » dans la sienne (T-E1, D-359) ; rien au-dessus.
+    shown = (*lists.today, *lists.late, *lists.upcoming)
+    context["photo_numbers"] = {
+        entry.intervention.number for entry in shown if entry.intervention.status == Status.EN_COURS
+    }
 
 
 @office
@@ -179,7 +179,8 @@ def absence_list(request):
         form = AbsenceForm(initial=initial)
     context = {
         "form": form,
-        "absences": absences.recent(today),
+        "absences": absences.with_reasons(absences.recent(today)),
+        "can_enter_leave": request.user.allows("direction"),
         "tab": "absences",
         "tab_day": today,
     }
@@ -229,10 +230,10 @@ def _report(request, intervention, result) -> None:
         return
     intervention.refresh_from_db()
     if intervention.status == Status.PLANIFIEE:
-        messages.success(request, f"Demande {intervention.number} planifiée.")
+        messages.success(request, f"Intervention {intervention.number} planifiée.")
     elif intervention.status == Status.EN_COURS:
         messages.success(
-            request, f"Demande {intervention.number} enregistrée : elle reste « En cours »."
+            request, f"Intervention {intervention.number} enregistrée : elle reste « En cours »."
         )
     else:
         missing = []
@@ -242,7 +243,7 @@ def _report(request, intervention, result) -> None:
             missing.append("un intervenant")
         messages.info(
             request,
-            f"Demande {intervention.number} enregistrée : elle reste à planifier, "
+            f"Intervention {intervention.number} enregistrée : elle reste à planifier, "
             f"il manque {' et '.join(missing)}.",
         )
     for conflict in result.conflicts:

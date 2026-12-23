@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
@@ -70,9 +71,9 @@ def _subcontractor(pk) -> User:
 @require_http_methods(["GET"])
 def subcontractor_list(request):
     """Onglet « Sous-traitants » (FR-007) au style des listes de s1-16 : filtres, recherche
-    par début de mot (nom, prénom, entreprise ; sans accents), pages de 50. Trois lectures,
-    quel que soit le nombre de rangées : comptes avec entreprise et double authentification,
-    nombre de pages, nombre de chantiers."""
+    par début de mot (nom, prénom, entreprise ; sans accents), pages de 50. Quatre lectures,
+    quel que soit le nombre de rangées : nombre de comptes de chaque filtre, comptes avec
+    entreprise et double authentification, nombre de pages, nombre de chantiers."""
     today = timezone.localdate()
     chosen = request.GET.get("etat", DEFAULT_FILTER)
     if chosen not in dict(FILTERS):
@@ -83,13 +84,19 @@ def subcontractor_list(request):
         .select_related("company", "two_factor")
         .order_by("last_name", "first_name", "username")
     )
+    if query:
+        text = full_text("first_name", "last_name", "company__name")
+        people = people.filter(matching(text, words(query)))
+    # Décision 16 : chaque filtre dit son nombre, en une lecture.
+    totals = people.aggregate(
+        actifs=Count("pk", filter=Q(access_ends_on__gte=today)),
+        termines=Count("pk", filter=Q(access_ends_on__lt=today)),
+        tous=Count("pk"),
+    )
     if chosen == "actifs":
         people = people.filter(access_ends_on__gte=today)
     elif chosen == "termines":
         people = people.filter(access_ends_on__lt=today)
-    if query:
-        text = full_text("first_name", "last_name", "company__name")
-        people = people.filter(matching(text, words(query)))
     page = Paginator(people, PAGE_SIZE).get_page(_number(request.GET.get("page")))
     counts = services.worksite_counts(page.object_list)
     keep = {"etat": chosen} | ({"q": query} if query else {})
@@ -100,7 +107,7 @@ def subcontractor_list(request):
             "rows": [labels.row(person, counts, today) for person in page.object_list],
             "page": page,
             "page_query": urlencode(keep),
-            "filters": FILTERS,
+            "filters": [(name, label, totals[name]) for name, label in FILTERS],
             "chosen": chosen,
             "query": query,
         },

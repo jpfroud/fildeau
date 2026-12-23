@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
+from apps.core.submissions import ALREADY
 from apps.interventions import corrections, fieldwork, phrases
 from apps.interventions.models import MAX_PHRASE, StockPhrase
 from tests import factories
@@ -222,7 +223,8 @@ def test_the_report_offers_active_phrases_and_the_dictation_reminder(field, plan
     buttons = re.findall(r'<button type="submit" name="phrase" value="(\d+)"', page)
     assert buttons == [str(one.pk), str(two.pk)]
     assert "Ancienne" not in page
-    assert '<label for="id_text" class="i-mic">Dicter' in page
+    # « Dicter » est un bouton qui met le curseur dans le texte (T-A5).
+    assert '<label for="id_text" class="button secondary i-mic">Dicter</label>' in page
     # Aucun accès au micro : la dictée passe par le clavier du téléphone.
     assert "microphone=()" in response["Permissions-Policy"]
     assert "getUserMedia" not in page
@@ -236,6 +238,18 @@ def test_a_phrase_is_added_on_a_new_line_and_saved(field, planned, direction):
     assert planned.report == "Fuite réparée.\nJoint remplacé."
     page = field.get(response.url).content.decode()
     assert "Phrase ajoutée au compte rendu." in page
+    assert "Fuite réparée.\nJoint remplacé.</textarea>" in page
+
+
+def test_a_phrase_sent_again_is_added_once(field, planned, direction):
+    """Renvoyée (D-040, D-566), elle ramène au compte rendu, qui montre le texte enregistré."""
+    (phrase,) = _add("Joint remplacé.", actor=direction)
+    base = _base(field.get(_report_url(planned)).content.decode())
+    data = {"token": str(uuid.uuid4()), "text": "Fuite réparée.", "base": base}
+    responses = [field.post(_report_url(planned), data | {"phrase": phrase.pk}) for _ in "ab"]
+    assert [response.url for response in responses] == [_report_url(planned)] * 2
+    page = field.get(_report_url(planned)).content.decode()
+    assert ALREADY in page
     assert "Fuite réparée.\nJoint remplacé.</textarea>" in page
 
 

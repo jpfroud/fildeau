@@ -15,7 +15,7 @@ from apps.core.policies import access_policy
 
 from . import two_factor
 from .forms import AccountCreateForm, AccountUpdateForm, ProvisionalPasswordForm
-from .models import User
+from .models import OFFICE_ROLES, User
 
 direction_only = access_policy("direction")
 
@@ -62,6 +62,11 @@ def account_detail(request, pk):
     before = {name: getattr(account, name) for name in AccountUpdateForm.Meta.fields}
     form = AccountUpdateForm(request.POST or None, instance=account, editor=request.user)
     if request.method == "POST" and form.is_valid():
+        # Un rôle du bureau s'utilise après une nouvelle connexion, qui suit les règles du
+        # bureau (double authentification, D-551).
+        new_office_role = "role" in form.changed_data and account.role in OFFICE_ROLES
+        if new_office_role:
+            account.sessions_revoked_at = timezone.now()
         form.save()
         for name in form.changed_data:
             record(
@@ -73,7 +78,14 @@ def account_detail(request, pk):
                 old_value=before[name],
                 new_value=getattr(account, name),
             )
-        messages.success(request, "Compte enregistré.")
+        if new_office_role:
+            message = (
+                "Compte enregistré et sessions fermées. La personne doit se reconnecter pour "
+                "utiliser son nouveau rôle."
+            )
+        else:
+            message = "Compte enregistré."
+        messages.success(request, message)
         return redirect("accounts:detail", pk=account.pk)
     return render(
         request,
@@ -178,5 +190,5 @@ def account_close_sessions(request, pk):
     record(
         "account.sessions_closed", actor=request.user, object_type="account", object_id=account.pk
     )
-    messages.success(request, "Toutes les sessions de ce compte sont fermées.")
+    messages.success(request, "Le compte est déconnecté de tous ses appareils.")
     return redirect("accounts:detail", pk=account.pk)

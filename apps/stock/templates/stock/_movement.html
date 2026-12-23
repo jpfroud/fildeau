@@ -1,7 +1,7 @@
 {% load stock_ui %}
 {# Un mouvement (fiche d'un article, page des mouvements) : jour et heure, type, quantité signée, stock après, personne, intervention ou chantier, note. Aucun prix (FR-027). #}
 <li class="stock-move">
-  <span class="stock-move-when">{{ move.created_at|date:"d.m.Y H:i" }}</span>
+  <span class="stock-move-when">{{ move.created_at|date:"d.m.Y à H:i" }}</span>
   <span class="stock-move-what"><strong>{{ move.get_kind_display }}</strong> {% if move.kind == "count" %}compté {{ move.balance|qty }} {{ move.unit }} (écart {{ move.quantity|signed }}){% elif move.kind == "start" %}{{ move.quantity|qty }} {{ move.unit }}{% else %}{{ move.quantity|signed }} {{ move.unit }}{% endif %}{% if show_article %} · <a href="{% url 'stock:article' move.article_id %}">{{ move.article.name }}</a>{% endif %}</span>
   <span class="stock-move-after">Stock après : {{ move.balance|qty }} {{ move.unit }}</span>
   <span class="stock-move-who">{{ move.actor|short_name }}{% if move.intervention_id %} · <a href="{% url 'interventions:detail' move.intervention.number %}">Intervention {{ move.intervention.number }}</a>{% elif move.worksite_id %} · <a href="{% url 'worksites:detail' move.worksite.number %}">Chantier {{ move.worksite.name }}</a>{% endif %}</span>

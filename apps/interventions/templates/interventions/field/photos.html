@@ -4,39 +4,47 @@
   <div class="page-head">
     {% include "interventions/field/_back.html" %}
     <h1 class="i-camera">Photos</h1>
+    {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
-  {# Envoi plus long que les autres saisies : jusqu'à 10 photos sur un réseau faible. #}
-  <form method="post" action="{% url 'field:photos' intervention.number %}" enctype="multipart/form-data" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
-    {% csrf_token %}{% include "interventions/field/_return.html" %}
-    {% include "interventions/field/_errors.html" %}
-    {% if form.sent_files and form.errors %}
-      <p class="notice">Choisissez à nouveau vos photos : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
-    {% endif %}
-    {{ form.token }}
-    <div class="field{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
-    <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
-    <div class="field photo-label-choice{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
-    <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
-    {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button></div>
-  </form>
-
-  <section aria-labelledby="photos-envoyees">
-    <h2 id="photos-envoyees">Photos de l'intervention</h2>
-    {% if photos %}
-      <ul class="attachments">
-        {% for photo, removable in photos %}
-          <li>
-            {# Vignette comme sur le rapport (s1-09, T026) ; le nom du fichier nomme le lien. #}
-            <a class="name photo-name" href="{% url 'attachments:serve' photo.pk %}">{% if photo.has_thumbnail %}<img class="photo-row-img" src="{% url 'attachments:thumb' photo.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"> {% endif %}<span>{{ photo.original_name }}</span></a>
-            <span class="hint">{% if photo.label %}{{ photo.get_label_display }} · {% endif %}ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
-            {% url 'field:photo_label' intervention.number photo.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url %}
-            {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=photo.original_name %}{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>Aucune photo.</p>
-    {% endif %}
-  </section>
+  {# Tablette, dès 768 px (TAB-G7) : saisir à gauche, ce qui est déjà noté à droite ; au téléphone, l'un sous l'autre. #}
+  <div class="entry-columns">
+    <div class="entry-main">
+    {# Envoi plus long que les autres saisies : jusqu'à 10 photos sur un réseau faible. #}
+    <form method="post" action="{% url 'field:photos' intervention.number %}" enctype="multipart/form-data" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
+      {% csrf_token %}{% include "interventions/field/_return.html" %}
+      {% include "interventions/field/_errors.html" %}
+      {% if form.sent_files and form.errors %}
+        <p class="notice">Choisissez à nouveau vos photos : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
+      {% endif %}
+      {{ form.token }}
+      {# Appareil et galerie côte à côte, deux tuiles d'une rangée (D-367). #}
+      <div class="file-pair">
+        <div class="field{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
+        <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
+      </div>
+      <div class="field photo-label-choice{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+      <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
+      {% include "interventions/field/_send.html" %}
+      <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button></div>
+    </form>
+    </div>
+    <section class="entry-noted" aria-labelledby="photos-envoyees">
+      <h2 id="photos-envoyees">Photos de l'intervention</h2>
+      {% if photos %}
+        <ul class="attachments">
+          {% for photo, removable in photos %}
+            <li>
+              {# Vignette comme sur le rapport (s1-09, T026) ; le nom du fichier nomme le lien. #}
+              <a class="name photo-name" href="{% url 'attachments:serve' photo.pk %}">{% if photo.has_thumbnail %}<img class="photo-row-img" src="{% url 'attachments:thumb' photo.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"> {% endif %}<span>{{ photo.original_name }}</span></a>
+              <span class="hint">{% if photo.label %}{{ photo.get_label_display }} · {% endif %}ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
+              {% url 'field:photo_label' intervention.number photo.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url %}
+              {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=photo.original_name %}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>Aucune photo.</p>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

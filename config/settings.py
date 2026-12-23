@@ -102,6 +102,9 @@ INSTALLED_APPS = [
     "apps.notifications",
     # Sous-traitants (lot F11, spec 018) : la couche du haut, aucune app ne l'importe.
     "apps.subcontractors",
+    # bexio (lot F13, spec 022, D-385) : au-dessus de tout, aucune app ne l'importe ; muet sans
+    # activation (BEXIO_ENABLED) et inscrit dans les registres des apps du dessous.
+    "apps.bexio",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -110,12 +113,17 @@ INSTALLED_APPS = [
     "axes",
     # HTMX 2 servi localement (fichier statique) et sa balise {% htmx_script %}.
     "django_htmx",
+    # Gabarits des formulaires de Django, en dernier : ceux d'apps/core/templates/django/forms/
+    # les remplacent (un seul gabarit de champ et la tuile des fichiers, D-364, D-367).
+    "django.forms",
 ]
 # Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
 
 MIDDLEWARE = [
     # HEAD traité comme GET, contenu retiré en dernier (T1, D-152) : le premier de la liste.
     "apps.core.middleware.HeadAsGetMiddleware",
+    # Au-dessus de tout ce qui peut répondre sans avoir lu l'envoi (D-550).
+    "apps.core.middleware.UnreadBodyMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
@@ -124,6 +132,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     # request.htmx : les formulaires du terrain répondent par HX-Redirect (D-040).
     "django_htmx.middleware.HtmxMiddleware",
+    # Avant tout ce qui lit l'adresse : un caractère nul n'y a pas sa place (D-558).
+    "apps.core.middleware.PlainAddressMiddleware",
+    # Avant CsrfViewMiddleware, qui lit l'envoi entier : sans compte, il n'est pas lu (D-550).
+    "apps.accounts.middleware.AnonymousSubmissionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -139,6 +151,9 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+# Formulaires rendus par les moteurs de gabarits du projet, pour que le gabarit de champ et celui
+# des fichiers d'apps/core passent avant ceux de Django (D-364, D-367).
+FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 WSGI_APPLICATION = "config.wsgi.application"
 
 TEMPLATES = [
@@ -301,6 +316,24 @@ FLEET_TRACKER_SECRET = (
     _tracker_secret if len(_tracker_secret) >= FLEET_TRACKER_SECRET_MIN_LENGTH else ""
 )
 del _tracker_secret
+
+# bexio (lot F13, D-386, research.md R2 et R11) : identifiants de l'application posés sur le
+# serveur dans config/bexio.env (runbook, « bexio : activation »), jamais dans Git, la base ni un
+# journal. Sans les deux, rien de bexio n'existe : ni adresse, ni élément à l'écran, ni requête.
+BEXIO_CLIENT_ID = os.environ.get("BEXIO_CLIENT_ID", "").strip()
+BEXIO_CLIENT_SECRET = os.environ.get("BEXIO_CLIENT_SECRET", "").strip()
+BEXIO_ENABLED = bool(BEXIO_CLIENT_ID and BEXIO_CLIENT_SECRET)
+# Faux bexio du kit local seulement (research.md R11) : origine vue par le serveur et origine
+# vue par le navigateur. Refusées sur un environnement aux données réelles.
+BEXIO_KIT_ORIGIN = os.environ.get("BEXIO_KIT_ORIGIN", "").strip()
+BEXIO_KIT_BROWSER_ORIGIN = os.environ.get("BEXIO_KIT_BROWSER_ORIGIN", "").strip()
+for _kit_name, _kit_value in (
+    ("BEXIO_KIT_ORIGIN", BEXIO_KIT_ORIGIN),
+    ("BEXIO_KIT_BROWSER_ORIGIN", BEXIO_KIT_BROWSER_ORIGIN),
+):
+    if _kit_value and DATA_PROTECTED:
+        raise ImproperlyConfigured(f"{_kit_name} est interdit sur un environnement protégé.")
+del _kit_name, _kit_value
 
 LOGGING = {
     "version": 1,

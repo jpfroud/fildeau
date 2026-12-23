@@ -1,12 +1,13 @@
 {% extends "tables/base.html" %}
 {% block table %}
   {# Statistiques de la Direction (US5, FR-015 à FR-017) : période dans l'adresse, tuiles du dernier mois et cartes comme la maquette 03 du tableau de bord ; chaque graphique est suivi du tableau de ses chiffres. #}
-  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate>
+  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     <div class="field-row">
       <div class="field"><label for="periode">Période</label><select id="periode" name="periode">{% for value, label in periods %}<option value="{{ value }}"{% if value == period.key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
     </div>
-    <div class="actions"><button type="submit">Afficher</button></div>
+    <div class="actions"><button type="submit" class="filter-submit">Afficher</button></div>
   </form>
+  <div id="tbl-results">
   <section class="dash-tiles" aria-labelledby="stats-resume">
     <h2 id="stats-resume" class="visually-hidden">Dernier mois de la période</h2>
     <ul class="summary">
@@ -18,6 +19,8 @@
       <h2 id="stat-carte-{{ forloop.counter }}">{{ card.title }}</h2>
       {% if card.chart %}{% include "tables/_chart.html" with chart=card.chart figures=card.figures %}{% endif %}
       {% if card.note %}<p class="tbl-empty">{{ card.note }}</p>{% endif %}
+      {% if card.reserve %}<p class="hint tbl-note">{{ card.reserve }}</p>{% endif %}
     </section>
   {% endfor %}
+  </div>
 {% endblock %}

@@ -102,11 +102,14 @@ def test_search_without_result_says_so(login_client, bureau):
 
 
 def test_pages_keep_the_search(login_client, bureau, monkeypatch):
-    for _ in range(3):
+    # Les numéros portent l'année du jour (« 2027-0001 » en janvier 2027) : on cherche cette
+    # année, jamais une année écrite en dur.
+    year = factories.intervention(bureau).number[:4]
+    for _ in range(2):
         factories.intervention(bureau)
     monkeypatch.setattr(intervention_views, "PAGE_SIZE", 2)
-    page = login_client(bureau).get(reverse("interventions:list"), {"q": "2026"}).content
-    assert "?q=2026&amp;page=2" in page.decode()
+    page = login_client(bureau).get(reverse("interventions:list"), {"q": year}).content
+    assert f"?q={year}&amp;page=2" in page.decode()
 
 
 # --- Employés (Direction) ------------------------------------------------------------------

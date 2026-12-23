@@ -3,11 +3,14 @@
 Photos et observations au chantier ou à une de ses étapes (seules ses étapes proposées), le nom
 et l'entreprise de l'auteur montrés (la nouvelle après un changement) ; retrait des siennes,
 403 pour celles d'un autre ; chantier terminé ou facturé : rien ne s'ajoute, avec le message du
-technicien, sans un mot de la facturation ; jamais « Terminer », « Rouvrir », un plan, un
-document ni une modification. Données fictives.
+technicien, sans un mot de la facturation ; jamais « Terminer », « Rouvrir », un plan, le
+formulaire des documents du bureau ni une modification. Depuis le lot L5 (rang 17, D-488), il
+ajoute un document par la page de l'équipe de son étape (tests/worksites/test_team_documents.py).
+Données fictives.
 """
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.worksites import files
@@ -47,6 +50,13 @@ def image(name="carrelage.png"):
 
 def text(response) -> str:
     return response.content.decode().replace("&#x27;", "'")
+
+
+def finished(site, *steps, bureau, invoiced):
+    for step in steps:
+        make.finish(step, bureau)
+    if invoiced:
+        worksite_services.set_invoice(site, "FA-31", actor=bureau)
 
 
 def test_only_his_steps_are_offered(subcontractor_client, site, his_step, other_step):
@@ -113,10 +123,7 @@ def test_he_removes_his_own_only(subcontractor_client, bureau, site, his_step, s
 def test_a_finished_or_invoiced_worksite_takes_nothing(
     subcontractor_client, bureau, site, his_step, other_step, invoiced
 ):
-    make.finish(his_step, bureau)
-    make.finish(other_step, bureau)
-    if invoiced:
-        worksite_services.set_invoice(site, "FA-31", actor=bureau)
+    finished(site, his_step, other_step, bureau=bureau, invoiced=invoiced)
     for name, data in (
         ("photo_add", {"step": his_step.pk, "gallery": [image()]}),
         ("observation_add", {"step": his_step.pk, "text": "Trop tard."}),
@@ -129,10 +136,62 @@ def test_a_finished_or_invoiced_worksite_takes_nothing(
     assert not Observation.objects.filter(worksite=site).exists()
 
 
+@pytest.mark.parametrize("invoiced", [False, True])
+def test_a_finished_or_invoiced_worksite_keeps_what_he_added(
+    subcontractor_client, bureau, site, his_step, subcontractor, invoiced
+):
+    """FR-023, D-561 : « Retirer » est proposé tant que le chantier est ouvert ; ensuite, sa
+    photo et son observation restent, avec le même message que pour un ajout."""
+    photo = make.photo(site, subcontractor, step_=his_step)
+    note = files.add_observation(site, actor=subcontractor, text="La mienne.", step=his_step)
+    gestures = [("photo_remove", photo), ("observation_remove", note)]
+    sheets = [url(site, "detail"), url(site, "detail") + "?onglet=photos"]
+
+    def offered() -> str:
+        return "".join(text(subcontractor_client.get(address)) for address in sheets)
+
+    before = offered()
+    assert all(url(site, name, item.pk) in before for name, item in gestures)
+    finished(site, his_step, bureau=bureau, invoiced=invoiced)
+    after = offered()
+    for name, item in gestures:
+        assert url(site, name, item.pk) not in after, name
+        page = text(subcontractor_client.post(url(site, name, item.pk), follow=True))
+        assert CLOSED in page, name
+        pages.assert_absent(page, "factur", ignore_case=True)
+    # La règle tient aussi sans la page, sous le verrou du chantier.
+    for remove, item in ((files.remove_photo, photo), (files.remove_observation, note)):
+        with pytest.raises(ValidationError, match=CLOSED):
+            remove(item, actor=subcontractor)
+        item.refresh_from_db()
+        assert item.removed_at is None
+
+
+def test_the_team_and_the_office_still_remove_from_an_invoiced_worksite(
+    login_client, bureau, technicien, site, his_step, other_step
+):
+    """La règle ne vise que le sous-traitant : l'auteur employé et le bureau gardent leur geste
+    (D-224)."""
+    his = make.photo(site, technicien, step_=other_step)
+    note = files.add_observation(site, actor=technicien, text="À revoir.", step=other_step)
+    finished(site, his_step, other_step, bureau=bureau, invoiced=True)
+    field, office = login_client(technicien), login_client(bureau)
+    assert url(site, "photo_remove", his.pk) in text(
+        field.get(url(site, "detail") + "?onglet=photos")
+    )
+    assert field.post(url(site, "photo_remove", his.pk)).status_code == 302
+    assert office.post(url(site, "observation_remove", note.pk)).status_code == 302
+    for item in (his, note):
+        item.refresh_from_db()
+        assert item.removed_at is not None
+
+
 def test_no_office_or_team_gesture_is_offered(subcontractor_client, site, his_step):
     page = text(subcontractor_client.get(url(site, "detail")))
-    for absent in ("Terminer", "Rouvrir", "Modifier", "Ajouter un plan", "Ajouter un document"):
+    for absent in ("Terminer", "Rouvrir", "Modifier", "Ajouter un plan", url(site, "document_add")):
         assert absent not in page, absent
+    # « Ajouter un document » : la page de l'équipe de son étape, jamais celle du bureau.
+    assert url(site, "document_send") in page
     for name, args in (
         ("step_done", [his_step.pk]),
         ("step_reopen", [his_step.pk]),

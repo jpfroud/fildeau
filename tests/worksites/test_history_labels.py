@@ -80,7 +80,7 @@ def test_the_history_reads_a_deposit_added_then_removed(request, login_client, b
     page = login_client(request.getfixturevalue(reader)).get(
         reverse("worksites:detail", args=[site.number])
     )
-    history = page.content.decode().split('<h3 class="ws-sub">Historique</h3>', 1)[1]
+    history = page.content.decode().split('id="ws-history-title"', 1)[1]
     text = escape(finance.deposit_text(Decimal("3000.00"), day, "AC-1"))
     assert f"Acompte ajouté : {text}" in history
     assert f"Acompte retiré : {text}" in history

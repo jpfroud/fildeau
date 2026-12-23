@@ -265,3 +265,11 @@ def movements(kind: str = "", worksite=None, number: int = 1) -> Page:
         )[_slice(number)]
     )
     return Page(rows, total, number, pages)
+
+
+def movement_counts(worksite=None) -> dict[str, int]:
+    """Nombre de mouvements de chaque type, pour les filtres (décision 16) : une lecture."""
+    found = Movement.objects.all()
+    if worksite is not None:
+        found = found.filter(worksite=worksite)
+    return dict(found.order_by().values_list("kind").annotate(total=Count("pk")))

@@ -9,7 +9,7 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 
 **Formulaires**
 
-- Chaque POST porte le jeton CSRF.
+- Chaque POST porte le jeton CSRF. Les deux formulaires des heures supplémentaires portent aussi un jeton d'envoi caché (`token`) : renvoyé, le même formulaire ne compte qu'une fois (« Déjà enregistré », D-562).
 - Un envoi refusé par une règle rend la page avec le message (200), sans rien changer.
 - Un geste interdit au rôle rend 403. Un objet d'une autre personne pour un technicien rend 404.
 

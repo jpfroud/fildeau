@@ -10,6 +10,7 @@ paragraphes de ReportLab (aucune image, aucun lien, aucune police ne vient d'une
 import html
 import io
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass
 from functools import partial
@@ -40,6 +41,10 @@ BOLD = "DejaVuSans-Bold"
 pdfmetrics.registerFont(TTFont(FONT, str(FONTS / "DejaVuSans.ttf")))
 pdfmetrics.registerFont(TTFont(BOLD, str(FONTS / "DejaVuSans-Bold.ttf")))
 pdfmetrics.registerFontFamily(FONT, normal=FONT, bold=BOLD, italic=FONT, boldItalic=BOLD)
+# Ces polices servent à tous les fils (gunicorn à fils) ; en écrivant un PDF, ReportLab lit le
+# fichier de la police avec une position commune (TTFontFile._pos). Deux rapports écrits en même
+# temps mêlaient ces lectures (IndexError, rapport faux) : un seul s'écrit à la fois (D-375).
+_BUILD_LOCK = threading.Lock()
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 2 * cm
@@ -408,6 +413,7 @@ def render(report: Report) -> bytes:
         lang="fr-CH",
         initialFontName=FONT,
     )
-    footer = f"Rapport établi le {report.produced_on} · Demande {report.number}"
-    document.build(_story(report), canvasmaker=partial(_NumberedCanvas, footer=footer))
+    footer = f"Rapport établi le {report.produced_on} · Intervention {report.number}"
+    with _BUILD_LOCK:
+        document.build(_story(report), canvasmaker=partial(_NumberedCanvas, footer=footer))
     return buffer.getvalue()

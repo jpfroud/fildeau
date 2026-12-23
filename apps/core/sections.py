@@ -34,6 +34,12 @@ class Tab:
     # Politique de la page de l'onglet (lot F15, D-345) : un onglet que le rôle ne peut pas ouvrir
     # n'est pas montré (« Statistiques » et « Import » des tableaux, Direction seulement).
     policy: str = "office"
+    # Réglage qui doit être vrai pour montrer l'onglet (lot F13, revue RV7) : « bexio » n'existe
+    # qu'avec ses secrets posés (BEXIO_ENABLED).
+    setting: str = ""
+    # Autres vues qui montrent la même page : l'onglet y reste marqué comme ouvert (la recherche
+    # d'un article de bexio, lot F13).
+    also: tuple[str, ...] = ()
 
 
 # Onglets des rubriques (D-144) : les écrans sortis du menu restent à un clic, dans leur rubrique.
@@ -58,15 +64,28 @@ TABS = {
         Tab("fleet:map", "Carte du jour"),
         Tab("fleet:vehicles", "Véhicules"),
     ),
+    # Pages de la Direction (D-144), sauf les étapes habituelles des chantiers, que le Bureau
+    # règle aussi (lot L5, rang 10, D-485) : il ne voit que cet onglet (D-345).
     "settings": (
-        Tab("site_settings", "Entreprise"),
-        Tab("working_hours", "Horaires"),
-        Tab("staff:holidays", "Jours fériés"),
-        Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
-        Tab("intake:mailbox", "Bons régie"),
-        Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
-        Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
-        Tab("hourly_cost:settings", "Coût horaire"),  # F7 (D-334) : rentabilité des chantiers
+        Tab("site_settings", "Entreprise", policy="direction"),
+        Tab("working_hours", "Horaires", policy="direction"),
+        Tab("staff:holidays", "Jours fériés", policy="direction"),
+        Tab("phrases:list", "Phrases types", policy="direction"),  # F1 (D-196)
+        Tab("intake:mailbox", "Bons régie", policy="direction"),
+        # F2 : délai d'alerte des urgences
+        Tab("notifications:settings", "Notifications", policy="direction"),
+        Tab("stock:settings", "Dépôt", policy="direction"),  # F9 (D-293) : notifications de prise
+        # F7 (D-334) : rentabilité des chantiers
+        Tab("hourly_cost:settings", "Coût horaire", policy="direction"),
+        Tab("usual_steps:settings", "Étapes des chantiers"),
+        # F13 (D-386) ; la recherche d'un article rouvre le même onglet
+        Tab(
+            "bexio:settings",
+            "bexio",
+            policy="direction",
+            setting="BEXIO_ENABLED",
+            also=("bexio:articles",),
+        ),
     ),
     # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
     "depot": (
@@ -124,6 +143,11 @@ EXACT = {
     "intake:mailbox": "settings",
     "accounts:profile": "profile",
     "accounts:password_change": "profile",
+    # T-A21, E-G15 (D-394) : la double authentification de son compte est dans son profil ; la
+    # remise à zéro de celle d'un autre compte reste dans « Employés » (préfixe « accounts: »).
+    "accounts:two_factor": "profile",
+    "accounts:two_factor_replace": "profile",
+    "accounts:two_factor_recovery_codes": "profile",
     "field:planning": "planning",
     "field:week": "planning",
     # Lot F4 (spec 010) : « Mes congés » est dans « Profil », les jours fériés dans Paramètres.
@@ -140,6 +164,14 @@ EXACT = {
     "notifications:dispatch": "interventions",
     # Lot F7 (spec 020) : le coût horaire moyen, onglet de Paramètres (Direction).
     "hourly_cost:settings": "settings",
+    # Lot L5 (rang 10, D-485) : les étapes habituelles de « Nouveau chantier ».
+    "usual_steps:settings": "settings",
+    # Lot F13 (spec 022) : l'onglet « bexio » de Paramètres (Direction), présent avec ses secrets,
+    # et sa recherche d'article ; la préparation d'un brouillon s'ouvre depuis « À facturer ».
+    "bexio:settings": "settings",
+    "bexio:articles": "settings",
+    "bexio:intervention_draft": "interventions",
+    "bexio:worksite_draft": "interventions",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).
@@ -157,6 +189,8 @@ EXACT = {
 PREFIXES = (
     ("phrases:", "settings"),
     ("directory:", "requests"),
+    # Lot F13 (spec 022) : le contact bexio d'un demandeur, ouvert depuis sa fiche.
+    ("bexio:contact_", "requests"),
     ("intake:", "requests"),
     # Lot F14 (spec 014) : la liste, la fiche, la saisie et chaque geste d'un entretien.
     ("maintenance:", "requests"),

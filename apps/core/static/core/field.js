@@ -1,6 +1,7 @@
 /* Formulaires envoyés par HTMX (D-040) : un message clair quand l'envoi n'aboutit pas.
    L'écran ne change pas : la saisie et les photos choisies restent, et le jeton d'envoi
-   garantit qu'un nouvel essai n'enregistre rien deux fois. Sans eval ni HTML injecté. */
+   garantit qu'un nouvel essai n'enregistre rien deux fois. Une page déjà envoyée qui revient à
+   l'écran prend un jeton neuf (D-566). Sans eval ni HTML injecté. */
 (function () {
   "use strict";
 
@@ -257,4 +258,68 @@
       event.stopImmediatePropagation();
     }
   }, true);
+
+  /* Retour en arrière (D-566) : le navigateur peut rendre la page telle qu'il l'a gardée, avec le
+     jeton de son envoi, qui a déjà servi. Elle est alors redemandée au serveur, qui en donne un
+     neuf. Jamais envoyée, ou restée sans réponse de HTMX, elle garde sa saisie et son jeton. */
+  var sent = false;
+
+  function carriesToken(form) {
+    return !!(form && form.querySelector("input[name=token]"));
+  }
+
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var xhr = event.detail && event.detail.xhr;
+    if (xhr && xhr.getResponseHeader("HX-Redirect") && carriesToken(formOf(event))) {
+      sent = true; // reçu : la réponse mène à une autre page
+    }
+  });
+
+  // Envoi ordinaire. Sur la fenêtre, après les autres écouteurs : HTMX et la discussion ont déjà
+  // arrêté les leurs.
+  window.addEventListener("submit", function (event) {
+    if (!event.defaultPrevented && carriesToken(event.target)) {
+      sent = true;
+    }
+  });
+
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted && sent) {
+      // Jamais reload() : une page revenue avec une erreur renverrait son formulaire.
+      window.location.replace(window.location.pathname + window.location.search);
+    }
+  });
+})();
+
+// Tuile des fichiers et des photos (D-367) : écrit sous le nom du champ ce qui est choisi (le nom
+// du fichier, ou leur nombre), à la place du texte du navigateur, caché sous la tuile.
+(function () {
+  "use strict";
+  function describe(input) {
+    var tile = input.closest(".file-tile");
+    var line = tile && tile.querySelector("[data-file-status]");
+    if (!line) {
+      return;
+    }
+    // « photo », « image » (un logo) ou « fichier », comme le texte écrit par le gabarit.
+    var noun = line.getAttribute("data-file-status");
+    var empty = { photo: "Aucune photo choisie", image: "Aucune image choisie" }[noun];
+    var many = { photo: " photos choisies", image: " images choisies" }[noun];
+    var count = input.files ? input.files.length : 0;
+    if (!count) {
+      line.textContent = empty || "Aucun fichier choisi";
+    } else if (count === 1) {
+      line.textContent = input.files[0].name;
+    } else {
+      line.textContent = count + (many || " fichiers choisis");
+    }
+  }
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.matches && input.matches(".file-tile input[type=file]")) {
+      describe(input);
+    }
+  });
+  // Retour en arrière : le navigateur peut garder les fichiers choisis.
+  Array.prototype.forEach.call(document.querySelectorAll(".file-tile input[type=file]"), describe);
 })();

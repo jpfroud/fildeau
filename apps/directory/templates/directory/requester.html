@@ -1,21 +1,52 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ requester.name }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
-  <h1>{{ requester.name }}</h1>
-  <p>{{ requester.get_kind_display }}</p>
+  {# Fiche d'un client ou d'une régie en cartes, comme celle d'une entreprise (lot L5, C-G7) : type, coordonnées, « Modifier » sur sa page, puis ses interventions et ses chantiers (blocs des apps du dessus, D-490) et ses immeubles en rangées. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:index' %}"><span class="visually-hidden">Retour au répertoire</span></a>
+    <h1 class="i-clipboard">{{ requester.name }}</h1>
+  </div>
 
-  {% if buildings %}
-    <h2>Immeubles gérés</h2>
-    <ul class="plain-list">
-      {% for building in buildings %}<li><a href="{% url 'directory:building' building.pk %}">{{ building }}</a></li>{% endfor %}
-    </ul>
+  <section class="job-card sub-card" aria-labelledby="requester-kind">
+    <div class="job-title">
+      <span class="icon-box i-clipboard" aria-hidden="true"></span>
+      <h2 id="requester-kind">{{ requester.get_kind_display }}</h2>
+    </div>
+  </section>
+
+  <section class="info-card i-phone" aria-labelledby="requester-contact">
+    <div class="info-body">
+      <h2 id="requester-contact" class="info-label">Coordonnées</h2>
+      {% if requester.phone or requester.email or requester.address %}
+        {% if requester.phone %}<p>Téléphone : {{ requester.phone|phone_link|default:requester.phone }}</p>{% endif %}
+        {% if requester.email %}<p class="dir-email">E-mail : <a href="mailto:{{ requester.email }}">{{ requester.email }}</a></p>{% endif %}
+        {% if requester.address %}<p>Adresse : {{ requester.address|linebreaksbr }}</p>{% endif %}
+      {% else %}
+        <p>Aucune coordonnée. <a href="{% url 'directory:requester_update' requester.pk %}">Les ajouter</a></p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if requester.notes %}
+    <section class="info-card i-file" aria-labelledby="requester-notes">
+      <div class="info-body">
+        <h2 id="requester-notes" class="info-label">Remarques</h2>
+        <p>{{ requester.notes|linebreaksbr }}</p>
+      </div>
+    </section>
   {% endif %}
 
-  <h2>Corriger</h2>
-  <form method="post" class="stack" novalidate>
-    {% csrf_token %}
-    {% include "core/form.html" %}
-    <button type="submit">Enregistrer</button>
-  </form>
+  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:requester_update' requester.pk %}">Modifier</a></div>
+
+  {% for block in blocks %}{{ block }}{% endfor %}
+
+  {% if buildings %}
+    <section class="dir-block" aria-labelledby="requester-buildings">
+      <h2 id="requester-buildings">Immeubles gérés ({{ buildings|length }})</h2>
+      <ul class="row-list">
+        {% for building in buildings %}<li><a class="row-card" href="{% url 'directory:building' building.pk %}"><span class="row-card-title">{{ building }}</span></a></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 {% endblock %}

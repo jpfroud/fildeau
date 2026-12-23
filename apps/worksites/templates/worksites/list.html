@@ -8,9 +8,9 @@
   {# Onglets « Chantiers » et « Sous-traitants » au bureau seulement (lot F11, D-304). #}
   {% if is_office %}<div class="list-bar">{% section_tabs %}</div>{% endif %}
   <div class="list-bar ws-list-bar">
-    <nav class="tabs ws-filters" aria-label="Filtrer les chantiers par état">
-      {% for name, label in filters %}
-        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
+    <nav class="filter-links ws-filters" aria-label="Filtrer les chantiers par état">
+      {% for name, label, count in filters %}
+        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>
       {% endfor %}
     </nav>
     <form method="get" role="search" class="list-search list-search--bar i-search">
@@ -22,21 +22,12 @@
     {% if is_office %}<a class="button i-plus" href="{% url 'worksites:create' %}">Nouveau chantier</a>{% endif %}
   </div>
   {% if cards %}
-    <ul class="ws-list">
+    {# Lot L5 (C-G6) : le total, comme la liste des documents ; sur chaque rangée, l'étape à suivre et son retard en mots (le rouge n'est jamais seul). Au téléphone (B-G16), l'état à côté du nom, l'adresse sur deux lignes au besoin, le client derrière son icône. #}
+    <p class="ws-count" id="ws-count">{{ count_label }}</p>
+    <ul class="ws-list" aria-describedby="ws-count">
       {% for card in cards %}
         <li>
-          <a class="ws-row" href="{{ card.url }}">
-            {% include "worksites/_photo.html" with card=card %}
-            <span class="ws-row-main">
-              <span class="ws-row-name">{{ card.name }}</span>
-              <span class="ws-row-sub"><span class="ws-row-number">{{ card.number }}</span> · {{ card.place }}</span>
-              <span class="ws-row-dates i-calendar"><span class="ws-row-period">{{ card.dates }}</span>{% if card.client %} <span class="ws-row-client"><span class="ws-row-dot" aria-hidden="true">·</span><span class="visually-hidden">Client :</span> {{ card.client }}</span>{% endif %}</span>
-            </span>
-            <span class="ws-row-progress">
-              {% include "worksites/_progress.html" with card=card %}
-            </span>
-            <span class="status status--{{ card.tone }} ws-state">{{ card.state_label }}</span>
-          </a>
+          {% include "worksites/_row.html" %}
         </li>
       {% endfor %}
     </ul>
@@ -46,8 +37,8 @@
     {# Sous-traitant (lot F11) : seule l'équipe d'une étape lui donne un chantier (FR-013). #}
     <p>Aucun chantier pour l'instant : le bureau vous ajoutera à une étape.</p>
   {% elif is_office %}
-    <p>Aucun chantier dans ce filtre.{% if chosen == "actifs" %} Créez le premier avec « Nouveau chantier ».{% endif %}</p>
+    <p>Aucun chantier à afficher.{% if chosen == "actifs" %} Créez le premier avec « Nouveau chantier ».{% endif %}</p>
   {% else %}
-    <p>Aucun chantier pour vous dans ce filtre : le bureau vous ajoute à l'équipe d'un chantier.</p>
+    <p>Aucun chantier pour vous ici : le bureau vous ajoute à l'équipe d'un chantier.</p>
   {% endif %}
 {% endblock %}

@@ -279,3 +279,80 @@ def test_one_filter_function_for_the_page_and_the_export(office, world):
         assert len(cells) == len(tracking.COLUMNS)
         for cell in cells:
             assert escape(str(cell).split("\n")[0]) in page
+
+
+# Téléphone (D-354) : filtres repliés derrière « Filtrer (n) », n filtres choisis.
+
+
+def test_active_filters_count_what_was_chosen():
+    assert tracking.active_filters({}) == 0
+    assert tracking.active_filters({"etat": tracking.TO_PROCESS, "q": "  "}) == 0
+    assert tracking.active_filters({"etat": "toutes", "adresse": " Rue "}) == 2
+    assert tracking.active_filters({"priorite": "inconnue"}) == 1  # invalide, mais choisi
+    assert tracking.active_filters({"page": "2", "autre": "x"}) == 0  # hors des filtres
+
+
+def test_filter_button_tells_how_many_filters_are_chosen(office, world):
+    page = office.get(URL).content.decode()
+    assert '<details class="filters-fold">' in page
+    # Le nombre suit la liste quand un choix agit seul (D-399).
+    assert '>Filtrer<span id="filters-active"></span></summary>' in page
+
+    page = office.get(URL, {"etat": "toutes", "adresse": "Rue"}).content.decode()
+    assert '<span aria-hidden="true"> (2)</span>' in page
+    assert '<span class="visually-hidden"> : 2 filtres choisis</span>' in page
+
+    page = office.get(URL, {"adresse": "Rue"}).content.decode()
+    assert '<span class="visually-hidden"> : 1 filtre choisi</span>' in page
+
+
+def test_filters_open_when_one_is_invalid(office, world):
+    page = office.get(URL, {"priorite": "inconnue"}).content.decode()
+    assert '<details class="filters-fold" open>' in page
+    assert "corrigez le filtre signalé" in page
+
+
+# Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu mène ici, filtré
+# exactement sur cet immeuble ou ce lieu (le champ « Adresse » prend aussi les numéros voisins).
+
+
+def _neighbours(bureau):
+    one = factories.building(street="Chemin des Essais", number="1")
+    ten = factories.building(street="Chemin des Essais", number="10")
+    flat = factories.location(one, designation="A")
+    here = factories.intervention(bureau, location_=flat)
+    cellar = factories.location(one, kind="partie_commune", floor="", designation="Cave")
+    common = factories.intervention(bureau, location_=cellar)
+    there = factories.intervention(bureau, location_=factories.location(ten))
+    return one, flat, here, common, there
+
+
+def test_a_building_from_its_sheet_is_an_exact_filter(office, bureau):
+    one, _, here, common, there = _neighbours(bureau)
+    assert there.number in _found(office, etat="toutes", adresse=str(one))  # « 1 » prend le 10
+    found = _found(office, etat="toutes", immeuble=one.pk)
+    assert sorted(found) == sorted([here.number, common.number])
+    page = office.get(URL, {"etat": "toutes", "immeuble": one.pk}).content.decode()
+    assert f'<p class="tracking-place">Immeuble : <strong>{escape(str(one))}</strong>' in page
+    assert '<a href="/suivi/?etat=toutes">Retirer ce filtre</a>' in page
+    # Gardé quand on change un autre filtre, et dans les fichiers exportés.
+    assert f'name="immeuble" value="{one.pk}"' in page
+    exported = office.get("/exports/liste.csv", {"etat": "toutes", "immeuble": one.pk})
+    assert here.number.encode() in exported.content and common.number.encode() in exported.content
+    assert there.number.encode() not in exported.content
+
+
+def test_a_place_from_its_sheet_is_an_exact_filter(office, bureau):
+    _, flat, here, _, _ = _neighbours(bureau)
+    assert _found(office, etat="toutes", lieu=flat.pk) == [here.number]
+    page = office.get(URL, {"etat": "toutes", "lieu": flat.pk}).content.decode()
+    assert f'<p class="tracking-place">Lieu : <strong>{escape(str(flat))}</strong>' in page
+
+
+@pytest.mark.parametrize("value", ["999999", "abc"])
+def test_a_building_gone_shows_no_list(office, bureau, value):
+    _neighbours(bureau)
+    page = office.get(URL, {"etat": "toutes", "immeuble": value}).content.decode()
+    assert "corrigez le filtre signalé" in page
+    assert f"<p>{escape(tracking.PLACE_GONE)}</p>" in page
+    assert ROW_NUMBER.findall(page) == []

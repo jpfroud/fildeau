@@ -4,35 +4,41 @@
   <div class="page-head">
     {% include "interventions/field/_back.html" %}
     <h1 class="i-box">Matériel</h1>
+    {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
-  <form method="post" action="{% url 'field:material' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
-    {% csrf_token %}{% include "interventions/field/_return.html" %}
-    {% include "interventions/field/_errors.html" %}
-    {{ form.token }}
-    <div class="field-row">
-      <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
-      <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
+  {# Tablette, dès 768 px (TAB-G7) : saisir à gauche, ce qui est déjà noté à droite ; au téléphone, l'un sous l'autre. #}
+  <div class="entry-columns">
+    <div class="entry-main">
+    <form method="post" action="{% url 'field:material' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+      {% csrf_token %}{% include "interventions/field/_return.html" %}
+      {% include "interventions/field/_errors.html" %}
+      {{ form.token }}
+      {# La pièce d'abord, puis la quantité et l'unité (T-A28, D-369). #}
+      <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+      <div class="field-row">
+        <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
+        <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
+      </div>
+      <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
+      <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
+      {% include "interventions/field/_send.html" %}
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
+    </form>
     </div>
-    <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
-    <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
-    <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
-    {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
-  </form>
-
-  <section aria-labelledby="lignes">
-    <h2 id="lignes">Matériel de l'intervention</h2>
-    {% if lines %}
-      <ul class="attachments">
-        {% for line, removable in lines %}
-          <li>
-            <span class="name">{{ line }}</span>
-            {% if removable %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label %}{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>Aucun matériel noté.</p>
-    {% endif %}
-  </section>
+    <section class="entry-noted" aria-labelledby="lignes">
+      <h2 id="lignes">Matériel de l'intervention</h2>
+      {% if lines %}
+        <ul class="attachments">
+          {% for line, removable in lines %}
+            <li>
+              <span class="name">{{ line }}</span>
+              {% if removable %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label %}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>Aucun matériel noté.</p>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

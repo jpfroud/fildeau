@@ -190,16 +190,16 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(phone.get_by_label(f"{TECHNICIAN} (vous)")).to_be_checked()
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
-    expect(phone.locator("#heures + ul")).to_contain_text("1 h 30")
+    expect(phone.locator("#etat-heures")).to_have_text("1 h 30")  # dans la tuile (T-E3)
 
     # Matériel, puis une photo choisie dans la galerie, puis le compte rendu.
     _menu(phone, "Matériel", "Matériel")
     phone.get_by_label(_label("Quantité")).fill("2")
     expect(phone.get_by_label(_label("Unité"))).to_have_value("pce")
-    phone.get_by_label(_label("Libellé")).fill(material)
+    phone.get_by_label(_label("Article")).fill(material)
     phone.get_by_role("button", name="Ajouter le matériel").click()
     _message(phone, "Matériel ajouté.")
-    expect(phone.get_by_text(f"2 pce · {material}", exact=True)).to_be_visible()
+    expect(phone.locator("#etat-materiel")).to_have_text("1 ligne")  # dans la tuile (T-E3)
 
     _menu(phone, "Photos", "Photos")
     expect(phone.get_by_label(_label("Prendre une photo"))).to_have_attribute(
@@ -215,7 +215,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     phone.get_by_label(_label("Compte rendu")).fill(report)
     phone.get_by_role("button", name="Enregistrer le compte rendu").click()
     _message(phone, "Compte rendu enregistré.")
-    expect(phone.get_by_text(report, exact=True)).to_be_visible()
+    expect(phone.locator("#etat-compte-rendu")).to_have_text("Écrit")
 
     # Fin : récapitulatif sans avertissement, puis « Terminée » ; plus rien ne se modifie.
     _menu(phone, "Rapport d'intervention", "Rapport d'intervention")
@@ -242,14 +242,18 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
 
     _posts(phone, "/materiel/", lose_response)
     phone.get_by_label(_label("Quantité")).fill("1")
-    phone.get_by_label(_label("Libellé")).fill(f"Vanne {token}")
+    phone.get_by_label(_label("Article")).fill(f"Vanne {token}")
     phone.get_by_role("button", name="Ajouter le matériel").click()
     expect(_send_error(phone)).to_contain_text("l'enregistrement n'est pas confirmé")
-    expect(phone.get_by_label(_label("Libellé"))).to_have_value(f"Vanne {token}")
+    expect(phone.get_by_label(_label("Article"))).to_have_value(f"Vanne {token}")
     phone.unroute_all()
     phone.get_by_role("button", name="Ajouter le matériel").click()
-    _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
-    expect(phone.locator("#materiel + ul li")).to_have_count(1)
+    _message(
+        phone,
+        "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque "
+        "chose depuis, ouvrez « Matériel », vérifiez et ajoutez ce qui manque.",
+    )
+    expect(phone.locator("#etat-materiel")).to_have_text("1 ligne")
 
     _menu(phone, "Compte rendu", "Compte rendu")
     _posts(phone, "/compte-rendu/", lambda route: route.abort())
@@ -258,7 +262,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(_send_error(phone)).to_contain_text("Pas de réseau")
     expect(phone.get_by_label(_label("Compte rendu"))).to_have_value(f"Vanne {token} à commander.")
     phone.unroute_all()
-    saved = phone.request.get(_field_url(second)).text()
+    saved = phone.request.get(_field_url(second, "compte-rendu/")).text()
     assert f"Vanne {token} à commander." not in saved  # rien d'enregistré pendant la coupure
 
     # « 4G lente » : chaque écran du terrain s'affiche en moins de 2 secondes (SC-008).

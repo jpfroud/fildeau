@@ -169,7 +169,7 @@ def _new_request(page: Page, token: str, *, street: str, lodging: str, requester
     page.get_by_label(_label("Étage")).fill("1er")
     page.get_by_label(re.compile("^N° ou désignation du logement")).fill(lodging)
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     return NUMBER.search(page.url).group(1)
 
@@ -229,19 +229,19 @@ def _created(page: Page, rule: str) -> str:
     page.goto(f"{BASE_URL}{rule}")
     links = page.locator("main .rule-requests a")
     expect(links).to_have_count(1)
-    return links.first.inner_text().removeprefix("Demande ").strip()
+    return links.first.inner_text().removeprefix("Intervention ").strip()
 
 
 def _plan_today(page: Page, number: str) -> None:
     """« Planifier » ce matin : l'intervenant habituel de l'entretien est coché d'avance."""
     page.goto(f"{BASE_URL}/interventions/{number}/")
     page.get_by_role("link", name="Planifier", exact=True).click()
-    expect(page.get_by_role("heading", name=f"Planifier la demande {number}")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     page.get_by_label(_label("Premier jour")).fill(_today().isoformat())
     page.get_by_label("Matin", exact=True).check()
     expect(page.get_by_label(WORKER, exact=True)).to_be_checked()
     page.get_by_role("button", name="Enregistrer le planning").click()
-    expect(page.get_by_text(f"Demande {number} planifiée.")).to_be_visible()
+    expect(page.get_by_text(f"Intervention {number} planifiée.")).to_be_visible()
 
 
 def _rule_link(page: Page, subject: str):

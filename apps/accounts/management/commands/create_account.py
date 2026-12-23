@@ -24,7 +24,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--provisional",
             action="store_true",
-            help="Mot de passe provisoire : à changer à la première connexion.",
+            help="Mot de passe provisoire : à changer à la première connexion, dans les 30 jours.",
         )
 
     def handle(self, *args, **options):

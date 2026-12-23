@@ -6,6 +6,7 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.submissions import OnceForm
 from apps.interventions.forms_field import INCOMPLETE, NOT_A_NUMBER, FieldForm, parse_quantity
 
 from . import services
@@ -84,6 +85,8 @@ class ArticleForm(forms.Form):
     """Article du bureau (FR-002, FR-003) : famille, nom, unité, stock de départ, seuil,
     emplacement ; aucun prix (D-106)."""
 
+    optional_fields = ("threshold", "location")
+
     family = forms.ModelChoiceField(
         label="Famille",
         queryset=Family.objects.order_by("name"),
@@ -122,14 +125,14 @@ class ArticleForm(forms.Form):
         label="Seuil d'alerte",
         required=False,
         max_length=12,
-        help_text="Facultatif : « À racheter » quand le stock arrive à ce nombre.",
+        help_text="Quand le stock descend à ce nombre, l'article passe « À racheter ».",
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
     location = forms.CharField(
         label="Emplacement",
         required=False,
         max_length=MAX_LOCATION,
-        help_text="Facultatif, par exemple « Étagère 3 ».",
+        help_text="Par exemple « Étagère 3 ».",
         error_messages={
             "max_length": f"L'emplacement fait {MAX_LOCATION} caractères au plus.",
         },
@@ -191,14 +194,16 @@ class _MovementForm(forms.Form):
         self.fields["quantity"].label = f"{self.quantity_label} ({unit})" if unit else ""
 
 
-class EntryForm(_MovementForm):
+class EntryForm(OnceForm, _MovementForm):
     """Entrée (FR-022) : plus grande que 0."""
+
+    optional_fields = ("note",)
 
     quantity_label = "Quantité livrée"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["note"].help_text = "Facultatif, par exemple « Livraison »."
+        self.fields["note"].help_text = "Par exemple « Livraison »."
 
     def clean_quantity(self) -> Decimal:
         return parse_quantity(self.cleaned_data["quantity"])
@@ -207,12 +212,14 @@ class EntryForm(_MovementForm):
 class CountForm(_MovementForm):
     """Inventaire (FR-023) : 0 ou plus ; le dernier mouvement vu à l'ouverture."""
 
+    optional_fields = ("note",)
+
     quantity_label = "Quantité comptée"
     last_movement = forms.IntegerField(widget=forms.HiddenInput, min_value=0)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["note"].help_text = "Facultatif, par exemple « Inventaire de fin d'année »."
+        self.fields["note"].help_text = "Par exemple « Inventaire de fin d'année »."
 
     def clean_quantity(self) -> Decimal:
         return parse_quantity(self.cleaned_data["quantity"], allow_zero=True)

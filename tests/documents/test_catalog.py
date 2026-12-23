@@ -215,6 +215,15 @@ def test_unknown_filter_values_are_ignored():
     assert catalog.Filters.from_query({"vue": "tous", "nature": "bon"}).nature == "bon"
 
 
+def test_the_chosen_lists_are_counted_without_the_search_or_the_view():
+    # « Filtrer (n) » au téléphone (passage final du lot L2) : les trois listes seulement.
+    assert catalog.Filters().active == 0
+    assert catalog.Filters.from_query({"vue": "tous", "q": "plan"}).active == 0
+    chosen = {"nature": "plan", "rattachement": "chantiers", "periode": "7j", "q": "plan"}
+    assert catalog.Filters.from_query(chosen).active == 3
+    assert catalog.Filters.from_query({"nature": "gif", "periode": "7j"}).active == 1
+
+
 def test_filters_write_their_address():
     filters = catalog.Filters.from_query({"vue": "tous", "nature": "plan", "q": "sous sol"})
     assert filters.query() == "?vue=tous&nature=plan&q=sous+sol"

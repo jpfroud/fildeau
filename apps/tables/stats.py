@@ -27,7 +27,7 @@ from apps.worksites import finance, hours, states
 from apps.worksites.models import Worksite
 
 from . import charts
-from .columns import minutes_text, money_text
+from .columns import minutes_text, profit_text
 from .sources import hours as month_hours
 
 DEFAULT = "12-mois"
@@ -60,10 +60,14 @@ def choices(today: date) -> list[tuple[str, str]]:
 
 
 def period(value: str, today: date) -> Period:
-    """La période demandée ; mal écrite, future ou trop ancienne : les douze derniers mois."""
+    """La période demandée ; mal écrite, future ou trop ancienne : les douze derniers mois.
+    L'année en cours s'arrête au mois en cours (V-G12) : en janvier, ni onze mois à venir à zéro
+    ni « Demandes – Décembre : 0 » dans les tuiles."""
     if value != DEFAULT and value in dict(choices(today)):
         year = int(value)
-        return Period(value, f"Année {year}", tuple(date(year, month, 1) for month in range(1, 13)))
+        last = today.month if year == today.year else 12
+        months = tuple(date(year, month, 1) for month in range(1, last + 1))
+        return Period(value, f"Année {year}", months)
     months = [today.replace(day=1)]
     while len(months) < 12:
         months.append((months[-1] - timedelta(days=1)).replace(day=1))
@@ -233,6 +237,8 @@ class Card:
     chart: charts.Chart | None = None
     figures: charts.Figures | None = None
     note: str = ""
+    # Réserve écrite sous le graphique et son tableau (lot L5, décision 20 : rentabilité).
+    reserve: str = ""
 
 
 def _delay_text(delay: Delay) -> str:
@@ -344,7 +350,7 @@ def _profit_card(found: Profits | None, span: str) -> Card:
     if not found.sites:
         return Card(title, note=missing or NO_SITE)
     labels = [f"{site.number} · {site.name}" for site in found.sites]
-    series = charts.Series("Rentabilité", tuple(site.amount for site in found.sites), money_text)
+    series = charts.Series("Rentabilité", tuple(site.amount for site in found.sites), profit_text)
     return Card(
         title,
         charts.rows(
@@ -359,11 +365,12 @@ def _profit_card(found: Profits | None, span: str) -> Card:
             f"{title}, {span}",
             ("Chantier", "Rentabilité"),
             tuple(
-                (label, money_text(site.amount))
+                (label, profit_text(site.amount))
                 for label, site in zip(labels, found.sites, strict=True)
             ),
         ),
         missing,
+        finance.PROFIT_RESERVE,
     )
 
 
@@ -371,7 +378,10 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
     """Ce que montre l'onglet « Statistiques » pour cette période."""
     months = interventions(user, chosen)
     first, last = months[0].first, months[-1].first
-    span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
+    if first == last:
+        span = f"en {MONTHS[first.month - 1]} {first.year}"
+    else:
+        span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
     latest = months[-1]
     tiles = [
         Tile(str(latest.requested), f"Demandes – {latest.label}", "tbl-tile--requested"),

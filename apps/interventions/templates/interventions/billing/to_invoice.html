@@ -1,16 +1,17 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell intervention_ui %}
 {% block title %}À facturer{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-wrench">À facturer</h1>
+  <h1 class="page-title i-wrench">Interventions</h1>
   {# Onglet de la rubrique « Interventions » (D-144), recherche en tête, rangées (D-140). #}
   <div class="list-bar">
     {% section_tabs %}
     {% include "core/_list_search.html" with label="Rechercher une intervention à facturer" placeholder="Rechercher une intervention…" %}
   </div>
   {% if sites.invoice_box %}{% include sites.invoice_box.template with box=sites.invoice_box %}{% endif %}
-  <p class="hint">Les interventions terminées, ni facturées ni non facturables. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
+  {% invoice_header %}
+  <p class="hint">Les interventions terminées qui attendent leur facture. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
   {% if rows %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     <div class="table-wrap">
@@ -39,6 +40,8 @@
               <td class="ts-labelled" data-label="Heures facturables">{{ billable.billable_text|default:"—" }}{% if billable.counted is not None %}<span class="hint">durée comptée</span>{% endif %}</td>
               <td class="row-end ts-labelled" data-label="Dépassement">{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }}</span>{% else %}—{% endif %}{% include "interventions/_row_go.html" %}</td>
             </tr>
+            {# Note d'une app du dessus (bexio, lot F13) sur toute la largeur, sous sa rangée : dans la dernière colonne, elle serrait les noms et étirait la rangée. #}
+            {% invoice_notes intervention as note %}{% if note %}<tr class="row-below"><td colspan="8">{{ note }}</td></tr>{% endif %}
           {% endfor %}
         </tbody>
       </table>

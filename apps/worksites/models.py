@@ -16,6 +16,7 @@ from django.db import models
 from django.db.models import Count, F, Max, Min, Q
 from django.utils import timezone
 
+from apps.core.templatetags.texts import chf_text
 from apps.core.uploads import EXTENSIONS
 from apps.directory.models import Building, Requester
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
@@ -23,6 +24,8 @@ from apps.interventions.models import MAX_ATTACHMENT_SIZE
 MAX_NAME = 120
 MAX_LABEL = 120
 MAX_REFERENCE = 50
+MAX_CONTACT = 120
+MAX_PHONE = 30
 MAX_OBSERVATION = 2000
 MAX_ANNOUNCE_NOTE = 200
 NUMBER_PATTERN = r"^CH-[0-9]{4}-[0-9]{3,}$"
@@ -85,6 +88,15 @@ class Worksite(models.Model):
     )
     building = models.ForeignKey(
         Building, verbose_name="lieu", on_delete=models.PROTECT, related_name="worksites+"
+    )
+    # Contact sur place, facultatif (lot L5, rang 12, D-487) : lu par toute l'équipe du chantier,
+    # sous-traitants compris ; ni prix ni régie. db_default : la version encore en service, qui
+    # ignore ces colonnes, crée un chantier sans elles (D-071).
+    contact_name = models.CharField(
+        "contact sur place", max_length=MAX_CONTACT, blank=True, default="", db_default=""
+    )
+    contact_phone = models.CharField(
+        "téléphone du contact", max_length=MAX_PHONE, blank=True, default="", db_default=""
     )
     # Réservés au bureau : jamais dans le contexte d'une page du terrain (D-221, D-228).
     quote_reference = models.CharField("référence du devis", max_length=MAX_REFERENCE, blank=True)
@@ -540,7 +552,32 @@ class LabourCost(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"CHF {self.hourly_rate} de l'heure"
+        return f"{chf_text(self.hourly_rate)} de l'heure"
+
+
+class UsualSteps(models.Model):
+    """Étapes habituelles proposées cochées à « Nouveau chantier » (lot L5, rang 10, D-485) :
+    une seule ligne, identifiant 1, écrite au premier enregistrement du bureau dans Paramètres ;
+    tant qu'elle manque, la liste du client (``usual.DEFAULTS``). Une étape par ligne du texte."""
+
+    labels = models.TextField("étapes habituelles", blank=True)
+    updated_at = models.DateTimeField("réglées le", default=timezone.now)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="réglées par",
+        on_delete=models.PROTECT,
+        related_name="usual_steps_updates+",
+    )
+
+    class Meta:
+        verbose_name = "étapes habituelles"
+        verbose_name_plural = "étapes habituelles"
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="worksites_usualsteps_single_row"),
+        ]
+
+    def __str__(self) -> str:
+        return self.labels
 
 
 class Photo(models.Model):
@@ -635,14 +672,26 @@ class DocumentKind(models.TextChoices):
 
 
 class Document(models.Model):
-    """Plan ou document d'un chantier, ajouté par le bureau (FR-030 à FR-033, D-227).
+    """Plan ou document d'un chantier, ajouté par le bureau (FR-030 à FR-033, D-227), ou par
+    l'équipe d'une étape (lot L5, rang 17, D-488) : alors lié à cette étape.
 
-    Visible par l'équipe seulement si le bureau le choisit, et jamais s'il contient des prix
-    (formulaire et contrainte de la base).
+    Visible par l'équipe seulement si le bureau le choisit (toujours pour un envoi de l'équipe,
+    que le bureau peut cacher), et jamais s'il contient des prix (formulaire et contrainte de
+    la base).
     """
 
     worksite = models.ForeignKey(
         Worksite, verbose_name="chantier", on_delete=models.PROTECT, related_name="documents"
+    )
+    # Étape de l'équipe qui l'a envoyé (rang 17) ; vide : ajouté par le bureau. Colonne
+    # facultative, que la version en service ignore (D-071).
+    step = models.ForeignKey(
+        Step,
+        verbose_name="étape",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="documents",
     )
     kind = models.CharField("nature", max_length=10, choices=DocumentKind.choices)
     label = models.CharField("libellé", max_length=MAX_LABEL, blank=True)

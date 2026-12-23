@@ -51,6 +51,31 @@ class AuditEntry(models.Model):
         raise ValueError("Une entrée de journal n'est jamais supprimée.")
 
 
+class FormSubmission(models.Model):
+    """Jeton d'envoi d'un formulaire, écrit dans la transaction de sa saisie (D-040, D-562).
+
+    Lu et écrit par ``submissions.recorded_once``. Les formulaires d'une intervention ont le leur
+    (``interventions.FieldSubmission``).
+    """
+
+    token = models.UUIDField("jeton", primary_key=True)
+    path = models.CharField("adresse du formulaire", max_length=200)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="envoyé par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("reçu le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "envoi d'un formulaire"
+        verbose_name_plural = "envois des formulaires"
+
+    def __str__(self) -> str:
+        return str(self.token)
+
+
 class SiteSettings(models.Model):
     """Réglages de l'entreprise (FR-052) : une seule ligne, identifiant 1.
 

@@ -18,6 +18,7 @@ from django.db.models import Exists, OuterRef, Q
 from apps.interventions.access import interventions_assigned_to
 from apps.worksites.access import worksites_visible_to
 
+from .files import SPREADSHEETS
 from .models import Document
 
 
@@ -43,6 +44,10 @@ def documents_visible_to(user):
         Exists(mine.filter(location_id=OuterRef("location_id")))
         | Exists(sites.filter(building_id=OuterRef("location__building_id")))
     )
-    return alive.filter(team_visible=True, has_prices=False).filter(
-        company | on_intervention | on_building | on_location
+    # Un tableur n'est jamais montré à l'équipe (contrainte de la base) ; écarté ici aussi
+    # (lot L5, rang 18, D-489, TM-103).
+    return (
+        alive.filter(team_visible=True, has_prices=False)
+        .exclude(content_type__in=sorted(SPREADSHEETS))
+        .filter(company | on_intervention | on_building | on_location)
     )

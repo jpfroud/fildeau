@@ -16,10 +16,31 @@
 	# formulaire compris : rien n'en a encore été transmis.
 	lb_try_duration 30s
 	lb_try_interval 250ms
+	# Le début de chaque envoi est reçu ici avant de joindre l'application : un formulaire court
+	# lui arrive d'un bloc, quel que soit le réseau de la personne. Sans compte, l'application ne
+	# lit rien de plus grand (D-550, ANONYMOUS_FORM dans apps/core/unread_body.py).
+	request_buffers 64KB
 	# Une connexion par requête : aucune connexion n'est gardée ouverte vers une version qui
 	# s'arrête, qui pourrait la couper au moment où une requête y part.
 	transport http {
 		keepalive off
+	}
+}
+
+(protections) {
+	# Réponses de Caddy lui-même (page de maintenance, envoi trop gros) : mêmes protections que
+	# les pages de l'application (config/settings.py, apps/core/middleware.py ; D-557). Le style
+	# de la page de maintenance est admis par son empreinte, à refaire s'il change
+	# (tests/ops/test_compose_contract.py la compare).
+	header {
+		Content-Security-Policy "default-src 'none'; style-src 'sha256-hicRKAfK9iQoPJOsc5XMULCCKusX7YSCK8/AKPe+Dm4='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cache-Control "no-store"
 	}
 }
 
@@ -59,10 +80,14 @@
 	handle_errors 502 503 504 {
 		root * /etc/caddy
 		rewrite * /maintenance.html
-		header Cache-Control "no-store"
+		import protections
 		header Retry-After "120"
 		file_server {
 			status 503
 		}
+	}
+	# Tout autre refus de Caddy (413) : son code, sans contenu.
+	handle_errors {
+		import protections
 	}
 }

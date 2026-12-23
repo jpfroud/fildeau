@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Compte et accès de {{ account.display_name }}{% endblock %}
+{% load texts %}
+{% block title %}Compte et accès {{ account.display_name|de }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'staff:detail' account.pk %}"><span class="visually-hidden">Retour à la fiche de {{ account.display_name }}</span></a>
-    <h1>Compte et accès</h1>
+    <a class="back" href="{% url 'staff:detail' account.pk %}"><span class="visually-hidden">Retour à la fiche {{ account.display_name|de }}</span></a>
+    <h1 class="i-users">Compte et accès</h1>
   </div>
   <p><strong>{{ account.display_name }}</strong></p>
   <p>Identifiant : <strong>{{ account.username }}</strong> · <span class="status {{ account.is_active|yesno:'status--ok,status--off' }}">{{ account.is_active|yesno:"Actif,Désactivé" }}</span></p>
@@ -13,10 +14,11 @@
   <form method="post" class="stack card" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
-    <button type="submit">Enregistrer</button>
+    <button type="submit" class="cta i-check">Enregistrer</button>
   </form>
 
   <h2>Sécurité</h2>
+  {% include "accounts/_provisional.html" with person=account only %}
   {# Double authentification (lot T2, D-166) : état, dernière réinitialisation, réinitialisation. #}
   <p>Double authentification : <span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></p>
   {% if two_factor_state.kind == "active" %}
@@ -31,23 +33,31 @@
   {% endif %}
   <div class="actions">
     <a class="button secondary" href="{% url 'accounts:password_reset' account.pk %}">Réinitialiser le mot de passe</a>
-    <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="secondary">Fermer toutes les sessions</button>
-    </form>
+    <details class="remove">
+      <summary class="button secondary">Déconnecter tous ses appareils</summary>
+      <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
+        {% csrf_token %}
+        <p>Déconnecter ce compte de tous les appareils où il est ouvert ? Il faudra se reconnecter avec le mot de passe.</p>
+        <div class="actions"><button type="submit" class="danger">Déconnecter tous ses appareils</button>{% include "core/_cancel.html" %}</div>
+      </form>
+    </details>
     {% if account.pk != user.pk and two_factor_state.kind != "optional" and two_factor_state.kind != "not_asked" %}
       <a class="button secondary" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
     {% endif %}
     {% if account.pk != user.pk %}
       {% if account.is_active %}
-        <form method="post" action="{% url 'accounts:deactivate' account.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="danger">Désactiver le compte</button>
-        </form>
+        <details class="remove">
+          <summary class="button secondary">Désactiver le compte</summary>
+          <form method="post" action="{% url 'accounts:deactivate' account.pk %}">
+            {% csrf_token %}
+            <p>Désactiver le compte ? La personne ne pourra plus se connecter et sa photo sera effacée cette nuit.</p>
+            <div class="actions"><button type="submit" class="danger">Désactiver le compte</button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
       {% else %}
         <form method="post" action="{% url 'accounts:reactivate' account.pk %}">
           {% csrf_token %}
-          <button type="submit">Réactiver le compte</button>
+          <button type="submit" class="cta i-check">Réactiver le compte</button>
         </form>
       {% endif %}
     {% endif %}

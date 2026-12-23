@@ -48,7 +48,7 @@ LOT_WORDS = (
 )
 # Valeurs machine des états et préfixe des classes du bureau (TM-080).
 MACHINE_VALUES = ("to_classify", "billable", "not_billable", "after_invoice", "fin-")
-SEPARATORS = ("", " ", "'", "’", "\u00a0", "\u202f")
+SEPARATORS = ("", " ", "'", "&#x27;", "’", "\u00a0", "\u202f")  # &#x27; : HTML (D-391)
 
 
 def amount_texts(value: Decimal) -> tuple[str, ...]:
@@ -140,7 +140,16 @@ def step(site, bureau, technicien):
 
 def test_amount_texts_cover_every_swiss_writing():
     texts = amount_texts(Decimal("3172.45"))
-    for text in ("3172", "3 172", "3'172", "3’172", "3\u00a0172", "3172,45", "3'172.45"):
+    for text in (
+        "3172",
+        "3 172",
+        "3'172",
+        "3’172",
+        "3\u00a0172",
+        "3172,45",
+        "3'172.45",
+        "3&#x27;172.45",
+    ):
         assert text in texts
     assert amount_texts(Decimal("67.85")) == ("67,85", "67.85")
 

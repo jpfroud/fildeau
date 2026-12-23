@@ -14,10 +14,12 @@ from datetime import date, time, timedelta
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from apps.core.templatetags.texts import WEEKDAYS as WEEKDAYS  # D-393 : un seul endroit
+from apps.core.templatetags.texts import long_date as long_date
+
 MAX_DAYS = 31
 NOON = 12 * 60
 END_OF_DAY = 24 * 60
-WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MONTHS = (
     "janvier",
     "février",
@@ -58,11 +60,6 @@ SLOT_MINUTES = {
     AppointmentSlot.APRES_MIDI: (NOON, END_OF_DAY),
     AppointmentSlot.JOURNEE: (0, END_OF_DAY),
 }
-
-
-def long_date(day: date) -> str:
-    """« lundi 14.12.2026 » : jour de la semaine en français, quelle que soit la langue active."""
-    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y}"
 
 
 def _minutes(moment: time) -> int:
@@ -133,12 +130,14 @@ class Appointment:
             return _minutes(self.start_time), _minutes(self.end_time)
         return SLOT_MINUTES[self.slot]
 
-    def when(self) -> str:
-        """Créneau en abrégé : « matin », « journée » ou « 07:30–12:00 »."""
+    def when(self, *, spaced: bool = False) -> str:
+        """Créneau en abrégé : « matin », « journée » ou « 07:30–12:00 » ; ``spaced`` met des
+        espaces autour du tiret des heures (« 07:30 – 12:00 », cartes du téléphone, s1-07)."""
         if not self:
             return ""
         if self.slot == AppointmentSlot.HEURE:
-            return f"{self.start_time:%H:%M}–{self.end_time:%H:%M}"
+            dash = " – " if spaced else "–"
+            return f"{self.start_time:%H:%M}{dash}{self.end_time:%H:%M}"
         return SHORT[self.slot]
 
     def label(self) -> str:

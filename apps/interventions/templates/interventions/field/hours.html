@@ -4,55 +4,67 @@
   <div class="page-head">
     {% include "interventions/field/_back.html" %}
     <h1 class="i-clock">Saisir des heures</h1>
+    {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
-  {% if timer %}
-    {# « Terminer » du chronomètre commun (lot F6, R4) : toute l'équipe cochée, mêmes heures. #}
-    {% if too_long %}
-      <p class="notice">Le chronomètre tourne depuis plus de 24 heures : saisissez les heures à la main. Une fois enregistrées, il s'arrête.</p>
-    {% elif form.initial.duration %}
-      <p class="notice">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }} : la durée écoulée est proposée, au jour du démarrage, en dehors des heures de travail. Corrigez-la si besoin.</p>
-    {% else %}
-      <p class="notice">Début repris de « Démarrer »{% if timer.worker.pk != user.pk %} ({{ timer.worker.display_name }}){% endif %}, fin à l'heure actuelle : corrigez-les si besoin. Les mêmes heures valent pour chaque personne cochée.</p>
+  {# Tablette, dès 768 px (TAB-G7) : saisir à gauche, ce qui est déjà noté à droite ; au téléphone, l'un sous l'autre. #}
+  <div class="entry-columns">
+    <div class="entry-main">
+    {% if timer %}
+      {# « Terminer » du chronomètre commun (lot F6, R4) : toute l'équipe cochée, mêmes heures. #}
+      {% if too_long %}
+        <p class="notice">Le chronomètre tourne depuis plus de 24 heures : saisissez les heures à la main. Une fois enregistrées, il s'arrête.</p>
+      {% elif form.initial.duration %}
+        <p class="notice">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }} : la durée écoulée est proposée, au jour du démarrage, en dehors des heures de travail. Corrigez-la si besoin.</p>
+      {% else %}
+        <p class="notice">Début repris de « Démarrer »{% if timer.worker.pk != user.pk %} ({{ timer.worker.display_name }}){% endif %}, fin à l'heure actuelle : corrigez-les si besoin. Les mêmes heures valent pour chaque personne cochée.</p>
+      {% endif %}
     {% endif %}
-  {% endif %}
-  {# Pendant « Terminer », l'envoi garde « ?terminer=1 » : refusé, il revient sur la page de fin, avec sa phrase et « Arrêter sans enregistrer » (QA du lot F6). #}
-  <form method="post" action="{% url 'field:hours' intervention.number %}{% if timer %}?terminer=1{% endif %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
-    {% csrf_token %}{% include "interventions/field/_return.html" %}
-    {% include "interventions/field/_errors.html" %}
-    {{ form.token }}{{ form.from_timer }}{{ form.timer }}
-    <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
-    <div class="field-row">
-      <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
-      <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
-    </div>
-    <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
-    <div class="field check{% if form.outside_hours.errors %} has-error{% endif %}">{{ form.outside_hours.as_field_group }}</div>
-    <div class="field{% if form.workers.errors %} has-error{% endif %}">{{ form.workers.as_field_group }}</div>
-    {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-check-circle">Enregistrer les heures</button></div>
-  </form>
-  {% if timer %}
-    <form method="post" action="{% url 'field:stop' intervention.number %}" class="actions">
-      {% csrf_token %}
-      <input type="hidden" name="timer" value="{{ timer.reference }}">
-      <button type="submit" class="button secondary">Arrêter sans enregistrer</button>
+    {# Pendant « Terminer », l'envoi garde « ?terminer=1 » : refusé, il revient sur la page de fin, avec sa phrase et « Arrêter sans enregistrer » (QA du lot F6). #}
+    <form method="post" action="{% url 'field:hours' intervention.number %}{% if timer %}?terminer=1{% endif %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+      {% csrf_token %}{% include "interventions/field/_return.html" %}
+      {% include "interventions/field/_errors.html" %}
+      {{ form.token }}{{ form.from_timer }}{{ form.timer }}
+      <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
+      <div class="field-row">
+        <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+        <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+      </div>
+      <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
+      <div class="field check{% if form.outside_hours.errors %} has-error{% endif %}">{{ form.outside_hours.as_field_group }}</div>
+      <div class="field{% if form.workers.errors %} has-error{% endif %}">{{ form.workers.as_field_group }}</div>
+      {% include "interventions/field/_send.html" %}
+      <div class="actions"><button type="submit" class="cta i-check-circle">Enregistrer les heures</button></div>
     </form>
-  {% endif %}
-
-  <section aria-labelledby="saisies">
-    <h2 id="saisies">Heures saisies</h2>
-    {% if entries %}
-      <ul class="attachments">
-        {% for entry, removable in entries %}
-          <li>
-            <span class="name">{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
-            {% if removable %}{% url 'field:hours_remove' intervention.number entry.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=entry.label %}{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-      <p class="hint">Pour corriger des heures : retirez-les, puis saisissez-les à nouveau.</p>
-    {% else %}
-      <p>Aucune heure saisie.</p>
+    {% if timer %}
+      {# Une confirmation avant toute action sans retour (D-392, lot L1). #}
+      <div class="actions">
+        <details class="remove">
+          <summary class="button secondary">Arrêter sans enregistrer</summary>
+          <form method="post" action="{% url 'field:stop' intervention.number %}">
+            {% csrf_token %}
+            <input type="hidden" name="timer" value="{{ timer.reference }}">
+            <p>Arrêter le chronomètre sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
+            <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
+      </div>
     {% endif %}
-  </section>
+    </div>
+    <section class="entry-noted" aria-labelledby="saisies">
+      <h2 id="saisies">Heures saisies</h2>
+      {% if entries %}
+        <ul class="attachments">
+          {% for entry, removable in entries %}
+            <li>
+              <span class="name">{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
+              {% if removable %}{% url 'field:hours_remove' intervention.number entry.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=entry.label %}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="hint">Pour corriger des heures : retirez-les, puis saisissez-les à nouveau.</p>
+      {% else %}
+        <p>Aucune heure saisie.</p>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

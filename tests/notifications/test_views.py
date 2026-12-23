@@ -130,6 +130,41 @@ def test_the_list_reads_a_fixed_number_of_times(login_client, bureau, technicien
     assert "?page=2" in page
 
 
+def _row(page: str, text: str) -> str:
+    """La rangée de la liste qui porte ``text``."""
+    return next(row for row in page.split('<li class="ntf-item')[1:] if text in row)
+
+
+def test_a_row_names_the_job_then_the_news_then_the_street(login_client, bureau, technicien):
+    """T-A27 : l'objet du travail en titre, puis ce qui arrive (avec le jour) et la rue ; le point
+    des non lues dans sa propre colonne, sur chaque rangée. Sans accès à l'intervention, le texte
+    de la notification fait le titre, rien d'autre."""
+    job = factories.planned(bureau, [technicien], timezone.localdate() + timedelta(days=1))
+    news = "Affectation n° 1 : demain, le matin"
+    Notification.objects.create(
+        recipient=technicien, kind=Kind.ASSIGNED, text=news, intervention=job
+    )
+    other = factories.intervention(bureau)
+    Notification.objects.create(
+        recipient=technicien, kind=Kind.ASSIGNED, text="Affectation n° 2", intervention=other
+    )
+    page = login_client(technicien).get(reverse("notifications:list")).content.decode()
+    seen = _row(page, news)
+    order = [
+        seen.index('class="ntf-title"'),
+        seen.index(escape(job.title)),
+        seen.index('class="ntf-text"'),
+        seen.index(news),
+        seen.index(escape(job.location.building.street_line)),
+    ]
+    assert order == sorted(order)
+    hidden = _row(page, "Affectation n° 2")
+    assert re.search(r'class="ntf-title">.*Affectation n° 2</span>', hidden)
+    assert escape(other.title) not in hidden and 'class="ntf-text"' not in hidden
+    dot = '<span class="ntf-dot" aria-hidden="true"></span>'
+    assert page.count(dot) == page.count('<li class="ntf-item') >= 2
+
+
 def test_the_list_marks_unread_with_words_and_reads_all(login_client, technicien, technicien_b):
     _notes(technicien, 2)
     other = _notes(technicien_b, 1)[0]
@@ -171,6 +206,7 @@ def test_opening_goes_to_the_page_or_shows_the_text_alone(
 def test_devices_page_without_server_keys_says_so(login_client, technicien):
     page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
     assert "ne sont pas encore en service" in page
+    assert "Recevez sur cet appareil" not in page  # T-A32 (D-394) : rien n'est promis
     assert 'data-key=""' in page
     assert "Aucun appareil" in page
 
@@ -180,6 +216,7 @@ def test_devices_page_lists_ones_own_devices(login_client, technicien, technicie
     _device(technicien_b, 2)
     page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
     assert f'data-key="{push_keys}"' in page
+    assert "Recevez sur cet appareil" in page
     assert page.count('class="card ntf-device"') == 1
     assert "Activer sur cet appareil" in page
 

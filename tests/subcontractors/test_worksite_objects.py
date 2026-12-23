@@ -61,6 +61,9 @@ class Place:
             # Annonce de la fin d'une de ses étapes : sa page à lui seul (politique
             # « subcontractor » : 403 au technicien et au bureau, T035).
             "step_announce": reverse("worksites:step_announce", args=[number, step]),
+            # Document envoyé par l'équipe de son étape (lot L5, rang 17) : le bureau est mené
+            # à son propre formulaire.
+            "document_send": reverse("worksites:document_send", args=[number]),
         }
 
     def removals(self, *, photo=None, observation=None) -> dict:
@@ -143,8 +146,13 @@ def test_others_keep_their_answers(login_client, bureau, technicien_b, mine):
     outsider, office = login_client(technicien_b), login_client(bureau)
     reads = mine.reads()
     announce = reads.pop("step_announce")
+    send = reads.pop("document_send")
     for name, url in reads.items():
         assert outsider.get(url).status_code == 404, name
         assert office.get(url).status_code == 200, name
     assert outsider.get(announce).status_code == 403
     assert office.get(announce).status_code == 403
+    assert outsider.get(send).status_code == 404
+    assert office.get(send)["Location"] == reverse(
+        "worksites:document_add", args=[mine.site.number]
+    )

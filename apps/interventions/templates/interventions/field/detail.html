@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
+{% load intervention_ui texts %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Fiche du technicien comme la maquette de la fiche de dépannage (s1-08, D-148) : la nature en titre, l'objet court sur la carte, la rue puis le lieu exact ; le contact, la description, les photos en vignettes ; la grande action en bas. Le numéro est lu avec le titre et montré en petit, pour en parler au bureau. #}
   <div class="page-head field-head">
     <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
     {# Nom d'un seul tenant pour les lecteurs d'écran (« Dépannage, intervention … ») : la nature visible leur est cachée, répétée dans le texte masqué. #}
+    {# Sans icône, comme s1-08 : la carte du dessous porte déjà la clé (D-404). #}
     <h1><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
@@ -15,137 +16,147 @@
   {# Encadrés inscrits par les apps du dessus (spec 004 : l'urgence envoyée et ses réponses). #}
   {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
 
-  <section class="job-card" aria-labelledby="objet">
-    <div class="job-title">
-      <span class="icon-box {% if intervention.is_maintenance %}icon-box--maintenance i-refresh{% else %}i-wrench{% endif %}" aria-hidden="true"></span>
-      <h2 id="objet">{{ intervention.title|default:intervention.location.place }}</h2>
-      {% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
-    </div>
-    <div class="job-meta">
-      <span class="{{ intervention|field_status_class }}">{{ intervention.field_label }}</span>
-      {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>{% endif %}
-    </div>
-    {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
-      <p class="job-note">Motif : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" with field=True %}</p>
-    {% endif %}
-    {# Chronomètre commun (lot F6, D-263) : un seul par intervention, « Terminer » pour chacun. #}
-    {% if timer and intervention.is_field_open %}<p class="job-note">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }}.</p>{% endif %}
-    {# Seul, l'intervenant n'est pas nommé (la maquette ne montre personne) ; à plusieurs, ses collègues le sont. #}
-    {% if others %}<p class="job-people i-users">Avec {{ others|join:", " }}</p>{% endif %}
-    <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span><span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
-  </section>
-
-  <section class="info-card i-user" aria-labelledby="contact">
-    <div class="info-body">
-      <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
-      {% if intervention.onsite_contact %}
-        <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone }}{% endif %}</p>
-      {% else %}
-        <p>Aucun</p>
+  {# Tablette, dès 768 px (TAB-G5, D-400) : le lieu, le contact, la description et les photos à gauche ; les tuiles, les heures, le matériel, le compte rendu et la grande action à droite, où elle ne cache plus rien (TAB-G1). Au téléphone, une colonne, dans l'ordre de s1-08. #}
+  <div class="sheet-columns">
+    <div class="sheet-main">
+    <section class="job-card" aria-labelledby="objet">
+      <div class="job-title">
+        <span class="icon-box {% if intervention.is_maintenance %}icon-box--maintenance i-refresh{% else %}i-wrench{% endif %}" aria-hidden="true"></span>
+        <h2 id="objet">{{ intervention.title|default:intervention.location.place }}</h2>
+        {% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
+      </div>
+      <div class="job-meta">
+        <span class="{{ intervention|field_status_class }}">{{ intervention.field_label }}</span>
+        {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>{% endif %}
+      </div>
+      {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
+        <p class="job-note">Motif : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" with field=True %}</p>
       {% endif %}
-    </div>
-    {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
-  </section>
-
-  <section class="info-card i-file" aria-labelledby="description">
-    <div class="info-body">
-      <h2 id="description" class="info-label">Description</h2>
-      <p>{{ intervention.description|linebreaksbr }}</p>
-    </div>
-  </section>
-
-  <section class="media-card" aria-labelledby="documents">
-    <h2 id="documents">Documents / Photos ({{ file_count }})</h2>
-    {% if files or tiles or intervention.is_field_open %}
-      <ul class="media-tiles">
-        {% for attachment in files %}
-          {% if attachment.has_thumbnail %}
-            <li><a class="media-tile media-thumb" href="{% url 'attachments:serve' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
-          {% else %}
-            <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
-          {% endif %}
-        {% endfor %}
-        {# Documents rangés de l'intervention, de son lieu et de son immeuble (lot F8, R11 : une icône, pas de vignette). #}
-        {% for tile in tiles %}
-          <li><a class="media-tile {{ tile.icon }}" href="{{ tile.url }}"><span class="media-name">{{ tile.title }}</span></a></li>
-        {% endfor %}
-        {% if intervention.is_field_open %}
-          <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>
-        {% endif %}
-      </ul>
-    {% else %}
-      <p>Aucun document.</p>
-    {% endif %}
-  </section>
-
-  {% if intervention.is_field_open %}
-    <nav class="field-menu" aria-label="Saisies de l'intervention">
-      <a class="button secondary" href="{% url 'field:hours' intervention.number %}">Saisir des heures</a>
-      <a class="button secondary" href="{% url 'field:material' intervention.number %}">Matériel</a>
-      {% for action in field_actions %}<a class="button secondary{% if action.icon %} {{ action.icon }}{% endif %}" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}
-      <a class="button secondary" href="{% url 'field:photos' intervention.number %}">Photos</a>
-      <a class="button secondary" href="{% url 'field:report' intervention.number %}">Compte rendu</a>
-      <a class="button secondary" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>
-    </nav>
-  {% endif %}
-
-  <section aria-labelledby="heures">
-    <h2 id="heures">Heures</h2>
-    {% if entries %}
-      <ul class="plain-list">
-        {% for entry in entries %}
-          <li>{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>Aucune heure saisie.</p>
-    {% endif %}
-  </section>
-
-  <section aria-labelledby="materiel">
-    <h2 id="materiel">Matériel</h2>
-    {% if material %}
-      <ul class="plain-list">{% for line in material %}<li>{{ line }}</li>{% endfor %}</ul>
-    {% else %}
-      <p>Aucun matériel noté.</p>
-    {% endif %}
-  </section>
-
-  <section aria-labelledby="compte-rendu">
-    <h2 id="compte-rendu">Compte rendu</h2>
-    {% if intervention.report %}
-      <p>{{ intervention.report|linebreaksbr }}</p>
-      {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
-    {% else %}
-      <p>Pas encore de compte rendu.</p>
-    {% endif %}
-  </section>
-
-  {% if visits %}
-    {# Passages signés (F1, FR-010) : l'issue et la preuve, jamais l'image de la signature. #}
-    <section aria-labelledby="passages">
-      <h2 id="passages">Passages</h2>
-      <ul class="plain-list">
-        {% for visit in visits %}
-          <li>{{ visit.get_outcome_display }} · {% if visit.is_signed %}Signé par {{ visit.signer_name }} le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% else %}{{ visit.get_proof_display }}, le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% endif %}</li>
-        {% endfor %}
-      </ul>
+      {# Chronomètre commun (lot F6, D-263) : un seul par intervention, « Terminer » pour chacun. #}
+      {% if timer and intervention.is_field_open %}<p class="job-note">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }}.</p>{% endif %}
+      {# Seul, l'intervenant n'est pas nommé (la maquette ne montre personne) ; à plusieurs, ses collègues le sont. #}
+      {% if others %}<p class="job-people i-users">Avec {{ others|join:", " }}</p>{% endif %}
+      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span><span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
     </section>
-  {% endif %}
 
-  {% if intervention.is_field_open %}
-    {# La grande action en bas, au-dessus des onglets, comme dans la maquette (M1). #}
-    <div class="field-actions">
-      {% if timer %}
-        <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
+    <section class="info-card i-user" aria-labelledby="contact">
+      <div class="info-body">
+        <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
+        {% if intervention.onsite_contact %}
+          <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
+        {% else %}
+          <p>Aucun</p>
+        {% endif %}
+      </div>
+      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
+    </section>
+
+    <section class="info-card i-file" aria-labelledby="description">
+      <div class="info-body">
+        <h2 id="description" class="info-label">Description</h2>
+        <p>{{ intervention.description|linebreaksbr }}</p>
+      </div>
+    </section>
+
+    <section class="media-card" aria-labelledby="documents">
+      <h2 id="documents">Documents / Photos ({{ file_count }})</h2>
+      {% if files or tiles or intervention.is_field_open %}
+        <ul class="media-tiles">
+          {% for attachment in files %}
+            {% if attachment.has_thumbnail %}
+              <li><a class="media-tile media-thumb" href="{% url 'attachments:serve' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
+            {% else %}
+              <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
+            {% endif %}
+          {% endfor %}
+          {# Documents rangés de l'intervention, de son lieu et de son immeuble (lot F8, R11 : une icône, pas de vignette). #}
+          {% for tile in tiles %}
+            <li><a class="media-tile {{ tile.icon }}" href="{{ tile.url }}"><span class="media-name">{{ tile.title }}</span></a></li>
+          {% endfor %}
+          {% if intervention.is_field_open %}
+            <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>
+          {% endif %}
+        </ul>
       {% else %}
-        <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
-          {% csrf_token %}
-          {{ start_form.token }}
-          {% include "interventions/field/_send.html" %}
-          <button type="submit" class="cta i-play">Démarrer l'intervention</button>
-        </form>
+        <p>Aucun document.</p>
       {% endif %}
+    </section>
     </div>
-  {% endif %}
+    <div class="sheet-side">
+    {% if intervention.is_field_open %}
+      {# L'état de chaque saisie dans sa tuile (T-E3) : lu après le nom du lien, qui ne change pas. #}
+      <nav class="field-menu" aria-label="Saisies de l'intervention">
+        <a class="button secondary" href="{% url 'field:hours' intervention.number %}" aria-describedby="etat-heures">Saisir des heures<span class="tile-state" id="etat-heures" aria-hidden="true">{{ tile_states.hours }}</span></a>
+        <a class="button secondary" href="{% url 'field:material' intervention.number %}" aria-describedby="etat-materiel">Matériel<span class="tile-state" id="etat-materiel" aria-hidden="true">{{ tile_states.material }}</span></a>
+        {% for action in field_actions %}<a class="button secondary{% if action.icon %} {{ action.icon }}{% endif %}" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}
+        <a class="button secondary" href="{% url 'field:photos' intervention.number %}">Photos</a>
+        <a class="button secondary" href="{% url 'field:report' intervention.number %}" aria-describedby="etat-compte-rendu">Compte rendu<span class="tile-state" id="etat-compte-rendu" aria-hidden="true">{{ tile_states.report }}</span></a>
+        <a class="button secondary" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>
+      </nav>
+    {% endif %}
+
+    {% if not intervention.is_field_open %}
+    {# Fermée : plus de tuiles, ce qui a été saisi reste lisible ici (T-E3). #}
+    <section aria-labelledby="heures">
+      <h2 id="heures">Heures</h2>
+      {% if entries %}
+        <ul class="plain-list">
+          {% for entry in entries %}
+            <li>{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>Aucune heure saisie.</p>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="materiel">
+      <h2 id="materiel">Matériel</h2>
+      {% if material %}
+        <ul class="plain-list">{% for line in material %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% else %}
+        <p>Aucun matériel noté.</p>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="compte-rendu">
+      <h2 id="compte-rendu">Compte rendu</h2>
+      {% if intervention.report %}
+        <p>{{ intervention.report|linebreaksbr }}</p>
+        {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
+      {% else %}
+        <p>Pas encore de compte rendu.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if visits %}
+      {# Passages signés (F1, FR-010) : l'issue et la preuve, jamais l'image de la signature. #}
+      <section aria-labelledby="passages">
+        <h2 id="passages">Passages</h2>
+        <ul class="plain-list">
+          {% for visit in visits %}
+            <li>{{ visit.get_outcome_display }} · {% if visit.is_signed %}Signé par {{ visit.signer_name }} le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% else %}{{ visit.get_proof_display }}, le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if intervention.is_field_open %}
+      {# La grande action en bas, au-dessus des onglets, comme dans la maquette (M1). #}
+      <div class="field-actions">
+        {% if timer %}
+          <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
+        {% else %}
+          <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+            {% csrf_token %}
+            {{ start_form.token }}
+            {% include "interventions/field/_send.html" %}
+            <button type="submit" class="cta i-play">Démarrer l'intervention</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endif %}
+    </div>
+  </div>
 {% endblock %}

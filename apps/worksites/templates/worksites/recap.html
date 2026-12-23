@@ -1,22 +1,27 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Récapitulatif {{ card.number }}{% endblock %}
 {% block content %}
   {# Récapitulatif de fin de chantier (spec 020, FR-008, D-331) : chantier, travaux supplémentaires groupés par état du plus ancien au plus récent, acomptes, total et reste à facturer. Bureau seulement ; jamais la rentabilité, même pour la Direction (TM-081). Imprimé par la feuille commune : « Imprimer » ou l'impression du navigateur. #}
-  <p class="fin-recap-back"><a href="{% url 'worksites:detail' card.number %}">← Chantier {{ card.number }} · {{ card.name }}</a></p>
   <div class="page-head fin-recap-head">
+    {# « fin-recap-back » : le retour ne s'imprime pas (feuille commune). #}
+    <a class="back fin-recap-back" href="{% url 'worksites:detail' card.number %}"><span class="visually-hidden">Retour au chantier {{ card.name }}, {{ card.number }}</span></a>
     <h1 class="page-title i-file">Récapitulatif du chantier</h1>
-    <button type="button" class="secondary fin-print" data-print>Imprimer</button>
   </div>
 
+  {# Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier, dans la première carte, plus sur la traînée de l'en-tête. #}
   <section class="card fin-recap-card" aria-labelledby="fin-recap-site">
-    <h2 id="fin-recap-site" class="card-title i-helmet">{{ card.name }}</h2>
+    <div class="fin-recap-site-head">
+      <h2 id="fin-recap-site" class="card-title i-helmet">{{ card.name }}</h2>
+      <button type="button" class="secondary fin-print" data-print>Imprimer</button>
+    </div>
     <dl class="ws-facts">
       <div><dt>Numéro</dt><dd>{{ card.number }}</dd></div>
       <div><dt>Lieu</dt><dd>{{ card.place }}</dd></div>
       <div><dt>Client</dt><dd>{{ card.client }}</dd></div>
       <div><dt>Période</dt><dd>{{ card.period }}</dd></div>
       <div><dt>État</dt><dd><span class="status status--{{ card.tone }}">{{ card.state_label }}</span>{% if invoice_reference %} <span class="fin-recap-ref">Facture {{ invoice_reference }}</span>{% endif %}</dd></div>
-      <div><dt>Devis</dt><dd>{% if quote is not None %}CHF {{ quote|floatformat:"2g" }}{% else %}Montant du devis non saisi{% endif %}</dd></div>
+      <div><dt>Devis</dt><dd>{% if quote is not None %}{{ quote|chf }}{% else %}Montant du devis non saisi{% endif %}</dd></div>
     </dl>
   </section>
 
@@ -56,6 +61,7 @@
       <p class="hint">Aucun acompte.</p>
     {% endif %}
     {% include "worksites/_balance.html" with balance=recap.balance %}
+    {% if recap.billable %}<p class="fin-recap-extra i-alert">En plus du devis : {% if recap.billable|length == 1 %}1 travail supplémentaire à facturer, listé plus haut.{% else %}{{ recap.billable|length }} travaux supplémentaires à facturer, listés plus haut.{% endif %}</p>{% endif %}
   </section>
   <p class="hint fin-recap-date">Récapitulatif établi le {{ today|date:"d.m.Y" }}.</p>
 {% endblock %}

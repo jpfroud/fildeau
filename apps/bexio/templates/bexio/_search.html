@@ -1,0 +1,8 @@
+{# Recherche dans bexio (constats R21-6, R57-12) : elle suit la frappe, une demi-seconde après la dernière lettre et dès deux lettres (bexio compte les demandes), et garde « Chercher » ; ce qu'elle trouve remplace #bx-found. Sans script, le bouton ou la touche Entrée. Donner : id, label, placeholder, help_id, query et action. #}
+<form method="get" action="{{ action }}" role="search" class="list-search list-search--bar i-search bx-search">
+  <label class="visually-hidden" for="{{ id }}">{{ label }}</label>
+  <input type="search" id="{{ id }}" name="q" value="{{ query }}" minlength="2" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="{{ placeholder }}" aria-describedby="{{ help_id }}"
+    hx-get="{{ action }}" hx-trigger="input changed delay:500ms" hx-target="#bx-found" hx-select="#bx-found" hx-swap="outerHTML" hx-sync="this:replace">
+  <button type="submit" class="secondary">Chercher</button>
+</form>
+<p class="hint bx-wait" aria-hidden="true">Recherche dans bexio…</p>

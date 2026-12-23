@@ -10927,7 +10927,18 @@ dl.details.bx-facts:not(:last-child) { margin-bottom: 1rem; }
 .bx-lines > li:first-child { margin-top: 0; }
 .bx-report { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 0; }
 .bx-report .hint { flex: 1 1 15rem; margin: 0; }
-.bx-article .list-search--bar:not(:last-child) { margin-bottom: 1rem; }
+/* Chercher un contact ou un article (constats R21-6, R57-12) : la liste suit la frappe, « Chercher » à
+   côté du champ, dessous quand la place manque ; pendant que bexio cherche, une ligne le dit. */
+.bx-search { flex-wrap: wrap; }
+.bx-search::before { top: calc(var(--bx-search, 2.5rem) / 2); }
+.bx-search input[type="search"] { flex: 1 1 12rem; }
+.bx-search button { flex: 0 1 auto; min-height: var(--bx-search, 2.5rem); padding-block: 0.35rem; font-size: 0.9375rem; }
+@media (max-width: 47.99rem), (pointer: coarse) { .bx-search { --bx-search: var(--touch); } }
+.bx-wait { display: none; margin: 0.6rem 0 0; }
+.bx-article #bx-found:has(> *) { margin-top: 1rem; }
+.bx-search:has(input.htmx-request) + .bx-wait { display: block; }
+.bx-search:has(input.htmx-request) ~ [aria-live] .bx-none { display: none; }
+.bx-none { margin: 0; }
 /* Contacts et articles trouvés : un par ligne, avec tout ce qui les distingue. */
 div.bx-picks { grid-template-columns: minmax(0, 1fr); }
 div.bx-picks label > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

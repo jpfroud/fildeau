@@ -188,11 +188,11 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 - **FR-005**: « Déconnecter » DOIT effacer immédiatement tout l'accès gardé ; aucune requête vers bexio ne part ensuite tant que la Direction n'a pas relié de nouveau un compte.
 - **FR-006**: L'onglet « bexio » DOIT montrer : relié ou non, nom du compte bexio, qui l'a relié et quand, dernière relecture réussie, dernier problème (date et explication en français), article de main-d'œuvre choisi.
 - **FR-007**: Les adresses de bexio (autorisation, jeton, API) DOIVENT être fixées dans le code ; aucune adresse de bexio ne vient d'une saisie, d'une réponse ou d'un réglage.
-- **FR-008**: La Direction DOIT pouvoir choisir l'article de main-d'œuvre parmi les articles de bexio ; sans article choisi, préparer un brouillon qui a des heures DOIT être refusé avec un message qui dit quoi faire.
+- **FR-008**: La Direction DOIT pouvoir choisir l'article de main-d'œuvre parmi les articles de bexio, cherchés comme un contact (FR-010) ; sans article choisi, préparer un brouillon qui a des heures DOIT être refusé avec un message qui dit quoi faire.
 
 **Contacts**
 
-- **FR-010**: Le Bureau et la Direction DOIVENT pouvoir chercher un contact bexio par nom depuis la fiche d'un demandeur ou depuis la préparation d'un brouillon, voir au plus 20 résultats avec numéro, nom, adresse et e-mail, et relier la fiche à un contact après confirmation.
+- **FR-010**: Le Bureau et la Direction DOIVENT pouvoir chercher un contact bexio par nom depuis la fiche d'un demandeur ou depuis la préparation d'un brouillon, voir au plus 20 résultats avec numéro, nom, adresse et e-mail, et relier la fiche à un contact après confirmation. La liste suit la frappe (dès deux lettres, une demi-seconde après la dernière : bexio compte les demandes) et un bouton « Chercher » reste ; sans résultat, elle le dit ; un refus ou une panne de bexio se lit à la place des résultats, jamais « aucun » (recette du 22.12.2026, R21-6 et R57-12).
 - **FR-011**: Le système NE DOIT JAMAIS relier une fiche à un contact sans le choix explicite d'une personne ; plusieurs contacts de même nom DOIVENT être signalés comme tels.
 - **FR-012**: Le Bureau et la Direction DOIVENT pouvoir créer dans bexio le contact d'un demandeur, après avoir vu ce qui sera envoyé ; la fiche est alors reliée à ce contact.
 - **FR-013**: Le Bureau et la Direction DOIVENT pouvoir défaire ou changer le lien d'une fiche ; chaque changement est noté au journal (qui, quand, ancien et nouveau numéro de contact).

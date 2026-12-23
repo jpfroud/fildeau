@@ -34,7 +34,7 @@
         <dt>Régie</dt><dd>{% if order.proposed_requester %}{{ order.proposed_requester.name }}{% else %}Aucune{% endif %}</dd>
         <dt>Référence</dt><dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
       </dl>
-      {% if order.has_file %}<p><a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>{% endif %}
+      {% if order.has_file %}<p><a class="open-order" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>{% endif %}
       {% if contact and groups %}
         <p class="attach-contact"><label for="{{ form.add_contact.id_for_label }}"><input type="checkbox" name="{{ form.add_contact.html_name }}" id="{{ form.add_contact.id_for_label }}" form="attach-form"{% if form.add_contact.value %} checked{% endif %}> Ajouter le contact du bon : {{ contact.name }}{% if contact.phone %}, {{ contact.phone }}{% endif %}</label></p>
       {% endif %}

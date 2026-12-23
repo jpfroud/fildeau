@@ -10,7 +10,7 @@
   {# Un seul lien : le bon dans un nouvel onglet, la saisie reste ici (R01-16). #}
   <div class="notice" role="note">
     <p>{% if order.nothing_read %}{% if order.unread %}{{ order.unread|unbroken }}{% elif order.has_file %}Rien n'est lu sur ce bon&nbsp;: recopiez-le.{% else %}Rien n'est lu dans cet e-mail&nbsp;: recopiez ce qui compte.{% endif %}{% else %}Prérempli d'après {% if order.has_file %}le bon{% else %}l'e-mail{% endif %} <strong>{{ order.title }}</strong>&nbsp;: vérifiez chaque champ, puis complétez ce qui manque.{% endif %}{% if order.in_pdf %} C'est le {{ order.in_pdf }}.{% elif order.maybe_several %} Ce PDF contient peut-être plusieurs bons.{% endif %}{% if order.has_file %}
-      <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a>{% endif %}</p>
+      <a class="open-order" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a>{% endif %}</p>
     {% if order.urgent %}<p><span class="badge urgent">Urgent</span> C'est écrit {% if order.has_file %}sur le bon{% else %}dans l'e-mail{% endif %}&nbsp;: la priorité «&nbsp;Urgente&nbsp;» est choisie.</p>{% endif %}
     {% if home.said %}<p>{{ home.said|unbroken }}</p>{% endif %}
     {% if order.needs_postal_code %}<p>NPA à compléter&nbsp;: il n'est pas écrit.</p>{% endif %}

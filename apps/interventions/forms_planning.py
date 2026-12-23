@@ -219,6 +219,9 @@ def prefill(query) -> dict:
     return initial
 
 
+COUNTED_HELP = "Déplacement compris. Vide : on facture les heures saisies."
+
+
 class NewAppointmentForm(AppointmentFields):
     """Partie « Rendez-vous » de « Nouvelle intervention » (spéc. 023, FR-001 à FR-003, FR-012,
     FR-013), toujours ouverte (D-467) : les champs de « Planifier », la durée comptée, « Travail
@@ -230,9 +233,8 @@ class NewAppointmentForm(AppointmentFields):
         label="Travail déjà fait",
         required=False,
         help_text=(
-            "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est "
-            "prévenu. Les heures de l'intervenant ne sont pas ajoutées à sa semaine : "
-            "ajoutez-les ensuite."
+            "Elle est « Terminée », dans « À facturer » ; personne n'est prévenu. "
+            "Ajoutez ensuite les heures à la semaine de l'intervenant."
         ),
     )
     token = forms.UUIDField(
@@ -244,6 +246,8 @@ class NewAppointmentForm(AppointmentFields):
         super().__init__(*args, **kwargs)
         # L'aide de la carte dit déjà qu'un rendez-vous vide laisse l'intervention « À planifier ».
         self.fields["start_date"].help_text = ""
+        # Deux lignes, à côté de « Travail déjà fait » (SC-008, D-792).
+        self.fields["counted"].help_text = COUNTED_HELP
 
     def clean_counted(self) -> int | None:
         return parse_counted(self.cleaned_data["counted"])

@@ -11,6 +11,9 @@
   téléphone : une date à venir et un client absent nommés, puis corrigés ; 8 annoncées pour
   « À facturer » ; 12 closes, l'adresse seule, « Sans bon reçu » sans les facturées puis
   avec « Toutes » ; le même fichier renvoyé est tout déjà présent.
+- Le résultat d'un fichier se montre seul (R56-8, R56-9, D-736) : pendant l'attente, une phrase et
+  le bouton éteint ; puis l'écran au résultat, son titre sous le clavier, un seul bouton bleu ; un
+  autre fichier l'efface.
 - Chaque écran passe axe-core au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone,
   le tableau défile dans son cadre, jamais la page ; aucun défilement horizontal à 320 px avec le
   pire cas fixe (« W » puis 29 « m ») dans un nom de chantier, un nom de client et une raison
@@ -35,6 +38,7 @@ from tests.e2e.test_worksites import (
     BASE_URL,
     NARROW,
     WIDE,
+    _accessible,
     _label,
     _login,
     _no_horizontal_scroll,
@@ -273,8 +277,9 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
     expect(page.get_by_text("12 interventions créées, 0 déjà présentes")).to_be_visible()
     _check(page, "interventions", content)
-    expect(page.locator(".tbl-import-counts")).to_contain_text("À créer : 0")
-    expect(page.locator(".tbl-import-counts")).to_contain_text("Déjà présentes : 12")
+    counts = page.locator(".tbl-import-counts li")
+    expect(counts).to_have_text(["0 À créer", "12 Déjà présentes", "0 Erreurs"])
+    expect(page.get_by_role("button", name="Importer")).to_have_count(0)  # rien à créer
 
     page.goto(f"{BASE_URL}/tableaux/sans-bon/?q={token}")
     found = page.locator(".tbl tbody tr", has_text=token)
@@ -298,6 +303,84 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
         assert page.evaluate(ROWS_ARE_CARDS)
         expect(found.first.locator('td[data-label="État"]')).to_have_text("Terminée")
     _fits(page, back)
+    assert errors == []
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_result_of_a_file_shows_itself(page: Page, screen):
+    """R56-8, R56-9, R56-11 (D-736) : au petit téléphone, « Vérifier » semblait ne rien faire."""
+    errors: list[str] = []
+    page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+    back, name = page.viewport_size, f"Exemple {_token()} {WIDE}"
+    kind = page.get_by_label(_label("Sorte de fichier"))
+    files = page.get_by_label(_label("Fichier (Excel ou CSV)"))
+    verify = page.get_by_role("button", name="Vérifier", exact=True)
+    title, zone = page.locator("#apercu-titre"), page.locator("#apercu")
+    blue = page.locator("main .cta:visible")
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/tableaux/import/?sorte=repertoire")
+    expect(kind).to_have_value("repertoire")
+
+    def choose(postal_code: str) -> None:
+        rows = (DIRECTORY, ("Régie", name, "Rue des Essais", "7", postal_code, "Genève"))
+        files.set_input_files(
+            {"name": "clients.csv", "mimeType": "text/csv", "buffer": _csv(*rows)}
+        )
+
+    def shown(text: str) -> None:
+        """Le titre du résultat : écrit, sous le clavier et en haut de l'écran."""
+        expect(title).to_have_text(text)
+        expect(title).to_be_focused()
+        expect(title).to_be_in_viewport(ratio=0.95)  # au demi-pixel près
+
+    # Pendant l'attente : une phrase, tout est éteint ; un second toucher n'envoie rien.
+    held: list = []
+    page.route(re.compile(r"/import/verifier/$"), lambda route: held.append(route))
+    choose("12O5")
+    verify.click()
+    waiting = "Vérification en cours… Jusqu'à une minute pour 5\u202f000 lignes."
+    expect(page.locator("[data-sending]")).to_have_text(waiting)
+    expect(page.locator("[data-sending]")).to_be_in_viewport()
+    for off in (verify, kind, files):
+        expect(off).to_be_disabled()
+    held[0].continue_()
+    page.unroute(re.compile(r"/import/verifier/$"))
+    shown("À corriger : 1 erreur")
+    assert len(held) == 1
+    expect(zone.locator(".tbl-import-errors li")).to_contain_text("NPA « 12O5 »")
+    expect(blue).to_have_count(0)
+    expect(page.locator("[data-sending]")).to_be_hidden()
+    _accessible(page)
+    _fits(page, back)
+
+    # Le même fichier, corrigé : l'ancien résultat s'efface, « Vérifier » revient.
+    choose("1205")
+    expect(title).to_have_count(0)
+    expect(blue).to_have_text(["Vérifier"])
+    expect(kind).to_be_enabled()
+    verify.click()
+    shown("Prêt à importer : 1 ligne")
+    expect(blue).to_have_text(["Importer 1 ligne"])
+    expect(zone.locator(".tbl-tile--ready")).to_have_text("1 À créer")
+    _accessible(page)
+    _fits(page, back)
+
+    # Une autre sorte l'efface aussi ; « Vérifier un autre fichier » repart de zéro, même sorte.
+    kind.select_option("articles")
+    expect(title).to_have_count(0)
+    kind.select_option("repertoire")
+    verify.click()
+    shown("Prêt à importer : 1 ligne")
+    page.get_by_role("link", name="Vérifier un autre fichier").click()
+    expect(title).to_have_count(0)
+    expect(kind).to_have_value("repertoire")
+    expect(files).to_have_value("")
+    expect(files).to_be_focused()
+    expect(files).to_be_in_viewport()
+    # Sans fichier : la faute est dans la tuile, l'écran y reste (P43-4).
+    verify.click()
+    expect(page.get_by_text("Choisissez un fichier.", exact=True)).to_be_visible()
+    expect(files).to_be_focused()
     assert errors == []
 
 

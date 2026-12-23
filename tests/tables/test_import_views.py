@@ -93,16 +93,14 @@ def test_check_shows_each_error_and_no_import_button(boss):
     page = response.content.decode()
     assert response.status_code == 200
     assert "Stock de départ « -1 » : la quantité doit être 0 ou plus</li>" in page
-    assert "Importer</button>" not in page and 'name="jeton"' not in page
+    assert "formaction" not in page and 'name="jeton"' not in page
     assert not Article.objects.exists()
 
 
 def test_check_then_import_creates_the_lines_and_says_so(boss):
     page = _check(boss, *ROWS).content.decode()
-    assert "Importer</button>" in page and escape(views_text("choose")) in page
-    assert re.search(
-        r'<button type="submit" class="cta i-check" formaction="[^"]+">Importer<', page
-    )
+    assert escape(views_text("choose")) in page
+    assert re.search(r'class="cta i-check" formaction="[^"]+">Importer 2 lignes</button>', page)
     token = re.search(r'name="jeton" value="([^"]+)"', page)[1]
     data = {"sorte": "articles", "fichier": _articles(*ROWS), "jeton": token}
     response = boss.post(reverse("tables:import_run"), data, follow=True)
@@ -113,7 +111,7 @@ def test_check_then_import_creates_the_lines_and_says_so(boss):
 
 def test_the_htmx_check_answers_with_the_preview_zone_only(boss):
     page = _check(boss, *ROWS, headers={"HX-Request": "true"}).content.decode()
-    assert "<html" not in page and "Importer</button>" in page
+    assert "<html" not in page and "Importer 2 lignes</button>" in page
     assert escape(views_text("choose")) not in page  # le fichier reste choisi
 
 

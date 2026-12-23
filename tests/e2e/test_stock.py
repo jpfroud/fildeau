@@ -253,7 +253,7 @@ def test_the_direction_turns_take_notifications_off_and_on(page: Page):
         each.set_checked(wanted)
         page.get_by_role("button", name="Enregistrer", exact=True).click()
         expect(
-            page.get_by_text(re.compile("^(Réglage enregistré|Aucun changement)"))
+            page.get_by_text(re.compile("^(Réglage enregistré|Aucune modification)"))
         ).to_be_visible()
         if wanted:
             expect(each).to_be_checked()

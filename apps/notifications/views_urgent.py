@@ -298,8 +298,10 @@ def alert_settings(request):
     saved = locked_row(request, NotificationSettings)
     form = AlertDelayForm(request.POST or None, initial={"alert_delay": saved.alert_delay})
     if request.method == "POST" and form.is_valid():
-        urgent.set_alert_delay(form.cleaned_data["alert_delay"], actor=request.user)
-        messages.success(request, "Délai d'alerte enregistré.")
+        if urgent.set_alert_delay(form.cleaned_data["alert_delay"], actor=request.user):
+            messages.success(request, "Délai d'alerte enregistré.")
+        else:
+            messages.info(request, "Aucune modification.")
         return redirect("notifications:settings")
     context = {"form": form, "tab": "notifications"}
     return render(request, "notifications/settings.html", context)

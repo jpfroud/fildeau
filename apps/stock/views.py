@@ -484,11 +484,11 @@ def stock_settings(request):
     data = request.POST if request.method == "POST" else None
     form = forms.SettingsForm(data, initial={"notify_each_take": current.notify_each_take})
     if form.is_bound and form.is_valid():
-        changed = services.update_settings(
+        if services.update_settings(
             actor=request.user, notify_each_take=form.cleaned_data["notify_each_take"]
-        )
-        messages.success(
-            request, "Réglage enregistré." if changed else "Aucun changement à enregistrer."
-        )
+        ):
+            messages.success(request, "Réglage enregistré.")
+        else:
+            messages.info(request, "Aucune modification.")
         return redirect("stock:settings")
     return render(request, "stock/settings.html", {"form": form, "setting": current})

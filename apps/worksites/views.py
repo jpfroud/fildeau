@@ -43,7 +43,6 @@ USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
 CONTACT_FIELDS = ("contact_name", "contact_phone")
 # Champs absents de certaines pages : ce qui n'est pas envoyé reste tel quel.
 SENT_ONLY = (*CONTACT_FIELDS, *services.FROZEN_FIELDS)
-USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
 # Ordre de la liste : en cours d'abord (les retards avec eux), puis en préparation, terminés,
@@ -349,7 +348,10 @@ def usual_steps_settings(request):
             except ValidationError as error:
                 form.add_error("labels", error)
             else:
-                messages.success(request, USUAL_STEPS_SAVED if changed else USUAL_STEPS_SAME)
+                if changed:
+                    messages.success(request, USUAL_STEPS_SAVED)
+                else:
+                    messages.info(request, "Aucune modification.")
                 return redirect("usual_steps:settings")
     else:
         form = UsualStepsForm(initial=_usual_steps())

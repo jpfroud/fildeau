@@ -277,10 +277,12 @@ def test_alert_delay_and_devices_page(page: Page):
     expect(page.locator(".errors")).to_contain_text("Choisissez au plus 60 minutes.")
     _checked(page)
     delay = page.get_by_label(_label("Délai avant l'alerte au bureau (minutes)"))
-    delay.fill("10")
-    page.get_by_role("button", name="Enregistrer").click()
-    _message(page, "Délai d'alerte enregistré.")
-    expect(delay).to_have_value("10")
+    for minutes in ("12", "10"):  # puis comme au départ
+        delay.fill(minutes)
+        with page.expect_navigation():
+            page.get_by_role("button", name="Enregistrer").click()
+        _message(page, "Délai d'alerte enregistré.")
+        expect(delay).to_have_value(minutes)
 
     # Page des appareils : sans clés sur ce serveur, elle le dit ; la cloche reste (FR-005).
     page.locator(".account-chip").click()

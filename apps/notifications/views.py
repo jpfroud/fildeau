@@ -3,7 +3,6 @@
 Chacun ne voit que ses notifications et ses appareils : ceux d'un autre donnent 404.
 """
 
-import hashlib
 from pathlib import Path
 
 from django.contrib import messages
@@ -29,22 +28,16 @@ REFUSED = (
 )
 
 
-def _digest(endpoint: str) -> str:
-    """Empreinte d'une adresse d'envoi : les pages la donnent, jamais l'adresse (constat R58-1)."""
-    return hashlib.sha256(endpoint.encode()).hexdigest()
-
-
 @authenticated
 @require_GET
 def notification_list(request):
     """La liste (FR-003) : les plus récentes d'abord, 50 par page."""
     page = services.page_of(request.user, request.GET.get("page"))
-    mine = Device.objects.filter(user=request.user).values_list("endpoint", flat=True)
     context = {
         "page": page,
         "rows": services.rows(request.user, page.object_list),
         # Le script cache « Recevoir aussi … » sur l'appareil qui reçoit déjà (constat R58-4).
-        "endpoints": " ".join(_digest(endpoint) for endpoint in mine),
+        "endpoints": services.device_digests(request.user),
     }
     return render(request, "notifications/list.html", context)
 
@@ -91,7 +84,7 @@ def devices(request):
     devices = list(Device.objects.filter(user=request.user))
     for device in devices:
         # Le script nomme « Cet appareil » celui qu'on tient (constat R58-4).
-        device.endpoint_digest = _digest(device.endpoint)
+        device.endpoint_digest = services.device_digest(device.endpoint)
     context = {
         "devices": devices,
         # Ce que cette personne recevra, d'après son rôle (constat P43-12).

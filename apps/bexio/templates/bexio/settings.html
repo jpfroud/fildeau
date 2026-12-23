@@ -51,10 +51,10 @@
       </div>
       {% if connection.labour_article_id %}<p><strong>{{ connection.labour_article_code }} {{ connection.labour_article_name }}</strong>{% dot %}<span class="hint">les heures facturables des brouillons sont mises sur cet article&nbsp;; son prix reste dans bexio.</span></p>{% else %}<p>Aucun article choisi&nbsp;: les brouillons ne peuvent pas encore être préparés.</p>{% endif %}
       <p class="hint" id="bx-article-help">{% if connection.labour_article_id %}Pour en choisir un autre, cherchez{% else %}Cherchez{% endif %} son code ou son nom dans bexio, deux lettres au moins.</p>
-      <form method="get" action="{% url 'bexio:articles' %}" role="search" class="list-search list-search--bar i-search">
-        <label class="visually-hidden" for="bx-article-q">Chercher un article de bexio</label>
-        <input type="search" id="bx-article-q" name="q" value="{{ query }}" minlength="2" maxlength="100" placeholder="Code ou nom de l'article…" aria-describedby="bx-article-help">
-      </form>
+      {% url 'bexio:articles' as articles_url %}
+      {% include "bexio/_search.html" with action=articles_url id="bx-article-q" label="Chercher un article de bexio" placeholder="Code ou nom de l'article…" help_id="bx-article-help" %}
+      <div aria-live="polite"><div id="bx-found">
+      {% if refusal %}<div class="errors" role="alert"><p>{{ refusal }}</p></div>{% endif %}
       {% if articles is not None %}
         {% if articles %}
           <form method="post" action="{% url 'bexio:article' %}" class="stack">
@@ -73,9 +73,10 @@
             </div>
           </form>
         {% else %}
-          <p class="hint" role="status">Aucun article bexio ne correspond à « {{ query }} ».</p>
+          <p class="bx-none">Aucun article bexio ne correspond à «&nbsp;{{ query }}&nbsp;».</p>
         {% endif %}
       {% endif %}
+      </div></div>
     </section>
     </div>
   {% endif %}

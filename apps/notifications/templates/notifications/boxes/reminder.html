@@ -1,0 +1,10 @@
+{# En haut de l'accueil du téléphone de qui intervient (constat R48-5, D-644) : cachée jusqu'à ce que devices.js voie que l'appareil qu'on tient ne reçoit pas les alertes (jamais activées, refusées, ou retiré par la Direction). « Activer » ouvre « Notifications sur mes appareils », qui explique aussi l'iPhone ; « Fermer » la cache sur cet appareil. Les empreintes des appareils de la personne, jamais leurs adresses (constat R58-1). Sans script : rien. #}
+{% if place == "phone" %}
+<div class="notice ntf-reminder" id="ntf-reminder" data-endpoints="{{ box.context.endpoints }}" hidden>
+  <p class="ntf-reminder-text i-bell"><span>Les alertes n'arrivent pas sur <span class="ntf-here-phone">ce téléphone</span><span class="ntf-here-device">cet appareil</span>.</span></p>
+  <div class="ntf-reminder-actions">
+    <a class="button" href="{% url 'notifications:devices' %}">Activer<span class="visually-hidden"> les alertes</span></a>
+    <button type="button" class="secondary" data-close>Fermer<span class="visually-hidden"> ce rappel sur cet appareil</span></button>
+  </div>
+</div>
+{% endif %}

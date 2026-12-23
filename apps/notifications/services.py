@@ -9,6 +9,7 @@ validation (``push.start``, revue technique R12).
 encore (FR-003, FR-013) ; sinon la notification garde son texte, sans lien.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -38,6 +39,7 @@ from .models import (
     MAX_TEXT,
     OFFICE_KINDS,
     RETENTION_DAYS,
+    SUPERSEDES,
     TO_CHAT,
     TO_HOURS_REVIEW,
     TO_INTERVENTION,
@@ -83,6 +85,18 @@ def with_devices(people) -> set[int]:
     """Comptes de ``people`` qui ont au moins un appareil inscrit : leurs alertes sonnent
     (constats R16-2, P50-2) ; une lecture, quel que soit le nombre de personnes."""
     return set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
+
+
+def device_digest(endpoint: str) -> str:
+    """Empreinte d'une adresse d'envoi : les pages la donnent, jamais l'adresse (constat R58-1)."""
+    return hashlib.sha256(endpoint.encode()).hexdigest()
+
+
+def device_digests(user) -> str:
+    """Empreintes des appareils de la personne, pour ``data-endpoints`` : devices.js reconnaît
+    l'appareil qu'on tient (constats R58-1, R58-4, R48-5)."""
+    mine = Device.objects.filter(user=user).values_list("endpoint", flat=True)
+    return " ".join(device_digest(endpoint) for endpoint in mine)
 
 
 def name_of(user) -> str:
@@ -185,10 +199,36 @@ def notify(
             )
             for user in users
         )
+        _supersede(created)
     if created:
         pks = [note.pk for note in created]
         transaction.on_commit(lambda: push.start(pks))
     return created
+
+
+def _supersede(created: list[Notification]) -> None:
+    """La plus récente sur un même travail fait foi (FR-003, constat R60-6) : les précédentes de la
+    même personne, encore non lues, passent en « lue », dans la même transaction. Rien ne s'efface.
+    Une ligne que la personne est en train de lire est laissée : le planning n'attend pas après."""
+    if not created or created[0].kind not in SUPERSEDES:
+        return
+    subject, kinds = SUPERSEDES[created[0].kind]
+    target = getattr(created[0], f"{subject}_id")
+    if target is None:
+        return
+    older = (
+        Notification.objects.select_for_update(skip_locked=True, of=("self",))
+        .filter(
+            recipient_id__in=[note.recipient_id for note in created],
+            kind__in=kinds,
+            read_at__isnull=True,
+            **{f"{subject}_id": target},
+        )
+        .exclude(pk__in=[note.pk for note in created])
+    )
+    pks = list(older.values_list("pk", flat=True))
+    if pks:
+        Notification.objects.filter(pk__in=pks).update(read_at=timezone.now())
 
 
 # Groupes de discussion (spec 012) ---------------------------------------------------------------

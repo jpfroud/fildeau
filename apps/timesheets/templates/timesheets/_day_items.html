@@ -2,6 +2,8 @@
 {% if day.items or day.sites %}
   <ul class="ts-items">
     {% for site in day.sites %}<li class="ts-item-site">{% if site.url %}<a href="{{ site.url }}"><span class="visually-hidden">Chantier </span>{{ site.name }}</a>{% else %}<span class="visually-hidden">Chantier </span>{{ site.name }}{% endif %}{% dot %}<span class="ts-item-text">{{ site.hours|unbroken }}</span></li>{% endfor %}
+    {# Constat R60-2 : une journée partagée entre plusieurs chantiers dit, dans « Mes heures », d'où vient la part de chacun. #}
+    {% if request_url and day.sites|length > 1 %}<li class="hint ts-item-shared">Réparti d'après votre planning.</li>{% endif %}
     {% for item in day.items %}<li>{% if item.url %}<a class="ts-item-number" href="{{ item.url }}"><span class="visually-hidden">Intervention </span>{{ item.number }}</a> {% elif item.number %}<span class="ts-item-number">{{ item.number }}</span> {% endif %}{% if item.work %}<span class="ts-item-work">{{ item.work }}</span>{% dot %}{% endif %}<span class="ts-item-text">{{ item.text|unbroken }}</span></li>{% endfor %}
   </ul>
 {% endif %}

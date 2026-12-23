@@ -24,12 +24,19 @@
     <fieldset class="section urg-mode{% if form.mode.errors %} has-error{% endif %}"{% if form.mode.errors %} aria-describedby="{{ form.mode.auto_id }}_error"{% endif %}>
       <legend>Envoyer à</legend>
       {{ form.mode.errors }}
+      {% if form.team_allowed %}
       <div class="switch urg-switch">
         {% for radio in form.mode %}<span class="urg-switch-item">{{ radio.tag }}<label for="{{ radio.id_for_label }}">{{ radio.choice_label }}{% if radio.data.value == "team" %}<span class="visually-hidden"> : le premier qui répond la prend</span>{% endif %}</label></span>{% endfor %}
       </div>
-      <p class="hint urg-for-designated">L'intervention est planifiée aujourd'hui avec ce seul intervenant, de l'heure de début jusqu'à la fin de la durée estimée&nbsp;; elle devient «&nbsp;Planifiée&nbsp;».</p>
-      {% if form.team_allowed %}<p class="hint urg-for-team">Elle part vers chaque intervenant actif qui n'est pas absent maintenant&nbsp;: le premier qui répond la prend. Son rendez-vous et ses intervenants ne changent qu'à ce moment-là.</p>{% else %}<p class="hint">Déjà planifiée, elle ne se propose pas à l'équipe&nbsp;: elle part vers la seule personne choisie ici.</p>{% endif %}
-      {% if form.team_allowed and team_unreached %}<p class="hint urg-for-team urg-nopush">{{ team_unreached }}</p>{% endif %}
+      <p class="hint urg-for-designated">L'intervention est planifiée aujourd'hui avec ce seul intervenant, de l'heure de début jusqu'à la fin de la durée estimée&nbsp;; elle devient «&nbsp;Planifiée&nbsp;».{% if replaced %} {{ replaced }}{% endif %}</p>
+      <p class="hint urg-for-team">Elle part vers chaque intervenant actif qui n'est pas absent maintenant&nbsp;: le premier qui répond la prend. Son rendez-vous et ses intervenants ne changent qu'à ce moment-là.</p>
+      {% if team_unreached %}<p class="hint urg-for-team urg-nopush">{{ team_unreached }}</p>{% endif %}
+      {% else %}
+      {# Un seul choix (D-631) : une phrase, jamais un sélecteur à moitié vide (P43-14). #}
+      <input type="hidden" name="mode" value="designated">
+      <p class="urg-one">À une seule personne, choisie ci-dessous. Déjà planifiée, elle ne se propose pas à l'équipe.</p>
+      <p class="hint">L'intervention est planifiée aujourd'hui avec cette seule personne, de l'heure de début jusqu'à la fin de la durée estimée.{% if replaced %} {{ replaced }}{% endif %}</p>
+      {% endif %}
     </fieldset>
     {# N-G8 (look-c n° 6) : dès 1280 px, les personnes à gauche, l'heure, la durée et le message à droite. #}
     <div class="urg-columns">

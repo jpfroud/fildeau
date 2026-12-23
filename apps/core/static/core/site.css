@@ -6971,6 +6971,18 @@ button.signature-clear {
 .ntf-time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .ntf-alone p { margin: 0.3rem 0; }
 .ntf-devices-hint { margin-top: 1rem; }
+/* En haut de l'accueil (constat R48-5, D-644) : l'appareil qu'on tient ne reçoit pas les alertes. La
+   phrase, puis « Activer » et « Fermer » côte à côte, à la ligne quand la place manque. */
+.ntf-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; margin: 0 0 0.9rem; }
+.ntf-reminder[hidden] { display: none; }
+.ntf-reminder > .ntf-reminder-text { display: flex; flex: 1 1 14rem; align-items: center; gap: 0.6rem; margin: 0; font-weight: 600; }
+.ntf-reminder-text::before { flex: none; }
+.ntf-reminder-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ntf-here-device { display: none; }
+@media (min-width: 48rem) {
+  .ntf-here-phone { display: none; }
+  .ntf-here-device { display: inline; }
+}
 
 /* Appareils : l'activation de l'appareil qu'on tient (un seul état visible à la fois), puis
    la liste des appareils avec « Essayer » et « Retirer ». */
@@ -7144,7 +7156,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-switch-item input, .urg-person > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: var(--touch); padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
 .urg-switch-item input:checked + label { margin: calc(-0.15rem - 1px); color: #ffffff; background: var(--choice); border: 1px solid transparent; box-shadow: 0 0 10px rgba(0, 130, 230, 0.5); }
-.urg-switch-item:only-child { grid-column: 1 / -1; }
 @media (hover: hover) { .urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); } }
 .urg-switch-item input:focus-visible + label, .urg-person > input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
 .urg-form:has(input[name="mode"][value="team"]:checked) :is(.urg-designated, .urg-for-designated) { display: none; }
@@ -7178,7 +7189,17 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    ligne, jamais coupés ; au téléphone, « Envoyer l'urgence » reste en bas de l'écran, au-dessus des
    onglets, comme la grande action du terrain : la liste, l'heure, la durée et le message défilent
    dessous, le bouton se voit dès l'ouverture de la page. */
-.urg-person .person-role { white-space: normal; overflow-wrap: anywhere; }
+.urg-person :is(.person-title, .person-role) { white-space: normal; overflow-wrap: anywhere; }
+/* P43-14 (vrai Safari d'un iPad) : la pastille d'état a la place de son texte, deux lignes au plus et
+   jamais un mot coupé ; entre le téléphone et l'ordinateur, la colonne de « Employés », à côté du
+   rond du choix ; au petit téléphone, toute la largeur de la rangée. Un seul choix : une phrase. */
+@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+  .person--pick { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 3.4rem; }
+}
+@media (max-width: 26rem) {
+  .person--pick .status { grid-column: 1 / -1; }
+}
+.urg-one { margin: 0 0 0.4rem; font-weight: 600; }
 @media (max-width: 47.99rem) {
   .urg-form > .actions { position: sticky; z-index: 5; bottom: calc(4.6rem + env(safe-area-inset-bottom)); margin: 1rem -0.9rem 0; padding: 0.9rem 0.9rem 0.5rem; background: linear-gradient(180deg, transparent, var(--bg) 0.8rem); }
   .urg-form > .actions .urg-send { width: 100%; min-height: 52px; }
@@ -10947,7 +10968,18 @@ dl.details.bx-facts:not(:last-child) { margin-bottom: 1rem; }
 .bx-lines > li:first-child { margin-top: 0; }
 .bx-report { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 0; }
 .bx-report .hint { flex: 1 1 15rem; margin: 0; }
-.bx-article .list-search--bar:not(:last-child) { margin-bottom: 1rem; }
+/* Chercher un contact ou un article (constats R21-6, R57-12) : la liste suit la frappe, « Chercher » à
+   côté du champ, dessous quand la place manque ; pendant que bexio cherche, une ligne le dit. */
+.bx-search { flex-wrap: wrap; }
+.bx-search::before { top: calc(var(--bx-search, 2.5rem) / 2); }
+.bx-search input[type="search"] { flex: 1 1 12rem; }
+.bx-search button { flex: 0 1 auto; min-height: var(--bx-search, 2.5rem); padding-block: 0.35rem; font-size: 0.9375rem; }
+@media (max-width: 47.99rem), (pointer: coarse) { .bx-search { --bx-search: var(--touch); } }
+.bx-wait { display: none; margin: 0.6rem 0 0; }
+.bx-article #bx-found:has(> *) { margin-top: 1rem; }
+.bx-search:has(input.htmx-request) + .bx-wait { display: block; }
+.bx-search:has(input.htmx-request) ~ [aria-live] .bx-none { display: none; }
+.bx-none { margin: 0; }
 /* Contacts et articles trouvés : un par ligne, avec tout ce qui les distingue. */
 div.bx-picks { grid-template-columns: minmax(0, 1fr); }
 div.bx-picks label > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

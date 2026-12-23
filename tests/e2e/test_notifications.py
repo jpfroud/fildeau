@@ -266,6 +266,52 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
 
 
 @DESK
+def test_the_state_of_each_worker_is_read_whole_before_sending(page: Page):
+    """P43-14 (vu dans le vrai Safari d'un iPad) : « Envoyer en urgence », la pastille d'état de
+    chaque personne tient sur deux lignes au plus, sans jamais couper un mot, du petit téléphone à
+    l'ordinateur, et un nom long se lit en entier. L'état le plus long est écrit dans la page :
+    celui du jour change avec l'heure de l'essai."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _new_request(page, token)
+    longest = """() => document.querySelectorAll('.urg-person .status').forEach((state) => {
+      state.className = 'status status--live status--moment';
+      state.innerHTML = '<span class="status-moment">Rendez-vous '
+        + '<small>aujourd\u2019hui, après-midi</small></span>';
+    })"""
+    # Une ligne de texte par rectangle : deux au plus dans la pastille, chaque mot sur une seule.
+    lines = """() => [...document.querySelectorAll('.urg-person .status-moment')].map((state) => {
+      const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const tops = new Set();
+      let cut = '';
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        for (const word of node.data.matchAll(/\\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const boxes = [...range.getClientRects()].filter((box) => box.width);
+          boxes.forEach((box) => tops.add(Math.round(box.top)));
+          if (new Set(boxes.map((box) => Math.round(box.top))).size > 1) cut += word[0] + ' ';
+        }
+      }
+      return { lines: tops.size, cut: cut };
+    })"""
+    names = """() => [...document.querySelectorAll('.urg-person .person-title')]
+      .filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => name.textContent)"""
+    page.goto(f"{BASE_URL}/urgences/{number}/envoyer/")
+    page.evaluate(longest)
+    for width in (320, 360, 440, 768, 820, 1024, 1280, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        found = page.evaluate(lines)
+        assert found, width
+        assert all(one["lines"] <= 2 and not one["cut"] for one in found), (width, found[:3])
+        assert not page.evaluate(names), width
+        _checked(page)
+    logout(page)
+
+
+@DESK
 def test_alert_delay_and_devices_page(page: Page):
     # La Direction règle le délai de l'alerte au bureau (FR-021), dans Paramètres.
     _login(page, "direction.demo")
@@ -514,6 +560,32 @@ data-this hidden><span class="dot"> </span>Cet appareil</span></p></div>
 <p class="hint ntf-devices-hint" data-endpoints="{mine}"><a href="#">Recevoir aussi</a></p>
 <script>{script}</script>
 </body></html>"""
+# Rappel de l'accueil (notifications/boxes/reminder.html), réduit à ce que lit devices.js.
+REMINDER_PAGE = """<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Accueil</title></head><body>
+<div id="ntf-reminder" data-endpoints="{known}" hidden>
+<p>Les alertes n'arrivent pas sur ce téléphone.</p>
+<a href="/profil/notifications/">Activer</a>
+<button type="button" data-close>Fermer</button>
+</div>
+<script>{script}</script>
+</body></html>"""
+# Appareil simulé : au doigt ou à la souris, autorisation, abonnement présent ou non.
+FAKE_PHONE = """(() => {
+  const phone = %s;
+  const subscription = phone.endpoint ? { endpoint: phone.endpoint } : null;
+  const registration = { pushManager: { getSubscription: () => Promise.resolve(subscription) } };
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: { getRegistration: () => Promise.resolve(registration) },
+  });
+  window.PushManager = function PushManager() {};
+  window.Notification = { permission: phone.permission };
+  const real = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    query === "(pointer: coarse)" ? { matches: phone.touch, media: query } : real(query);
+})();"""
+ENDPOINT = "https://fcm.googleapis.com/fcm/send/essai"
 SITE_CSS = Path(__file__).resolve().parents[2] / "apps/core/static/core/site.css"
 GENERAL_FAILURE = "L'activation n'a pas abouti. Réessayez dans un moment."
 SERVER_REFUSAL = "Ce navigateur n'a pas pu être activé : essayez avec un navigateur à jour."
@@ -561,6 +633,74 @@ def test_device_activation_errors_stay_in_plain_french(page: Page, step: dict, s
     error = page.get_by_role("alert")
     expect(error).to_have_text(shown)
     expect(error).to_be_visible()
+
+
+def _reminder(page: Page, phone: dict, known: str = ""):
+    """L'accueil d'un appareil simulé ; rend la ligne une fois la décision prise."""
+    html = REMINDER_PAGE.format(known=known, script=DEVICES_JS.read_text(encoding="utf-8"))
+    page.route(
+        "https://fildeau.test/**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=html),
+    )
+    page.add_init_script(FAKE_PHONE % json.dumps(phone))
+    page.goto("https://fildeau.test/")
+    line = page.locator("#ntf-reminder")
+    expect(line).to_have_attribute("data-checked", "1")
+    return line
+
+
+@DESK
+@pytest.mark.parametrize(
+    ("phone", "known", "shown"),
+    [
+        pytest.param({"touch": True, "permission": "default"}, False, True, id="jamais-activees"),
+        pytest.param({"touch": True, "permission": "denied"}, False, True, id="refusees"),
+        pytest.param(
+            {"touch": True, "permission": "granted", "endpoint": ENDPOINT},
+            False,
+            True,
+            id="appareil-retire",
+        ),
+        pytest.param(
+            {"touch": True, "permission": "granted", "endpoint": ENDPOINT},
+            True,
+            False,
+            id="activees",
+        ),
+        pytest.param({"touch": False, "permission": "default"}, False, False, id="ordinateur"),
+    ],
+)
+def test_the_home_reminder_shows_when_this_phone_gets_no_alerts(
+    page: Page, phone: dict, known: bool, shown: bool
+):
+    """Constat R48-5 (D-644) : la ligne de l'accueil se montre quand ce téléphone ne reçoit pas
+    les alertes (jamais activées, refusées, ou appareil retiré par la Direction) ; jamais sur un
+    ordinateur ni quand l'appareil est inscrit. Navigateur simulé : seul devices.js est en jeu."""
+    digest = hashlib.sha256(ENDPOINT.encode()).hexdigest() if known else ""
+    line = _reminder(page, phone, digest)
+    expect(line).to_be_visible(visible=shown)
+
+
+@DESK
+def test_the_home_reminder_closes_for_this_phone_until_alerts_arrive(page: Page):
+    """« Fermer » cache la ligne sur ce téléphone, aux visites suivantes aussi ; une fois les
+    alertes activées puis l'appareil retiré, elle revient."""
+    line = _reminder(page, {"touch": True, "permission": "granted", "endpoint": ENDPOINT})
+    line.get_by_role("button", name="Fermer").click()
+    expect(line).to_be_hidden()
+    page.reload()
+    expect(line).to_have_attribute("data-checked", "1")
+    expect(line).to_be_hidden()
+
+    page.unroute_all()
+    digest = hashlib.sha256(ENDPOINT.encode()).hexdigest()
+    expect(
+        _reminder(page, {"touch": True, "permission": "granted", "endpoint": ENDPOINT}, digest)
+    ).to_be_hidden()
+    page.unroute_all()
+    expect(
+        _reminder(page, {"touch": True, "permission": "granted", "endpoint": ENDPOINT})
+    ).to_be_visible()
 
 
 @DESK

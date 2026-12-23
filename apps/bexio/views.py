@@ -17,6 +17,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
@@ -68,7 +69,7 @@ def _chosen(request, name: str) -> int | None:
     return client.read_id({"id": request.POST.get(name, "")})
 
 
-def _settings_page(request, *, articles=None, query=""):
+def _settings_page(request, *, articles=None, query="", refusal=""):
     connection = bexio_connection.current(request)
     context = {
         "connection": connection,
@@ -79,6 +80,7 @@ def _settings_page(request, *, articles=None, query=""):
         "old": sync.last_sync_is_old(connection),
         "articles": articles,
         "query": query,
+        "refusal": refusal,
     }
     response = render(request, "bexio/settings.html", context)
     response.headers["Content-Security-Policy"] = content_security_policy(
@@ -177,35 +179,44 @@ def disconnect(request):
     return redirect("bexio:settings")
 
 
+def _find_articles(connection, query: str) -> list[dict]:
+    """Articles dont le nom ou le code contient le texte, chacun une fois (vingt au plus)."""
+    api, found = bexio_connection.Api(connection), {}
+    for field in ("intern_name", "intern_code"):
+        rows = api.post(
+            f"/2.0/article/search?limit={ARTICLES_MAX}",
+            [{"field": field, "value": query, "criteria": "like"}],
+            expect=list,
+        )
+        for row in rows:
+            identifier = client.read_id(row)
+            if identifier is not None and identifier not in found:
+                found[identifier] = {
+                    "id": identifier,
+                    "code": str(row.get("intern_code", "")),
+                    "name": str(row.get("intern_name", "")),
+                }
+    return list(found.values())[:ARTICLES_MAX]
+
+
 @bexio_view("direction")
 @require_GET
 def articles(request):
-    """Articles de bexio dont le code ou le nom contient le texte cherché (FR-008)."""
+    """Articles de bexio dont le code ou le nom contient le texte cherché (FR-008), pendant la
+    frappe ou par « Chercher » (constat R57-12). Un refus de bexio se lit à leur place, jamais
+    « aucun article » ; un accès retiré pendant la frappe rouvre l'onglet, qui le dit."""
     query = request.GET.get("q", "").strip()[:100]
     connection = bexio_connection.current(request)
-    found = []
+    found, refusal = None, ""
     if len(query) >= 2 and bexio_connection.usable(connection):
-        api = bexio_connection.Api(connection)
         try:
-            for field in ("intern_name", "intern_code"):
-                rows = api.post(
-                    f"/2.0/article/search?limit={ARTICLES_MAX}",
-                    [{"field": field, "value": query, "criteria": "like"}],
-                    expect=list,
-                )
-                for row in rows:
-                    identifier = client.read_id(row)
-                    if identifier is not None and identifier not in {item["id"] for item in found}:
-                        found.append(
-                            {
-                                "id": identifier,
-                                "code": str(row.get("intern_code", "")),
-                                "name": str(row.get("intern_name", "")),
-                            }
-                        )
+            found = _find_articles(connection, query)
         except BexioError as error:
-            messages.error(request, error.message)
-    return _settings_page(request, articles=found[:ARTICLES_MAX], query=query)
+            refusal = error.message
+            connection = bexio_connection.reread(request)
+    if request.htmx and not bexio_connection.usable(connection):
+        return HttpResponseClientRedirect(reverse("bexio:settings"))
+    return _settings_page(request, articles=found, query=query, refusal=refusal)
 
 
 @bexio_view("direction")
@@ -240,7 +251,9 @@ def _usable_or_back(request, requester):
     if bexio_connection.usable(connection):
         return connection, None
     messages.error(request, client.MESSAGES[Problem.RENEW])
-    return None, redirect("directory:requester", pk=requester.pk)
+    back = reverse("directory:requester", args=[requester.pk])
+    # Pendant la frappe (constat R21-6), la page entière revient à la fiche, qui dit pourquoi.
+    return None, HttpResponseClientRedirect(back) if request.htmx else redirect(back)
 
 
 def _contact_search(request, pk):
@@ -250,15 +263,16 @@ def _contact_search(request, pk):
     if back:
         return back
     query = request.GET.get("q", requester.name).strip()[:100]
-    found = None
+    found, refusal = None, ""
     if len(query) >= 2:
         try:
             found = contacts.search(connection, query)
         except BexioError as error:
-            messages.error(request, error.message)
+            refusal = error.message  # à la place des contacts, jamais « aucun contact »
     context = {
         "requester": requester,
         "query": query,
+        "refusal": refusal,
         "contacts": found,
         "homonyms": bool(found) and any(item.homonym for item in found),
     }

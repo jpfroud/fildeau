@@ -4,6 +4,8 @@
 - Fiche du technicien : l'urgence qui lui est envoyée, ses réponses.
 - En tête de « Mon planning » et de l'accueil du téléphone (``intervention`` vide) : les
   urgences qui attendent sa réponse, propositions comprises (FR-026).
+- En haut de l'accueil du téléphone de qui intervient : l'appareil qui ne reçoit pas les alertes
+  (constat R48-5, D-644).
 
 Les gabarits du planning ne nomment aucune route de cette app (tests/test_boundaries.py).
 """
@@ -13,12 +15,13 @@ from django.utils import timezone
 from apps.interventions.extensions import Box
 from apps.interventions.services import PLANNABLE
 
-from . import urgent
+from . import push, services, urgent
 from .models import Mode, State, UrgentDispatch
 
 OFFICE_BOX = "notifications/boxes/office.html"
 FIELD_BOX = "notifications/boxes/field.html"
 WAITING_BOX = "notifications/boxes/waiting.html"
+REMINDER_BOX = "notifications/boxes/reminder.html"
 
 
 def _office(intervention) -> list[Box]:
@@ -84,3 +87,12 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     if user.allows("office"):
         return _office(intervention)
     return []
+
+
+def reminder_boxes(request) -> list[Box]:
+    """« Les alertes n'arrivent pas sur ce téléphone » (constat R48-5, D-644) : une ligne cachée que
+    devices.js montre après avoir reconnu l'appareil ; rien tant que le serveur ne peut pas envoyer
+    d'alertes, ni pour qui n'intervient pas."""
+    if not request.user.allows("field") or push.keys() is None:
+        return []
+    return [Box(REMINDER_BOX, {"endpoints": services.device_digests(request.user)})]

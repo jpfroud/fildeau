@@ -40,6 +40,7 @@ UNKNOWN_TYPE = "unknown_type"
 TOO_LARGE_FILE = (
     "Le fichier « {name} » dépasse {limit} : réduisez-le, ou envoyez un PDF en plusieurs parties."
 )
+TOO_LARGE_IMAGE = "L'image « {name} » dépasse {limit} : choisissez-en une plus légère."
 # Une lettre Word ou semblable, reconnue à son nom : l'erreur la plus courante (R52-3, D-694).
 TEXTS = frozenset({".doc", ".docx", ".docm", ".odt", ".rtf", ".pages"})
 TEXT_ADVICE = (
@@ -174,7 +175,8 @@ def check_file(
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
     if size > max_size:
-        raise ValidationError(TOO_LARGE_FILE.format(name=name, limit=limit))
+        text = TOO_LARGE_IMAGE if images_only else TOO_LARGE_FILE
+        raise ValidationError(text.format(name=name, limit=limit))
     content_type = _sniff(uploaded, name, images_only=images_only)
     if content_type is None:
         if _is_heif(uploaded):

@@ -49,6 +49,8 @@ def test_a_file_too_heavy_is_refused_with_what_to_do():
     heavy.size = 20 * MEGABYTE + 1
     with pytest.raises(ValidationError, match="dépasse 20 Mo : réduisez-le, ou envoyez un PDF"):
         check_file(heavy, max_size=20 * MEGABYTE)
+    with pytest.raises(ValidationError, match="dépasse 20 Mo : choisissez-en une plus légère"):
+        check_file(heavy, max_size=20 * MEGABYTE, images_only=True)
 
 
 def test_private_file_is_never_cached_nor_sniffed(tmp_path):

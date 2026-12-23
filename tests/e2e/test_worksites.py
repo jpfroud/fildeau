@@ -568,6 +568,51 @@ def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
         assert _no_horizontal_scroll(page)
 
 
+GESTURES_ABOVE_THE_TABS = """() => {
+  const list = document.querySelector('.ws-gestures[open] > .ws-gestures-list');
+  const bar = document.querySelector('.tabbar').getBoundingClientRect();
+  return list && list.getBoundingClientRect().bottom <= bar.top;
+}"""
+JUST_ABOVE_THE_TABS = """(dots) => window.scrollBy(0, dots.getBoundingClientRect().bottom + 8
+  - document.querySelector('.tabbar').getBoundingClientRect().top)"""
+
+
+def test_the_gestures_come_into_view_and_the_notes_stay_folded(page: Page):
+    """D-803, au téléphone : « ⋯ » ouvert tout en bas de l'écran amène ses gestes au-dessus des
+    onglets, sans perdre « ⋯ » de vue ; de retour sur « Étapes » par un onglet (échange HTMX), les
+    observations sont encore repliées. À l'ordinateur, elles restent ouvertes."""
+    today = _today()
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Cuisine {token}")
+    sheet = f"/chantiers/{number}/"
+    for rank in range(4):
+        _add_step(page, f"Pose {rank} {token}", today, today + timedelta(days=rank))
+    _observe(page, sheet, f"Vanne à revoir {token}")
+
+    page.set_viewport_size(PHONES[0])
+    page.goto(f"{BASE_URL}{sheet}")
+    dots = page.locator(".ws-step").last.locator(".ws-gestures > summary")
+    dots.evaluate(JUST_ABOVE_THE_TABS)
+    dots.click()
+    page.wait_for_function(GESTURES_ABOVE_THE_TABS, timeout=5000)
+    assert dots.bounding_box()["y"] >= 0
+
+    notes = page.locator(".ws-step-notes")
+    for width, folded in ((PHONES[0], True), ({"width": 1280, "height": 800}, False)):
+        page.set_viewport_size(width)
+        page.goto(f"{BASE_URL}{sheet}")
+        for _ in range(2):  # à l'arrivée, puis de retour par les onglets
+            expect(page.locator(".ws-step-notes:not([open])")).to_have_count(1 if folded else 0)
+            expect(notes).to_have_count(1)
+            page.locator(".ws-tab", has_text="Photos").click()
+            expect(notes).to_have_count(0)
+            page.locator(".ws-tab", has_text="Étapes").click()
+            expect(notes).to_have_count(1)
+        expect(page.locator(".ws-step-notes:not([open])")).to_have_count(1 if folded else 0)
+    logout(page)
+
+
 def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
     """Relecture iOS R-127 (D-539) : « Modifier la liste des étapes habituelles », dans « Nouveau
     chantier », s'ouvre dans un nouvel onglet ; ce qui est déjà tapé reste dans le premier. La

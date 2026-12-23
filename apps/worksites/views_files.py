@@ -2,7 +2,8 @@
 
 Ajouter une photo ou une observation : toute personne qui voit le chantier ; retirer : son
 auteur ou le bureau (403 sinon). Plans et documents : le bureau ; le terrain ouvre seulement
-ceux que ``access.field_documents`` lui donne (404 sinon). Fichiers servis par les deux aides
+ceux que ``access.field_documents`` lui donne (404 sinon), et l'ouvrier retire le sien le jour
+même (D-804). Fichiers servis par les deux aides
 communes aux pièces jointes (revue du plan, R5), jamais sous /media/. Un ajout de l'équipe n'est
 enregistré qu'une fois, même renvoyé (jeton d'envoi, D-562).
 """
@@ -26,7 +27,7 @@ from apps.directory.pickers import parse_id
 from apps.interventions.photos import thumbnail_response
 
 from . import files, gallery
-from .access import can_remove, closed_to_subcontractors, field_documents
+from .access import can_remove, can_withdraw, closed_to_subcontractors, field_documents
 from .forms import (
     OFFICE_ONLY,
     TEAM,
@@ -420,25 +421,31 @@ def document_edit(request, number, document_id):
     return to_detail(worksite, _tab_of(form.values()["kind"]))
 
 
-@office
+@everyone
 @require_http_methods(["GET", "POST"])
 def document_remove(request, number, document_id):
-    """Retirer un plan ou un document : une page demande d'abord confirmation, car le fichier
-    est effacé (D-376), comme pour les autres documents de l'application."""
+    """Retirer un plan ou un document, après une page de confirmation (D-376). Le bureau : le
+    fichier est effacé. L'ouvrier : le sien, le jour même, caché à l'équipe et gardé par le bureau
+    (R34-2, D-804) ; 403 pour tout autre, 404 pour un document qu'il ne voit pas."""
     worksite = visible_worksite(request, number)
-    if _cancelled(request, worksite):
+    erases = request.user.allows("office")
+    if erases and _cancelled(request, worksite):
         return to_detail(worksite)
     document = _document(worksite, document_id, request.user)
+    if not erases and not can_withdraw(request.user, worksite, document):
+        raise PermissionDenied
     if request.method != "POST":
         context = {
             "number": worksite.number,
             "name": worksite.name,
             "document": document,
             "tab": _tab_of(document.kind),
+            "erases": erases,
         }
         return render(request, "worksites/document_remove.html", context)
+    take = files.remove_document if erases else files.withdraw_document
     try:
-        if files.remove_document(document, actor=request.user):
+        if take(document, actor=request.user):
             messages.success(request, f"« {document.title} » retiré.")
     except ValidationError as error:
         refused(request, error)

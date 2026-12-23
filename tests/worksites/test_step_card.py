@@ -18,7 +18,7 @@ from . import make
 
 pytestmark = pytest.mark.django_db
 
-MENU = '<details class="ws-gestures">'
+MENU = '<details class="ws-gestures" data-bring>'
 BAR = '<div class="ws-step-bar">'
 OFFICE_ONLY = ("Modifier", "Décaler la suite", "Retirer")
 

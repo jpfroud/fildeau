@@ -23,7 +23,7 @@ from apps.directory import services as directory
 from apps.directory.pickers import parse_id
 from apps.interventions.views_field import route_url
 
-from . import boxes, crew, files, notify, services, sheets, shift, states, usual
+from . import boxes, crew, extras, files, notify, services, sheets, shift, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
     TEAM_READS,
@@ -144,8 +144,15 @@ def worksite_list(request):
     # d'abord, avec ses deux dates (R39-3, D-802).
     active = [row for row, item in kept if item.state in ACTIVE]
     focus = sheets.focus(active, today, person=None if is_office else request.user)
+    # Au bureau, les travaux en plus qui attendent sa décision, sans ouvrir la fiche (D-805).
+    waiting = extras.to_decide([row.pk for row, _ in kept]) if is_office else {}
     shown = sorted(
-        (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
+        (
+            sheets.with_to_decide(
+                sheets.with_focus(item, focus.get(item.number)), waiting.get(row.pk, 0)
+            )
+            for row, item in kept
+        ),
         key=lambda item: _list_order(item, today),
     )
     # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.

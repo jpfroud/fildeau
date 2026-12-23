@@ -21,7 +21,7 @@ from apps.core.models import AuditEntry
 from . import crew, finance, states
 from . import extras as extra_works
 from . import hours as site_hours
-from .access import author_name, can_act_on_step, can_remove
+from .access import author_name, can_act_on_step, can_remove, can_withdraw
 from .forms import ExtraStateForm, person_name, team_names, written_order
 from .gallery import WITHOUT_STEP
 from .models import (
@@ -117,6 +117,8 @@ class Card:
     # Étape à suivre et son retard, sur la liste (lot L5, C-G6) : ni prix ni facturation.
     focus: str = ""
     focus_late: str = ""
+    # Bureau seulement, sur la liste : travaux supplémentaires « À classer » (R35-1, D-805).
+    to_decide: str = ""
 
     @property
     def period(self) -> str:
@@ -484,6 +486,11 @@ def with_focus(item: Card, found: Focus | None) -> Card:
     return replace(item, focus=found.text, focus_late=found.late_text)
 
 
+def with_to_decide(item: Card, count: int) -> Card:
+    """« 2 travaux supplémentaires à décider » sur la carte de la liste du bureau (D-805)."""
+    return replace(item, to_decide=finance.works_left(0, count)) if count else item
+
+
 def count_text(count: int) -> str:
     """« 1 chantier », « 12 chantiers » : le total au-dessus de la liste (C-G6)."""
     return f"{count} chantier{'s' if count > 1 else ''}"
@@ -506,6 +513,10 @@ class DocumentView:
     team_visible: bool = False  # bureau seulement
     # Rangé ailleurs que dans le chantier (« Immeuble », R52-4) : ses gestes sont sur sa fiche.
     origin: str = ""
+    withdrawn: str = ""  # bureau seulement : retiré par celui qui l'a envoyé (D-804)
+    # Au terrain, le sien : « Retirer » le jour même, puis « Demandez au bureau » (D-804).
+    can_withdraw: bool = False
+    ask_office: bool = False
 
     @property
     def icon(self) -> str:
@@ -793,6 +804,7 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         "worksite.document_add": f"Document ajouté : {entry.new_value}",
         "worksite.document_update": f"Document modifié, {_change(entry)}",
         "worksite.document_remove": f"Document retiré : {entry.old_value}",
+        "worksite.document_withdraw": f"Document retiré par son auteur : {entry.old_value}",
         "worksite.deposit_add": f"Acompte ajouté : {entry.new_value}",
         "worksite.deposit_remove": f"Acompte retiré : {entry.old_value}",
     }
@@ -892,7 +904,34 @@ def office_panel(
     )
 
 
-def _document_view(worksite: Worksite, document: Document, *, office: bool) -> DocumentView:
+def _withdrawals(worksite: Worksite, documents) -> dict[int, str]:
+    """« Retiré le 15.12.2026 à 10:00 par Tom Terrain » (D-804), lu au journal, pour un document
+    envoyé par l'équipe et repris depuis par la même personne ; jamais par son titre, que le
+    bureau change et que deux envois partagent."""
+    hidden = {
+        f"document:{item.pk}": item.pk
+        for item in documents
+        if item.step_id and not item.team_visible
+    }
+    if not hidden:
+        return {}
+    entries = AuditEntry.objects.filter(
+        action="worksite.document_withdraw",
+        object_type="worksite",
+        object_id=str(worksite.pk),
+        field__in=hidden,
+    ).select_related("actor")
+    return {
+        hidden[entry.field]: f"Retiré {_when(entry.at, entry.actor)}"
+        for entry in entries.order_by("at", "pk")
+    }
+
+
+def _document_view(
+    worksite: Worksite, document: Document, *, user, office: bool, withdrawn: str = ""
+) -> DocumentView:
+    his = not office and document.uploaded_by_id == user.pk
+    withdraws = his and can_withdraw(user, worksite, document)
     return DocumentView(
         pk=document.pk,
         title=document.title,
@@ -903,6 +942,9 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
         at=timezone.localtime(document.uploaded_at),
         has_prices=document.has_prices if office else False,
         team_visible=document.team_visible if office else False,
+        withdrawn=withdrawn if office else "",
+        can_withdraw=withdraws,
+        ask_office=his and not withdraws,
     )
 
 
@@ -1090,7 +1132,13 @@ def sheet(
     if summary.state != states.CANCELLED:
         lines = outlook(step_views, today, active=summary.is_active)
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
-    shown_documents = [_document_view(worksite, item, office=office) for item in documents]
+    withdrawals = _withdrawals(worksite, documents) if office else {}
+    shown_documents = [
+        _document_view(
+            worksite, item, user=user, office=office, withdrawn=withdrawals.get(item.pk, "")
+        )
+        for item in documents
+    ]
     shown_documents += [_paper_view(item, office=office) for item in papers]
     shown_documents.sort(key=lambda item: item.at, reverse=True)
     # Membre de l'équipe d'une étape, chantier ni annulé ni facturé ; pour un sous-traitant,

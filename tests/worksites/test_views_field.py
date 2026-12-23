@@ -280,7 +280,6 @@ OFFICE_ROUTES = {
     "worksites:step_remove",
     "worksites:document_add",
     "worksites:document_edit",
-    "worksites:document_remove",
     "worksites:extra_classify",
 }
 # Ce qu'une personne de l'équipe ferait : pour l'intrus, « introuvable » (404).
@@ -297,6 +296,8 @@ FIELD_ATTEMPTS = {
     ("worksites:observation_add", "post"),
     ("worksites:observation_remove", "post"),
     ("worksites:document_file", "get"),
+    ("worksites:document_remove", "get"),
+    ("worksites:document_remove", "post"),
     ("worksites:extra_add", "get"),
     ("worksites:extra_add", "post"),
     ("worksites:extra_remove", "post"),

@@ -439,11 +439,30 @@ class AfterInvoice:
         return works_left(self.billable, self.to_classify)
 
 
+@dataclass(frozen=True)
+class ToDecide:
+    """Un chantier pas encore terminé dont des travaux attendent la décision du bureau (D-805)."""
+
+    number: str
+    name: str
+    count: int
+
+    @property
+    def url(self) -> str:
+        """La fiche, à la liste des travaux, où le bureau les classe."""
+        return f"{reverse('worksites:detail', args=[self.number])}#ws-extras-title"
+
+    @property
+    def text(self) -> str:
+        return works_left(0, self.count)
+
+
 class InvoiceLines:
     """Lignes de « À facturer », lues au rendu de la boîte seulement (constat 4.1) : le
     tableau de bord reçoit la boîte sans l'afficher et ne fait donc aucune requête pour elle.
-    Une seule requête groupée : les nombres de travaux des chantiers terminés, et ceux des
-    chantiers facturés que la facture ne comprend pas (D-673)."""
+    Une seule requête groupée : les nombres de travaux des chantiers terminés, ceux des
+    chantiers facturés que la facture ne comprend pas (D-673), et ceux que le bureau doit encore
+    classer sur les autres (R35-1, D-805)."""
 
     def __init__(self, finished):
         self._finished = list(finished)  # (pk, carte) des chantiers terminés
@@ -452,6 +471,7 @@ class InvoiceLines:
     def _counts(self) -> list[dict]:
         ids = [pk for pk, _card in self._finished]
         pending = Q(worksite_id__in=ids, state__in=[ExtraWorkState.BILLABLE, TO_CLASSIFY])
+        pending |= Q(worksite__cancelled_at__isnull=True, state=TO_CLASSIFY)
         late = Q(worksite__cancelled_at__isnull=True) & ~Q(worksite__invoice_reference="")
         late &= Q(state=TO_CLASSIFY) | Q(state=ExtraWorkState.BILLABLE, after_invoice=True)
         return list(
@@ -483,6 +503,22 @@ class InvoiceLines:
             )
             for pk, card in self._finished
         ]
+
+    @cached_property
+    def to_decide(self) -> list[ToDecide]:
+        """Un chantier terminé ou facturé le dit déjà sur sa ligne : jamais deux fois."""
+        finished = {pk for pk, _card in self._finished}
+        return [
+            ToDecide(item["worksite__number"], item["worksite__name"], item["count"])
+            for item in self._counts
+            if item["state"] == TO_CLASSIFY
+            and not item["worksite__invoice_reference"]
+            and item["worksite_id"] not in finished
+        ]
+
+    @property
+    def to_decide_count(self) -> int:
+        return sum(site.count for site in self.to_decide)
 
     @cached_property
     def after_invoice(self) -> list[AfterInvoice]:

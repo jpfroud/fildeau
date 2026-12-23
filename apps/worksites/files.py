@@ -19,7 +19,7 @@ from apps.core.uploads import generated_name, save_upload
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 
-from .access import closed_to_subcontractors
+from .access import can_withdraw, closed_to_subcontractors
 from .models import Document, DocumentKind, Observation, Photo, Step, Worksite
 from .services import FROZEN_FOR_FIELD
 
@@ -31,6 +31,7 @@ STEP_GONE = "Cette étape a été retirée."
 # Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102).
 NOT_IN_TEAM = "Vous n'êtes pas dans l'équipe de cette étape : choisissez une de vos étapes."
 TEAM_CLOSED = "Ce chantier est terminé : le bureau seul y ajoute encore un document."
+ASK_THE_OFFICE = "Demandez au bureau pour le retirer."
 
 
 def locked_open(worksite: Worksite) -> Worksite:
@@ -361,6 +362,30 @@ def update_document(document: Document, *, actor, **values) -> list[str]:
         )
         changed.append(DOCUMENT_FIELDS[name])
     return changed
+
+
+@transaction.atomic
+def withdraw_document(document: Document, *, actor) -> bool:
+    """L'ouvrier retire le document qu'il a envoyé (R34-2, D-804) : l'équipe ne le voit plus, rien
+    n'est effacé, le bureau le garde. Droit et jour relus sous le verrou ; ``False`` s'il n'était
+    déjà plus montré."""
+    current = locked_open(document.worksite)
+    locked = Document.objects.select_for_update().get(pk=document.pk)
+    if locked.removed_at is not None or not locked.team_visible:
+        return False
+    if not can_withdraw(actor, current, locked):
+        raise ValidationError(ASK_THE_OFFICE)
+    locked.team_visible = False
+    locked.save(update_fields=["team_visible"])
+    record(
+        "worksite.document_withdraw",
+        actor=actor,
+        object_type="worksite",
+        object_id=current.pk,
+        field=f"document:{locked.pk}",
+        old_value=locked.title,
+    )
+    return True
 
 
 @transaction.atomic

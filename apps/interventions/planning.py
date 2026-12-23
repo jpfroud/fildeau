@@ -15,6 +15,7 @@ from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.db.models.functions import ExtractHour, ExtractMinute
 from django.utils import timezone
 
+from apps.core.search import fold
 from apps.core.working_hours import company_hours
 
 from . import closures, extensions, meetings, schedules, sites
@@ -1184,8 +1185,9 @@ def _week_assignments(monday: date):
 
 
 def name_order(worker) -> tuple:
-    """Ordre alphabétique des intervenants : nom, puis prénom."""
-    return (worker.last_name.casefold(), worker.first_name.casefold(), worker.username)
+    """Ordre alphabétique des intervenants : nom, puis prénom, sans accents ni majuscules, comme
+    la base range la page « Employés » : « Écrou » avec les E, pas après le Z (constat R44-12)."""
+    return (fold(worker.last_name), fold(worker.first_name), worker.username)
 
 
 def office_week(

@@ -9754,6 +9754,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .take-hint { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.875rem; }
 .take-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .take-count:empty { display: none; }
+.take-more { margin: 0 0 1rem; font-weight: 600; }
 .take-results, .take-families { display: grid; gap: 0.45rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .take-item {
   display: grid;
@@ -9771,7 +9772,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 }
 @media (hover: hover) { .take-item:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .take-item:focus-visible, .take-family:focus-visible, .take-choice:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.take-item .take-name { grid-column: 1; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+.take-item .take-name { grid-column: 1; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
 .take-item .take-meta { grid-column: 1; color: #d4e0e9; font-size: 0.875rem; overflow-wrap: anywhere; }
 .take-item .take-stock { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .take-subtitle { margin: 0.4rem 0 0.5rem; font-size: 1.05rem; }

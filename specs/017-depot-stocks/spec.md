@@ -152,7 +152,7 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 - Aucun compte Direction actif : rien n'est envoyé, la prise est enregistrée quand même.
 - Une notification qui ne part pas (appareil injoignable) n'empêche jamais la prise.
 - Nom d'article très long ou sans espace au téléphone de 320 px : il passe à la ligne, sans défilement de côté.
-- 1 000 articles et 10 000 mouvements : la liste et les mouvements s'ouvrent aussi vite qu'avec 10 ; la recherche du téléphone montre au plus 20 résultats et invite à préciser.
+- 1 000 articles et 10 000 mouvements : la liste et les mouvements s'ouvrent aussi vite qu'avec 10 ; la recherche du téléphone montre au plus 20 résultats et invite, sous la liste, à préciser ; une famille montre tous ses articles, par pages (D-695).
 - Une ligne de matériel venue du dépôt corrigée par le bureau sur un passage signé : le stock ne change pas (le bureau fait une entrée ou un inventaire au besoin).
 - Une personne du bureau qui ne va pas sur le terrain : elle gère le dépôt mais ne fait pas « J'ai pris ».
 
@@ -173,7 +173,7 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 **« J'ai pris » (terrain)**
 
 - **FR-008**: Toute personne active qui va sur le terrain DOIT pouvoir signaler une prise ; les autres comptes reçoivent un refus (403) (D-294).
-- **FR-009**: Le choix de l'article DOIT se faire en tapant au moins deux lettres ou par famille ; chaque résultat montre la famille, le nom, le stock, l'unité et l'emplacement (D-290) ; jamais d'article archivé ; au plus 20 résultats à la fois.
+- **FR-009**: Le choix de l'article DOIT se faire en tapant au moins deux lettres ou par famille ; chaque résultat montre la famille, le nom, le stock, l'unité et l'emplacement (D-290) ; jamais d'article archivé. La recherche couvre tout le dépôt, même tapée dans une famille, et le dit ; au plus 20 résultats. Une famille est une page à elle : son nom en titre, tous ses articles, 50 par page, « ‹ » vers les familles (D-695).
 - **FR-010**: La prise DOIT pouvoir être rattachée, au choix, à une intervention affectée à la personne et encore « Planifiée » ou « En cours », à un chantier en préparation ou en cours qu'elle peut ouvrir, ou à rien. Ouverte depuis une intervention ou un chantier, la page l'a déjà choisi (D-294) et le dit sur une ligne, « Pour : … · Changer » ; sinon la liste est ouverte, les travaux du jour d'abord (D-688).
 - **FR-011**: Enregistrer une prise DOIT, en une seule opération : baisser le stock de la quantité ; noter un mouvement « Prise » (personne, moment, article, quantité, unité, stock après, intervention ou chantier) ; pour une intervention, y ajouter la ligne de matériel par les règles de la V1 (quantité, unité, nom de l'article, à son nom) ; pour un chantier, la montrer sur la fiche du chantier. Si une partie échoue, rien n'est enregistré.
 - **FR-012**: Le stock NE DOIT JAMAIS bloquer une prise : une prise plus grande que le stock est enregistrée et le stock devient négatif ; seule exception, un stock qui sortirait des bornes (−9 999 999,99) : « Cette quantité est trop grande. » (D-299).
@@ -217,7 +217,7 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 
 **Accessibilité**
 
-- **FR-032**: Les écrans du dépôt DOIVENT être utilisables au clavier et au lecteur d'écran : une étiquette visible pour chaque champ ; chaque erreur écrite près de son champ et liée à lui ; les résultats de la recherche du téléphone annoncés (nombre trouvé, ou « Précisez votre recherche ») ; filtres, nombres et pastilles écrits, jamais la couleur seule ; focus visible et ordre de tabulation logique ; aucune violation relevée par axe dans les tests de bout en bout (`docs/design/look-noir-premium.md`, « Accessibilité et fluidité »).
+- **FR-032**: Les écrans du dépôt DOIVENT être utilisables au clavier et au lecteur d'écran : une étiquette visible pour chaque champ ; chaque erreur écrite près de son champ et liée à lui ; les résultats de la recherche du téléphone annoncés (« Dans tout le dépôt : 12 articles », ou « plus de 20 articles », avec « Précisez votre recherche » sous la liste ; dans une famille, son nombre d'articles, D-695) ; filtres, nombres et pastilles écrits, jamais la couleur seule ; focus visible et ordre de tabulation logique ; aucune violation relevée par axe dans les tests de bout en bout (`docs/design/look-noir-premium.md`, « Accessibilité et fluidité »).
 
 ### Key Entities *(include if feature involves data)*
 

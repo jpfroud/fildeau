@@ -43,25 +43,32 @@ def searched(articles, text: str):
 @dataclass(frozen=True)
 class Results:
     """Résultats de la recherche du téléphone : ``more`` quand un 21e article existe (« Précisez
-    votre recherche », R7) ; ``asked`` quand une recherche ou une famille a été demandée."""
+    votre recherche », R7) ; ``asked`` quand une recherche a été demandée."""
 
     articles: list
     more: bool = False
     asked: bool = False
 
 
-def field_articles(text: str = "", family_id: int | None = None) -> Results:
-    """Articles proposés au terrain : actifs seulement, cherchés (deux lettres au moins) ou d'une
-    famille ; au plus ``FIELD_RESULTS``, par famille puis par nom (R7). Rien sans critère."""
-    articles = Article.objects.filter(archived_at__isnull=True).select_related("family")
-    if family_id is not None:
-        articles = articles.filter(family_id=family_id)
-    if enough(text):
-        articles = searched(articles, text)
-    elif family_id is None:
+def field_articles(text: str = "") -> Results:
+    """Articles proposés au terrain, cherchés dans tout le dépôt (deux lettres au moins) : actifs
+    seulement, au plus ``FIELD_RESULTS``, par famille puis par nom (R7). Rien sans critère."""
+    if not enough(text):
         return Results([])
-    found = list(articles.order_by("family__name", "name", "pk")[: FIELD_RESULTS + 1])
+    articles = searched(Article.objects.filter(archived_at__isnull=True), text)
+    rows = articles.select_related("family").order_by("family__name", "name", "pk")
+    found = list(rows[: FIELD_RESULTS + 1])
     return Results(found[:FIELD_RESULTS], more=len(found) > FIELD_RESULTS, asked=True)
+
+
+def family_articles(family: Family, number: int = 1) -> Page:
+    """Tous les articles actifs d'une famille, par nom et par pages (R56-4, D-695) : une liste qui
+    s'arrête au vingtième sans le dire fait croire que l'article n'existe pas."""
+    articles = Article.objects.filter(family=family, archived_at__isnull=True)
+    total = articles.count()
+    number, pages = _bounds(total, number)
+    rows = articles.select_related("family").order_by("name", "pk")[_slice(number)]
+    return Page(list(rows), total, number, pages)
 
 
 def field_families() -> list[Family]:

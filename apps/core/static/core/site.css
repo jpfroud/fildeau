@@ -1945,6 +1945,10 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   .button.cta, button.cta { display: inline-block; align-content: center; }
   .button.cta::before, button.cta::before { margin-right: 0.5rem; vertical-align: -0.22em; }
 }
+@media (max-width: 23.99rem) {
+  .button[class*=" i-"] { display: inline-block; align-content: center; }
+  .button[class*=" i-"]::before { margin-right: 0.5rem; vertical-align: -0.22em; }
+}
 button:disabled { opacity: 0.6; cursor: progress; }
 
 /* Tuile des fichiers et des photos (D-367, maquette s1-09 « Ajouter une photo ») : icône, nom du
@@ -5997,7 +6001,7 @@ details.remove summary {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch);
-  padding: 0 0.9rem;
+  padding: 0.45rem 0.9rem;
   border: 1px solid var(--danger-text);
   border-radius: 12px;
   color: var(--danger-text);
@@ -6994,6 +6998,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-switch-item input, .urg-person > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: var(--touch); padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
 .urg-switch-item input:checked + label { margin: calc(-0.15rem - 1px); color: #ffffff; background: var(--choice); border: 1px solid transparent; box-shadow: 0 0 10px rgba(0, 130, 230, 0.5); }
+.urg-switch-item:only-child { grid-column: 1 / -1; }
 @media (hover: hover) { .urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); } }
 .urg-switch-item input:focus-visible + label, .urg-person > input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
 .urg-form:has(input[name="mode"][value="team"]:checked) :is(.urg-designated, .urg-for-designated) { display: none; }
@@ -9150,8 +9155,11 @@ button.chat-head-action { box-shadow: none; }
   .ts-row :is(.ts-state, .ts-do) { min-height: 0; padding-left: 0.5rem; }
 }
 @container (min-width: 40rem) and (max-width: 59.99rem) {
-  /* « Avant l'entrée » (D-611) à peine plus large que « Valider » : les noms restent sur une ligne. */
   .ts-row .ts-state { padding-left: 0.25rem; }
+}
+@container (max-width: 59.99rem) {
+  /* « Avant l'entrée » (D-611) à peine plus large que « Valider » : elle ne couvre pas le nom, qui
+     reste sur une ligne. */
   .ts-row .ts-state .status { gap: 0.3rem; min-height: 1.65rem; padding: 0 0.55rem; font-size: 0.8125rem; }
 }
 @container (min-width: 60rem) {

@@ -20,7 +20,15 @@ from apps.interventions.absences import add_absence
 from apps.interventions.models import Absence, Status
 from apps.staff import holidays, leave
 from apps.staff.models import HALF_DAY_FIELDS, LeaveRequest, LeaveStatus, WorkSchedule
-from apps.staff.presence import CLOSED, NOT_WORKING, PRESENT, WORKING, Presence, presences
+from apps.staff.presence import (
+    CLOSED,
+    FINISHED,
+    NOT_WORKING,
+    PRESENT,
+    WORKING,
+    Presence,
+    presences,
+)
 from tests import factories
 from tests.staff.conftest import leave_data
 
@@ -108,7 +116,7 @@ def test_the_state_of_the_moment_follows_the_hours(company_hours, bureau, techni
         "En intervention", "live", "jusqu'à 11:30"
     )
     assert _state(technicien, MONDAY, 11, 30) == PRESENT
-    assert _state(technicien, MONDAY, 19) == PRESENT
+    assert _state(technicien, MONDAY, 19) == FINISHED
     # Sans le moment, ou un autre jour : l'état du jour, comme avant.
     assert presences([technicien], MONDAY)[technicien.pk] == WORKING
     assert presences([technicien], MONDAY, at=_at(FRIDAY, 10))[technicien.pk] == WORKING
@@ -119,6 +127,61 @@ def test_an_appointment_without_hours_says_its_moment(company_hours, bureau, tec
     afternoon = Presence("Rendez-vous", "live", "aujourd'hui, après-midi")
     assert _state(technicien, MONDAY, 9) == afternoon
     assert _state(technicien, MONDAY, 14) == afternoon
+
+
+# Le soir (recette R15-1, D-812) ----------------------------------------------------------------
+
+
+def test_the_day_is_over_after_the_closing_hour(company_hours, bureau, technicien, technicien_b):
+    """« Journée finie », en gris, dès 16:30 ; un rendez-vous sans heure est passé aussi."""
+    factories.planned(bureau, [technicien], MONDAY, "apres_midi")
+    assert (FINISHED.label, FINISHED.tone) == ("Journée finie", "off")
+    assert _state(technicien_b, MONDAY, 16, 29) == PRESENT
+    for person in (technicien, technicien_b):
+        assert _state(person, MONDAY, 16, 30) == FINISHED
+        assert _state(person, MONDAY, 23) == FINISHED
+    # Un jour fermé reste « Fermé », le soir compris.
+    assert _state(technicien_b, FRIDAY + timedelta(days=1), 20) == CLOSED
+
+
+def test_an_evening_appointment_ends_the_day_later(company_hours, bureau, technicien):
+    factories.planned(bureau, [technicien], MONDAY, "heure", start_time=time(18), end_time=time(19))
+    assert _state(technicien, MONDAY, 17) == Presence("Libre", "ok", "jusqu'à 18:00")
+    assert _state(technicien, MONDAY, 18, 30) == Presence(
+        "En intervention", "live", "jusqu'à 19:00"
+    )
+    assert _state(technicien, MONDAY, 19) == FINISHED
+
+
+def test_only_a_running_timer_keeps_her_at_work_in_the_evening(company_hours, bureau, technicien):
+    """Un travail de plusieurs jours reste « En cours » le soir : sans chronomètre, la journée est
+    finie ; s'il tourne, « En intervention », même si le travail est prévu un autre jour."""
+    job = factories.planned(bureau, [technicien], MONDAY, "journee", end=WEDNESDAY)
+    factories.force_status(job, Status.EN_COURS)
+    assert _state(technicien, MONDAY, 15) == WORKING
+    assert _state(technicien, MONDAY, 20) == FINISHED
+    job.assignments.update(started_at=_at(MONDAY, 19, 45))
+    assert _state(technicien, MONDAY, 20) == WORKING
+    other = factories.planned(bureau, [technicien], FRIDAY, "matin")
+    job.assignments.update(started_at=None)
+    other.assignments.update(started_at=_at(MONDAY, 19, 45))
+    assert _state(technicien, MONDAY, 20) == WORKING
+
+
+def test_a_morning_worker_is_done_at_noon(company_hours, direction, technicien):
+    WorkSchedule.objects.create(
+        employee=technicien,
+        valid_from=MONDAY,
+        created_by=direction,
+        **{name: name.endswith("morning") for name in HALF_DAY_FIELDS},
+    )
+    assert _state(technicien, MONDAY, 11) == PRESENT
+    assert _state(technicien, MONDAY, 12) == FINISHED
+
+
+def test_without_company_hours_nothing_says_the_day_is_over(bureau, technicien):
+    factories.planned(bureau, [technicien], MONDAY, "heure", start_time=time(8), end_time=time(9))
+    assert _state(technicien, MONDAY, 20) == PRESENT
 
 
 def test_a_finished_visit_frees_the_person(company_hours, bureau, technicien):

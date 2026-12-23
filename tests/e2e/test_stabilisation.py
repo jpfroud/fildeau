@@ -12,6 +12,7 @@ import secrets
 import socket
 import string
 import time
+from datetime import date, timedelta
 from urllib.parse import urljoin, urlsplit
 
 import pytest
@@ -314,3 +315,30 @@ def test_a_closed_door_takes_three_taps(new_context):
     phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
     _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
     expect(phone.get_by_text("accès impossible (occupant absent).")).to_be_visible()
+
+
+def test_the_report_of_a_job_that_continues_tomorrow_never_says_finish(new_context):
+    """« Continue … comme prévu », coché d'avance avant le dernier jour : le bouton dit « Envoyer
+    le rapport », et « Terminer » seulement quand le travail est fini (R12-5, D-811)."""
+    office = new_context(viewport=DESKTOP).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, _token())
+    # Dix jours : il reste un jour ouvré, même la veille d'un long week-end.
+    last = (date.fromisoformat(_today()) + timedelta(days=10)).isoformat()
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today(), last=last)
+    _logout(office)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "terminer/"))
+    continues = phone.get_by_role("radio", name=re.compile(r"^Continue .+, comme prévu$"))
+    send = phone.get_by_role("button", name="Envoyer le rapport", exact=True)
+    finish = phone.get_by_role("button", name="Terminer et envoyer le rapport", exact=True)
+    expect(continues).to_be_checked()
+    expect(send).to_be_visible()
+    expect(finish).to_have_count(0)
+    phone.get_by_label("Intervention terminée", exact=True).check()
+    expect(finish).to_be_visible()
+    expect(send).to_have_count(0)
+    continues.check()
+    expect(send).to_be_visible()
+    assert _no_horizontal_scroll(phone)
+    _accessible(phone)

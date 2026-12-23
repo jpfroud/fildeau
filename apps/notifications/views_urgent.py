@@ -58,7 +58,7 @@ def dispatch(request, number):
     current_dispatch = urgent.open_dispatch(intervention)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        silent = ""
+        alerts = []
         try:
             if data["mode"] == Mode.DESIGNATED:
                 sent = urgent.send_designated(
@@ -71,12 +71,9 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
-                silent = urgent.unreached_text([data["worker"]])
                 # Une phrase pour chaque alerte, comme le planning (constat R16-1).
-                for conflict in sent.conflicts:
-                    messages.warning(request, conflict.message())
-                for alert in sent.absences:
-                    messages.warning(request, alert)
+                alerts = [conflict.message() for conflict in sent.conflicts]
+                alerts += [*sent.absences, urgent.unreached_text([data["worker"]])]
             else:
                 proposal = urgent.propose_to_team(
                     intervention,
@@ -87,9 +84,8 @@ def dispatch(request, number):
                 )
                 count = proposal.recipients.count()
                 # Qui ne sera pas averti, et lequel (constat R16-2).
-                silent = urgent.unreached_text(
-                    proposal.recipients.order_by("last_name", "first_name", "pk")
-                )
+                people = proposal.recipients.order_by("last_name", "first_name", "pk")
+                alerts = [urgent.unreached_text(people)]
                 done = (
                     f"Urgence {intervention.number} proposée à {count} intervenant"
                     f"{'s' if count > 1 else ''} : le premier qui répond la prend."
@@ -104,9 +100,11 @@ def dispatch(request, number):
             for text in _errors(error):
                 form.add_error(None, text)
         else:
+            # L'envoi d'abord, puis ce qu'il faut savoir : une alerte avant la confirmation se lit
+            # comme un envoi raté (recette R15-1, D-812).
             messages.success(request, done)
-            if silent:
-                messages.warning(request, silent)
+            for alert in filter(None, alerts):
+                messages.warning(request, alert)
             return redirect("interventions:detail", number)
     context = {
         "intervention": intervention,

@@ -103,13 +103,15 @@ def _new_request(page: Page, token: str, *attachments) -> str:
 PLAN_LINK = re.compile(r"^(Planifier|Changer le rendez-vous)$")
 
 
-def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None) -> None:
+def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None, last=None) -> None:
     page.goto(f"{BASE_URL}/interventions/{number}/")
     # « Changer le rendez-vous » quand elle en a déjà un (relecture de l'iPhone, R-133).
     page.get_by_role("link", name=PLAN_LINK).click()
     expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     if day:
         page.get_by_label(_label("Premier jour")).fill(day)
+    if last:
+        page.get_by_label(_label("Dernier jour")).fill(last)
     page.get_by_label(slot, exact=True).check()
     for name in check:
         page.get_by_label(name, exact=True).check()

@@ -540,6 +540,19 @@ def test_a_whole_day_step_still_warns_for_any_appointment(site, bureau, technici
     ]
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("slot", [JOURNEE, APRES_MIDI])
+def test_a_worksite_stops_warning_after_the_closing_hour(site, bureau, technicien, slot):
+    """Recette R15-1 (D-812) : une urgence du soir n'avertit plus du chantier du jour."""
+    _set_hours()
+    _step(site, bureau, technicien, slot, TUESDAY, label="Colonnes")
+    for start, warned in ((time(16), True), (time(16, 30), False), (time(20), False)):
+        visit = factories.planned(
+            bureau, [technicien], TUESDAY, "heure", start_time=start, end_time=time(21)
+        )
+        assert bool(_site_alerts(visit)) is warned, start
+
+
 # Terrain et carte du jour : les jours qu'occupe le moment (FR-008, revue GStack) -------------
 
 

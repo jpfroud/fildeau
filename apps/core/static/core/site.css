@@ -2225,6 +2225,17 @@ table.row-table.invoice-table th.num { white-space: normal; }
   table.row-table.invoice-table .row-icon { display: none; }
   table.row-table.invoice-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
 }
+/* « À reprogrammer » (R12-3, D-812) : le motif entier, jamais coupé à la deuxième ligne. De 1024 à
+   1279 px, la liste lui fait de la place comme « À facturer » : marges resserrées, icône ronde
+   (décorative) cachée. */
+table.row-table td.row-reason { min-width: 12rem; overflow-wrap: anywhere; }
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  table.row-table.reschedule-table :is(thead th, tbody td) { padding-right: 0.55rem; padding-left: 0.55rem; }
+  table.row-table.reschedule-table .row-icon { display: none; }
+  table.row-table.reschedule-table td.row-work { min-width: 7rem; }
+  table.row-table.reschedule-table td.row-reason { min-width: 11rem; }
+  table.row-table.reschedule-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
+}
 /* « Facturer » : 44 px au toucher, du téléphone à la tablette couchée (mesuré à 40 px). */
 @media (max-width: 79.99rem) {
   table.row-table.invoice-table td.row-action .button { min-height: 44px; }
@@ -7228,6 +7239,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    rond du choix ; au petit téléphone, toute la largeur de la rangée. Un seul choix : une phrase. */
 @media (min-width: 48.01rem) and (max-width: 79.99rem) {
   .person--pick { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 3.4rem; }
+}
+/* R15-2 (recette, D-812) : au téléphone aussi, le texte s'arrête avant le rond du choix, avec un peu
+   d'air ; la rangée gardait la place d'un chevron, plus étroit. La pastille garde sa largeur. */
+@media (max-width: 48rem) {
+  .person--pick .person-name { padding-right: 0.6rem; }
 }
 @media (max-width: 26rem) {
   .person--pick .status { grid-column: 1 / -1; }

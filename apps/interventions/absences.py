@@ -326,8 +326,12 @@ def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) ->
 
 
 def _overlap(step, booked, day_hours) -> bool:
-    """Le moment d'une étape et le créneau d'un rendez-vous se chevauchent-ils ce jour-là ?"""
+    """Le moment d'une étape et le créneau d'un rendez-vous se chevauchent-ils ce jour-là ? Sans
+    heure précise, l'étape s'arrête à la fin de la journée de l'entreprise : un rendez-vous du
+    soir n'avertit pas (recette R15-1, D-812)."""
     step_start, step_end = step.window(day_hours)
+    if not step.precise and day_hours and day_hours.ranges():
+        step_end = min(step_end, max(end for _, end in day_hours.ranges()))
     booked_start, booked_end = booked.window(day_hours)
     return max(step_start, booked_start) < min(step_end, booked_end)
 

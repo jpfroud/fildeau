@@ -11,6 +11,8 @@ look-c n° 6 de la recette finale : la pastille le disait encore le soir) : « E
 jusqu'à 11:30 » (« En rendez-vous » pour un rendez-vous simple), « Rendez-vous aujourd'hui,
 matin » pour un rendez-vous sans heure de ce moment, « Libre jusqu'à 14:00 » avant le prochain ;
 sans rendez-vous à venir, l'état du jour (« En poste », « Fermé »…).
+Le soir (recette R15-1, D-812), après les horaires de l'entreprise et le dernier rendez-vous :
+« Journée finie » ; « En intervention » seulement si un chronomètre tourne encore.
 « En congé » et « Absent » disent aussi jusqu'à quand (FR-026, D-421) : « jusqu'au 24.12 »,
 dernier jour compris ; « aujourd'hui » le dernier jour ; « ce matin » ou « cet après-midi ».
 """
@@ -20,6 +22,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from apps.core.working_hours import company_hours
+from apps.interventions import fieldwork
 from apps.interventions.absences import periods_from
 from apps.interventions.agenda import busy_on, working_on
 from apps.interventions.appointments import SHORT
@@ -46,6 +49,7 @@ HOLIDAY = Presence("Férié", "off")
 CLOSED = Presence("Fermé", "off")
 NOT_WORKING = Presence("Ne travaille pas", "off")
 PRESENT = Presence("En poste", "ok")
+FINISHED = Presence("Journée finie", "off")
 
 
 # Au-delà de six mois, « jusqu'au 24.12 » se lirait comme une date proche : l'année est écrite.
@@ -119,14 +123,37 @@ def _not_working(half, day_hours: DayHours | None) -> bool:
     return day_hours.limited(half.morning, half.afternoon).closed
 
 
-def _moment(works: list[DayWork], minute: int) -> Presence | None:
+def _closing(day_hours: DayHours | None) -> int | None:
+    """Fin de la dernière plage du jour, en minutes ; None un jour fermé ou sans horaires."""
+    ranges = day_hours.ranges() if day_hours else []
+    return max(end for _, end in ranges) if ranges else None
+
+
+def _finished(half, day_hours: DayHours | None, minute: int) -> bool:
+    """La dernière de ses demi-journées de travail est passée (recette R15-1, D-812)."""
+    if day_hours is None:
+        return False
+    end = _closing(day_hours.limited(half.morning, half.afternoon))
+    return end is not None and minute >= end
+
+
+def _moment(
+    works: list[DayWork], minute: int, *, closing: int | None = None, timer: bool = False
+) -> Presence | None:
     """L'état du moment d'une personne qui a des rendez-vous aujourd'hui (B-G12) ; rien quand ils
     sont tous passés. Une intervention « En cours » l'emporte sur l'heure prévue : commencée plus
-    tôt ou finie plus tard, la personne y est (relecture de f4, 22.12.2026)."""
+    tôt ou finie plus tard, la personne y est (relecture de f4, 22.12.2026).
+
+    Après ``closing``, l'heure de fin de l'entreprise (recette R15-1, D-812), une intervention « En
+    cours » qui continue demain n'occupe plus personne, sauf si son chronomètre tourne
+    (``timer``), et un rendez-vous sans heure est passé."""
+    evening = closing is not None and minute >= closing
     running = [work for work in works if work.running]
-    if running:
+    if timer or (running and not evening):
         ends = [work.end for work in running if work.precise and work.end > minute]
         return Presence("En intervention", "live", f"jusqu'à {clock(max(ends))}" if ends else "")
+    if evening:
+        works = [work for work in works if work.precise]
     now = sorted((work for work in works if work.start <= minute < work.end), key=lambda w: w.start)
     timed = [work for work in now if work.precise]
     if timed:
@@ -151,11 +178,13 @@ def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Pres
     moment = at is not None and at.date() == day
     busy = busy_on(day) if moment else {}
     working = set() if moment else working_on(day)
+    timers = fieldwork.running_starts(ids, day, day) if moment else {}
     minute = at.hour * 60 + at.minute if moment else 0
     staff_settings = holidays.current_settings()
     holiday = bool(holidays.observed_holidays(staff_settings, day, day))
     day_hours = _day_hours(day)
     closed = bool(holidays.closure_days(day, day)) or bool(day_hours and day_hours.closed)
+    closing = _closing(None if closed else day_hours)
     worked = schedules.half_days(ids, day, day)
     found = {}
     for user in users:
@@ -165,7 +194,9 @@ def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Pres
             found[user.pk] = on_leave
         elif away := _until("Absent", others[user.pk], day):
             found[user.pk] = away
-        elif state := _moment(busy.get(user.pk, []), minute):
+        elif state := _moment(
+            busy.get(user.pk, []), minute, closing=closing, timer=user.pk in timers
+        ):
             found[user.pk] = state
         elif user.pk in working:
             found[user.pk] = WORKING
@@ -175,6 +206,8 @@ def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Pres
             found[user.pk] = CLOSED
         elif _not_working(worked.of(user.pk, day), day_hours):
             found[user.pk] = NOT_WORKING
+        elif moment and _finished(worked.of(user.pk, day), day_hours, minute):
+            found[user.pk] = FINISHED
         else:
             found[user.pk] = PRESENT
     return found

@@ -8,9 +8,11 @@
      s'ouvre par ce bouton, après une erreur, depuis un jour du planning (?jour=) ou quand rien n'est listé.{% endcomment %}
   <div class="planning-bar">
     {% include "interventions/planning/_tabs.html" %}
-    <a class="button i-plus" href="{% url 'planning:absences' %}?ajouter#ajouter">Ajouter une absence</a>
+    {% if not nobody %}<a class="button i-plus" href="{% url 'planning:absences' %}?ajouter#ajouter">Ajouter une absence</a>{% endif %}
   </div>
-  {% if add_open %}
+  {% if nobody %}
+  <p class="notice">Personne n'intervient encore sur le terrain{% if direction %} : ajoutez d'abord un employé. <a href="{% url 'staff:list' %}">Ouvrir « Employés »</a>{% else %} : la Direction ajoute les employés. <a href="{% url 'staff:list' %}">Voir « Employés »</a>{% endif %}</p>
+  {% elif add_open %}
   <section class="add-absence" aria-labelledby="ajouter">
     <h2 id="ajouter">Ajouter une absence</h2>
     <form method="post" class="request-form" novalidate>
@@ -20,11 +22,7 @@
       {% elif form.errors %}
         <div class="errors" role="alert"><p>L'absence n'est pas enregistrée : corrigez les éléments signalés.</p></div>
       {% endif %}
-      {% if form.worker.field.queryset.exists %}
-        <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
-      {% else %}
-        <p><strong>Intervenant</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
-      {% endif %}
+      <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
       <div class="field-row aligned pair">
         <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
         <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>

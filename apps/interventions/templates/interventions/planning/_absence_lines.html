@@ -19,6 +19,7 @@
           </form>
         </details>
       {% endif %}
+      {% if absence.busy %}<div class="emp-line-busy"><p>À déplacer :</p>{% include "interventions/planning/_to_move.html" with works=absence.busy %}</div>{% endif %}
     </li>
   {% endfor %}
 </ul>

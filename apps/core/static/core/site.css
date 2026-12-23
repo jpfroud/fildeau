@@ -2968,6 +2968,9 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-line-when { display: contents; }
 :is(.emp-line-moment, .emp-line-note), .emp-line--past .emp-line-text { color: var(--muted); }
 .emp-line-act { justify-self: end; }
+/* Ce qui est déjà prévu pendant une absence ou une fermeture : sous sa ligne, toute la largeur. */
+.emp-line-busy, .emp-line-text > .emp-line-busy { grid-column: 1 / -1; color: var(--amber-text); }
+.emp-line-busy > p { margin: 0; }
 .emp-line > details.remove > summary { display: flex; justify-content: center; width: max-content; margin-left: auto; }
 .emp-line > details.remove[open] { grid-column: 1 / -1; justify-self: stretch; }
 .emp-line > .button.emp-line-act { padding-inline: 0.7rem; font-size: 0.9375rem; white-space: nowrap; }
@@ -5554,7 +5557,7 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 /* R-33 (relecture sur iPhone) et R-118 (sur le vrai iPad) : les absences listées d'abord ; la
    saisie s'ouvre par « Ajouter une absence », à droite des onglets, à toutes les tailles. */
 .add-absence { margin: 0 0 1.5rem; }
-.add-absence > h2 { margin-top: 0; }
+.add-absence > h2 { margin-top: 0; scroll-margin-top: 6rem; } /* titre lisible après le saut (R46-9) */
 @media (min-width: 64rem) {
   /* Les intervenants gardent au moins 8rem : la barre se resserre avant eux (état d'une
      urgence en plus, spec 004). */

@@ -231,15 +231,15 @@ def absence_list(request):
                 form.add_error(None, error)
             else:
                 messages.success(request, "Absence enregistrée.")
-                for alert in added.alerts:
-                    messages.warning(request, alert)
+                if added.alerts:
+                    messages.warning(request, absences.to_move(added.absence, len(added.alerts)))
                 return _to_absences(added.absence.worker_id if worker else None)
     else:
         initial = {"worker": worker}
         if request.GET.get("jour"):
             initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
         form = AbsenceForm(initial=initial)
-    listed = absences.with_reasons(absences.recent(today))
+    listed = absences.shown(today)
     context = {
         "form": form,
         "absences": listed,
@@ -247,6 +247,8 @@ def absence_list(request):
         # R-33 et R-118 : la saisie s'ouvre par « Ajouter une absence » (?ajouter), après une
         # erreur, depuis un jour du planning (?jour=), depuis la fiche d'un employé
         # (?intervenant=, L6 et L4b ensemble) ou sans absence listée.
+        # Personne sur le terrain (constat R28-19) : pas de formulaire, un lien vers « Employés ».
+        "nobody": not form.fields["worker"].queryset.exists(),
         "add_open": (
             bool(form.errors)
             or "start_date" in form.initial

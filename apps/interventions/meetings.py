@@ -275,7 +275,7 @@ def office_absences(ids, start: date, end: date) -> list[Absence]:
             period=period,
             reason=AbsenceReason.CONGE,
         )
-        for person, first, last, period in extensions.office_leaves(ids, start, end)
+        for person, first, last, period, _kind in extensions.office_leaves(ids, start, end)
     ]
 
 

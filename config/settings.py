@@ -148,6 +148,8 @@ MIDDLEWARE = [
     "apps.accounts.middleware.TwoFactorPolicyMiddleware",
     # Liste fermée du sous-traitant (lot F11, D-306) : après le mot de passe et l'activation.
     "apps.subcontractors.scope.SubcontractorScopeMiddleware",
+    # Après les comptes et leurs droits : la page d'erreur porte leur menu (R28-3).
+    "apps.core.middleware.WrongGestureMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]

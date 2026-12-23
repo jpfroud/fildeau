@@ -102,7 +102,7 @@ def test_the_same_number_everywhere(login_client, direction, bureau, technicien,
         (own, mine),
     ):
         text = _text(reader.get(address))
-        assert "4 jours pris sur le solde" in text and left in text, address
+        assert "4 jours demandés" in text and left in text, address
     client.post(reverse("staff:leave_accept", args=[request.pk]))
     for reader, address in ((client, asked), (own, mine)):
         assert "Pris4 jours Restant16 jours" in _text(reader.get(address)), address

@@ -197,8 +197,8 @@ def days_number(value: Decimal | None) -> str:
 
 
 def days_label(value: Decimal | None) -> str:
-    """« 4,5 jours », « 1 jour », « 0 jour » ; tiret si rien n'est saisi."""
+    """« 4,5 jours », « 1,5 jour », « 0 jour » (deux et plus au pluriel) ; tiret sans saisie."""
     if value is None:
         return "–"
-    unit = "jour" if abs(value) <= 1 else "jours"
+    unit = "jour" if abs(value) < 2 else "jours"
     return f"{days_number(value)} {unit}"

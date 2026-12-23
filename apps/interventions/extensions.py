@@ -236,8 +236,8 @@ def suggested_workers(intervention) -> list:
 
 
 # (personnes, premier jour, dernier jour) -> congés acceptés de celles qui n'interviennent pas sur
-# le terrain (bureau, Direction), en (personne, début, fin, période) : l'app des employés les lit ;
-# leur ligne de la semaine et les alertes d'un rendez-vous les montrent (relecture de f4 n° 7).
+# le terrain (bureau, Direction), en (personne, début, fin, période, nature) : l'app des employés
+# les lit ; leur ligne de la semaine, les alertes d'un rendez-vous et « Absences » les montrent.
 # Un intervenant a déjà son absence « Congé » au planning. Aucune lecture sans personne.
 OfficeLeaveReader = Callable[..., list]
 _office_leave_readers: list[OfficeLeaveReader] = []

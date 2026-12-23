@@ -22,7 +22,7 @@ TONES = {
 
 @register.filter
 def days(value) -> str:
-    """« 4,5 jours », « 1 jour » ; tiret si rien n'est saisi."""
+    """« 4,5 jours », « 1,5 jour » ; tiret si rien n'est saisi."""
     return days_label(value)
 
 

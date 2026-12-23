@@ -5,6 +5,7 @@ refusé revient avec les saisies et les traits ; un récapitulatif changé effac
 porte la nouvelle empreinte ; le technicien ne voit jamais l'image ni de prix.
 """
 
+import html
 import json
 import re
 import uuid
@@ -500,8 +501,51 @@ def test_a_colleague_who_finished_first_closes_the_screen(field, planned, techni
     field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
     response = field.post(_url("visit", planned), sent)
     assert response.status_code == 302
-    assert "dites au bureau ce qui doit changer." in field.get(response.url).content.decode()
+    sheet = field.get(response.url).content.decode()
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
+    assert "Votre rapport n&#x27;a pas été gardé (la signature) : " in sheet
     assert Visit.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("data", "said"),
+    [
+        ({"proof": "absent"}, " (« Client absent »)"),
+        ({"proof": "refus", "remark": "Revenir."}, " (« Refus de signer », la remarque)"),
+        ({"outcome": "a_poursuivre", "proof": "absent"}, " (« À poursuivre », « Client absent »)"),
+        ({"outcome": "", "proof": "", "strokes": ""}, ""),
+    ],
+)
+def test_the_second_worker_reads_what_was_not_kept(field, planned, technicien_b, data, said):
+    """Recette R11-1 (D-817) : à deux, le premier rapport gagne ; l'autre lit une fois, en une
+    phrase, que le sien n'est pas gardé et ce qu'il disait."""
+    sent = _signed(planned, **data)
+    field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
+    sheet = html.unescape(field.get(field.post(_url("visit", planned), sent).url).content.decode())
+    text = (
+        f"Votre rapport n'a pas été gardé{said} : l'intervention {planned.number} est déjà "
+        "« Terminée », dites au bureau ce qui doit changer."
+    )
+    assert sheet.count(text) == 1
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
+    assert Visit.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "lost"),
+    [
+        ("hours", "Vos heures n'ont pas été gardées"),
+        ("report", "Votre compte rendu n'a pas été gardé"),
+    ],
+)
+def test_hours_and_text_sent_too_late_say_they_are_lost(field, planned, technicien_b, name, lost):
+    page = field.get(_url(name, planned)).content.decode()
+    data = {"token": str(uuid.uuid4()), "text": "Joint changé.", "base": "0" * 64}
+    assert f'action="{_url(name, planned)}"' in page
+    field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
+    sheet = html.unescape(field.get(field.post(_url(name, planned), data).url).content.decode())
+    assert sheet.count(f"{lost} : l'intervention {planned.number} est déjà « Terminée »") == 1
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
 
 
 # Personne sur place (recette R13-5, D-810) ---------------------------------------------------

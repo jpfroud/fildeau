@@ -50,6 +50,7 @@ from .models import (
     Status,
     TimeEntry,
     VisitOutcome,
+    VisitProof,
     continue_reason_text,
     duration_label,
 )
@@ -168,6 +169,35 @@ def _closed(request, intervention, text=""):
     return _back(request, intervention, closed=True)
 
 
+# Envoyé trop tard, quand un collègue a terminé avant (recette R11-1, D-817) : ce qui est perdu
+# d'abord, puis pourquoi, en une seule phrase.
+HOURS_LOST = "Vos heures n'ont pas été gardées"
+TEXT_LOST = "Votre compte rendu n'a pas été gardé"
+REPORT_LOST = "Votre rapport n'a pas été gardé"
+
+
+def _not_kept(intervention, lost) -> str:
+    intervention.refresh_from_db(fields=["status"])
+    return (
+        f"{lost} : l'intervention {intervention.number} est déjà "
+        f"« {intervention.field_status_display} », dites au bureau ce qui doit changer."
+    )
+
+
+def _report_lost(data) -> str:
+    """``REPORT_LOST`` et ce que disait ce rapport : le collègue le redira au bureau."""
+    proof, words = data.get("proof"), []
+    if data.get("outcome") == VisitOutcome.A_POURSUIVRE:
+        words.append(f"« {VisitOutcome.A_POURSUIVRE.label} »")
+    if proof in (VisitProof.ABSENT, VisitProof.REFUS):
+        words.append(f"« {VisitProof(proof).label} »")
+    elif proof == VisitProof.SIGNATURE and data.get("strokes"):
+        words.append("la signature")
+    if data.get("remark", "").strip():
+        words.append("la remarque")
+    return f"{REPORT_LOST} ({', '.join(words)})" if words else REPORT_LOST
+
+
 # Saisies dont la fiche ouverte ne montre que l'état, dans leur tuile (T-E3) : le détail est
 # derrière. Les photos y sont en vignettes ; la page du rapport et la fiche fermée montrent tout.
 DETAIL_IN_TILE = {
@@ -211,13 +241,14 @@ def _added(intervention, text, seen) -> str:
     return f"{text} : le bureau {seen} voit." if intervention.is_field_done else f"{text}."
 
 
-def _write(request, intervention, form, action, message, *, to=""):
-    """Écriture d'un formulaire valide ; None si elle est refusée (l'erreur va au formulaire)."""
+def _write(request, intervention, form, action, message, *, to="", lost=""):
+    """Écriture d'un formulaire valide ; None si elle est refusée (l'erreur va au formulaire).
+    ``lost`` : ce qui est perdu quand l'intervention est déjà fermée (``_not_kept``)."""
     try:
         outcome = action()
     except fieldwork.FieldLockedError as error:
-        _say_closed(request, error.message)
-        return _back(request, intervention, closed=True)
+        text = _not_kept(intervention, lost) if lost else error.message
+        return _closed(request, intervention, text)
     except ValidationError as error:
         form.add_error(None, error)
         return None
@@ -620,11 +651,12 @@ def hours(request, number):
                 ),
                 message,
                 to=to,
+                lost=HOURS_LOST,
             )
             if response:
                 return response
         elif not intervention.is_field_open:
-            return _closed(request, intervention)
+            return _closed(request, intervention, _not_kept(intervention, HOURS_LOST))
     context = {
         "intervention": intervention,
         "form": form,
@@ -877,9 +909,8 @@ def report(request, number):
                     text=text,
                     base=form.cleaned_data["base"],
                 )
-            except fieldwork.FieldLockedError as error:
-                _say_closed(request, error.message)
-                return _back(request, intervention, closed=True)
+            except fieldwork.FieldLockedError:
+                return _closed(request, intervention, _not_kept(intervention, TEXT_LOST))
             except fieldwork.ReportConflictError as error:
                 conflict = error
                 # Le texte saisi reste (avec la phrase) ; l'empreinte devient celle de l'autre.
@@ -897,7 +928,7 @@ def report(request, number):
                     request, intervention, outcome, "Compte rendu enregistré.", saved_anyway=True
                 )
         elif not intervention.is_field_open:
-            return _closed(request, intervention)
+            return _closed(request, intervention, _not_kept(intervention, TEXT_LOST))
     context = {
         "intervention": intervention,
         "form": form,
@@ -979,9 +1010,9 @@ def visit(request, number):
                     hours=_report_hours(data, timer, team),
                     **{field: data[field] for field in VISIT_FIELDS},
                 )
-            except fieldwork.FieldLockedError as error:
-                _say_closed(request, error.message)
-                return _back(request, intervention, closed=True)
+            except fieldwork.FieldLockedError:
+                lost = _not_kept(intervention, _report_lost(request.POST))
+                return _closed(request, intervention, lost)
             except fieldwork.SummaryChangedError:
                 pass  # la page revient avec le nouveau récapitulatif (ci-dessous)
             except ValidationError as error:
@@ -994,7 +1025,8 @@ def visit(request, number):
                 message = f"Rapport envoyé au bureau. {then}".strip()
                 return _done(request, intervention, outcome, message, tags=tags)
         elif not intervention.is_field_open:
-            return _closed(request, intervention)
+            lost = _not_kept(intervention, _report_lost(request.POST))
+            return _closed(request, intervention, lost)
     if form.is_bound:  # compte rendu et objet d'après l'envoi refusé
         intervention.refresh_from_db(fields=["report", "subject", "description"])
     summary, covered = visits.build_summary(intervention)

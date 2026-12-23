@@ -219,8 +219,17 @@ def test_an_addition_from_the_report_comes_back_to_the_sheet(field, signed):
     assert _url("visit", signed) not in page
 
 
-@pytest.mark.parametrize("name", ["start", "hours", "report", "visit"])
-def test_everything_else_stays_closed(field, signed, technicien, today, name):
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [
+        ("start", "L'intervention {} est « Terminée » : dites au bureau ce qui doit"),
+        # Ce qui était saisi n'est pas gardé : la phrase le dit d'abord (R11-1, D-817).
+        ("hours", "gardées : l'intervention {} est déjà « Terminée », dites au bureau ce qui doit"),
+        ("report", "gardé : l'intervention {} est déjà « Terminée », dites au bureau ce qui doit"),
+        ("visit", "l'intervention {} est déjà « Terminée », dites au bureau ce qui doit"),
+    ],
+)
+def test_everything_else_stays_closed(field, signed, technicien, today, name, said):
     before = (_attested(signed), signed.report, signed.version)
     data = {
         "token": uuid.uuid4(),
@@ -234,7 +243,7 @@ def test_everything_else_stays_closed(field, signed, technicien, today, name):
         "shown": field_ends.shown(signed),
     }
     page = _page(field.post(_url(name, signed), data, follow=True))
-    assert f"L'intervention {signed.number} est « Terminée » : dites au bureau ce qui doit" in page
+    assert said.format(signed.number) in page
     signed.refresh_from_db()
     assert (_attested(signed), signed.report, signed.version) == before
     assert signed.status == Status.TERMINEE and signed.time_entries.count() == 1

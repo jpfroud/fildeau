@@ -1,7 +1,7 @@
 {# Personnes d'un rendez-vous avec la journée de chacune (recette R26-16, D-830), sur le modèle de « Intervenants » (planning/_workers.html) : sous chaque nom, sa journée du premier jour choisi, sans motif d'absence ; le bureau et la Direction aussi. Se recharge quand le premier jour change (« meeting_people »), cases cochées gardées. #}{% load texts %}{% with day=form.shown_day %}
 <div id="meeting-people" class="field workers-day{% if form.people.errors %} has-error{% endif %}" hx-get="{% url 'planning:meeting_people' %}{% if meeting %}?rendez_vous={{ meeting.pk }}{% endif %}" hx-trigger="change from:#id_start_date" hx-include="#id_start_date, #meeting-people input[name='people']:checked" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace">
   {% with words=form.closed_words %}{% if words %}<p class="notice" role="status">{{ words }}</p>{% endif %}{% endwith %}
-  <fieldset aria-describedby="meeting-people-hint">
+  <fieldset aria-describedby="meeting-people-hint"{% if form.people.errors %} aria-invalid="true"{% endif %}>
     <legend>Personnes</legend>
     <div class="helptext" id="meeting-people-hint">{% if day %}Sous chaque nom, sa journée du {{ day|long_day }}.{% else %}Choisissez le premier jour pour voir la journée de chacun.{% endif %}</div>
     <div class="pick-list">

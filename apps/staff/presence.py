@@ -9,7 +9,8 @@ lot F6, D-268) ; En poste. Lectures en nombre fixe, quel que soit le nombre d'em
 Aujourd'hui (``at``), l'état du moment remplace « En intervention » toute la journée (B-G12,
 look-c n° 6 de la recette finale : la pastille le disait encore le soir) : « En intervention
 jusqu'à 11:30 » (« En rendez-vous » pour un rendez-vous simple), « Rendez-vous aujourd'hui,
-matin » pour un rendez-vous sans heure de ce moment, « Libre jusqu'à 14:00 » avant le prochain ;
+matin » pour un rendez-vous sans heure de ce moment, « Libre jusqu'à 14:00 » avant le prochain,
+« En poste » si un chantier l'occupe à ce moment-là (T3a-2, D-855) ;
 sans rendez-vous à venir, l'état du jour (« En poste », « Fermé »…).
 Le soir (recette R15-1, D-812), après les horaires de l'entreprise et le dernier rendez-vous :
 « Journée finie » ; « En intervention » seulement si un chronomètre tourne encore.
@@ -22,7 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from apps.core.working_hours import company_hours
-from apps.interventions import fieldwork
+from apps.interventions import fieldwork, sites
 from apps.interventions.absences import periods_from
 from apps.interventions.agenda import busy_on, working_on
 from apps.interventions.appointments import SHORT
@@ -50,6 +51,7 @@ CLOSED = Presence("Fermé", "off")
 NOT_WORKING = Presence("Ne travaille pas", "off")
 PRESENT = Presence("En poste", "ok")
 FINISHED = Presence("Journée finie", "off")
+FREE = "Libre"
 
 
 # Au-delà de six mois, « jusqu'au 24.12 » se lirait comme une date proche : l'année est écrite.
@@ -165,7 +167,7 @@ def _moment(
     if not later:
         return None
     if later[0].precise:
-        return Presence("Libre", "ok", f"jusqu'à {clock(later[0].start)}")
+        return Presence(FREE, "ok", f"jusqu'à {clock(later[0].start)}")
     return Presence("Rendez-vous", "live", f"aujourd'hui, {SHORT[later[0].slot]}")
 
 
@@ -210,7 +212,21 @@ def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Pres
             found[user.pk] = FINISHED
         else:
             found[user.pk] = PRESENT
+    free = {pk for pk, state in found.items() if state.label == FREE}
+    if free and not (holiday or closed):
+        for pk in free & _on_site(day, minute):
+            found[pk] = PRESENT
     return found
+
+
+def _on_site(day: date, minute: int) -> set[int]:
+    """Ceux qu'une étape de chantier occupe à cette minute du jour."""
+    spans = sites.provider().spans(day, day, today=day)
+    return {
+        span.worker_id
+        for span in spans
+        if span.moment.minutes()[0] <= minute < span.moment.minutes()[1]
+    }
 
 
 def presence(user, day: date, *, at: datetime | None = None) -> Presence:

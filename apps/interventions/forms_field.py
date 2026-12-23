@@ -158,6 +158,8 @@ class TimeEntryForm(FieldForm, HoursForm):
     from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
     # Chronomètre commun (lot F6, R4) : l'affectation et l'heure du démarrage repris.
     timer = forms.CharField(required=False, max_length=80, widget=forms.HiddenInput)
+    # Ceux que la page disait déjà notés ce jour-là (T2c-1, D-854) : recochés, c'est voulu.
+    told = forms.CharField(required=False, max_length=400, widget=forms.HiddenInput)
 
     def __init__(self, *args, intervention, user, **kwargs):
         super().__init__(*args, **kwargs)

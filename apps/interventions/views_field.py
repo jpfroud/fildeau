@@ -583,6 +583,13 @@ def _follow_clock(form, name):
         form.fields[name].widget.attrs |= {"data-now": "", "autocomplete": "off"}
 
 
+NOTED_MEANWHILE = (
+    "Des heures ont été notées pour ce jour depuis que cette page est ouverte : rien n'est "
+    "enregistré, pour ne pas les compter deux fois. Arrêtez le chronomètre sans enregistrer, ou "
+    "cochez de nouveau la personne si ces heures viennent en plus."
+)
+
+
 @dataclass(frozen=True)
 class Noted:
     """« Terminer » : ceux qui ont déjà des heures ce jour-là ne sont pas cochés, et la page le
@@ -591,6 +598,11 @@ class Noted:
     whom: str
     day: date
     everyone: bool
+    people: tuple = ()
+
+    @property
+    def told(self) -> str:
+        return ",".join(str(worker.pk) for worker in self.people)
 
 
 def _noted(intervention, timer, team, user, now) -> tuple[list, Noted | None]:
@@ -601,7 +613,27 @@ def _noted(intervention, timer, team, user, now) -> tuple[list, Noted | None]:
     rest = [worker for worker in team if worker not in noted]
     others = [worker.display_name for worker in noted if worker.pk != user.pk]
     whom = _joined(["vous", *others] if user in noted else others)
-    return rest, Noted(whom, timezone.localtime(timer.started_at).date(), not rest)
+    return rest, Noted(whom, timezone.localtime(timer.started_at).date(), not rest, tuple(noted))
+
+
+def _noted_meanwhile(form, noted: Noted | None) -> bool:
+    """Heures ajoutées pendant que « Terminer » restait ouverte (T2c-1, D-854) : jamais comptées
+    deux fois sans le dire. La page revient une fois, sans leur coche ; recochées, elles partent."""
+    if noted is None:
+        return False
+    known = set(form.cleaned_data["told"].split(","))
+    chosen = {worker.pk for worker in form.cleaned_data["workers"]}
+    late = [
+        worker for worker in noted.people if worker.pk in chosen and str(worker.pk) not in known
+    ]
+    if not late:
+        return False
+    data = form.data.copy()
+    data.setlist("workers", [str(pk) for pk in chosen - {worker.pk for worker in late}])
+    data["told"] = noted.told
+    form.data = data
+    form.add_error(None, NOTED_MEANWHILE)
+    return True
 
 
 def _continue_note(intervention, passages) -> str:
@@ -658,6 +690,7 @@ def hours(request, number):
         team = list(form.fields["workers"].queryset)
         rest, noted = _noted(intervention, timer, team, request.user, now)
         form.initial["workers"] = [worker.pk for worker in rest]
+        form.initial["told"] = noted.told if noted else ""
         if noted and noted.everyone:
             for name in ("start_time", "end_time", "duration", "outside_hours"):
                 form.initial.pop(name, None)
@@ -665,7 +698,7 @@ def hours(request, number):
         # Recette R14-3 : les cochés de sa dernière saisie du jour, encore affectés.
         form.initial["workers"] = team or [request.user.pk]
     if request.method == "POST":
-        if form.is_valid():
+        if form.is_valid() and not (finishing and _noted_meanwhile(form, noted)):
             # « Terminer » mène au rapport, la suite du travail (recette R10-1) : l'ouvrier ne
             # croit plus avoir fini quand il reste la signature et l'envoi. Avant le dernier
             # jour prévu, il revient à la fiche : le travail continue (recette R14-1).

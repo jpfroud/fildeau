@@ -29,7 +29,7 @@
     <form method="post" action="{% url 'field:hours' intervention.number %}{% if timer %}?terminer=1{% endif %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}' data-hours-box>
       {% csrf_token %}{% include "interventions/field/_return.html" %}
       {% include "interventions/field/_errors.html" %}
-      {{ form.token }}{{ form.from_timer }}{{ form.timer }}
+      {{ form.token }}{{ form.from_timer }}{{ form.timer }}{{ form.told }}
       <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
       <div class="field-row">
         <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>

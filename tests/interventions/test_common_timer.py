@@ -773,6 +773,39 @@ def test_a_forgotten_timer_never_doubles_a_day_already_noted(
     assert page.index("Arrêter le chronomètre sans enregistrer ?") < page.index('name="day"')
 
 
+def test_a_page_left_open_never_doubles_hours_noted_meanwhile(
+    clock, tom, bureau, planned, technicien, technicien_b
+):
+    """T2c-1, D-854 : « Terminer » ouverte, puis le bureau note la journée : la page revient une
+    fois, sans la coche ; cochée de nouveau, la personne a ces heures en plus."""
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 7))
+    page = _finish_page(tom, planned)
+    timer = re.search(r'name="timer" value="([^"]+)"', page).group(1)
+    _entry(planned, technicien, bureau, duration_minutes=480)
+    url = f"{_url('hours', planned)}?terminer=1"
+    data = {
+        "token": _token(),
+        "day": DAY.isoformat(),
+        "from_timer": "1",
+        "timer": timer,
+        "told": "",
+        "workers": [technicien.pk, technicien_b.pk],
+        "duration_h": "2",
+        "duration_min": "0",
+        "outside_hours": "on",
+    }
+    page = _page(tom.post(url, data))
+    assert "depuis que cette page est ouverte" in page
+    assert not _checked(page, technicien) and _checked(page, technicien_b)
+    assert TimeEntry.objects.count() == 1
+    told = re.search(r'name="told" value="([^"]*)"', page).group(1)
+    assert told == str(technicien.pk)
+    response = tom.post(url, data | {"token": _token(), "told": told})
+    assert response.status_code == 302
+    assert TimeEntry.objects.count() == 3
+
+
 def test_the_same_day_only_hours_noted_since_the_start_count(
     clock, tom, bureau, planned, technicien
 ):

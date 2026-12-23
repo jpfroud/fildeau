@@ -37,6 +37,7 @@
     kept: "Votre saisie a été gardée.",
     back: "Votre saisie a été gardée\u00a0: relisez-la, puis enregistrez.",
     changed: "Cette page a changé depuis que vous l'avez ouverte.", // comme core/seen.py
+    dropped: "Ce que vous aviez écrit sans l'enregistrer n'est pas repris.",
     photos: "Les photos sont à reprendre.",
     files: "Les fichiers sont à reprendre."
   };
@@ -667,7 +668,7 @@
       if (!undo.length && !loads.length && !entry.files) {
         box.removeItem(key);
         if (lost) {
-          tell(form, MESSAGES.changed);
+          tell(form, MESSAGES.changed + " " + MESSAGES.dropped);
         }
         return;
       }

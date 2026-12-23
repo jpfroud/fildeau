@@ -31,6 +31,7 @@ from apps.staff.presence import (
 )
 from tests import factories
 from tests.staff.conftest import leave_data
+from tests.worksites import make as worksites
 
 pytestmark = pytest.mark.django_db
 
@@ -104,6 +105,17 @@ def _at(day: date, hour: int, minute: int = 0) -> datetime:
 
 def _state(person, day: date, hour: int, minute: int = 0) -> Presence:
     return presences([person], day, at=_at(day, hour, minute))[person.pk]
+
+
+def test_nobody_on_a_worksite_is_said_free(company_hours, bureau, technicien, technicien_b):
+    """T3a-2, D-855 : un rendez-vous à 14 h ne rend pas libre une personne sur un chantier."""
+    for worker in (technicien, technicien_b):
+        factories.planned(bureau, [worker], MONDAY, "heure", start_time=time(14), end_time=time(15))
+    site = worksites.worksite(bureau, team=[technicien])
+    worksites.step(site, bureau, start=MONDAY, end=MONDAY, team=[technicien])
+    assert _state(technicien, MONDAY, 13) == PRESENT
+    assert _state(technicien_b, MONDAY, 13) == Presence("Libre", "ok", "jusqu'à 14:00")
+    assert _state(technicien, MONDAY, 14, 10).label == "En intervention"
 
 
 def test_the_state_of_the_moment_follows_the_hours(company_hours, bureau, technicien):

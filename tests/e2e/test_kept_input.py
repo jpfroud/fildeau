@@ -132,7 +132,7 @@ def test_an_older_draft_never_covers_a_newer_report(new_context):
 
     phone.goto(_field_url(number, "compte-rendu/"))
     expect(report).to_have_value("Joint remplacé, plus de fuite.")
-    expect(phone.get_by_text(re.compile(CHANGED))).to_be_visible()
+    expect(phone.get_by_text(re.compile(CHANGED))).to_contain_text("n'est pas repris")
 
 
 def _started(new_context) -> tuple[str, Page]:

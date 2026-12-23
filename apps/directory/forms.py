@@ -54,7 +54,7 @@ class RequesterForm(SeenMixin, forms.ModelForm):
 
 
 class BuildingForm(SeenMixin, forms.ModelForm):
-    optional_fields = ("number", "managing_agency")
+    optional_fields = ("managing_agency",)
     # Concierge de l'immeuble (demande A10, D-617) : choisi ou écrit, comme le contact sur place.
     concierge_id = forms.CharField(required=False, label="Concierge")
     concierge_name = forms.CharField(required=False, max_length=200)
@@ -63,7 +63,9 @@ class BuildingForm(SeenMixin, forms.ModelForm):
     class Meta:
         model = Building
         fields = ["street", "number", "postal_code", "city", "managing_agency"]
-        labels = {"postal_code": "NPA", "managing_agency": "Régie"}
+        # « N° », comme dans « Nouvelle intervention » : « Numéro (facultatif) » passait sur deux
+        # lignes au téléphone, et le champ descendait sous celui de la rue (constat R09-17).
+        labels = {"number": "N°", "postal_code": "NPA", "managing_agency": "Régie"}
         error_messages = {
             "street": {"required": "Indiquez la rue."},
             "postal_code": {"required": "Indiquez le NPA."},

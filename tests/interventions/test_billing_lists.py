@@ -182,6 +182,8 @@ def test_to_reschedule_shows_reason_appointment_workers_and_action(
     assert _numbers(response) == [urgent.number, late.number]
     page = response.content.decode()
     assert "Pièce manquante : Vanne" in page and "Motif fictif" in page
+    # Le motif entier, jamais coupé à la deuxième ligne (R12-3, D-812).
+    assert '<td class="row-reason"><span>Pièce manquante : Vanne</span>' in page
     assert "lundi 07.12.2026" in page or "07.12.2026" in page
     assert "Lou Lavabo" in page and "Tom Terrain" in page
     assert reverse("interventions:plan", args=[urgent.number]) in page

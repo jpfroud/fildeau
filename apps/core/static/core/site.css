@@ -2225,6 +2225,17 @@ table.row-table.invoice-table th.num { white-space: normal; }
   table.row-table.invoice-table .row-icon { display: none; }
   table.row-table.invoice-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
 }
+/* « À reprogrammer » (R12-3, D-812) : le motif entier, jamais coupé à la deuxième ligne. De 1024 à
+   1279 px, la liste lui fait de la place comme « À facturer » : marges resserrées, icône ronde
+   (décorative) cachée. */
+table.row-table td.row-reason { min-width: 12rem; overflow-wrap: anywhere; }
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  table.row-table.reschedule-table :is(thead th, tbody td) { padding-right: 0.55rem; padding-left: 0.55rem; }
+  table.row-table.reschedule-table .row-icon { display: none; }
+  table.row-table.reschedule-table td.row-work { min-width: 7rem; }
+  table.row-table.reschedule-table td.row-reason { min-width: 11rem; }
+  table.row-table.reschedule-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
+}
 /* « Facturer » : 44 px au toucher, du téléphone à la tablette couchée (mesuré à 40 px). */
 @media (max-width: 79.99rem) {
   table.row-table.invoice-table td.row-action .button { min-height: 44px; }

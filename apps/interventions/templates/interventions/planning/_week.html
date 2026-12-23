@@ -19,7 +19,8 @@
 </div>
 {% if week.rows %}
   <div class="table-wrap">
-    <table class="planning{% if dashboard %} planning--compact{% endif %}">
+    {# « lines-N » : sur un grand écran, les lignes de barres se partagent la hauteur (D-726). #}
+    <table class="planning{% if dashboard %} planning--compact lines-{{ week.lines }}{% else %} lines-{{ week.lines|add:week.offer_lines }}{% endif %}">
       <caption class="visually-hidden">{{ week.label }} : interventions de chaque intervenant, jour par jour</caption>
       <thead>
         <tr>

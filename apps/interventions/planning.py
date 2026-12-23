@@ -6,6 +6,7 @@ Les règles du rendez-vous sont dans ``appointments`` (D-032).
 
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
@@ -858,6 +859,12 @@ class Row:
     absences: tuple = ()  # ses absences de la semaine (D-626), pour la semaine au téléphone
 
     @property
+    def lines(self) -> int:
+        """Lignes de barres : une, ou autant que de barres qui se croisent, l'une sous l'autre."""
+        halves = (half for bar in self.bars for half in range(bar.start, bar.start + bar.span))
+        return max(Counter(halves).values(), default=1)
+
+    @property
     def note(self) -> str:
         return worker_note(self.worker)
 
@@ -1028,6 +1035,18 @@ class OfficeWeek:
             for column, day in enumerate(self.shown)
             for offer in self.offers.get(day, ())
         ]
+
+    @property
+    def lines(self) -> int:
+        """Lignes de barres des intervenants : sur un grand écran, elles se partagent la hauteur
+        (« lines-N » de site.css, D-726)."""
+        return sum(row.lines for row in self.rows)
+
+    @property
+    def offer_lines(self) -> int:
+        """Celles de la rangée « Offres à rendre » : les offres d'un même jour, l'une sous
+        l'autre ; aucune sans offre."""
+        return max(Counter(start for start, _offer in self.offer_bars).values(), default=0)
 
     @property
     def headers(self) -> list[tuple[date, str]]:

@@ -8,6 +8,8 @@ Tailles lues dans le navigateur. Même serveur et mêmes comptes fictifs que
 tests/e2e/test_access.py.
 """
 
+from datetime import date, timedelta
+
 import pytest
 from playwright.sync_api import Page
 
@@ -57,6 +59,23 @@ MEASURE = """() => {
   };
 }"""
 
+# Le planning, en rem : sa plus haute rangée, et ce qui reste sous lui dans sa carte et dans
+# l'écran ; en pixels : les hauteurs de ses barres, et ce qui défile dans son cadre.
+ROWS = """() => {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const box = (item) => item.getBoundingClientRect();
+  const table = document.querySelector('table.planning');
+  const frame = table.parentElement;
+  const bars = [...table.querySelectorAll('.bars > .bar')].map((bar) => box(bar).height);
+  return {
+    row: Math.max(...[...table.tBodies[0].rows].map((row) => box(row).height)) / rem,
+    card: (box(table.closest('.card')).bottom - box(table).bottom) / rem,
+    screen: (innerHeight - box(table).bottom) / rem,
+    bars: bars.length ? [Math.min(...bars), Math.max(...bars)] : [0, 0],
+    scrolls: frame.scrollHeight - frame.clientHeight,
+  };
+}"""
+
 
 @pytest.fixture(autouse=True)
 def _server_configured():
@@ -79,6 +98,26 @@ def test_the_page_grows_with_a_large_screen_and_the_menu_still_fits(page: Page):
         assert found["menu"] <= 0, f"le menu défile — {where}"
     page.emulate_media(media="print")
     assert page.evaluate(MEASURE)["base"] == 16, "le papier garde sa taille"
+
+
+def test_the_rows_of_the_planning_share_the_height_of_a_large_screen(page: Page):
+    """Comme s1-13, le planning remplit sa carte au tableau de bord, et l'écran à sa page, jusqu'à
+    3,6 rem par ligne ; toutes ses barres ont la même hauteur, et rien ne défile dans son cadre."""
+    _login(page, "direction.demo")
+    far = date.today() + timedelta(weeks=12)  # une semaine sans barres : une ligne par personne
+    for path, under, room in [
+        ("/", "card", 1),  # la marge du bas de la carte
+        ("/planning/", "screen", 5),  # celles de la carte et de la page
+        (f"/planning/?semaine={far.isoformat()}", "screen", 7),  # et la phrase d'une semaine vide
+    ]:
+        for size in ({"width": 1280, "height": 720}, FULL_HD):
+            page.set_viewport_size(size)
+            page.goto(f"{BASE_URL}{path}")
+            found = page.evaluate(ROWS)
+            where = f"{path} à {size['width']} px : {found}"
+            assert found["scrolls"] <= 0, f"le planning défile dans son cadre — {where}"
+            assert found["bars"][1] - found["bars"][0] <= 1.5, f"barres inégales — {where}"
+        assert found[under] <= room or found["row"] >= 3.5, f"un vide sous le planning — {where}"
 
 
 def test_no_page_scrolls_sideways_on_a_large_screen(page: Page):

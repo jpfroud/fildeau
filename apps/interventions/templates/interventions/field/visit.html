@@ -10,7 +10,7 @@
 
   {% if form.errors %}
     <div class="errors" role="alert">
-      {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est enregistré : corrigez les éléments signalés.</p>{% for anchor, message in form.error_links %}<p><a class="error-link" href="#{{ anchor }}">{{ message }}</a></p>{% endfor %}{% endif %}
+      {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est enregistré : corrigez les éléments signalés.</p>{% for anchor, name, message in form.error_links %}<p><a class="error-link" href="#{{ anchor }}" data-field="{{ name }}">{{ message }}</a></p>{% endfor %}{% endif %}
       {% for error in form.token.errors %}<p>{{ error }}</p>{% endfor %}
       {% for error in form.shown.errors %}<p>{{ error }}</p>{% endfor %}
     </div>

@@ -144,6 +144,12 @@ class Picker:
         return LocationKind.choices
 
     @property
+    def no_place(self) -> str:
+        """Sous un lieu déjà écrit, rien à dire : il sera ajouté."""
+        typed = self.values.get("floor") or self.values.get("designation")
+        return "" if typed else "Aucun lieu connu dans cet immeuble."
+
+    @property
     def common_examples(self) -> str:
         """Les premières parties communes de la liste, citées dans l'aide (constat R05-2)."""
         return ", ".join(COMMON_PLACES[:2])
@@ -229,7 +235,9 @@ def building_picker(*, selected=None, values=None, errors=None, oob=False) -> Pi
     return Picker("building", selected, values or {}, errors or {}, oob=oob)
 
 
-def location_picker(*, building=None, selected=None, values=None, errors=None, oob=False):
+def location_picker(
+    *, building=None, selected=None, values=None, errors=None, oob=False, written=False
+):
     """Lieu : choisi, ou à saisir avec les lieux connus de l'immeuble choisi. Une adresse seule se
     montre comme elle s'écrit : l'immeuble choisi, étage et logement vides (D-737)."""
     if selected is not None:
@@ -238,7 +246,13 @@ def location_picker(*, building=None, selected=None, values=None, errors=None, o
             selected, values = None, {}
     options = []
     if building is not None and selected is None:
-        options = place_suggestions(search.locations(building)[:OPTIONS_SHOWN])
+        # Page refusée (``written``) : sous un lieu déjà écrit, les seuls lieux connus qui lui
+        # ressemblent, comme en tapant (R05-T3).
+        typed = {
+            name: str((values or {}).get(name) or "") if written else ""
+            for name in ("floor", "designation")
+        }
+        options = place_suggestions(search.locations(building, **typed)[:OPTIONS_SHOWN])
     return Picker("location", selected, values or {}, errors or {}, building, options, oob)
 
 

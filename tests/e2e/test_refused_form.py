@@ -9,8 +9,9 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.test_billing import TECHNICIAN, _detail, _plan, _today
 from tests.e2e.test_desktop_lists import _bon
+from tests.e2e.test_field import PHONE, _field_url
 from tests.e2e.test_planning import BASE_URL, _login, _new_request
-from tests.e2e.test_stabilisation import _token
+from tests.e2e.test_stabilisation import _planned_today, _token
 from tests.e2e.test_worksite_photos import _png, _site
 from tests.e2e.test_worksites import _label
 
@@ -121,3 +122,21 @@ def test_a_new_photo_leaves_the_refused_one_signalled(page: Page):
     expect(page.locator("#id_gallery")).to_have_attribute("aria-invalid", "true")
     page.get_by_role("button", name="Retirer la photo 2").click()
     expect(error).to_have_count(0)
+
+
+def test_the_end_page_drops_each_message_once_corrected(new_context):
+    """R60-6, R13-2 : la preuve choisie autrement, plus rien de rouge ne reste, ni en haut ni sous
+    le choix."""
+    number = _planned_today(new_context, _token())
+    page = new_context(viewport=PHONE).new_page()
+    _login(page, "technicien.demo")
+    page.goto(_field_url(number, "terminer/"))
+    page.get_by_role("button", name="Terminer et envoyer le rapport").click()
+    links = page.locator("a.error-link")
+    expect(links).to_have_count(2)
+    page.get_by_label("Intervention terminée", exact=True).check()
+    expect(links).to_have_count(1)
+    page.get_by_label("Client absent", exact=True).check()
+    expect(links).to_have_count(0)
+    expect(page.locator(INVALID)).to_have_count(0)
+    expect(page.locator(".errorlist:visible")).to_have_count(0)

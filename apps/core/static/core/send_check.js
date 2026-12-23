@@ -29,7 +29,7 @@
   // Champs cachés gardés : ce qui était montré, pour qu'une correction faite entre-temps soit vue
   // à l'envoi (D-661), et la signature ; jamais un jeton, qui serait déjà servi. « base » : le compte
   // rendu montré (D-039) ; « shown » : le récapitulatif que le client a signé (D-193, D-850).
-  var MARKS = /(^|-)(seen|version|base|shown)$/;
+  var MARKS = /(^|-)(seen|version|base|shown|last_movement)$/;
   var LATEST = "Ouvrir la dernière version"; // le lien d'un refus (core/seen.py, D-665)
   var MESSAGES = {
     network: "Pas de réseau, ou réseau trop faible\u00a0: rien n'est envoyé. Votre saisie est gardée\u00a0: réessayez.",

@@ -4,7 +4,8 @@
    écrite sous son champ et le message en haut du formulaire. Pages revenues d'un envoi sans HTMX
    ou « boosté » ; un message qui a déjà ses liens (rapport du technicien, R-97) les garde.
    Un champ corrigé perd aussitôt son message, son cadre rouge et son lien en haut (R13-2), la
-   signature au doigt comprise, un choix dans un tableau aussi ; quand plus rien n'est à corriger,
+   signature au doigt comprise, un choix dans un tableau aussi ; un champ caché ou retiré par un
+   autre choix perd son lien, qui ne mènerait nulle part (R05-T1, R60-6) ; quand plus rien n'est à corriger,
    le message du haut part s'il ne disait que cela (R06-9). Un refus sans champ à corriger amène à
    son message (P43-5). Sans HTML injecté. */
 (function () {
@@ -133,6 +134,73 @@
     }
   }
 
+  // Les liens du haut, chacun avec son champ : ceux de ce script, et ceux qu'un gabarit écrit
+  // lui-même (« data-field », rapport du technicien).
+  var tracked = [];
+
+  // Le champ tel qu'il est maintenant sur la page : un sélecteur rechargé en a un autre.
+  function present(entry) {
+    var field = entry.field;
+    if (!field.isConnected && field.id) {
+      field = document.getElementById(field.id) || field;
+    } else if (!field.isConnected && field.name && entry.form) {
+      field = entry.form.querySelector('[name="' + field.name + '"]') || field;
+    }
+    if (field !== entry.field && linked) {
+      linked.set(field, entry.item);
+    }
+    entry.field = field;
+    return field.isConnected;
+  }
+
+  // La signature est un champ caché : c'est son cadre qui se voit.
+  function visible(field) {
+    var seen = field.type === "hidden" ? (field.form && field.form.querySelector("[data-signature]")) || field : field;
+    return Boolean(seen.getClientRects().length) || folded(seen);
+  }
+
+  function drop(item) {
+    var items = item.parentNode;
+    if (!items) {
+      return;
+    }
+    items.removeChild(item);
+    if (items.classList.contains("refused-links")) {
+      count(items);
+    } else if (!items.querySelector("a.error-link")) {
+      settled(items);
+    }
+  }
+
+  function sweep() {
+    tracked = tracked.filter(function (entry) {
+      if (!entry.item.isConnected) {
+        return false;
+      }
+      if (present(entry) && visible(entry.field)) {
+        return true;
+      }
+      drop(entry.item);
+      return false;
+    });
+  }
+
+  // Le bandeau du rapport est hors de son formulaire : le champ se retrouve par son nom.
+  function written() {
+    Array.prototype.forEach.call(document.querySelectorAll("a.error-link[data-field]"), function (link) {
+      var name = link.getAttribute("data-field");
+      Array.prototype.some.call(document.forms, function (form) {
+        var field = Array.prototype.filter.call(form.elements, function (element) {
+          return element.name === name;
+        })[0];
+        if (field) {
+          tracked.push({ field: field, form: form, item: link.closest("p"), name: name });
+        }
+        return Boolean(field);
+      });
+    });
+  }
+
   function links(holder, fields) {
     if (!holder || holder.hasAttribute("data-refused") || holder.querySelector("a.error-link")) {
       return;
@@ -152,7 +220,7 @@
       link.textContent = name && why ? name + "\u00a0: " + why : name || why || "Champ à corriger";
       link.addEventListener("click", function (event) {
         event.preventDefault();
-        go(field);
+        go(document.contains(field) ? field : document.getElementById(field.id) || field);
       });
       var item = document.createElement("li");
       item.appendChild(link);
@@ -160,6 +228,7 @@
       if (linked) {
         linked.set(field, item);
       }
+      tracked.push({ field: field, form: owner(field), item: item });
     });
     holder.appendChild(lead);
     holder.appendChild(items);
@@ -213,10 +282,8 @@
     }
     element.removeAttribute("aria-invalid");
     var item = linked ? linked.get(element) : null;
-    if (item && item.parentNode) {
-      var items = item.parentNode;
-      items.removeChild(item);
-      count(items);
+    if (item) {
+      drop(item);
     }
   }
 
@@ -228,6 +295,21 @@
     var form = target.form || target.closest("form");
     var gone = [];
     var holders = [];
+    // Les liens écrits par le gabarit partent avec la faute de leur champ.
+    tracked.forEach(function (entry) {
+      if (entry.name && entry.name === target.name && entry.form === form) {
+        drop(entry.item);
+      }
+    });
+    // Un choix parmi plusieurs : la faute est celle du groupe, chaque rond la portait (R60-6).
+    if (form && target.type === "radio" && target.matches(INVALID)) {
+      Array.prototype.forEach.call(form.elements, function (other) {
+        if (other.name === target.name && other !== target && other.matches(INVALID)) {
+          holders.push(other);
+        }
+      });
+      gone.push("id_" + target.name + "_error");
+    }
     if (target.matches(INVALID)) {
       holders.push(target);
     }
@@ -281,6 +363,9 @@
       if (!ownRule(event.target)) {
         corrected(event.target);
       }
+      if (tracked.length) {
+        setTimeout(sweep, 0); // une fois la page mise à jour par ce choix
+      }
     }, true);
   });
   // La signature tracée au doigt : son champ caché est rempli à la fin du trait.
@@ -318,6 +403,8 @@
 
   function run() {
     var fields = refused(document);
+    tracked = [];
+    written();
     if (!fields.length) {
       reveal();
       return;
@@ -335,6 +422,7 @@
   // Envoi « boosté » (rapport du technicien) : la page revenue va aussi au premier champ refusé.
   document.addEventListener("htmx:afterSettle", function (event) {
     var detail = event.detail || {};
+    sweep(); // un sélecteur rechargé (demandeur, immeuble) a pu retirer ses champs
     var verb = detail.requestConfig ? String(detail.requestConfig.verb || "").toLowerCase() : "";
     if (detail.boosted && verb && verb !== "get") {
       run();

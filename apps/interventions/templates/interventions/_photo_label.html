@@ -1,6 +1,8 @@
 {# Étiquette d'une photo (F1, D-197) : une liste et un bouton, sans script. « rank » : son rang dans la page « Photos », qui n'écrit pas les noms de fichier. #}
 <form method="post" action="{{ url }}" class="photo-label">
   {% csrf_token %}
+  {# L'étiquette montrée (D-662) : un choix gardé sur le téléphone ne recouvre pas celui d'un collègue. #}
+  <input type="hidden" name="seen" value="etiquette {{ photo.label }}">
   <label for="etiquette-{{ photo.pk }}">Étiquette<span class="visually-hidden"> de {% if rank %}la photo {{ rank }}{% else %}{{ photo.original_name }}{% endif %}</span></label>
   <select name="label" id="etiquette-{{ photo.pk }}">{% for value, text in label_choices %}<option value="{{ value }}"{% if value == photo.label %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
   <button type="submit" class="secondary">Changer<span class="visually-hidden"> l'étiquette de {% if rank %}la photo {{ rank }}{% else %}{{ photo.original_name }}{% endif %}</span></button>

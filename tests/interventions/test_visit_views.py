@@ -449,8 +449,8 @@ def test_a_refused_send_names_each_missing_card_with_a_link(field, planned):
     sent = _signed(planned, remark="", outcome="", proof="")
     page = field.post(_url("visit", planned), sent, HTTP_HX_REQUEST="true").content.decode()
     outcome, proof = escape(fieldwork.OUTCOME_REQUIRED), escape(fieldwork.PROOF_REQUIRED)
-    assert f'<a class="error-link" href="#resultat">{outcome}</a>' in page
-    assert f'<a class="error-link" href="#signature">{proof}</a>' in page
+    assert f'<a class="error-link" href="#resultat" data-field="outcome">{outcome}</a>' in page
+    assert f'<a class="error-link" href="#signature" data-field="proof">{proof}</a>' in page
     assert 'id="resultat"' in page and 'id="signature"' in page
     assert fieldwork.OUTCOME_REQUIRED.startswith("Choisissez le résultat")
     assert fieldwork.PROOF_REQUIRED.startswith("Faites signer le client")

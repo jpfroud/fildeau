@@ -368,9 +368,10 @@ class VisitForm(FieldForm):
         ("signature", ("proof", "strokes", "signer_name", "remark")),
     )
 
-    def error_links(self) -> list[tuple[str, str]]:
+    def error_links(self) -> list[tuple[str, str, str]]:
+        """La carte où mène chaque faute, son champ (le lien part avec elle, R13-2), sa phrase."""
         return [
-            (anchor, str(error))
+            (anchor, name, str(error))
             for anchor, names in self.CARDS
             for name in names
             for error in self.errors.get(name, ())
@@ -400,8 +401,8 @@ class VisitForm(FieldForm):
         max_length=MAX_REASON,
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text=(
-            "« Pièce manquante » : décrivez la pièce. Obligatoire aussi pour « Autre » et "
-            "« Autre raison » ; facultative sinon."
+            "« Pièce manquante » : décrivez la pièce. Obligatoire aussi pour un autre motif ; "
+            "facultative sinon."
         ),
     )
     photo = forms.FileField(

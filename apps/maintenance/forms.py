@@ -316,6 +316,7 @@ class RuleForm(DirectoryChoices, forms.Form):
         return {
             "building": self._building_picker(building),
             "location": pickers.location_picker(
+                written=True,
                 building=building,
                 selected=location,
                 values={

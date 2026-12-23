@@ -15,7 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.directory import services
+from apps.directory import pickers, services
 from tests import factories
 from tests.pages import as_read
 
@@ -178,3 +178,12 @@ def test_the_occupants_of_the_places_are_read_once(office, lives):
 def test_a_worker_reads_none_of_it(login_client, technicien, kind, route):
     url = reverse(f"directory:{route}", args=[kind])
     assert login_client(technicien).get(url, {"contact_name": "mod"}).status_code == 403
+
+
+def test_a_place_already_written_only_shows_the_places_like_it(home):
+    """R05-T3 : la page refusée ne remontre pas tous les lieux sous celui qu'on vient d'écrire."""
+    factories.location(home.building, floor="1", designation="11")
+    values = {"designation": "99"}
+    written = pickers.location_picker(building=home.building, values=values, written=True)
+    assert (written.options, written.no_place) == ([], "")
+    assert len(pickers.location_picker(building=home.building).options) == 2

@@ -458,3 +458,22 @@ def test_an_article_corrected_meanwhile_shows_the_version_it_announces(new_conte
     expect(office.get_by_label(re.compile("^Seuil d'alerte"))).to_have_value("3")
     expect(office.get_by_role("status").filter(has_text=KEPT_BACK)).to_be_visible()
     _save(office, "Emplacement", "Rayon B", "Article modifié.")
+
+
+def test_a_kept_count_says_the_stock_moved_meanwhile(page: Page):
+    """Relecture des brouillons : un inventaire gardé est à relire si le stock a changé."""
+    _login(page, "bureau.demo")
+    token = _token()
+    _family(page, f"Famille {token}")
+    article = _article(page, f"Famille {token}", f"Article {token}", start="5", threshold="")
+    counted = page.get_by_label(re.compile("^Quantité comptée"))
+    page.goto(f"{BASE_URL}{article}inventaire/")
+    counted.fill("4")
+    # Quittée sans enregistrer ; du stock arrive entre-temps.
+    page.goto(f"{BASE_URL}{article}entree/")
+    page.get_by_label(re.compile("^Quantité")).first.fill("3")
+    page.locator("form.stock-form button[type=submit]").click()
+    expect(page.get_by_text("Stock ajouté.")).to_be_visible()
+    page.goto(f"{BASE_URL}{article}inventaire/")
+    expect(counted).to_have_value("4")
+    expect(page.get_by_role("status").filter(has_text=KEPT_BACK)).to_be_visible()

@@ -287,6 +287,7 @@ class RequestForm(DirectoryChoices, forms.Form):
                 requester.selected if building is None else None, place=self._typed_place()
             ),
             "location": pickers.location_picker(
+                written=True,
                 building=building,
                 selected=location,
                 values={

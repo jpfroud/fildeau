@@ -509,6 +509,7 @@ class DocumentView:
     look: str
     url: str
     at: datetime
+    author: str = ""  # comme « Documents » et l'onglet « Photos » (R34-3)
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
     # Rangé ailleurs que dans le chantier (« Immeuble », R52-4) : ses gestes sont sur sa fiche.
@@ -940,6 +941,7 @@ def _document_view(
         look=document.look,
         url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
         at=timezone.localtime(document.uploaded_at),
+        author=author_name(document.uploaded_by),
         has_prices=document.has_prices if office else False,
         team_visible=document.team_visible if office else False,
         withdrawn=withdrawn if office else "",
@@ -958,6 +960,7 @@ def _paper_view(paper, *, office: bool) -> DocumentView:
         look=paper.look,
         url=paper.url,
         at=timezone.localtime(paper.at),
+        author=paper.author,
         has_prices=paper.has_prices if office else False,
         team_visible=paper.team_visible if office else False,
         origin=paper.origin,
@@ -1131,7 +1134,9 @@ def sheet(
     lines = ()
     if summary.state != states.CANCELLED:
         lines = outlook(step_views, today, active=summary.is_active)
-    documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
+    documents = list(
+        documents.select_related("uploaded_by__company").order_by("-uploaded_at", "-pk")
+    )
     withdrawals = _withdrawals(worksite, documents) if office else {}
     shown_documents = [
         _document_view(

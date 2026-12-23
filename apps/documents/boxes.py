@@ -101,10 +101,11 @@ def building_papers(user, worksite) -> list[Paper]:
             url=f"{reverse('documents:detail', args=[document.pk])}?chantier={worksite.number}",
             at=document.uploaded_at,
             origin=BUILDING,
+            author=document.uploaded_by.display_name,
             has_prices=document.has_prices,
             team_visible=document.team_visible,
         )
-        for document in found.order_by("-uploaded_at", "-pk")
+        for document in found.select_related("uploaded_by").order_by("-uploaded_at", "-pk")
     ]
 
 

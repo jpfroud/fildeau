@@ -18,6 +18,7 @@ from apps.worksites import files
 from apps.worksites.models import DocumentKind
 from tests import factories
 from tests import files as test_files
+from tests.pages import as_read
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -149,6 +150,8 @@ def test_the_worksite_lists_its_building_documents_with_its_own(office, bureau, 
     page = office.get(url, {"onglet": "documents"}).content.decode()
     assert _listed(page) == ["schema.pdf", "Notice de la chaudière"]  # le plus récent d'abord
     assert page.count('<span class="hint">Immeuble') == 1
+    who = f"{timezone.localdate():%d.%m.%Y} · {bureau.display_name}"
+    assert f"Immeuble · {who}" in as_read(page) and as_read(page).count(who) == 2  # R34-3
     # Il s'ouvre sur sa fiche, où il se corrige ; jamais par les adresses du chantier.
     assert f"{reverse('documents:detail', args=[note.pk])}?chantier={site.number}" in page
     edits = re.findall(r'href="([^"]*)">Modifier<', page)

@@ -164,7 +164,9 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             "place": place_of(worksite.building),
             "manager": worksite.manager.display_name if worksite.manager else "",
             "state": Pill(
-                summary.office_label, "late" if summary.late else STATE_TONES[summary.state]
+                # « En retard » en rouge, le même mot que la liste des chantiers (recette R37-7).
+                states.LATE_LABEL if summary.late else summary.office_label,
+                "late" if summary.late else STATE_TONES[summary.state],
             ),
             "progress": steps_text(summary.steps_done, summary.steps_total),
             "due": summary.next_end if summary.is_active else None,

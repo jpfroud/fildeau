@@ -12,6 +12,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.notifications import push
 from apps.notifications.models import Kind, Notification
 from apps.worksites import services as worksite_services
 from tests.worksites import make
@@ -57,6 +58,8 @@ def test_an_end_after_the_planned_one_warns_the_direction_with_both_dates(
         f"Chantier n° {site.number} : étape 2, fin annoncée le {announced:%d.%m.%Y} "
         f"(fin prévue le {planned:%d.%m.%Y})"
     )
+    # Sur le téléphone, jamais « en retard » : la date prévue n'est pas encore passée (R39-11).
+    assert push._device(notes[0], site.number) == f"Fin de chantier repoussée n° {site.number}"
     # Ni nom, ni adresse, ni libellé, ni remarque (D-095, D-223).
     for word in ("Villa", "Carrelage", "Livraison", "Sam", "Exemple"):
         assert word not in notes[0].text

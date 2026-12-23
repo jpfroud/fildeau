@@ -366,8 +366,8 @@ def document_send(request, number):
     steps = list(team_steps(worksite, request.user))
     if not steps:
         raise PermissionDenied
-    # Proposée d'abord : la première de ses étapes pas encore terminée.
-    first = next((step for step in steps if step.done_at is None), steps[0])
+    # Proposée d'abord : celle où il travaille, sinon la prochaine, comme ailleurs (R33-13).
+    first = current_step(worksite, request.user) or steps[0]
     form = TeamDocumentForm(
         request.POST if request.method == "POST" else None,
         request.FILES if request.method == "POST" else None,

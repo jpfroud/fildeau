@@ -651,14 +651,21 @@ def test_the_phone_planning_starts_high_with_two_buttons(page: Page, width: int)
 
 @pytest.mark.parametrize("width", [_size(1024, 768), _size(1280, 800), _size(1440, 900)])
 def test_the_desk_puts_the_new_meeting_beside_the_period(page: Page, width: int):
-    # De 1024 à 1500 px, « Nouveau rendez-vous » restait seul sous les onglets : il passe à droite
-    # de la rangée de la date ; la barre des vues tient sur une ligne (mot court de 1024 à 1119).
+    # De 1024 à 1279 px, « Nouveau rendez-vous » est à droite de la rangée de la date (mot court
+    # jusqu'à 1119) ; dès 1280 px, à côté de « Nouvelle intervention », dans la barre des vues qui
+    # tient sur une ligne (recette R25-16).
     _login(page, "bureau.demo")
     for path in VIEWS:
         page.goto(f"{BASE_URL}{path}")
         found = page.evaluate(HEAD_PROBE)
         assert not found["wide"] and found["toPlan"], (path, found)
         assert all(_same_row(found["tabs"], item) for item in found["bar"]), (path, found)
+        if width >= 1280:
+            assert found["buttons"] == [], (path, found)
+            meeting = page.locator(".planning-bar .bar-meeting")
+            expect(meeting).to_be_visible()
+            assert _same_row(found["tabs"], meeting.bounding_box()), (path, found)
+            continue
         [meet] = found["buttons"]
         word = "Rendez-vous" if width < 1120 else "Nouveau rendez-vous"
         assert meet["name"] == word and _same_row(found["nav"], meet), found

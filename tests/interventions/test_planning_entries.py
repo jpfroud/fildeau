@@ -51,8 +51,8 @@ def test_the_day_view_opens_the_new_intervention_on_its_day(login_client, bureau
 @pytest.mark.parametrize("view", VIEWS)
 def test_the_date_row_holds_both_new_buttons(login_client, bureau, view):
     """Retouches 1 et 2 de look-c : « Nouvelle intervention » et « Nouveau rendez-vous » sur la
-    rangée de la date, dans les trois vues ; « Nouveau rendez-vous » n'est plus dans la barre des
-    vues (seul sur une deuxième ligne de 1024 à 1500 px) ; le titre « Planning » se lit toujours."""
+    rangée de la date, dans les trois vues ; dès 80rem, « Nouveau rendez-vous » est dans la barre
+    des vues, à côté de l'autre (recette R25-16) ; le titre « Planning » se lit toujours."""
     page = login_client(bureau).get(reverse(view)).content.decode()
     head = page[page.index('<div class="week-head">') :]
     head = head[: head.index('<div class="planning-adds">')]
@@ -66,7 +66,7 @@ def test_the_date_row_holds_both_new_buttons(login_client, bureau, view):
     assert 'class="week-nav"' in head
     bar = page[page.index('<div class="planning-bar">') :]
     bar = bar[: bar.index("</div>")]
-    assert "meeting-add" not in bar and "rendez-vous" not in bar
+    assert bar.count("bar-meeting") == 1 and "meeting-add" not in bar
     assert '<h1 class="i-calendar planning-title">Planning</h1>' in page
 
 

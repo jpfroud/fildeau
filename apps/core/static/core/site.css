@@ -3719,6 +3719,7 @@ form.filters .filter-grid .field > label { align-self: end; }
 /* « Exporter » du « Suivi » (N-G11, décision 23) : un seul bouton, replié, sous la liste ; ses
    choix et leur phrase s'ouvrent dessous. */
 details.list-exports { margin: 0.9rem 0 0; }
+details.list-exports:has(> #tracking-exports:empty) { display: none; }
 details.list-exports > summary { list-style: none; }
 details.list-exports > summary::-webkit-details-marker { display: none; }
 .list-exports-choices { margin-top: 0.6rem; }
@@ -4646,6 +4647,8 @@ table.planning tbody tr:last-child > * { border-bottom: 0; }
 @media (hover: hover) { table.planning tbody tr:hover > * { background: none; } }
 .worker { display: inline-flex; align-items: center; gap: 0.55rem; }
 .worker-name { text-wrap: balance; }
+/* « (bureau) » sous le nom, aligné avec lui (recette R29-5). */
+.worker-name > .hint { display: block; }
 /* Repère rond de l'intervenant, à sa couleur (D-073), comme l'avatar de la maquette. */
 table.planning th[scope="row"] .chip {
   flex: none;
@@ -5145,6 +5148,7 @@ a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color
   .plan-day > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; min-height: 44px; padding: 0.5rem 0.9rem; cursor: pointer; list-style: none; }
   .plan-day > summary::-webkit-details-marker { display: none; }
   .plan-day--closed > summary { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.05) 6px 12px); }
+  .plan-day--closed > .day-items { padding-top: 0.6rem; } /* sous le bandeau hachuré (R24-7) */
   .plan-day-title { flex: 1 1 0; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
   .plan-day-closed { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; vertical-align: 0.08em; }
   .plan-day-closed { margin-left: 0.2rem; border: 1px solid rgba(214, 228, 238, 0.4); color: #d4e0e9; }
@@ -5179,7 +5183,9 @@ a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color
     padding: 0 0.4rem;
     line-height: 1.2;
   }
-  table.planning a.bar-link::before { grid-area: icon; }
+  /* L'espace suit l'icône : sans elle, les deux lignes commencent au même endroit (recette R24-9). */
+  table.planning a.bar-link::before { grid-area: icon; margin-right: 0.35rem; }
+  table.planning a.bar-link { column-gap: 0; }
   table.planning .bar-place { grid-area: place; }
   table.planning .bar-time { display: block; grid-area: time; min-width: 0; overflow: hidden; color: #d7e9ff; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   table.planning .away-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "place" "time"; }
@@ -5255,6 +5261,17 @@ a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color
   .week-head:has(> .planning-adds) > .today-link { flex: none; }
   .week-head > .planning-adds { flex: none; margin-left: auto; }
 }
+/* Dès 80rem, « Nouveau rendez-vous » à côté de « Nouvelle intervention » dans la barre, plus seul
+   dessous (recette R25-16) ; en mots courts jusqu'à 1599 px, pour tenir sur une ligne. */
+.planning-bar .bar-meeting { display: none; }
+@media (min-width: 80rem) {
+  .planning-bar .bar-meeting { display: inline-flex; }
+  .week-head > .planning-adds { display: none; }
+}
+@media (min-width: 80rem) and (max-width: 99.99rem) {
+  .planning-bar .add-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .planning-bar .add-short { display: inline; }
+}
 @media (min-width: 64rem) {
   .planning-adds .head-add { display: none; }
   .week-head > .planning-adds { flex: none; margin-left: auto; }
@@ -5262,6 +5279,7 @@ a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color
 /* Planning d'une seule personne (rang 15, D-483) : son nom sous la barre des vues et le retour à
    toute l'équipe, touché sur 44 px à toutes les tailles. */
 .planning-person { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: -0.35rem 0 0.75rem; }
+.planning-person strong { min-width: 0; overflow-wrap: anywhere; }
 .planning-person::before { flex: none; width: 1.15rem; height: 1.15rem; background-color: var(--cyan); }
 .planning-person a { display: inline-flex; align-items: center; min-height: var(--touch); }
 .tabs {
@@ -5538,11 +5556,16 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   /* Dans la colonne de gauche, l'heure et la barre sur une rangée, l'état et les intervenants
      dessous : la barre garde sa largeur au lieu de se serrer à côté de l'état. */
   .day-visits ol.appointments > li { grid-template-columns: 8.5rem max-content minmax(8rem, 1fr); }
-  .day-visits ol.appointments > li > .visit-bar { grid-column: 2 / -1; justify-self: start; width: min(100%, 27rem); }
+  .day-visits ol.appointments > li > .visit-bar { grid-column: 2 / -1; }
   .day-visits ol.appointments > li > .visit-state { grid-column: 2; }
 }
 /* Rendez-vous du jour : une rangée chacun, dans un panneau comme le planning de la semaine ;
    l'heure, la barre de la semaine (D-137) avec le numéro, l'état, puis les intervenants. */
+/* Grand écran : la largeur sert aussi à « Qui est disponible », sur deux colonnes (recette R25-3). */
+@media (min-width: 100rem) {
+  .day-sections { grid-template-columns: minmax(0, 1fr) minmax(36rem, 42rem); }
+  .day-sections .availability { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
 .appointments { gap: 0; background: rgba(1, 12, 21, 0.55); border: 1px solid var(--edge); border-radius: 12px; }
 .appointments > li {
   display: grid;
@@ -5555,6 +5578,9 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
   border-radius: 0;
 }
 .appointments > li:last-child { border-bottom: 0; }
+/* Le trait rouge d'une rangée suit le coin arrondi du cadre (recette R25-8). */
+.appointments > li:first-child { border-top-left-radius: 11px; border-top-right-radius: 11px; }
+.appointments > li:last-child { border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
 /* TAB-G9 : « Matin » en gras, « heure non précisée » en petit dessous ; une heure précise seule. */
 .appointments .when strong { font-weight: 700; }
 .appointments .when-note { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; line-height: 1.25; }
@@ -5624,6 +5650,8 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
    téléphone aussi, I-21). Un numéro ne se coupe jamais (« 2026- » puis « 0007 »). */
 .people li > .chip, .availability .who > .chip { flex: none; }
 .people li { max-width: 100%; }
+/* La pastille et le nom sur une ligne : c'est le nom qui passe à la ligne (recette R25-9). */
+.appointments .people li { flex-wrap: nowrap; overflow-wrap: anywhere; }
 .availability li a { white-space: nowrap; }
 .availability .who { margin: 0; font-weight: 700; }
 /* A-F18 : les lignes d'une personne sans puce. Recette P43-11 : celles d'une même phrase se
@@ -6325,7 +6353,7 @@ form.htmx-request .sending { display: block; }
   background: url("art/faucet.svg") no-repeat right 0.5rem bottom / auto 4.6rem;
   pointer-events: none;
 }
-.field-list > li.job.has-action::before { bottom: calc(var(--touch) - 1px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem auto; }
+.field-list > li.job.has-action::before { bottom: calc(var(--touch) - 1px + 0.4rem); background: url("art/pipe.svg") no-repeat right top / 5.25rem max(100%, 8.75rem); } /* jusqu'au bouton, même sur une carte plus haute (recette R30-4) */
 @media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: transparent; } }
 .job-link { position: relative; display: grid; gap: 0.1rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.35rem -2.4rem -0.4rem -0.9rem; }
@@ -6338,7 +6366,7 @@ form.htmx-request .sending { display: block; }
 /* Petits téléphones : le dessin rapetisse, les lignes gardent leur place. */
 @media (max-width: 22.5rem) {
   .field-list > li.job::before { background-size: auto 3.6rem; }
-  .field-list > li.job.has-action::before { background-size: 4.2rem auto; }
+  .field-list > li.job.has-action::before { background-size: 4.2rem max(100%, 7rem); }
   .job-top { margin-right: 0.75rem; }
   .job-subject, .job-addr { margin-right: 1.8rem; }
   .has-action :is(.job-top, .job-subject, .job-addr) { margin-right: 2.4rem; }
@@ -7446,11 +7474,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.7rem; }
 .ws-reach > .button { flex: none; min-height: var(--touch); padding: 0.3rem 1rem; font-size: 0.95rem; }
 .ws-reach > .button::before { width: 1.15rem; height: 1.15rem; }
-.ws-reach > .ws-contact { flex: 1 1 11rem; }
+/* Trop étroit pour le nom, le numéro et le bouton : « Appeler » passe dessous (recette R38-13). */
+.ws-reach > .ws-contact { flex: 1 1 18rem; min-width: 0; }
 .ws-contact { display: flex; align-items: flex-start; gap: 0.45rem; margin: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
 .ws-contact::before { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; background-color: #c9d6e0; }
 .ws-contact-label { flex: none; color: var(--muted); }
-.ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+.ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: break-word; }
 .ws-contact-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Libellé puis barre sur une ligne ; la barre passe dessous quand la place manque : à 320 px, avec
    des polices larges (celles de la CI), la barre et son pourcentage ne tenaient plus à côté. */
@@ -10579,8 +10608,8 @@ legend + .take-group { margin-top: 0; }
 .tbl-frame:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tbl th { vertical-align: bottom; }
 /* G8 et défauts G10, F10 : un texte prend la largeur de ses mots, coupé entre les mots
-   seulement ; le nom et le lieu gardent 12 rem au moins hors du téléphone, 16 rem dès 1440 px,
-   et une adresse tient en deux lignes. Cellules serrées à 0,6 rem de côté : « Sans bon reçu » et
+   seulement ; le nom et le lieu gardent 12 rem au moins hors du téléphone,
+   et une adresse tient en deux lignes (R37-7 : 12 rem partout, une colonne de plus se voit à 1920 px). Cellules serrées à 0,6 rem de côté : « Sans bon reçu » et
    « À facturer » tiennent dans leur cadre à 1280 px. La première colonne (le nom d'un chantier,
    le numéro d'une intervention) reste en vue quand le tableau défile de côté. */
 .tbl :is(th, td) { padding-inline: 0.6rem; }
@@ -10599,9 +10628,6 @@ legend + .take-group { margin-top: 0; }
 @media (min-width: 64rem) {
   .tbl :is(th, td).tbl-wide { min-width: 12rem; }
   .tbl :is(th, td):first-child { position: sticky; z-index: 1; left: 0; background-color: var(--surface-2); box-shadow: inset -1px 0 0 var(--edge); }
-}
-@media (min-width: 90rem) {
-  .tbl :is(th, td).tbl-wide { min-width: 16rem; }
 }
 @media print {
   .tbl :is(th, td):first-child { position: static; background: none; box-shadow: none; }
@@ -10639,9 +10665,6 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
   .tbl th.tbl-w16 { min-width: 16rem; }
   .tbl th.tbl-w18 { min-width: 18rem; }
   .tbl th.tbl-w20 { min-width: 20rem; }
-}
-@media (min-width: 90rem) {
-  .tbl-view { --tbl-first: 16rem; }
 }
 @media print {
   .tbl-view > .tbl-frame { max-height: none; overflow: visible; }
@@ -10981,7 +11004,7 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
    couleur seule (D-521). Une offre à rendre : l'icône d'un document, sans heure ni personne.  */
 :root {
   --i-meeting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4'/%3E%3Ccircle cx='12' cy='12.5' r='2.3'/%3E%3Cpath d='M7.8 19a4.2 4.2 0 0 1 8.4 0'/%3E%3C/svg%3E");
-  --meeting-tube: linear-gradient(180deg, #1fb8a8 0%, #12907f 22%, #0a5a50 50%, #0f7e70 78%, #1aa898 100%);
+  --meeting-tube: linear-gradient(180deg, #0f7d70 0%, #0c6f63 22%, #0a5a50 50%, #0c6c60 78%, #0f7b6e 100%); /* blanc à 4,5 pour 1 partout (recette R26-10) */
   --meeting-edge: #6ff0de;
   --meeting-glow: rgba(40, 220, 200, 0.55);
 }

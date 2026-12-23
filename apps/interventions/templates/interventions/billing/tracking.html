@@ -27,16 +27,17 @@
     <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" id="tracking-filters" novalidate hx-get="{% url 'billing:tracking' %}" hx-trigger="change, submit, change from:#id_q" hx-target="#tracking-results" hx-select="#tracking-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active,#more-filters-active,#filters-clear,#search-clear,#tracking-count:innerHTML">
       {# Lot L5 (I-4) : l'immeuble ou le lieu venu d'une fiche reste choisi quand on change un autre filtre. #}
       {% for field in form.hidden_fields %}{{ field }}{% endfor %}
-      {# N-G11 : la recherche est dans la barre de la liste (liste t1, V8). Au bureau, une ligne avec l'état, la période et « Plus de filtres », qui ouvre la priorité, le demandeur et l'adresse sous les champs de la première ligne (N-F10) ; ouverts dès que l'un a une valeur. Au téléphone et à la tablette, tout est sous « Filtrer ». #}
+      {# N-G11 : la recherche est dans la barre de la liste (liste t1, V8). Au bureau, une ligne avec l'état, la période et « Plus de filtres », qui ouvre l'intervenant, le demandeur, l'adresse et la priorité sous les champs de la première ligne (N-F10 ; R22-1) ; ouverts dès que l'un a une valeur. Au téléphone et à la tablette, tout est sous « Filtrer ». #}
       <div class="filter-grid">
         <div class="field f-etat{% if form.etat.errors %} has-error{% endif %}">{{ form.etat.as_field_group }}</div>
         <div class="field f-du{% if form.du.errors %} has-error{% endif %}">{{ form.du.as_field_group }}</div>
         <div class="field f-au{% if form.au.errors %} has-error{% endif %}">{{ form.au.as_field_group }}</div>
         <button type="button" class="button secondary more-toggle" aria-expanded="{% if tracking.more_open %}true{% else %}false{% endif %}" aria-controls="more-filters" data-more-filters>Plus de filtres<span id="more-filters-active">{% if tracking.more %}<span aria-hidden="true"> ({{ tracking.more }})</span><span class="visually-hidden"> : {{ tracking.more }} choisi{{ tracking.more|pluralize }}</span>{% endif %}</span></button>
         <div class="more-filters{% if tracking.more_open %} is-open{% endif %}" id="more-filters">
+          <div class="field f-intervenant{% if form.intervenant.errors %} has-error{% endif %}">{{ form.intervenant.as_field_group }}</div>
           <div class="field f-demandeur{% if form.demandeur.errors %} has-error{% endif %}">{{ form.demandeur.as_field_group }}</div>
-          <div class="field f-priorite{% if form.priorite.errors %} has-error{% endif %}">{{ form.priorite.as_field_group }}</div>
           <div class="field f-adresse{% if form.adresse.errors %} has-error{% endif %}">{{ form.adresse.as_field_group }}</div>
+          <div class="field f-priorite{% if form.priorite.errors %} has-error{% endif %}">{{ form.priorite.as_field_group }}</div>
         </div>
         {# « Effacer les filtres » seulement quand un filtre est choisi (liste t1, V7) ; mis à jour avec la liste. #}
         <span id="filters-clear">{% if tracking.active %}<a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>{% endif %}</span>

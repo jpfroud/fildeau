@@ -12,9 +12,11 @@ from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.db.models import Case, DateField, Exists, F, IntegerField, OuterRef, Q, Value, When
 from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
+from django.utils.choices import flatten_choices
 
 from apps.core import search
 from apps.directory import normalize
@@ -30,7 +32,7 @@ from apps.directory.search import (
 )
 
 from . import overdue
-from .models import Intervention, Priority, Status
+from .models import Assignment, Intervention, Priority, Status, TimeEntry
 
 TO_PROCESS = "a_traiter"
 ALL = "toutes"
@@ -54,7 +56,7 @@ PERSON_GONE = "Cette personne n'est plus au répertoire : effacez les filtres."
 
 # Filtres repliés sous « Plus de filtres » au bureau (N-G11) : ouverts dès que l'un a une valeur
 # ou une erreur.
-MORE_FIELDS = ("demandeur", "priorite", "adresse")
+MORE_FIELDS = ("intervenant", "demandeur", "adresse", "priorite")
 
 # « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
 COLUMNS = (
@@ -79,6 +81,29 @@ URGENT_FIRST = Case(
 )
 
 
+def workers() -> list:
+    """Le choix « Intervenant » (R22-1, D-796) : l'équipe du terrain, et quiconque est prévu ou a
+    des heures sur une intervention ; à la fin, sous « Partis », ceux dont le compte est fermé. Un
+    sous-traitant ne travaille que sur les chantiers : il n'y est que s'il a une intervention."""
+    planned = Assignment.objects.filter(worker=OuterRef("pk"))
+    timed = TimeEntry.objects.filter(worker=OuterRef("pk"), removed_at__isnull=True)
+    people = get_user_model().objects.filter(
+        Q(is_active=True, is_field_worker=True) | Exists(planned) | Exists(timed)
+    )
+    here, left = [], []
+    for worker in people.order_by("last_name", "first_name", "username"):
+        still_here = worker.is_active and worker.access_open()
+        (here if still_here else left).append((worker.pk, worker.display_name))
+    return [("", "Tous"), *here, *([("Partis", left)] if left else [])]
+
+
+def of_worker(worker) -> Q:
+    """Les travaux d'une personne : elle y est prévue, ou y a des heures."""
+    planned = Assignment.objects.filter(worker=worker).values("intervention")
+    timed = TimeEntry.objects.filter(worker=worker, removed_at__isnull=True).values("intervention")
+    return Q(pk__in=planned) | Q(pk__in=timed)
+
+
 def _date_field(label):
     return forms.DateField(
         label=label,
@@ -95,6 +120,11 @@ class TrackingForm(forms.Form):
     etat = forms.ChoiceField(
         label="État",
         choices=STATES,
+        required=False,
+        error_messages={"invalid_choice": UNKNOWN_CHOICE},
+    )
+    intervenant = forms.ChoiceField(
+        label="Intervenant",
         required=False,
         error_messages={"invalid_choice": UNKNOWN_CHOICE},
     )
@@ -144,6 +174,10 @@ class TrackingForm(forms.Form):
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PERSON_GONE},
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["intervenant"].choices = workers()
 
     def clean(self):
         cleaned = super().clean()
@@ -296,6 +330,8 @@ def filter_interventions(queryset, filters: dict):
         found = overdue.of(found)
     elif state != ALL:
         found = found.filter(status=state)
+    if worker := filters.get("intervenant"):
+        found = found.filter(of_worker(worker))
     if words := normalize.tokens(filters.get("demandeur")):
         found = found.filter(starting_with("requester__name_key", words))
     if start := filters.get("du"):
@@ -411,7 +447,8 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
             label, text = _period(start, end)
             dropped = ("du", "au", "page")
         elif isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField):
-            text = str(dict(field.choices).get(raw, raw))
+            chosen = {str(value): label for value, label in flatten_choices(field.choices)}
+            text = str(chosen.get(raw, raw))
         else:
             text = str(value)
         rest = params.copy()

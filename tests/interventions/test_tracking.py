@@ -280,11 +280,12 @@ def test_the_page_reads_like_the_plan(office, world):
         ({"priorite": "urgent"}, True, "1"),
         ({"demandeur": "Alpha", "adresse": "Lac"}, True, "2"),
         ({"priorite": "inconnue"}, True, "1"),  # invalide : ouvert sur son erreur
+        ({"intervenant": "0"}, True, "1"),
     ],
 )
 def test_more_filters_open_when_one_of_theirs_is_chosen(office, world, params, opened, count):
-    """N-G11 : au bureau, la priorité, le demandeur et l'adresse sous « Plus de filtres »,
-    ouverts à l'affichage dès que l'un a une valeur ; le bouton dit combien."""
+    """N-G11 : au bureau, l'intervenant, le demandeur, l'adresse et la priorité sous « Plus de
+    filtres », ouverts à l'affichage dès que l'un a une valeur ; le bouton dit combien."""
     page = office.get(URL, params).content.decode()
     expanded = "true" if opened else "false"
     assert f'aria-expanded="{expanded}" aria-controls="more-filters" data-more-filters>' in page

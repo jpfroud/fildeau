@@ -299,6 +299,15 @@ def test_the_state_of_each_worker_is_read_whole_before_sending(page: Page):
     })"""
     names = """() => [...document.querySelectorAll('.urg-person .person-title')]
       .filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => name.textContent)"""
+    # Le texte de la carte s'arrête avant le rond du choix, avec un peu d'air (R15-2, D-812).
+    air = """() => Math.min(...[...document.querySelectorAll('.person--pick')].map((row) => {
+      const ring = getComputedStyle(row, '::after');
+      const text = row.querySelector('.person-name');
+      const end = text.getBoundingClientRect().right
+        - parseFloat(getComputedStyle(text).paddingRight);
+      return row.getBoundingClientRect().right - parseFloat(ring.right)
+        - parseFloat(ring.width) - end;
+    }))"""
     page.goto(f"{BASE_URL}/urgences/{number}/envoyer/")
     page.evaluate(longest)
     for width in (320, 360, 440, 768, 820, 1024, 1280, 1440):
@@ -307,6 +316,7 @@ def test_the_state_of_each_worker_is_read_whole_before_sending(page: Page):
         assert found, width
         assert all(one["lines"] <= 2 and not one["cut"] for one in found), (width, found[:3])
         assert not page.evaluate(names), width
+        assert page.evaluate(air) >= 8, width
         _checked(page)
     logout(page)
 

@@ -7229,6 +7229,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media (min-width: 48.01rem) and (max-width: 79.99rem) {
   .person--pick { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 3.4rem; }
 }
+/* R15-2 (recette, D-812) : au téléphone aussi, le texte s'arrête avant le rond du choix, avec un peu
+   d'air ; la rangée gardait la place d'un chevron, plus étroit. La pastille garde sa largeur. */
+@media (max-width: 48rem) {
+  .person--pick .person-name { padding-right: 0.6rem; }
+}
 @media (max-width: 26rem) {
   .person--pick .status { grid-column: 1 / -1; }
 }

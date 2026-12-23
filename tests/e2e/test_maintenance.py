@@ -243,6 +243,8 @@ def _plan_today(page: Page, number: str) -> None:
     after = "Le jour choisi est après l'échéance."
     page.get_by_label(_label("Premier jour")).fill((_today() + timedelta(days=60)).isoformat())
     expect(due).to_contain_text(after)
+    # Le bloc des intervenants vient d'être remplacé : il écoute de nouveau le jour 20 ms après.
+    expect(page.locator("#workers-day:not(.htmx-added)")).to_be_visible()
     page.get_by_label(_label("Premier jour")).fill(_today().isoformat())
     expect(due).not_to_contain_text(after)
     page.get_by_label("Matin", exact=True).check()

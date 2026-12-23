@@ -251,7 +251,7 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
     # L'autre technicien arrive trop tard : rien à faire.
     _login(page, "technicien.demo")
     _open_from_bell(page, f"Urgence à prendre n° {number}")
-    expect(page.locator(".urg-closed")).to_have_text("Déjà prise par Démo T.")
+    expect(page.locator(".urg-closed")).to_have_text("Déjà prise par Démo T. 2.")
     expect(page.get_by_role("button", name="Je la prends")).to_have_count(0)
     _checked(page)
     logout(page)

@@ -78,7 +78,7 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     page.get_by_role("button", name="Ajouter l'employé").click()
     expect(page.get_by_text(f"Compte « e2e.{token} » créé.")).to_be_visible()
     expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
-    expect(page.locator(".emp-job")).to_have_text("Monteuse")
+    expect(page.locator(".emp-job")).to_have_text(re.compile(r"^Monteuse\s+Jamais connecté$"))
     _checked(page)
 
     # Son nom tient aussi dans une liste où l'on choisit des personnes.

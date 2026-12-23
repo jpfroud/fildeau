@@ -56,10 +56,17 @@ extend-exclude = [
     "tests/starter",
 ]
 # Lancé par le python3 du runner GitHub (Ubuntu 24.04 : Python 3.12), pas par l'environnement uv.
-per-file-target-version = { "scripts/deploy_probe.py" = "py312", "scripts/codeql_threshold.py" = "py312", "scripts/trivy_exceptions.py" = "py312" }
+per-file-target-version = { "scripts/deploy_probe.py" = "py312", "scripts/codeql_threshold.py" = "py312", "scripts/trivy_exceptions.py" = "py312", "scripts/pip_audit_exceptions.py" = "py312" }
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "S", "DJ", "C4", "SIM"]
+# TID251 seule (imports interdits, liste ci-dessous) : les autres règles TID ne sont pas prises.
+select = ["E", "W", "F", "I", "B", "UP", "S", "DJ", "C4", "SIM", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Exception EXC-03 (GHSA-rr9w-vmjp-9cg9, D-358) : le module compilé d'ImageMath est retiré de
+# l'image (Dockerfile). À retirer à la clôture de l'exception (runbook, « Exceptions de
+# pip-audit »).
+"PIL.ImageMath".msg = "ImageMath est retiré de l'image : exception EXC-03, D-358."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S311"]

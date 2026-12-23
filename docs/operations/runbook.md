@@ -251,6 +251,24 @@ L'étape « Exceptions de Trivy : correctif publié ? » du même job, non bloqu
 3. Clore l'exception : ligne EXC-02 et titre de la section dans `docs/security/controls.md` (« close le JJ.MM.AAAA », PR), D-135 dans `docs/project/decisions.md`, une ligne datée dans `docs/plans/current.md`.
 4. Après la mise en ligne automatique, le scan de nuit de la version en service passe sans l'exception.
 
+### Exceptions de pip-audit (EXC-03, D-358)
+
+Le contrôle bloquant des dépendances (étape pip-audit du job `security` de la CI : chaque PR, `main`, et chaque nuit) ne reçoit que les entrées en vigueur de `.pip-audit-ignore.yaml`, en options `--ignore-vuln` (`scripts/pip_audit_exceptions.py`) : une entrée par exception approuvée par JP (`docs/security/controls.md`, « Exceptions »), limitée à une faille, avec une date d'expiration. Un fichier mal formé fait échouer le contrôle. Rien d'autre n'est ignoré. En cours : EXC-03 (GHSA-rr9w-vmjp-9cg9, Pillow, `ImageMath`), jusqu'au 12.01.2027.
+
+L'étape « Exceptions de pip-audit : correctif publié ? » du même job, non bloquante, relance pip-audit sans exception, écrit un tableau dans le résumé du job, et un avertissement quand il faut agir :
+
+| Avertissement | Que faire |
+|---|---|
+| « correctif publié » | la version corrigée est sur PyPI : « Clore une exception » ci-dessous |
+| « absente du relevé » | pip-audit ne signale plus la faille (paquet déjà mis à jour, ou avis retiré) : « Clore une exception », à partir du point 2 |
+| « exception expirée » | dès le jour d'expiration (00:00 UTC), la faille bloque la CI, donc les fusions et la mise en ligne, et la CI de nuit échoue. Réexamen : correctif, autre mitigation ou nouvelle exception approuvée par JP, avec une nouvelle date |
+
+**Clore une exception** (EXC-03 : dès la sortie de Pillow 13.1.0) :
+
+1. Mettre à jour le paquet : `uv lock --upgrade-package pillow` (ou la PR de Dependabot), puis la suite des essais. Dans la CI de cette PR, l'étape doit dire « absente du relevé ».
+2. Dans la même PR, retirer l'entrée de `.pip-audit-ignore.yaml`, en gardant le fichier (`vulnerabilities: []` s'il est vide). Pour EXC-03, retirer aussi l'étape du `Dockerfile` qui retire `_imagingmath`, le contrôle « EXC-03 » du test de fumée (`scripts/smoke_image.py`) et l'interdiction de `PIL.ImageMath` dans `pyproject.toml` (`banned-api`, et `TID251` de `select`). Le contrôle bloquant doit passer sans l'entrée.
+3. Clore l'exception : ligne EXC-03 et titre de la section dans `docs/security/controls.md` (« close le JJ.MM.AAAA », PR), D-358 dans `docs/project/decisions.md`, une ligne datée dans `docs/plans/current.md`.
+
 ### Registre des images (D18, D-125)
 
 Les images de l'application sont dans le registre de GitHub (`ghcr.io`). Gratuit à ce jour : GitHub dit leur stockage « currently free » et promet au moins un mois de préavis avant toute facturation (vérifié le 18.12.2026 ; revu chaque mois par le bilan). Rien n'est supprimé. Si une facturation est annoncée, avec l'accord de JP seulement, jamais par un agent seul : supprimer dans GitHub → Packages → `fildeau` les versions de plus de 3 mois, en gardant toujours celle en service (étiquette `dev-partage`) et la précédente (retour arrière).

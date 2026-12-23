@@ -126,19 +126,29 @@ def _accessible(page: Page) -> None:
     assert not serious, results.generate_report()
 
 
-def _one_gesture_beside_its_state(page: Page, rank: int) -> None:
-    """I-15 (s1-10) : au téléphone, « Rouvrir » d'une étape terminée est sur la rangée de sa
-    pastille, à droite, cible de 44 px ; la carte s'arrête sous cette rangée."""
+def _finish_button(page: Page, rank: int):
+    """« Terminer l'étape n » : sur sa ligne pour l'étape où l'on travaille, sinon dans « ⋯ »
+    (D-803), ouvert ici."""
+    button = page.get_by_role("button", name=f"Terminer l'étape {rank}")
+    if not button.is_visible():
+        page.locator(".ws-step").nth(rank - 1).locator(".ws-gestures > summary").click()
+    return button
+
+
+def _reopen_is_in_the_menu(page: Page, rank: int) -> None:
+    """D-803 (s1-10) : une étape terminée n'a que « ⋯ », 44 px, sur la ligne de son rang ; il
+    s'ouvre dans la carte, avec « Rouvrir »."""
     step = page.locator(".ws-step").nth(rank - 1)
-    state = step.locator(".ws-step-state .status").bounding_box()
-    button = step.get_by_role("button", name=f"Rouvrir l'étape {rank}").bounding_box()
-    card = step.bounding_box()
-    padding = step.evaluate("(el) => parseFloat(getComputedStyle(el).paddingBottom)")
-    assert button["height"] >= 44
-    assert button["y"] <= state["y"] + state["height"] / 2 <= button["y"] + button["height"]
-    assert button["x"] >= state["x"] + state["width"]
-    # Sous la rangée : la marge et le bord de la carte, aucune rangée de plus.
-    assert card["y"] + card["height"] - (button["y"] + button["height"]) <= padding + 2
+    dots = step.locator(".ws-gestures > summary")
+    title, box = step.locator(".ws-step-rank").bounding_box(), dots.bounding_box()
+    assert min(box["width"], box["height"]) >= 44
+    assert box["y"] <= title["y"] + title["height"] / 2 <= box["y"] + box["height"]
+    button = step.get_by_role("button", name=f"Rouvrir l'étape {rank}")
+    expect(button).to_have_count(0)
+    dots.click()
+    expect(button).to_be_visible()
+    assert button.bounding_box()["height"] >= 44
+    dots.click()
 
 
 def _fits_narrow(page: Page) -> None:
@@ -337,14 +347,14 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
 
     # Le premier les termine sans photo : rappel, sans blocage (FR-012) ; le chantier est terminé.
     for rank, label in enumerate((step, f"Colonnes {token}", f"Finitions {token}"), start=1):
-        page.get_by_role("button", name=f"Terminer l'étape {rank}").click()
+        _finish_button(page, rank).click()
         expect(page.get_by_role("heading", name="Étape sans photo")).to_be_visible()
         if rank == 1:
             _accessible(page)
         page.get_by_role("button", name="Terminer quand même").click()
         expect(page.get_by_text(f"Étape « {label} » terminée.")).to_be_visible()
         if rank == 1 and screen == "telephone":
-            _one_gesture_beside_its_state(page, 1)
+            _reopen_is_in_the_menu(page, 1)
     expect(page.locator(".ws-head")).to_contain_text("Terminé")
     if screen == "telephone":
         _fits_narrow(page)
@@ -476,13 +486,13 @@ def test_long_words_never_scroll_sideways(page: Page):
         _narrow(page, path, wide)
     # La première étape, sans photo, passe par le rappel ; la seconde a la sienne.
     page.goto(f"{BASE_URL}{sheet}")
-    page.get_by_role("button", name="Terminer l'étape 1").click()
+    _finish_button(page, 1).click()
     expect(page.get_by_role("heading", name="Étape sans photo")).to_be_visible()
     _narrow(page, "", wide)
     page.get_by_role("button", name="Terminer quand même").click()
     expect(page.get_by_text(f"Étape « {WIDE} » terminée.")).to_be_visible()
     _narrow(page, "", wide)
-    page.get_by_role("button", name="Terminer l'étape 2").click()
+    _finish_button(page, 2).click()
     expect(page.get_by_text(f"Étape « {current} » terminée.")).to_be_visible()
     expect(page.locator(".ws-head")).to_contain_text("Terminé")
     _narrow(page, "", wide)
@@ -511,9 +521,10 @@ PERIODS_ON_ONE_LINE = """[...document.querySelectorAll('.ws-step .stp-period')].
 
 def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
     """Haut de la fiche au téléphone, rapproché de s1-10 : à 440 × 956 (le plus grand iPhone),
-    l'étape en cours se voit en entier à l'arrivée quand elle est la deuxième ; à 390 × 844, son
-    titre, ses dates et sa pastille. Deux photos sur les deux premières étapes, comme la
-    maquette ; onglets sur une ligne ; rien ne défile de côté."""
+    trois étapes et les quatre tuiles se voient en entier à l'arrivée (R31-5, R33-9, D-803) ; à
+    390 × 844, le titre, les dates et la pastille de l'étape en cours, la deuxième. Deux photos
+    sur les deux premières étapes, comme la maquette ; onglets sur une ligne ; rien ne défile de
+    côté."""
     today = _today()
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
     done, current = f"Dépose {token}", f"Colonnes {token}"
@@ -526,7 +537,7 @@ def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
     for step in (done, done, current, current):
         _photo(page, sheet, step)
     page.goto(f"{BASE_URL}{sheet}")
-    page.get_by_role("button", name="Terminer l'étape 1").click()
+    _finish_button(page, 1).click()
     expect(page.get_by_text(f"Étape « {done} » terminée.")).to_be_visible()
     logout(page)
 
@@ -538,7 +549,9 @@ def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
         step = page.locator(".ws-step--current")
         expect(step).to_contain_text(current)
         if size["width"] == 440:
-            box = step.bounding_box()
+            tiles = page.locator(".ws-main .ws-actions")
+            expect(tiles.locator(".ws-action")).to_have_count(4)
+            box = tiles.bounding_box()
             assert box["y"] + box["height"] <= bar
         else:
             for part in (".ws-step-title", ".ws-step-body > .ws-line", ".ws-step-state .status"):

@@ -10,6 +10,7 @@
   {# Saisie d'un véhicule (FR-013, FR-014) : un seul formulaire, qui est sa propre carte (D-368) ; l'identifiant du traceur n'y est que pour la Direction. #}
   <form method="post" class="request-form vehicle-form" novalidate>
     {% csrf_token %}
+    {% if form.errors and not form.non_field_errors %}<div class="errors" role="alert"><p>Le véhicule n'est pas enregistré&nbsp;: corrigez les éléments signalés.</p></div>{% endif %}
     {% include "core/form.html" %}
     <div class="actions">
       <button type="submit" class="cta {% if vehicle %}i-check{% else %}i-plus{% endif %}">{% if vehicle %}Enregistrer{% else %}Ajouter le véhicule{% endif %}</button>

@@ -5,7 +5,8 @@ intervenant reçoit sa couleur à la première lecture d'un planning qui le mont
 consultatif de transaction (deux entiers, R5), puis la garde : la même dans le mois, le jour et
 la semaine. La Direction peut la changer depuis la fiche de l'employé (``choose_color``, lot
 F4), sous le même verrou. La palette et ses contrastes sont vérifiés par un test qui relit
-site.css. Les initiales sont celles de toutes les pages (``apps.accounts.initials``, D-547).
+site.css. Les initiales et les noms courts sont ceux de toutes les pages
+(``apps.accounts.initials``, D-547, D-768).
 """
 
 from collections import Counter
@@ -15,7 +16,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 
-from apps.accounts.initials import team_initials
+from apps.accounts.initials import short_name, team_initials
 from apps.core.audit import record
 
 from .access import worker_note
@@ -104,16 +105,9 @@ def choose_color(worker, color: str, *, actor) -> list:
 
 def initials(workers) -> dict[int, str]:
     """Pastille de ces personnes, la même sur toutes les pages (FR-011, D-547)."""
-    team = team_initials()
+    workers = list(workers)
+    team = team_initials(workers)
     return {worker.pk: team[worker.pk] for worker in workers}
-
-
-def short_name(worker) -> str:
-    """Nom court des repères au bureau : « Tom T. » ; le nom du compte s'il n'y a rien d'autre."""
-    first, last = worker.first_name.strip(), worker.last_name.strip()
-    if first and last:
-        return f"{first} {last[:1].upper()}."
-    return first or last or worker.username
 
 
 # Repères ------------------------------------------------------------------------------------

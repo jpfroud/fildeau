@@ -20,7 +20,8 @@ from tests.e2e.shell import logout, menu, new_request, requests_list
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
-NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+# « Ajouter un contact » ouvre la page sur sa partie : le navigateur garde cette fin d'adresse.
+NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/(#contact-sur-place)?$")
 TOP = "node => node.getBoundingClientRect().top + window.scrollY"
 
 VIEWPORTS = [
@@ -77,6 +78,12 @@ def _choose(page: Page, box: str, name: str) -> None:
     page.locator(f"#suggest-{box}").get_by_role("button", name=re.compile(re.escape(name))).click()
 
 
+def _fields_back(page: Page, box: str) -> None:
+    """Les champs d'un sélecteur sont revenus, et HTMX les écoute : il s'y branche un instant après
+    les avoir posés (20 ms), et une frappe plus rapide qu'une personne s'y perdait."""
+    expect(page.locator(f"#picker-{box}:not(.chosen):not(.htmx-added)")).to_be_visible()
+
+
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
@@ -131,6 +138,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(page.locator("#picker-building")).to_contain_text(f"{street} 5, 1000 Exempleville")
     expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
     page.locator("#picker-building").get_by_role("button", name=re.compile("^Changer")).click()
+    _fields_back(page, "building")
     expect(page.locator("#suggest-location")).to_have_count(0)
     expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
     page.get_by_label(_label("Rue")).fill(f"rue {token[:5]}")
@@ -152,7 +160,8 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(history).to_contain_text(first)
     expect(history).to_contain_text(second)
     assert history.inner_text().index(second) < history.inner_text().index(first)
-    expect(page.get_by_role("link", name=occupant)).to_be_visible()
+    # Son nom seul : « Modifier les dates de … », à côté, le porte aussi (R09-4).
+    expect(page.get_by_role("link", name=occupant, exact=True)).to_be_visible()
     # A-F10 (point 16 de f4) : au téléphone, ses deux boutons de la même largeur.
     if screen == "telephone":
         edit = page.get_by_role("link", name="Modifier l'étage ou la désignation")
@@ -177,8 +186,7 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
     client, street = f"Mme Essai {token}", f"Chemin {token}"
 
-    def start_request() -> None:
-        new_request(page)
+    def choose_client() -> None:
         page.get_by_label(_label("Nom ou raison sociale")).fill(f"essai {token}")
         _choose(page, "requester", client)
         expect(page.locator("#picker-requester")).to_contain_text(client)
@@ -195,9 +203,12 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     page.get_by_label(_label("Description de la demande")).fill("Robinet d'essai qui goutte.")
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
-    start_request()
+    new_request(page)
+    choose_client()
     own = page.locator("#own-address")
     expect(own).to_be_empty()
+    # « Annuler » : rien de cette demande ne revient à la prochaine ouverture (saisie gardée).
+    page.locator("main").get_by_role("link", name="Annuler").click()
 
     # Son adresse écrite sur sa fiche, puis « Nouvelle intervention » depuis elle.
     page.goto(f"{BASE_URL}/repertoire/?q={token}")
@@ -225,8 +236,14 @@ def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
 
-    # L'immeuble est connu : « Choisir » le prend, avec ses lieux ; « Changer » ramène la ligne.
-    start_request()
+    # La page quittée plus haut revient avec sa cliente (D-662) : « Effacer », puis la choisir de
+    # nouveau. L'immeuble est connu : « Choisir » le prend, avec ses lieux ; « Changer » ramène la
+    # ligne.
+    new_request(page)
+    expect(page.locator("#picker-requester")).to_contain_text(client)
+    page.locator(".send-kept").get_by_role("button", name="Effacer").click()
+    _fields_back(page, "requester")
+    choose_client()
     expect(own.get_by_role("button")).to_contain_text(address)
     own.get_by_role("button").click()
     building = page.locator("#picker-building")
@@ -324,7 +341,8 @@ def test_a_private_person_is_written_once_and_the_worker_can_call_her(page: Page
     expect(page.locator("#contact-sur-place")).to_be_in_viewport()
     contact.fill(f"Camille {token}")
     page.get_by_role("button", name="Enregistrer", exact=True).click()
-    expect(page).to_have_url(NUMBER)
+    # Le navigateur garde l'endroit visé (« #contact-sur-place ») après l'enregistrement.
+    expect(page).to_have_url(re.compile(r"/interventions/\d{4}-\d{4,}/(#contact-sur-place)?$"))
     expect(page.locator("dl.details").first).to_contain_text(f"Camille {token}")
     expect(warning).to_have_count(0)
 

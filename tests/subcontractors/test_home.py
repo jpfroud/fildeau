@@ -93,7 +93,8 @@ def test_greeting_figures_and_today(client, subcontractor, steps):
     page = home(client)
     assert "Bonjour Sam" in page
     assert '<p class="page-date">Lundi 21 décembre 2026</p>' in page  # en toutes lettres (D-604)
-    assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
+    figure = pages.as_read(page).replace("&#x27;", "'")
+    assert '<span class="count">1</span> <span class="label">Chantier aujourd\'hui</span>' in figure
     # Relecture iOS du groupe 2, R-19 (D-539) : ce que le chiffre compte, et deux tuiles sur
     # toute la largeur, en haut comme dans « Accès rapide ».
     late = r'<span class="count">1</span> <span class="label">Étape en retard</span>'

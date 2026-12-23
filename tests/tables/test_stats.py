@@ -262,7 +262,8 @@ def test_profitability_of_the_finished_worksites(bureau, sites):
 
 def test_the_page_says_when_the_hourly_cost_is_not_set(boss, bureau, sites):
     page = boss.get("/tableaux/statistiques/").content.decode()
-    assert stats.NO_RATE in page
+    link = f'<a class="button secondary" href="{reverse("hourly_cost:settings")}">Régler le coût'
+    assert stats.NO_RATE in page and link in page  # la carte mène au réglage (recette, P50-9)
     make.hourly_rate(bureau)
     page = boss.get("/tableaux/statistiques/", {"periode": "abc"}).content.decode()
     assert stats.NO_RATE not in page

@@ -1,55 +1,11 @@
-{% load texts %}{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n », qui s'ouvrent avec toutes celles de l'étape (R33-3) ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). Lot L5 (C-G3) : « Terminer » en vert seulement sur l'étape en cours ou en retard ; au bureau, l'étape tient en une rangée serrée (ws-steps--office). #}
+{% load texts %}{# Une étape de la frise, comme s1-10 (D-803) : rang, nom, dates et état serrés à gauche, deux photos et « +n » à droite, qui s'ouvrent avec toutes celles de l'étape (R33-3, R33-8). Dessous, une seule ligne : « Terminer » (« Annoncer la fin » pour un sous-traitant) sur l'étape où l'on travaille, et « ⋯ » pour tous les autres gestes ; ailleurs, « ⋯ » seul, en haut de la carte (R31-5). La même carte pour tous, au téléphone comme au bureau (R31-8) ; les droits sont ceux de la fiche (FR-012, FR-013, FR-023). #}
 <li class="ws-step ws-step--{{ step.state }}" id="etape-{{ step.pk }}">
   <span class="ws-step-mark" aria-hidden="true"></span>
   <div class="ws-step-body">
-    <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span></span> <span class="ws-step-label">{{ step.label }}</span></h3>
+    <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span>{% if step.mine %} <span class="ws-step-mine">Votre étape</span>{% endif %}</span> <span class="ws-step-label">{{ step.label }}</span></h3>
     {# Dates et moment d'un seul bloc dans la ligne flexible : ils se suivent et passent à la ligne aux espaces, le moment jamais coupé (spec 024, revue design). #}
-    <p class="ws-line i-calendar"><span><span class="stp-period" aria-hidden="true">{{ step.span }}</span><span class="visually-hidden">{{ step.dates }}</span>{% if step.moment %}{% dot %}<span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
-    {% if step.announced %}
-      {# Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025), pour tous ceux qui voient la fiche. #}
-      <p class="ws-line ws-announced i-check">{{ step.announced }}</p>
-      {# Au-delà de la fin prévue, l'écart en jours (V7, D-534). #}
-      {% if step.announced_gap %}<p class="ws-line ws-announced-gap i-alert">{{ step.announced_gap }}</p>{% endif %}
-      {% if step.announced_note %}<p class="hint ws-announced-note">{{ step.announced_note }}</p>{% endif %}
-    {% endif %}
-    <div class="ws-step-state"><span class="status status--{{ step.tone }}">{{ step.state_label }}</span>{% if not sheet.frozen and not office and not step.working and step.can_act %}
-      <form class="ws-inline-form" method="post" action="{% if step.is_done %}{% url 'worksites:step_reopen' number step.pk %}{% else %}{% url 'worksites:step_done' number step.pk %}{% endif %}">{% csrf_token %}<button type="submit" class="link-button">{% if step.is_done %}Rouvrir{% else %}Terminer{% endif %}<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
-    {% endif %}</div>
-    {% if office %}
-      <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %}{% dot %}terminée {{ step.done_by }}{% endif %}</p>
-    {% endif %}
-    {% if step.gestures %}
-      <div class="ws-step-actions">
-        {% if step.can_act %}
-          {% if step.is_done %}
-            <form method="post" action="{% url 'worksites:step_reopen' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary">Rouvrir<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
-          {% else %}
-            <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<button type="submit" class="{% if step.working %}ws-done i-check{% else %}secondary{% endif %}">Terminer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
-          {% endif %}
-        {% endif %}
-        <a class="button secondary i-camera" href="{% url 'worksites:photo_add' number %}?etape={{ step.pk }}">Photo<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
-        <a class="button secondary i-pen" href="{% url 'worksites:observation_add' number %}?etape={{ step.pk }}">Observation<span class="visually-hidden"> sur l'étape {{ step.position }}</span></a>
-        {% if step.can_announce %}
-          <a class="button secondary i-calendar" href="{% url 'worksites:step_announce' number step.pk %}">Annoncer la fin<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
-        {% endif %}
-        {% if office %}
-          <a class="button secondary i-edit" href="{% url 'worksites:step_edit' number step.pk %}">Modifier<span class="visually-hidden"> l'étape {{ step.position }}</span></a>
-          {% if not step.is_done and not step.photos and not step.observations and not step.has_extras %}
-            <details class="remove">
-              <summary class="button secondary i-trash">Retirer<span class="visually-hidden"> l'étape {{ step.position }}</span></summary>
-              <form method="post" action="{% url 'worksites:step_remove' number step.pk %}">
-                {% csrf_token %}
-                <p>Retirer l'étape {{ step.position }} « {{ step.label }} » ? Elle serait à ressaisir.</p>
-                <div class="actions"><button type="submit" class="danger">Retirer l'étape</button>{% include "core/_cancel.html" %}</div>
-              </form>
-            </details>
-          {% endif %}
-        {% endif %}
-      </div>
-    {% endif %}
-    {% if step.observations %}
-      <ul class="ws-notes">{% for note in step.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
-    {% endif %}
+    <p class="ws-line ws-step-dates i-calendar"><span><span class="stp-period" aria-hidden="true">{{ step.span }}</span><span class="visually-hidden">{{ step.dates }}</span>{% if step.moment %}{% dot %}<span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
+    <p class="ws-step-state"><span class="status status--{{ step.tone }}">{{ step.state_label }}</span></p>
   </div>
   {% if step.photos %}
     <ul class="ws-step-photos" aria-label="Photos de l'étape {{ step.position }}">
@@ -57,5 +13,43 @@
         <li><a class="ws-thumb" href="{{ photo.url }}?dans=etape"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async">{% if forloop.last and step.more %}<span class="ws-more">+{{ step.more }}<span class="visually-hidden"> autres photos</span></span>{% endif %}</a></li>
       {% endfor %}
     </ul>
+  {% endif %}
+  {# Ce qui s'ajoute aux dates, toujours après l'état (R39-6). Au téléphone, « ws-step-quiet » se lit avec « ⋯ ». #}
+  <div class="ws-step-facts">
+    {% if step.announced %}
+      {# Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025), pour tous ceux qui voient la fiche ; au-delà de la fin prévue, l'écart en jours (V7, D-534). #}
+      <p class="ws-line ws-announced i-check">{{ step.announced }}</p>
+      {% if step.announced_gap %}<p class="ws-line ws-announced-gap i-alert">{{ step.announced_gap }}</p>{% endif %}
+      {% if step.announced_note %}<p class="hint ws-announced-note">{{ step.announced_note }}</p>{% endif %}
+    {% endif %}
+    {# Tous ses jours sont fermés (R28-2, D-684) : elle reste au planning, « Fermé » (D-629), et doit être déplacée. #}
+    {% if step.shut %}<p class="ws-line ws-shut i-alert">{{ step.shut }}</p>{% endif %}
+    {% if step.finished %}<p class="hint{% if not step.was_announced %} ws-step-quiet{% endif %}">{{ step.finished }}</p>{% endif %}
+    {% if office %}
+      {% if step.team or not step.outsiders %}<p class="hint ws-step-quiet">Équipe : {{ step.team|default:"personne" }}</p>{% endif %}
+      {# Un sous-traitant par ligne, avec son entreprise (R39-2) et, s'il finit avant l'étape, son accès (R40-4, D-684). #}
+      {% for person in step.outsiders %}
+        <p class="hint ws-outsider{% if not person.access %} ws-step-quiet{% endif %}">Sous-traitant : {{ person.name }} ({{ person.company }}){% if person.access %}{% dot %}<span class="ws-access">{{ person.access }}</span>{% dot %}<a href="{{ person.url }}">Prolonger l'accès<span class="visually-hidden"> {{ person.name|de }}</span></a>{% endif %}</p>
+      {% endfor %}
+    {% endif %}
+  </div>
+  {% if step.leads %}
+    <div class="ws-step-bar">
+      {% if step.can_act %}
+        <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<button type="submit" class="ws-done i-check">Terminer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+      {% else %}
+        <a class="button secondary i-calendar" href="{% url 'worksites:step_announce' number step.pk %}">Annoncer la fin<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
+      {% endif %}
+      {% include "worksites/_step_gestures.html" %}
+    </div>
+  {% elif step.gestures %}
+    {% include "worksites/_step_gestures.html" %}
+  {% endif %}
+  {% if step.observations %}
+    {# Repliées au téléphone (core/field.js) : leur nombre et la dernière sur une ligne. #}
+    <details class="ws-step-notes" open data-fold-below="48rem">
+      <summary class="i-chevron-right"><span class="ws-step-notes-count">{{ step.observations|length }} observation{{ step.observations|length|pluralize }}</span> <span class="ws-step-notes-last">{% with last=step.observations|last %}{{ last.text }}{% endwith %}</span></summary>
+      <ul class="ws-notes">{% for note in step.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
+    </details>
   {% endif %}
 </li>

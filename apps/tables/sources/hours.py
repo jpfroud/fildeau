@@ -38,6 +38,7 @@ TABLE = Table(
     order="asc",
     empty="Aucune heure ce mois-là pour ces filtres.",
     nothing="Aucune heure saisie pour l'instant.",
+    start=("timesheets:week", "Heures de la semaine"),
     cards=False,  # un tableau de chiffres, à toute taille (relecture de l'iPad, 22.12.2026)
 )
 TOTAL = "Total"

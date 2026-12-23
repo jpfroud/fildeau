@@ -5,7 +5,8 @@
         ─► existence par lots (sorte.look_up)
         ─► import à blanc : chaque ligne nouvelle dans un point de reprise, annulé aussitôt
            après l'essai (aucun verrou gardé d'une ligne à l'autre)
-        ─► aperçu : à créer, déjà présentes, annonces, erreurs (200 montrées, avec le total)
+        ─► aperçu : à créer, déjà présentes, colonnes non reprises, annonces, erreurs (200
+           montrées, avec le total)
         ─► jeton signé (sorte, compte, empreinte du fichier ; 2 heures), seulement sans erreur
 
     « Importer » : jeton vérifié ─► fichier relu et revérifié par le même chemin, dans une
@@ -24,13 +25,14 @@ from django.db import connection, transaction
 
 from apps.core.audit import record
 
-from . import articles, directory, interventions, reading, worksites
-from .base import FILLED, NEW, Kind, Line, Problem
+from . import articles, directory, interventions, reading, values, worksites
+from .base import FILLED, NEW, Kind, Line, Problem, at_lines
 
 KINDS = {
     kind.slug: kind for kind in (directory.KIND, worksites.KIND, articles.KIND, interventions.KIND)
 }
 SHOWN = 200
+IGNORED = 12  # colonnes non reprises nommées à l'aperçu (R56-12, D-734)
 FIRST = 5  # lignes montrées telles qu'elles seront enregistrées (R56-6, D-733)
 SALT = "apps.tables.imports"
 MAX_AGE = 2 * 60 * 60
@@ -44,14 +46,14 @@ LOCK = (0x46494C44, 0x494D5054)  # « FILD », « IMPT » : un import à la fois
 
 
 def summary(kind: Kind, created: int, present: int, filled: int = 0) -> str:
-    """« 20 articles créés, 0 déjà présents » : des nombres, jamais une valeur du fichier ; au
+    """« 20 articles créés, 0 déjà présent » : des nombres, jamais une valeur du fichier ; au
     besoin, « 3 fiches complétées par leur adresse » (R56-1, D-731)."""
     ending = "e" if kind.feminine else ""
 
     def plural(number: int) -> str:
-        return "" if number == 1 else "s"
+        return "" if number < 2 else "s"
 
-    noun = kind.one if created == 1 else kind.many
+    noun = kind.one if created < 2 else kind.many
     completed = ""
     if filled:
         sheets = "fiche complétée par son" if filled == 1 else "fiches complétées par leur"
@@ -71,6 +73,23 @@ class Error:
     number: int
     column: str
     reason: str
+    # Tels que lus dans le fichier, et coupés : qui, le titre de la colonne et la valeur (R56-7).
+    who: str = field(default="", compare=False)
+    title: str = field(default="", compare=False)
+    value: str = field(default="", compare=False)
+
+    @property
+    def text(self) -> str:
+        """« Ligne 6 · M. Modèle · NPA « 12O5 » : quatre chiffres attendus (cinq en France) »."""
+        cell = f"{self.title} « {self.value} »" if self.value else self.title
+        where = " · ".join(part for part in (f"Ligne {self.number}", self.who, cell) if part)
+        return f"{where} : {after_colon(self.reason)}"
+
+
+def after_colon(reason: str) -> str:
+    """Une raison écrite après « : » : ni majuscule, sauf « NPA », ni point final."""
+    written = reason.removesuffix(".")
+    return written if written[1:2].isupper() else written[:1].lower() + written[1:]
 
 
 @dataclass
@@ -84,20 +103,38 @@ class Preview:
     first: list[tuple[str, ...]] = field(default_factory=list)  # telles qu'enregistrées (R56-6)
     stopped: bool = False  # lecture arrêtée après 1 000 lignes vides de suite
     file_error: str = ""
+    missing: bool = False  # il manque des colonnes : le modèle est proposé (R56-12, D-734)
+    ignored: list[str] = field(default_factory=list)  # colonnes non reprises
+    left: list[str] = field(default_factory=list)  # ce qui n'est pas repris de certaines lignes
     token: str = ""
     refusal: str = ""  # raison du refus du jeton, à l'import
 
     @property
     def errors(self) -> list[Error]:
-        return [
-            Error(line.number, problem.column, problem.reason)
-            for line in self.lines
-            for problem in line.problems
-        ]
+        return [self._error(line, problem) for line in self.lines for problem in line.problems]
+
+    def _error(self, line: Line, problem: Problem) -> Error:
+        """La colonne sous le titre qu'elle a dans le fichier ; celle du nom n'est pas dite deux
+        fois : « Ligne 3 · Nom du client « Essai » : … »."""
+        column, named = problem.column, self.kind.named
+        who = "" if column == named else values.quoted(line.cells.get(named))
+        title, value = line.origins.get(column, column), values.quoted(line.cells.get(column))
+        return Error(line.number, column, problem.reason, who, title, value)
 
     @property
     def shown(self) -> list[Error]:
         return self.errors[:SHOWN]
+
+    @property
+    def ignored_text(self) -> str:
+        """« Colonnes non reprises : « Anniversaire », « Groupe ». » ; « » s'il n'y en a pas."""
+        if not self.ignored:
+            return ""
+        rest = len(self.ignored) - IGNORED
+        more = f" et {rest} autre{'s' if rest > 1 else ''}" if rest > 0 else ""
+        plural = "s" if self.ignored[1:] else ""
+        names = ", ".join(self.ignored[:IGNORED])
+        return f"Colonne{plural} non reprise{plural} : {names}{more}."
 
     @property
     def ok(self) -> bool:
@@ -179,18 +216,22 @@ def check(kind: Kind, name: str, content: bytes) -> Preview:
     """Lecture, contrôle de chaque ligne, doublons du fichier et existence ; rien n'est écrit."""
     preview = Preview(kind)
     try:
-        sheet = reading.read(name, content)
-        found = reading.match(sheet.headings, kind.declared, kind.required)
+        sheet = reading.read(name, content, reading.ranked(kind.names, kind.needed))
+        places = reading.match(sheet.headings, kind.names, kind.needed)
     except reading.Unreadable as error:
-        preview.file_error = str(error)
+        preview.file_error, preview.missing = str(error), isinstance(error, reading.Missing)
         return preview
     if len(sheet.rows) > kind.max_rows:
         preview.file_error = too_long(kind, len(sheet.rows))
         return preview
     preview.stopped = sheet.stopped
+    preview.ignored = reading.left_out(sheet, places)
+    titles = [values.cut(title, values.QUOTED) for title in sheet.headings]
     seen: dict[tuple, int] = {}
     for number, cells in sheet.rows:
-        line = Line(number, {title: _cell(cells, index) for title, index in found.items()})
+        line = Line(number, {})
+        for title, indexes in places.items():
+            _fill(line, title, [(titles[i], cells[i]) for i in indexes if i < len(cells)])
         kind.check(line)
         preview.lines.append(line)
         if not line.problems:
@@ -207,11 +248,29 @@ def check(kind: Kind, name: str, content: bytes) -> Preview:
             preview.new.append(line)
         else:
             (preview.completed if FILLED in line.marks else preview.present).append(line)
+    preview.left = _left(preview.lines)
     return preview
 
 
-def _cell(cells: tuple, index: int):
-    return cells[index] if index < len(cells) else None
+def _fill(line: Line, title: str, found: list[tuple[str, object]]) -> None:
+    """La cellule d'un titre du modèle : la première remplie de ses colonnes (« Téléphone », puis
+    « Natel ») ; une autre valeur laissée de côté se dit, jamais perdue en silence."""
+    filled = [(name, cell) for name, cell in found if values.text(cell)]
+    line.cells[title] = filled[0][1] if filled else None
+    if filled:
+        line.origins[title] = filled[0][0]
+    for name, cell in filled[1:]:
+        if values.text(cell) != values.text(filled[0][1]):
+            line.leave(name, f"« {filled[0][0]} » a déjà une valeur")
+
+
+def _left(lines: list[Line]) -> list[str]:
+    """Ce qui n'est pas repris, une phrase pour toutes les lignes qui l'ont."""
+    found: dict[str, list[int]] = {}
+    for line in lines:
+        for said in line.left:
+            found.setdefault(said, []).append(line.number)
+    return [f"{at_lines(numbers)} : {said}" for said, numbers in found.items()]
 
 
 class _Undo(Exception):

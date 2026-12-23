@@ -15,7 +15,7 @@ from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
 from .counted import parse_counted
 from .forms_billing import INCOMPLETE, counted_field
-from .models import ABSENCE_PERIODS, AbsenceReason
+from .models import ABSENCE_PERIODS, AbsenceReason, Status
 from .planning import YEARS, name_order
 
 APPOINTMENT_FIELDS = ("start_date", "end_date", "slot", "start_time", "end_time")
@@ -155,11 +155,15 @@ class PlanForm(AppointmentFields):
         # Rendez-vous d'un jour : « Dernier jour » laissé vide, pour qu'un nouveau premier jour
         # suffise à le déplacer, plus tôt comme plus tard (QA de L6, ISSUE-001, D-058).
         single_day = appointment.end_date == appointment.start_date
+        # « Reprogrammer » (recette R12-2, D-760) : les jours vides, l'ancien rendez-vous écrit
+        # au-dessus ; un jour passé est refusé (``clean``).
+        self.reschedule = intervention.status == Status.A_POURSUIVRE
+        self.previous = appointment.label(year=False) if self.reschedule else ""
         kwargs.setdefault(
             "initial",
             {
-                "start_date": appointment.start_date,
-                "end_date": None if single_day else appointment.end_date,
+                "start_date": None if self.reschedule else appointment.start_date,
+                "end_date": None if single_day or self.reschedule else appointment.end_date,
                 "slot": appointment.slot,
                 "start_time": appointment.start_time,
                 "end_time": appointment.end_time,
@@ -169,6 +173,15 @@ class PlanForm(AppointmentFields):
         )
         super().__init__(*args, assigned=assigned, **kwargs)
 
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("start_date")
+        if self.reschedule and start is not None and start < planning.today():
+            self.add_error("start_date", PAST_DAY)
+        return cleaned
+
+
+PAST_DAY = "Cette date est passée."
 
 # Paramètres d'adresse de « Nouvelle intervention » (spéc. 023, FR-013) : noms figés, contrat
 # avec le lot L4b (le planning ouvre la page avec eux).
@@ -219,6 +232,9 @@ def prefill(query) -> dict:
     return initial
 
 
+COUNTED_HELP = "Déplacement compris. Vide : on facture les heures saisies."
+
+
 class NewAppointmentForm(AppointmentFields):
     """Partie « Rendez-vous » de « Nouvelle intervention » (spéc. 023, FR-001 à FR-003, FR-012,
     FR-013), toujours ouverte (D-467) : les champs de « Planifier », la durée comptée, « Travail
@@ -230,9 +246,8 @@ class NewAppointmentForm(AppointmentFields):
         label="Travail déjà fait",
         required=False,
         help_text=(
-            "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est "
-            "prévenu. Les heures de l'intervenant ne sont pas ajoutées à sa semaine : "
-            "ajoutez-les ensuite."
+            "Elle est « Terminée », dans « À facturer » ; personne n'est prévenu. "
+            "Ajoutez ensuite les heures à la semaine de l'intervenant."
         ),
     )
     token = forms.UUIDField(
@@ -244,6 +259,8 @@ class NewAppointmentForm(AppointmentFields):
         super().__init__(*args, **kwargs)
         # L'aide de la carte dit déjà qu'un rendez-vous vide laisse l'intervention « À planifier ».
         self.fields["start_date"].help_text = ""
+        # Deux lignes, à côté de « Travail déjà fait » (SC-008, D-792).
+        self.fields["counted"].help_text = COUNTED_HELP
 
     def clean_counted(self) -> int | None:
         return parse_counted(self.cleaned_data["counted"])

@@ -1,20 +1,22 @@
 """Petits filtres de l'enveloppe des pages (look « Noir Premium », docs/design)."""
 
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from django import template
 from django.conf import settings
 from django.contrib.messages import INFO, SUCCESS
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.html import format_html, format_html_join
 
 from apps.core import follow_up
-from apps.core.initials import own_initials
+from apps.core.back import back_to
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import (
     COUNTED_AS,
+    FOLLOWS_BACK,
     SECTION_NAMES,
     TAB_ALERTS,
     TAB_COUNTS,
@@ -30,9 +32,35 @@ MAX_TABS_IN_VIEW = 5
 
 @register.simple_tag(takes_context=True)
 def nav_section(context) -> str:
-    """Rubrique du menu ouverte pour la page affichée (apps.core.sections, D-144)."""
+    """Rubrique du menu ouverte pour la page affichée (apps.core.sections, D-144) ; celle d'où l'on
+    vient pour « Nouvelle intervention » (R05-11)."""
     request = context.get("request")
-    return section_of(getattr(request, "resolver_match", None))
+    match = getattr(request, "resolver_match", None)
+    if match is not None and match.view_name in FOLLOWS_BACK:
+        path, _label = back_to(request, "", "")
+        left = section_of(resolve(urlsplit(path).path)) if path else ""
+        if left:
+            return left
+    return section_of(match)
+
+
+def _opens(user, tab) -> bool:
+    """Le rôle peut ouvrir l'onglet, et son réglage, s'il en a un, est posé."""
+    return user.allows(tab.policy) and (
+        not tab.setting or bool(getattr(settings, tab.setting, False))
+    )
+
+
+@register.simple_tag(takes_context=True)
+def tab_url(context, section: str, label: str) -> str:
+    """Adresse de l'onglet ``label`` d'une rubrique pour qui peut l'ouvrir, vide sinon : une carte
+    vide mène à « Import » ou à « Coût horaire » (recette, P50-9) sans nommer la route d'une autre
+    app (tests/test_boundaries.py)."""
+    user = getattr(context.get("request"), "user", None)
+    if not getattr(user, "is_office", False):
+        return ""
+    [tab] = [tab for tab in TABS[section] if tab.label == label]
+    return reverse(tab.view) if _opens(user, tab) else ""
 
 
 @register.inclusion_tag("core/_section_tabs.html", takes_context=True)
@@ -55,9 +83,7 @@ def section_tabs(context) -> dict:
     tabs = []
     opened = ""
     for tab in TABS[section]:
-        if not user.allows(tab.policy):
-            continue
-        if tab.setting and not getattr(settings, tab.setting, False):
+        if not _opens(user, tab):
             continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
         current = match.view_name in (tab.view, *tab.also)
@@ -83,13 +109,6 @@ def account_mark(user) -> str:
     if not getattr(user, "is_authenticated", False):
         return ""
     return salted_hmac("apps.core.kept", str(user.pk), algorithm="sha256").hexdigest()[:16]
-
-
-@register.filter
-def initials(user) -> str:
-    """Sa propre pastille, en haut de l'écran et dans « Profil », à côté de son nom entier ;
-    celle d'un collègue : ``{% person_initials %}`` (comptes), distincte dans l'équipe (D-547)."""
-    return own_initials(user)
 
 
 @register.filter

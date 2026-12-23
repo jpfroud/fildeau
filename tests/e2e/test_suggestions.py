@@ -174,7 +174,7 @@ def test_a_list_closes_when_the_next_field_is_reached(page: Page, screen: str):
     expect(sentence).to_be_visible()
     page.get_by_role("radio", name="Partie commune").check()
     expect(sentence).to_be_visible()
-    page.get_by_label("Emplacement", exact=True).fill("Local à skis")
+    page.locator("#id_designation").fill("Local à skis")
     expect(page.locator("#suggest-location .suggestion")).to_have_count(0)
     expect(sentence).to_be_hidden()
     assert _no_horizontal_scroll(page)

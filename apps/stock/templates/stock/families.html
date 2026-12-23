@@ -3,14 +3,14 @@
 {% block title %}Familles du dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Familles du dépôt (FR-001) : nombre d'articles, renommer, retirer une famille vide ; ajout sur la ligne des onglets, avant la liste (F7). #}
+  {# Familles du dépôt (FR-001) : nombre d'articles, renommer, retirer une famille vide ; ajout sur la ligne des onglets, avant la liste (F7). Toute la rangée mène aux articles de la famille ; « Retirer » d'abord, pour que « Renommer » soit toujours au bout (R51-3). #}
   <h1 class="page-title i-box">Dépôt</h1>
   <div class="list-bar">
     {% section_tabs %}
     <form method="post" class="stock-family-add" novalidate>
       {% csrf_token %}
-      {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-      <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+      {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>La famille n'est pas ajoutée&nbsp;: corrigez les éléments signalés.</p></div>{% endif %}
+      <div class="field{% if form.name.errors %} has-error{% endif %}"><label class="visually-hidden" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>{{ form.name }}{{ form.name.errors }}</div>
       <button type="submit" class="i-plus">Ajouter la famille</button>
     </form>
   </div>
@@ -21,11 +21,11 @@
           <span class="person-avatar stock-icon i-box" aria-hidden="true"></span>
           <span class="person-name">
             <span class="person-title"><a href="{% url 'stock:index' %}?famille={{ family.pk }}">{{ family.name }}</a></span>
-            <span class="person-role">{{ family.active_total }} article{{ family.active_total|pluralize }}{% if family.articles_total != family.active_total %}, et {{ family.articles_total }} au total avec les archivés{% endif %}</span>
+            <span class="person-role">{{ family.active_total }} article{% if family.active_total > 1 %}s{% endif %}{% if family.articles_total != family.active_total %}, et {{ family.articles_total }} au total avec les archivés{% endif %}</span>
           </span>
           <span class="stock-family-actions">
+            {% if not family.articles_total %}<details class="remove"><summary class="button secondary">Retirer<span class="visually-hidden"> {{ family.name }}</span></summary><form method="post" action="{% url 'stock:family_remove' family.pk %}">{% csrf_token %}<p>Retirer la famille «&nbsp;{{ family.name }}&nbsp;»&nbsp;? Elle ne contient aucun article.</p><div class="actions"><button type="submit" class="danger">Retirer la famille<span class="visually-hidden"> {{ family.name }}</span></button>{% include "core/_cancel.html" with cancel_label="Garder la famille" %}</div></form></details>{% endif %}
             <a class="button secondary" href="{% url 'stock:family_rename' family.pk %}">Renommer<span class="visually-hidden"> {{ family.name }}</span></a>
-            {% if not family.articles_total %}<details class="remove"><summary class="button secondary">Retirer<span class="visually-hidden"> {{ family.name }}</span></summary><form method="post" action="{% url 'stock:family_remove' family.pk %}">{% csrf_token %}<p>Retirer la famille « {{ family.name }} » ? Elle ne contient aucun article.</p><div class="actions"><button type="submit" class="danger">Retirer la famille<span class="visually-hidden"> {{ family.name }}</span></button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}
           </span>
         </li>
       {% endfor %}

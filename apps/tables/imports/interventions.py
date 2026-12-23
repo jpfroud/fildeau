@@ -25,8 +25,8 @@ from apps.interventions.services import create_closed_intervention
 from apps.interventions.text import clean_reference
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem, address_text, line_numbers
-from .directory import NAMESAKES, client_kind, place, postal_code
+from .base import NEW, PRESENT, Column, Line, Problem, address_text, line_numbers
+from .directory import NAMESAKES, WithClient, address_columns, client_columns, place
 from .worksites import UNKNOWN_CLIENT, client_name
 
 MAX_WORK = 5000  # comme la description d'une demande saisie (apps/interventions/forms.py)
@@ -58,13 +58,6 @@ def invoice_reference(value) -> str:
     return clean_reference(cleaned) if cleaned else ""
 
 
-def work(value) -> str:
-    """Le travail, ses lignes gardées comme à la saisie ; espaces en trop retirés de chacune."""
-    if value is None:
-        return ""
-    return "\n".join(values.text(part) for part in str(value).splitlines()).strip()
-
-
 def work_key(text: str) -> str:
     """Le travail comparé sans majuscules, accents ni espaces en trop (D-473)."""
     return values.heading(text)
@@ -74,7 +67,7 @@ def _client_problem(count: int) -> str:
     return UNKNOWN_CLIENT if count == 0 else NAMESAKES if count > 1 else ""
 
 
-class Interventions(Kind):
+class Interventions(WithClient):
     slug = "interventions"
     title = "Interventions sans bon"
     one, many = "intervention", "interventions"
@@ -83,23 +76,33 @@ class Interventions(Kind):
     # à l'import, chacune une requête ; 2 000 lignes restent loin des 60 s du serveur (D-646).
     max_rows = 2_000
     columns = (
-        Column("Type de client", "kind", required=True, read=client_kind, example="Régie"),
-        Column("Nom du client", "client", required=True, limit=200, example="Régie Exemple SA"),
-        Column("Rue", "street", required=True, limit=200, example="Chemin des Essais"),
-        Column("Numéro", "number", limit=20, example="5"),
-        Column("NPA", "postal_code", required=True, read=postal_code, example="1200"),
-        Column("Localité", "city", required=True, limit=100, example="Genève"),
+        *client_columns("client", example=("Régie", "Régie Exemple SA")),
+        *address_columns(required=True, example=("Chemin des Essais", "5", "1200", "Genève")),
         Column(
             "Travail",
             "description",
             required=True,
-            read=work,
+            read=values.lines,
             limit=MAX_WORK,
             example="Remplacement du mitigeur de la cuisine.",
+            names=("Travaux", "Description", "Travail effectué", "Travaux effectués"),
         ),
         # Date passée écrite en texte (FR-019) : le tableur ne la change pas en date américaine.
-        Column(DAY_TITLE, "day", required=True, read=values.day, example="05.12.2026"),
-        Column("N° de facture", "invoice_ref", read=invoice_reference, example="F-2026-001"),
+        Column(
+            DAY_TITLE,
+            "day",
+            required=True,
+            read=values.day,
+            example="05.12.2026",
+            names=("Date", "Date de l'intervention"),
+        ),
+        Column(
+            "N° de facture",
+            "invoice_ref",
+            read=invoice_reference,
+            example="F-2026-001",
+            names=("Facture", "Facture n°", "Numéro de facture"),
+        ),
     )
     notes = (
         "N'importez que les interventions qui ne sont pas encore dans Fildeau.",

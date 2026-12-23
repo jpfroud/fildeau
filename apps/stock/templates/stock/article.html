@@ -5,7 +5,8 @@
 {% block content %}
   {# Fiche d'un article (FR-020) : carte (nom, famille, emplacement, stock en grand, unité, seuil, état), gestes, les dix derniers mouvements puis « Voir tout » (décision 9) : tous, par pages de 50. Aucun prix (FR-027). #}
   <div class="page-head">
-    <a class="back" href="{% url 'stock:index' %}"><span class="visually-hidden">Retour au dépôt</span></a>
+    {# La liste d'où l'on vient, sa famille, ses filtres et sa page compris (R51-8). #}
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
     <h1 id="stock-article-name" class="page-title i-box">{{ article.name }}</h1>
   </div>
   <section class="card stock-card" aria-labelledby="stock-article-name">

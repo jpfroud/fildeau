@@ -208,7 +208,11 @@ class LeaveForm(forms.Form):
         help_text="Seules les vacances sont déduites du solde. Les congés spéciaux "
         "(déménagement, naissance…) ne le sont pas.",
     )
-    start_date = forms.DateField(label="Premier jour", widget=_date_input())
+    start_date = forms.DateField(
+        label="Premier jour",
+        widget=_date_input(),
+        error_messages={"required": "Indiquez le premier jour."},
+    )
     end_date = forms.DateField(
         label="Dernier jour",
         required=False,
@@ -264,7 +268,12 @@ class LeaveForForm(LeaveForm):
 
     field_order = ("employee",)
 
-    employee = StaffChoice(label="Employé", queryset=None, empty_label="Choisir une personne")
+    employee = StaffChoice(
+        label="Employé",
+        queryset=None,
+        empty_label="Choisir une personne",
+        error_messages={"required": "Choisissez l'employé."},
+    )
 
     def __init__(self, *args, people, **kwargs):
         super().__init__(*args, own=False, **kwargs)
@@ -404,7 +413,11 @@ class HolidaySettingsForm(SeenMixin, forms.Form):
 
 
 class ClosureForm(forms.Form):
-    start_date = forms.DateField(label="Premier jour", widget=_date_input())
+    start_date = forms.DateField(
+        label="Premier jour",
+        widget=_date_input(),
+        error_messages={"required": "Indiquez le premier jour."},
+    )
     end_date = forms.DateField(
         label="Dernier jour",
         required=False,
@@ -412,7 +425,10 @@ class ClosureForm(forms.Form):
         help_text="Vide : un seul jour.",
     )
     label = forms.CharField(
-        label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."
+        label="Libellé",
+        max_length=60,
+        help_text="Par exemple «\u00a0Fermeture de fin d'année\u00a0».",
+        error_messages={"required": "Indiquez le libellé."},
     )
 
     def clean(self):

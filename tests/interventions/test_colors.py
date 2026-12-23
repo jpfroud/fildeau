@@ -8,7 +8,7 @@ import pytest
 from django.db import connection, transaction
 
 from apps.interventions import colors
-from apps.interventions.colors import PALETTE, colors_for, markers, short_name
+from apps.interventions.colors import PALETTE, colors_for, markers
 from apps.interventions.models import WorkerColor
 from tests.locks import wait_until_a_connection_waits_for_a_lock
 
@@ -174,18 +174,3 @@ def test_two_simultaneous_readings_never_give_the_same_free_color(make_user):
 def test_the_lock_key_is_two_named_integers():
     assert isinstance(colors.LOCK_NAMESPACE, int) and isinstance(colors.LOCK_COLORS, int)
     assert 0 < colors.LOCK_NAMESPACE < 2**31
-
-
-# Noms courts (les initiales : tests/core/test_initials.py) ----------------------------------
-
-
-class Person:
-    def __init__(self, pk, first="", last="", username=None):
-        self.pk, self.first_name, self.last_name = pk, first, last
-        self.username = username or f"compte{pk}"
-
-
-def test_short_name():
-    assert short_name(Person(1, "Tom", "terrain")) == "Tom T."
-    assert short_name(Person(2, username="compte.seul")) == "compte.seul"
-    assert short_name(Person(3, last="Seul")) == "Seul"

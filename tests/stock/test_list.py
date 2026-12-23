@@ -1,6 +1,7 @@
 """Liste du dépôt au bureau (spec 017, US2, T019) : familles, recherche, filtres et leurs
 nombres en une lecture, pages de 50, recherche du haut cachée (D-140). Données fictives."""
 
+import re
 from decimal import Decimal
 
 import pytest
@@ -220,3 +221,72 @@ def test_a_new_depot_says_to_create_a_family_first(office):
 def test_the_family_hint_goes_once_a_family_exists(office, item):
     html = office.get(reverse("stock:article_new")).content.decode()
     assert "il n'y en a encore aucune" not in html
+
+
+def test_a_family_row_counts_in_french_and_keeps_rename_at_the_end(office, bureau, shelf):
+    """R51-3 : « 0 article », « 1 article », « 2 articles » ; « Retirer », seulement sur une famille
+    vide, vient avant « Renommer », qui reste ainsi au bout de chaque rangée."""
+    factories.family(bureau, name="Vide")
+    factories.article(bureau, shelf["coude"].family, name="Té 90°", quantity="1")
+    seuls = factories.family(bureau, name="Un seul")
+    factories.article(bureau, seuls, name="Filasse", quantity="1")
+    html = office.get(reverse("stock:families")).content.decode()
+    rows = html.split('<li class="person stock-family-row">')[1:]
+    found = {}
+    for row in rows:
+        name = re.search(r'\?famille=\d+">([^<]+)</a>', row)
+        role = re.search(r'<span class="person-role">([^<]+)</span>', row)
+        found[name[1]] = role[1]
+        assert row.count(">Renommer<") == 1
+        if name[1] == "Vide":
+            assert row.index(">Retirer<") < row.index(">Renommer<")
+        else:
+            assert ">Retirer<" not in row
+    joints, raccords = escape("Joints d'essai"), escape("Raccords d'essai")
+    assert found == {
+        joints: "3 articles, et 4 au total avec les archivés",
+        raccords: "2 articles",
+        "Un seul": "1 article",
+        "Vide": "0 article",
+    }
+
+
+# D'une liste au formulaire et à la fiche, puis retour (R51-8) ------------------------------------
+
+BACK = '<a class="back" href="{}"><span class="visually-hidden">{}</span></a>'
+
+
+def test_a_new_article_starts_in_the_family_on_screen(office, bureau, shelf):
+    """La famille qu'on regarde est déjà choisie dans « Nouvel article » ; aussi quand elle est
+    encore vide, par les deux boutons."""
+    new, raccords = reverse("stock:article_new"), shelf["coude"].family
+    link = f"{new}?famille={raccords.pk}"
+    assert f'<a class="button i-plus" href="{link}">Nouvel article</a>' in page(
+        office, famille=raccords.pk
+    )
+    assert f'<a class="button i-plus" href="{new}">Nouvel article</a>' in page(office)
+    empty = factories.family(bureau, name="Famille vide")
+    html = page(office, famille=empty.pk)
+    assert html.count(f'href="{new}?famille={empty.pk}">Nouvel article</a>') == 2
+    assert f'<option value="{raccords.pk}" selected>' in office.get(link).content.decode()
+
+
+def test_the_way_back_is_the_list_one_comes_from(office, shelf):
+    """« ‹ » de la fiche d'un article, « ‹ » et « Annuler » de « Nouvel article » : la liste telle
+    qu'on l'a laissée, famille, filtre et recherche compris ; sans liste, le dépôt."""
+    sheet = reverse("stock:article", args=[shelf["coude"].pk])
+    new, raccords = reverse("stock:article_new"), shelf["coude"].family
+    for url in (sheet, new):
+        assert BACK.format(URL, "Retour au dépôt") in office.get(url).content.decode()
+
+    page(office, famille=raccords.pk, filtre="a-racheter", q="coude")
+    left = f"/depot/?famille={raccords.pk}&amp;filtre=a-racheter&amp;q=coude"
+    back = BACK.format(left, escape(f"Retour à la famille « {raccords.name} »"))
+    assert back in office.get(sheet).content.decode()
+    for html in (office.get(new).content.decode(), office.post(new, {}).content.decode()):
+        assert back in html
+        assert f'<a class="button secondary" href="{left}">Annuler</a>' in html
+
+    office.get(reverse("stock:movements"), {"type": "depart"})
+    back = BACK.format("/depot/mouvements/?type=depart", "Retour aux mouvements")
+    assert back in office.get(sheet).content.decode()

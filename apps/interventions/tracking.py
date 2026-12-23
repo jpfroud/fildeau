@@ -40,6 +40,7 @@ UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 PLACE_GONE = "Cet immeuble ou ce lieu n'existe plus : effacez les filtres."
+PERSON_GONE = "Cette personne n'est plus au répertoire : effacez les filtres."
 
 # Filtres repliés sous « Plus de filtres » au bureau (N-G11) : ouverts dès que l'un a une valeur
 # ou une erreur.
@@ -109,9 +110,9 @@ class TrackingForm(forms.Form):
         help_text="Numéro, adresse, demandeur, occupant, contact sur place, téléphone, objet, "
         "description, référence du bon ou de la facture.",
     )
-    # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu. Filtre exact (le
-    # champ « Adresse » prend aussi les numéros voisins), gardé en champ caché et écrit au-dessus
-    # de la liste.
+    # Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble, d'un lieu ou d'une personne
+    # (R09-6). Filtre exact (le champ « Adresse » prend aussi les numéros voisins, un nom ses
+    # homonymes), gardé en champ caché et écrit au-dessus de la liste.
     immeuble = forms.ModelChoiceField(
         queryset=Building.objects.all(),
         label="Immeuble",
@@ -126,6 +127,13 @@ class TrackingForm(forms.Form):
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PLACE_GONE},
     )
+    personne = forms.ModelChoiceField(
+        queryset=Person.objects.all(),
+        label="Personne",
+        required=False,
+        widget=forms.HiddenInput,
+        error_messages={"invalid_choice": PERSON_GONE},
+    )
 
     def clean(self):
         cleaned = super().clean()
@@ -133,6 +141,12 @@ class TrackingForm(forms.Form):
         if start and end and end < start:
             self.add_error("au", "La fin de la période doit suivre son début.")
         return cleaned
+
+
+def of_person(person) -> Q:
+    """Celles où elle est le contact sur place, et celles du logement qu'elle habite (R09-6)."""
+    homes = Occupancy.objects.on(timezone.localdate()).filter(person=person)
+    return Q(onsite_contact=person) | Q(location__in=homes.values("location"))
 
 
 def _search(text: str) -> Q:
@@ -225,6 +239,8 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(location__building=building)
     if location := filters.get("lieu"):
         found = found.filter(location=location)
+    if person := filters.get("personne"):
+        found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
         found = found.filter(_search(text))
     return found.select_related("requester", "location__building").order_by(
@@ -248,8 +264,8 @@ def row(intervention) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Shown:
-    """Un filtre choisi, écrit au-dessus de la liste avec « Retirer », qui mène à ``without``,
-    la même page sans lui (relecture du Safari d'iPhone, R-20)."""
+    """Un filtre choisi, écrit au-dessus de la liste ; le toucher mène à ``without``, la même
+    page sans lui (relecture du Safari d'iPhone, R-20). ``label`` : « État : », « Du »."""
 
     label: str
     value: str
@@ -280,13 +296,27 @@ class Tracking:
 
 def active_filters(params) -> int:
     """Filtres remplis dans l'adresse ; l'état par défaut (« En cours et à venir ») ne compte
-    pas."""
-    count = 0
-    for name in TrackingForm.base_fields:
-        value = (params.get(name) or "").strip()
-        if value and not (name == "etat" and value == TO_PROCESS):
-            count += 1
-    return count
+    pas, et la période (« Du », « Au ») compte pour un, comme son étiquette (R22-11)."""
+    filled = {name for name in TrackingForm.base_fields if (params.get(name) or "").strip()}
+    if (params.get("etat") or "").strip() == TO_PROCESS:
+        filled.discard("etat")
+    if "du" in filled:
+        filled.discard("au")
+    return len(filled)
+
+
+def _period(start: date | None, end: date | None) -> tuple[str, str]:
+    """« Du » et « 01.12 au 21.12.2026 » : la période en une seule étiquette, l'année une seule
+    fois quand elle ne change pas (recette, R22-11) ; « Dès le » ou « Jusqu'au » avec une seule
+    des deux dates."""
+    if start is None:
+        return "Jusqu'au", f"{end:%d.%m.%Y}"
+    if end is None:
+        return "Dès le", f"{start:%d.%m.%Y}"
+    if start == end:
+        return "Le", f"{start:%d.%m.%Y}"
+    first = f"{start:%d.%m}" if start.year == end.year else f"{start:%d.%m.%Y}"
+    return "Du", f"{first} au {end:%d.%m.%Y}"
 
 
 def shown_filters(form: TrackingForm, params) -> list[Shown]:
@@ -296,23 +326,25 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
     (« En cours et à venir ») n'en est pas un, comme pour ``active_filters`` ; la recherche non
     plus : elle reste écrite dans la barre de la liste (liste t1, V8)."""
     shown = []
+    start, end = form.cleaned_data.get("du"), form.cleaned_data.get("au")
     for name, field in form.fields.items():
         raw = (params.get(name) or "").strip()
         if not raw or name == "q" or (name == "etat" and raw == TO_PROCESS):
             continue
-        value = form.cleaned_data.get(name)
-        if isinstance(field, forms.ModelChoiceField):
-            text = str(value)
-        elif isinstance(field, forms.ChoiceField):
+        label, value, dropped = f"{field.label} :", form.cleaned_data.get(name), (name, "page")
+        if isinstance(value, date):
+            if name == "au" and start:
+                continue  # écrite avec « du »
+            label, text = _period(start, end)
+            dropped = ("du", "au", "page")
+        elif isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField):
             text = str(dict(field.choices).get(raw, raw))
-        elif isinstance(value, date):
-            text = f"{value:%d.%m.%Y}"
         else:
             text = str(value)
         rest = params.copy()
-        for gone in (name, "page"):
+        for gone in dropped:
             rest.pop(gone, None)
-        shown.append(Shown(str(field.label), text, rest.urlencode(), field.widget.is_hidden))
+        shown.append(Shown(label, text, rest.urlencode(), field.widget.is_hidden))
     return shown
 
 

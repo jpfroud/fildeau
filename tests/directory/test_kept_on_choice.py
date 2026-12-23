@@ -197,7 +197,7 @@ def test_a_contact_already_written_stays(office, lodging, written):
 
 def test_the_page_sends_what_is_written_with_each_choice(office, building):
     """Les boutons d'un choix envoient aussi ce qui l'entoure : sans cela, rien ne resterait."""
-    kept = "hx-include=\"[name='requester_id'], [name='building_id'], "
+    kept = "hx-include=\"[name='requester_id'], [name='requester_name'], [name='building_id'], "
     kept += '#picker-location, #picker-concierge"'
     url = reverse("directory:suggest", args=["immeubles"])
     proposed = office.get(url, {"street": "rue des essais"}).content.decode()

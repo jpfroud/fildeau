@@ -2,15 +2,18 @@
 
 Sans partage de fichiers (navigateur d'ordinateur sans partage), le rapport est téléchargé et le
 message prérempli s'ouvre ; avec le partage, le PDF lui est donné. Dans les deux cas, l'envoi est
-noté au journal de l'intervention. Le partage du système est simulé : l'essai ne l'ouvre pas.
+noté au journal de l'intervention, et la fiche en garde la date (R20-1). Le partage du système est
+simulé : l'essai ne l'ouvre pas. Chaque passage crée un travail déjà fait, avec son compte rendu :
+l'envoi ne se propose qu'alors (R20-2).
 """
 
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.test_billing import _detail, _token
+from tests.e2e.test_billing import _detail
 from tests.e2e.test_field import DESKTOP, PHONE
-from tests.e2e.test_planning import BASE_URL, _login, _new_request
+from tests.e2e.test_planning import BASE_URL, _login
+from tests.e2e.test_sheet_buttons import done_with_a_report
 
 pytestmark = pytest.mark.e2e
 WITHOUT_SHARE = "delete Navigator.prototype.canShare; delete Navigator.prototype.share;"
@@ -26,6 +29,14 @@ Navigator.prototype.share = function (data) {
 """
 
 
+def _kept(page: Page, number: str) -> None:
+    """La fiche garde l'envoi : tout de suite, puis page rechargée."""
+    line = page.locator("[data-report-sent]:visible")
+    expect(line).to_contain_text("Rapport envoyé le ")
+    _detail(page, number)
+    expect(line).to_contain_text("Rapport envoyé le ")
+
+
 def _journal(page: Page, number: str, noted: str) -> None:
     page.goto(f"{BASE_URL}/interventions/{number}/journal/")
     expect(page.get_by_text("Rapport envoyé").first).to_be_visible()
@@ -38,7 +49,7 @@ def test_without_sharing_the_report_is_downloaded_for_a_message(new_context, vie
     context.add_init_script(WITHOUT_SHARE)
     page = context.new_page()
     _login(page, "bureau.demo")
-    number = _new_request(page, _token())
+    number = done_with_a_report(page)
     _detail(page, number)
     with page.expect_download() as started:
         page.get_by_role("button", name="Envoyer le rapport").click()
@@ -46,6 +57,7 @@ def test_without_sharing_the_report_is_downloaded_for_a_message(new_context, vie
     expect(page.locator("[data-send-report-status]:visible")).to_have_text(
         "Rapport téléchargé : joignez-le au message qui s'ouvre."
     )
+    _kept(page, number)
     _journal(page, number, "par un message")
 
 
@@ -54,7 +66,7 @@ def test_with_sharing_the_pdf_is_given_to_the_share(new_context):
     context.add_init_script(WITH_SHARE)
     page = context.new_page()
     _login(page, "bureau.demo")
-    number = _new_request(page, _token())
+    number = done_with_a_report(page)
     _detail(page, number)
     page.get_by_role("button", name="Envoyer le rapport").click()
     expect(page.locator("[data-send-report-status]:visible")).to_have_text("Rapport partagé.")
@@ -62,7 +74,8 @@ def test_with_sharing_the_pdf_is_given_to_the_share(new_context):
     assert shared["name"] == f"rapport-{number}.pdf"
     assert shared["type"] == "application/pdf"
     assert shared["size"] > 1000
-    assert shared["title"] == f"Rapport de l'intervention {number}"
+    assert shared["title"].startswith("Rapport d'intervention, ")
+    _kept(page, number)
     _journal(page, number, "par le partage")
 
 
@@ -73,7 +86,7 @@ def test_a_signed_out_page_never_shares_the_login_page(new_context):
     context.add_init_script(WITH_SHARE)
     page = context.new_page()
     _login(page, "bureau.demo")
-    number = _new_request(page, _token())
+    number = done_with_a_report(page)
     _detail(page, number)
     context.clear_cookies()
     page.get_by_role("button", name="Envoyer le rapport").click()
@@ -83,13 +96,30 @@ def test_a_signed_out_page_never_shares_the_login_page(new_context):
     assert page.evaluate("window.sharedReport") is None
 
 
+def test_a_cut_journal_request_is_not_called_a_failure(new_context):
+    """R20-4 : sans partage, la note part avant le message ; coupée en chemin, aucun faux avis."""
+    context = new_context(viewport=PHONE)
+    context.add_init_script(WITHOUT_SHARE)
+    page = context.new_page()
+    _login(page, "bureau.demo")
+    number = done_with_a_report(page)
+    _detail(page, number)
+    page.route("**/rapport/envoye/", lambda route: route.abort())
+    with page.expect_request("**/rapport/envoye/") as noted:
+        page.get_by_role("button", name="Envoyer le rapport").click()
+    assert noted.value.method == "POST"
+    expect(page.locator("[data-send-report-status]:visible")).to_have_text(
+        "Rapport téléchargé : joignez-le au message qui s'ouvre."
+    )
+
+
 def test_a_send_the_journal_did_not_note_is_said(new_context):
     """Revue GStack (I1) : le partage fait, la note au journal refusée ; la page le dit."""
     context = new_context(viewport=PHONE)
     context.add_init_script(WITH_SHARE)
     page = context.new_page()
     _login(page, "bureau.demo")
-    number = _new_request(page, _token())
+    number = done_with_a_report(page)
     _detail(page, number)
     page.route("**/rapport/envoye/", lambda route: route.fulfill(status=500, body=""))
     page.get_by_role("button", name="Envoyer le rapport").click()

@@ -342,13 +342,14 @@ def workers_day(request):
     """Intervenants avec la journée de chacun pour le premier jour choisi (spéc. 023, US2) :
     le fragment que « Nouvelle intervention » et « Planifier » rechargent quand ce jour change.
     Depuis « Planifier » (``intervention``), ses intervenants déjà affectés restent dans la liste,
-    même désactivés (revue technique R4). N'écrit jamais rien."""
+    même désactivés (revue technique R4), et l'échéance d'un entretien dit si ce jour est après
+    (R08-9). N'écrit jamais rien."""
     intervention, assigned = None, ()
     if number := request.GET.get("intervention"):
         intervention = visible_intervention(request, number)
         assigned = list(intervention.assignments.values_list("worker", flat=True))
     form = AppointmentFields(request.GET, assigned=assigned)
-    context = {"form": form, "intervention": intervention}
+    context = {"form": form, "intervention": intervention, "day_changed": True}
     return render(request, "interventions/planning/_workers.html", context)
 
 

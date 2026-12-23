@@ -1,11 +1,15 @@
 {% load stock_ui texts %}
-{# Articles proposés au terrain (R7) : nom, famille et emplacement, stock et unité ; jamais un prix (D-290). Toucher un article ouvre le formulaire de la prise avec son unité. Sans recherche, les familles en boutons. #}
+{# Articles proposés au terrain (R7) : nom, famille et emplacement, stock et unité ; jamais un prix (D-290). Toucher un article ouvre le formulaire de la prise avec son unité. Sans recherche, les familles en boutons ; une famille ouverte montre tous ses articles, par pages (D-695). #}
 {% if results %}
+  {% if page %}{% include "interventions/billing/_pages.html" with at_top=True %}{% endif %}
   <ul class="take-results">
     {% for item, url in results %}
-      <li><a class="take-item" href="{{ url }}"><span class="take-name">{{ item.name }}</span><span class="take-meta">{{ item.family.name }}{% if item.location %}{% dot %}{{ item.location }}{% endif %}</span><span class="take-stock{% if item.is_negative %} is-negative{% endif %}">{% if item.is_negative %}Stock négatif : {% else %}Reste {% endif %}{{ item.quantity|amount:item.unit }}</span></a></li>
+      <li><a class="take-item" href="{{ url }}"><span class="take-name">{{ item.name }}</span>{% if not page %}<span class="take-meta">{{ item.family.name }}{% if item.location %}{% dot %}{{ item.location }}{% endif %}</span>{% elif item.location %}<span class="take-meta">{{ item.location }}</span>{% endif %}<span class="take-stock{% if item.is_negative %} is-negative{% endif %}">{% if item.is_negative %}Stock négatif : {% else %}Reste {% endif %}{{ item.quantity|amount:item.unit }}</span></a></li>
     {% endfor %}
   </ul>
+  {% if page %}{% include "interventions/billing/_pages.html" %}{% endif %}
+  {# Là où la liste s'arrête, pas au-dessus : en haut, la phrase sort de l'écran avant d'être utile. #}
+  {% if more %}<p class="take-more">Précisez votre recherche&nbsp;: seuls les {{ results|length }} premiers articles sont montrés.</p>{% endif %}
 {% elif families %}
   <h2 class="take-subtitle">Familles</h2>
   <ul class="take-families">{% for item, url in families %}<li><a class="take-family" href="{{ url }}">{{ item.name }}</a></li>{% endfor %}</ul>

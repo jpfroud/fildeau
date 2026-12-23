@@ -83,6 +83,7 @@ class HoursForm(forms.Form):
     day = forms.DateField(
         label="Jour",
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"required": "Indiquez le jour."},
         # Sous « Jour », dont elle parle : elle était sous « En dehors des heures de travail »
         # (relecture du Safari d'iPhone, R-24).
         help_text=(
@@ -223,11 +224,13 @@ class MaterialFields(forms.Form):
         label="Article",
         max_length=200,
         widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
+        error_messages={"required": "Indiquez l'article."},
     )
     quantity = forms.CharField(
         label="Quantité",
         max_length=12,
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+        error_messages={"required": "Indiquez la quantité."},
     )
     unit = forms.CharField(
         label="Unité",

@@ -119,7 +119,7 @@ Aucun enregistrement : le fichier est lu à la vérification, puis de nouveau à
 
 **Journal** : `import.done`, objet `import`, avec la sorte et les nombres (créées, déjà présentes), jamais une valeur du fichier ; `export.table`, objet `export`, avec le tableau, le format, les filtres et le nombre de lignes.
 
-Titres comparés sans majuscules, accents ni espaces en trop ; « Obligatoire » : une ligne sans cette valeur est une erreur. Longueurs : celles des champs des apps.
+Titres comparés sans majuscules, accents, signe final ni espaces en trop ; chaque colonne a aussi ses noms courants (`names`, D-734 : « Tél. », « Natel » et « Mobile » pour « Téléphone », « Mail » pour « E-mail », « Ville » pour « Localité », « Raison sociale » ou « Nom » et « Prénom » pour « Nom du client », « Adresse » avec le numéro à la fin pour « Rue » et « Numéro »…) ; deux colonnes du fichier pour la même : la première remplie, l'autre valeur est dite à l'aperçu ; « Obligatoire » : une ligne sans cette valeur est une erreur. Longueurs : celles des champs des apps.
 
 ### Répertoire (clients et immeubles)
 
@@ -130,6 +130,7 @@ Une ligne : un client, et au besoin un immeuble. Une même personne cliente peut
 | Type de client | oui | « Régie », « Propriétaire », « Particulier » ou « Administration publique » |
 | Nom du client | oui | 200 caractères au plus |
 | Téléphone, E-mail | non | e-mail valide |
+| Remarques | non | notes internes du client, écrites seulement sur une fiche nouvelle (D-734) |
 | Rue, Numéro, NPA, Localité | non, mais rue, NPA et localité ensemble | NPA de 4 ou 5 chiffres |
 
 - Client déjà présent : un seul client de ce type et de ce nom normalisé (`normalize.name_key`) ; plusieurs : erreur « plusieurs clients portent ce nom ».

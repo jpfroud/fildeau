@@ -1,6 +1,6 @@
 # Data Model — V1 (phase 1)
 
-Noms de code en anglais, libellés en français. Clés primaires entières auto-incrémentées. Horodatages en UTC, affichage en Europe/Zurich. Aucune suppression physique des objets métier : désactivation, statut ou marque de retrait. Les livraisons indiquent quand chaque modèle apparaît ; une migration ne fait qu'ajouter (FR-019).
+Noms de code en anglais, libellés en français. Clés primaires entières auto-incrémentées. Horodatages en UTC, affichage en Europe/Zurich. Aucune suppression physique des objets métier : désactivation, statut ou marque de retrait ; seules exceptions, dans le répertoire, une fiche à laquelle rien ne se rattache (D-784) et un occupant enregistré par erreur (D-782), avec une ligne au journal. Les livraisons indiquent quand chaque modèle apparaît ; une migration ne fait qu'ajouter (FR-019).
 
 ## L0
 
@@ -57,11 +57,11 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Person (occupant ou contact)
 
-`name`, `name_key` (nom normalisé, indexé), `phone`, `email` (facultatif), `notes`. Coordonnées corrigeables ou effaçables (FR-053) sans supprimer la personne liée aux interventions ; le journal note l'élément modifié sans ses valeurs (D-027).
+`name`, `name_key` (nom normalisé, indexé), `phone`, `email` (facultatif), `notes`. Coordonnées corrigeables ou effaçables (FR-053) sans supprimer la personne liée aux interventions ; le journal note l'élément modifié sans ses valeurs (D-027). Écrite avec le même nom et le même numéro, une personne est reprise, jamais créée deux fois (D-782).
 
 ### directory.Occupancy (occupation)
 
-`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777).
+`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777). Ses dates se corrigent (`occupancy.update` au journal), et une ligne enregistrée par erreur se retire de la base (`occupancy.remove`, avec le nom, le lieu et les dates ; D-782).
 
 ### interventions.Intervention
 

@@ -17,18 +17,20 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import back
 from apps.core.policies import access_policy
 from apps.core.seen import locked_row
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.worksites.models import Worksite
 
-from . import display, forms, queries, services
+from . import forms, queries, services
 from .models import Article, Family, StockSettings
 
 office = access_policy("office")
 direction = access_policy("direction")
 
 SEARCH_LENGTH = 100
+BACK_LABEL = "Retour au dépôt"
 
 
 def _number(value) -> int:
@@ -60,7 +62,8 @@ def _form(
     article=None,
     show_stock=False,
     stock_mode="",
-    back_label="Retour au dépôt",
+    back_label=BACK_LABEL,
+    template="stock/form.html",
 ):
     context = {
         "form": form,
@@ -74,7 +77,7 @@ def _form(
         # R-18 : un article exige une famille ; sans aucune famille, le formulaire le dit.
         "no_family": "family" in form.fields and not Family.objects.exists(),
     }
-    return render(request, "stock/form.html", context)
+    return render(request, template, context)
 
 
 # Liste --------------------------------------------------------------------------------------
@@ -132,30 +135,22 @@ def index(request):
         "field": request.user.allows("field"),
         **_page_query(q=search, famille=kept, filtre=chosen),
     }
+    # « ‹ » de la fiche d'un article et de « Nouvel article » : la même liste (R51-8).
+    back.remember(request, f"Retour à la famille « {shown.name} »" if shown else BACK_LABEL)
     return render(request, "stock/index.html", context)
 
 
 # Articles -----------------------------------------------------------------------------------
 
 
-def _initial(article: Article) -> dict:
-    threshold = article.threshold
-    return {
-        "family": article.family_id,
-        "name": article.name,
-        "unit": article.unit,
-        "threshold": "" if threshold is None else display.quantity_text(threshold),
-        "location": article.location,
-        "version": article.version,
-    }
-
-
 @office
 @require_http_methods(["GET", "POST"])
 def article_new(request):
+    back_url, back_label = back.back_to(request, reverse("stock:index"), BACK_LABEL)
     page = {
         "title": "Nouvel article",
-        "back_url": reverse("stock:index"),
+        "back_url": back_url,
+        "back_label": back_label,
         "submit": "Enregistrer l'article",
     }
     if request.method != "POST":
@@ -197,50 +192,73 @@ def article(request, pk):
         page = queries.article_movements(item, _number(request.GET.get("page")))
     else:
         page = queries.latest_article_movements(item)
+    back_url, back_label = back.back_to(request, reverse("stock:index"), BACK_LABEL)
     context = {
         "article": item,
         "page": page,
         "everything": everything,
         "all_url": base + "#stock-moves-title",
         "query": "mouvements=tout",
+        "back_url": back_url,
+        "back_label": back_label,
     }
     return render(request, "stock/article.html", context)
+
+
+def _edit_refused(request, item: Article, error: ValidationError):
+    """« Modifier l'article » après un refus du service : la fiche relue, la saisie gardée, le
+    stock et le dernier mouvement de maintenant (revue R3)."""
+    item.refresh_from_db()
+    stale = isinstance(error, services.StaleArticleError)
+    if stale and request.POST.get("version"):
+        # Page ouverte avant la mise à jour, sans empreinte (D-071) : la version à jour.
+        messages.error(request, error.message)
+        return forms.ArticleEditForm(article=item)
+    data = request.POST.copy()
+    data["last_movement"] = services.last_movement(item)
+    form = forms.ArticleEditForm(data, article=item)
+    if form.is_valid():  # sinon, l'empreinte a déjà nommé ce qui a changé entre-temps
+        form.add_error(None, services.SAME_MOMENT if stale else error)
+    return form
 
 
 @office
 @require_http_methods(["GET", "POST"])
 def article_edit(request, pk):
+    """Modifier un article. Une unité changée redemande le stock et le seuil dans la nouvelle
+    (R51-5, D-693) : HTMX ne reçoit que ces deux champs."""
     item = get_object_or_404(Article.objects.select_related("family"), pk=pk)
     page = {
         "title": "Modifier l'article",
         "back_url": reverse("stock:article", args=[item.pk]),
         "submit": "Enregistrer",
         "article": item,
+        "template": "stock/article_edit.html",
     }
     if request.method != "POST":
-        return _form(request, forms.ArticleEditForm(initial=_initial(item), unit=item.unit), **page)
-    form = forms.ArticleEditForm(request.POST, unit=item.unit)
+        if request.htmx:
+            form = forms.ArticleEditForm(article=item, unit=request.GET.get("unit", ""))
+            return render(request, "stock/_unit_fields.html", {"form": form})
+        return _form(request, forms.ArticleEditForm(article=item), **page)
+    form = forms.ArticleEditForm(request.POST, article=item)
     if form.is_valid():
         data = form.cleaned_data
+        opened = request.POST.get("version")  # seulement une page d'avant la mise à jour (D-071)
         try:
             changed = services.update_article(
                 item,
                 actor=request.user,
-                version=data["version"],
+                version=_number(opened) if opened else item.version,
                 family=data["family"],
                 name=data["name"],
                 unit=data["unit"],
                 threshold=data["threshold"],
                 location=data["location"],
-            )
-        except services.StaleArticleError as error:
-            item.refresh_from_db()
-            messages.error(request, error.message)
-            return _form(
-                request, forms.ArticleEditForm(initial=_initial(item), unit=item.unit), **page
+                counted=data.get("stock"),
+                seen=data.get("last_movement"),
             )
         except ValidationError as error:
-            form.add_error(None, error)
+            form = _edit_refused(request, item, error)
         else:
             messages.success(
                 request, "Article modifié." if changed else "Aucun changement à enregistrer."
@@ -423,6 +441,7 @@ def count(request, pk):
 
 @office
 @require_GET
+@back.remembered("Retour aux mouvements")
 def movements(request):
     """Tous les mouvements (FR-020) : filtres par type et par chantier, 50 par page."""
     types = {key: (kind, label) for key, kind, label in queries.MOVEMENT_TYPES}
@@ -458,7 +477,7 @@ def movements(request):
     context = {
         "page": page,
         "filters": filters,
-        # Jusqu'à 1023 px, les mêmes filtres dans une liste (relecture du 22.12.2026).
+        # Au téléphone, les mêmes filtres dans une liste (R51-9).
         "type_choices": [("", "Tous", sum(counts.values()))]
         + [(name, label, counts.get(value, 0)) for name, (value, label) in types.items()],
         "type_key": key,
@@ -484,11 +503,11 @@ def stock_settings(request):
     data = request.POST if request.method == "POST" else None
     form = forms.SettingsForm(data, initial={"notify_each_take": current.notify_each_take})
     if form.is_bound and form.is_valid():
-        changed = services.update_settings(
+        if services.update_settings(
             actor=request.user, notify_each_take=form.cleaned_data["notify_each_take"]
-        )
-        messages.success(
-            request, "Réglage enregistré." if changed else "Aucun changement à enregistrer."
-        )
+        ):
+            messages.success(request, "Réglage enregistré.")
+        else:
+            messages.info(request, "Aucune modification.")
         return redirect("stock:settings")
     return render(request, "stock/settings.html", {"form": form, "setting": current})

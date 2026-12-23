@@ -56,7 +56,7 @@ def test_the_requester_sheet_shows_its_kind_and_contact_details_in_cards(office)
     assert 'href="tel:0220000000"' in page and "022 000 00 00" in page
     assert 'href="mailto:contact@example.com"' in page
     assert "Rue de l&#x27;Exemple 1<br>1200 Genève" in page
-    assert 'name="name"' not in page and "<form" not in page.split("<main", 1)[1]
+    assert 'name="name"' not in page and 'name="phone"' not in page  # sa correction a sa page
     assert reverse("directory:requester_update", args=[regie.pk]) in page
 
 
@@ -180,4 +180,4 @@ def test_a_new_intervention_starts_from_the_sheet_of_an_agency_a_building_or_a_d
     # Une seule action principale sur la fiche d'un logement.
     page = _page(office, "location", dwelling.pk)
     occupant = reverse("directory:occupant", args=[dwelling.pk])
-    assert f'<a class="button secondary" href="{occupant}">Nouvel occupant</a>' in page
+    assert f'<a class="button secondary i-user" href="{occupant}">Nouvel occupant</a>' in page

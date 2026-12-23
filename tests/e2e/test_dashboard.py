@@ -53,17 +53,23 @@ FULL = {
     ".doc-recent ul": 3,
 }
 # Sur un écran assez haut, deux lignes de plus par bloc (MORE_ROWS de interventions/extensions.py,
-# décision 30, look-c n° 11) : la page tient encore.
+# décision 30, look-c n° 11), à droite d'abord : la page tient encore.
+DESK_900 = {"width": 1440, "height": 900}
+FULL_900 = FULL | {".dash-urgent ul.dash-rows": 4, "ul.ws-deadline-rows": 5}
 DESK_TALL = {"width": 1440, "height": 1000}
 FULL_TALL = {selector: count + 2 for selector, count in FULL.items()}
-# Copie les lignes montrées d'une liste jusqu'à ``count`` ; rend le nombre de lignes montrées
-# (celles d'un écran plus haut restent cachées).
+# 1920 × 1080, moins le haut du navigateur : les échéances d'abord, à côté du planning (D-726).
+DESK_WIDE = {"width": 1920, "height": 950}
+FULL_WIDE = FULL | {"ul.ws-deadline-rows": 5}
+# Copie les lignes montrées d'une liste jusqu'à ``count`` (et le dit à la feuille de style) ; rend
+# le nombre de lignes montrées (celles d'un écran plus haut restent cachées).
 FILL = """(list, count) => {
   const shown = () => [...list.children].filter((row) => getComputedStyle(row).display !== 'none');
   const rows = shown();
   while (rows.length && shown().length < count) {
     list.append(rows[shown().length % rows.length].cloneNode(true));
   }
+  list.className = list.className.replace(/lines-\\d+/, `lines-${list.children.length}`);
   return shown().length;
 }"""
 # Le planning de même : ``count`` lignes copiées ou retirées, un rendez-vous chacune.
@@ -83,6 +89,7 @@ MEASURE = """() => {
   const deadlines = document.querySelector('.home-desk ul.ws-deadline-rows');
   const frame = document.querySelector('.dash-planning .table-wrap');
   return {
+    base: parseFloat(getComputedStyle(document.documentElement).fontSize),
     page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
     planning: [box('.dash-planning').top, box('.dash-planning').bottom],
     rows: box('.dash-planning tbody').bottom,
@@ -101,6 +108,12 @@ MEASURE = """() => {
       return [r.width, r.height];
     }),
   };
+}"""
+# Le rappel de la double authentification reste à l'accueil jusqu'à l'activation (D-720) ; un compte
+# du bureau l'active dans ses premiers jours : « un seul écran » (D-138) se mesure donc sans lui.
+WITHOUT_REMINDER = """() => {
+  const link = document.querySelector('ul.messages a[href="/profil/double-authentification/"]');
+  if (link) link.closest('[role="status"]').remove();
 }"""
 # Urgente envoyée, sans réponse : le rendez-vous le plus long à côté de la pastille la plus longue.
 LONGEST_URGENT = """(list) => {
@@ -226,7 +239,10 @@ def _urgent_request(page: Page, token: str) -> str:
     return NUMBER.search(page.url).group(1)
 
 
-@pytest.mark.parametrize(("size", "full"), [(DESK_720, FULL), (DESK_TALL, FULL_TALL)])
+@pytest.mark.parametrize(
+    ("size", "full"),
+    [(DESK_720, FULL), (DESK_900, FULL_900), (DESK_TALL, FULL_TALL), (DESK_WIDE, FULL_WIDE)],
+)
 def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     page: Page, size: dict, full: dict
 ):
@@ -242,6 +258,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     _document(page, f"/chantiers/{number}/", token)
 
     page.goto(f"{BASE_URL}/")
+    page.evaluate(WITHOUT_REMINDER)
     # Celles du navigateur d'essai, plus larges, mettent le titre des urgentes sur deux lignes
     # (D-730) : la page ne tient dans 1280 × 720 qu'avec les lettres d'un vrai écran.
     page.evaluate(REAL_LETTERS)
@@ -256,7 +273,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     planning.evaluate(FILL_PLANNING, PLANNING_ROWS)
     sizes = page.evaluate(MEASURE)
     # Rien ne défile sur 1280 × 720 (D-138), ni sur un écran haut avec ses deux lignes de plus par
-    # bloc, et les six employés se voient en entier (D-454).
+    # bloc, ni sur un grand écran, et les six employés se voient en entier (D-454).
     assert sizes["page"][0] <= size["width"], sizes
     assert sizes["page"][1] <= size["height"], sizes
     assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
@@ -265,9 +282,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     assert sizes["deadlines"] <= sizes["side"][1], sizes
     # Le titre des urgentes tient sur une ligne, son nombre entier avant le chevron (D-207) ;
     # sur un écran haut, le chevron se cache quand toutes les urgentes sont montrées.
-    assert sizes["title"] <= 28, sizes
+    assert sizes["title"] <= 1.75 * sizes["base"], sizes
     assert sizes["chevron"] is None or sizes["count"] <= sizes["chevron"] + 0.5, sizes
-    assert size == DESK_TALL or sizes["chevron"] is not None, sizes
+    assert size["width"] == 1440 or sizes["chevron"] is not None, sizes
     # Chevrons « Voir tout » de la colonne : au moins 24 × 24 px (WCAG 2.5.8).
     assert sizes["targets"], sizes
     for width, height in sizes["targets"]:
@@ -276,9 +293,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     # planning grandissent d'autant, aucune échéance n'est coupée (I-18, D-454).
     desk.locator(".dash-urgent ul.dash-rows").evaluate(LONGEST_URGENT)
     longer = page.evaluate(MEASURE)
-    # Sur l'écran haut de 1 440 px (décision 30 de look-c), la colonne de droite est assez large
-    # pour garder ces textes sur une ligne : rien n'a à grandir, rien n'est coupé.
-    assert size == DESK_TALL or longer["side"][1] > sizes["side"][1], longer
+    # Dès 1 440 px (décision 30 de look-c), la colonne de droite est assez large pour garder ces
+    # textes sur une ligne : rien n'a à grandir, rien n'est coupé.
+    assert size != DESK_720 or longer["side"][1] > sizes["side"][1], longer
     assert longer["deadlines"] <= longer["side"][1], longer
     assert longer["side"] == pytest.approx(longer["planning"], abs=1), longer
     # Plus d'employés : la carte grandit et la page défile, aucune ligne coupée ni cachée (D-454).

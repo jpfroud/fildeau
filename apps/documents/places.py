@@ -114,7 +114,7 @@ def describe(target) -> Place:
 
 def _buildings(typed: str):
     """L'adresse ou la régie ; chaque mot commence un mot de l'une ou de l'autre."""
-    found = Building.objects.select_related("managing_agency").order_by("normalized_key")
+    found = Building.objects.select_related("managing_agency").listed()
     for word in normalize.tokens(typed):
         found = found.filter(
             starting_with("normalized_key", normalize.address_tokens(word))

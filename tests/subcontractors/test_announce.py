@@ -272,3 +272,29 @@ def test_the_announce_ignores_moment_fields_added_by_hand(
     his_step.refresh_from_db()
     assert his_step.announced_end == end
     assert (his_step.slot, his_step.start_time, his_step.end_time) == ("journee", None, None)
+
+
+# --- Jamais avant le début de l'étape (recette R39-5, D-685) ---------------------------------
+
+
+def test_an_end_before_the_step_starts_is_refused(
+    subcontractor_client, site, bureau, subcontractor
+):
+    """Une étape du 19 au 26 acceptait « fin le 15 »."""
+    start, end = today() + timedelta(days=10), today() + timedelta(days=17)
+    step = make.step(site, bureau, label="Peinture", start=start, end=end, team=[subcontractor])
+    address = announce_url(site, step)
+    assert f"À partir du {start:%d.%m.%Y}" in text(subcontractor_client.get(address))
+    early = subcontractor_client.post(address, {"fin": (start - timedelta(days=1)).isoformat()})
+    assert early.status_code == 200
+    assert (
+        f"L'étape commence le {start:%d.%m.%Y} : choisissez ce jour ou un jour plus tard."
+        in text(early)
+    )
+    step.refresh_from_db()
+    assert step.announced_end is None
+    with pytest.raises(ValidationError, match="L'étape commence le"):
+        worksite_services.announce_end(step, actor=subcontractor, end=start - timedelta(days=1))
+    assert subcontractor_client.post(address, {"fin": start.isoformat()}).status_code == 302
+    step.refresh_from_db()
+    assert step.announced_end == start

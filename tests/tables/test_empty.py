@@ -33,6 +33,10 @@ def test_with_nothing_at_all_each_table_says_nothing_yet(boss, slug):
         page = _page(boss, table, **params)
         assert escape(table.nothing) in page
         assert escape(table.empty) not in page
+    # La carte des listes vides mène à la première saisie (recette, P50-9).
+    route, label = table.start
+    start = f'<a class="button secondary" href="{reverse(route)}">{label}</a></div>'
+    assert start in _page(boss, table)
 
 
 def test_no_order_never_says_that_everything_has_its_work_order(boss, bureau):
@@ -58,6 +62,7 @@ def test_lines_hidden_by_the_filters_are_said_so(boss, bureau, team_hours):
         page = _page(boss, table, q=NONE)
         assert escape(table.empty) in page, table.slug
         assert escape(table.nothing) not in page, table.slug
+        assert table.start[1] not in page.partition('<div class="card empty-state"')[2], table.slug
 
 
 def test_a_table_with_lines_reads_nothing_more(boss, bureau, django_assert_max_num_queries):

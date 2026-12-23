@@ -1,4 +1,4 @@
-{# Aperçu de l'import (US6, research.md R4) : refus, fichier illisible, nombres, annonces, erreurs ligne par ligne (200 montrées avec leur total), puis « Importer » seulement sans erreur. #}
+{% load texts %}{# Aperçu de l'import (US6, research.md R4) : refus, fichier illisible, nombres, annonces, erreurs ligne par ligne (200 montrées avec leur total), puis « Importer » seulement sans erreur. #}
 {# Aucun fichier, ou un fichier vide (constat P43-4) : la tuile revient à sa place avec son message ; rien d'autre n'est à montrer. #}
 {% if request.htmx and form.fichier.errors %}<div class="field has-error" id="champ-fichier" hx-swap-oob="true">{{ form.fichier.as_field_group }}</div>{% endif %}
 {% if request.htmx %}{% for reason in form.sorte.errors %}<p class="tbl-empty" role="alert">{{ reason }}</p>{% endfor %}{% endif %}
@@ -6,22 +6,23 @@
 {% if preview %}
   {% if preview.refusal %}<p class="tbl-empty" role="alert">{{ preview.refusal }}</p>{% endif %}
   {% if preview.file_error %}
-    <p class="tbl-empty" role="alert">{{ preview.file_error }}</p>
+    <p class="tbl-empty" role="alert">{{ preview.file_error }}{% if models %} Recopiez vos lignes dans le modèle : {% for url, name in models %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}{% endif %}</p>
   {% else %}
     <ul class="summary tbl-import-counts">
       <li>À créer : <strong>{{ preview.new|length }}</strong></li>
       <li>Déjà présentes : <strong>{{ preview.already }}</strong></li>
       <li>Erreurs : <strong>{{ preview.errors|length }}</strong></li>
     </ul>
+    {# R56-12 : ce que le fichier a de plus que l'import, dit avant d'importer. #}
+    {% if preview.ignored or preview.left %}<div class="notice tbl-import-left">{% if preview.ignored %}<p>{{ preview.ignored_text }}</p>{% endif %}{% for line in preview.left %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
     {% for line in preview.announced %}<p>{{ line }}</p>{% endfor %}
     {% if preview.stopped %}<p>{{ stopped_text }}</p>{% endif %}
     {% if preview.errors %}
-      <div class="table-wrap tbl-frame" role="region" aria-labelledby="apercu-erreurs" tabindex="0">
-      <table class="tbl tbl-import-errors">
-        <caption id="apercu-erreurs">Erreurs à corriger dans le fichier{% if preview.errors|length > preview.shown|length %} ({{ preview.shown|length }} montrées sur {{ preview.errors|length }}){% endif %} : rien n'est importé tant qu'il en reste.</caption>
-        <thead><tr><th scope="col">Ligne</th><th scope="col">Colonne</th><th scope="col">Raison</th></tr></thead>
-        <tbody>{% for item in preview.shown %}<tr><th scope="row">{{ item.number }}</th><td>{{ item.column|default:"—" }}</td><td>{{ item.reason }}</td></tr>{% endfor %}</tbody>
-      </table>
+      {# R56-7 : la ligne, la personne et la valeur lue, à retrouver dans le fichier ; l'encadré rouge commun. #}
+      <div class="errors tbl-import-errors">
+        <p>Corrigez votre fichier, puis choisissez-le de nouveau. Rien n'est importé tant qu'il reste une erreur.</p>
+        <ul>{% for item in preview.shown %}<li>{{ item.text|dotted }}</li>{% endfor %}</ul>
+        {% if preview.errors|length > preview.shown|length %}<p>{{ preview.shown|length }} erreurs montrées sur {{ preview.errors|length }}.</p>{% endif %}
       </div>
     {% elif preview.token %}
       <input type="hidden" name="jeton" value="{{ preview.token }}">

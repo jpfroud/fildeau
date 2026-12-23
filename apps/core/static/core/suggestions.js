@@ -10,7 +10,7 @@
   var pressed = false; // le doigt ou le bouton de la souris est posé
   var last = null; // la liste du dernier champ
   var leaving = []; // les listes à fermer, une fois le geste fini
-  var taken = false; // une ligne prise au clavier : la suite se lit au clavier aussi
+  var taken = ""; // le sélecteur dont une ligne est prise au clavier : la suite s'y lit aussi
 
   /* La liste d'un champ : ce que HTMX remplit pendant la frappe. */
   function listOf(field) {
@@ -141,7 +141,8 @@
     if (event.key === "Enter") {
       if (line) {
         event.preventDefault();
-        taken = folds(list);
+        var from = list.closest(".picker");
+        taken = folds(list) && from ? from.id : "";
         line.click();
       } else if (folds(list)) {
         event.preventDefault();
@@ -186,12 +187,13 @@
       list.hidden = linesOf(list).length > 0 && elsewhere(list);
       return;
     }
-    // Ligne prise au clavier : le champ a disparu avec elle, « Changer » prend sa place.
+    // Ligne prise au clavier : le champ a disparu avec elle, « Changer » prend sa place. Les autres
+    // sélecteurs de la même réponse (le lieu, après son immeuble) ne prennent pas le clavier.
     var picker = event.target;
-    if (!taken || !picker.matches || !picker.matches(".picker")) {
+    if (!taken || picker.id !== taken) {
       return;
     }
-    taken = false;
+    taken = "";
     var change = picker.querySelector("button");
     if (change && document.activeElement === document.body) {
       change.focus();

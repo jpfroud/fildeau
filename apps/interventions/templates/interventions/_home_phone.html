@@ -85,6 +85,11 @@
           </ul>
         {% else %}
           <p>Rien de prévu aujourd'hui.</p>
+          {% with next=field_lists.next_step %}{% if next %}
+            {# Rien aujourd'hui : sa prochaine étape, sans passer par « À venir » (recette R39-3, R39-4 ; D-802). #}
+            <h2 id="prochaine-etape"><span>Votre prochaine étape&nbsp;: <span class="nobr">{{ next.day|short_period:next.day }}</span></span></h2>
+            <ul class="field-list">{% include "interventions/field/_site_card.html" with card=next %}</ul>
+          {% endif %}{% endwith %}
         {% endif %}
       </div>
       {% if field_lists.late or field_lists.sites_late %}

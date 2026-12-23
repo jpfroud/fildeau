@@ -184,7 +184,7 @@ def test_the_same_duration_never_asks_again(boss, direction, old):
     purge.save_retention(2, actor=direction)
     response = boss.post(URL, {"retention_years": "2"}, follow=True)
     assert response.redirect_chain == [(URL, 302)]
-    assert "Rien n&#x27;a changé." in response.content.decode()
+    assert "Aucune modification." in response.content.decode()
 
 
 def test_without_a_duration_the_night_erases_nothing(boss, old):

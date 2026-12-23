@@ -77,7 +77,6 @@ def test_an_opening_arrow_has_one_size(sheet):
 
 # Mots écrits par la feuille de style qui ne servent qu'à l'écran.
 SCREEN_WORDS = (
-    ".tbl-export-more > summary::after",
     ".tbl-filters .tbl-check::before",
     ".picked-item--refused::after",  # une photo refusée, avant l'envoi (D-682)
 )

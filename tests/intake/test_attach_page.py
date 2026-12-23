@@ -249,3 +249,17 @@ def test_a_technician_never_attaches_nor_reads_the_contact(login_client, technic
     assert _attach(client, read_order, "2026-0001", add_contact="on").status_code == 403
     read_order.refresh_from_db()
     assert read_order.status == OrderStatus.A_TRAITER
+
+
+def test_a_refused_choice_is_marked_like_the_other_fields(office, deposit, bureau):
+    """R06-9 : sans choix, le groupe est marqué refusé et son message lui est lié, pour que le choix
+    les fasse partir (règle de ``refused.js``)."""
+    order = deposit()
+    factories.intervention(bureau)
+    sent = {"demande": ""}  # envoyé sans choix (un envoi vide laisse le formulaire non lié)
+    page = office.post(reverse("intake:attach", args=[order.pk]), sent).content.decode()
+    assert 'intake-pick" aria-invalid="true" aria-describedby="demande-error"' in page
+    assert (
+        '<div class="errors" id="demande-error"><p>Choisissez l&#x27;intervention.</p></div>'
+        in page
+    )

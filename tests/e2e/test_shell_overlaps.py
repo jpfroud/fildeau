@@ -85,7 +85,9 @@ BOXES = """() => {
     return {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
   };
   const brand = document.querySelector('.site-header .brand');
+  // La goutte cachée du plus petit téléphone (D-716) n'a pas de boîte : elle ne compte pas.
   const parts = [brand, ...brand.querySelectorAll('.brand-logo, .brand-mark, .brand-name')]
+    .filter((element) => element.getClientRects().length)
     .filter((element) => !element.classList.contains('visually-hidden'))
     .map(box);
   const union = parts.reduce((a, b) => ({

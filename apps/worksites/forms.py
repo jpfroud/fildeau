@@ -38,7 +38,7 @@ from apps.interventions.forms import (
 )
 from apps.interventions.forms_field import PHOTO_TYPES
 
-from . import services
+from . import crew, services, shift
 from .models import (
     MAX_AMOUNT,
     MAX_ANNOUNCE_NOTE,
@@ -500,11 +500,15 @@ class StepForm(SeenMixin, forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
 
-    def __init__(self, *args, keep=(), moment=None, started=False, suggestions=(), **kwargs):
+    def __init__(
+        self, *args, keep=(), moment=None, started=False, suggestions=(), step=None, **kwargs
+    ):
         """``moment`` : celui de l'étape modifiée, gardé si l'envoi ne le porte pas (page ouverte
         avant la mise en ligne du moment, D-071) ; ``started`` : l'étape a commencé (FR-002) ;
-        ``suggestions`` : les étapes habituelles pas encore sur le chantier (lot L5, D-413)."""
+        ``suggestions`` : les étapes habituelles pas encore sur le chantier (lot L5, D-413) ;
+        ``step`` : l'étape modifiée, qui ne compte pas dans ce que chacun a déjà (D-684)."""
         super().__init__(*args, **kwargs)
+        self.step = step
         self.fields["team"].queryset = step_people(keep)
         self.kept_moment = moment or StepMoment()
         if started:
@@ -520,6 +524,34 @@ class StepForm(SeenMixin, forms.Form):
                 "Choisissez ci-dessous une étape habituelle pas encore créée, ou tapez un autre "
                 "nom. " + TEAM_READS
             )
+
+    def period(self) -> tuple[date, date] | None:
+        """Les deux dates montrées, si elles font une période : ce que chacun a déjà pendant ces
+        jours se lit sous son nom (R46-2, D-684)."""
+        dates = []
+        for name in ("start_date", "end_date"):
+            try:
+                dates.append(self.fields[name].to_python(self[name].value()))
+            except ValidationError:
+                return None
+        return tuple(dates) if crew.readable(*dates) else None
+
+    def team_groups(self) -> list[tuple[str, list[tuple]]]:
+        """La liste de l'équipe, chaque case avec ce que la personne a déjà entre les deux dates :
+        les employés, puis les sous-traitants avec leur entreprise (R39-2). Lectures en nombre
+        fixe, quel que soit le nombre de personnes."""
+        people = {person.pk: person for person in self.fields["team"].queryset}
+        period = self.period()
+        lines = crew.plans(people.values(), *period, besides=self.step) if period else {}
+        groups: dict[str, list[tuple]] = {"": [], "Sous-traitants": []}
+        for choice in self["team"]:
+            person = people[int(str(choice.data["value"]))]
+            shown = list(lines.get(person.pk, []))
+            if person.is_subcontractor and period and person.access_ends_on < period[1]:
+                shown.insert(0, f"Accès jusqu'au {person.access_ends_on:%d.%m.%Y}")
+            group = groups["Sous-traitants" if person.is_subcontractor else ""]
+            group.append((choice, shown))
+        return [(title, rows) for title, rows in groups.items() if rows]
 
     @staticmethod
     def initial_for(step) -> dict:
@@ -553,6 +585,43 @@ class StepForm(SeenMixin, forms.Form):
             moment = (cleaned.get("slot", ""), cleaned.get("start_time"), cleaned.get("end_time"))
             for name, message in slot_errors(*moment, noun="moment").items():
                 self.add_error(name, message)
+        return cleaned
+
+
+class ShiftForm(forms.Form):
+    """« Décaler la suite » (R32-1, D-801) : l'étape à déplacer et son nouveau début ; les
+    suivantes suivent. ``vu`` : l'aperçu que la page a montré, seul enregistré."""
+
+    etape = forms.TypedChoiceField(
+        label="Étape à déplacer",
+        coerce=int,
+        error_messages={
+            "required": "Choisissez une étape de la liste.",
+            "invalid_choice": "Choisissez une étape de la liste.",
+        },
+        help_text="Les étapes suivantes se décalent d'autant de jours de travail.",
+    )
+    debut = forms.DateField(
+        label="Nouveau début",
+        widget=DATE_INPUT,
+        error_messages={"required": "Indiquez le nouveau début.", "invalid": "Date invalide."},
+    )
+    vu = forms.CharField(required=False)
+
+    def __init__(self, *args, steps, **kwargs):
+        """``steps`` : celles qui ne sont pas terminées, avec leur rang (``shift.waiting``)."""
+        super().__init__(*args, **kwargs)
+        self.steps = {step.pk: step for _, step in steps}
+        # Son début actuel entre parenthèses, court : la liste fermée se lit entière au téléphone.
+        self.fields["etape"].choices = [
+            (step.pk, f"{rank}. {step.label} ({step.start_date:%d.%m})") for rank, step in steps
+        ]
+
+    def clean(self):
+        cleaned = super().clean()
+        step, start = self.steps.get(cleaned.get("etape")), cleaned.get("debut")
+        if step and start and abs((start - step.start_date).days) > shift.MAX_SHIFT:
+            self.add_error("debut", "Choisissez une date à moins d'un an du début actuel.")
         return cleaned
 
 
@@ -738,9 +807,16 @@ class AnnounceForm(SeenMixin, forms.Form):
         help_text="200 caractères au plus.",
     )
 
+    def __init__(self, *args, step, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.step = step
+        if step.start_date > timezone.localdate():
+            text = "À partir du {:%d.%m.%Y}, début de l'étape, et dans l'année qui vient."
+            self.fields["fin"].help_text = text.format(step.start_date)
+
     def clean_fin(self):
         end = self.cleaned_data["fin"]
-        services.check_announced_end(end, timezone.localdate())
+        services.check_announced_end(self.step, end, timezone.localdate())
         return end
 
 

@@ -1,10 +1,13 @@
 """Aperçu du rythme pendant la saisie (FR-002, T015, revue technique R15)."""
 
+import datetime
 import re
+from html import unescape
 
 import pytest
 from django.urls import reverse
 
+from apps.maintenance import forms
 from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
@@ -43,6 +46,27 @@ def test_a_creation_day_already_come_says_tomorrow_morning(login_client, bureau,
     assert "Échéance le <strong>01.08.2027</strong> · demande prévue le 02.07.2027" in tomorrow
 
 
+def test_a_past_date_is_refused_with_the_words_of_the_form(login_client, bureau, today):
+    """R08-7 : l'aperçu ne promet plus une demande que l'enregistrement refuse ; il dit quoi
+    mettre pour une visite en retard."""
+    office = login_client(bureau)
+    page = _preview(office, next_due="2027-06-30")
+    assert forms.PAST_DUE in unescape(page) and "Tous les 6 mois" in page
+    assert "demande" not in page and "<ol" not in page
+    assert forms.PAST_DUE not in unescape(_preview(office, next_due=today.isoformat()))
+
+
+def test_a_late_rule_left_unchanged_is_not_refused(login_client, bureau, today):
+    """« Modifier » un entretien dont la demande est en retard : sa date, passée, reste la sienne
+    tant que le rythme ne change pas, dans l'aperçu comme à l'enregistrement."""
+    rule = factories.maintenance_rule(
+        bureau, first_due=datetime.date(2027, 6, 30), counts_from=datetime.date(2027, 6, 1)
+    )
+    page = _preview(login_client(bureau), next_due="2027-06-30", entretien=str(rule.pk))
+    assert "Échéance le <strong>30.06.2027</strong>" in page
+    assert forms.PAST_DUE not in unescape(page)
+
+
 def test_incomplete_or_wrong_values_give_a_plain_hint(login_client, bureau, today):
     office = login_client(bureau)
     for values in ({}, {**FIVE, "every": "0"}, {**FIVE, "next_due": "demain"}):
@@ -58,8 +82,6 @@ def test_an_end_before_the_next_due_is_said(login_client, bureau, today):
 
 def test_the_edit_preview_keeps_the_month_end_series(login_client, bureau, today):
     """Rythme et échéance inchangés : la série de l'entretien, pas une nouvelle depuis le 30."""
-    import datetime
-
     rule = factories.maintenance_rule(
         bureau,
         every=1,

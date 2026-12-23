@@ -67,6 +67,13 @@ def test_each_error_is_tied_to_its_field(office):
         assert described & fields.error_ids, name
 
 
+def test_a_wrong_email_is_named_like_its_field(office):
+    """« E-mail », pas « courriel » (constat R05-4) ; le même message dans toute l'application."""
+    page = office.post(URL, {**PHONE_CALL, "requester_email": "client@exemple"}).content.decode()
+    assert "Écrivez une adresse e-mail valide, par exemple nom@example.com." in page
+    assert "courriel" not in page
+
+
 def test_the_common_place_says_it_offers_a_list(office):
     """« Emplacement » d'une partie commune : une aide dit qu'il propose une liste (R05-2)."""
     page = office.get(URL).content.decode()

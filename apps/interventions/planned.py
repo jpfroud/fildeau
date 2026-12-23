@@ -21,6 +21,9 @@ from . import planning, sites
 from .appointments import Appointment, AppointmentSlot, long_date, overlapping_days
 from .models import Assignment, Meeting, MeetingKind
 
+# Sortes de travail (``Planned.key``, ``Work.kind``) : les compter, ou en laisser un de côté.
+INTERVENTION, MEETING, STEP = "intervention", "meeting", "step"
+
 
 @dataclass(frozen=True)
 class Work:
@@ -30,6 +33,7 @@ class Work:
     label: str
     days: tuple[date, ...]
     url: str
+    kind: str = ""
 
     @property
     def when(self) -> str:
@@ -41,16 +45,18 @@ class Work:
 
 @dataclass(frozen=True)
 class Planned:
-    """Un travail prévu d'une personne : ce qu'il est, son créneau et sa page."""
+    """Un travail prévu d'une personne : ce qu'il est, son créneau, sa page, puis sa sorte et son
+    identifiant."""
 
     label: str
     span: Appointment
     url: str
+    key: tuple[str, int] = ("", 0)
 
     def during(self, span: Appointment) -> Work | None:
         """Ses jours pendant ce créneau ; rien s'il ne le touche pas (demi-journées comprises)."""
         days = overlapping_days(span, self.span)
-        return Work(self.label, tuple(days), self.url) if days else None
+        return Work(self.label, tuple(days), self.url, self.key[0]) if days else None
 
 
 def _step(span: sites.SiteSpan) -> Planned:
@@ -59,6 +65,7 @@ def _step(span: sites.SiteSpan) -> Planned:
         f"l'étape « {span.step} » du chantier {span.number}",
         Appointment(span.start, span.end, AppointmentSlot.JOURNEE),
         span.url,
+        (STEP, span.key),
     )
 
 
@@ -87,6 +94,7 @@ def planned_work(worker_ids: Iterable[int], start: date, end: date) -> dict[int,
                 f"l'intervention {intervention.number}",
                 Appointment.of(intervention),
                 reverse("interventions:detail", args=[intervention.number]),
+                (INTERVENTION, intervention.pk),
             )
         )
     links = (
@@ -106,6 +114,7 @@ def planned_work(worker_ids: Iterable[int], start: date, end: date) -> dict[int,
                 f"le rendez-vous « {link.meeting.title} »",
                 link.meeting.span(),
                 reverse("planning:meeting", args=[link.meeting_id]),
+                (MEETING, link.meeting_id),
             )
         )
     for span in sites.provider().spans(start, end, today=timezone.localdate()):

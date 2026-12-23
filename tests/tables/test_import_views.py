@@ -92,7 +92,7 @@ def test_check_shows_each_error_and_no_import_button(boss):
     response = _check(boss, ("Joints", "Joint", "pièce", "-1"))
     page = response.content.decode()
     assert response.status_code == 200
-    assert "Stock de départ" in page and "La quantité doit être 0 ou plus." in page
+    assert "Stock de départ « -1 » : la quantité doit être 0 ou plus</li>" in page
     assert "Importer</button>" not in page and 'name="jeton"' not in page
     assert not Article.objects.exists()
 
@@ -107,7 +107,7 @@ def test_check_then_import_creates_the_lines_and_says_so(boss):
     data = {"sorte": "articles", "fichier": _articles(*ROWS), "jeton": token}
     response = boss.post(reverse("tables:import_run"), data, follow=True)
     assert response.redirect_chain[-1][0] == reverse("tables:import")
-    assert "2 articles créés, 0 déjà présents" in response.content.decode()
+    assert "2 articles créés, 0 déjà présent" in response.content.decode()
     assert Article.objects.count() == 2
 
 

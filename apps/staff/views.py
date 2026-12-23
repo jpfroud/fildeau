@@ -43,6 +43,7 @@ from . import (
     photos,
     presence,
     purge,
+    readiness,
     schedules,
 )
 from .employees import FIELDS, employee_of, save_employee
@@ -89,6 +90,8 @@ class Row:
     user: object
     employee: object
     state: presence.Presence
+    # « Jamais connecté » ou « Alertes pas activées » (constat P50-2) ; vide sinon.
+    note: str = ""
 
     @property
     def photo_url(self) -> str:
@@ -144,7 +147,8 @@ def employee_list(request):
     states = presence.presences(users, _today(), at=timezone.localtime())
     # Rangées de la maquette (D-201) : identifiant, connexion et double authentification sont
     # dans « Compte et accès ».
-    rows = [Row(user, employee_of(user), states[user.pk]) for user in users]
+    notes = readiness.notes(users)
+    rows = [Row(user, employee_of(user), states[user.pk], notes.get(user.pk, "")) for user in users]
     return render(
         request,
         "staff/employee_list.html",
@@ -170,6 +174,7 @@ def employee_detail(request, pk):
             "employee": employee,
             "photo_url": photos.url(employee),
             "state": presence.presence(user, today, at=timezone.localtime()),
+            "note": readiness.notes([user]).get(user.pk, ""),
             "direction": _is_direction(request),
             "balance": balance.balance(user.pk, today.year),
             "pending_rows": _rows(
@@ -992,7 +997,7 @@ def holidays_settings(request):
     elif changed:
         messages.success(request, "Jours fériés enregistrés.")
     else:
-        messages.info(request, "Rien n'a changé.")
+        messages.info(request, "Aucune modification.")
     return redirect(f"{reverse('staff:holidays')}?annee={year}")
 
 
@@ -1084,7 +1089,7 @@ def retention(request):
         if purge.save_retention(years, actor=request.user):
             messages.success(request, "Durée de conservation enregistrée.")
         else:
-            messages.info(request, "Rien n'a changé.")
+            messages.info(request, "Aucune modification.")
         return redirect("staff:retention")
     context = {"form": form, "tonight": purge.coming(saved), "last": purge.last_erasure()}
     return render(request, "staff/retention.html", context)

@@ -31,7 +31,11 @@ class OvertimeForm(OnceForm):
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
-    duration = DurationField(label="Durée", help_text=unbroken("De 5 min à 12 h, par 5 minutes."))
+    duration = DurationField(
+        label="Durée",
+        help_text=unbroken("De 5 min à 12 h, par 5 minutes."),
+        error_messages={"required": "Indiquez la durée."},
+    )
     worksite = SiteChoice(
         label="Chantier",
         required=False,

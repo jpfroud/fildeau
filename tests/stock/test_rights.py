@@ -55,8 +55,10 @@ def test_an_account_that_never_goes_to_the_field_gets_403(request, login_client,
 def test_a_visitor_is_sent_to_the_login_page(client, item):
     for method, data, headers in _calls(item):
         response = getattr(client, method)(TAKE, data, **headers)
-        assert response.status_code == 302, (method, data)
-        assert response["Location"].startswith(reverse(settings.LOGIN_URL))
+        # Pendant la frappe, HTMX reçoit l'ordre d'ouvrir la page de connexion entière (D-722).
+        code, where = (200, "HX-Redirect") if headers else (302, "Location")
+        assert response.status_code == code, (method, data)
+        assert response[where].startswith(reverse(settings.LOGIN_URL))
     assert not Movement.objects.filter(kind="take").exists()
 
 

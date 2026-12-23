@@ -79,7 +79,8 @@
         <ul class="media-tiles">
           {% for attachment in files %}
             {% if attachment.has_thumbnail %}
-              <li><a class="media-tile media-thumb" href="{% url 'attachments:photo_open' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
+              {# Photo du terrain dans la visionneuse ; photo jointe par le bureau, en vignette aussi (recette R10-13, D-765), ouverte comme son fichier. #}
+              <li><a class="media-tile media-thumb" href="{% if attachment.kind == 'photo' %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
             {% else %}
               <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
             {% endif %}

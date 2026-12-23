@@ -81,7 +81,7 @@ WORKSITES = (
     "Localité",
 )
 INTERVENTIONS = (*DIRECTORY, "Travail", "Date d'intervention", "N° de facture")
-DONE = re.compile(r"créée?, 0 déjà présente?s")
+DONE = re.compile(r"créée?, 0 déjà présente?\b")
 FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return !!f && "
 FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
 # R-16 (vrai Safari d'iPhone) : au téléphone, une carte par ligne, le tableau ne défile plus de
@@ -152,7 +152,8 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
         "repertoire",
         _csv((*DIRECTORY, WIDE), ("Régie", client, "Rue", "1", "1200", "Genève", "x")),
     )
-    expect(page.locator("#apercu")).to_contain_text(f"Colonne inconnue : « {WIDE} »")
+    # Une colonne que l'import ne reprend pas ne bloque plus : elle est nommée (R56-12).
+    expect(page.locator(".tbl-import-left")).to_have_text(f"Colonne non reprise : « {WIDE} ».")
     _fits(page, DESK)
     _check(
         page,
@@ -194,7 +195,8 @@ def test_direction_imports_then_the_office_reads_the_tables(page: Page):
     page.locator("a.tbl-sort").first.click()
     expect(page).to_have_url(re.compile("tri="))
     expect(page.locator("th[aria-sort]")).to_have_count(1)
-    assert page.goto(f"{page.url}&page=2").status == 200
+    # Le tri mène au tableau (« #… ») : l'adresse sans son ancre, sinon la page ne se recharge pas.
+    assert page.goto(f"{page.url.partition('#')[0]}&page=2").status == 200
     with page.expect_download() as download:
         page.get_by_role("link", name="Exporter vers Excel").click()
     assert download.value.suggested_filename.endswith(".xlsx")
@@ -253,11 +255,13 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     wrong[2] = (*rows[2][:7], _day(30), rows[2][8])  # ligne 4 : date à venir
     wrong[7] = (rows[7][0], f"Inconnue {token}", *rows[7][2:])  # ligne 9 : client absent
     _check(page, "interventions", _csv(INTERVENTIONS, *wrong))
-    found = page.locator(".tbl-import-errors")
-    expect(found.locator("tbody th")).to_have_count(2)
-    assert sorted(found.locator("tbody th").all_inner_texts(), key=int) == ["4", "9"]
-    expect(found).to_contain_text("Date d'intervention")
-    expect(found).to_contain_text("Nom du client")
+    # Chaque erreur dit la ligne, la personne et la valeur lue (R56-7).
+    found = page.locator(".tbl-import-errors li")
+    expect(found).to_have_count(2)
+    expect(found.nth(0)).to_contain_text(re.compile(r"^Ligne 4\b"))
+    expect(found.nth(0)).to_contain_text(f"Date d'intervention « {_day(30)} » : ")
+    expect(found.nth(1)).to_contain_text(re.compile(r"^Ligne 9\b"))
+    expect(found.nth(1)).to_contain_text(f"Nom du client « Inconnue {token} » : ")
     expect(page.get_by_role("button", name="Importer")).to_have_count(0)
     _fits(page, back)
     content = _csv(INTERVENTIONS, *rows)
@@ -267,7 +271,7 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     )
     page.get_by_role("button", name="Importer").click()
     expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
-    expect(page.get_by_text("12 interventions créées, 0 déjà présentes")).to_be_visible()
+    expect(page.get_by_text("12 interventions créées, 0 déjà présente")).to_be_visible()
     _check(page, "interventions", content)
     expect(page.locator(".tbl-import-counts")).to_contain_text("À créer : 0")
     expect(page.locator(".tbl-import-counts")).to_contain_text("Déjà présentes : 12")

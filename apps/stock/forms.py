@@ -5,6 +5,8 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils.html import format_html
 
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
@@ -17,7 +19,16 @@ from apps.interventions.forms_field import (
 )
 
 from . import display, services
-from .models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_NOTE, MAX_UNIT, UNITS, Family
+from .models import (
+    MAX_FAMILY,
+    MAX_LOCATION,
+    MAX_NAME,
+    MAX_NOTE,
+    MAX_UNIT,
+    UNITS,
+    Article,
+    Family,
+)
 
 CHOOSE_ARTICLE = "Choisissez un article."
 CHOOSE_TARGET = "Choisissez pour quoi : une intervention, un chantier ou rien de précis."
@@ -110,6 +121,9 @@ UNIT_CHOICES = [
 ]
 
 
+LOW_AT = "Quand le stock descend à ce nombre, l'article passe « À racheter »."
+
+
 def _no_money(value: str) -> str:
     """Nom, famille, unité et emplacement sont lus par le terrain (D-290)."""
     if services.has_money(value):
@@ -121,6 +135,7 @@ class FamilyForm(forms.Form):
     name = forms.CharField(
         label="Nom de la famille",
         max_length=MAX_FAMILY,
+        widget=forms.TextInput(attrs={"placeholder": "Nom de la famille"}),
         error_messages={
             "required": "Indiquez le nom.",
             "max_length": f"Le nom de la famille fait {MAX_FAMILY} caractères au plus.",
@@ -173,7 +188,7 @@ class ArticleForm(forms.Form):
         label="Seuil d'alerte",
         required=False,
         max_length=12,
-        help_text="Quand le stock descend à ce nombre, l'article passe « À racheter ».",
+        help_text=LOW_AT,
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
     location = forms.CharField(
@@ -204,18 +219,82 @@ class ArticleForm(forms.Form):
         return read_quantity(text, self.cleaned_data.get("unit", ""), allow_zero=True)
 
 
-class ArticleEditForm(ArticleForm):
-    """Modification (FR-006) : le stock ne change jamais ici ; la version vue à l'ouverture
-    refuse un écran périmé."""
+class ArticleEditForm(SeenMixin, ArticleForm):
+    """Modification (FR-006). Le stock ne se corrige pas ici, sauf quand l'unité change (R51-5,
+    D-693) : 4 mètres ne sont pas 4 rouleaux. La page redemande alors le stock et le seuil dans la
+    nouvelle : aussitôt avec HTMX (``unit``, l'unité choisie), sinon à l'envoi."""
 
-    version = forms.IntegerField(widget=forms.HiddenInput, min_value=1)
+    # Le stock bouge sans cesse ; ``last_movement`` le garde, comme pour un inventaire (FR-023).
+    not_seen = ("stock", "counted_in", "last_movement")
 
-    def __init__(self, *args, unit: str = "", **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, data=None, *, article: Article, unit: str = ""):
+        chosen = data.get("unit", "") if data is not None else unit
+        known = chosen in (*UNITS, article.unit)
+        self.recount = known and chosen != article.unit and services.recounts(article)
+        # Sans script, l'envoi arrive avant ces questions : son seuil est encore dans l'ancienne.
+        self.unasked = self.recount and data is not None and data.get("counted_in") != chosen
+        before = "" if article.threshold is None else display.quantity_text(article.threshold)
+        if self.unasked:
+            data = data.copy()
+            data["counted_in"], data["stock"], data["threshold"] = chosen, "", ""
+            data["last_movement"] = services.last_movement(article)
+        super().__init__(
+            data,
+            initial={
+                "family": article.family_id,
+                "name": article.name,
+                "unit": article.unit,
+                "threshold": before,
+                "location": article.location,
+            },
+        )
         del self.fields["quantity"]
-        if unit and unit not in UNITS:
+        if article.unit not in UNITS:
             # Unité d'avant la liste (F8) : gardée pour cet article, sans en créer d'autres.
-            self.fields["unit"].choices = [*self.fields["unit"].choices, (unit, unit)]
+            old = (article.unit, article.unit)
+            self.fields["unit"].choices = [*self.fields["unit"].choices, old]
+        self.fields["unit"].widget.attrs |= {
+            "hx-get": reverse("stock:article_edit", args=[article.pk]),
+            "hx-target": "#unit-fields",
+            "hx-sync": "this:replace",
+        }
+        _suit(self.fields["threshold"], chosen if self.recount else article.unit)
+        if self.recount:
+            self._ask_again(article, chosen, before)
+
+    def _ask_again(self, article: Article, unit: str, threshold: str) -> None:
+        """Le stock et le seuil, vides, avec ce qu'ils étaient. L'aide d'un champ s'écrit telle
+        quelle dans la page : ``format_html`` échappe une unité venue d'une liste importée."""
+        name = display.unit_name(unit)
+        was = display.amount_text(article.quantity, article.unit)
+        stock = self.fields["stock"] = forms.CharField(
+            label=f"Stock en {name}",
+            max_length=12,
+            required=not self.unasked,
+            help_text=format_html("Avant : {}. Comptez le stock en {}.", was, name),
+            widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        )
+        _suit(stock, unit)
+        limit = self.fields["threshold"]
+        limit.label = f"Seuil d'alerte en {name}"
+        if threshold:
+            was = display.amount_text(article.threshold, article.unit)
+            limit.help_text = format_html("Avant : {}. {}", was, LOW_AT)
+        self.fields["counted_in"] = forms.CharField(widget=forms.HiddenInput, initial=unit)
+        self.fields["last_movement"] = forms.IntegerField(
+            widget=forms.HiddenInput, min_value=0, initial=services.last_movement(article)
+        )
+        self.order_fields(("family", "name", "unit", "stock", "threshold", "location"))
+        if not self.is_bound:
+            self.initial["threshold"] = ""
+
+    def clean_unit(self) -> str:
+        if self.unasked:
+            raise ValidationError(services.COUNT_AGAIN)
+        return self.cleaned_data["unit"]
+
+    def clean_stock(self) -> Decimal | None:
+        return None if self.unasked else self._read(self.cleaned_data["stock"])
 
 
 # Entrées et inventaires (US4) ---------------------------------------------------------------

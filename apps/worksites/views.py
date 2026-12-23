@@ -20,14 +20,16 @@ from apps.core.policies import access_policy
 from apps.core.sections import TABS as SECTION_TABS
 from apps.core.seen import locked
 from apps.directory import services as directory
+from apps.directory.pickers import parse_id
 from apps.interventions.views_field import route_url
 
-from . import boxes, files, notify, services, sheets, states, usual
+from . import boxes, crew, files, notify, services, sheets, shift, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
     TEAM_READS,
     AnnounceForm,
     InvoiceForm,
+    ShiftForm,
     StepForm,
     UsualStepsForm,
     WorksiteForm,
@@ -43,7 +45,6 @@ USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
 CONTACT_FIELDS = ("contact_name", "contact_phone")
 # Champs absents de certaines pages : ce qui n'est pas envoyé reste tel quel.
 SENT_ONLY = (*CONTACT_FIELDS, *services.FROZEN_FIELDS)
-USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
 # Ordre de la liste : en cours d'abord (les retards avec eux), puis en préparation, terminés,
@@ -139,8 +140,10 @@ def worksite_list(request):
     found = list(sheets.rows(queryset, today))
     cards = [sheets.card(row, today, office=is_office) for row in found]
     kept = [(row, item) for row, item in zip(found, cards, strict=True) if item.state in wanted]
-    # Étape à suivre de chaque chantier actif, en une requête (lot L5, C-G6).
-    focus = sheets.focus([row for row, item in kept if item.state in ACTIVE], today)
+    # Étape à suivre de chaque chantier actif, en une requête (lot L5, C-G6) ; au terrain, la sienne
+    # d'abord, avec ses deux dates (R39-3, D-802).
+    active = [row for row, item in kept if item.state in ACTIVE]
+    focus = sheets.focus(active, today, person=None if is_office else request.user)
     shown = sorted(
         (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),
@@ -315,7 +318,7 @@ def create(request):
         # est celui de l'étape une fois toutes créées (revue GStack, cas limites).
         dated = plan.dated() if plan.is_bound else []
         rows = sorted(dated, key=lambda row: (row["start_date"], row["end_date"]))
-        for row in rows:
+        steps = [
             services.add_step(
                 worksite,
                 actor=request.user,
@@ -327,8 +330,11 @@ def create(request):
                 end_time=row["end_time"],
                 team=data["team"],
             )
+            for row in rows
+        ]
     _save_cover(request, worksite, data.get("cover_upload"))
-    messages.success(request, _created_text(worksite, len(rows)))
+    messages.success(request, _created_text(worksite, len(steps)))
+    _warn(request, steps)
     return to_detail(worksite)
 
 
@@ -349,7 +355,10 @@ def usual_steps_settings(request):
             except ValidationError as error:
                 form.add_error("labels", error)
             else:
-                messages.success(request, USUAL_STEPS_SAVED if changed else USUAL_STEPS_SAME)
+                if changed:
+                    messages.success(request, USUAL_STEPS_SAVED)
+                else:
+                    messages.info(request, "Aucune modification.")
                 return redirect("usual_steps:settings")
     else:
         form = UsualStepsForm(initial=_usual_steps())
@@ -503,6 +512,15 @@ def _step_page(request, form, worksite, *, step=None):
     )
 
 
+def _warn(request, steps) -> None:
+    """Ce que le bureau doit savoir des étapes qu'il vient d'enregistrer (D-684) : jours tous
+    fermés, absences de l'équipe, accès trop court. Rien n'est refusé, personne n'est alerté."""
+    pks = [step.pk for step in steps]
+    saved = Step.objects.filter(pk__in=pks).prefetch_related("team")
+    for text in crew.warnings(states.ordered(saved), timezone.localdate()):
+        messages.warning(request, text)
+
+
 def _step_values(form) -> dict:
     """Ce qu'une étape enregistre ; l'empreinte de la page (D-671) n'en fait pas partie."""
     names = ("label", "start_date", "end_date", "team", "slot", "start_time", "end_time")
@@ -530,7 +548,77 @@ def step_add(request, number):
         refused(request, error)
         return to_detail(worksite)
     messages.success(request, f"Étape « {step.label} » ajoutée.")
+    _warn(request, [step])
     return to_detail(worksite)
+
+
+@office
+@require_GET
+def step_team(request, number):
+    """L'équipe d'une étape avec ce que chacun a déjà entre les deux dates choisies (R46-2,
+    D-684) : le fragment que la page d'une étape recharge quand une date change. ``etape`` : celle
+    qu'on modifie, qui ne compte pas contre elle-même et garde ses membres dans la liste. N'écrit
+    jamais rien."""
+    worksite = visible_worksite(request, number)
+    pk = parse_id(request.GET.get("etape"))
+    step = active_step(worksite, pk) if pk is not None else None
+    form = StepForm(request.GET, keep=list(step.team.all()) if step else (), step=step)
+    context = {"form": form, "number": worksite.number, "step": step}
+    return render(request, "worksites/_step_team.html", context)
+
+
+# Phrases de « Décaler la suite » (R32-1, D-801) quand l'envoi n'enregistre pas encore.
+NOT_YET = "Rien n'est encore enregistré : vérifiez les nouvelles dates, puis enregistrez."
+SHIFT_CHANGED = (
+    "Les dates ont changé depuis cet aperçu : rien n'est enregistré. Vérifiez les nouvelles "
+    "dates, puis enregistrez."
+)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def steps_shift(request, number):
+    """« Décaler la suite » (R32-1, D-801) : une étape prend un nouveau début, les suivantes
+    suivent. L'aperçu se lit par la même adresse, sans rien écrire ; l'envoi n'enregistre que
+    l'aperçu qu'il a montré, sous le verrou du chantier."""
+    worksite = corrected_worksite(request, number)
+    try:
+        services.check_steps_open(worksite)
+    except ValidationError as error:
+        refused(request, error)
+        return to_detail(worksite)
+    steps = shift.waiting(worksite)
+    if not steps:
+        messages.info(request, "Toutes les étapes sont terminées : rien à décaler.")
+        return to_detail(worksite)
+    today = timezone.localdate()
+    sent = request.method == "POST"
+    data = request.POST if sent else request.GET if "debut" in request.GET else None
+    known = {step.pk for _, step in steps}
+    asked = parse_id(request.GET.get("etape"))
+    initial = {"etape": asked if asked in known else shift.proposed(steps, today).pk}
+    form = ShiftForm(data, steps=steps, initial=initial)
+    context = {"form": form, "number": worksite.number, "name": worksite.name}
+    if form.is_valid():
+        step = form.steps[form.cleaned_data["etape"]]
+        try:
+            found = shift.plan(steps, step, form.cleaned_data["debut"])
+        except ValidationError as error:
+            form.add_error("debut", error)
+        else:
+            seen = form.cleaned_data["vu"]
+            if sent and found.moves and seen == found.token:
+                saved = shift.apply(found, actor=request.user)
+                plural = "s" if len(saved) > 1 else ""
+                messages.success(request, f"{len(saved)} étape{plural} décalée{plural}.")
+                _warn(request, saved)
+                return to_detail(worksite)
+            context["plan"] = found
+            context["warnings"] = crew.warnings([move.moved() for move in found.moves], today)
+            if sent and found.moves:
+                changed = seen and shift.same_choice(seen, found.token)
+                context["notice"] = SHIFT_CHANGED if changed else NOT_YET
+    return render(request, "worksites/shift_form.html", context)
 
 
 @office
@@ -547,6 +635,7 @@ def step_edit(request, number, step_id):
         "keep": list(step.team.all()),
         "moment": step.moment,
         "started": step.start_date <= timezone.localdate(),
+        "step": step,
     }
     if request.method != "POST":
         return _step_page(request, StepForm(**options), worksite, step=step)
@@ -561,6 +650,7 @@ def step_edit(request, number, step_id):
         return to_detail(worksite)
     if changed:
         messages.success(request, f"Étape « {data['label']} » enregistrée.")
+        _warn(request, [step])
     else:
         messages.info(request, "Aucun changement.")
     return to_detail(worksite)
@@ -644,7 +734,7 @@ def step_announce(request, number, step_id):
         return to_detail(worksite)
     initial = {"fin": step.announced_end, "remarque": step.announced_note}
     if request.method == "POST":
-        form = AnnounceForm(request.POST, initial=initial)
+        form = AnnounceForm(request.POST, initial=initial, step=step)
         if form.is_valid():
             data = form.cleaned_data
             try:
@@ -660,7 +750,7 @@ def step_announce(request, number, step_id):
                 messages.info(request, "Cette fin était déjà annoncée.")
             return to_detail(worksite)
     else:
-        form = AnnounceForm(initial=initial)
+        form = AnnounceForm(initial=initial, step=step)
     return render(
         request,
         "worksites/announce.html",

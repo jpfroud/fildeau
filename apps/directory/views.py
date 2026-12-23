@@ -112,7 +112,7 @@ def _browse(request) -> dict:
         for name, (rows, _) in found.items():
             context[name], context[f"{name}_total"] = search.first(rows, BROWSE_SHOWN)
     if "persons" in context:
-        context["places"] = search.current_places(context["persons"])
+        search.with_roles(context["persons"])
     context["found"] = any(context.get(f"{name}_total") for name in found)
     context["browsing"] = True
     return context
@@ -159,9 +159,8 @@ def index(request):
             "requesters_total": requesters_total,
             "buildings": buildings,
             "buildings_total": buildings_total,
-            "persons": people,
+            "persons": search.with_roles(people),
             "persons_total": people_total,
-            "places": search.current_places(people),
             # Un numéro tapé (R09-8) : chaque ligne montre le sien, tel qu'il est enregistré.
             "by_phone": bool(normalize.phone_parts(query)),
             "companies": companies,

@@ -3153,6 +3153,12 @@ table.row-table td.iv-cell { display: none; }
 .iv-card a.row-go { right: 0; }
 .iv-card--alone { padding: 0.55rem 3.4rem 0.55rem 0.9rem; background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96)); border: 1px solid var(--edge); border-radius: 12px; }
 .iv-card--alone a.row-go { right: 0.4rem; }
+/* « Interventions » d'une fiche au téléphone (R09-19) : l'état passe sous le titre, qui garde ses
+   deux lignes entières. */
+@media (max-width: 27.5rem) {
+  .history .iv-card { grid-template-areas: "title title" "state state" "when when" "where where" "meta meta" "extra extra"; }
+  .history .iv-state { flex-flow: row wrap; justify-content: flex-start; padding-bottom: 0.2rem; }
+}
 @media (max-width: 63.99rem) {
   table.row-table tbody tr:has(> td.iv-cell) > td:not(.iv-cell, .row-action) { display: none; }
   table.row-table tbody tr > td.iv-cell { display: block; padding: 0.2rem 0.9rem; }
@@ -6078,6 +6084,7 @@ form.htmx-request .sending { display: block; }
   flex: none;
   align-items: center;
   gap: 0.4rem;
+  vertical-align: middle; /* à côté d'une date, sur sa ligne (R09-18) */
 }
 .job-kind::before {
   content: "";

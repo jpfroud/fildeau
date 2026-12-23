@@ -41,7 +41,7 @@
       {% if results.browse == "personnes" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="personnes" at_top=True %}{% endif %}
       <ul class="row-list">
         {% for person in results.persons %}
-          <li><a class="row-card" href="{% url 'directory:person' person.pk %}"><span class="row-icon i-user" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ person.name }}</span>{% if results.by_phone and person.phone %} <span class="hint">{{ person.phone }}</span>{% endif %}{% for pk, place in results.places.items %}{% if pk == person.pk %} <span class="hint">{{ place }}</span>{% endif %}{% endfor %}</span></a></li>
+          <li><a class="row-card" href="{% url 'directory:person' person.pk %}"><span class="row-icon i-user" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ person.name }}</span>{% if results.by_phone and person.phone %} <span class="hint">{{ person.phone }}</span>{% endif %}{% for role in person.roles %} <span class="hint">{{ role }}</span>{% endfor %}</span></a></li>
         {% endfor %}
       </ul>
       {% if results.browse == "personnes" %}{% include "directory/_browse_pages.html" with page=results.browse_page kind="personnes" %}{% elif results.persons_total > results.persons|length %}{% if results.browsing %}<p class="dir-more"><a href="?tout=personnes">Voir tout</a></p>{% else %}<p class="hint">Les {{ results.persons|length }} premières sur {{ results.persons_total }} : précisez la recherche.</p>{% endif %}{% endif %}

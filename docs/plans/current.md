@@ -1356,6 +1356,35 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
     `0011_meetings` (spécification 025) dépendent toutes de `0008_vehicles` ; les mettre à la suite, chacune avec les
     types des précédentes, et ranger les types neufs dans `tests/notifications/test_role_change.py`.
 
+## Reprise des fichiers Excel et choix de « Nouvelle intervention » (22 et 23.12.2026, recette finale, D-731 à D-738, D-740, D-792) — branche locale `recette-import`, sans PR
+
+- **Réuni dans `affichage-groupe-3`** jusqu'à `ebddd86c` : l'adresse d'un client privé et les immeubles repris
+  (R56-1), le 0 des téléphones (R56-10), l'aperçu des premières lignes (R56-6), un fichier tel que le client le tient
+  et des erreurs qui disent où regarder (R56-7, R56-12), « Lieu non précisé » jamais écrit (R56-14, première moitié) ;
+  dans « Nouvelle intervention », l'étage gardé (R04-4, R04-9), l'adresse seule acceptée (R05-2), « C'est le
+  demandeur » (R05-5, R05-6), les propositions au clavier (P43-3, R05-7, R05-8), le message d'un petit champ sur
+  toute la rangée (R05-4, R05-10, R09-17).
+- **À réunir**, prêt : `18d3e161` (la page sous 2 000 px au bureau et 4 000 px au téléphone, D-792), `01256cae`
+  (D-738), `d4091cd7` (deux parcours qui échouaient au hasard), `8e410ec1` (un parcours des Tableaux), `756cd738` (« Changer d'immeuble » garde le clavier),
+  `0d65cc8f` (l'occupant du jour, la régie de l'immeuble et « qui et où » : R09-7, R09-12, R09-14, R09-22, D-740).
+- **À revoir avant de réunir**, `a8ce6a43` (« wip ») : le résultat d'un import montré seul, l'attente dite, un seul
+  bouton bleu (R56-8, R56-9, R56-11, P43-4, D-736). Reste à regarder : la marge au-dessus du titre au téléphone
+  (`#apercu`, `site.css`), l'écran « Prêt à importer » aux cinq largeurs, une attente vraiment lente.
+- **Pas commencé** (décidé) :
+  - R56-14, seconde moitié : colonnes facultatives « Étage », « Logement » et « Occupant » du modèle des
+    interventions sans bon (`apps/tables/imports/interventions.py`, puis `record_occupant`) ; sur la fiche, « Reprise
+    d'Excel le … » au lieu de « Reçue le … à 00:00 par … » (journal `intervention.import`) ;
+  - R56-5 (D-739, libre) : « Importer un fichier Excel » dans les listes vides de Répertoire, Chantiers, Dépôt et Sans
+    bon reçu ; la ligne de « À faire pour démarrer » (`apps/staff/getting_started.py`) ; l'ordre des fichiers sur la
+    page d'import ;
+  - R09-1 : le bon qui nomme un nouveau contact, à revoir au navigateur, avec un essai gardé.
+- **À savoir** : après un échange HTMX, un champ n'est écouté que 20 ms plus tard ; un parcours qui tape aussitôt perd
+  sa frappe. Attendre que la classe `htmx-added` soit partie (`_fields_back`, `tests/e2e/test_requests.py`).
+- **Vérifié**, en local : page d'import, 103 essais et 7 parcours ; propositions et hauteur, tout `test_requests.py`,
+  `test_suggestions.py` et `test_create_once.py` (polices de la CI) ; ruff et format propres. Deux essais à
+  30 secondes au plus (1 000 lignes) dépassent sur le PC chargé (33 et 60 s) : à relancer au calme. **Pas fait** : la
+  suite entière sur la tête de la branche, les autres parcours, un vrai iPhone, la CI (rien n'est poussé).
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

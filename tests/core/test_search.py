@@ -324,7 +324,7 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
     """Les vrais fournisseurs ensemble : un groupe par rubrique, une lecture chacun (deux pour
     les personnes, avec leur logement actuel ; deux pour les interventions, avec l'état de leurs
     urgences ouvertes, N-G10), quel que soit le nombre de résultats (T12).
-    Les documents, sans résultat ici, lisent leur nombre en une lecture ; avec des résultats,
+    Les documents, sans résultat ici, font quatre lectures (D-800) ; avec des résultats,
     leur nombre fixe de lectures est vérifié dans tests/documents/test_search.py."""
     from datetime import date
 
@@ -365,4 +365,4 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
     ):
         assert f'class="search-group-name">{title}<' in page, title
     # Une lecture par groupe ; pour les personnes, deux de plus : qui elles sont (R09-21).
-    assert len(full) - len(empty) <= len(search.providers()) + 3
+    assert len(full) - len(empty) <= len(search.providers()) + 3 + 3

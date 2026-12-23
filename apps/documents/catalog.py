@@ -13,12 +13,16 @@ Toucher une rangée ouvre le fichier lui-même, par sa fiche (``sheets``, D-696)
 la rangée de ce seul fichier, par la même branche et donc avec les mêmes droits que la liste.
 """
 
-from dataclasses import dataclass, field
+import functools
+import operator
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
+from django.contrib.postgres.aggregates import ArrayAgg
+from django.contrib.postgres.fields import ArrayField
 from django.db.models import (
     BigIntegerField,
     BooleanField,
@@ -26,8 +30,8 @@ from django.db.models import (
     CharField,
     Count,
     F,
+    Func,
     Q,
-    TextField,
     Value,
     When,
 )
@@ -38,7 +42,7 @@ from django.utils import timezone
 from apps.core import search
 from apps.core.office_files import IMAGES, SPREADSHEETS, VIDEOS
 from apps.core.uploads import PDF
-from apps.directory.models import Building, Location
+from apps.directory.models import Building, Location, Requester
 from apps.interventions.attachments import attachments_visible_to
 from apps.interventions.models import AttachmentKind, Intervention
 from apps.worksites.access import worksites_visible_to
@@ -69,6 +73,7 @@ TARGETS = {
 }
 PERIODS = {"7j": ("7 derniers jours", 7), "30j": ("30 derniers jours", 30)}
 PAGE_SIZE = 25
+FIRST = 500  # au-delà, une page lointaine se lit en deux fois (le nombre, puis la page)
 COLUMNS = (
     "row_source",
     "row_id",
@@ -198,57 +203,104 @@ def _aligned(queryset, **columns):
 # numéro de l'intervention, le nom et le numéro du chantier. Puis, au bureau seulement, la
 # régie : le client de l'intervention ou du chantier et la gérance de l'immeuble. Le terrain ne
 # lit la régie nulle part : il ne trouve rien par elle, et seulement ce qu'il ouvre déjà (R3).
+#
+# Recette R22-5 (D-800) : chaque mot se cherche une seule fois dans les régies, les immeubles et
+# les chantiers (une lecture par table, tous les mots ensemble), puis les fichiers suivent par
+# leur clé ; l'adresse n'est plus relue pour chaque fichier. Même réponse que ces colonnes lues
+# comme un seul texte : un mot ne passe jamais d'une colonne à l'autre.
 ADDRESS = ("street", "number", "postal_code", "city")
 
 
-def _address(path: str) -> tuple[str, ...]:
-    return tuple(f"{path}__{name}" for name in ADDRESS)
+class _Around:
+    """Ce qui répond à chaque mot tapé autour d'un fichier : un ``Q`` par mot et par lien ; la
+    régie, au bureau seulement."""
+
+    def __init__(self, typed: list[str], *, office: bool):
+        self.typed = typed
+        if not typed:
+            return
+        nobody = [Q(pk__in=[]) for _ in typed]
+        requesters = self.keys(Requester, self.text("name")) if office else None
+        agency = _linked("managing_agency", requesters) if office else nobody
+        client = _linked("requester", requesters) if office else nobody
+        self.building = _linked(
+            "building", self.keys(Building, _either(agency, self.text(*ADDRESS)))
+        )
+        self.location = _linked("location", [_inside(Location, q) for q in self.building])
+        found = _either(client, self.location, self.intervention_number())
+        self.intervention = _linked("intervention", [_inside(Intervention, q) for q in found])
+        found = _either(client, self.building, self.text("name", "number"))
+        self.worksite = _linked("worksite", self.keys(Worksite, found))
+
+    def keys(self, model, conditions: list[Q]) -> list[list[int]]:
+        """Les clés qui répondent à chaque mot, en une lecture de la table."""
+        rows = model.objects.order_by().values_list(
+            "pk",
+            *(
+                Case(When(q, then=Value(True)), default=Value(False), output_field=BooleanField())
+                for q in conditions
+            ),
+        )
+        found = [[] for _ in conditions]
+        for pk, *answers in rows:
+            for keys, answer in zip(found, answers, strict=True):
+                if answer:
+                    keys.append(pk)
+        return found
+
+    def intervention_number(self) -> list[Q]:
+        """La même règle, sans motif : un numéro est « 2026-0123 », des chiffres et un seul tiret
+        (contrainte ``interventions_intervention_number_format``)."""
+        return [
+            Q(number__startswith=word) | Q(number__contains=f"-{word}")
+            if word.isdigit()
+            else Q(pk__in=[])
+            for word in self.typed
+        ]
+
+    def text(self, *names: str) -> list[Q]:
+        expression = search.full_text(*names) if len(names) > 1 else names[0]
+        return search.each_matching(expression, self.typed)
 
 
-AROUND = {
-    DOC: (
-        *_address("building"),
-        *_address("location__building"),
-        "intervention__number",
-        *_address("intervention__location__building"),
-    ),
-    ATT: ("intervention__number", *_address("intervention__location__building")),
-    WSDOC: ("worksite__name", "worksite__number", *_address("worksite__building")),
-    WSPHOTO: ("worksite__name", "worksite__number", *_address("worksite__building")),
+def _inside(model, condition: Q):
+    return model.objects.filter(condition).order_by().values("pk")
+
+
+def _linked(name: str, found) -> list[Q]:
+    """La clé ``name`` mène à l'un des objets trouvés, mot par mot."""
+    return [Q(**{f"{name}__in": keys}) for keys in found]
+
+
+def _either(*conditions: list[Q]) -> list[Q]:
+    return [functools.reduce(operator.or_, each) for each in zip(*conditions, strict=True)]
+
+
+LINKS = {
+    DOC: ("building", "location", "intervention"),
+    ATT: ("intervention",),
+    WSDOC: ("worksite",),
+    WSPHOTO: ("worksite",),
 }
-REGIE = {
-    DOC: (
-        "building__managing_agency__name",
-        "location__building__managing_agency__name",
-        "intervention__requester__name",
-        "intervention__location__building__managing_agency__name",
-    ),
-    ATT: (
-        "intervention__requester__name",
-        "intervention__location__building__managing_agency__name",
-    ),
-    WSDOC: ("worksite__requester__name", "worksite__building__managing_agency__name"),
-    WSPHOTO: ("worksite__requester__name", "worksite__building__managing_agency__name"),
-}
 
 
-def _joined(names) -> Concat:
-    """Ces colonnes lues comme un seul texte ; un lien absent (aucun immeuble…) est vide."""
-    parts = []
-    for name in names:
-        parts += [Coalesce(F(name), Value(""), output_field=TextField()), Value(" ")]
-    return Concat(*parts[:-1], output_field=TextField())
-
-
-def _text(queryset, filters: Filters, *, user, source: str, with_label: bool):
-    """Chaque mot tapé commence un mot du libellé, du nom du fichier ou de ce qui l'entoure."""
+def _around(user, filters: Filters) -> _Around | None:
+    """Ce qui entoure les fichiers, lu une fois pour toutes les sortes ; rien sans recherche."""
     if not filters.text:
+        return None
+    return _Around(search.words(filters.text), office=user.allows("office"))
+
+
+def _text(queryset, around: _Around | None, *, source: str, with_label: bool):
+    """Chaque mot tapé commence un mot du libellé, du nom du fichier ou de ce qui l'entoure."""
+    if around is None:
         return queryset
+    if not around.typed:
+        return queryset.none()
     names = ("label", "original_name") if with_label else ("original_name",)
-    names += AROUND[source]
-    if user.allows("office"):
-        names += REGIE[source]
-    return queryset.filter(search.matching(_joined(names), search.words(filters.text)))
+    # Les clés d'abord : le nom du fichier n'est lu que si rien autour ne répond.
+    found = _either(*(getattr(around, link) for link in LINKS[source]), around.text(*names))
+    return queryset.filter(*found)
 
 
 def _since(queryset, filters: Filters):
@@ -262,7 +314,7 @@ def _since(queryset, filters: Filters):
 # son alignement sur les colonnes de la réunion.
 
 
-def _documents(user, filters: Filters):
+def _documents(user, filters: Filters, around=None):
     found = documents_visible_to(user)
     if filters.target == "chantiers":
         return None
@@ -284,7 +336,7 @@ def _documents(user, filters: Filters):
         found = found.filter(content_type__in=sorted({PDF, *SPREADSHEETS}), is_plan=False)
     elif nature == Nature.BON:
         return None
-    return _text(_since(found, filters), filters, user=user, source=DOC, with_label=True)
+    return _text(_since(found, filters), around, source=DOC, with_label=True)
 
 
 def _documents_aligned(found, *, place: bool = False):
@@ -333,7 +385,7 @@ ATTACHMENT_NATURES = {
 }
 
 
-def _attachments(user, filters: Filters):
+def _attachments(user, filters: Filters, around=None):
     if filters.target not in ("", "interventions"):
         return None
     found = attachments_visible_to(user).filter(removed_at__isnull=True)
@@ -343,7 +395,7 @@ def _attachments(user, filters: Filters):
         if filters.nature not in ATTACHMENT_NATURES:
             return None
         found = found.filter(kind=ATTACHMENT_NATURES[filters.nature])
-    return _text(_since(found, filters), filters, user=user, source=ATT, with_label=False)
+    return _text(_since(found, filters), around, source=ATT, with_label=False)
 
 
 def _attachments_aligned(found, *, place: bool = False):
@@ -386,7 +438,7 @@ WORKSITE_TYPES = {
 }
 
 
-def _worksite_documents(user, filters: Filters):
+def _worksite_documents(user, filters: Filters, around=None):
     """Plans et documents des chantiers que la personne voit, avec la règle de
     ``worksites.access.field_documents`` : au terrain, montrés à l'équipe et sans prix."""
     if filters.target not in ("", "chantiers"):
@@ -405,7 +457,7 @@ def _worksite_documents(user, filters: Filters):
         found = found.filter(kind=WorksiteKind.DOCUMENT, content_type__in=sorted(types))
     elif filters.nature:
         return None
-    return _text(_since(found, filters), filters, user=user, source=WSDOC, with_label=True)
+    return _text(_since(found, filters), around, source=WSDOC, with_label=True)
 
 
 def _worksite_documents_aligned(found, *, place: bool = False):
@@ -438,7 +490,7 @@ def _worksite_documents_aligned(found, *, place: bool = False):
     )
 
 
-def _worksite_photos(user, filters: Filters):
+def _worksite_photos(user, filters: Filters, around=None):
     """Photos des chantiers que la personne voit : seulement dans « Tous les fichiers »."""
     if filters.view != VIEW_ALL or filters.target not in ("", "chantiers"):
         return None
@@ -447,7 +499,7 @@ def _worksite_photos(user, filters: Filters):
     found = WorksitePhoto.objects.filter(
         worksite__in=worksites_visible_to(user), removed_at__isnull=True
     )
-    return _text(_since(found, filters), filters, user=user, source=WSPHOTO, with_label=False)
+    return _text(_since(found, filters), around, source=WSPHOTO, with_label=False)
 
 
 def _photo_title():
@@ -616,8 +668,9 @@ def _branches(user, filters: Filters):
     # compris, même si une route s'ouvrait par erreur (lot F11, R10).
     if not user.allows("office_or_field"):
         return
+    around = _around(user, filters)
     for select, align in BRANCHES.values():
-        found = select(user, filters)
+        found = select(user, filters, around)
         if found is not None:
             yield found, align
 
@@ -644,11 +697,55 @@ def count(user, filters: Filters) -> int:
     return _total(list(_branches(user, filters)))
 
 
+class _First(Func):
+    """Les premiers éléments d'un tableau de PostgreSQL."""
+
+    template = "(%(expressions)s)[1:%(size)s]"
+
+
+def _found(branches, end: int) -> tuple[int, list[list[int]]]:
+    """Le nombre de fichiers, et les ``end`` plus récents de chaque branche : le texte n'est
+    comparé qu'une fois à chaque fichier (recette R22-5, D-800)."""
+    counted = [
+        found.order_by()
+        .annotate(row_branch=Value(index))
+        .values("row_branch")
+        .annotate(
+            row_count=Count("pk"),
+            row_first=_First(
+                ArrayAgg("pk", order_by=("-uploaded_at", "-pk")),
+                size=end,
+                output_field=ArrayField(BigIntegerField()),
+            ),
+        )
+        .values_list("row_branch", "row_count", "row_first")
+        for index, (found, _) in enumerate(branches)
+    ]
+    first = [[] for _ in branches]
+    total = 0
+    if counted:
+        for index, number, ids in counted[0].union(*counted[1:], all=True):
+            total += number
+            first[index] = ids
+    return total, first
+
+
 def page(user, filters: Filters, number: int = 1, *, size: int = PAGE_SIZE) -> Page:
     branches = list(_branches(user, filters))
-    total = _total(branches)
+    number = max(1, number)
+    if filters.text and number * size <= FIRST:
+        total, first = _found(branches, number * size)
+        # Les mêmes branches, donc les mêmes droits, réduites aux fichiers déjà trouvés.
+        plain = _branches(user, replace(filters, text=""))
+        branches = [
+            (found.filter(pk__in=ids), align)
+            for (found, align), ids in zip(plain, first, strict=True)
+            if ids
+        ]
+    else:
+        total = _total(branches)
     pages = max(1, -(-total // size))
-    number = min(max(1, number), pages)
+    number = min(number, pages)
     if not total:
         return Page(total=0, number=1, pages=1)
     aligned = [align(found) for found, align in branches]

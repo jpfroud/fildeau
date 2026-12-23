@@ -70,7 +70,8 @@ def test_the_search_page_shows_the_documents_group(office, bureau):
 
 
 def test_the_group_reads_a_fixed_number_of_times(bureau):
-    """Nombre (une lecture), dix rangées (une), puis une lecture par sorte d'objet lié présente
+    """Régies, immeubles et chantiers (une lecture chacun, recette R22-5, D-800), nombre et premiers
+    fichiers (une), dix rangées (une), puis une lecture par sorte d'objet lié présente
     (interventions, chantiers, immeubles, lieux, auteurs) : jamais plus, quel que soit le nombre
     de résultats (T12)."""
     from django.db import connection
@@ -96,10 +97,11 @@ def test_the_group_reads_a_fixed_number_of_times(bureau):
     with CaptureQueriesContext(connection) as many:
         group = DocumentSearch().search(bureau, "plan")
     assert group.total == 20 and len(group.hits) == search.SHOWN
-    assert len(many) == len(few) <= 2 + 5
+    assert len(many) == len(few) <= 3 + 2 + 5
 
 
-def test_nothing_found_is_one_read(bureau, django_assert_num_queries):
+def test_nothing_found_reads_no_file_twice(bureau, django_assert_num_queries):
+    """Régies, immeubles, chantiers, puis les fichiers : une lecture chacun (D-800)."""
     factories.document(bureau, label="Notice")
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(4):
         assert DocumentSearch().search(bureau, "plan") is None

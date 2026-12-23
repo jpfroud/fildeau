@@ -159,10 +159,8 @@ class RequestForm(DirectoryChoices, forms.Form):
         required=False,
         strip=False,
         widget=forms.TextInput(attrs={"maxlength": MAX_SUBJECT}),
-        help_text=(
-            "Quelques mots qui servent de titre, par exemple « Fuite sous l'évier ». "
-            "Sans objet, le titre est le début de la description."
-        ),
+        # Une ligne dans la colonne de droite (SC-008, D-792).
+        help_text="Un titre, comme « Fuite sous l'évier ». Vide : le début de la description.",
     )
     description = forms.CharField(
         label="Description de la demande",

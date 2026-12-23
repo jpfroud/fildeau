@@ -1629,10 +1629,25 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
   .request-form > .request-more { grid-area: more; align-self: start; }
   .request-form > .request-actions { grid-area: actions; }
 }
-/* Dès 1280 px, un peu plus de place à droite : la liste des intervenants passe moins à la ligne.
-   Plus tôt, la colonne de gauche deviendrait plus étroite qu'un téléphone. */
+/* Dès 1280 px, plus de place à droite : c'est la colonne la plus haute, et la liste des intervenants
+   y passe moins à la ligne. Plus tôt, la colonne de gauche deviendrait plus étroite qu'un téléphone. */
 @media (min-width: 80rem) {
-  .content form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .content form.request-form:has(> .request-what) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+/* Colonne de droite au plus court (SC-008, D-792) : l'aide d'un groupe de choix suit son titre, celle
+   d'une case la suit ; la durée comptée et « Travail déjà fait » sur une rangée dès qu'elle les tient. */
+.request-what .field > fieldset > legend { float: left; margin-right: 0.6rem; }
+.request-what .field > fieldset > .helptext { display: flow-root; max-width: none; margin-top: 0; padding-top: 0.15rem; }
+.request-what .field > fieldset > :is(.radios, .pick-list, .errorlist) { clear: left; }
+.field-row.counted-row > .field.narrow { flex: 1 1 13rem; }
+.field-row.counted-row > .field + .field { flex: 2 1 17rem; }
+@media (min-width: 64rem) {
+  .request-what :is(p.hint, .helptext) { max-width: 36rem; }
+  .request-what .radios.two-columns { display: flex; column-gap: 1.25rem; }
+}
+@media (min-width: 80rem) {
+  .request-what .attachments > .field:has(> .check-line) { display: flex; align-items: center; column-gap: 0.75rem; }
+  .request-what .attachments > .field:has(> .check-line) > .helptext { padding-left: 0; }
 }
 /* Le bon à droite des champs ou de sa fiche dès 1280 px (N-G8, N-G13 ; liste t1 n° 7 et 13,
    D-594) : deux colonnes, la page à gauche, le PDF ou la photo à droite, qui reste sous les yeux

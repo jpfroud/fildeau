@@ -26,6 +26,7 @@ MEMBER_ONLY = {
     "retract": "post",
     "thumbs_up": "post",
     "file": "get",
+    "photo_open": "get",
     "thumb": "get",
 }
 # Direction seulement (politique de la vue), membre du groupe ou non.
@@ -39,13 +40,13 @@ UNKNOWN = 10_000
 
 @pytest.fixture
 def photo(group, technicien):
-    """Photo d'un message du groupe : l'adresse du fichier, de sa vignette et du retrait."""
+    """Photo d'un message du groupe : l'adresse du fichier, en grand, de sa vignette, du retrait."""
     message = factories.chat_message(group, technicien, text="Photo du compteur")
     return factories.chat_file(message, name="compteur.jpg", content=image_bytes("JPEG"))
 
 
 def _url(name, group_id, photo, *, file_id=None) -> str:
-    if name in ("file", "thumb"):
+    if name in ("file", "photo_open", "thumb"):
         return reverse(f"chat:{name}", args=[file_id or photo.pk])
     if name in ("retract", "thumbs_up"):
         return reverse(f"chat:{name}", args=[group_id, photo.message_id])

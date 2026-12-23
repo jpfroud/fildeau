@@ -5,11 +5,13 @@ from urllib.parse import urlsplit
 
 from django import template
 from django.conf import settings
+from django.contrib.messages import INFO, SUCCESS
 from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.html import format_html, format_html_join
 
+from apps.core import follow_up
 from apps.core.back import back_to
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import (
@@ -127,7 +129,8 @@ def day_and_time(value) -> str:
 
 
 class MessagesAfterHeadNode(template.Node):
-    """Contenu de la page, ses messages juste après l'en-tête (defauts.md F8 et G12, D-365)."""
+    """Contenu de la page, ses messages juste après l'en-tête (defauts.md F8 et G12, D-365), et
+    après un enregistrement la suite que propose une app du dessus (D-721)."""
 
     child_nodelists = ("nodelist",)
 
@@ -136,7 +139,7 @@ class MessagesAfterHeadNode(template.Node):
 
     def render(self, context) -> str:
         content = self.nodelist.render(context)
-        messages = context.get("messages")
+        messages = list(context.get("messages") or ())
         if not messages:
             return content
         items = format_html_join(
@@ -147,6 +150,9 @@ class MessagesAfterHeadNode(template.Node):
             ((getattr(message, "tags", ""), str(message)) for message in messages),
         )
         block = format_html('<div role="status"><ul class="messages">{}</ul></div>', items)
+        request = context.get("request")
+        if request is not None and any(message.level in (SUCCESS, INFO) for message in messages):
+            block += follow_up.after_saving(request)
         # Le rendu d'un nœud est repris tel quel par le gabarit : le contenu est déjà échappé par
         # ses gabarits, le bloc par format_html.
         return insert_after_head(content, block)

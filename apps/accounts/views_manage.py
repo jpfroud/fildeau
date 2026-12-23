@@ -130,7 +130,7 @@ def account_two_factor_reset(request, pk):
         messages.error(
             request,
             "Vous ne pouvez pas réinitialiser votre propre double authentification : "
-            "demandez-le à une autre personne de la direction.",
+            "demandez-le à une autre personne de la Direction.",
         )
         return redirect("accounts:detail", pk=account.pk)
     if request.method == "POST":

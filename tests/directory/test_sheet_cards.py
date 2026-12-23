@@ -180,4 +180,4 @@ def test_a_new_intervention_starts_from_the_sheet_of_an_agency_a_building_or_a_d
     # Une seule action principale sur la fiche d'un logement.
     page = _page(office, "location", dwelling.pk)
     occupant = reverse("directory:occupant", args=[dwelling.pk])
-    assert f'<a class="button secondary" href="{occupant}">Nouvel occupant</a>' in page
+    assert f'<a class="button secondary i-user" href="{occupant}">Nouvel occupant</a>' in page

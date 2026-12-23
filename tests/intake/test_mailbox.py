@@ -2,8 +2,8 @@
 
 Boîte IMAP simulée sur 127.0.0.1 (tests/intake/fake_imap.py) : jamais de vraie boîte ni de
 vrai mot de passe. Critères du backlog : le même e-mail relevé deux fois ne crée qu'un bon ;
-le corps sert aux propositions d'un bon seul et n'est gardé que pour un e-mail sans pièce jointe
-(spéc. 026) ; la relève ne touche jamais à la boîte.
+le texte est gardé avec son bon jusqu'au traitement et ne donne des propositions qu'à un bon seul
+(spéc. 026, D-746) ; la relève ne touche jamais à la boîte.
 """
 
 import contextlib
@@ -83,12 +83,12 @@ MARKED_BODY = (
 MARKERS = (samples.BODY_MARK, "Marqueur", "079 000 00 77", "panne-marqueur")
 
 
-def test_first_pass_reads_the_body_of_one_bon_and_keeps_only_a_lone_line_text(
+def test_first_pass_reads_and_keeps_the_text_of_each_email_with_its_bon_only(
     connect, box, regie, media, bureau, django_capture_on_commit_callbacks
 ):
-    """Contrat de non-régression (R9, D-445, D-447) : le corps d'un e-mail qui donne un bon
-    avec fichier sert aux propositions et n'est gardé nulle part ; celui d'une ligne seule
-    l'est dans ``message_text`` seulement ; jamais dans le journal ni une notification."""
+    """Contrat de non-régression (R9, D-746) : le texte d'un e-mail est gardé avec son bon, qu'il
+    ait un PDF, une photo ou rien, dans ``message_text`` seulement ; jamais dans le journal ni
+    une notification."""
     box.add(samples.message(samples.pdf_attachment(), body=MARKED_BODY))
     box.add(
         samples.message(
@@ -120,7 +120,8 @@ def test_first_pass_reads_the_body_of_one_bon_and_keeps_only_a_lone_line_text(
         "panne-marqueur au salon.",
         ReadFrom.EMAIL,
     )
-    assert (line.message_text, line.message_cut) == (MARKED_BODY, False)
+    for order in (pdf, photo, line):
+        assert (order.message_text, order.message_cut) == (MARKED_BODY, False)
     kept = [
         name
         for row in ReceivedOrder.objects.values()
@@ -317,9 +318,11 @@ def test_attachment_rules(connect, box):
         )
     )
     outcome, counts = run(connect)
-    assert outcome == "ok" and counts.text() == "emails=1 bons=1 lignes=1"
-    assert ReceivedOrder.objects.get(problem="").original_name == "bon.pdf"
-    assert ReceivedOrder.objects.get(problem=Problem.HEIC).subject
+    # Un seul bon : la photo illisible est dite sur lui, sans ligne à part (D-746).
+    assert outcome == "ok" and counts.text() == "emails=1 bons=1 lignes=0"
+    order = ReceivedOrder.objects.get()
+    assert (order.original_name, order.problem) == ("bon.pdf", Problem.HEIC)
+    assert order.left_out.startswith("Photo jointe illisible : demandez-la en JPEG.")
 
 
 def test_only_an_unsupported_attachment_makes_a_line(connect, box):
@@ -328,8 +331,9 @@ def test_only_an_unsupported_attachment_makes_a_line(connect, box):
     assert ReceivedOrder.objects.get().problem == Problem.UNSUPPORTED
 
 
-def test_a_dropped_attachment_keeps_neither_the_text_nor_its_proposals(connect, box):
-    """D-449 : une photo HEIC ou un type non lu est le vrai bon ; le corps ne sert à rien."""
+def test_a_dropped_attachment_hides_nothing_of_the_text(connect, box):
+    """R03-1 (D-746, remplace D-449) : une photo HEIC ou un type non lu n'est pas repris, mais le
+    texte de l'e-mail est gardé, lu, et suffit pour « Créer l'intervention »."""
     box.add(samples.message(("photo.heic", samples.heic(), "image/heic"), body=MARKED_BODY))
     box.add(
         samples.message(
@@ -339,9 +343,12 @@ def test_a_dropped_attachment_keeps_neither_the_text_nor_its_proposals(connect, 
         )
     )
     run(connect)
+    assert ReceivedOrder.objects.count() == 2
     for line in ReceivedOrder.objects.all():
         assert line.problem in (Problem.HEIC, Problem.UNSUPPORTED)
-        assert (line.message_text, line.proposed_contact_name, line.can_create) == ("", "", False)
+        assert (line.message_text, line.can_create) == (MARKED_BODY, True)
+        assert line.proposed_contact_name == "M. Marqueur Fictif"
+        assert line.left_out.endswith("Elle ne sera pas dans l'intervention.")
 
 
 def test_more_than_ten_bons_in_one_email(connect, box):
@@ -353,14 +360,14 @@ def test_more_than_ten_bons_in_one_email(connect, box):
     outcome, counts = run(connect)
     assert outcome == "ok" and counts.text() == "emails=1 bons=10 lignes=1"
     assert ReceivedOrder.objects.filter(problem=Problem.TOO_MANY).count() == 1
-    # Plusieurs bons : le corps ne sert à aucun (D-447).
+    # Plusieurs bons : le texte est montré sur chacun et ne remplit rien (D-447, D-746).
     assert not ReceivedOrder.objects.exclude(proposed_contact_name="").exists()
-    assert not ReceivedOrder.objects.exclude(message_text="").exists()
+    assert not ReceivedOrder.objects.exclude(message_text=MARKED_BODY).exists()
 
 
-def test_the_body_serves_only_an_email_that_gives_one_bon(connect, box):
-    """Deux PDF, ou un PDF et une photo HEIC écartée : aucun corps lu ni gardé (R2, D-449) ;
-    un PDF et une pièce d'un type non lu (carte de visite) : un seul bon, son corps est lu."""
+def test_the_text_fills_only_an_email_that_gives_one_bon(connect, box):
+    """Deux PDF : le texte est montré sur chacun, sans rien remplir (D-447) ; un PDF et une photo
+    HEIC, ou une carte de visite : un seul bon, le texte complète ce que le PDF n'écrit pas."""
     pdf = "application/pdf"
     box.add(
         samples.message(
@@ -385,10 +392,13 @@ def test_the_body_serves_only_an_email_that_gives_one_bon(connect, box):
             body=MARKED_BODY,
         )
     )
-    assert run(connect)[1].text() == "emails=3 bons=4 lignes=1"
-    read = ReceivedOrder.objects.exclude(proposed_contact_name="")
-    assert list(read.values_list("original_name", flat=True)) == ["seul.pdf"]
-    assert not ReceivedOrder.objects.exclude(message_text="").exists()
+    assert run(connect)[1].text() == "emails=3 bons=4 lignes=0"
+    read = ReceivedOrder.objects.exclude(proposed_contact_name="").order_by("pk")
+    assert list(read.values_list("original_name", "problem")) == [
+        ("bon.pdf", Problem.HEIC),
+        ("seul.pdf", ""),  # une carte de visite n'est pas une pièce à demander à nouveau
+    ]
+    assert not ReceivedOrder.objects.exclude(message_text=MARKED_BODY).exists()
 
 
 def test_forwarded_email_gives_its_attachments(connect, box):

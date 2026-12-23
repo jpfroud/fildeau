@@ -12,6 +12,7 @@ Depuis le lot L5 (D-490), la fiche d'un demandeur a le sien (``register_requeste
 interventions, ses chantiers et, quand bexio est activé, son contact bexio : lot F13) et celle
 d'un immeuble reçoit aussi ses chantiers (``register``). Depuis la liste t1 (D-597), l'adresse
 de « Nouvelle intervention » d'une fiche vient aussi de l'app des demandes (``register_new_link``).
+Depuis la recette (R09-6), la fiche d'une personne a le sien (``register_person``).
 """
 
 from collections.abc import Callable
@@ -26,6 +27,7 @@ _providers: list[Provider] = []
 _last: set[Provider] = set()
 _company_providers: list[Provider] = []
 _requester_providers: list[Provider] = []
+_person_providers: list[Provider] = []
 # Adresse de « Nouvelle intervention » d'une fiche (C-G7, D-597), fournie par l'app des demandes.
 _new_links: list[Callable[..., str]] = []
 
@@ -79,6 +81,17 @@ def requester_blocks(request, requester) -> list[SafeString]:
     ]
 
 
+def register_person(provider: Provider) -> Provider:
+    """Bloc de la fiche d'une personne (R09-6), enregistré une seule fois par fonction."""
+    if provider not in _person_providers:
+        _person_providers.append(provider)
+    return provider
+
+
+def person_blocks(request, person) -> list[SafeString]:
+    return [provider(request, person=person) for provider in _person_providers]
+
+
 def register_new_link(provider: Callable[..., str]) -> Callable[..., str]:
     """L'adresse de « Nouvelle intervention » depuis une fiche (C-G7, D-597) : l'app des demandes
     la fournit, le répertoire ne nomme pas ses routes. Une seule fois par fonction."""
@@ -88,6 +101,6 @@ def register_new_link(provider: Callable[..., str]) -> Callable[..., str]:
 
 
 def new_link(**target) -> str:
-    """L'adresse de création préremplie pour cette fiche (``requester``, ``building`` ou
-    ``location``), ou "" sans app qui la fournit."""
+    """L'adresse de création préremplie pour cette fiche (``requester``, ``building``,
+    ``location`` ou ``person``), ou "" sans app qui la fournit."""
     return next((url for provider in _new_links if (url := provider(**target))), "")

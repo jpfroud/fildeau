@@ -218,7 +218,8 @@ def test_the_invoice_reference_ends_the_recap(office, site, step, bureau):
 def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau, technicien):
     """C-F15, point 22 de f4 dans « décidé contre fait » : un travail signé « date · auteur »
     au récapitulatif, « auteur · date » sur la fiche, et une photo « étape · auteur, date » ;
-    un seul ordre partout : l'auteur, la date, puis l'étape."""
+    un seul ordre partout : l'auteur, la date, puis l'étape. Dans l'onglet « Photos », l'étape est
+    le titre au-dessus (R33-4, D-680)."""
     _work(site, technicien, "Vanne fictive", step=step)
     make.photo(site, technicien, step_=step)
     make.finish(step, bureau)
@@ -229,10 +230,12 @@ def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau
     pages_ = {
         "récapitulatif": office.get(_recap_url(site)),
         "fiche": office.get(sheet),
-        "photos": office.get(sheet, {"onglet": "photos"}),
     }
     for where, response in pages_.items():
         assert signed.search(pages.as_read(response.content.decode())), where
+    photos = pages.as_read(office.get(sheet, {"onglet": "photos"}).content.decode())
+    title = photos.index('<h3 class="ws-sub ws-gallery-title">Colonnes ')
+    assert re.search(r'<p class="hint">Tom Terrain · \d\d\.\d\d\.\d{4}</p>', photos[title:])
 
 
 # Facturer sans rouvrir la fiche (R38-1, R38-3, R38-6, D-676, D-677) --------------------------

@@ -14,6 +14,7 @@ from django.utils.html import strip_tags
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Absence
 from apps.staff import holidays, leave, views
+from apps.staff.models import Closure
 from tests.staff.conftest import leave_data
 
 pytestmark = pytest.mark.django_db
@@ -252,6 +253,17 @@ def test_a_refused_closure_keeps_its_tab_open(login_client, direction):
     assert "La fermeture n'est pas enregistrée" in page
     tab = f'<a href="{reverse("staff:holidays")}" aria-current="page">Jours fériés</a>'
     assert tab in page
+
+
+def test_a_closure_of_more_than_a_year_says_what_to_do(login_client, direction):
+    """R57-11 : le refus parlait d'une demande de congé (« Une demande couvre 366 jours »)."""
+    year_and_a_day = {"start_date": "2027-01-01", "end_date": "2028-01-02", "label": "Travaux"}
+    client = login_client(direction)
+    page = client.post(reverse("staff:closure_add"), year_and_a_day).content.decode()
+    assert "Une fermeture couvre 366\u00a0jours au plus\u00a0: faites-en deux." in page
+    assert "Une demande couvre" not in page and not Closure.objects.exists()
+    client.post(reverse("staff:closure_add"), year_and_a_day | {"end_date": "2028-01-01"})
+    assert Closure.objects.count() == 1
 
 
 def test_closures_are_one_line_each(login_client, direction):

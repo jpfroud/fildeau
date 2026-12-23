@@ -20,17 +20,19 @@ from apps.accounts.models import Company
 from apps.core import back
 from apps.core.policies import access_policy
 from apps.core.seen import locked
+from apps.core.templatetags.texts import de
 
-from . import history, pickers, search, services
+from . import history, normalize, pickers, search, services
 from .forms import (
     BuildingForm,
     CompanyForm,
     LocationForm,
+    OccupancyForm,
     OccupantForm,
     PersonForm,
     RequesterForm,
 )
-from .models import Building, Location, Person, Requester
+from .models import Building, Location, Occupancy, Person, Requester
 
 office = access_policy("office")
 
@@ -157,6 +159,8 @@ def index(request):
             "persons": people,
             "persons_total": people_total,
             "places": search.current_places(people),
+            # Un numéro tapé (R09-8) : chaque ligne montre le sien, tel qu'il est enregistré.
+            "by_phone": bool(normalize.phone_parts(query)),
             "companies": companies,
             "companies_total": companies_total,
             # Lot L5 (C-G18) : seuls les groupes trouvés ont leur titre ; les autres tiennent
@@ -211,9 +215,14 @@ def building(request, pk):
     building = get_object_or_404(
         Building.objects.select_related("managing_agency", "concierge"), pk=pk
     )
+    places = list(search.locations(building))
+    # Qui habite où, en une lecture pour toute la page (R09-12).
+    occupants = services.current_occupants(places)
+    for place in places:
+        place.occupancy = occupants.get(place.pk)
     context = {
         "building": building,
-        "locations": search.locations(building),
+        "locations": places,
         "history": history.blocks(request, building=building),
         "new_link": history.new_link(building=building),
     }
@@ -255,14 +264,12 @@ def location(request, pk):
     if location.is_unspecified:  # l'adresse seule : sa fiche est celle de l'immeuble (D-737)
         return redirect("directory:building", pk=location.building_id)
     today = timezone.localdate()
-    entered = location.occupancies.entered(today).select_related("person")
-    announced = location.occupancies.upcoming(today).select_related("person")
     context = {
         "location": location,
-        # Le jour les range (D-777) : qui habite là, qui y a habité, puis qui est annoncé.
-        "occupancies": entered.order_by("-start_date", "-pk"),
+        "today": today,
+        # Le plus récent d'abord : qui est annoncé, qui habite là ce jour (D-777), les anciens.
+        "occupancies": location.occupancies.select_related("person").order_by("-start_date", "-pk"),
         "occupancy": services.current_occupancy(location, today) if location.is_logement else None,
-        "announced": announced.order_by("start_date", "pk"),
         "history": history.blocks(request, location=location),
         "new_link": history.new_link(location=location),
     }
@@ -288,9 +295,11 @@ def occupant(request, pk):
     location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
     if not location.is_logement:
         raise Http404
-    initial = {"start_date": timezone.localdate()}
-    if person_id := pickers.parse_id(request.GET.get("personne")):
-        initial["person"] = Person.objects.filter(pk=person_id).first()
+    # « ?personne= » : la personne déjà choisie, d'une page ouverte avant la mise en ligne.
+    initial = {
+        "start_date": timezone.localdate(),
+        "contact_id": pickers.parse_id(request.GET.get("personne")),
+    }
     form = OccupantForm(request.POST or None, location=location, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -299,12 +308,19 @@ def occupant(request, pk):
                 person = (
                     data["person"]
                     or services.find_or_create_person(
-                        name=data["name"],
-                        phone=data["phone"],
+                        name=data["contact_name"],
+                        phone=data["contact_phone"],
                         location=location,
                         actor=request.user,
                     )[0]
                 )
+                if form.previous:  # sa date d'entrée, corrigée sur la même page (R09-4)
+                    services.correct_occupancy(
+                        form.previous,
+                        start_date=data["previous_start"],
+                        end_date=form.previous.end_date,
+                        actor=request.user,
+                    )
                 services.record_occupant(
                     location=location,
                     person=person,
@@ -320,17 +336,81 @@ def occupant(request, pk):
     context = {
         "location": location,
         "form": form,
+        "picker": form.picker(),
         "occupancy": services.current_occupancy(location),
         "announced": services.next_occupancy(location),
     }
     return render(request, "directory/occupant_form.html", context)
 
 
+def _occupancy(request, pk) -> Occupancy:
+    """La ligne d'un occupant ; pour un envoi, sous le verrou de son logement, comme « Nouvel
+    occupant » : deux corrections au même instant se suivent."""
+    place = get_object_or_404(Occupancy.objects.values_list("location_id", flat=True), pk=pk)
+    locked(request, Location.objects.all(), pk=place)
+    rows = Occupancy.objects.select_related("person", "location__building")
+    return get_object_or_404(rows, pk=pk)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def occupancy_update(request, pk):
+    """Dates d'un occupant corrigées, ou son départ noté (R09-4, D-782)."""
+    occupancy = _occupancy(request, pk)
+    form = OccupancyForm(request.POST or None, occupancy=occupancy)
+    if request.method == "POST" and form.is_valid():
+        changed, before = services.correct_occupancy(
+            occupancy,
+            start_date=form.cleaned_data["start_date"],
+            end_date=form.cleaned_data["end_date"],
+            actor=request.user,
+        )
+        if not changed:
+            messages.info(request, "Aucune modification.")
+        elif before:
+            messages.success(
+                request,
+                f"Dates enregistrées. Sortie {de(before.person.name)} : "
+                f"{before.end_date:%d.%m.%Y}.",
+            )
+        else:
+            messages.success(request, "Dates enregistrées.")
+        return redirect("directory:location", pk=occupancy.location_id)
+    leaving = "depart" in request.GET and occupancy.end_date is None
+    if leaving and not form.is_bound:
+        # Proposé, pas encore enregistré : hors de l'empreinte de la page (D-661).
+        form.fields["end_date"].widget.attrs["value"] = f"{timezone.localdate():%Y-%m-%d}"
+    before, _ = services.neighbours(occupancy)
+    context = {
+        "occupancy": occupancy,
+        "location": occupancy.location,
+        "form": form,
+        "leaving": leaving,
+        # L'occupant d'avant, que cette entrée avait fait sortir (``remove_occupancy``).
+        "back_again": before if before and before.end_date == occupancy.start_date else None,
+    }
+    return render(request, "directory/occupancy_form.html", context)
+
+
+@office
+@require_POST
+def occupancy_remove(request, pk):
+    """Une ligne enregistrée par erreur, retirée avec une ligne au journal (R09-4, D-782)."""
+    occupancy = _occupancy(request, pk)
+    name = occupancy.person.name
+    before = services.remove_occupancy(occupancy, actor=request.user)
+    text = f"{name} n'est plus parmi les occupants de ce logement."
+    if before:
+        text += f" {before.person.name} reprend sa place."
+    messages.success(request, text)
+    return redirect("directory:location", pk=occupancy.location_id)
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def person(request, pk):
     """Fiche d'une personne en cartes, comme celle d'une régie (C-G7) : coordonnées, remarques,
-    « Modifier » sur sa page, puis ses logements."""
+    « Modifier » sur sa page, puis ses logements et ses interventions (R09-6)."""
     if request.method == "POST":
         # Une page ouverte avant le déploiement envoie encore son formulaire à la fiche (D-071).
         return person_update(request, pk)
@@ -344,6 +424,8 @@ def person(request, pk):
         "today": timezone.localdate(),
         # « Concierge de … » (demande A10, D-616).
         "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
+        "blocks": history.person_blocks(request, person),
+        "new_link": history.new_link(person=person),
     }
     return render(request, "directory/person.html", context)
 

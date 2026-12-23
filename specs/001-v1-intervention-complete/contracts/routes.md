@@ -2,13 +2,13 @@
 
 Chaque route déclare une politique ; un test échoue si une route n'en a pas. Refus : page « Accès refusé » (403) pour un utilisateur connecté, redirection vers la connexion sinon. Politiques : `public` (sans connexion), `authenticated`, `office` (Direction ou Bureau), `direction`, `field` (intervenant, et seulement pour ses interventions), `office_or_field` (Direction, Bureau ou intervenant, avec un contrôle par objet : depuis L2, pour les pièces jointes).
 
-Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans être lu. Redirection vers la connexion, qui ramène à la page du formulaire (`HX-Redirect` pour HTMX) ; 405 pour une page publique sans formulaire. Seules lisent un envoi sans compte les pages de connexion (64 000 octets au plus, sinon 413) et la réception des traceurs (spécification 019).
+Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans être lu. Redirection vers la connexion, qui ramène à la page du formulaire (`HX-Redirect` pour HTMX, une lecture comprise, D-722) ; 405 pour une page publique sans formulaire. Seules lisent un envoi sans compte les pages de connexion (64 000 octets au plus, sinon 413) et la réception des traceurs (spécification 019).
 
 ## L0
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (429, 15 min, jamais prolongé par un essai) : page « Connexion bloquée » avec l'heure de la fin (D-712, D-713) ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié et la même heure, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556) : 403 avec la raison |
+| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (429, 15 min, jamais prolongé par un essai) : page « Connexion bloquée » avec l'heure de la fin (D-712, D-713) ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié et la même heure, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556 ; compte désactivé, D-722) : 403 avec la raison |
 | `/deconnexion/` | POST | authenticated | Ferme la session, retour à la connexion |
 | `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai ; après 5 essais faux du mot de passe actuel, 429 avec l'heure de reprise (D-555) |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; depuis L2 : résumé et planning pour le bureau, « Mon planning » pour un intervenant ; voir L2) |
@@ -30,28 +30,32 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/interventions/` | GET | office | « Demandes » : badge « Urgent », urgentes d'abord puis les plus anciennes (FR-030) |
-| `/interventions/nouvelle/` | GET, POST | office | Saisie sur un seul écran ; éléments inconnus créés à l'enregistrement (FR-021, FR-024) |
+| `/interventions/` | GET | office | « Demandes » : badge « Urgent », urgentes d'abord, puis les entretiens en retard, puis les plus anciennes (FR-030, D-780) |
+| `/interventions/nouvelle/` | GET, POST | office | Saisie sur un seul écran ; éléments inconnus créés à l'enregistrement (FR-021, FR-024). Depuis une fiche du répertoire, `demandeur`, `immeuble`, `logement` ou `contact` (identifiants) préremplissent la page ; un identifiant inconnu est ignoré (D-597). `contact` : la personne, contact sur place, dans le logement qu'elle habite, ou dans l'immeuble dont elle est le concierge (D-785) ; `personne` reste l'intervenant choisi au planning (spéc. 023) |
 | `/interventions/<numéro>/` | GET | office | Fiche de la demande et de ses pièces jointes |
 | `/interventions/<numéro>/modifier/` | GET, POST | office | Correction de la demande, journalisée ; refus d'une modification simultanée (FR-047) |
+| `/interventions/<numéro>/occupant/` | POST | office | Réponse à « Le répertoire note encore … dans ce logement » (D-782) : `reponse=habite` avec `start_date` enregistre le contact comme occupant, `reponse=laisser` ne change rien et ne redemande plus ; `vu` porte la question montrée, une autre depuis : rien n'est enregistré |
 | `/interventions/<numéro>/pieces-jointes/` | POST | office | Joindre un bon (et sa référence) ou des documents (FR-025, FR-026) |
 | `/pieces-jointes/<id>/` | GET | office (depuis L2 : `office_or_field`, voir L2) | Fichier servi après contrôle ; retiré → 404 (FR-027) |
 | `/pieces-jointes/<id>/visibilite/` | POST | office | Case « visible par le technicien », journalisée (D-020) |
 | `/pieces-jointes/<id>/retirer/` | GET, POST | office | Confirmation, puis retrait journalisé (FR-028) |
-| `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles et personnes |
+| `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles, personnes et entreprises, par un nom, une adresse ou un numéro de téléphone (D-781) |
 | `/repertoire/demandeurs/<id>/` | GET | office | Fiche d'un client ou d'une régie en cartes : coordonnées, interventions, chantiers, immeubles gérés (lot L5, D-490, C-G7) |
 | `/repertoire/demandeurs/<id>/modifier/` | GET, POST | office | Correction d'un client ou d'une régie, journalisée élément par élément (lot L5, C-G7) |
-| `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements et parties communes, historique (FR-029) |
+| `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements avec leur occupant du jour (D-777) et parties communes, historique (FR-029) |
 | `/repertoire/immeubles/<id>/modifier/` | GET, POST | office | Correction de l'adresse ou de la régie ; adresse déjà connue refusée |
 | `/repertoire/lieux/<id>/` | GET | office | Fiche d'un logement ou d'une partie commune, occupants successifs, historique (FR-029, CA-9) |
 | `/repertoire/lieux/<id>/modifier/` | GET, POST | office | Correction de l'étage ou de la désignation |
-| `/repertoire/lieux/<id>/occupant/` | GET, POST | office | Nouvel occupant ; l'occupation courante est close (D-024) |
-| `/repertoire/personnes/<id>/` | GET, POST | office | Fiche et correction des coordonnées (FR-053) |
+| `/repertoire/lieux/<id>/occupant/` | GET, POST | office | Nouvel occupant, choisi ou écrit (`contact_id`, `contact_name`, `contact_phone`) avec `start_date` ; l'occupation courante est close (D-024). Entré avant le dernier : `previous_start` corrige la date de celui-ci (D-782) |
+| `/repertoire/occupants/<id>/modifier/` | GET, POST | office | Dates d'un occupant : entrée, sortie ; `?depart=1` propose aujourd'hui comme sortie (D-782) |
+| `/repertoire/occupants/<id>/retirer/` | POST | office | Occupant enregistré par erreur : la ligne est retirée, au journal ; celui d'avant reprend sa place (D-782) |
+| `/repertoire/personnes/<id>/` | GET, POST | office | Fiche et correction des coordonnées (FR-053) ; ses logements, ses interventions et celles de son logement (D-785) |
 | `/repertoire/personnes/<id>/effacer/` | POST | office | Effacement des coordonnées (téléphone, e-mail, notes), journalisé sans valeurs (D-027) |
 | `/suggestions/<type>/` | GET | office | Fragment HTMX : propositions pendant la frappe (demandeurs, immeubles, lieux, personnes) ; pour un immeuble, le numéro tapé se compare au numéro de l'immeuble et le NPA à son NPA (D-740) |
 | `/suggestions/<type>/choix/` | GET | office | Fragment HTMX : sélecteur avec l'élément choisi, ou vide. Le choix d'un immeuble ramène aussi le lieu et le concierge, avec ce qui y est déjà écrit (`location_id`, `location_kind`, `floor`, `designation`, `concierge_id`, `concierge_name`, `concierge_phone`, envoyés par la page, D-740) ; `demandeur` prend l'adresse d'un client privé (D-731) ; `adresse=1` demande la ligne « Son adresse ». Le choix d'un lieu ne remplace pas un contact déjà écrit |
 | `/reglages/` | GET, POST | direction | Nom et logo de l'entreprise (FR-052) |
-| `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages |
+| `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages, lisible sur le fond noir (D-715) |
+| `/reglages/logo/papier/` | GET | direction | Le même, lisible sur le papier du rapport PDF : aperçu des réglages (D-715) |
 
 Les fichiers ne sont jamais servis par une adresse sous `/media/`. Les fiches de l'immeuble et du lieu sont des vues du répertoire ; leur historique est fourni par l'app `interventions`, qui s'enregistre au démarrage auprès du répertoire : `directory` n'importe ni n'appelle jamais `interventions` (frontière vérifiée par `tests/test_boundaries.py`).
 
@@ -63,7 +67,7 @@ Un intervenant est un compte qui « intervient sur le terrain » (technicien, ou
 |---|---|---|---|
 | `/` | GET | authenticated | Bureau et Direction : résumé (à planifier, urgentes, aujourd'hui, à reprogrammer, à facturer ; ces deux derniers sans lien avant L4) puis planning de la semaine (D-034). Intervenant du terrain qui n'est pas du bureau : « Mon planning ». Autre compte : accueil simple |
 | `/planning/` | GET | office | Planning de la semaine par intervenant, du lundi au dimanche ; `?semaine=AAAA-MM-JJ` (un jour quelconque de la semaine ; valeur invalide → semaine courante) ; semaines précédente et suivante (FR-032) |
-| `/a-planifier/` | GET | office | Interventions « À planifier » : urgentes d'abord, puis les plus anciennes ; pages de 50 ; planification partielle affichée (US3-5) |
+| `/a-planifier/` | GET | office | Interventions « À planifier » : urgentes d'abord, puis les entretiens en retard, puis les plus anciennes ; pages de 50 ; planification partielle affichée (US3-5) |
 | `/interventions/<numéro>/planifier/` | GET, POST | office | Rendez-vous (jours, créneau ou heures) et intervenants ; « Planifiée » dès qu'il y a une date et un intervenant, « À planifier » sinon ; journalisé ; modification simultanée refusée (FR-047) ; chevauchement signalé sans bloquer (FR-033) ; seulement « À planifier » ou « Planifiée » en L2 (D-032) |
 | `/mes-interventions/` | GET | field | « Mon planning » : ses interventions planifiées de la semaine, jour par jour ; `?semaine=` comme le planning (US3-3) |
 | `/mes-interventions/<numéro>/` | GET | field (affecté, intervention planifiée) | Fiche en lecture seule : rendez-vous, adresse et lieu, contact sur place, description, collègues affectés, pièces jointes visibles ; ni demandeur, ni facture, ni référence du bon (D-031) |
@@ -103,7 +107,7 @@ Toutes les nouvelles routes sont `office` (Bureau et Direction) : un technicien 
 | `/` | GET | authenticated | Comme en L3 ; les compteurs « À reprogrammer » et « À facturer » du bureau mènent à leurs listes (D-049) |
 | `/a-facturer/` | GET | office | Interventions « Terminée » : urgentes d'abord, puis les plus anciennes ; date, demandeur, destinataire de la facture, lieu, total des heures ; pages de 50 (US5-1, FR-042, CA-7, D-049) |
 | `/a-reprogrammer/` | GET | office | Interventions « À poursuivre » : urgentes d'abord, puis les plus anciennes ; motif, dernier rendez-vous, intervenants, lien « Reprogrammer » ; pages de 50 (US5-5, D-049) |
-| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; filtres cachés exacts `immeuble` et `lieu` (identifiants), posés par « Voir toutes » de la fiche d'un immeuble ou d'un lieu et écrits au-dessus de la liste avec « Retirer ce filtre » ; inconnu ⇒ message, aucune liste (lot L5, I-4, D-491) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
+| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; filtres cachés exacts `immeuble`, `lieu` et `personne` (identifiants), posés par « Voir toutes » de la fiche d'un immeuble, d'un lieu ou d'une personne (D-785) et écrits au-dessus de la liste avec « Retirer ce filtre » ; inconnu ⇒ message, aucune liste (lot L5, I-4, D-491) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
 | `/interventions/<numéro>/statut/` | GET, POST | office | « Statut et facturation » : seulement les transitions permises par le statut actuel (D-044 à D-046) : facturer avec la référence bexio, corriger ou effacer la référence, « Non facturable » avec un motif, revenir à « Terminée », terminer, rouvrir, annuler avec un motif, réactiver |
 | `/interventions/<numéro>/heures/` | GET, POST | office | Heures actives de l'intervention, par intervenant ; ajout pour un intervenant affecté ou qui a déjà des heures (D-047) |
 | `/interventions/<numéro>/heures/<id>/corriger/` | GET, POST | office | Corriger une ligne : marquée retirée et remplacée, une entrée de journal avant et après |

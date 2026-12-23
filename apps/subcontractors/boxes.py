@@ -20,8 +20,8 @@ def company_subcontractors(request, *, company):
         .select_related("company", "two_factor")
         .order_by("last_name", "first_name", "username")
     )
-    counts = services.worksite_counts(people)
-    rows = [labels.row(person, counts, today) for person in people]
     return render_to_string(
-        "subcontractors/_company_block.html", {"company": company, "rows": rows}, request
+        "subcontractors/_company_block.html",
+        {"company": company, "rows": labels.rows(people, today)},
+        request,
     )

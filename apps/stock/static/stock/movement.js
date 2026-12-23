@@ -9,6 +9,7 @@
   if (!aid || !input) return;
   var out = aid.querySelector("[data-stock-after]");
   var unit = aid.getAttribute("data-stock-unit") || "";
+  var units = aid.getAttribute("data-stock-units") || unit; // « boîtes », dès 2 (D-690)
   var adds = aid.getAttribute("data-stock-mode") === "add";
   var current = Math.round(Number(aid.getAttribute("data-stock-current")) * 100);
   if (!out || !isFinite(current)) return;
@@ -25,7 +26,7 @@
     var rest = size % 100;
     var text = String(whole);
     if (rest) text += "," + String(rest < 10 ? "0" + rest : rest).replace(/0$/, "");
-    return (value < 0 ? "\u2212" : "") + text + " " + unit;
+    return (value < 0 ? "\u2212" : "") + text + " " + (size < 200 ? unit : units);
   }
 
   function show() {

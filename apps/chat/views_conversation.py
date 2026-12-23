@@ -62,12 +62,13 @@ def _json(payload, *, status=200) -> JsonResponse:
     return response
 
 
-def _page(request, membership, reading, *, paged=False, text="", errors=(), status=200):
+def _page(request, membership, reading, *, read=None, paged=False, text="", errors=(), status=200):
     """La conversation ; un envoi refusé (sans script) garde le texte saisi, avec un jeton neuf :
     rien n'a été écrit avec l'ancien. Groupe archivé pendant l'écriture : plus de zone
     d'écriture, le texte refusé reste à l'écran, à copier (cas limite de la spec, revue GStack)."""
     group = membership.group
     people = _people(group)
+    shown = display.decorate(reading.messages, viewer=request.user, people=people, read=read)
     form = None
     if group.is_active:
         form = MessageForm(
@@ -77,12 +78,17 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
     context = {
         "group": group,
         "membership": membership,
-        "messages_shown": display.decorate(reading.messages, viewer=request.user, people=people),
+        "mute_button": display.MUTE_BUTTONS[membership.muted],
+        "mute_line": display.MUTE_LINES[True] if membership.muted else "",
+        "messages_shown": shown,
+        "read": read if any(message.opens_new for message in shown) else None,
         "people": len(people),
         "older": reading.older,
         "oldest": reading.messages[0].id if reading.messages else 0,
         "last": reading.last,
         "form": form,
+        # R40-3 : au bureau seul, qui peut retirer cette personne ou prolonger son accès.
+        "gone": display.no_longer_reading(people) if form and request.user.is_office else "",
         "kept": text if form is None and text.strip() else "",
         "errors": list(errors),
         "paged": paged,
@@ -97,12 +103,14 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
 @authenticated
 @require_GET
 def conversation(request, pk):
-    """Les 50 derniers messages, tout marqué lu (FR-019) ; ``?avant=`` : les 50 d'avant, sans
-    script et sans rien marquer."""
+    """Les 50 derniers messages, tout marqué lu (FR-019) ; la ligne « Nouveaux messages » vient de
+    ce qui était lu avant cette ouverture (R40-2). ``?avant=`` : les 50 d'avant, sans script et
+    sans rien marquer."""
     membership = membership_or_403(request.user, pk)
     before = _number(request.GET.get("avant"))
     if before is None:
-        return _page(request, membership, services.seen(membership))
+        read = membership.last_read_id
+        return _page(request, membership, services.seen(membership), read=read)
     start = services.history_start(membership)
     reading = services.latest(membership.group, before=before, start=start)
     return _page(request, membership, reading, paged=True)
@@ -226,10 +234,19 @@ def away(request, pk):
 @authenticated
 @require_POST
 def mute(request, pk):
-    """Notifications du groupe coupées ou rétablies, pour soi seul (FR-016)."""
+    """Notifications du groupe coupées ou rétablies, pour soi seul (FR-016). JSON pour le script,
+    qui change le bouton et le dit sans recharger la page (R53-2) ; sinon retour à la page."""
     membership = membership_or_403(request.user, pk)
     muted = request.POST.get("muted") == "1"
     services.set_muted(membership, muted)
+    if _wants_json(request):
+        return _json(
+            {
+                "muted": muted,
+                "button": display.MUTE_BUTTONS[muted],
+                "line": display.MUTE_LINES[muted],
+            }
+        )
     messages.success(
         request,
         "Notifications de ce groupe coupées." if muted else "Notifications de ce groupe rétablies.",

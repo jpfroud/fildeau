@@ -309,8 +309,11 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     link = phone.get_by_role("alert").get_by_role("link", name="Choisissez le motif.")
     expect(link).to_have_attribute("href", "#resultat")
     _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
+    # En tête de la fiche, avec la date du passage (recette R12-1).
     expect(
-        phone.get_by_text(f"Motif : Pièce manquante : Vanne {token} à commander")
+        phone.get_by_text(
+            re.compile(rf"À poursuivre depuis le \d\d\.\d\d : pièce manquante, Vanne {token} à")
+        )
     ).to_be_visible()
     expect(phone.get_by_role("link", name="Rapport d'intervention")).to_have_count(0)
     _logout(phone)

@@ -11,8 +11,11 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from apps.core.models import AuditEntry
 from apps.directory import search, services
@@ -153,13 +156,14 @@ def test_a_call_naming_the_announced_occupant_does_not_move_her(home, bureau):
     assert _rows(home) == [("Mme Future Modèle", MOVE, None)]
 
 
-def test_an_entry_before_the_last_one_who_left_is_refused(home, office):
-    """Logement vide : la date du dernier occupant, même sorti, reste la limite."""
+def test_an_entry_before_the_last_one_who_left_asks_for_his_date(home, office):
+    """Logement vide : la date du dernier occupant, même sorti, reste la limite ; elle se corrige
+    sur la même page (R09-4)."""
     Occupancy.objects.filter(person=home.later).delete()
     Occupancy.objects.filter(person=home.now).update(end_date=date(2026, 6, 30))
     url = reverse("directory:occupant", args=[home.pk])
     page = office.post(url, {"name": "Trop Tôt", "start_date": "2025-12-31"}).content.decode()
-    assert "précéder celle de l&#x27;occupant précédent (10.01.2026)" in page
+    assert "M. Nouveau Modèle habitait là depuis le 10.01.2026 : corrigez aussi sa date" in page
     assert home.occupancies.count() == 1
 
 
@@ -168,17 +172,52 @@ def test_an_entry_before_the_last_one_who_left_is_refused(home, office):
 
 def test_the_home_sheet_names_today_then_the_next(office, home):
     page = office.get(reverse("directory:location", args=[home.pk])).content.decode()
-    assert "Occupant actuel, jusqu'au 01.03.2027" in page
-    assert re.search(r"À partir du 01\.03\.2027 : <a [^>]*>Mme Future Modèle</a>", page)
-    assert page.count("Occupant actuel") == 1
+    rows = [strip_tags(row) for row in re.findall(r'<li class="occ-row">(.*?)</li>', page, re.S)]
+    read = [" ".join(row.split()) for row in rows]
+    assert read == [
+        "Mme Future Modèle À partir du 01.03.2027 078 000 91 03 "
+        "Modifier les dates de Mme Future Modèle",
+        "M. Nouveau Modèle Occupant actuel Du 10.01.2026 au 01.03.2027 078 000 91 02 "
+        "Modifier les dates de M. Nouveau Modèle",
+    ]
+    assert 'href="tel:0780009102"' in page
     form = office.get(reverse("directory:occupant", args=[home.pk])).content.decode()
     assert "Occupant actuel : <strong>M. Nouveau Modèle</strong>" in form
     assert "À partir du 01.03.2027 : <strong>Mme Future Modèle</strong>." in form
 
 
+def test_the_building_sheet_says_who_lives_where_today(office, home):
+    """R09-12 : dans un immeuble de vingt logements, vingt pages à ouvrir pour lire un nom."""
+    building = home.building
+    empty = factories.location(building, floor="7", designation="Vide")
+    cellar = factories.location(building, kind="partie_commune", floor="", designation="Cave")
+
+    def rows() -> dict[str, str]:
+        page = office.get(reverse("directory:building", args=[building.pk])).content.decode()
+        block = page[page.index('id="building-places"') :]
+        found = re.findall(r'class="row-card" href="([^"]+)">(.*?)</a>', block)
+        return {href: strip_tags(text) for href, text in found}
+
+    with CaptureQueriesContext(connection) as before:
+        shown = rows()
+    # Le nom d'aujourd'hui, jamais celui qui doit encore arriver.
+    assert shown == {
+        reverse("directory:location", args=[home.pk]): f"{home.place} M. Nouveau Modèle",
+        reverse("directory:location", args=[empty.pk]): empty.place,
+        reverse("directory:location", args=[cellar.pk]): cellar.place,
+    }
+    for number in range(5):
+        other = factories.location(building, floor=str(number + 10))
+        person = factories.person(f"Personne {number}")
+        Occupancy.objects.create(person=person, location=other, start_date=TODAY)
+    with CaptureQueriesContext(connection) as after:
+        assert len(rows()) == 8
+    assert len(after) == len(before)
+
+
 def test_the_person_sheet_does_not_say_since_for_a_day_to_come(office, home):
     page = office.get(reverse("directory:person", args=[home.later.pk])).content.decode()
-    assert "à partir du 01.03.2027" in page and "depuis le" not in page
+    assert "À partir du 01.03.2027" in page and "Depuis le" not in page
 
 
 def test_choosing_the_home_gives_who_lives_there_today(login_client, bureau, home, clock):
@@ -206,16 +245,20 @@ def test_the_suggestions_put_the_occupant_of_the_day_first(home, bureau):
 def test_the_intervention_compares_its_contact_with_who_lives_there_today(
     login_client, bureau, home, clock
 ):
+    """La demande est à un tiers : elle le compare à l'occupant du jour, pas au dernier noté."""
     job = factories.intervention(
         bureau,
         location_=home,
-        onsite_contact=home.now,
+        onsite_contact=factories.person("M. Tiers Modèle"),
         onsite_contact_role=ContactRole.OCCUPANT,
     )
     url = reverse("interventions:detail", args=[job.number])
-    assert "occupant enregistré" not in login_client(bureau).get(url).content.decode()
-    clock(2027, 3, 1)
-    assert "occupant enregistré" in login_client(bureau).get(url).content.decode()
+    page = login_client(bureau).get(url).content.decode()
+    block = page[page.index("Le répertoire note encore") :][:200]
+    assert "M. Nouveau Modèle" in block and "Mme Future Modèle" not in page
+    clock(2027, 3, 1)  # Mme Future est entrée depuis la demande : rien à redire
+    page = login_client(bureau).get(url).content.decode()
+    assert "Le répertoire note encore" not in page
 
 
 def test_searching_a_name_ignores_who_has_not_moved_in(home, bureau, clock):

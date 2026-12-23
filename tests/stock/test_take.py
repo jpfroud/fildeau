@@ -73,9 +73,9 @@ def test_a_take_for_an_intervention_adds_its_material_line(technicien, item, job
 
 
 def test_a_take_for_a_worksite_of_the_team(technicien, item, site):
-    movement = take(technicien, item, "1,5", worksite=site).movement
+    movement = take(technicien, item, "2", worksite=site).movement
     assert (movement.worksite, movement.intervention, movement.material_line) == (site, None, None)
-    assert stock(item) == Decimal("8.5")
+    assert stock(item) == Decimal("8")
     assert not MaterialLine.objects.exists()
 
 

@@ -46,8 +46,8 @@ PHONES = [
     ),
 ]
 
-# Pages où le relevé a trouvé des cibles trop petites. (page, motifs, fin) : de la page, le premier
-# lien de chaque motif tour à tour, puis la fin d'adresse (les numéros dépendent des données).
+# Pages où le relevé a trouvé des cibles trop petites. (page, motifs, fin) : de la page, un lien de
+# chaque motif tour à tour, puis la fin d'adresse (les numéros dépendent des données).
 REQUEST = r"/interventions/\d{4}-\d{4}/"
 BUILDING = r"/repertoire/immeubles/\d+/"
 PAGES = {
@@ -147,16 +147,24 @@ def _server_configured():
     pytest.skip(message)
 
 
+def _follow(page: Page, path: str, patterns) -> str | None:
+    """Au bout des motifs, le premier chemin qui va jusque-là : une maison, dont l'adresse seule
+    suffit (D-737), n'a pas de lieu à ouvrir."""
+    if not patterns:
+        return path
+    page.goto(f"{BASE_URL}{path}")
+    links = page.eval_on_selector_all("main a[href]", "els => els.map((a) => a.pathname)")
+    wanted = [link for link in dict.fromkeys(links) if re.fullmatch(patterns[0], link)]
+    return next(filter(None, (_follow(page, link, patterns[1:]) for link in wanted)), None)
+
+
 def _path(page: Page, entry) -> str:
     if isinstance(entry, str):
         return entry
     path, patterns, rest = entry
-    for pattern in patterns:
-        page.goto(f"{BASE_URL}{path}")
-        links = page.eval_on_selector_all("main a[href]", "els => els.map((a) => a.pathname)")
-        path = next((link for link in links if re.fullmatch(pattern, link)), None)
-        assert path, pattern
-    return f"{path}{rest}"
+    found = _follow(page, path, patterns)
+    assert found, f"{path} {patterns}"
+    return f"{found}{rest}"
 
 
 def _measured(page: Page, path: str):

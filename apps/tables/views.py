@@ -7,7 +7,7 @@ mêmes lignes (apps/tables/listings.py).
 """
 
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, QueryDict
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -48,6 +48,22 @@ def _page(request, slug: str):
         count = listing.count_text(page.paginator.count, listing.active_noun)
         if not page.paginator.count and everything["count"]:
             empty = f"Aucun {listing.active_noun[0]} pour l'instant."
+    # Cherché dans « Actifs », trouvé ailleurs (un chantier facturé, par son devis) : la page le dit
+    # et y mène, comme la liste des chantiers (recette R38-11, suite).
+    elsewhere = None
+    if listing.elsewhere is not None and not page.paginator.count:
+        found = listing.elsewhere(request.user, reading.filters, timezone.localdate())
+        if found:
+            kept = QueryDict(query, mutable=True)
+            for name, value in QueryDict(listing.show_all).items():
+                kept[name] = value
+            elsewhere = {
+                "noun": listing.noun[0],
+                "query": reading.filters["q"],
+                "chosen": found[0],
+                "count": listing.count_text(found[1]),
+                "url": f"?{kept.urlencode()}",
+            }
     return render(
         request,
         "tables/table.html",
@@ -79,6 +95,7 @@ def _page(request, slug: str):
             "page": page,
             "count": count,
             "empty": empty,
+            "elsewhere": elsewhere,
             "start": listing.table.start if empty == listing.table.nothing else None,
             "query": query,
             "export_query": f"?{query}" if query else "",

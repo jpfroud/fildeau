@@ -2,7 +2,7 @@
 <li class="ws-step ws-step--{{ step.state }}" id="etape-{{ step.pk }}">
   <span class="ws-step-mark" aria-hidden="true"></span>
   <div class="ws-step-body">
-    <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span></span> <span class="ws-step-label">{{ step.label }}</span></h3>
+    <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span>{% if step.mine %} <span class="ws-step-mine">Votre étape</span>{% endif %}</span> <span class="ws-step-label">{{ step.label }}</span></h3>
     {# Dates et moment d'un seul bloc dans la ligne flexible : ils se suivent et passent à la ligne aux espaces, le moment jamais coupé (spec 024, revue design). #}
     <p class="ws-line i-calendar"><span><span class="stp-period" aria-hidden="true">{{ step.span }}</span><span class="visually-hidden">{{ step.dates }}</span>{% if step.moment %}{% dot %}<span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
     {% if step.announced %}

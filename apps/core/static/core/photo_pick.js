@@ -70,25 +70,37 @@
     });
   }
 
-  function draw(photo) {
-    drawing = drawing.then(function () {
-      return read(photo.file).then(load).then(function (image) {
+  // Adresse data: de la photo en petit, carrée de ``side`` points ; refusée si ce navigateur ne sait
+  // pas la lire. Sert aussi au champ d'une conversation (chat/chat.js, D-703).
+  function small(file, side) {
+    var drawn = drawing.then(function () {
+      return read(file).then(load).then(function (image) {
         var canvas = document.createElement("canvas");
-        var scale = SIDE / Math.min(image.naturalWidth, image.naturalHeight);
+        var scale = side / Math.min(image.naturalWidth, image.naturalHeight);
         var width = image.naturalWidth * scale;
         var height = image.naturalHeight * scale;
-        canvas.width = SIDE;
-        canvas.height = SIDE;
+        canvas.width = side;
+        canvas.height = side;
         var context = canvas.getContext("2d");
         context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, SIDE, SIDE);
+        context.fillRect(0, 0, side, side);
         context.imageSmoothingQuality = "high";
-        context.drawImage(image, (SIDE - width) / 2, (SIDE - height) / 2, width, height);
-        photo.image.src = canvas.toDataURL("image/jpeg", 0.75);
-        photo.item.classList.add("picked-item--drawn");
+        context.drawImage(image, (side - width) / 2, (side - height) / 2, width, height);
+        var url = canvas.toDataURL("image/jpeg", 0.75);
         canvas.width = 0; // mémoire rendue tout de suite (Safari)
         canvas.height = 0;
+        return url;
       });
+    });
+    drawing = drawn.catch(function () {}); // la suivante passe quand même
+    return drawn;
+  }
+  window.fildeauSmallPhoto = small;
+
+  function draw(photo) {
+    small(photo.file, SIDE).then(function (url) {
+      photo.image.src = url;
+      photo.item.classList.add("picked-item--drawn");
     }).catch(function () {
       // Que ce navigateur ne sait pas montrer : son nom la dit, et elle part quand même.
     });

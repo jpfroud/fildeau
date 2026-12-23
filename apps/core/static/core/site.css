@@ -7821,8 +7821,9 @@ p > .fin-recap-link { padding-inline: 0; }
 .picked-name { grid-area: 1 / 1; align-self: end; max-height: 2.6em; margin: 0.4rem; overflow: hidden; color: var(--muted); font-size: 0.75rem; line-height: 1.3; overflow-wrap: anywhere; }
 .picked-item--drawn .picked-name { display: none; }
 /* 44 px pour le doigt, dans le coin ; à l'œil, un petit rond sombre qui laisse voir la photo. */
-button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 13.5px, transparent 14.5px); border: 0; border-radius: 0; box-shadow: none; }
+button.picked-remove { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; padding: 0; background: radial-gradient(circle, rgba(3, 12, 20, 0.86) 0 13.5px, transparent 14.5px); border: 0; border-radius: 0; box-shadow: none; }
 .picked-remove::before { width: 1.15rem; height: 1.15rem; background-color: #ffffff; }
+button.picked-remove:focus-visible { outline-offset: -3px; }
 .picked-item--refused { border: 2px solid var(--danger-text); }
 .picked-item--refused .picked-name { align-self: center; margin-top: 1.6rem; }
 .picked-item--refused::after { content: "Refusée"; position: absolute; right: 0; bottom: 0; left: 0; padding: 0.1rem 0.25rem; color: #ffffff; font-size: 0.8rem; font-weight: 700; text-align: center; background: rgba(120, 12, 12, 0.92); }
@@ -8672,8 +8673,8 @@ button.chat-head-action { box-shadow: none; }
 .chat-gone { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
 .chat-chosen[hidden], .chat-preparing[hidden], .chat-errors[hidden] { display: none; }
 /* R53-3 (D-703) : une case de 76 px par fichier choisi, sur une seule rangée qui défile du doigt ;
-   une photo en vignette, un PDF ou une vidéo par son nom. La croix répond sur 44 px, son rond n'en
-   fait que 26. */
+   une photo en vignette, un PDF ou une vidéo par son nom ; la croix est celle des photos d'un
+   chantier (.picked-remove). */
 .chat-chosen-count { margin: 0 0 0.35rem; color: #dbe6ee; font-size: 0.875rem; }
 .chat-chosen-list { display: flex; gap: 0.5rem; margin: 0 -0.9rem; padding: 0 0.9rem; overflow-x: auto; list-style: none; scrollbar-width: thin; }
 .chat-chosen-file {
@@ -8696,14 +8697,8 @@ button.chat-head-action { box-shadow: none; }
 .chat-chosen-file--photo { display: flex; justify-content: center; width: 4.75rem; padding: 0; }
 .chat-chosen-file--photo:has(img)::before { content: none; }
 .chat-chosen-file img { width: 100%; height: 100%; object-fit: cover; }
-button.chat-chosen-clear { position: absolute; top: 0; right: 0; min-width: var(--touch); width: var(--touch); min-height: var(--touch); height: var(--touch); padding: 0; background: none; border: 0; border-radius: 10px; box-shadow: none; }
-button.chat-chosen-clear::before, button.chat-chosen-clear::after { content: ""; position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; }
-button.chat-chosen-clear::before { background: rgba(2, 10, 16, 0.86); border: 1px solid rgba(214, 232, 242, 0.75); border-radius: 999px; }
-button.chat-chosen-clear::after { background: #ffffff; -webkit-mask: var(--i-x) center / 15px no-repeat; mask: var(--i-x) center / 15px no-repeat; }
-button.chat-chosen-clear:focus-visible { outline-offset: -3px; }
-.chat-compose[data-busy] .chat-chosen-clear { visibility: hidden; }
+.chat-compose[data-busy] .picked-remove { visibility: hidden; }
 @media (min-width: 64rem) { .chat-chosen-list { margin: 0 -0.6rem; padding: 0 0.6rem; } }
-@media (hover: hover) { button.chat-chosen-clear:hover { box-shadow: none; } button.chat-chosen-clear:hover::before { border-color: var(--cyan); } }
 /* Groupe archivé pendant l'écriture : le texte refusé reste à l'écran, à copier. */
 .chat-kept { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
 .chat-kept label { color: var(--muted); font-size: 0.9rem; }

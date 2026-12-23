@@ -6,10 +6,11 @@ et horaires habituels saisis une seule fois, autres horaires pour un jour donné
 """
 
 import re
-from datetime import time
+from datetime import date, time
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry, SiteSettings, WorkingDay
 from apps.core.working_hours import (
@@ -76,6 +77,8 @@ def as_posted(initial: dict) -> dict:
             data[name] = f"{value:%H:%M}"
     if initial["absences_tracked"]:
         data["absences_tracked"] = "on"
+    if initial.get("hours_since"):
+        data["hours_since"] = f"{initial['hours_since']:%Y-%m-%d}"
     return data
 
 
@@ -185,12 +188,15 @@ def test_saving_the_same_values_changes_nothing(boss):
 )
 def test_the_page_as_shown_saves_nothing_new(boss, data):
     boss.post(URL, data | {"absences_tracked": "on"})
+    # « Heures suivies depuis le » : la date proposée s'enregistre une fois (recette P50-1).
+    boss.post(URL, as_posted(initial_values()))
     saved = compact(company_hours())
     response = boss.post(URL, as_posted(initial_values()))
     assert response.status_code == 302
     assert "Aucune modification." in boss.get(URL).content.decode()
     assert compact(company_hours()) == saved
-    assert [field for field, _, _ in journal()] == ["working_hours", "absences_tracked"]
+    fields = [field for field, _, _ in journal()]
+    assert fields == ["working_hours", "absences_tracked", "hours_since"]
 
 
 def test_the_most_frequent_hours_become_the_usual_ones(boss):
@@ -336,3 +342,18 @@ def test_the_former_page_saves_nothing(boss):
     page = response.content.decode()
     assert NO_DAY in page and CLOSED_DAY.replace("'", "&#x27;") in page
     assert not WorkingDay.objects.exists()
+
+
+def test_the_tracking_start_is_proposed_saved_and_journalled(boss):
+    """Recette P50-1 (D-788) : « Heures suivies depuis le », proposé au premier du mois tant que
+    rien n'est choisi, ajouté sous la confirmation des absences ; chaque changement au journal."""
+    first = timezone.localdate().replace(day=1)
+    page = boss.get(URL).content.decode()
+    assert f'type="date" name="hours_since" value="{first:%Y-%m-%d}"' in page
+    assert page.index('name="absences_tracked"') < page.index('name="hours_since"')
+    assert not SiteSettings.objects.exists()  # proposé, pas enregistré
+    boss.post(URL, STANDARD | {"hours_since": "2026-11-01"})
+    assert SiteSettings.objects.get().hours_since == date(2026, 11, 1)
+    boss.post(URL, STANDARD)
+    assert SiteSettings.objects.get().hours_since is None
+    assert journal()[1:] == [("hours_since", "", "01.11.2026"), ("hours_since", "01.11.2026", "")]

@@ -45,6 +45,8 @@ KINDS = (BEFORE_START, HOLIDAY, CLOSURE, OFF, ABSENCE, WORK)
 WORK_LABEL = "Travail"
 OFF_LABEL = "Non travaillé"
 BEFORE_START_LABEL = "Avant l'entrée"
+# Recette P50-1 (D-788) : avant « Heures suivies depuis le » (« Horaires »), rien n'est attendu.
+BEFORE_TRACKING_LABEL = "Avant le suivi des heures"
 HALF_ABSENCE = {
     AppointmentSlot.MATIN: "absence le matin",
     AppointmentSlot.APRES_MIDI: "absence l'après-midi",
@@ -98,6 +100,7 @@ class DayFacts:
     absence: str = ""  # moment de l'absence en vigueur (journée, matin, après-midi), ou vide
     absence_label: str = ""  # « Congé », « Formation » ou « Absence »
     before_start: bool = False
+    before_tracking: bool = False  # avant « Heures suivies depuis le » (recette P50-1)
     tracked: bool = True  # faux : compte désactivé ou qui n'intervient plus
     entries: tuple[Entry, ...] = ()
     overtime: int = 0
@@ -230,6 +233,7 @@ def planned_ranges(facts: DayFacts) -> list[tuple[int, int]]:
     """Plages de base du jour, avant l'arrêt à l'instant d'aujourd'hui."""
     if (
         facts.before_start
+        or facts.before_tracking
         or facts.holiday
         or facts.closure
         or facts.hours is None
@@ -247,6 +251,8 @@ def kind_of(facts: DayFacts) -> tuple[str, str]:
     """Type du jour et son libellé, dans l'ordre de research.md R2."""
     if facts.before_start:
         return BEFORE_START, BEFORE_START_LABEL
+    if facts.before_tracking:
+        return BEFORE_START, BEFORE_TRACKING_LABEL
     if facts.holiday:
         return HOLIDAY, f"Férié · {facts.holiday}"
     if facts.closure:

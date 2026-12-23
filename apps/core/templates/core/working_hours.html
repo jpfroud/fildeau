@@ -47,6 +47,8 @@
     </fieldset>
     <div class="section">
       <div class="field{% if form.absences_tracked.errors %} has-error{% endif %}">{{ form.absences_tracked.as_field_group }}</div>
+      {# Recette P50-1 (D-788) : ajouté sous la confirmation des absences, sans rien déplacer. #}
+      <div class="field{% if form.hours_since.errors %} has-error{% endif %}">{{ form.hours_since.as_field_group }}</div>
       {# Pas de date d'effet (D-544). À la première saisie, aucune semaine ne se valide encore. #}
       {% if is_set %}<p class="hint">Un changement vaut aussi pour les semaines passées pas encore validées&nbsp;: validez-les d'abord.</p>{% endif %}
       <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>

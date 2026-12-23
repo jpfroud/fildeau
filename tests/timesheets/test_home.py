@@ -77,8 +77,8 @@ def _queries(client) -> int:
 def test_the_counter_costs_a_fixed_number_of_queries(
     clock, worker, bureau, login_client, with_step
 ):
-    """Le compteur lit la journée en neuf requêtes, au lieu d'une : huit de plus, avec ou sans
-    étape de chantier à l'accueil."""
+    """Le compteur lit la journée en onze requêtes, au lieu d'une : dix de plus, avec ou sans
+    étape de chantier à l'accueil (dont deux pour le premier jour des heures, recette P50-1)."""
     clock(at(TUESDAY, 10, 0))
     if with_step:
         site = make.worksite(bureau, team=[worker])
@@ -89,7 +89,7 @@ def test_the_counter_costs_a_fixed_number_of_queries(
     counted = _queries(client)
     with timekeeping.use():
         before = _queries(client)
-    assert counted - before == 8
+    assert counted - before == 10
 
 
 # Carte « Heures – <mois> » de la fiche d'un employé (T022) -----------------------------------

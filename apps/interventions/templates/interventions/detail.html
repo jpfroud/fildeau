@@ -131,8 +131,9 @@
             <caption class="visually-hidden">Heures saisies sur le terrain</caption>
             <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th></tr></thead>
             <tbody>
-              {% for entry in hours %}
-                <tr><td class="hc-who">{{ entry.worker.display_name }}</td><td class="hc-day">{{ entry.day|date:"d.m.Y" }}</td><td class="hc-hours">{{ entry.hours_label|unbroken }}{% if has_visits and not entry.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ entry.entered_by.display_name }}</td></tr>
+              {# Une ligne par jour et par personne avec son total, les morceaux en petit dessous, comme le PDF (recette R14-4, D-764). #}
+              {% for row in hour_days %}
+                <tr><td class="hc-who">{{ row.worker }}</td><td class="hc-day">{{ row.day_label }}</td><td class="hc-hours"><span class="hc-total">{{ row.total }}</span>{% if row.spans %}<span class="hc-spans">{{ row.spans|join:" · " }}</span>{% endif %}{% if has_visits and row.added_after %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ row.entered_by }}</td></tr>
               {% endfor %}
             </tbody>
           </table>

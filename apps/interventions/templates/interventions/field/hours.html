@@ -59,11 +59,19 @@
     <section class="entry-noted" aria-labelledby="saisies">
       <h2 id="saisies">Heures saisies</h2>
       {% if entries %}
-        <ul class="attachments">
-          {% for entry, removable in entries %}
-            <li>
-              <span class="name">{{ entry.worker.display_name }}{% dot %}{{ entry.label }}{% if entry.entered_by_id != entry.worker_id %}<span class="hint">{% dot %}saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
-              {% if removable %}{% url 'field:hours_remove' intervention.number entry.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=entry.label %}{% endif %}
+        {# Une ligne par jour et par personne avec son total, chaque morceau dessous avec son « Retirer » (recette R14-4, D-764). #}
+        <ul class="attachments hour-days">
+          {% for row in entries %}
+            <li class="hour-day">
+              <p class="hour-head">{{ row.day_label }}{% dot %}{{ row.worker }}{% dot %}{{ row.total }}</p>
+              <ul class="hour-pieces">
+                {% for entry, removable in row.items %}
+                  <li>
+                    <span class="name">{{ entry.hours_label }}{% if entry.entered_by_id != entry.worker_id %}<span class="hint">{% dot %}saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
+                    {% if removable %}{% url 'field:hours_remove' intervention.number entry.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=entry.label %}{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
             </li>
           {% endfor %}
         </ul>

@@ -24,6 +24,7 @@ from apps.directory.services import record_occupant
 from . import (
     attachments,
     creation,
+    day_hours,
     extensions,
     fieldwork,
     occupants,
@@ -391,6 +392,8 @@ def fieldwork_summary(intervention) -> dict:
         totals.setdefault(entry.worker_id, [entry.worker, 0])[1] += entry.minutes
     return {
         "hours": entries,
+        # Une ligne par jour et par personne, comme le PDF (recette R14-4, D-764).
+        "hour_days": day_hours.from_entries(entries, name_order),
         # Lot F6 : heures facturables, dépassement (FR-019, FR-020) et chronomètre (FR-024).
         "billable": billable(entries, intervention.counted_minutes),
         "timer": fieldwork.running_timer(intervention),

@@ -153,7 +153,8 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(history).to_contain_text(first)
     expect(history).to_contain_text(second)
     assert history.inner_text().index(second) < history.inner_text().index(first)
-    expect(page.get_by_role("link", name=occupant)).to_be_visible()
+    # Son nom seul : « Modifier les dates de … », à côté, le porte aussi (R09-4).
+    expect(page.get_by_role("link", name=occupant, exact=True)).to_be_visible()
     # A-F10 (point 16 de f4) : au téléphone, ses deux boutons de la même largeur.
     if screen == "telephone":
         edit = page.get_by_role("link", name="Modifier l'étage ou la désignation")

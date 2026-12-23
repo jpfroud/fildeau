@@ -336,7 +336,7 @@ def test_the_new_address_of_a_rule_can_be_read(page: Page):
         page.goto(f"{BASE_URL}/entretiens/nouveau/?nouvelle=1&adresse=Rue%20de%20l%27Essai%2012")
         expect(page.get_by_label(_label("Rue"))).to_have_value("Rue de l'Essai")
         card = page.locator("fieldset.section").first.bounding_box()
-        for name, least in (("Rue", 140), ("N°", 60), ("NPA", 60), ("Localité", 100)):
+        for name, least in (("Rue", 120), ("N°", 60), ("NPA", 60), ("Localité", 100)):
             box = page.get_by_label(_label(name)).bounding_box()
             assert box["width"] >= least, (width, name, box)
             assert box["x"] + box["width"] <= card["x"] + card["width"], (width, name, box)

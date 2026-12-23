@@ -266,7 +266,7 @@ def test_a_part_day_step_shows_no_price_billing_nor_agency_to_the_field(
     for url in (reverse("home"), reverse("field:week")):
         page = client.get(url).content.decode()
         assert "Dépose matinale" in page
-        assert '<span class="dot"> </span><span class="ws-job-moment">Matin</span>' in page
+        assert '<span class="job-time ws-job-moment">Matin</span>' in page
         for hidden in (
             make.CLIENT,
             make.QUOTE_REFERENCE,

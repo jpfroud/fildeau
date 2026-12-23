@@ -231,6 +231,5 @@ def test_his_steps_of_the_day_follow_the_order_of_the_day_with_their_moment(
     make.step(site, bureau, label="Étape voisine", start=day, end=day, team=[technicien])
     page = home(client)
     assert page.index("Chape du jour") < page.index("Faïence tardive")
-    # Le moment après son « · », écrit ou dessiné (D-407) : la page comme on la lit.
-    shown = re.sub(r"<[^>]+>", "", pages.as_read(page))
-    assert "· Après-midi" in shown and "Étape voisine" not in page
+    # Sous son jour, l'horloge et le moment seuls ; les dates sont lues (R10-15, D-820).
+    assert ">Après-midi</span>" in page and "Étape voisine" not in page

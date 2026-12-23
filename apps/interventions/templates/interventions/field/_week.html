@@ -15,7 +15,7 @@
       {% if day.items %}
         {# Aujourd'hui, l'intervention en tête comme l'accueil (D-359) ; puis les étapes et les interventions dans l'ordre de la journée (spec 024, R7 ; D-531). #}
         <ul class="field-list">
-          {% for item in day.items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+          {% for item in day.items %}{% if item.span %}{% include "interventions/field/_site_card.html" with in_day=True card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
         </ul>
       {% endif %}
     </li>

@@ -6342,20 +6342,21 @@ form.htmx-request .sending { display: block; }
 .job-waiting::before { flex: none; width: 1rem; height: 1rem; background-color: currentColor; }
 /* « Ajouter des photos » dans la carte d'une intervention en cours (T-E1, D-359). */
 .job-photo .button { width: 100%; }
+.job-start { margin-inline: -0.25rem; } /* presque la largeur de la carte, comme s1-07 */
 .job-photo .button::before { background-color: var(--cyan); }
-/* Vert vif de la maquette en haut et en bas ; plus sombre derrière le texte blanc, qui reste lisible
-   (contraste 4,5:1, WCAG AA). */
+/* Le vert et les bouts ronds de la maquette (R10-16, D-820). Le texte, gras et d'au moins 18,7 px,
+   est un grand texte (WCAG AA : 3:1) ; derrière lui, le vert donne au moins 3,5:1. */
 .job-start .go {
   width: 100%;
   min-height: var(--touch);
   color: #ffffff;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.1875rem;
+  font-weight: 700;
   background:
-    linear-gradient(180deg, #6fbf0f 0, #5aa50c 10%, #48900e 21%, #3b7e0c 32%, #35760b 66%, #3d850a 84%, #52a306) padding-box,
+    linear-gradient(180deg, #72c617 0, #62b007 10%, #4f9a10 26%, #469300 66%, #4c9a0c 88%, #5aab05) padding-box,
     linear-gradient(180deg, #cbe6a0, #a4e048 22%, #9ae02c 72%, #aef018) border-box;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 999px;
   box-shadow: 0 0 12px rgba(120, 230, 50, 0.32);
 }
 @media (hover: hover) { .job-start .go:hover { box-shadow: 0 0 18px rgba(120, 230, 50, 0.5); } }

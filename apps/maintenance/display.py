@@ -119,6 +119,13 @@ def rows(rules, *, today: date) -> list[Row]:
     return sorted(found, key=_order)
 
 
+def finished(rules, *, today: date) -> list[int]:
+    """Parmi des entretiens actifs, ceux qui n'ont plus d'échéance avant leur fin (« Terminé ») ;
+    seul un entretien qui a une date de fin est relu."""
+    found = rows(rules.filter(ends_on__isnull=False), today=today)
+    return [row.rule.pk for row in found if row.status == FINISHED]
+
+
 def journal(rule, limit: int | None = None) -> list[dict]:
     """Entrées du journal de l'entretien, les plus récentes d'abord (FR-015) ; ``limit`` : les
     premières seulement (fiche, décision 9), ``None`` : toutes (« Voir tout »)."""

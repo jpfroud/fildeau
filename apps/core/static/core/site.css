@@ -1579,6 +1579,8 @@ div.errors ul.refused-links { margin: 0; padding: 0; list-style: none; }
 /* « Reprogrammer » (recette R12-2) : l'ancien rendez-vous au-dessus des jours vides. */
 .hint.previous-appointment { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; color: var(--text); overflow-wrap: anywhere; }
 .previous-appointment::before { flex: none; width: 1rem; height: 1rem; background-color: var(--cyan); }
+/* Échéance de l'entretien à planifier (R08-9) : la pastille, la date, puis si le jour est après. */
+.plan-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0 0 0.75rem; font-variant-numeric: tabular-nums; }
 p.hint:where(:has(+ :not(p, .hint-more, .button))) { margin-bottom: 0.9rem; }
 /* Au bureau, 70 à 80 caractères par ligne au plus (D-F1, D-607), sans laisser un mot seul sur la
    dernière ; au téléphone et sur une tablette tenue droite, toute la largeur (R-130). */
@@ -1608,6 +1610,9 @@ form:is(.stack, .request-form, .ws-form) { max-width: var(--form-width); }
   }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
+  /* Sous les colonnes, la marge de la dernière carte est perdue : la carte suivante la reprend
+     (« Intervenants habituels », R08-6). */
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section + div.section { margin-top: 1rem; }
 }
 /* « Nouvelle intervention » et sa correction (spéc. 023, D-468, D-792) : trois groupes dans l'ordre
    du téléphone. Dès 1024 px, deux colonnes : qui et où, puis la facture à gauche ; la demande, son
@@ -2351,6 +2356,9 @@ a.row-card::after {
 }
 @media (hover: hover) { a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); } }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
+/* « Vouliez-vous dire : … ? » (R09-9) : des noms à toucher, sur une ligne ou plusieurs. */
+.closest { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.9rem; margin: 0 0 1rem; }
+.closest a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; overflow-wrap: anywhere; }
 /* « Occupants » d'un logement (R09-15, R09-16, D-782) : les rangées d'« Interventions », juste
    dessous. Au téléphone, une carte : le nom et « Occupant actuel », ses dates, puis son numéro et
    « Modifier » ; dès 768 px, une rangée, chaque colonne à la même place d'un occupant à l'autre. */
@@ -3176,6 +3184,12 @@ table.row-table td.iv-cell { display: none; }
 @media (max-width: 23.99rem) {
   .iv-card { grid-template-areas: "title title" "state state" "when when" "where where" "meta meta" "extra extra"; }
   .iv-state { flex-flow: row wrap; align-items: center; justify-self: start; }
+}
+/* « Interventions » d'une fiche au téléphone (R09-19) : l'état passe sous le titre, qui garde ses
+   deux lignes entières. */
+@media (max-width: 27.5rem) {
+  .history .iv-card { grid-template-areas: "title title" "state state" "when when" "where where" "meta meta" "extra extra"; }
+  .history .iv-state { flex-flow: row wrap; justify-content: flex-start; padding-bottom: 0.2rem; }
 }
 @media (max-width: 63.99rem) {
   table.row-table tbody tr:has(> td.iv-cell) > td:not(.iv-cell, .row-action) { display: none; }
@@ -6144,6 +6158,7 @@ form.htmx-request .sending { display: block; }
   flex: none;
   align-items: center;
   gap: 0.4rem;
+  vertical-align: middle; /* à côté d'une date, sur sa ligne (R09-18) */
 }
 .job-kind::before {
   content: "";

@@ -5,15 +5,20 @@ défaut) ou 90 prochains jours, lectures en nombre fixe. Recette R55-5 (D-655) :
 reste après la création de sa demande, avec l'état et le jour de création de celle-ci ; un
 entretien qui revient chaque mois a une ligne par échéance. Une échéance passée dont la demande
 n'a pas pu être créée reste aussi (« Demande en retard », lot F14) : elle est encore à faire.
+De même une visite dont la demande attend toujours son rendez-vous (« Échéance dépassée », R08-10,
+D-780), quel que soit l'état de son entretien.
 """
 
 from collections import defaultdict
 from datetime import date, timedelta
 
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.search import fold
+from apps.interventions import overdue
+from apps.interventions.models import Intervention
 from apps.interventions.templatetags.intervention_ui import TONES
 from apps.maintenance import display, schedule, services
 from apps.maintenance.models import MaintenanceRule, Occurrence, State
@@ -24,6 +29,7 @@ from . import intervention_place
 
 NOUN = ("entretien", "entretiens")
 DEFAULT_PERIOD = "60"
+LATE_VISIT = Pill("Échéance dépassée", "overdue")
 PERIODS = [(str(days), f"{days} prochains jours") for days in (30, 60, 90)]
 TABLE = Table(
     slug="entretiens",
@@ -59,19 +65,21 @@ class Filters(FilterForm):
 
 
 def rows(user, filters: dict, today: date) -> list[dict]:
-    """Échéances des entretiens actifs jusqu'à la fin de la période, servies ou non (R55-5)."""
+    """Échéances des entretiens actifs jusqu'à la fin de la période, servies ou non (R55-5), et
+    visites en retard de tous (R08-10)."""
     last = today + timedelta(days=int(filters["periode"]))
+    late = Q(intervention__in=Intervention.objects.filter(overdue.late_visit(today)))
+    late_rules = Occurrence.objects.filter(late).values("rule")
     rules = list(
-        MaintenanceRule.objects.filter(state=State.ACTIVE).select_related(
+        MaintenanceRule.objects.filter(Q(state=State.ACTIVE) | Q(pk__in=late_rules)).select_related(
             "location__building", "requester"
         )
     )
     served = services.served_by_rule(rules)
     failed = display.failed_dues(rules)
     requests = defaultdict(list)
-    for occurrence in Occurrence.objects.filter(
-        rule__in=rules, due_date__gte=today, due_date__lte=last
-    ).select_related("intervention"):
+    within = Q(rule__state=State.ACTIVE, due_date__gte=today, due_date__lte=last)
+    for occurrence in Occurrence.objects.filter(within | late).select_related("intervention"):
         requests[occurrence.rule_id].append(occurrence)
     # Une échéance par jour au plus : la période et les échéances en retard d'avant.
     most = int(filters["periode"]) + 1 + max((len(dues) for dues in failed.values()), default=0)
@@ -90,17 +98,20 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         for occurrence in requests[rule.pk]:
             request = occurrence.intervention
             tone = TONES.get(request.status, "").removeprefix("status--")
+            state = Pill(request.get_status_display(), tone)
             lines.append(
                 same
                 | {
                     "due": occurrence.due_date,
-                    "state": Pill(request.get_status_display(), tone),
+                    "state": LATE_VISIT if overdue.is_late_visit(request, today) else state,
                     "request": Link(
                         request.number, reverse("interventions:detail", args=[request.number])
                     ),
                     "created": timezone.localtime(occurrence.created_at).date(),
                 }
             )
+        if rule.state != State.ACTIVE:
+            continue
         for step in services.upcoming(rule, served[rule.pk], count=most):
             if step.due > last:
                 break

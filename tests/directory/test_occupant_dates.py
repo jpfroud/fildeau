@@ -9,6 +9,8 @@ import re
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -261,9 +263,11 @@ def test_a_line_already_gone_is_not_found(office, home):
     assert office.get(_url(gone)).status_code == 404
 
 
-def test_the_list_reads_the_same_whatever_the_number_of_occupants(
-    office, home, django_assert_max_num_queries
-):
+def test_the_list_reads_the_same_whatever_the_number_of_occupants(office, home):
+    sheet = reverse("directory:location", args=[home.pk])
+    office.get(sheet)
+    with CaptureQueriesContext(connection) as two:
+        office.get(sheet)
     for number in range(8):
         day = FIRST - timedelta(days=30 * (number + 1))
         Occupancy.objects.create(
@@ -272,7 +276,7 @@ def test_the_list_reads_the_same_whatever_the_number_of_occupants(
             start_date=day,
             end_date=day,
         )
-    office.get(reverse("directory:location", args=[home.pk]))
-    with django_assert_max_num_queries(25):
-        page = office.get(reverse("directory:location", args=[home.pk])).content.decode()
+    with CaptureQueriesContext(connection) as ten:
+        page = office.get(sheet).content.decode()
     assert page.count('class="occ-row"') == 10
+    assert len(ten) == len(two)

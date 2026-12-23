@@ -22,7 +22,8 @@ from apps.core.policies import access_policy
 from apps.core.seen import locked
 from apps.core.templatetags.texts import de
 
-from . import history, normalize, pickers, removal, search, services
+from . import history, normalize, ordering, pickers, removal, search, services
+from .closest import closest
 from .forms import (
     BuildingForm,
     CompanyForm,
@@ -32,7 +33,7 @@ from .forms import (
     PersonForm,
     RequesterForm,
 )
-from .models import Building, Location, Occupancy, Person, Requester
+from .models import OFFICES, Building, Location, Occupancy, Person, Requester
 
 office = access_policy("office")
 
@@ -54,28 +55,33 @@ DIGITS = "0-9"
 
 
 def _browsed() -> dict:
-    """Chaque sorte du répertoire, dans l'ordre de sa recherche."""
+    """Chaque sorte du répertoire, dans l'ordre de sa recherche, et la clé dont vient sa lettre :
+    celle de la rue, de l'entreprise, ou du nom de famille d'une personne (D-783)."""
+    buildings = Building.objects.select_related("managing_agency")
     return {
-        "requesters": Requester.objects.listed(),
-        "buildings": Building.objects.select_related("managing_agency").listed(),
-        "persons": Person.objects.listed(),
-        "companies": Company.objects.order_by("name_key", "pk"),
+        "requesters": (Requester.objects.listed(), ordering.family(whole=OFFICES)),
+        "buildings": (buildings.listed(), "normalized_key"),
+        "persons": (Person.objects.listed(), ordering.family()),
+        "companies": (Company.objects.order_by("name_key", "pk"), "name_key"),
     }
 
 
-def _at_letter(rows, key: str, asked: str) -> tuple[Paginator, list[str], str]:
+def _at_letter(rows, key, asked: str) -> tuple[Paginator, list[str], str]:
     """Pages d'une sorte, et les premières lettres à proposer quand elle dépasse dix pages ; une
     lettre choisie ne garde que ses noms. ``key`` : la clé de tri, sans accents ni majuscules."""
     pages = Paginator(rows, BROWSE_PAGE)
     if pages.num_pages <= LETTER_PAGES:
         return pages, [], ""
-    first = rows.order_by().values_list(Substr(key, 1, 1), flat=True).distinct()
-    letters = sorted({DIGITS if sign.isdigit() else sign.upper() for sign in first if sign})
+    rows = rows.annotate(sign=Substr(key, 1, 1))
+    signs = rows.order_by().values_list("sign", flat=True).distinct()
+    letters = sorted(
+        {DIGITS if sign.isdigit() else sign.upper() for sign in signs if sign.isalnum()}
+    )
     letter = asked.upper()
     if letter not in letters:
         return pages, letters, ""
-    start = "^[0-9]" if letter == DIGITS else f"^{letter.lower()}"
-    return Paginator(rows.filter(**{f"{key}__regex": start}), BROWSE_PAGE), letters, letter
+    start = {"sign__in": "0123456789"} if letter == DIGITS else {"sign": letter.lower()}
+    return Paginator(rows.filter(**start), BROWSE_PAGE), letters, letter
 
 
 def _browse(request) -> dict:
@@ -86,8 +92,7 @@ def _browse(request) -> dict:
     kind = BROWSE.get(request.GET.get("tout", ""))
     page = None
     if kind is not None:
-        key = "normalized_key" if kind == "buildings" else "name_key"
-        pages, letters, letter = _at_letter(found[kind], key, request.GET.get("lettre", ""))
+        pages, letters, letter = _at_letter(*found[kind], request.GET.get("lettre", ""))
         page = pages.get_page(_page_number(request.GET.get("page")))
     # Une sorte vide (« ?tout=clients » sans client) montre tout le répertoire : jamais
     # « Le répertoire est vide » quand d'autres sortes ont des fiches.
@@ -104,10 +109,10 @@ def _browse(request) -> dict:
         }
     else:
         context = {}
-        for name, rows in found.items():
+        for name, (rows, _) in found.items():
             context[name], context[f"{name}_total"] = search.first(rows, BROWSE_SHOWN)
     if "persons" in context:
-        context["places"] = search.current_places(context["persons"])
+        search.with_roles(context["persons"])
     context["found"] = any(context.get(f"{name}_total") for name in found)
     context["browsing"] = True
     return context
@@ -154,9 +159,8 @@ def index(request):
             "requesters_total": requesters_total,
             "buildings": buildings,
             "buildings_total": buildings_total,
-            "persons": people,
+            "persons": search.with_roles(people),
             "persons_total": people_total,
-            "places": search.current_places(people),
             # Un numéro tapé (R09-8) : chaque ligne montre le sien, tel qu'il est enregistré.
             "by_phone": bool(normalize.phone_parts(query)),
             "companies": companies,
@@ -175,9 +179,10 @@ def index(request):
             ),
             "found": bool(requesters_total or buildings_total or people_total or companies_total),
         }
-    if not query:
-        results = _browse(request)
-    return render(request, "directory/index.html", {"query": query, "results": results})
+    context = {"query": query, "results": results or _browse(request)}
+    if query and search.enough(normalize.tokens(query)) and not results["found"]:
+        context["closest"] = closest(query)
+    return render(request, "directory/index.html", context)
 
 
 @office

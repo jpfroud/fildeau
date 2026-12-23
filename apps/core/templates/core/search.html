@@ -19,6 +19,7 @@
     <p class="notice" role="status">Tapez au moins deux lettres ou chiffres.</p>
   {% elif searched and not groups %}
     <p class="search-empty" role="status">Aucun résultat pour « {{ text }} ».</p>
+    {% include "core/_closest.html" %}
   {% endif %}
   {% for group in groups %}
     <section class="card search-group" aria-labelledby="groupe-{{ group.key }}">

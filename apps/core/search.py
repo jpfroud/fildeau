@@ -89,6 +89,19 @@ def providers() -> list[tuple[str, Provider]]:
     return [(key, _providers[key]) for key in ORDER if key in _providers]
 
 
+_closest = None
+
+
+def register_closest(find) -> None:
+    """Qui propose des noms quand rien n'est trouvé (« Vouliez-vous dire : … ? », R09-9)."""
+    global _closest
+    _closest = find
+
+
+def closest(text: str) -> list[str]:
+    return _closest(text) if _closest else []
+
+
 # Correspondance du texte ------------------------------------------------------------------
 
 # Lettres latines accentuées (U+00A0 à U+017F, et « ẞ ») : la lettre de base, comme la

@@ -24,4 +24,4 @@ case, la journée sa description.
     <p><strong>Intervenants</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
   {% endif %}
 </div>
-{% endwith %}
+{% endwith %}{% if day_changed and intervention.due_date %}{% include "interventions/planning/_due.html" with oob=True %}{% endif %}

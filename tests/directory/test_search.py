@@ -4,14 +4,15 @@ Mêmes fonctions que la page du répertoire, vers laquelle mène « Voir tout »
 groupe est celui de la page, qui annonce désormais « Les 20 premiers sur N ». Données fictives.
 """
 
-from datetime import date
+from datetime import timedelta
 from urllib.parse import urlencode
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core import search
-from apps.directory.models import Occupancy
+from apps.directory.models import Building, Occupancy
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -53,17 +54,48 @@ def test_a_long_name_is_shown_whole_under_clients_and_agencies(bureau, login_cli
     assert '<button type="submit" class="i-search"><span>Rechercher</span></button>' in page
 
 
-def test_people_with_their_current_place(bureau, django_assert_max_num_queries):
-    current = factories.person("Noé Courant")
-    factories.person("Noé Ailleurs")
-    place = factories.location(factories.building(street="Rue des Essais", number="9"))
-    Occupancy.objects.create(person=current, location=place, start_date=date(2026, 1, 1))
-    with django_assert_max_num_queries(2):
+def test_people_with_who_they_are(bureau, login_client, django_assert_num_queries):
+    """R09-21, D-785 : sous un nom, ce qui dit qui c'est, sans ouvrir la fiche. Données fictives."""
+    today = timezone.localdate()
+    long_ago, left, soon = (today + timedelta(days=days) for days in (-900, -100, 9))
+    homes = [
+        factories.location(factories.building(street="Rue des Essais", number=str(number)))
+        for number in range(11)
+    ]
+
+    def lives(name, *stays, watches=()):
+        person = factories.person(name)
+        for number, start, end in stays:
+            Occupancy.objects.create(
+                person=person, location=homes[number], start_date=start, end_date=end
+            )
+        for number in watches:
+            Building.objects.filter(pk=homes[number].building_id).update(concierge=person)
+
+    lives("Noé Courant", (1, long_ago, left), (2, left, None))
+    lives("Noé Ancien", (3, long_ago, today))
+    lives("Noé Futur", (4, soon, None))
+    lives("Noé Ailleurs")
+    lives("Noé Loge", (5, long_ago, left), watches=[6])
+    lives("Noé Veilleur", (7, long_ago, None), watches=[8, 9, 10])
+    with django_assert_num_queries(3):
         group = _group("personnes", bureau, "noe")
-    assert group.total == 2
-    hits = {hit.title: hit for hit in group.hits}
-    assert hits["Noé Courant"].detail == str(place)
-    assert hits["Noé Ailleurs"].detail == ""
+    expected = {
+        "Noé Courant": str(homes[2]),
+        "Noé Ancien": f"Ancien occupant de {homes[3]}",
+        "Noé Futur": f"À partir du {soon:%d.%m.%Y} : {homes[4]}",
+        "Noé Ailleurs": "",
+        "Noé Loge": "Concierge de Rue des Essais 6",
+        "Noé Veilleur": f"{homes[7]} · Concierge de Rue des Essais 8, Rue des Essais 9"
+        " et 1 de plus",
+    }
+    assert {hit.title: hit.detail for hit in group.hits} == expected
+    # La page du répertoire dit la même chose, cherchée ou parcourue.
+    for query in ("?q=noe", "?tout=personnes", ""):
+        page = login_client(bureau).get(INDEX + query).content.decode()
+        for roles in filter(None, expected.values()):
+            for role in roles.split(" · "):
+                assert f'<span class="hint">{role}</span>' in page, (query, role)
 
 
 @pytest.mark.parametrize("key", ["immeubles", "demandeurs"])

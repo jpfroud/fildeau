@@ -27,13 +27,16 @@ class RequesterKind(models.TextChoices):
     ADMINISTRATION = "administration", "Administration publique"
 
 
+# Les régies et les administrations se rangent à leur nom entier, avant les autres (D-783).
+OFFICES = Q(kind__in=[RequesterKind.REGIE, RequesterKind.ADMINISTRATION])
+
+
 class RequesterQuerySet(models.QuerySet):
     def listed(self):
-        """Les régies et les administrations d'abord, à leur nom entier ; puis les propriétaires et
-        les particuliers, à leur nom de famille (R09-10, D-783)."""
-        offices = Q(kind__in=[RequesterKind.REGIE, RequesterKind.ADMINISTRATION])
-        rank = Case(When(offices, then=0), default=1)
-        return self.order_by(rank, *ordering.names(whole=offices))
+        """Les régies et les administrations d'abord ; puis les propriétaires et les particuliers,
+        à leur nom de famille (R09-10, D-783)."""
+        rank = Case(When(OFFICES, then=0), default=1)
+        return self.order_by(rank, *ordering.names(whole=OFFICES))
 
 
 class Requester(models.Model):

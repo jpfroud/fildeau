@@ -26,7 +26,9 @@ def clean_postal_code(value: str) -> str:
 
 class PhoneField(forms.CharField):
     """Le champ de téléphone de tous les formulaires : la règle de ``normalize.phone`` (R56-10,
-    D-732), avant le contrôle de la longueur."""
+    D-732), avant le contrôle de la longueur, et le clavier du téléphone (P43-9)."""
+
+    widget = forms.TelInput
 
     def to_python(self, value):
         return normalize.phone(super().to_python(value))
@@ -75,6 +77,7 @@ class BuildingForm(SeenMixin, forms.ModelForm):
         # « N° », comme dans « Nouvelle intervention » : « Numéro (facultatif) » passait sur deux
         # lignes au téléphone, et le champ descendait sous celui de la rue (constat R09-17).
         labels = {"number": "N°", "postal_code": "NPA", "managing_agency": "Régie"}
+        widgets = {"postal_code": forms.TextInput(attrs={"inputmode": "numeric"})}
         error_messages = {
             "street": {"required": "Indiquez la rue."},
             "postal_code": {"required": "Indiquez le NPA."},

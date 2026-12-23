@@ -1539,26 +1539,27 @@ Aucune migration, rien sur le serveur.
 ## Recette des chantiers, `recette-chantiers` (22 et 23.12.2026) — branche locale, sans PR
 
 Corrections de la recette sur les chantiers (constats R17, R28, R31 à R40, R46), dans la copie `fildeau-chantiers`,
-partie de `1b0e2577` et réunie plusieurs fois avec `affichage-groupe-3` (dernière fois : `e8b0f349`, par `bb1d596d`).
-Décisions D-671 à D-685, D-801 à D-803 ; exigences 011 FR-096 à FR-102, 012 FR-032, 015 FR-045, 018 FR-034 à FR-036.
+partie de `1b0e2577` et réunie plusieurs fois avec `affichage-groupe-3` (dernière fois : `b9e8ecc2`, par `b73dc62b`).
+Décisions D-671 à D-685, D-801 à D-805 ; exigences 011 FR-096 à FR-103, 012 FR-032, 015 FR-045, 018 FR-034 à FR-036,
+020 FR-025 à FR-028.
 Aucune migration ajoutée par cette branche.
 
 - **Fait** : deux personnes qui corrigent le même chantier ; dernier jour d'une étape finie ; chantier facturé (travaux
   en plus, devis) ; récapitulatif et impression ; photos en grand et choix des photos ; équipe d'une étape ; « Voir les
-  jours » ; « Décaler la suite » (D-801) ; « Votre étape » (D-802) ; carte d'une étape comme s1-10 (D-803).
-- **Reste, dans cet ordre** : R34-2 (l'ouvrier retire son document le jour même ; D-804, essais négatifs par rôle, le
-  bureau doit pouvoir le retrouver) ; R35-1 (travaux en plus à classer, dans la liste et « À facturer » ; D-805) ;
-  R35-2, R34-3 ; puis R31-2, R31-6, R31-10, R34-1, R34-4, R35-5, R35-6, R37-3, R37-4, R37-5, R39-8.
-- **Reste sur la carte d'une étape** : amener le menu « ⋯ » dans l'écran quand il s'ouvre en bas (`shell.js`), replier
-  de nouveau les observations au téléphone après un échange HTMX (`field.js`).
-- **Essais** : sur `6b809dff`, essai large hors navigateur, 4588 réussis et 3 échecs : un essai de cette branche, adapté ;
-  `tests/directory/test_suggestions.py`, corrigé dans `e8b0f349` ; `test_a_thousand_interventions_in_under_30_seconds`,
-  64 s sur un PC chargé, **à relancer seul**. Sur la carte (`0e96f7f9`) : 347 réussis (les fichiers qui la lisent) ;
-  navigateur, polices de la CI : chantiers 6, suivi financier 3, sous-traitants 2, réussis ; un passage du suivi
-  financier avait échoué parce que l'essai n'attendait pas la réponse de « Coût horaire » : attente corrigée, relancé.
-  ruff et `makemigrations --check` propres.
-- **Pas vérifié** : la suite entière depuis `bb1d596d` ; Bandit et `migration_safety` depuis les réunions ; parcours
-  « Documents », terrain et stabilisation ; la feuille imprimée d'un chantier avec la nouvelle carte ; vrai iPhone.
+  jours » ; « Décaler la suite » (D-801) ; « Votre étape » (D-802) ; carte d'une étape comme s1-10 (D-803), dont le
+  menu « ⋯ » vient dans l'écran et les observations restent repliées ; l'ouvrier retire le document qu'il a envoyé, le
+  jour même, et le bureau le garde (R34-2, D-804) ; les travaux en plus à décider se lisent dans la liste des chantiers
+  et en tête d'« À facturer » (R35-1, D-805).
+- **Reste, dans cet ordre** : R35-2 (fait pour les documents ; reste la phrase pour un travail en plus déjà classé),
+  R34-3 ; puis R31-2, R31-6, R31-10, R34-1, R34-4, R35-5, R35-6, R37-3, R37-4, R37-5, R39-8.
+- **Essais** : version commune comprise (`b73dc62b`), hors navigateur, chantiers, sous-traitants, deux équipes, droits,
+  frontières et écrans qui lisent « À facturer » : 2 323 réussis ; puis deux retouches (`2432bf86` et le style
+  d'« À facturer »), 76 essais touchés réussis. Navigateur, polices de la CI : chantiers 7, suivi financier 3, réussis (ce
+  dernier échoue sur `b9e8ecc2` : il attendait d'anciens mots de « Coût horaire », corrigé ici). Bandit, ruff et
+  `makemigrations --check` propres. `test_a_thousand_interventions_in_under_30_seconds` (64 s sur un PC chargé) reste
+  **à relancer seul**.
+- **Pas vérifié** : la suite entière depuis `bb1d596d` ; `migration_safety` depuis les réunions ; les autres parcours dans
+  le navigateur ; la feuille imprimée d'un chantier avec la nouvelle carte ; vrai iPhone.
 
 ## Recette finale, réglages, connexion et profil (23.12.2026, D-711 à D-725, TM-135) — branche locale `recette-reglages`
 

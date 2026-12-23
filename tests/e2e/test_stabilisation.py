@@ -96,12 +96,19 @@ def _phone(new_context) -> Page:
     return phone
 
 
-def _stored_size(page: Page, name: str) -> tuple[int, int]:
-    href = page.get_by_role("link", name=name, exact=True).first.get_attribute("href")
-    response = page.request.get(urljoin(f"{BASE_URL}/", href))
+def _file_size(page: Page, link) -> tuple[int, int]:
+    """Le lien d'une photo ouvre sa page (D-679) : le fichier gardé est celui qu'elle montre."""
+    viewer = page.request.get(urljoin(f"{BASE_URL}/", link.get_attribute("href")))
+    shown = re.search(r'<img class="viewer-photo" src="([^"]+)"', viewer.text())
+    assert viewer.ok and shown, viewer.url
+    response = page.request.get(urljoin(f"{BASE_URL}/", shown[1]))
     assert response.ok and response.headers["content-type"] == "image/jpeg"
     with Image.open(io.BytesIO(response.body())) as stored:
         return stored.size
+
+
+def _stored_size(page: Page, name: str) -> tuple[int, int]:
+    return _file_size(page, page.get_by_role("link", name=name, exact=True).first)
 
 
 def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
@@ -253,11 +260,8 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     office.goto(f"{BASE_URL}/a-reprogrammer/")
     row = office.locator("tr").filter(has_text=number)
     expect(row).to_contain_text("Accès impossible (clé non disponible)")
-    href = row.get_by_role("link", name="Voir la photo du motif").get_attribute("href")
-    response = office.request.get(urljoin(f"{BASE_URL}/", href))
-    assert response.ok and response.headers["content-type"] == "image/jpeg"
-    with Image.open(io.BytesIO(response.body())) as stored:
-        assert stored.size == (2048, 1365)  # préparée dans le téléphone, gardée à 2048 points
+    size = _file_size(office, row.get_by_role("link", name="Voir la photo du motif"))
+    assert size == (2048, 1365)  # préparée dans le téléphone, gardée à 2048 points
     _accessible(office)
     _logout(office)
 

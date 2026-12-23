@@ -181,9 +181,10 @@ class Picker:
     @property
     def filled(self) -> bool:
         """Un choix, une valeur saisie ou une erreur : la partie repliée qui le porte s'ouvre
-        (« Facturer à quelqu'un d'autre », spéc. 023, D-468)."""
+        (« Facturer à quelqu'un d'autre », spéc. 023, D-468). ``errors`` a une entrée par champ,
+        souvent vide : une erreur ailleurs dans la page ne compte pas (constat R25-11)."""
         typed = any(str(value).strip() for value in self.values.values())
-        return bool(self.selected or self.errors or typed)
+        return bool(self.selected or any(self.errors.values()) or typed)
 
 
 @dataclass(frozen=True)

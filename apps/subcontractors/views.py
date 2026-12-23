@@ -25,7 +25,7 @@ from apps.worksites import crew
 from apps.worksites.access import worksites_visible_to
 
 from . import labels, services
-from .forms import SubcontractorCreateForm, SubcontractorForm
+from .forms import SubcontractorCreateForm, SubcontractorUpdateForm
 
 FILTERS = (("actifs", "Actifs"), ("termines", "Accès terminé"), ("tous", "Tous"))
 DEFAULT_FILTER = "actifs"
@@ -180,7 +180,7 @@ def edit(request, pk):
         "entreprise": person.company_id,
         "fin_acces": person.access_ends_on,
     }
-    form = SubcontractorForm(
+    form = SubcontractorUpdateForm(
         request.POST or None,
         initial=initial,
         current_end=person.access_ends_on,
@@ -190,7 +190,10 @@ def edit(request, pk):
         changed = services.update_subcontractor(
             person, actor=request.user, company=form.company(), **form.values()
         )
-        messages.success(request, "Sous-traitant enregistré." if changed else "Rien à changer.")
+        if changed:
+            messages.success(request, "Sous-traitant enregistré.")
+        else:
+            messages.info(request, "Aucune modification.")
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/form.html", {"form": form, "person": person})
 

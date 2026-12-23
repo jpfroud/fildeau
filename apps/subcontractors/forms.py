@@ -19,6 +19,7 @@ from apps.accounts.forms import (
 )
 from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
 from apps.core.normalize import name_key
+from apps.core.seen import SeenMixin
 from apps.directory.forms import PhoneField
 
 from .services import CompanyChoice, latest_access_end
@@ -159,6 +160,13 @@ class SubcontractorForm(forms.Form):
             "email": data["email"],
             "access_ends_on": data["fin_acces"],
         }
+
+
+class SubcontractorUpdateForm(SeenMixin, SubcontractorForm):
+    """Modification : prévenue si quelqu'un a changé la même valeur entre-temps (D-661, D-825)."""
+
+    # Des choix de saisie, jamais enregistrés tels quels.
+    not_seen = ("entreprise_choix", "nouvelle_entreprise", "metier")
 
 
 class SubcontractorCreateForm(SubcontractorForm):

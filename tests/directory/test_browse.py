@@ -35,7 +35,8 @@ def test_an_empty_directory_says_how_it_fills(office, login_client, direction):
     # Direction seule : le Bureau n'est pas envoyé vers une page refusée.
     assert '<div class="card empty-state">' in page
     link = (
-        f'<a class="button secondary" href="{reverse("tables:import")}">Importer des fichiers</a>'
+        f'<a class="button secondary" href="{reverse("tables:import")}?sorte=repertoire">'
+        "Importer un fichier Excel</a>"
     )
     assert link not in page and "La Direction peut aussi importer" in page
     assert link in login_client(direction).get(URL).content.decode()

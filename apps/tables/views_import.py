@@ -81,6 +81,13 @@ def _cards() -> list[dict]:
     ]
 
 
+def _order() -> str:
+    """L'ordre des fichiers, celui de ``flow.KINDS`` (R56-5, D-739) : un chantier, comme une
+    intervention, cherche son client dans le répertoire."""
+    names = (kind.title[:1].lower() + kind.title[1:] for kind in flow.KINDS.values())
+    return f"Dans cet ordre : {', '.join(names)}."
+
+
 def _refusals(form, preview, error) -> list[str]:
     """Ce que dit l'encadré rouge au-dessus du résultat, ou à sa place : un envoi refusé, un aperçu
     qui ne vaut plus, un fichier illisible. Un champ refusé porte sa propre phrase."""
@@ -107,6 +114,7 @@ def _render(request, form, *, preview=None, error="", waiting=0):
         # Colonnes obligatoires absentes : le modèle où recopier ses lignes (R56-12, D-734).
         "models": _models(preview.kind) if preview and preview.missing else [],
         "cards": _cards(),
+        "order": _order(),
         # D-646 : la limite des sortes qui prennent moins de lignes, dite sous le formulaire.
         "limits": templates.form_limits(flow.KINDS.values()),
         "stopped_text": STOPPED,

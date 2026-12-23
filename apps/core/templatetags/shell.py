@@ -22,6 +22,7 @@ from apps.core.sections import (
     TAB_COUNTS,
     TABS,
     section_of,
+    tab_named,
 )
 
 register = template.Library()
@@ -59,7 +60,7 @@ def tab_url(context, section: str, label: str) -> str:
     user = getattr(context.get("request"), "user", None)
     if not getattr(user, "is_office", False):
         return ""
-    [tab] = [tab for tab in TABS[section] if tab.label == label]
+    tab = tab_named(section, label)
     return reverse(tab.view) if _opens(user, tab) else ""
 
 

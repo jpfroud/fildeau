@@ -37,6 +37,6 @@
   {% elif family %}
     <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article dans la famille « {{ family.name }} ».</p><a class="button secondary" href="{% url 'stock:article_new' %}?famille={{ family.pk }}">Nouvel article</a></div>
   {% else %}
-    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article pour l'instant.</p><a class="button secondary" href="{% url 'stock:article_new' %}">Nouvel article</a></div>
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article pour l'instant.</p><a class="button secondary" href="{% url 'stock:article_new' %}">Nouvel article</a>{% include "core/_import_link.html" with kind="articles" %}</div>
   {% endif %}
 {% endblock %}

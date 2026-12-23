@@ -1936,6 +1936,13 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
 @media (min-width: 48rem) {
   .button.cta, button.cta { width: auto; min-width: 13rem; padding-inline: 1.75rem; }
 }
+/* Texte sur deux lignes (recette, P43-10) : deux lignes de même longueur, et la coche contre le
+   premier mot. Posée à côté du texte (flex), elle restait au bord du bouton, loin de lui. */
+.button, button { text-wrap: balance; }
+@media (max-width: 47.99rem) {
+  .button.cta, button.cta { display: inline-block; align-content: center; }
+  .button.cta::before, button.cta::before { margin-right: 0.5rem; vertical-align: -0.22em; }
+}
 button:disabled { opacity: 0.6; cursor: progress; }
 
 /* Tuile des fichiers et des photos (D-367, maquette s1-09 « Ajouter une photo ») : icône, nom du
@@ -2095,8 +2102,10 @@ table.journal td:nth-child(5):not(:empty) + td:empty::before { content: "→ (vi
   table.journal td:nth-child(5), table.journal td:nth-child(6) { order: 5; margin-top: 0.2rem; }
 }
 @media (min-width: 64rem) {
-  table.journal tr { padding: 0.55rem 0.9rem; column-gap: 0.75rem; }
-  table.journal td:nth-child(1) { flex: none; width: 9.5rem; }
+  /* La date et la personne dans la marge de gauche : une longue valeur, et « → nouvelle valeur »,
+     passent à la ligne sous l'action, jamais sous la date (R19-2). */
+  table.journal tr { padding: 0.55rem 0.9rem 0.55rem 22.9rem; column-gap: 0.75rem; }
+  table.journal td:nth-child(1) { flex: none; width: 9.5rem; margin-left: -22rem; }
   table.journal td:nth-child(2) { flex: none; width: 11rem; overflow-wrap: anywhere; }
   /* « avant → après » à la suite de l'action, après deux-points. */
   table.journal td:nth-child(4):not(:empty)::after { content: " :"; content: " :" / ""; color: var(--muted); }
@@ -2580,7 +2589,7 @@ a.row-card::after {
    colonne de plus (chantiers et double authentification, deux petites lignes) ; la fin
    d'accès en pastille, plus longue que « En poste ». Au téléphone, tout passe sous le nom. */
 .person--sub { grid-template-columns: 3.05rem minmax(0, 1fr) auto auto; padding-right: 2.6rem; }
-.person--sub .status { white-space: nowrap; }
+.person.person--sub .status { white-space: nowrap; }
 .sub-meta { display: flex; flex-direction: column; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; }
 /* Le nom et l'entreprise avec son métier entiers, sur deux lignes s'il le faut, jamais coupés par
    « … » (relecture iPad R-121, D-539). */
@@ -2588,7 +2597,12 @@ a.row-card::after {
 @media (max-width: 48rem) {
   .person--sub { grid-template-columns: 3.05rem minmax(0, 1fr); }
   .person--sub .sub-meta, .person--sub .status { grid-column: 2; }
-  .person--sub .status, .sub-meta { white-space: normal; }
+  .sub-meta { white-space: normal; }
+}
+/* Petit téléphone (recette, P43-10) : « Actif jusqu'au 31.03.2027 » tient sur une ligne, sous le rond
+   et le nom. */
+@media (max-width: 23.99rem) {
+  .person.person--sub .status { grid-column: 1 / -1; padding: 0 0.75rem 0 0.65rem; font-size: 0.875rem; }
 }
 /* Fiche d'un sous-traitant (FR-030) : la pastille de l'accès passe sous le nom quand la ligne
    manque de place, et un nom ou un chantier sans coupure possible revient à la ligne. */
@@ -2701,7 +2715,8 @@ table.planning th[scope="row"] .hint,
   border: 1px solid var(--edge);
   border-radius: 10px;
 }
-.emp-balance-cell { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.7rem 0.5rem; text-align: center; }
+/* Les trois chiffres à la même hauteur, même quand « Solde annuel » passe sur deux lignes (recette, P50-13). */
+.emp-balance-cell { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.2rem; padding: 0.7rem 0.5rem; text-align: center; }
 .emp-balance-cell + .emp-balance-cell { border-left: 1px solid var(--edge); }
 .emp-balance-label { color: #d4e0e9; font-size: 0.875rem; }
 .emp-balance strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
@@ -3065,7 +3080,10 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
   table.row-table, table.row-table tbody, table.row-table tr, table.row-table td { display: block; width: 100%; }
   table.row-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   table.row-table { margin: 0; border-spacing: 0; }
-  table.row-table tbody tr {
+  /* « À facturer » : une intervention et sa ligne de bexio sont un même groupe, une seule carte
+     (R21-8) ; ailleurs, chaque rangée est sa carte. */
+  table.row-table.invoice-table tbody tr { display: contents; }
+  table.row-table:not(.invoice-table) tbody tr, table.row-table.invoice-table tbody {
     position: relative;
     margin-bottom: 0.65rem;
     padding: 0.55rem 0;
@@ -3111,15 +3129,20 @@ table.row-table td.iv-cell { display: none; }
 }
 .iv-title { grid-area: title; display: flex; align-items: center; min-width: 0; min-height: var(--touch); color: var(--text); font-size: 1.05rem; font-weight: 700; text-decoration: none; }
 @media (hover: hover) { .iv-title:hover { color: var(--cyan); text-decoration: underline; } }
-.iv-state { grid-area: state; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; align-self: center; }
+.iv-state { grid-area: state; display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; align-self: center; }
+/* Deux pastilles d'une même case (« En cours », « Date passée ») : le même espace côte à côte et
+   l'une sous l'autre (R22-8). */
+.pills { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; vertical-align: middle; }
 .iv-state .status { white-space: nowrap; }
-.iv-when, .iv-where { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
+.iv-when, .iv-where, .iv-extra { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
 .iv-when { grid-area: when; }
 .iv-where { grid-area: where; }
-.iv-when::before, .iv-where::before { width: 1rem; height: 1rem; margin-top: 0.15rem; background-color: var(--cyan); }
+:is(.iv-when, .iv-where, .iv-extra)::before { width: 1rem; height: 1rem; margin-top: 0.15rem; background-color: var(--cyan); }
 .iv-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
 .iv-num { font-weight: 600; }
-.iv-extra { grid-area: extra; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; font-size: 0.85rem; }
+.iv-extra { grid-area: extra; font-size: 0.85rem; }
+.iv-extra::before { margin-top: 0.05rem; }
+.iv-extra > span { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; min-width: 0; }
 /* « Voir la photo » du motif (À reprogrammer) : 44 px au doigt (D-357), la ligne grandit seulement
    quand la photo est là. */
 .iv-extra a { display: inline-flex; align-items: center; min-height: var(--touch); }
@@ -3137,13 +3160,14 @@ table.row-table td.iv-cell { display: none; }
 }
 @media (min-width: 48rem) {
   /* Deux lignes (décision 13, R-132) : l'objet, le numéro en petit et l'état ; puis l'adresse, la
-     date et le demandeur. Chaque ligne partage sa largeur : l'objet et l'adresse prennent le reste
-     et se coupent d'un point de suspension ; la ligne en plus de la page vient dessous. */
+     date et le demandeur. Chaque ligne partage sa largeur : l'objet prend le reste et se coupe d'un
+     point de suspension ; l'adresse se lit entière, au besoin sur deux lignes (R12-6) ; la ligne en
+     plus de la page vient dessous. */
   .iv-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 1rem; }
   .iv-card::after { content: ""; order: 4; flex-basis: 100%; height: 0; }
   .iv-meta { display: contents; }
   .iv-title { order: 1; flex: 1 1 0; }
-  .iv-title .clamp-2, .iv-where .clamp-2 { -webkit-line-clamp: 1; line-clamp: 1; }
+  .iv-title .clamp-2 { -webkit-line-clamp: 1; line-clamp: 1; }
   .iv-meta .job-kind { order: 2; }
   .iv-num { order: 2; color: var(--muted); font-size: 0.85rem; }
   .iv-state { order: 3; flex-direction: row; align-items: center; }
@@ -3151,6 +3175,9 @@ table.row-table td.iv-cell { display: none; }
   .iv-when { order: 6; flex: none; }
   .iv-who { order: 7; flex: 0 1 auto; max-width: 13rem; overflow: hidden; color: var(--muted); font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
   .iv-extra { order: 8; flex-basis: 100%; }
+  /* « Dernier rendez-vous : du 04.01 au 06.01.2027, journée » ne laissait que onze lettres à
+     l'adresse : elle a sa rangée (R12-6). */
+  .reschedule-table .iv-where { flex-basis: 100%; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -3379,6 +3406,9 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Deux tuiles côte à côte : « Prendre une photo » et « Choisir des photos » (D-367). */
 .file-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; }
 .file-pair > .field .file-tile { max-width: none; }
+/* Une rangée de tuiles, puis une rangée d'aides : la même hauteur dans une rangée, qu'un titre ou
+   une aide prenne une ligne ou trois (recette). */
+.file-pair > .field { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
 /* Sur un ordinateur, pointeur fin qui survole (C-F8, point 19 de f4) : ni appareil photo ni
    micro du clavier ; « Prendre une photo » et l'aide de la dictée se cachent, « Choisir des
    photos » prend la rangée. Le téléphone et la tablette les gardent. */
@@ -3505,8 +3535,8 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
    ne réserve de place après le mot (liste t1, V6). */
 .filters-fold > summary { display: inline-flex; align-items: center; gap: 0.4rem; }
 .filters-fold > summary > #filters-active:empty { display: none; }
-.filters-fold > summary::after { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
-.filters-fold[open] > summary::after { transform: rotate(180deg); }
+:is(.filters-fold, .tbl-export-more) > summary::after { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
+:is(.filters-fold, .tbl-export-more)[open] > summary::after { transform: rotate(180deg); }
 .filters-fold[open] > summary { margin-bottom: 0.6rem; }
 /* Aucun choix fait : le nombre, vide, ne garde pas sa place ; « Filtrer » reste au milieu (D-615). */
 .filters-fold > summary > :empty { display: none; }
@@ -3596,14 +3626,18 @@ details.list-exports > summary::-webkit-details-marker { display: none; }
 @media (min-width: 48.01rem) {
   table.row-table td.row-where { min-width: 7.5rem; }
 }
-/* Filtres choisis du Suivi (relecture du Safari d'iPhone, R-20) : un par ligne, le filtre et sa
-   valeur, puis « Retirer » (46 px) ; la valeur longue passe à la ligne, le bouton reste. Au
-   bureau, les champs sont ouverts sous les yeux : seul le filtre venu d'une fiche (« Voir
-   toutes », lot L5), qui n'a pas de champ, reste écrit. */
-.shown-filters { list-style: none; display: grid; gap: 0.4rem; padding: 0; margin: 0 0 0.9rem; }
-.shown-filters > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0.2rem 0.2rem 0.85rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
-.shown-filters > li > span { min-width: 0; overflow-wrap: anywhere; }
-.shown-filters > li > .button { flex: none; }
+/* Filtres choisis du Suivi (R-20 ; recette, R22-11) : de petites étiquettes, plusieurs par ligne,
+   avec une croix ; toute l'étiquette enlève son filtre (44 px au doigt, 32 px à l'œil). Champs
+   ouverts, ils disent déjà les filtres : les étiquettes se cachent. Seul reste écrit le filtre
+   venu d'une fiche (« Voir toutes », lot L5), qui n'a pas de champ. */
+.shown-filters { list-style: none; display: flex; flex-wrap: wrap; gap: 0 0.4rem; padding: 0; margin: 0 0 0.4rem; }
+.shown-filters > li { min-width: 0; }
+.shown-filters a { display: flex; align-items: center; min-height: var(--touch); color: var(--text); text-decoration: none; }
+.shown-filter { display: flex; align-items: center; gap: 0.4rem; min-width: 0; min-height: 2rem; padding: 0.2rem 0.6rem 0.2rem 0.75rem; font-size: 0.875rem; line-height: 1.2; background: var(--card); border: 1px solid var(--edge-strong); border-radius: 1rem; }
+.shown-filter-text { min-width: 0; overflow-wrap: anywhere; }
+.shown-filter::after { content: ""; flex: none; width: 0.9rem; height: 0.9rem; background-color: var(--accent); -webkit-mask: var(--i-x) center / contain no-repeat; mask: var(--i-x) center / contain no-repeat; }
+@media (hover: hover) { .shown-filters a:hover .shown-filter { border-color: rgba(34, 211, 245, 0.6); } }
+.list-top:has(> .filters-fold[open]) ~ #tracking-results .shown-filters > li:not(.shown-filter--place) { display: none; }
 @media (min-width: 64rem) {
   @supports selector(::details-content) {
     .shown-filters > li:not(.shown-filter--place) { display: none; }
@@ -5108,8 +5142,9 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   }
   .list-bar > .tabs, .planning-bar > .tabs { flex: 1 1 100%; min-width: 0; }
 }
+/* Petit téléphone : « À facturer (728) » reste entier à côté des deux autres (recette, R22-12). */
 @media (max-width: 23.99rem) {
-  .tabs a { padding: 0 0.25rem; }
+  .tabs a { padding: 0 0.25rem; font-size: 0.875rem; }
 }
 /* Une seule taille d'onglets au bureau (décision 16, N-F9) : partout celle des listes, un
    groupe de 40 px (liens de 32 px dans le cadre de 3 px), les vues du planning et les
@@ -5613,12 +5648,20 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   display: inline-flex;
   align-items: center;
   min-height: var(--touch);
-  margin-left: auto;
   padding: 0 0.25rem;
   color: var(--accent);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+/* Jusqu'à 1440 px (recette, R16-6), la rangée se resserre pour rester entière ; le lien suit les
+   boutons, et une deuxième rangée commence à gauche. Au-delà, il va au bout de la rangée. */
+@media (min-width: 64rem) and (max-width: 89.99rem) {
+  .sheet-actions, .sheet-tools { gap: 0.4rem; }
+  .sheet-actions .button { padding-inline: 0.7rem; }
+}
+@media (min-width: 90rem) {
+  .sheet-actions > .sheet-cancel { margin-left: auto; }
 }
 @media (min-width: 48rem) {
   .phone-report { display: none; }
@@ -5869,7 +5912,7 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .info-card--line .info-value { color: var(--text); font-weight: 400; }
 .content section.media-card--line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-block: 0.55rem; }
 .media-card--line h2#documents { margin: 0; }
-.media-card--line > .media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+.content .media-card--line > .media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
 .media-add::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
@@ -8101,14 +8144,27 @@ html:has(> .viewer) { background: #000000; }
   .ws-to-invoice .dash-row .status { grid-column: 2; grid-row: 1; }
   .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
 }
-/* Cartes d'« À facturer » au téléphone : la carte unique (R-131) prend toute la largeur, comme
-   dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse est courte) ;
-   « Facturer » dessous, à droite, comme « Reprogrammer » (liste t1, V11). Les autres cellules sont cachées sous 1024 px. */
-@media (max-width: 48rem) {
-  table.row-table:is(.invoice-table, .reschedule-table) tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
+/* Cartes d'« À facturer » et d'« À reprogrammer » sous 1024 px : la carte unique (R-131) prend toute
+   la largeur, comme dans les autres listes (l'état et la flèche au bord droit, même quand l'adresse
+   est courte) ; dessous, à droite, « Facturer » ou « Reprogrammer » (liste t1, V11) et, à côté,
+   « Préparer dans bexio » (R21-8) ; un brouillon et ses signaux ont leur rangée. */
+@media (max-width: 63.99rem) {
+  table.row-table.reschedule-table tbody tr, table.row-table.invoice-table tbody { display: flex; flex-wrap: wrap; align-items: center; }
   table.row-table:is(.invoice-table, .reschedule-table) tbody td { width: auto; min-width: 0; }
   table.row-table:is(.invoice-table, .reschedule-table) td.iv-cell { flex: 1 1 100%; }
   table.row-table:is(.invoice-table, .reschedule-table) td.row-action { flex: none; margin-left: auto; }
+  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { padding-left: 0; }
+  table.row-table.invoice-table tr.row-below > td:has(.bx-draft, .bx-flag) { flex: 1 1 100%; }
+}
+/* Sur la tablette, l'action se met au bout de la ligne en plus de la carte, qui garde sa place : une
+   rangée de moins par intervention (R21-8) ; la flèche reste au milieu des lignes du dessus. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  :is(.invoice-table, .reschedule-table) .iv-extra { align-items: center; min-height: var(--touch); padding-right: 7.5rem; }
+  .invoice-table tbody:has(> tr.row-below) .iv-extra { padding-right: 14rem; }
+  :is(.invoice-table, .reschedule-table) .iv-extra::before { margin-top: 0; }
+  :is(.invoice-table, .reschedule-table) .iv-card a.row-go { top: calc((100% - var(--touch)) / 2); }
+  table.row-table:is(.invoice-table, .reschedule-table) td.row-action,
+  table.row-table.invoice-table tr.row-below > td:not(:has(.bx-draft, .bx-flag)) { margin-top: calc(-1 * var(--touch) - 0.35rem); }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -9417,8 +9473,19 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .search-field .search-line { display: flex; align-items: stretch; gap: 0.6rem; }
 .search-field .search-line input[type="search"] { flex: 1 1 auto; min-width: 0; }
 .search-field .search-line button { flex: none; }
+.search-field .search-line button::before { display: none; }
+/* Petit téléphone (recette, R09-20) : le bouton devient une loupe, celle du champ s'efface, et
+   « Nom, adresse, numéro… » se lit en entier. */
+@media (max-width: 25rem) {
+  .search-field.i-search::before { display: none; }
+  .search-field .search-line input[type="search"] { padding-left: 0.85rem; }
+  .search-field .search-line button { width: 3.25rem; padding-inline: 0; }
+  .search-field .search-line button::before { display: block; }
+  .search-field .search-line button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .search-group { margin: 0 0 1rem; }
-.search-group .card-head { flex-wrap: wrap; }
+/* « Voir tout » reste sur la ligne du titre : le nombre passe dessous s'il le faut (recette, R22-12). */
+.search-group .card-head { align-items: flex-start; }
 .search-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; min-width: 0; margin: 0; font-size: 1.15rem; }
 .search-group-name { overflow-wrap: anywhere; }
 .search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
@@ -10008,6 +10075,8 @@ legend + .take-group { margin-top: 0; }
   .tbl :is(th, td):first-child { position: static; background: none; box-shadow: none; }
 }
 .tbl-related { margin: 0.75rem 0 0; }
+/* « Facturer depuis la page « À facturer » » (recette, P43-2) : 44 px au doigt, la ligne ne bouge pas. */
+@media (max-width: 47.99rem), (pointer: coarse) { .tbl-related > a { padding-block: calc((var(--touch) - 1.1em) / 2); } }
 /* Recette R55-7, R37-6, R55-1, R55-9 (D-786) : à l'ordinateur, un tableau se lit comme un
    tableur. Son cadre prend la hauteur de la fenêtre et défile à l'intérieur : les titres des
    colonnes restent en haut, le numéro (et le nom) à gauche, la barre de glissement en bas du
@@ -10054,10 +10123,9 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 }
 /* F13 : « Autre format » ouvre un petit menu sous lui, par-dessus la liste. */
 .tbl-export-more { position: relative; }
-.tbl-export-more > summary { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 1rem; color: var(--text); font-weight: 700; border: 1px solid var(--edge-strong); border-radius: 12px; cursor: pointer; list-style: none; }
+/* Le même bouton que son voisin (recette, P50-8), avec la flèche de « Filtrer ». */
+.tbl-export-more > summary { list-style: none; }
 .tbl-export-more > summary::-webkit-details-marker { display: none; }
-.tbl-export-more > summary::after { content: "▾" / ""; margin-left: 0.5rem; font-size: 0.8em; }
-.tbl-export-more > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tbl-export-menu { position: absolute; z-index: 6; top: calc(100% + 0.35rem); right: 0; min-width: 15rem; padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
 .tbl-export-menu a { display: flex; align-items: center; min-height: var(--touch); padding: 0 0.6rem; border-radius: 8px; }
 .tbl-export-menu a:focus-visible { background: rgba(126, 170, 196, 0.14); }
@@ -10083,7 +10151,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
   .tbl-frame:has(> .tbl-cards) { overflow: visible; border: 0; background: none; box-shadow: none; }
   .tbl-cards, .tbl-cards :is(tbody, tfoot) { display: block; width: 100%; }
   .tbl-cards thead { display: none; }
-  .tbl-cards tr { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0 0 0.6rem; padding: 0.7rem 0.9rem; background: var(--surface-2); border: 1px solid var(--edge); border-radius: 12px; }
+  .tbl-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0 0 0.6rem; padding: 0.7rem 0.9rem; background: var(--surface-2); border: 1px solid var(--edge); border-radius: 12px; }
   .tbl-cards td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
   .tbl-cards td:not(:first-child) { font-size: 0.9375rem; line-height: 1.4; }
   /* Un lien coule avec le texte (un mot très long passe à la ligne) ; sa cible du doigt garde
@@ -10541,7 +10609,7 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 /* Une ligne sous sa rangée, dans le même cadre et sur toute sa largeur : dans la dernière colonne,
    la note serrait les noms et la rangée prenait dix lignes. La rangée n'a plus de trait en bas ; sa
    ligne prolonge son fond (« --list-low ») et ses deux bords, et finit par le trait du bas. Dès
-   1024 px, comme les rangées ; en dessous, elles sont des cartes (R-113). */
+   1024 px ; en dessous, la rangée et sa ligne font une seule carte (R21-8). */
 @media (min-width: 64rem) {
   table.row-table tr:has(+ tr.row-below) > td { border-bottom: 0; }
   table.row-table tr:has(+ tr.row-below) > td:first-child { border-bottom-left-radius: 0; }
@@ -10580,19 +10648,6 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
     table.row-table tbody tr:has(+ tr.row-below:hover) > td { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); }
     table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td,
     table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td::before { background: rgb(11, 31, 45); border-color: rgba(34, 211, 245, 0.4); }
-  }
-}
-@media (max-width: 63.99rem) {
-  table.row-table tbody tr:has(+ tr.row-below) { margin-bottom: 0; padding-bottom: 0.2rem; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
-  /* Un pixel l'une sur l'autre, sans l'ombre de la seconde sur la première : sinon, un filet noir
-     les sépare. */
-  table.row-table tbody tr.row-below {
-    margin-top: -1px;
-    padding-top: 0;
-    background: linear-gradient(var(--card-low), var(--card-low)) padding-box, var(--card-light);
-    border-top: 0;
-    border-radius: 0 0 var(--radius) var(--radius);
-    clip-path: inset(0 -1.25rem -1.25rem);
   }
 }
 /* « Chantiers terminés » : un nom long passe à la ligne au lieu d'être coupé, au bureau aussi. */

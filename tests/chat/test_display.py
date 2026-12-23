@@ -62,9 +62,8 @@ def test_an_empty_list_never_says_there_is_no_group_at_all(client, direction, bu
     client.force_login(direction)
     page = client.get(reverse("chat:groups")).content.decode()
     assert "Vous n'êtes dans aucun groupe pour l'instant." in page
-    assert (
-        f'<a class="button secondary" href="{reverse("chat:all")}">Voir tous les groupes</a>'
-    ) in page
+    link = f'<a class="button secondary" href="{reverse("chat:all")}">Voir tous les groupes</a>'
+    assert '<div class="card empty-state">' in page and link in page
     assert "Aucun groupe pour l" not in page
 
 

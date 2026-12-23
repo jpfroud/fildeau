@@ -45,6 +45,7 @@ TABLE = Table(
     order="asc",
     empty="Aucune échéance d'entretien dans cette période.",
     nothing="Aucun entretien actif pour l'instant.",
+    start=("maintenance:create", "Nouvel entretien"),
 )
 
 

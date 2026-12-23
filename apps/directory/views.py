@@ -179,13 +179,7 @@ def index(request):
         }
     if not query:
         results = _browse(request)
-    # L'import des fichiers Excel est à la Direction seule (spec 021).
-    can_import = request.user.allows("direction")
-    return render(
-        request,
-        "directory/index.html",
-        {"query": query, "results": results, "can_import": can_import},
-    )
+    return render(request, "directory/index.html", {"query": query, "results": results})
 
 
 @office

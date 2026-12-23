@@ -237,6 +237,9 @@ PREFIXES = (
     ("tables:", "tables"),
 )
 
+# Page ouverte depuis plusieurs rubriques : le menu reste sur celle où « ‹ » ramène (R05-11).
+FOLLOWS_BACK = frozenset({"interventions:create"})
+
 
 def section_of(match) -> str:
     """Rubrique du menu à marquer comme ouverte pour la vue demandée ("" : aucune)."""

@@ -278,13 +278,19 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     page.goto(f"{BASE_URL}/suivi/?etat=toutes&adresse=Exemple")
     expect(toggle).to_contain_text("Filtrer (2)")
     expect(page.locator("form.filters")).to_be_hidden()
-    # Relecture du Safari d'iPhone (R-20) : les deux filtres écrits hors du pli, chacun avec
-    # « Retirer » (44 px au moins), qui garde l'autre.
-    shown = page.locator("ul.shown-filters > li")
-    expect(shown).to_have_text([re.compile("^État : Toutes"), re.compile("^Adresse : Exemple")])
-    for button in shown.get_by_role("link", name=re.compile("^Retirer")).all():
-        assert button.bounding_box()["height"] >= 44
-    shown.nth(1).get_by_role("link", name=re.compile("^Retirer")).click()
+    # Relecture du Safari d'iPhone (R-20) ; recette, R22-11 : les deux filtres écrits hors du pli,
+    # en étiquettes, sur une seule ligne à 440 px (44 px au moins) ; en toucher une garde l'autre.
+    shown = page.locator("ul.shown-filters").get_by_role(
+        "link", name=re.compile("^Retirer le filtre")
+    )
+    expect(shown).to_have_text([re.compile("État : Toutes$"), re.compile("Adresse : Exemple$")])
+    first, second = shown.nth(0).bounding_box(), shown.nth(1).bounding_box()
+    assert first["height"] >= 44 and second["height"] >= 44
+    assert screen != "440" or first["y"] == second["y"]
+    toggle.click()  # ouverts, les champs les disent déjà
+    expect(shown.first).to_be_hidden()
+    toggle.click()
+    shown.nth(1).click()
     expect(page).to_have_url(f"{BASE_URL}/suivi/?etat=toutes")
     expect(toggle).to_contain_text("Filtrer (1)")
 

@@ -30,10 +30,11 @@
             <th scope="col"><span class="visually-hidden">Action</span></th>
           </tr>
         </thead>
-        <tbody>
-          {% for intervention, total, billable in rows %}
+        {# Une intervention et sa ligne de bexio, un même groupe : la même carte sous 1024 px (R21-8). #}
+        {% for intervention, total, billable in rows %}
+          <tbody>
             <tr>
-              <td class="iv-cell">{% include "interventions/_card.html" with extra="interventions/billing/_card_invoice.html" %}</td>
+              <td class="iv-cell">{% include "interventions/_card.html" with extra="interventions/billing/_card_invoice.html" extra_icon="i-clock" %}</td>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
               <td>{{ intervention.intervention_date|date:"d.m.Y" }}</td>
               <td class="row-work"><span class="clamp-2">{{ intervention.title }}</span>{% with street=intervention.location.building.street_line place=intervention.location.place %}<span class="hint" title="{{ street }}{% if place %}, {{ place }}{% endif %}">{{ street }}{% if place %}, {{ place }}{% endif %}</span>{% endwith %}</td>
@@ -43,8 +44,8 @@
             </tr>
             {# Note d'une app du dessus (bexio, lot F13) sur toute la largeur, sous sa rangée : dans la dernière colonne, elle serrait les noms et étirait la rangée. #}
             {% invoice_notes intervention as note %}{% if note %}<tr class="row-below"><td colspan="6">{{ note }}</td></tr>{% endif %}
-          {% endfor %}
-        </tbody>
+          </tbody>
+        {% endfor %}
       </table>
     </div>
     {% include "interventions/billing/_pages.html" %}

@@ -1476,6 +1476,37 @@ Aucune migration ajoutée par cette branche.
 - **Pas vérifié** : la suite entière depuis `bb1d596d` ; Bandit et `migration_safety` depuis les réunions ; parcours
   « Documents », terrain et stabilisation ; la feuille imprimée d'un chantier avec la nouvelle carte ; vrai iPhone.
 
+## Recette finale, réglages, connexion et profil (23.12.2026, D-711 à D-725, TM-135) — branche locale `recette-reglages`
+
+Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et P50, hors dépôt). Branche partie de
+`affichage-groupe-3` (`f73a6beb`), qu'elle contient jusqu'à `683bcd52` ; la version commune contient cette branche jusqu'à
+`07865428`. Aucune migration, aucune étape sur le serveur.
+
+- **Conservation** (D-711) : une durée qui efface dit ce que la nuit effacera, en nombres, et se confirme ; le journal
+  garde qui a choisi quoi.
+- **Connexion** (D-712, D-713, D-720, D-722 à D-724) : après cinq essais faux, l'heure de la fin et une sortie, et
+  « Débloquer » à la Direction (au bureau pour un sous-traitant) ; un nouveau mot de passe rend l'accès aussitôt ; la seule personne de la Direction active
+  sa double authentification après son mot de passe, même le délai passé ; la page de connexion dit pourquoi on y revient,
+  une recherche sans session l'ouvre entière et la saisie revient ensuite ; l'erreur sous son champ ; les codes de secours
+  se copient ou s'enregistrent d'un geste.
+- **« Paramètres »** (D-714 à D-719) : total des horaires, 12 h au plus par jour ; logo lisible à l'écran et sur le papier,
+  l'original gardé ; deux personnes sur le même onglet ne s'effacent plus ; onze onglets sur une rangée dès 1280 px ;
+  « Aucune modification. » partout quand rien n'a changé.
+- **Accueil** (D-721, D-725) : « À faire pour démarrer » mène d'un point au suivant ; la date de la double
+  authentification ne s'y lit qu'une fois (l'avis du haut reste au Bureau).
+- **Vérifié**, en local : toute la suite hors navigateur sur `572e9315` (version commune `683bcd52` comprise), 8 609
+  réussis et 6 échecs, dont un d'ici, corrigé (`bc191fac`) ; quatre sont réglés dans `e8b0f349`, un échoue encore et un
+  nouveau est venu avec elle (nom et cause dans le suivi de la recette, hors dépôt). Depuis, seulement les essais des
+  écrans touchés. Parcours dans le navigateur (polices de la CI), onze fichiers : double authentification, session
+  terminée, comptes, employés, sous-traitants, en-tête, téléphone, tableau de bord, dépôt, notifications. Tous réussis,
+  sauf `test_the_bell_changes_in_place_and_urgent_screens_stay_quick` : l'essai ouvre l'accueil sans attendre la fin de
+  « Tout marquer comme lu » ; pas repris ici.
+- **Reste** : la suite complète et les autres parcours (équipe, chantiers, planning, heures, bexio, envois renvoyés) sur
+  la version commune refaite ; vrai Safari d'iPhone (feuille de partage des codes de secours) ; mêmes mots « Aucune
+  modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la passe finale des
+  textes. Rien n'est poussé.
+- **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

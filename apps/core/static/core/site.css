@@ -10952,6 +10952,10 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 }
 /* Jours fériés sur le plus petit téléphone : le nom tient à côté de sa date, sans mot coupé (D-719). */
 @media (max-width: 21.9rem) { .emp-holidays label { gap: 0.35rem; font-size: 0.93rem; } }
+/* Le lien d'un message (« L'activer maintenant », D-720) : au doigt, il se touche sans viser. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .messages a { display: inline-flex; align-items: center; min-height: var(--touch); }
+}
 /* « À faire pour démarrer » (D-721) : au doigt, chaque ligne se touche sans viser. Sous le message d'un
    réglage enregistré depuis la liste, le point suivant et le retour ; l'un sous l'autre au téléphone. */
 @media (max-width: 47.99rem), (pointer: coarse) {

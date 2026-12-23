@@ -26,6 +26,12 @@
     return form ? form.querySelector("[data-" + name + "]") : null;
   }
 
+  /* Pendant l'envoi : « Envoi en cours… », ou la phrase écrite par le formulaire dans
+     « data-sending » (« Vérification en cours… », import d'Excel, D-736). */
+  function progress(sending) {
+    return sending.getAttribute("data-sending") || "Envoi en cours…";
+  }
+
   /* Un seul message à la fois (liste C2, R10-10) : « Pas de réseau » ou un refus fait partir la
      confirmation d'avant, une réponse enregistrée l'erreur d'avant. */
   function dropConfirmations() {
@@ -77,12 +83,13 @@
       target.textContent = "";
     }
     if (sending) {
-      sending.textContent = "Envoi en cours…";
+      sending.textContent = progress(sending);
     }
   });
 
   document.addEventListener("htmx:sendError", function (event) {
-    show(event, MESSAGES.network);
+    var form = formOf(event);
+    show(event, (form && form.getAttribute("data-unsent")) || MESSAGES.network); // sa propre phrase (import)
   });
 
   document.addEventListener("htmx:timeout", function (event) {
@@ -101,12 +108,15 @@
     show(event, text);
   });
 
-  /* Photos : avancement de l'envoi, utile sur un réseau lent. */
+  /* Photos : avancement de l'envoi, utile sur un réseau lent. Tout est parti : le formulaire qui a
+     sa propre phrase la reprend, c'est au serveur de travailler. */
   document.addEventListener("htmx:xhr:progress", function (event) {
     var sending = slot(formOf(event), "sending");
     var detail = event.detail || {};
     if (sending && detail.lengthComputable && detail.total > 0) {
-      sending.textContent = "Envoi en cours… " + Math.floor((100 * detail.loaded) / detail.total) + " %";
+      var part = Math.floor((100 * detail.loaded) / detail.total);
+      var own = part >= 100 && sending.getAttribute("data-sending");
+      sending.textContent = own || "Envoi en cours… " + part + " %";
     }
   });
 

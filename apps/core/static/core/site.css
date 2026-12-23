@@ -3539,6 +3539,18 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
   background-position: right 0.85rem center;
   background-size: 1.1rem;
 }
+/* Le message d'un champ court (« NPA », « Étage ») prend toute la rangée, son voisin passe dessous :
+   il se pliait en quatre lignes sous le champ (constat R05-4). */
+.field-row.pair:has(> .field.narrow.has-error) { display: block; }
+.field-row.pair > .field.narrow.has-error { max-width: none; }
+.field-row.pair > .field.narrow.has-error > input { max-width: 6.5rem; }
+.field-row.aligned.pair:has(> .field.narrow.has-error) > .field + .field { margin-top: 1.1rem; }
+/* « Administration publique » ne tient pas dans une demi-largeur de téléphone, ni dans la colonne
+   gauche d'un ordinateur : le téléphone du demandeur passe dessous (constat R05-10). */
+@media (max-width: 47.99rem), (min-width: 64rem) {
+  .field-row.aligned.compact:has(option[value="administration"]:checked) { display: block; }
+  .field-row.aligned.compact:has(option[value="administration"]:checked) > .field + .field { margin-top: 1.1rem; }
+}
 /* L'aide d'une rangée de champs reste près d'eux, de l'air avant le champ suivant (D-468). */
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }
@@ -3552,18 +3564,6 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 :where(.card, .content section, fieldset.section, div.section, details.fold, dl.details, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :last-child,
 :where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :last-child,
 :where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :where(div:not(.field-row, .day-hours)):where(:last-child) > :last-child { margin-bottom: 0; }
-/* Le message d'un champ court (« NPA », « Étage ») prend toute la rangée, son voisin passe dessous :
-   il se pliait en quatre lignes sous le champ (constat R05-4). */
-.field-row.pair:has(> .field.narrow.has-error) { display: block; }
-.field-row.pair > .field.narrow.has-error { max-width: none; }
-.field-row.pair > .field.narrow.has-error > input { max-width: 6.5rem; }
-.field-row.aligned.pair:has(> .field.narrow.has-error) > .field + .field { margin-top: 1.1rem; }
-/* « Administration publique » ne tient pas dans une demi-largeur de téléphone, ni dans la colonne
-   gauche d'un ordinateur : le téléphone du demandeur passe dessous (constat R05-10). */
-@media (max-width: 47.99rem), (min-width: 64rem) {
-  .field-row.aligned.compact:has(option[value="administration"]:checked) { display: block; }
-  .field-row.aligned.compact:has(option[value="administration"]:checked) > .field + .field { margin-top: 1.1rem; }
-}
 :where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :is(.field-row:not(.aligned), .day-hours):last-child { margin-bottom: -1.1rem; }
 :where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > .field-row.aligned:last-child { margin-bottom: 0; }
 :where(.card, .content section, fieldset.section, div.section, details.fold) > .field:last-child > fieldset > .radios:last-child { margin-bottom: -0.6rem; }
@@ -10437,7 +10437,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .tbl-zero { stroke: var(--text); stroke-width: 1.5; }
 .tbl-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tbl-legend-key { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -2px; }
-.tbl-figures caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
+:is(.tbl-figures, .tbl-import-first) caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
 
 
 /* Import (US6) : les trois sortes en cartes, puis le formulaire et l'aperçu. Tout message,
@@ -10457,7 +10457,45 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 @media (max-width: 47.99rem), (pointer: coarse) { .tbl-models > a { padding-block: calc((44px - 1.1em) / 2); } }
 .tbl-import-box > form { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .tbl-import-safe { font-weight: 400; }
-.tbl-import-counts { margin: 1rem 0; }
+/* Le résultat d'un fichier (constats R56-9 et R56-11, D-736) : trois tuiles serrées à gauche, trois
+   par rangée à toutes les tailles ; vert pour ce qui est prêt, rouge pour les erreurs. Les dessins et
+   la lumière des tuiles du tableau de bord (« --tile-… », lot L8), plus petites au téléphone. */
+#apercu { scroll-margin-top: 0.5rem; } /* l'écran y va : ni titre coupé, ni bout de la phrase d'avant */
+.tbl-import-name { max-width: none; margin: 0.25rem 0 0; }
+/* En cartes sous 1024 px, le tableau n'en est plus un : son titre s'écrivait une lettre par ligne. */
+@media (max-width: 63.99rem) { .tbl-import-first > caption { display: block; } }
+.summary.tbl-import-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: var(--form-width); margin: 0.75rem 0 1rem; }
+.summary :is(.tbl-tile--new, .tbl-tile--ready) { --icon: var(--i-plus-circle); }
+.summary .tbl-tile--known { --icon: var(--i-check-circle); }
+.summary :is(.tbl-tile--none, .tbl-tile--wrong) { --icon: var(--i-alert); }
+.summary .tbl-tile--ready {
+  --tile-near: 56, 240, 0;
+  --tile-far: 40, 124, 0;
+  --tile-left: 44, 116, 0;
+  --tile-core: linear-gradient(#012703, #012703) padding-box;
+  --tile-rim: linear-gradient(90deg, #d2e612, #78e20a 22%, #e4f91c 46%, #d8f614 82%, #dcf418) border-box;
+  --tile-ink: linear-gradient(180deg, #8ade00, #b2ff06 60%, #84f800);
+  --tile-box: linear-gradient(180deg, #269201 0, #177000 16%, #083f00 40%, #011d00 70%, #134501 100%);
+  --tile-mark: 96, 210, 4;
+}
+.summary .tbl-tile--wrong {
+  --tile-near: 255, 52, 46;
+  --tile-far: 136, 10, 14;
+  --tile-left: 128, 8, 12;
+  --tile-core: linear-gradient(#1b0305, #1b0305) padding-box;
+  --tile-rim: linear-gradient(90deg, #ff5a55, #ff2f2c 30%, #ff7068 60%, #ff4440) border-box;
+  --tile-ink: linear-gradient(180deg, #ffd2d0, #ff9c96);
+  --tile-box: linear-gradient(180deg, #b0141f 0%, #7a0d16 48%, #4d070d 100%);
+  --tile-mark: 255, 118, 112;
+}
+@media (max-width: 40rem) {
+  .summary.tbl-import-counts { gap: 0.5rem; }
+  .tbl-import-counts .tile { padding: 0.6rem 0.55rem; row-gap: 0.2rem; }
+  .tbl-import-counts .label { font-size: 0.875rem; }
+}
+@media (forced-colors: active) { .summary .tbl-tile--wrong { border: 2px solid CanvasText; } }
+/* Pendant l'attente : ni autre fichier ni autre sorte, l'import continue de toute façon. */
+form.htmx-request .tbl-import-other { visibility: hidden; }
 
 /* Tuiles des statistiques (planche T046) : les dessins communs, comme au tableau de bord. Le mois
    au-dessus, une fois ; l'unité d'un délai après son nombre, plus petite (relecture du
@@ -10475,10 +10513,7 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
 .summary .tbl-tile--finished { --icon: var(--i-check-circle); }
 .summary .tbl-tile--start { --icon: var(--i-clock); }
 .summary .tbl-tile--end { --icon: var(--i-calendar-check); }
-/* Planche T046 : un en-tête de ligne (numéro de ligne de l'aperçu) s'aligne en haut comme les
-   autres cellules ; dans le tableau des erreurs, seule la raison passe à la ligne n'importe où
-   (les titres et les noms de colonnes ne se coupent plus au milieu d'un mot ; le tableau
-   défile dans son cadre). */
+/* Planche T046 : un en-tête de ligne s'aligne en haut comme les autres cellules. */
 .tbl tbody th { vertical-align: top; }
 /* Erreurs d'un fichier importé (constat R56-7, D-734) : une par ligne, dans l'encadré rouge commun ;
    la consigne en gras, les lignes en écriture normale, séparées comme dans une liste. */

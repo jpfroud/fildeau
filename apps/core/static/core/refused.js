@@ -287,9 +287,29 @@
     }
   }, true);
 
+  // P43-5 : refus sans champ à corriger (règle d'ensemble, version plus récente) : la page va à
+  // son message, même quand le formulaire est en bas de la page.
+  function reveal() {
+    for (var index = 0; index < document.forms.length; index += 1) {
+      var form = document.forms[index];
+      var holder = (form.getAttribute("method") || "").toLowerCase() === "post" ? banner(form) : null;
+      if (holder && holder.getClientRects().length) {
+        holder.setAttribute("tabindex", "-1");
+        holder.scrollIntoView({ block: "center" });
+        try {
+          holder.focus({ preventScroll: true });
+        } catch (error) {
+          holder.focus();
+        }
+        return;
+      }
+    }
+  }
+
   function run() {
     var fields = refused(document);
     if (!fields.length) {
+      reveal();
       return;
     }
     links(banner(owner(fields[0])), fields);

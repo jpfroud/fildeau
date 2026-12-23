@@ -7,8 +7,9 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.test_billing import TECHNICIAN, _detail, _plan, _today
 from tests.e2e.test_desktop_lists import _bon
-from tests.e2e.test_planning import BASE_URL, _login
+from tests.e2e.test_planning import BASE_URL, _login, _new_request
 from tests.e2e.test_stabilisation import _token
 
 pytestmark = pytest.mark.e2e
@@ -57,6 +58,27 @@ def test_an_empty_request_says_everything_and_reads_each_error(page: Page):
     expect(
         alert.get_by_role("link", name=re.compile("Choisissez le type de demandeur"))
     ).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport={"width": 375, "height": 740})
+def test_a_refused_addition_goes_to_its_message(page: Page):
+    """P43-5 : « Corriger les heures » et « Corriger le matériel » au téléphone : un ajout refusé
+    amène à son premier champ refusé, en lien dans le message du haut."""
+    _login(page, "bureau.demo")
+    number = _new_request(page, _token())
+    # Planifiée avec un technicien : les heures s'ajoutent pour une personne prévue.
+    _plan(page, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    for link, button in (
+        ("Ajouter des heures", "Ajouter les heures"),
+        ("Ajouter du matériel", "Ajouter le matériel"),
+    ):
+        _detail(page, number)
+        page.get_by_role("link", name=link, exact=True).click()
+        page.get_by_role("button", name=button).click()
+        focused = page.locator(":focus")
+        expect(focused).to_be_in_viewport()
+        assert focused.evaluate("e => Boolean(e.closest('[aria-invalid=\"true\"]'))")
+        expect(page.get_by_role("alert").get_by_role("link").first).to_be_attached()
 
 
 @pytest.mark.browser_context_args(viewport={"width": 1440, "height": 900})

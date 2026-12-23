@@ -464,6 +464,7 @@ def test_a_bon_of_the_family_is_read_right_or_not_at_all(company, bon):
         "« " * 25_000,
         "Immeuble : " * 4_600,
         "fuite, " * 7_200,
+        "fuite " + "a " * 24_000 + "x",
     ],
     ids=[
         "rues",
@@ -476,6 +477,7 @@ def test_a_bon_of_the_family_is_read_right_or_not_at_all(company, bon):
         "signes",
         "mots-du-lieu",
         "problemes",
+        "petits-mots",
     ],
 )
 def test_one_line_of_fifty_thousand_characters_is_read_quickly(line):
@@ -483,3 +485,14 @@ def test_one_line_of_fifty_thousand_characters_is_read_quickly(line):
     started = time.perf_counter()
     read(text, body=text)
     assert time.perf_counter() - started < 2.0
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("words", ["a la", "a l'adresse", "de la", "au", "et", "n°", "chez de la"])
+def test_a_line_that_repeats_small_words_is_read_quickly(words):
+    """« fuite », cent fois « a la », puis « x » : lue en moins d'une seconde, et gardée."""
+    line = f"fuite {f'{words} ' * 100}x"
+    started = time.perf_counter()
+    problem = read("", body=line).problem
+    assert time.perf_counter() - started < 1.0
+    assert problem.lower().startswith("fuite")

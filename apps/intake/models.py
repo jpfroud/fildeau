@@ -482,7 +482,7 @@ class ReceivedOrder(models.Model):
         sinon le nom du fichier."""
         problem = headline(self.proposed_problem, TITLE_CHARS)
         subject = without_reference(self.subject, self.proposed_reference)
-        for text in (self.proposed_address, problem, subject, self.original_name):
+        for text in (self.proposed_address, capital(problem), subject, self.original_name):
             if text.strip():
                 return text.strip()
         return "E-mail sans objet" if self.source == Source.EMAIL else f"Bon {self.pk}"
@@ -508,6 +508,11 @@ class ReceivedOrder(models.Model):
         street = f"{self.proposed_street} {self.proposed_number}".strip()
         place = f"{self.proposed_postal_code} {self.proposed_city}".strip()
         return ", ".join(part for part in (street, place) if part)
+
+
+def capital(text: str) -> str:
+    """Un titre commence par une majuscule, même pris au milieu d'une ligne du bon."""
+    return text[:1].upper() + text[1:]
 
 
 # Séparateurs laissés en bord d'objet quand la référence en est retirée.

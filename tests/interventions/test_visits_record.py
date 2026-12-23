@@ -270,7 +270,7 @@ def test_a_colleague_who_finished_first_locks_the_screen(planned, technicien, te
     _record(planned, technicien_b)
     with pytest.raises(fieldwork.FieldLockedError) as error:
         _record(planned, technicien)
-    assert "vous ne pouvez plus la modifier" in error.value.message
+    assert error.value.message.endswith("est « Terminée » : dites au bureau ce qui doit changer.")
     assert Visit.objects.count() == 1
 
 

@@ -366,16 +366,19 @@ def test_a_signed_report_is_recorded_and_confirmed(field, planned, technicien, t
 )
 def test_the_report_is_answered_by_one_green_message(field, planned, data, then):
     """Recette R10-14 : le message dit l'envoi et la suite ; « vous ne pouvez plus la modifier »
-    ne le contredit plus dessous. Il explique la fiche fermée quand on y revient."""
+    ne le contredit plus dessous. Quand on y revient, la fiche à poursuivre l'explique ; la fiche
+    « Terminée » propose « Un oubli ? » (recette R60-1, D-809)."""
     response = field.post(_url("visit", planned), _signed(planned, **data))
     sheet = field.get(response.url).content.decode()
     assert sheet.count('<li class="message') == 1
     assert f"Rapport envoyé au bureau. {escape(then)}</li>" in sheet
     assert "vous ne pouvez plus la modifier" not in sheet
-    assert field.get(response.url).content.decode().count("vous ne pouvez plus la modifier") == 1
+    again = field.get(response.url).content.decode()
+    assert again.count("vous ne pouvez plus la modifier") == (1 if data else 0)
+    assert again.count("Un oubli ?") == (0 if data else 1)
 
 
-@pytest.mark.parametrize("name", ["visit", "hours", "material", "photos", "report"])
+@pytest.mark.parametrize("name", ["visit", "hours", "report"])
 def test_a_closed_screen_opened_again_says_it_once(field, planned, name):
     """Recette R11-1 : la flèche « Retour » du téléphone après « Terminer » ne montre plus deux
     fois la même phrase, en bleu puis en jaune."""
@@ -384,7 +387,7 @@ def test_a_closed_screen_opened_again_says_it_once(field, planned, name):
     response = field.get(_url(name, planned))
     assert response.url == _url("detail", planned)
     sheet = field.get(response.url).content.decode()
-    assert sheet.count("vous ne pouvez plus la modifier") == 1
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
 
 
 def test_htmx_sends_back_to_the_detail(field, planned):
@@ -497,7 +500,7 @@ def test_a_colleague_who_finished_first_closes_the_screen(field, planned, techni
     field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
     response = field.post(_url("visit", planned), sent)
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in field.get(response.url).content.decode()
+    assert "dites au bureau ce qui doit changer." in field.get(response.url).content.decode()
     assert Visit.objects.count() == 1
 
 

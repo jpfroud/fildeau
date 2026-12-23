@@ -645,12 +645,19 @@ def _forbid_decoding(monkeypatch):
     monkeypatch.setattr(ImageFile.ImageFile, "load", load)
 
 
-def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch):
-    factories.force_status(planned, Status.TERMINEE)
+@pytest.mark.parametrize(
+    ("status", "said"),
+    [
+        (Status.A_POURSUIVRE, "vous ne pouvez plus la modifier"),
+        (Status.FACTUREE, "Cette intervention est close : dites-le au bureau."),  # D-809
+    ],
+)
+def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch, status, said):
+    factories.force_status(planned, status)
     _forbid_decoding(monkeypatch)
     response = _post(field, "photos", planned, {"camera": _jpeg()})
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert said in _messages(field, response)
     assert not Attachment.objects.exists()
 
 
@@ -832,9 +839,10 @@ def test_end_page_warns_then_finishes(field, planned):
     assert f"Rapport envoyé au bureau. {escape("L'intervention est terminée.")}" in detail
     assert _url("hours", planned) not in detail
     assert _url("start", planned) not in detail
-    # Une seule bonne nouvelle, sans avertissement dessous (recette R10-14) ; il revient ensuite.
-    assert "vous ne pouvez plus la modifier" not in detail
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    # Une seule bonne nouvelle, sans avertissement dessous (recette R10-14) ; la carte
+    # « Un oubli ? » dit ce qui s'ajoute encore (recette R60-1, D-809).
+    assert "notice" not in detail and "ce qui doit changer" not in detail
+    assert "Un oubli ?" in detail
 
 
 def test_end_page_fills_the_hours_of_a_colleague_who_started(
@@ -913,11 +921,13 @@ def test_to_continue_with_a_reason(field, planned):
     assert re.search(found, detail)
 
 
-WRITES = ["start", "hours", "material", "photos", "report", "visit"]
+WRITES = ["start", "hours", "report", "visit"]
 
 
 @pytest.mark.parametrize("name", WRITES)
 def test_nothing_is_editable_after_the_end(field, technicien, planned, today, name):
+    """Le matériel et les photos oubliés font exception (recette R60-1, D-809) : leurs essais sont
+    dans ``test_forgotten.py``."""
     _post(field, "material", planned, {"quantity": "1", "unit": "pce", "label": "Joint"})
     _end(field, planned, {"outcome": "terminee"})
     before = (TimeEntry.objects.count(), MaterialLine.objects.count())
@@ -943,7 +953,7 @@ def test_nothing_is_editable_after_the_end(field, technicien, planned, today, na
     }
     response = _post(field, name, planned, data)
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert "dites au bureau ce qui doit changer." in _messages(field, response)
     assert (TimeEntry.objects.count(), MaterialLine.objects.count()) == before
     assert not Attachment.objects.exists()
     assert _status(planned) == Status.TERMINEE

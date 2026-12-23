@@ -4,7 +4,8 @@ Seules les interventions affectées et planifiées s'ouvrent (``interventions_as
 même pour un compte du bureau qui intervient aussi sur le terrain ; sinon 404. Rien de la
 facturation n'y figure : ni demandeur, ni destinataire de la facture, ni référence du bon, ni
 statut de facturation, ni prix. Une saisie n'est possible que sur une intervention
-« Planifiée » ou « En cours » ; chaque écriture passe par ``fieldwork``, qui revérifie tout.
+« Planifiée » ou « En cours », sauf un oubli (matériel, photo) sur une « Terminée » (D-809) ;
+chaque écriture passe par ``fieldwork``, qui revérifie tout.
 
 Les formulaires partent par HTMX (D-040) : en cas de succès, la réponse redirige par l'en-tête
 HX-Redirect ; en cas d'erreur, la page revient avec la saisie gardée, et l'adresse ne change pas
@@ -121,7 +122,9 @@ def _return_to(request) -> str:
 def _back(request, intervention, *, closed=False, to=""):
     """Retour à la fiche, ou à la page de ``RETURNS`` demandée tant que l'intervention est
     ouverte (``to`` : la page qui suit, comme le rapport après « Terminer », R10-1) : par
-    l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
+    l'en-tête HX-Redirect pour HTMX, sinon une redirection. Un oubli ajouté après la fin
+    (D-809) revient à la fiche : son rapport est parti."""
+    closed = closed or intervention.is_field_done
     name = "field:detail" if closed else to or RETURNS.get(_return_to(request), "field:detail")
     url = reverse(name, args=[intervention.number])
     if request.htmx:
@@ -134,8 +137,10 @@ def _form_page(request, template, context):
 
     HTMX 2.0.10 ignore ``hx-push-url="false"`` sur un formulaire « boosté » : sans l'en-tête,
     l'envoi refusé ajouterait l'adresse du formulaire à l'historique et perdrait « ?terminer=1 ».
+    Après la fin, « ‹ » et « Annuler » mènent à la fiche : le rapport est parti (D-809).
     """
-    context.setdefault("retour", _return_to(request))
+    to = "" if context["intervention"].is_field_done else _return_to(request)
+    context.setdefault("retour", to)
     response = render(request, template, context)
     if request.htmx:
         push_url(response, False)
@@ -156,8 +161,8 @@ def _say_closed(request, text):
     messages.info(request, text, extra_tags=SAYS_CLOSED)
 
 
-def _closed(request, intervention):
-    _say_closed(request, fieldwork.locked_message(intervention))
+def _closed(request, intervention, text=""):
+    _say_closed(request, text or fieldwork.locked_message(intervention))
     return _back(request, intervention, closed=True)
 
 
@@ -197,6 +202,11 @@ def _done(request, intervention, outcome, message, *, saved_anyway=False, to="",
     else:
         messages.info(request, NO_CHANGE)
     return _back(request, intervention, to=to)
+
+
+def _added(intervention, text, seen) -> str:
+    """« Matériel ajouté. » ; après la fin, l'oubli noté dit que le bureau le voit (D-809)."""
+    return f"{text} : le bureau {seen} voit." if intervention.is_field_done else f"{text}."
 
 
 def _write(request, intervention, form, action, message, *, to=""):
@@ -272,7 +282,9 @@ def detail(request, number):
             "worker", "entered_by"
         )
     )
-    material = list(intervention.material_lines.filter(removed_at__isnull=True))
+    material = list(
+        intervention.material_lines.filter(removed_at__isnull=True).select_related("added_by")
+    )
     passages = list(
         intervention.visits.only(
             "intervention_id", "recorded_at", "outcome", "proof", "signer_name"
@@ -306,9 +318,15 @@ def detail(request, number):
         "slot_label": planning.slot_label(intervention),
         "route": route_url(intervention),
         "start_form": StartForm(),
-        # Pourquoi plus rien ne se modifie, une seule fois : le message d'un envoi le dit déjà.
+        # Terminée : la carte « Un oubli ? » (recette R60-1, D-809), la même quoi que le bureau en
+        # ait fait depuis ; sinon, pourquoi plus rien ne se modifie, une seule fois : le message
+        # d'un envoi le dit déjà.
+        "forgotten": intervention.is_field_done,
+        "after": visits.after(passages[-1] if passages else None),
         "locked_message": (
-            "" if _already_said(request) else fieldwork.locked_message(intervention)
+            ""
+            if intervention.is_field_done or _already_said(request)
+            else fieldwork.locked_message(intervention)
         ),
         # Spec 004 : l'urgence qui lui est envoyée et ses réponses (FR-019).
         "detail_boxes": extensions.detail_boxes(request, intervention, for_field=True),
@@ -661,10 +679,12 @@ def hours_remove(request, number, pk):
 @field
 @require_http_methods(["GET", "POST"])
 def material(request, number):
-    """Matériel utilisé, avec des suggestions qui ne révèlent rien d'ailleurs (D-037)."""
+    """Matériel utilisé, avec des suggestions qui ne révèlent rien d'ailleurs (D-037) ; aussi
+    ce qu'on a oublié, une fois l'intervention « Terminée » (recette R60-1, D-809)."""
     intervention = _intervention(request, number)
-    if request.method == "GET" and not intervention.is_field_open:
-        return _closed(request, intervention)
+    refused = fieldwork.refusal(intervention, forgotten=True)
+    if request.method == "GET" and refused:
+        return _closed(request, intervention, refused)
     form = MaterialForm(request.POST or None)
     if request.method == "POST":
         if form.is_valid():
@@ -682,14 +702,19 @@ def material(request, number):
                     unit=data["unit"],
                     label=data["label"],
                 ),
-                "Matériel ajouté.",
+                _added(intervention, "Matériel ajouté", "le"),
             )
             if response:
                 return response
-        elif not intervention.is_field_open:
-            return _closed(request, intervention)
+        elif refused:
+            return _closed(request, intervention, refused)
     lines = list(intervention.material_lines.filter(removed_at__isnull=True))
-    mine = {line.pk for line in lines if line.added_by_id == request.user.pk}
+    mine = {
+        line.pk
+        for line in lines
+        if line.added_by_id == request.user.pk
+        and fieldwork.removable(intervention, line.visit_id, line.created_at)
+    }
     # Une ligne venue du dépôt : la question le dit, ou la ligne ne se retire plus (D-689).
     origins = extensions.line_origins(mine)
     context = {
@@ -733,10 +758,12 @@ def photos(request, number):
     Hors de la transaction de la requête : le verrou de ces contrôles est rendu avant le
     décodage, qui peut durer quelques secondes ; un collègue n'attend pas pour écrire sur la
     même intervention. ``fieldwork.add_photos`` refait les contrôles et enregistre tout ou rien.
+    Aussi une photo oubliée, une fois l'intervention « Terminée » (recette R60-1, D-809).
     """
     intervention = _intervention(request, number)
-    if request.method == "GET" and not intervention.is_field_open:
-        return _closed(request, intervention)
+    refused = fieldwork.refusal(intervention, forgotten=True)
+    if request.method == "GET" and refused:
+        return _closed(request, intervention, refused)
     form = PhotoForm(request.POST or None, request.FILES or None)
     if request.method == "POST":
         if form.is_valid():
@@ -753,17 +780,24 @@ def photos(request, number):
                     token=_token(form),
                     label=form.cleaned_data.get("label") or "",
                 ),
-                f"{count} photos ajoutées." if count > 1 else "Photo ajoutée.",
+                _added(intervention, f"{count} photos ajoutées", "les")
+                if count > 1
+                else _added(intervention, "Photo ajoutée", "la"),
             )
             if response:
                 return response
-        elif not intervention.is_field_open:
-            return _closed(request, intervention)
+        elif refused:
+            return _closed(request, intervention, refused)
     context = {
         "intervention": intervention,
         "form": form,
         "photos": [
-            (photo, photo.uploaded_by_id == request.user.pk) for photo in _photos(intervention)
+            (
+                photo,
+                photo.uploaded_by_id == request.user.pk
+                and fieldwork.removable(intervention, photo.visit_id, photo.uploaded_at),
+            )
+            for photo in _photos(intervention)
         ],
         "label_choices": list(attachments.LABELS.items()),
     }

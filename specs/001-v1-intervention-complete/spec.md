@@ -230,7 +230,7 @@ Le bureau exporte une liste filtrée (à facturer, période, demandeur) en fichi
 - **FR-036**: La fiche DOIT offrir l'itinéraire vers l'adresse (Google Maps sur tous les téléphones, iPhone compris : D-480, 22.12.2026, demande B5 du client), l'appel du contact en un geste, la description et les documents visibles (B-30, B-75).
 - **FR-037**: Les boutons « Démarrer » et « Terminer » DOIVENT préremplir les heures de début et de fin, modifiables ; les heures sont saisies par intervenant et par jour, en début/fin ou en durée, et un intervenant peut appliquer ses heures à un collègue affecté à la même intervention (B-31, B-32 simplifié).
 - **FR-038**: L'intervenant DOIT pouvoir saisir le matériel utilisé (quantité, unité, libellé, avec suggestions), ajouter des photos depuis l'appareil photo ou la galerie et rédiger un compte rendu commun à l'intervention (B-33, B-34).
-- **FR-039**: L'intervenant DOIT pouvoir terminer l'intervention (« Terminée ») ou la mettre « À poursuivre » avec un motif obligatoire (B-08).
+- **FR-039**: L'intervenant DOIT pouvoir terminer l'intervention (« Terminée ») ou la mettre « À poursuivre » avec un motif obligatoire (B-08). Ensuite plus rien ne s'y modifie sur le terrain, sauf un oubli (recette R60-1, D-809) : tant qu'elle est « Terminée », un intervenant affecté DOIT pouvoir ajouter du matériel ou une photo, et retirer son propre ajout le jour même, sans que le rapport signé change ; close par le bureau, le refus ne dit rien de la facture.
 - **FR-040**: Les écrans du technicien DOIVENT être utilisables d'une main sur un téléphone, avec le moins d'informations et d'actions possible (B-38).
 
 **Contrôle et facturation (L4)**

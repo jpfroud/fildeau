@@ -16,7 +16,13 @@ from django.utils import timezone
 
 from apps.core.search import containing, enough
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import FIELD_OPEN, Intervention
+from apps.interventions.models import (
+    FIELD_DONE,
+    FIELD_OPEN,
+    Intervention,
+    Visit,
+    VisitOutcome,
+)
 from apps.interventions.planning import START_MINUTE
 from apps.worksites import states
 from apps.worksites.access import worksites_visible_to
@@ -79,11 +85,24 @@ def field_families() -> list[Family]:
 
 def open_interventions(actor) -> list[Intervention]:
     """Interventions proposées : affectées à la personne, « Planifiées » ou « En cours » ; celles
-    du jour d'abord, dans l'ordre du planning, puis celles à venir, puis celles dont la date est
-    passée, le jour le plus proche en tête (D-688)."""
+    du jour d'abord, dans l'ordre du planning, puis celles finies aujourd'hui, puis celles à venir,
+    puis celles dont la date est passée, le jour le plus proche en tête (D-688).
+
+    Finies aujourd'hui (recette R60-1, D-809) : un siphon pris et oublié se note encore. Celle que
+    le bureau a close entre-temps reste dans la liste, qui ne trahit pas la facture (D-031) ; le
+    refus, neutre, vient à l'envoi."""
     today = timezone.localdate()
+    start, end = day_bounds()
+    finished = Visit.objects.filter(
+        intervention=OuterRef("pk"),
+        outcome=VisitOutcome.TERMINEE,
+        recorded_at__gte=start,
+        recorded_at__lt=end,
+    )
 
     def nearest(job) -> tuple:
+        if job.is_field_done:
+            return 0, 1, job.start_minute, job.number
         appointment = job.appointment
         if not appointment:
             return 3, 0, 0, job.number
@@ -97,7 +116,7 @@ def open_interventions(actor) -> list[Intervention]:
 
     found = (
         interventions_assigned_to(actor)
-        .filter(status__in=FIELD_OPEN)
+        .filter(Q(status__in=FIELD_OPEN) | Q(Exists(finished), status__in=FIELD_DONE))
         .select_related("location__building")
         .annotate(start_minute=START_MINUTE)
     )

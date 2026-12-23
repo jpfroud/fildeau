@@ -73,8 +73,10 @@ def _choices(actor) -> dict[str, Choice]:
                 job.location.building.street_line,
                 job.number,
                 *([job.appointment.label] if job.appointment else []),
+                # Finie aujourd'hui (recette R60-1, D-809) : on le voit avant de la choisir.
+                *([job.field_status_display] if job.is_field_done else []),
             ),
-            today=job.appointment.covers(today),
+            today=job.is_field_done or job.appointment.covers(today),
             job=job,
         )
         for job in queries.open_interventions(actor)

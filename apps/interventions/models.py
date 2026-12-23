@@ -59,8 +59,11 @@ IN_PLANNING = (
 )
 # Statuts de facturation, montrés « Terminée » à l'intervenant (FR-004, D-031).
 BILLING_STATUSES = (Status.FACTUREE, Status.NON_FACTURABLE)
-# Seules ces interventions se modifient sur le terrain ; ensuite, plus rien (FR-039, D-035).
+# Seules ces interventions se modifient sur le terrain ; ensuite, plus rien (FR-039, D-035), sauf
+# un oubli (D-809) : du matériel ou une photo, tant qu'elle est « Terminée ».
 FIELD_OPEN = (Status.PLANIFIEE, Status.EN_COURS)
+# « Terminée » pour l'intervenant, avant et après la facturation : le même écran (D-031, D-809).
+FIELD_DONE = (Status.TERMINEE, *BILLING_STATUSES)
 # Clôturées avec un motif (D-044, D-046) ; la vue de suivi les masque par défaut (D-050).
 CLOSED = (Status.NON_FACTURABLE, Status.ANNULEE)
 
@@ -388,6 +391,11 @@ class Intervention(models.Model):
     def is_field_open(self) -> bool:
         """L'intervenant peut encore la modifier : « Planifiée » ou « En cours » (D-035)."""
         return self.status in FIELD_OPEN
+
+    @property
+    def is_field_done(self) -> bool:
+        """« Terminée » pour l'intervenant, facturée ou non : il ne voit pas la différence."""
+        return self.status in FIELD_DONE
 
     @property
     def continue_reason_display(self) -> str:

@@ -102,6 +102,15 @@
       </nav>
     {% endif %}
 
+    {% if forgotten %}
+      {# Terminée (recette R60-1, D-809) : un siphon ou une photo oubliés s'ajoutent encore ; le rapport signé ne change pas, et la carte reste la même quoi que le bureau ait fait depuis. #}
+      <section class="forgotten" aria-labelledby="oubli">
+        <h2 id="oubli">Un oubli ?</h2>
+        <p>Ajoutez-le ici, le bureau le verra{% if visits %} : le rapport envoyé ne change pas{% endif %}. Pour les heures, dites-le au bureau.</p>
+        <div class="actions"><a class="button secondary i-box" href="{% url 'field:material' intervention.number %}">Ajouter du matériel</a><a class="button secondary i-camera" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></div>
+      </section>
+    {% endif %}
+
     {% if not intervention.is_field_open %}
     {# Fermée : plus de tuiles, ce qui a été saisi reste lisible ici (T-E3). #}
     <section aria-labelledby="heures">
@@ -120,7 +129,7 @@
     <section aria-labelledby="materiel">
       <h2 id="materiel">Matériel</h2>
       {% if material %}
-        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}</li>{% endfor %}</ul>
+        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}{% if after and not line.visit_id %}<span class="hint">{% dot %}ajouté {{ after }} par {{ line.added_by.display_name }}, le {{ line.created_at|date:"d.m.Y à H:i" }}</span>{% endif %}</li>{% endfor %}</ul>
       {% else %}
         <p>Aucun matériel noté.</p>
       {% endif %}

@@ -202,7 +202,9 @@ def test_what_the_invoice_left_out_is_still_to_invoice(clock, office, site, bure
 
 
 def test_the_table_counts_only_what_is_left_to_invoice(clock, site, bureau, technicien):
-    filters = {"responsable": "", "q": "", "etat": "", "retard": "", "reste": ""}
+    # « Tous » : le tableau s'ouvre sur les chantiers actifs (recette R55-4, D-658), et ce
+    # chantier est facturé.
+    filters = {"responsable": "", "q": "", "etat": "tous", "retard": "", "reste": ""}
 
     def count() -> int:
         [line] = worksites_table.rows(bureau, filters, LATER)

@@ -10657,6 +10657,7 @@ form.card > input[type="hidden"] + p { margin-top: 0; }
 .info-body > .login-blocked { margin-block: 0.4rem 0.75rem; }
 /* « Vos codes de secours » (D-724) : les garder d'un geste, puis le dire avant de partir. « Imprimer » à
    l'ordinateur seulement. Sur le papier, les codes et ce qu'ils sont. */
+.recovery-codes li { padding-left: 0.4rem; } /* « 5. 49CQS », jamais « 5.49CQS » */
 .codes-keep { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .codes-status { margin: 0.6rem 0 0; }
 .codes-status:empty { margin: 0; }
@@ -10664,5 +10665,7 @@ form.card > input[type="hidden"] + p { margin-top: 0; }
 @media (max-width: 47.99rem) { .codes-keep > button { flex: 1 1 100%; } }
 @media (pointer: coarse) { .codes-print { display: none; } }
 @media print { .codes-keep, .codes-status, .codes-done { display: none; } }
-/* Horaires de l'entreprise : le total des horaires enregistrés, sous les horaires habituels (D-714). */
-.hours-total { margin: 0.35rem 0 0; font-weight: 700; }
+/* Horaires de l'entreprise : le total des horaires enregistrés, sous les horaires habituels (D-714) ; sur
+   un petit téléphone, « Début de » puis « l'après-midi », jamais « après- » puis « midi ». */
+.hours-base { margin: 0.35rem 0 0; font-weight: 700; }
+.hour-pair label { text-wrap: balance; }

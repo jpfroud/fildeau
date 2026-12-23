@@ -412,7 +412,9 @@ class ClosureForm(forms.Form):
         help_text="Vide : un seul jour.",
     )
     label = forms.CharField(
-        label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."
+        label="Libellé",
+        max_length=60,
+        help_text="Par exemple «\u00a0Fermeture de fin d'année\u00a0».",
     )
 
     def clean(self):

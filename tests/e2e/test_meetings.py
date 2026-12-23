@@ -133,7 +133,8 @@ def _shell(code: str, **env) -> str:
 
 
 def _next_workday() -> date:
-    day = datetime.now(ZoneInfo("Europe/Zurich")).date() + timedelta(days=1)
+    # Deux jours au moins : lancé avant minuit et fini après, l'essai cherche encore un jour à venir.
+    day = datetime.now(ZoneInfo("Europe/Zurich")).date() + timedelta(days=2)
     while day.weekday() >= 5:
         day += timedelta(days=1)
     return day

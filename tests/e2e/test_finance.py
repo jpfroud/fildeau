@@ -181,6 +181,9 @@ def _set_rate(page: Page, amount: str) -> None:
     section_tab(page, "Paramètres", "Coût horaire", heading="Paramètres")
     page.get_by_label(_label("Coût horaire moyen (CHF de l'heure)")).fill(amount)
     page.get_by_role("button", name="Enregistrer").click()
+    # La réponse, pas l'historique : il est déjà à l'écran quand un parcours d'avant a réglé ce coût.
+    answer = re.compile(r"^(Coût horaire enregistré|Le coût horaire n'a pas changé)")
+    expect(page.get_by_text(answer)).to_be_visible()
     expect(page.locator(".fin-cost-changes")).to_contain_text("de l'heure")
 
 

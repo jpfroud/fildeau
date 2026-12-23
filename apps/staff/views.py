@@ -997,7 +997,7 @@ def holidays_settings(request):
     elif changed:
         messages.success(request, "Jours fériés enregistrés.")
     else:
-        messages.info(request, "Rien n'a changé.")
+        messages.info(request, "Aucune modification.")
     return redirect(f"{reverse('staff:holidays')}?annee={year}")
 
 
@@ -1089,7 +1089,7 @@ def retention(request):
         if purge.save_retention(years, actor=request.user):
             messages.success(request, "Durée de conservation enregistrée.")
         else:
-            messages.info(request, "Rien n'a changé.")
+            messages.info(request, "Aucune modification.")
         return redirect("staff:retention")
     context = {"form": form, "tonight": purge.coming(saved), "last": purge.last_erasure()}
     return render(request, "staff/retention.html", context)

@@ -559,26 +559,28 @@ def fire_alerts(dispatch_ids, now: datetime | None = None) -> int:
 
 
 @transaction.atomic
-def set_alert_delay(minutes: int, *, actor) -> NotificationSettings:
-    """Réglage de la Direction (FR-021, D-219) : vaut pour les envois suivants."""
+def set_alert_delay(minutes: int, *, actor) -> bool:
+    """Réglage de la Direction (FR-021, D-219) : vaut pour les envois suivants. Rend ``False``,
+    sans rien écrire, quand c'est déjà celui-là."""
     NotificationSettings.load()
     found = NotificationSettings.objects.select_for_update().get(pk=1)
     before = found.alert_delay
+    if before == minutes:
+        return False
     found.alert_delay = minutes
     found.updated_at = timezone.now()
     found.updated_by = actor
     found.save()
-    if before != minutes:
-        record(
-            "notifications.alert_delay",
-            actor=actor,
-            object_type="notifications",
-            object_id=1,
-            field="alert_delay",
-            old_value=before,
-            new_value=minutes,
-        )
-    return found
+    record(
+        "notifications.alert_delay",
+        actor=actor,
+        object_type="notifications",
+        object_id=1,
+        field="alert_delay",
+        old_value=before,
+        new_value=minutes,
+    )
+    return True
 
 
 def on_deactivated(user) -> None:

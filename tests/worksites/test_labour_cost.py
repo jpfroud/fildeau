@@ -68,7 +68,7 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
     assert "Premier montant" not in page and "Montant modifié" not in page
     assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
     page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()
-    assert escape("Le coût horaire n'a pas changé.") in page
+    assert "Aucune modification." in page
     assert len(_journal()) == 1
     page = unescape(client.post(URL, {"hourly_rate": "68"}, follow=True).content.decode())
     changed = "Montant modifié\u00a0: CHF 65.50 de l'heure → CHF 68.00 de l'heure"

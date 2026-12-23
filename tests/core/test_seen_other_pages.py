@@ -111,6 +111,34 @@ def test_two_rewordings_at_once_never_both_pass(directions, direction):
     assert StockPhrase.objects.get().text == "Une"
 
 
+# Un réglage par onglet, et ce qu'une première personne y enregistre.
+HOURS = {"morning_start": "07:30", "morning_end": "12:00"}
+HOURS |= {"afternoon_start": "13:00", "afternoon_end": "17:00", "days": ["0", "1", "2", "3", "4"]}
+TABS = {
+    "/reglages/": {"company_name": "Exemple SA"},
+    "/reglages/horaires/": HOURS,
+    "/reglages/jours-feries/": {"canton": "GE"},
+    "/conges/conservation/": {"retention_years": "10"},
+    "/reglages/notifications/": {"alert_delay": "20"},
+    "/depot/reglages/": {"notify_each_take": ""},
+    "/reglages/cout-horaire/": {"hourly_rate": "65"},
+    "/reglages/etapes-des-chantiers/": {"labels": "Dépose\nAppareillage"},
+}
+
+
+@pytest.mark.parametrize("url", TABS)
+def test_a_tab_saved_as_it_was_says_so_with_the_same_words(login_client, direction, url):
+    """Rien à écrire : les mêmes mots dans tous les onglets, en information (jamais en vert), et
+    rien au journal."""
+    client = login_client(direction)
+    assert client.post(url, opened(client, url) | TABS[url]).status_code == 302
+    client.get(url)  # la réussite du premier enregistrement se lit
+    written = AuditEntry.objects.count()
+    page = client.post(url, opened(client, url), follow=True).content.decode()
+    assert '<li class="message info">Aucune modification.</li>' in page
+    assert AuditEntry.objects.count() == written
+
+
 # Jours fériés : le canton, et les jours que l'entreprise ne travaille pas ------------------------
 
 HOLIDAYS = "/reglages/jours-feries/?annee=2026"

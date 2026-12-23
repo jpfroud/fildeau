@@ -277,7 +277,7 @@ def cost_settings(request):
         if finance.set_rate(rate, actor=request.user):
             messages.success(request, f"Coût horaire enregistré : {finance.rate_text(rate)}.")
         else:
-            messages.info(request, "Le coût horaire n'a pas changé.")
+            messages.info(request, "Aucune modification.")
         return redirect("hourly_cost:settings")
     context = {"form": form, "cost": current, "changes": finance.rate_changes()}
     return render(request, "worksites/cost_settings.html", context)

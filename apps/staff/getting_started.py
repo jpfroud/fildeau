@@ -105,6 +105,7 @@ def _absences(facts: Facts) -> str:
 
 # Dans l'ordre de la partie 5.2 du cahier de recette.
 STEPS = (
+    # En tête : l'avis du haut de l'accueil ne la répète pas à la Direction (D-725, ``accounts``).
     # Les codes de secours se notent d'abord : leur page ramène elle-même à l'accueil.
     Step("double-authentification", "accounts:two_factor", _two_factor, saved_on="home"),
     Step("entreprise", "site_settings", _company),

@@ -34,7 +34,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import webpush
-from .models import GROUPED, KINDS, Device, Notification, kind_info
+from .models import GROUPED, KINDS, Device, Kind, Notification, kind_info
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +86,25 @@ def push_text(kind: str, number: str) -> str:
     return kind_info(kind).device.format(number=number)
 
 
+# Une décision de congé n'est pas toujours une réponse (constats R44-3 et R46-6, D-641) : le
+# téléphone dit le geste d'après le début du texte de la cloche, jamais les dates ni le motif.
+LEAVE_DEVICE = (
+    ("Congé ajouté", "Un congé vous a été ajouté"),
+    ("Congé retiré", "Votre congé a été retiré"),
+    # Absence notée au planning (constat R28-11, D-642) : jamais le motif ni les jours.
+    ("Absence ajoutée", "Absence ajoutée"),
+    ("Absence retirée", "Absence retirée"),
+)
+
+
+def _device(notification: Notification, number: str) -> str:
+    if notification.kind == Kind.LEAVE_DECISION:
+        for start, said in LEAVE_DEVICE:
+            if notification.text.startswith(start):
+                return said
+    return push_text(notification.kind, number)
+
+
 def _payload(body: str, url: str, tag: str) -> bytes:
     return json.dumps({"body": body, "url": url, "tag": tag}, ensure_ascii=False).encode()
 
@@ -102,7 +121,7 @@ def payload_for(notification: Notification) -> bytes:
     if notification.kind in GROUPED:
         tag = f"{tag}-{notification.count}"
     return _payload(
-        push_text(notification.kind, number),
+        _device(notification, number),
         reverse("notifications:open", args=[notification.pk]),
         tag,
     )

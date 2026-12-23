@@ -26,6 +26,7 @@ from apps.interventions.access import interventions_visible_to
 from apps.interventions.colors import LOCK_NAMESPACE, short_name
 from apps.interventions.meetings import visible_to as meetings_visible_to
 from apps.interventions.planning import monday_of
+from apps.stock import notify as stock
 from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
@@ -64,9 +65,9 @@ from .models import (
 
 PAGE_SIZE = 50
 
-# Verrou consultatif des prises au dépôt (spec 017, revue « Architecture » n°6) : même espace
+# Verrou consultatif des lignes du dépôt (spec 017, revue « Architecture » n°6) : même espace
 # que les couleurs et les phrases, clé mnémonique « STOC ».
-LOCK_STOCK_TAKEN = 0x53544F43
+LOCK_STOCK = 0x53544F43
 
 
 def office_accounts():
@@ -76,6 +77,12 @@ def office_accounts():
 
 def direction_accounts():
     return get_user_model().objects.filter(is_active=True, role=Role.DIRECTION)
+
+
+def with_devices(people) -> set[int]:
+    """Comptes de ``people`` qui ont au moins un appareil inscrit : leurs alertes sonnent
+    (constats R16-2, P50-2) ; une lecture, quel que soit le nombre de personnes."""
+    return set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
 
 
 def name_of(user) -> str:
@@ -130,7 +137,6 @@ def notify(
     leave=None,
     chat_group=None,
     worksite=None,
-    stock_article_id=None,
     vehicle_id=None,
     meeting=None,
     hours_day=None,
@@ -170,7 +176,6 @@ def notify(
                 leave=leave,
                 chat_group=chat_group,
                 worksite=worksite,
-                stock_article_id=stock_article_id,
                 vehicle_id=vehicle_id,
                 meeting=meeting,
                 hours_day=hours_day,
@@ -190,10 +195,10 @@ def notify(
 
 
 def _regroup(ids, kind, text_for, **target) -> list[Notification]:
-    """Une seule ligne non lue par personne (et par groupe : ``target``) : reprise (nombre + 1,
-    texte ``text_for(nombre)``, heure remise à maintenant), sinon créée (nombre 1). À appeler
-    dans une transaction, sous le verrou qui sérialise ces regroupements (le groupe pour les
-    messages, « STOC » pour les prises au dépôt).
+    """Une seule ligne non lue par personne (et par groupe ou par article : ``target``) : reprise
+    (nombre + 1, texte ``text_for(nombre)``, heure remise à maintenant), sinon créée (nombre 1).
+    À appeler dans une transaction, sous le verrou qui sérialise ces regroupements (le groupe
+    pour les messages, « STOC » pour le dépôt).
 
         destinataires ──┬── ligne non lue trouvée ──► nombre + 1, texte, heure (bulk_update)
                         └── aucune ─────────────────► nouvelle ligne, nombre 1 (bulk_create)
@@ -249,38 +254,118 @@ def notify_chat_added(group, user, actor) -> list[Notification]:
 
 
 # Dépôt (spec 017) ---------------------------------------------------------------------------
+#
+# Appelées après la validation d'un mouvement, hors de toute transaction : chacune ouvre la sienne
+# et y prend le verrou consultatif « STOC », puis relit au dépôt ce que la ligne va dire. Deux
+# mouvements simultanés passent donc l'un après l'autre, et le dernier écrit ce qui est vrai.
 
 
-def stock_taken_text(count: int, first: str) -> str:
+def _lock_stock() -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_STOCK])
+
+
+def stock_taken_text(count: int, undone: int, what: str) -> str:
     """Ligne des prises dans la cloche : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) » pour la
-    première, « 3 prises au dépôt » ensuite (data-model.md §Notification) ; 200 caractères au
-    plus."""
+    première, « 3 prises au dépôt » ensuite (data-model.md §Notification). Une prise annulée le
+    dit et ne compte plus (D-686) : « Prise au dépôt annulée : … », « 3 prises au dépôt, et 2
+    annulées » ; 200 caractères au plus."""
+    kept = count - undone
     if count <= 1:
-        return f"Prise au dépôt : {first}"[:MAX_TEXT]
-    return f"{count} prises au dépôt"
+        return f"Prise au dépôt{' annulée' if undone else ''} : {what}"[:MAX_TEXT]
+    if not kept:
+        return f"{count} prises au dépôt annulées"
+    text = f"{kept} prise{'s' if kept > 1 else ''} au dépôt"
+    return f"{text}, et {undone} annulée{'s' if undone > 1 else ''}" if undone else text
+
+
+def _tell_cancelled(lines, what: str) -> None:
+    """Ces lignes disent celles de leurs prises qui sont annulées en ce moment. Toutes le sont :
+    la ligne ne demande plus rien et ne compte plus dans la pastille (D-686)."""
+    told = []
+    for line in lines:
+        undone = stock.undone(line.stock_takes.values("pk"))
+        if undone:
+            line.text = stock_taken_text(line.count, undone, what)
+            if undone == line.count and line.read_at is None:
+                line.read_at = timezone.now()
+            told.append(line)
+    Notification.objects.bulk_update(told, ["text", "read_at"])
 
 
 def notify_stock_taken(event) -> list[Notification]:
     """Une prise au dépôt (D-293) : pour chaque compte Direction actif sauf l'auteur, une seule
     ligne non lue (reprise : « 3 prises au dépôt », heure remise), puis un envoi à l'appareil
-    par prise (``GROUPED``).
+    par prise (``GROUPED``). La ligne garde les prises qu'elle annonce (``stock_takes``).
 
-    Appelée après la validation de la prise, hors de toute transaction : elle ouvre la sienne et
-    y prend le verrou consultatif « STOC », qui sérialise les regroupements (deux prises
-    simultanées : une ligne, nombre 2) ; l'index unique partiel reste un filet de sûreté. Les
-    envois partent à la validation de cette transaction."""
+    Le verrou « STOC » sérialise les regroupements (deux prises simultanées : une ligne, nombre
+    2) ; l'index unique partiel reste un filet de sûreté. Les envois partent à la validation."""
     ids = set(direction_accounts().exclude(pk=event.actor_id).values_list("pk", flat=True))
     if not ids:
         return []
     with transaction.atomic():
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_STOCK_TAKEN]
-            )
-        touched = _regroup(ids, Kind.STOCK_TAKEN, lambda count: stock_taken_text(count, event.text))
-    pks = [note.pk for note in touched]
-    transaction.on_commit(lambda: push.start(pks))
+        _lock_stock()
+        touched = _regroup(
+            ids, Kind.STOCK_TAKEN, lambda count: stock_taken_text(count, 0, event.text)
+        )
+        announced = Notification.stock_takes.through
+        announced.objects.bulk_create(
+            announced(notification_id=note.pk, movement_id=event.take_id) for note in touched
+        )
+        _tell_cancelled(touched, event.text)
+        pks = [note.pk for note in touched]
+        transaction.on_commit(lambda: push.start(pks))
     return touched
+
+
+def tell_stock_cancelled(event) -> None:
+    """Une prise annulée : chaque ligne qui l'annonçait le dit, lue ou non, sans envoi à
+    l'appareil ni nouvelle heure (D-686)."""
+    with transaction.atomic():
+        _lock_stock()
+        lines = Notification.objects.select_for_update(of=("self",)).filter(
+            stock_takes=event.take_id
+        )
+        _tell_cancelled(lines.order_by("pk"), event.text)
+
+
+def notify_stock_low(article_id: int) -> list[Notification]:
+    """Article passé à son seuil, ou sous zéro (FR-024) : chaque compte Direction actif, l'auteur
+    du mouvement compris (D-291), a une seule ligne non lue pour cet article (D-687), et un envoi
+    à l'appareil. Déjà remonté entre-temps : aucune alerte, comme ``tell_stock_changed``."""
+    with transaction.atomic():
+        _lock_stock()
+        found = stock.alert(article_id)
+        if found is None or not found.low:
+            _follow_article(article_id, found)
+            return []
+        text = found.text[:MAX_TEXT]
+        ids = set(direction_accounts().values_list("pk", flat=True))
+        touched = _regroup(ids, Kind.STOCK_LOW, lambda _: text, stock_article_id=article_id)
+        pks = [note.pk for note in touched]
+        transaction.on_commit(lambda: push.start(pks))
+    return touched
+
+
+def tell_stock_changed(article_id: int) -> None:
+    """Un article a changé (son stock, son seuil, son nom, son unité, son archivage) : sa ligne
+    « À racheter » pas encore lue dit ce qu'il en est, sans envoi à l'appareil ni nouvelle heure ;
+    lue, elle garde ce qu'elle disait ce jour-là (D-687)."""
+    with transaction.atomic():
+        _lock_stock()
+        _follow_article(article_id, stock.alert(article_id))
+
+
+def _follow_article(article_id: int, found: stock.Alert | None) -> None:
+    if found is None:
+        return
+    values = {"text": found.text[:MAX_TEXT]}
+    if not found.low:
+        # Plus rien à racheter : la ligne le dit, et ne compte plus dans la pastille.
+        values["read_at"] = timezone.now()
+    Notification.objects.filter(
+        kind=Kind.STOCK_LOW, stock_article_id=article_id, read_at__isnull=True
+    ).update(**values)
 
 
 # Heures (lot L6, D-543) -------------------------------------------------------------------------
@@ -349,8 +434,13 @@ def forget_reserved(user) -> int:
         kinds |= DIRECTION_KINDS
         if user.role != Role.BUREAU:
             kinds |= OFFICE_KINDS
-    removed, _ = Notification.objects.filter(recipient=user, kind__in=kinds).delete()
-    return removed
+    return _erase(Notification.objects.filter(recipient=user, kind__in=kinds))
+
+
+def _erase(notes) -> int:
+    """Efface ces lignes ; combien, sans compter les prises qu'elles annonçaient."""
+    _, by_model = notes.delete()
+    return by_model.get(Notification._meta.label, 0)
 
 
 def unread_count(user) -> int:
@@ -475,6 +565,12 @@ def link(
     if target == TO_LEAVE_REVIEW and user.allows("direction"):
         return reverse("staff:leave")
     if target == TO_MY_LEAVE:
+        # Une absence notée au planning : la semaine de ce jour, pour qui intervient encore
+        # (constat R28-11, D-642).
+        if note.hours_day and not note.leave_id:
+            if not user.allows("field"):
+                return ""
+            return f"{reverse('field:week')}?semaine={monday_of(note.hours_day):%Y-%m-%d}"
         # L'année du congé : un congé de janvier saisi en décembre (constat R44-2).
         year = f"?annee={note.leave.start_date.year}" if note.leave_id else ""
         return f"{reverse('staff:my_leave')}{year}"
@@ -586,9 +682,7 @@ def purge(now=None) -> str:
     """Crochet de la purge de nuit (D-177) : notifications de plus de 90 jours (FR-008) et
     appareils des comptes désactivés (FR-007). Rend la ligne du compte rendu (vide : rien)."""
     now = now or timezone.now()
-    notes, _ = Notification.objects.filter(
-        created_at__lt=now - timedelta(days=RETENTION_DAYS)
-    ).delete()
+    notes = _erase(Notification.objects.filter(created_at__lt=now - timedelta(days=RETENTION_DAYS)))
     devices, _ = Device.objects.filter(user__is_active=False).delete()
     if not notes and not devices:
         return ""

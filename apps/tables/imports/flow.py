@@ -25,12 +25,13 @@ from django.db import connection, transaction
 from apps.core.audit import record
 
 from . import articles, directory, interventions, reading, worksites
-from .base import PRESENT, Kind, Line, Problem
+from .base import FILLED, NEW, Kind, Line, Problem
 
 KINDS = {
     kind.slug: kind for kind in (directory.KIND, worksites.KIND, articles.KIND, interventions.KIND)
 }
 SHOWN = 200
+FIRST = 5  # lignes montrées telles qu'elles seront enregistrées (R56-6, D-733)
 SALT = "apps.tables.imports"
 MAX_AGE = 2 * 60 * 60
 NOT_VERIFIED = "Vérifiez d'abord le fichier : l'import suit son aperçu."
@@ -42,17 +43,22 @@ CHANGED = "Fildeau a changé depuis l'aperçu : rien n'est importé, voici l'ape
 LOCK = (0x46494C44, 0x494D5054)  # « FILD », « IMPT » : un import à la fois
 
 
-def summary(kind: Kind, created: int, present: int) -> str:
-    """« 20 articles créés, 0 déjà présents » : des nombres, jamais une valeur du fichier."""
+def summary(kind: Kind, created: int, present: int, filled: int = 0) -> str:
+    """« 20 articles créés, 0 déjà présents » : des nombres, jamais une valeur du fichier ; au
+    besoin, « 3 fiches complétées par leur adresse » (R56-1, D-731)."""
     ending = "e" if kind.feminine else ""
 
     def plural(number: int) -> str:
         return "" if number == 1 else "s"
 
     noun = kind.one if created == 1 else kind.many
+    completed = ""
+    if filled:
+        sheets = "fiche complétée par son" if filled == 1 else "fiches complétées par leur"
+        completed = f", {filled} {sheets} adresse"
     return (
         f"{created} {noun} créé{ending}{plural(created)}, "
-        f"{present} déjà présent{ending}{plural(present)}"
+        f"{present} déjà présent{ending}{plural(present)}{completed}"
     )
 
 
@@ -72,8 +78,10 @@ class Preview:
     kind: Kind
     lines: list[Line] = field(default_factory=list)
     new: list[Line] = field(default_factory=list)
+    completed: list[Line] = field(default_factory=list)  # déjà là, il manque l'adresse
     present: list[Line] = field(default_factory=list)
     announced: list[str] = field(default_factory=list)
+    first: list[tuple[str, ...]] = field(default_factory=list)  # telles qu'enregistrées (R56-6)
     stopped: bool = False  # lecture arrêtée après 1 000 lignes vides de suite
     file_error: str = ""
     token: str = ""
@@ -95,15 +103,46 @@ class Preview:
     def ok(self) -> bool:
         return not self.file_error and not self.errors
 
+    @property
+    def written(self) -> list[Line]:
+        """Les lignes que l'import écrit, dans l'ordre du fichier : la première adresse d'un
+        client est la sienne."""
+        return sorted([*self.new, *self.completed], key=lambda line: line.number)
+
+    @property
+    def rows(self) -> list[list[tuple[str, str]]]:
+        """Ces lignes pour la page : chaque valeur avec le titre de sa colonne."""
+        return [list(zip(self.kind.shown, row, strict=True)) for row in self.first]
+
+    @property
+    def first_title(self) -> str:
+        """« Les 5 premières lignes sur 7, telles qu'elles seront enregistrées »."""
+        shown, total = len(self.first), len(self.written)
+        if total == 1:
+            return "La ligne, telle qu'elle sera enregistrée"
+        lines = f"{shown} premières lignes sur {total}" if total > shown else f"{total} lignes"
+        return f"Les {lines}, telles qu'elles seront enregistrées"
+
+    @property
+    def already(self) -> int:
+        """Lignes déjà présentes, dont celles qui complètent une fiche."""
+        return len(self.present) + len(self.completed)
+
+    @property
+    def filled(self) -> int:
+        """Fiches déjà là qui reçoivent leur adresse, avec ou sans immeuble à créer."""
+        return sum(1 for line in self.written if FILLED in line.marks)
+
 
 def fingerprint(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def sign(kind: Kind, user, content: bytes, new: int) -> str:
-    """Jeton de l'aperçu ; ``new`` : le nombre de lignes à créer qu'il promet."""
+def sign(kind: Kind, user, content: bytes, new: int, filled: int = 0) -> str:
+    """Jeton de l'aperçu ; ``new`` : le nombre de lignes à créer qu'il promet, ``filled`` : celui
+    des fiches complétées."""
     data = {"kind": kind.slug, "user": user.pk, "sha256": fingerprint(content), "new": new}
-    return signing.dumps(data, salt=SALT)
+    return signing.dumps(data | {"filled": filled}, salt=SALT)
 
 
 def token_problem(token: str, kind: Kind, user, content: bytes) -> str:
@@ -164,8 +203,10 @@ def check(kind: Kind, name: str, content: bytes) -> Preview:
     for line, state in zip(valid, kind.look_up(valid) if valid else [], strict=True):
         if isinstance(state, Problem):
             line.problems.append(state)
+        elif state == NEW:
+            preview.new.append(line)
         else:
-            (preview.present if state == PRESENT else preview.new).append(line)
+            (preview.completed if FILLED in line.marks else preview.present).append(line)
     return preview
 
 
@@ -179,7 +220,7 @@ class _Undo(Exception):
 
 def dry_run(preview: Preview, actor) -> None:
     """Import à blanc (revue R2) : les règles des apps donnent les mêmes erreurs qu'à l'import."""
-    for line in preview.new:
+    for line in preview.written:
         try:
             with transaction.atomic():
                 preview.kind.create(line.values, actor=actor)
@@ -189,6 +230,7 @@ def dry_run(preview: Preview, actor) -> None:
         except ValidationError as error:
             line.problems.extend(preview.kind.problems(error))
     preview.new = [line for line in preview.new if not line.problems]
+    preview.completed = [line for line in preview.completed if not line.problems]
 
 
 def verify(kind: Kind, name: str, content: bytes, user) -> Preview:
@@ -197,9 +239,10 @@ def verify(kind: Kind, name: str, content: bytes, user) -> Preview:
     if preview.file_error:
         return preview
     dry_run(preview, user)
-    preview.announced = kind.announce(preview.new) if preview.new else []
+    preview.announced = kind.announce(preview.written, preview.present)
     if preview.ok:
-        preview.token = sign(kind, user, content, len(preview.new))
+        preview.first = [kind.show(line) for line in preview.written[:FIRST]]
+        preview.token = sign(kind, user, content, len(preview.new), preview.filled)
     return preview
 
 
@@ -208,10 +251,11 @@ class Done:
     kind: Kind
     created: int
     present: int
+    filled: int = 0
 
     @property
     def summary(self) -> str:
-        return summary(self.kind, self.created, self.present)
+        return summary(self.kind, self.created, self.present, self.filled)
 
 
 def run(kind: Kind, name: str, content: bytes, user, token: str) -> Preview | Done:
@@ -221,20 +265,22 @@ def run(kind: Kind, name: str, content: bytes, user, token: str) -> Preview | Do
         preview = verify(kind, name, content, user)
         preview.refusal = refusal
         return preview
-    promised = signing.loads(token, salt=SALT, max_age=MAX_AGE).get("new")
+    data = signing.loads(token, salt=SALT, max_age=MAX_AGE)
+    # Un aperçu fait juste avant une mise en ligne ne promet aucune fiche complétée (D-071).
+    promised = (data.get("new"), data.get("filled", 0))
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", LOCK)
         preview = check(kind, name, content)
-        if preview.ok and len(preview.new) == promised:
-            for line in preview.new:
+        if preview.ok and (len(preview.new), preview.filled) == promised:
+            for line in preview.written:
                 try:
                     with transaction.atomic():
                         kind.create(line.values, actor=user)
                 except ValidationError as error:
                     line.problems.extend(kind.problems(error))
             if preview.ok:
-                done = Done(kind, len(preview.new), len(preview.present))
+                done = Done(kind, len(preview.new), preview.already, preview.filled)
                 record(
                     "import.done",
                     actor=user,

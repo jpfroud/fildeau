@@ -1,10 +1,10 @@
-{% load texts %}{# Aperçu du rythme pendant la saisie (FR-002, T015) : rechargé à chaque changement des cinq champs du rythme, annoncé poliment (aria-live sur le conteneur de la page). Jour de création déjà arrivé : la demande vient au passage du serveur du lendemain matin (spec, cas limites). #}
+{% load texts %}{# Aperçu du rythme pendant la saisie (FR-002, T015) : rechargé à chaque changement des cinq champs du rythme, annoncé poliment (aria-live sur le conteneur de la page). Rythme changé : la première échéance dit d'où elle est comptée, et son champ suit, hors bande (D-776). Jour de création déjà arrivé : la demande vient au passage du serveur du lendemain matin (spec, cas limites). #}
 {% if preview %}
   <p class="preview-rhythm"><strong>{{ preview.rhythm }}</strong></p>
   {% if preview.steps %}
     <p class="hint">Prochaines échéances :</p>
     <ol class="preview-steps">
-      {% for step in preview.steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong>{% dot %}{% if step.created <= preview.today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
+      {% for step in preview.steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong>{% if forloop.first and preview.note %}, {{ preview.note }}{% endif %}{% dot %}{% if step.created <= preview.today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
     </ol>
   {% else %}
     <p class="hint">Aucune échéance : la fin est avant la prochaine échéance.</p>
@@ -12,3 +12,4 @@
 {% else %}
   <p class="hint">Indiquez le rythme et la prochaine échéance pour voir les dates.</p>
 {% endif %}
+{% if moved_due %}{{ moved_due }}{% include "maintenance/_proposed.html" with oob=True %}{% endif %}

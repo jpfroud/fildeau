@@ -455,6 +455,28 @@ def test_to_invoice_filters(bureau, technicien, sites, ready):
     assert _ready(technicien) == {}  # jamais « à facturer » au terrain, même hors de la page
 
 
+def test_to_invoice_finds_a_worksite_like_the_worksite_list(bureau, sites, ready):
+    """R36-1, R38-11 (D-678) : l'adresse entière et le numéro du devis, dans n'importe quel
+    ordre."""
+    site = sites.finished
+    type(site).objects.filter(pk=site.pk).update(quote_reference="DE-2026-0147")
+    place = site.building
+    for typed in (
+        "DE-2026-0147",
+        f"{place.number} {place.street}",
+        f"{place.postal_code} {place.city} {place.number}",
+    ):
+        assert set(_ready(bureau, type="chantiers", q=typed)) == {site.number}, typed
+    assert _ready(bureau, type="chantiers", q="DE-2026-0999") == {}
+
+
+def test_the_worksite_table_finds_the_quote_and_the_invoice(bureau, sites):
+    """R38-11 (D-678) : la même recherche que la liste des chantiers, « Terminés » compris avec
+    « Tous » (D-658)."""
+    type(sites.finished).objects.filter(pk=sites.finished.pk).update(quote_reference="DE-2026-0147")
+    assert set(_every_row(bureau, sites, q="DE-2026-0147")) == {sites.finished.number}
+
+
 # Tableau « Entretiens à venir » (US4, FR-008, data-model.md « Tableau Entretiens à venir ») --
 
 

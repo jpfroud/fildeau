@@ -257,10 +257,10 @@ def test_the_cancel_button_and_its_message(field, technicien, item, job):
     movement = take(technicien, item, intervention=job)
     url = reverse("stock:take_cancel", args=[movement.pk])
     page = field.get(reverse("stock:take")).content.decode()
-    assert f'action="{url}"' in page and ">Annuler</button>" in page
+    assert f'action="{url}"' in page and "Annuler la prise" in page
     response = field.post(url, follow=True)
     html = response.content.decode()
-    assert "Prise annulée : 2 pce Joint d&#x27;essai 40 mm revient au dépôt." in html
+    assert "Prise annulée : 2 pce Joint d&#x27;essai 40 mm, de retour au dépôt." in html
     assert "Aucune prise aujourd'hui." in html
     assert stock(item) == Decimal("10")
 

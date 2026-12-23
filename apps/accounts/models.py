@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.normalize import NAME_KEY_LENGTH, name_key
 
-from . import devices
+from . import devices, lockout
 
 
 class Role(models.TextChoices):
@@ -35,6 +35,7 @@ SUBCONTRACTOR_POLICIES = frozenset({"authenticated", "subcontractor", "worksite"
 # session fermée. Fin d'accès (D-303, FR-011) ou mot de passe provisoire pas changé à temps (D-556).
 REFUSED_CODE = "refused"
 ACCESS_ENDED = "Votre accès a pris fin le {}. Demandez au bureau de le prolonger."
+ACCOUNT_CLOSED = "Ce compte est désactivé\u00a0: demandez {}."
 PROVISIONAL_AGE = timedelta(days=30)
 PROVISIONAL_ENDED = (
     "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les "
@@ -192,11 +193,17 @@ class User(AbstractUser):
     def provisional_ended_message(self) -> str:
         """Dit à qui en demander un nouveau : à la Direction, qui seule en donne un à un employé
         (FR-006), ou au bureau, qui gère les sous-traitants (D-300)."""
-        return PROVISIONAL_ENDED.format("au bureau" if self.is_subcontractor else "à la direction")
+        return PROVISIONAL_ENDED.format("au bureau" if self.is_subcontractor else "à la Direction")
+
+    def closed_message(self) -> str:
+        """« Ce compte est désactivé : demandez à la Direction. » (R58-6)"""
+        return ACCOUNT_CLOSED.format("au bureau" if self.is_subcontractor else "à la Direction")
 
     def refusal(self) -> str:
         """Pourquoi ce compte n'entre plus, même avec le bon mot de passe ; vide s'il entre. Dit
         après un mot de passe juste seulement, ou à la personne dont la session se ferme."""
+        if not self.is_active:
+            return self.closed_message()
         if not self.access_open():
             return self.access_ended_message()
         return self.provisional_ended_message() if self.provisional_ended else ""
@@ -234,8 +241,9 @@ class User(AbstractUser):
     def set_provisional_password(self, password: str) -> None:
         """Mot de passe provisoire donné par le bureau ou la Direction : à changer à la
         connexion suivante, dans les 30 jours (D-556) ; toute session ouverte est fermée (revue
-        technique R1), les appareils quittent les notifications (D-541) et l'attente du mot de
-        passe actuel, s'il y en a une, est levée (D-555)."""
+        technique R1), les appareils quittent les notifications (D-541), et la personne entre
+        aussitôt : l'attente du mot de passe actuel est levée (D-555), la connexion débloquée
+        (D-712)."""
         self.set_password(password)
         self.must_change_password = True
         self.provisional_since = timezone.now()
@@ -248,6 +256,7 @@ class User(AbstractUser):
             "password_failures",
             "last_password_failure_at",
         )
+        lockout.forget(self.username)
 
     @property
     def is_office(self) -> bool:

@@ -113,9 +113,10 @@ def test_a_count_is_refused_when_the_unit_changed(bureau, item):
     assert refused(count, item, bureau, "5", unit="pce") == {"quantity": [services.UNIT_CHANGED]}
 
 
-def test_a_count_whose_gap_leaves_the_bounds_is_refused(bureau, item):
-    Article.objects.filter(pk=item.pk).update(quantity=-LIMIT)
-    assert refused(count, item, bureau, str(LIMIT)) == {"quantity": [TOO_LARGE]}
+def test_a_count_whose_gap_leaves_the_bounds_is_refused(bureau):
+    tube = factories.article(bureau, name="Tube d'essai", unit="m", quantity="10")
+    Article.objects.filter(pk=tube.pk).update(quantity=-LIMIT)
+    assert refused(count, tube, bureau, str(LIMIT)) == {"quantity": [TOO_LARGE]}
 
 
 def test_a_count_crossing_the_threshold_alerts_once(bureau, django_capture_on_commit_callbacks):
@@ -124,7 +125,9 @@ def test_a_count_crossing_the_threshold_alerts_once(bureau, django_capture_on_co
     with notify.use(low=[heard.append]), django_capture_on_commit_callbacks(execute=True):
         count(article, bureau, "4")
         count(article, bureau, "3")
-    assert [event.text for event in heard] == ["À racheter : Joint, 4 pce"]
+    # Une seule alerte ; la ligne déjà reçue dit le dernier nombre (D-687).
+    assert heard == [notify.Low(article_id=article.pk)]
+    assert notify.alert(article.pk).text == "À racheter : Joint, il en reste 3 (seuil 5)"
 
 
 def test_an_archived_article_is_counted_without_alert(bureau, django_capture_on_commit_callbacks):
@@ -137,13 +140,14 @@ def test_an_archived_article_is_counted_without_alert(bureau, django_capture_on_
     assert heard == [] and stock(article) == Decimal("1")
 
 
-def test_the_stock_is_the_sum_of_its_movements(technicien, bureau, item):
-    services.take(actor=technicien, article=item, quantity="3", unit="pce", token=uuid.uuid4())
-    services.entry(item, actor=bureau, quantity=Decimal("5"), unit="pce")
-    count(item, bureau, "11")
-    services.take(actor=technicien, article=item, quantity="1,5", unit="pce", token=uuid.uuid4())
-    total = sum(Movement.objects.filter(article=item).values_list("quantity", flat=True))
-    assert stock(item) == total == Decimal("9.5")
+def test_the_stock_is_the_sum_of_its_movements(technicien, bureau):
+    tube = factories.article(bureau, name="Tube d'essai", unit="m", quantity="10")
+    services.take(actor=technicien, article=tube, quantity="3", unit="m", token=uuid.uuid4())
+    services.entry(tube, actor=bureau, quantity=Decimal("5"), unit="m")
+    count(tube, bureau, "11")
+    services.take(actor=technicien, article=tube, quantity="1,5", unit="m", token=uuid.uuid4())
+    total = sum(Movement.objects.filter(article=tube).values_list("quantity", flat=True))
+    assert stock(tube) == total == Decimal("9.5")
 
 
 # Écrans -------------------------------------------------------------------------------------

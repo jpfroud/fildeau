@@ -6,10 +6,17 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
-from apps.interventions.forms_field import INCOMPLETE, NOT_A_NUMBER, FieldForm, parse_quantity
+from apps.interventions.forms_field import (
+    INCOMPLETE,
+    NOT_A_NUMBER,
+    TOO_PRECISE,
+    FieldForm,
+    parse_quantity,
+)
 
-from . import services
+from . import display, services
 from .models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_NOTE, MAX_UNIT, UNITS, Family
 
 CHOOSE_ARTICLE = "Choisissez un article."
@@ -17,8 +24,32 @@ CHOOSE_TARGET = "Choisissez pour quoi : une intervention, un chantier ou rien de
 
 # « Pour » d'une prise : « rien », « intervention-<numéro> » ou « chantier-<numéro> ».
 NOTHING = "rien"
+NOTHING_LABEL = "Rien de précis"
 FOR_INTERVENTION = "intervention"
 FOR_WORKSITE = "chantier"
+
+
+def read_quantity(text: str, unit: str, *, allow_zero: bool = False) -> Decimal:
+    """Une quantité saisie dans cette unité : lue comme la ligne de matériel, et un nombre entier
+    pour ce qui se compte (D-690). « 1,5 » ou « deux » boîtes ont alors la même réponse : l'exemple
+    du message commun, « 2 ou 1,5 », n'irait pas."""
+    whole = display.whole_only(unit)
+    try:
+        value = parse_quantity(text, allow_zero=allow_zero)
+    except ValidationError as error:
+        if whole and error.message in (NOT_A_NUMBER, TOO_PRECISE):
+            raise ValidationError(whole) from None
+        raise
+    if display.whole_refusal(value, unit):
+        raise ValidationError(whole)
+    return value
+
+
+def _suit(field: forms.Field, unit: str) -> None:
+    """Le clavier du téléphone et la réponse à un champ vide suivent l'unité (D-690)."""
+    whole = display.whole_only(unit)
+    field.widget.attrs["inputmode"] = "numeric" if whole else "decimal"
+    field.error_messages["required"] = whole or NOT_A_NUMBER
 
 
 class TakeForm(FieldForm):
@@ -42,8 +73,21 @@ class TakeForm(FieldForm):
     )
     pour = forms.CharField(max_length=40, required=True, error_messages={"required": CHOOSE_TARGET})
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _suit(self.fields["quantity"], str(self["unit"].value() or ""))
+
+    def show(self, unit: str) -> None:
+        """La page affiche et renvoie l'unité actuelle de l'article : changée pendant la saisie,
+        le refus le dit une fois, et l'envoi suivant porte la nouvelle (revue R3)."""
+        self["quantity"].label = f"Quantité ({display.unit_text(2, unit)})"
+        _suit(self.fields["quantity"], unit)
+        if self.is_bound:
+            self.data = self.data.copy()
+            self.data["unit"] = unit
+
     def clean_quantity(self) -> Decimal:
-        return parse_quantity(self.cleaned_data["quantity"])
+        return read_quantity(self.cleaned_data["quantity"], self.cleaned_data.get("unit", ""))
 
     def clean_pour(self) -> tuple[str, str]:
         value = self.cleaned_data["pour"]
@@ -149,11 +193,15 @@ class ArticleForm(forms.Form):
         return _no_money(self.cleaned_data["location"])
 
     def clean_quantity(self) -> Decimal:
-        return parse_quantity(self.cleaned_data["quantity"], allow_zero=True)
+        return self._read(self.cleaned_data["quantity"])
 
     def clean_threshold(self) -> Decimal | None:
         text = self.cleaned_data["threshold"]
-        return parse_quantity(text, allow_zero=True) if text.strip() else None
+        return self._read(text) if text.strip() else None
+
+    def _read(self, text: str) -> Decimal:
+        """Dans l'unité choisie juste au-dessus."""
+        return read_quantity(text, self.cleaned_data.get("unit", ""), allow_zero=True)
 
 
 class ArticleEditForm(ArticleForm):
@@ -195,7 +243,10 @@ class _MovementForm(forms.Form):
 
     def __init__(self, *args, unit: str = "", **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["quantity"].label = f"{self.quantity_label} ({unit})" if unit else ""
+        self.counted_in = unit
+        shown = display.unit_text(2, unit)
+        self.fields["quantity"].label = f"{self.quantity_label} ({shown})" if unit else ""
+        _suit(self.fields["quantity"], unit)
 
 
 class EntryForm(OnceForm, _MovementForm):
@@ -210,7 +261,7 @@ class EntryForm(OnceForm, _MovementForm):
         self.fields["note"].help_text = "Par exemple « Livraison »."
 
     def clean_quantity(self) -> Decimal:
-        return parse_quantity(self.cleaned_data["quantity"])
+        return read_quantity(self.cleaned_data["quantity"], self.counted_in)
 
 
 class CountForm(_MovementForm):
@@ -226,21 +277,19 @@ class CountForm(_MovementForm):
         self.fields["note"].help_text = "Par exemple « Inventaire de fin d'année »."
 
     def clean_quantity(self) -> Decimal:
-        return parse_quantity(self.cleaned_data["quantity"], allow_zero=True)
+        return read_quantity(self.cleaned_data["quantity"], self.counted_in, allow_zero=True)
 
 
 # Réglage de la Direction (US3) ----------------------------------------------------------------
 
 
-class SettingsForm(forms.Form):
+class SettingsForm(SeenMixin, forms.Form):
     """Paramètres › Dépôt (FR-023, D-293)."""
 
     notify_each_take = forms.BooleanField(
         label="Prévenir la Direction à chaque prise",
         required=False,
         help_text=(
-            "Chaque prise prévient la Direction. Plusieurs prises de suite : une seule "
-            "notification, tant qu'elle n'est pas lue. Les alertes « À racheter » et "
-            "« Stock négatif » partent toujours."
+            "Plusieurs prises de suite\u00a0: une seule notification, tant qu'elle n'est pas lue."
         ),
     )

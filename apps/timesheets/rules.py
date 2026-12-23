@@ -16,7 +16,9 @@ depuis minuit, sur des intervalles demi-ouverts [début, fin).
 4. Durées sans heures : entières « hors des heures » si le jour n'a pas de plage ou si elles
    portent la marque ; sinon « pendant les plages ».
 5. Total : base + hors des heures + heures notées, compté à 16 h au plus ; le surplus est
-   indiqué. « Heures supplémentaires » = total compté − journée de base.
+   indiqué. « Heures supplémentaires » = total compté − journée de base, qui s'arrête aux mêmes
+   16 h : des horaires absurdes, enregistrés avant d'être refusés (12 h par jour au plus,
+   ``apps/core/working_hours.py``), ne donnent jamais d'heures négatives (D-714).
 6. Aujourd'hui, la journée de base s'arrête à l'instant ; les saisies et les heures notées
    comptent entières, puisqu'elles sont enregistrées après coup.
 """
@@ -126,8 +128,10 @@ class DayCount:
     # Semaine validée : sa validation, et le calcul du moment pour l'écart (``days``).
     validation: object = field(default=None, compare=False, repr=False)
     live: DayCount | None = field(default=None, compare=False, repr=False)
-    # Plages de base du jour (arrêtées à l'instant pour aujourd'hui) moins les heures
-    # d'intervention saisies, en minutes : la répartition entre chantiers (spec 024, R8).
+    # Plages de base du jour (arrêtées à l'instant pour aujourd'hui), puis les mêmes moins les
+    # heures d'intervention saisies, en minutes : la répartition entre chantiers (spec 024, R8) et
+    # ce que les interventions leur retirent (R17-1, D-683).
+    ranges: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
     free: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
 
     @property
@@ -297,7 +301,8 @@ def count_day(facts: DayFacts) -> DayCount:
     covered = _merged(covered)
     timed = _merged((item.start, item.end) for item in facts.entries if item.start is not None)
     inside = _overlap(timed, planned)
-    free = () if facts.future else tuple(_without(_clipped(planned, facts.now), timed))
+    ranges = () if facts.future else tuple(_clipped(planned, facts.now))
+    free = tuple(_without(ranges, timed))
     outside = _length(timed) - _overlap(timed, covered)
     for item in facts.entries:
         if item.start is not None:
@@ -312,13 +317,14 @@ def count_day(facts: DayFacts) -> DayCount:
         day=facts.day,
         kind=kind,
         label=label,
-        base=base,
+        base=min(base, MAX_COUNTED),
         inside=inside,
         outside=outside,
         overtime=facts.overtime,
         total=total,
         surplus=raw - total,
         items=_items(facts),
+        ranges=ranges,
         free=free,
     )
 
@@ -394,12 +400,13 @@ def snapshot(days: list[DayCount], *, hours_set: bool, holidays_known: bool) -> 
 
 
 def from_snapshot(entry: dict) -> DayCount:
-    """Un jour du relevé (version 1 ; une version future devra lire les précédentes)."""
+    """Un jour du relevé (version 1 ; une version future devra lire les précédentes). Une base
+    gardée avant D-714 se lit avec la même limite que le calcul ; le relevé n'est pas réécrit."""
     return DayCount(
         day=date.fromisoformat(entry["day"]),
         kind=entry["kind"],
         label=entry["label"],
-        base=int(entry["base"]),
+        base=min(int(entry["base"]), MAX_COUNTED),
         inside=int(entry["inside"]),
         outside=int(entry["outside"]),
         overtime=int(entry["overtime"]),

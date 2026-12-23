@@ -12,6 +12,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import default_storage
 
+from apps.core import office_files
 from apps.core.models import AuditEntry
 from apps.documents import services
 from apps.documents.models import Document
@@ -86,7 +87,7 @@ def test_a_video_is_never_a_plan(bureau):
     )
     with pytest.raises(ValidationError) as refused:
         services.update(clip, actor=bureau, target=None, is_plan=True)
-    assert refused.value.messages == [services.VIDEO_NOT_PLAN]
+    assert refused.value.messages == [office_files.VIDEO_NOT_PLAN]
 
 
 def test_a_target_that_no_longer_exists_is_refused(bureau):

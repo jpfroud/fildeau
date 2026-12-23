@@ -1,5 +1,7 @@
 """Fixtures des bons reçus : dossier des fichiers à part, régie et bons fictifs."""
 
+import itertools
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -14,6 +16,12 @@ from . import samples
 def media(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path / "media"
     return settings.MEDIA_ROOT
+
+
+@pytest.fixture(autouse=True)
+def _own_street_numbers(monkeypatch):
+    """Un immeuble fabriqué ne prend jamais l'adresse du bon d'essai (« Rue des Essais 12 »)."""
+    monkeypatch.setattr(factories, "_street_numbers", itertools.count(100))
 
 
 @pytest.fixture

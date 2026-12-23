@@ -83,6 +83,19 @@ def test_article_refusals_say_why():
 
 
 @pytest.mark.django_db
+def test_what_is_counted_is_imported_in_whole_numbers():
+    """R51-6, D-690 : comme à l'écran, « 2,5 pièces » se corrige dans le fichier, avec sa raison."""
+    line = _line(articles.KIND, {**ARTICLE, "Stock de départ": "2,5", "Seuil d'alerte": "0,5"})
+    reason = "Les pièces se comptent en nombres entiers, par exemple 2."
+    assert _reasons(line) == {("Stock de départ", reason), ("Seuil d'alerte", reason)}
+    capital = {**ARTICLE, "Unité": "Boîte", "Stock de départ": "1,5"}
+    assert _reasons(_line(articles.KIND, capital)) == {
+        ("Stock de départ", "Les boîtes se comptent en nombres entiers, par exemple 2.")
+    }
+    metres = {**ARTICLE, "Unité": "m", "Stock de départ": "2,5", "Seuil d'alerte": "0,5"}
+    assert _line(articles.KIND, metres).problems == []
+
+
 def test_articles_already_present_are_found_in_one_query(direction, django_assert_num_queries):
     joints = stock.create_family(actor=direction, name="Joints")
     stock.create_article(
@@ -580,12 +593,12 @@ def test_interventions_are_created_closed_at_an_unspecified_place(direction):
     assert (invoiced.appointment_start_date, invoiced.appointment_end_date) == (DAY, DAY)
     assert invoiced.appointment_slot == AppointmentSlot.JOURNEE
     assert not invoiced.assignments.exists()
-    # Immeuble repris, ou créé géré par la régie ; « Lieu non précisé » une fois par immeuble.
+    # Immeuble repris, ou créé géré par la régie ; l'adresse seule, une fois par immeuble (D-737).
     assert invoiced.location == completed.location
     assert invoiced.location.building == kept
     assert new_place.location.building.managing_agency == client
-    assert Location.objects.filter(designation="Lieu non précisé").count() == 2
-    assert invoiced.location.place == "Partie commune : Lieu non précisé"
+    assert Location.objects.unspecified().count() == Location.objects.count() == 2
+    assert (invoiced.location.place, str(invoiced.location)) == ("", str(kept))
     imported = AuditEntry.objects.filter(action="intervention.import")
     assert sorted(imported.values_list("object_id", flat=True)) == sorted(
         str(made.pk) for made in (invoiced, completed, new_place)

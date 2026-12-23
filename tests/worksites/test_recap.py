@@ -2,25 +2,30 @@
 Chantiers, travaux et acomptes fictifs."""
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from html import unescape
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.middleware import CONTENT_SECURITY_POLICY
 from apps.worksites import extras, files, finance, services
-from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState
+from apps.worksites import hours as site_hours
+from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Step
+from tests import factories, pages
 from tests import files as test_files
-from tests import pages
+from tests.subcontractors.conftest import activate_two_factor
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
 BILLABLE, NOT_BILLABLE = ExtraWorkState.BILLABLE, ExtraWorkState.NOT_BILLABLE
+DAY = date(2026, 11, 2)
 
 
 @pytest.fixture
@@ -201,7 +206,7 @@ def test_the_invoice_reference_ends_the_recap(office, site, step, bureau):
     page = office.get(_recap_url(site)).content.decode()
     assert page.index("Récapitulatif établi le") < page.index('id="ws-invoice-title"')
     card = page[page.index('id="ws-invoice-title"') :]
-    assert f'action="{reverse("worksites:invoice", args=[site.number])}"' in card
+    assert f'action="{_recap_url(site)}"' in card  # l'erreur d'un champ vide y reste (D-677)
     assert 'name="invoice_reference"' in card and ">Enregistrer<" in card
     assert 'class="card ws-invoice-card fin-recap-invoice"' in page
     url = reverse("worksites:invoice", args=[site.number])
@@ -218,7 +223,7 @@ def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau
     make.photo(site, technicien, step_=step)
     make.finish(step, bureau)
     signed = re.compile(
-        r'<p class="hint">Tom Terrain · \d\d\.\d\d\.\d{4}[^<]*? · étape « Colonnes »'
+        r'<p class="hint">Tom Terrain · \d\d\.\d\d\.\d{4}[^<]*? · étape «&nbsp;Colonnes&nbsp;»'
     )
     sheet = reverse("worksites:detail", args=[site.number])
     pages_ = {
@@ -228,3 +233,121 @@ def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau
     }
     for where, response in pages_.items():
         assert signed.search(pages.as_read(response.content.decode())), where
+
+
+# Facturer sans rouvrir la fiche (R38-1, R38-3, R38-6, D-676, D-677) --------------------------
+
+
+def _read(page: str) -> str:
+    """Le texte de la page, sans ses balises, espaces ordinaires."""
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", pages.as_read(page))).split())
+
+
+class FixedHours:
+    def of(self, worksite, now):
+        return site_hours.WorksiteHours(
+            "96 h", (("Lou Lavabo", "40 h"), ("Tom Terrain", "56 h")), minutes=96 * 60
+        )
+
+
+def test_the_recap_has_the_steps_the_hours_and_the_quote_number(
+    office, direction, login_client, site, bureau, technicien
+):
+    """R38-1 : la feuille imprimée réunit ce qu'il faut pour facturer, avant les travaux en
+    plus. Une étape terminée porte le jour où elle l'a été."""
+    services.update_worksite(
+        site, actor=bureau, quote_reference="DE-ESSAI-7", hours_budget=120, team=[technicien]
+    )
+    first = make.step(site, bureau, label="Dépose", start=DAY, end=DAY + timedelta(days=2))
+    last = make.step(site, bureau, label="Pose", start=DAY + timedelta(days=5))
+    gone = make.step(site, bureau, label="Étape retirée", start=DAY + timedelta(days=6))
+    services.remove_step(gone, actor=bureau)
+    for step, day in ((first, DAY + timedelta(days=1)), (last, DAY + timedelta(days=7))):
+        make.finish(step, bureau)
+        noon = timezone.make_aware(datetime.combine(day, time(12)))
+        Step.objects.filter(pk=step.pk).update(done_at=noon)
+    _work(site, technicien, "Vanne fictive", BILLABLE, by=bureau)
+    with site_hours.use(FixedHours()):
+        for client in (office, login_client(direction)):
+            page = client.get(_recap_url(site)).content.decode()
+            text = _read(page)
+            assert "DE-ESSAI-7" in text and "CHF 12'000.00" in text
+            assert "Étapes (2)" in text and "Étape retirée" not in text
+            assert re.search(r"Dépose 02\.11 – 04\.11\.2026 .{,40} Terminée le 03\.11\.2026", text)
+            assert re.search(r"Pose 07\.11\.2026 .{,40} Terminée le 09\.11\.2026", text)
+            assert "96 h sur 120 h (80 %)" in text
+            assert "Lou Lavabo 40 h" in text and "Tom Terrain 56 h" in text
+            order = [page.index(name) for name in ("fin-recap-steps", "fin-recap-hours")]
+            assert order == sorted(order) and order[-1] < page.index("fin-recap-billable")
+            pages.assert_absent(page, ("Rentabilité", "Coût horaire", "Main-d'œuvre"))
+
+
+def test_the_recap_of_a_site_without_hours_or_quote_number(office, site, step, bureau):
+    make.finish(step, bureau)
+    services.update_worksite(site, actor=bureau, quote_reference="")
+    with site_hours.use():
+        page = office.get(_recap_url(site)).content.decode()
+    assert "fin-recap-hours" not in page  # sans app des heures : aucune carte, jamais 0 h
+    assert "Numéro du devis non saisi" in page
+
+
+def test_a_subcontractor_never_reads_the_recap(login_client, site, bureau):
+    guest = factories.subcontractor(factories.company(bureau))
+    activate_two_factor(guest)
+    make.finish(make.step(site, bureau, team=[guest]), bureau)
+    assert login_client(guest).get(_recap_url(site)).status_code == 403
+
+
+def test_an_empty_reference_is_told_under_its_field(office, site, step, bureau):
+    """R38-3 : au récapitulatif, un champ vide menait à la fiche, sans un mot."""
+    make.finish(step, bureau)
+    for typed in ("", "   "):
+        response = office.post(_recap_url(site), {"invoice_reference": typed})
+        assert response.status_code == 200
+        page = response.content.decode()
+        assert "Récapitulatif du chantier" in page
+        card = page[page.index('id="ws-invoice-title"') :]
+        assert "Écrivez la référence de la facture." in card
+        assert 'aria-invalid="true"' in card
+    site.refresh_from_db()
+    assert site.invoice_reference == ""
+    # Sur la fiche, le même refus se dit en haut de la page.
+    url = reverse("worksites:invoice", args=[site.number])
+    page = office.post(url, {"invoice_reference": ""}, follow=True).content.decode()
+    assert "Écrivez la référence de la facture." in page
+
+
+def test_the_recap_saves_the_reference_and_can_still_erase_it(office, site, step, bureau):
+    make.finish(step, bureau)
+    card = office.get(_recap_url(site)).content.decode()
+    card = card[card.index('id="ws-invoice-title"') :]
+    assert f'action="{_recap_url(site)}"' in card
+    response = office.post(_recap_url(site), {"invoice_reference": "FA-ESSAI-8"}, follow=True)
+    assert response.redirect_chain[-1][0] == reverse("worksites:detail", args=[site.number])
+    assert f"Chantier {site.number} facturé (FA-ESSAI-8)." in response.content.decode()
+    office.post(_recap_url(site), {"invoice_reference": ""})
+    site.refresh_from_db()
+    assert site.invoice_reference == "" and not site.is_invoiced
+
+
+def test_a_technician_never_saves_a_reference_from_the_recap(field, site, step, bureau):
+    make.finish(step, bureau)
+    assert field.post(_recap_url(site), {"invoice_reference": "FA-1"}).status_code == 403
+    site.refresh_from_db()
+    assert site.invoice_reference == ""
+
+
+def test_the_same_reference_on_two_sites_is_saved_and_told(office, site, step, bureau):
+    """R38-6 : une facture peut couvrir deux chantiers, une faute de frappe aussi."""
+    make.finish(step, bureau)
+    others = []
+    for name in ("Villa Jumelle", "Villa Triplée"):
+        other = make.worksite(bureau, name=name)
+        make.finish(make.step(other, bureau), bureau)
+        services.set_invoice(other, "RE-ESSAI-31", actor=bureau)
+        others.append(other.number)
+    response = office.post(_recap_url(site), {"invoice_reference": "re-essai-31"}, follow=True)
+    site.refresh_from_db()
+    assert site.invoice_reference == "re-essai-31"
+    text = _read(response.content.decode())
+    assert f"Cette référence est déjà celle de {others[0]} et {others[1]}." in text

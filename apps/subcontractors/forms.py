@@ -5,7 +5,6 @@ cette liste, si bien qu'un rôle ou un droit ajouté à la main n'a aucun effet 
 """
 
 from django import forms
-from django.contrib.auth import password_validation
 from django.utils import timezone
 
 from apps.accounts.forms import (
@@ -13,10 +12,14 @@ from apps.accounts.forms import (
     NAME_IS_USERNAME,
     USERNAME_ATTRS,
     ProvisionalPasswordForm,
+    check_passwords,
+    fill_username,
+    follow_names,
     is_username,
 )
 from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
 from apps.core.normalize import name_key
+from apps.directory.forms import PhoneField
 
 from .services import CompanyChoice, latest_access_end
 
@@ -50,7 +53,7 @@ class SubcontractorForm(forms.Form):
     nom = forms.CharField(
         label="Nom de famille", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
     )
-    telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
+    telephone = PhoneField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne du compte (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
     entreprise_choix = forms.ChoiceField(
@@ -159,7 +162,6 @@ class SubcontractorCreateForm(SubcontractorForm):
         label="Identifiant",
         max_length=150,
         validators=[User.username_validator],
-        help_text="En minuscules, sans espace (par exemple prenom.nom).",
         widget=forms.TextInput(attrs=USERNAME_ATTRS),
     )
     mot_de_passe1 = ProvisionalPasswordForm.base_fields["password1"]
@@ -180,6 +182,11 @@ class SubcontractorCreateForm(SubcontractorForm):
         "mot_de_passe2",
     ]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Proposé comme pour un employé (D-427, recette P50-10).
+        follow_names(self.fields["identifiant"], "prenom", "nom")
+
     def _username(self) -> str | None:
         return self.cleaned_data.get("identifiant")
 
@@ -190,21 +197,15 @@ class SubcontractorCreateForm(SubcontractorForm):
         return username
 
     def clean(self):
+        fill_username(self, "identifiant", "prenom", "nom")
         cleaned = super().clean()
-        first, second = cleaned.get("mot_de_passe1"), cleaned.get("mot_de_passe2")
-        if first and second and first != second:
-            self.add_error("mot_de_passe2", "Les deux mots de passe ne sont pas identiques.")
-        elif first:
-            someone = User(
-                username=cleaned.get("identifiant") or "",
-                first_name=cleaned.get("prenom") or "",
-                last_name=cleaned.get("nom") or "",
-                email=cleaned.get("email") or "",
-            )
-            try:
-                password_validation.validate_password(first, someone)
-            except forms.ValidationError as error:
-                self.add_error("mot_de_passe1", error)
+        someone = User(
+            username=cleaned.get("identifiant") or "",
+            first_name=cleaned.get("prenom") or "",
+            last_name=cleaned.get("nom") or "",
+            email=cleaned.get("email") or "",
+        )
+        check_passwords(self, "mot_de_passe1", "mot_de_passe2", someone)
         return cleaned
 
     def values(self) -> dict:

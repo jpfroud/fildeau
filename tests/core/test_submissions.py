@@ -293,8 +293,9 @@ def test_nothing_is_kept_when_the_entry_is_refused(technicien):
 
 # La promesse écrite -------------------------------------------------------------------------
 
-# Retirer deux fois ne fait rien de plus : ces formulaires n'ont pas besoin de jeton.
-REMOVALS = {"_remove.html", "_remove_photo.html"}
+# Retirer deux fois ne fait rien de plus : ces formulaires n'ont pas besoin de jeton. Une prise du
+# dépôt non plus : la base n'en garde qu'une annulation (``stock_movement_cancels_unique``).
+REMOVALS = {"_remove.html", "_remove_photo.html", "_today.html"}
 
 
 def test_a_form_that_promises_it_carries_a_token():

@@ -36,13 +36,13 @@ def test_phone_search_is_in_the_bar_and_filters_the_list(page: Page):
     search.press("Enter")
     expect(page).to_have_url(re.compile(r"[?&]q=Planning(&|$)"))
     toggle = page.locator("details.filters-fold > summary")
-    expect(toggle).to_have_text("Filtrer (1)")  # l'état ; la recherche est écrite dans la barre
+    expect(toggle).to_contain_text("Filtrer (1)")  # l'état ; la recherche est écrite dans la barre
     clear = page.get_by_role("link", name="Effacer la recherche")
     expect(clear).to_be_visible()
     clear.click()
     expect(search).to_have_value("")
     expect(page).to_have_url(re.compile(r"etat=toutes"))
-    expect(toggle).to_have_text("Filtrer (1)")
+    expect(toggle).to_contain_text("Filtrer (1)")
 
 
 @pytest.mark.parametrize(

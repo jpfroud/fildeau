@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from apps.core.durations import DurationField
+from apps.core.seen import reopen
 from apps.core.submissions import OnceForm
 
 from . import attachments, photos
@@ -36,11 +37,12 @@ from .models import (
     VisitOutcome,
     VisitProof,
 )
+from .planning import short_date
 
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
-INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
+INCOMPLETE = reopen("Ce formulaire est incomplet : recommencez depuis sa dernière version.")
 DURATION_RANGE = "Durée : entre 1 minute et 24 heures."
 CENTS = Decimal("0.01")
 
@@ -97,6 +99,9 @@ class HoursForm(forms.Form):
     # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
     # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
     outside_hours = forms.BooleanField(label="En dehors des heures de travail", required=False)
+    # Recette R10-6 : la pause de midi comprise dans la plage, retirée si la case est cochée ; la
+    # page la montre et la coche d'elle-même quand la plage contient toute la pause (hours.js).
+    remove_break = forms.BooleanField(label="Retirer la pause", required=False)
 
     def clean_duration(self) -> int | None:
         return parse_minutes(
@@ -134,6 +139,7 @@ class HoursForm(forms.Form):
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
             "outside_hours": data["outside_hours"],
+            "remove_break": data["remove_break"],
         }
 
 
@@ -350,6 +356,7 @@ class VisitForm(FieldForm):
     # Bandeau d'un envoi refusé : chaque faute, avec un lien vers sa carte (relecture du Safari
     # d'iPhone, R-97) ; le jeton et l'affichage gardent leurs lignes.
     CARDS = (
+        ("heures-rapport", ("hours_start", "hours_end")),
         ("resultat", ("outcome", "kind", "access", "reason", "photo")),
         ("signature", ("proof", "strokes", "signer_name", "remark")),
     )
@@ -364,7 +371,7 @@ class VisitForm(FieldForm):
 
     outcome = forms.ChoiceField(
         label="Résultat",
-        choices=VisitOutcome.choices,
+        choices=[choice for choice in VisitOutcome.choices if choice[0] != VisitOutcome.CONTINUE],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
     )
@@ -416,15 +423,55 @@ class VisitForm(FieldForm):
         help_text="Par exemple : avis laissé dans la boîte aux lettres.",
     )
     # Traits du doigt, normalisés par core/signature.js ; lus strictement par le serveur (R4).
-    strokes = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+    # « data-kept » : la signature reste gardée sur l'appareil tant que l'onglet vit (R10-3, D-662).
+    strokes = forms.CharField(
+        required=False, strip=False, widget=forms.HiddenInput(attrs={"data-kept": ""})
+    )
     shown = forms.CharField(
         widget=forms.HiddenInput,
         max_length=64,
         error_messages={"required": INCOMPLETE, "max_length": INCOMPLETE},
     )
+    # Heures du travail encore en marche (recette R10-5) : déjà remplies depuis « Démarrer »,
+    # corrigeables, enregistrées avec le rapport. Le champ ``hours_timer`` ne vient que quand
+    # la page les montre ; alors le début et la fin sont obligatoires.
+    # Dans la carte « Heures » du récapitulatif, hors de la balise du formulaire : ``form``.
+    hours_timer = forms.CharField(
+        required=False, max_length=80, widget=forms.HiddenInput(attrs={"form": "rapport"})
+    )
+    hours_start = forms.TimeField(
+        label="Début",
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_end = forms.TimeField(
+        label="Fin",
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_break = forms.BooleanField(
+        label="Retirer la pause",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"form": "rapport"}),
+    )
+
+    def __init__(self, *args, next_day=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : premier
+        # choix, coché d'avance, « Continue mardi 05.01, comme prévu », sans motif demandé.
+        if next_day is not None:
+            self.fields["outcome"].choices = [
+                (VisitOutcome.CONTINUE, f"Continue {short_date(next_day)}, comme prévu"),
+                *self.fields["outcome"].choices,
+            ]
+            self.initial.setdefault("outcome", VisitOutcome.CONTINUE)
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("hours_timer"):
+            for field in ("hours_start", "hours_end"):
+                if cleaned.get(field) is None and field not in self.errors:
+                    self.add_error(field, "Indiquez l'heure, ou corrigez-la.")
         if cleaned.get("outcome") == VisitOutcome.A_POURSUIVRE:
             kind = cleaned.get("kind", "")
             if kind != ContinueReason.ACCES_IMPOSSIBLE:

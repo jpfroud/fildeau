@@ -7,11 +7,12 @@ from django.db.models.functions import Length, Mod
 from django.db.models.lookups import Exact, GreaterThan, LessThanOrEqual
 from django.utils import timezone
 
+from apps.core.durations import duration_label
 from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
 from .appointments import Appointment, AppointmentSlot, long_date
-from .text import headline, used_label
+from .text import headline, unit_text, used_label
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 MAX_SUBJECT = 80
@@ -437,8 +438,11 @@ class Attachment(models.Model):
     kind = models.CharField("nature", max_length=10, choices=AttachmentKind.choices)
     visible_to_field = models.BooleanField(
         "visible par le technicien",
-        help_text="Décochée par défaut pour le bon, cochée pour les autres documents (D-020).",
+        help_text="Décochée par défaut pour le bon et les autres documents, cochée pour les "
+        "photos (D-020, D-643).",
     )
+    # « Contient des prix » (D-643) : comme un document de chantier, jamais montré au technicien.
+    has_prices = models.BooleanField("contient des prix", default=False, db_default=False)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="ajoutée par",
@@ -682,14 +686,6 @@ class TimeEntry(models.Model):
         return f"{long_date(self.day)}, {self.hours_label}"
 
 
-def duration_label(minutes: int) -> str:
-    """« 2 h », « 2 h 30 » ou « 45 min »."""
-    hours, rest = divmod(minutes, 60)
-    if not hours:
-        return f"{rest} min"
-    return f"{hours} h {rest:02d}" if rest else f"{hours} h"
-
-
 class MaterialLine(models.Model):
     """Matériel utilisé (FR-038, D-037) : quantité, unité et libellé, jamais de prix."""
 
@@ -746,7 +742,7 @@ class MaterialLine(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.quantity_display} {self.unit} · {self.label}"
+        return f"{self.quantity_display} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def is_removed(self) -> bool:
@@ -1164,6 +1160,9 @@ def continue_reason_text(kind: str, access: str, reason: str) -> str:
 class VisitOutcome(models.TextChoices):
     TERMINEE = "terminee", "Intervention terminée"
     A_POURSUIVRE = "a_poursuivre", "À poursuivre"
+    # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : le passage est
+    # enregistré, l'intervention reste planifiée aux jours restants, sans motif.
+    CONTINUE = "continue", "Continue comme prévu"
 
 
 class VisitProof(models.TextChoices):
@@ -1248,11 +1247,12 @@ class Visit(AppendOnlyModel):
                 condition=Q(continue_access__in=["", *ContinueAccess.values]),
                 name="interventions_visit_continue_access_valid",
             ),
-            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151).
+            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151) ; « Continue
+            # comme prévu » n'en a pas (recette R14-1, D-756).
             models.CheckConstraint(
                 condition=(Q(outcome=VisitOutcome.A_POURSUIVRE) & ~Q(continue_reason_kind=""))
                 | (
-                    Q(outcome=VisitOutcome.TERMINEE)
+                    Q(outcome__in=[VisitOutcome.TERMINEE, VisitOutcome.CONTINUE])
                     & Q(continue_reason_kind="", continue_access="", continue_reason="")
                 ),
                 name="interventions_visit_reason_with_continue",

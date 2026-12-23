@@ -78,7 +78,7 @@ def test_a_signed_out_page_never_shares_the_login_page(new_context):
     context.clear_cookies()
     page.get_by_role("button", name="Envoyer le rapport").click()
     expect(page.locator("[data-send-report-status]:visible")).to_have_text(
-        "Le rapport n'a pas pu être préparé : rechargez la page, puis réessayez."
+        "Le rapport n'a pas pu être préparé. Ouvrir la dernière version"
     )
     assert page.evaluate("window.sharedReport") is None
 

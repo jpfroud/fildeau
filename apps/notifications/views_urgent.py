@@ -13,8 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import locked_row, reopen, sentences
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import Intervention, duration_label
+from apps.interventions.forms_field import StartForm
+from apps.interventions.models import Intervention, Status, duration_label
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
 from apps.interventions.views_field import route_url
 
@@ -26,9 +28,9 @@ authenticated = access_policy("authenticated")
 office = access_policy("office")
 direction = access_policy("direction")
 
-STALE_DISPATCH = (
+STALE_DISPATCH = reopen(
     "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
-    "envoyée. Rechargez la page pour voir la dernière version, puis envoyez-la de nouveau."
+    "envoyée. Envoyez-la de nouveau depuis sa dernière version."
 )
 NO_LONGER_CURRENT = "Cette urgence n'est plus en cours."
 
@@ -55,6 +57,7 @@ def dispatch(request, number):
     current_dispatch = urgent.open_dispatch(intervention)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
+        silent = ""
         try:
             if data["mode"] == Mode.DESIGNATED:
                 sent = urgent.send_designated(
@@ -67,8 +70,12 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
-                for alert in [*sent.conflicts, *sent.absences]:
-                    messages.warning(request, str(alert))
+                silent = urgent.unreached_text([data["worker"]])
+                # Une phrase pour chaque alerte, comme le planning (constat R16-1).
+                for conflict in sent.conflicts:
+                    messages.warning(request, conflict.message())
+                for alert in sent.absences:
+                    messages.warning(request, alert)
             else:
                 proposal = urgent.propose_to_team(
                     intervention,
@@ -78,6 +85,10 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 count = proposal.recipients.count()
+                # Qui ne sera pas averti, et lequel (constat R16-2).
+                silent = urgent.unreached_text(
+                    proposal.recipients.order_by("last_name", "first_name", "pk")
+                )
                 done = (
                     f"Urgence {intervention.number} proposée à {count} intervenant"
                     f"{'s' if count > 1 else ''} : le premier qui répond la prend."
@@ -93,6 +104,8 @@ def dispatch(request, number):
                 form.add_error(None, text)
         else:
             messages.success(request, done)
+            if silent:
+                messages.warning(request, silent)
             return redirect("interventions:detail", number)
     context = {
         "intervention": intervention,
@@ -100,6 +113,10 @@ def dispatch(request, number):
         "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
         "alert_delay": NotificationSettings.load().alert_delay,
+        # « Toute l'équipe » : qui ne sera pas averti, avant l'envoi (constat R16-2).
+        "team_unreached": urgent.unreached_text(
+            urgent.available_workers(timezone.now(), exclude=request.user)
+        ),
     }
     return render(request, "notifications/dispatch.html", context)
 
@@ -129,7 +146,7 @@ def resend(request, pk):
     try:
         urgent.resend(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(request, f"Urgence {found.intervention.number} renvoyée.")
     return redirect("interventions:detail", found.intervention.number)
@@ -142,7 +159,7 @@ def withdraw(request, pk):
     try:
         urgent.withdraw(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(
             request,
@@ -234,6 +251,14 @@ def card(request, pk):
             and found.intervention.location.building.concierge_id is not None
         ),
         "answer_form": AnswerForm(),
+        # La suite en grand une fois l'urgence prise, comme sur la fiche (constat R16-5).
+        "start_form": (
+            StartForm()
+            if current
+            and found.state in (State.ACKNOWLEDGED, State.TAKEN)
+            and found.intervention.status == Status.PLANIFIEE
+            else None
+        ),
     }
     return render(request, "notifications/card.html", context)
 
@@ -282,10 +307,8 @@ def take(request, pk):
 @require_http_methods(["GET", "POST"])
 def alert_settings(request):
     """Délai d'alerte au bureau (FR-021, D-219), de 5 à 60 minutes."""
-    current_settings = NotificationSettings.load()
-    form = AlertDelayForm(
-        request.POST or None, initial={"alert_delay": current_settings.alert_delay}
-    )
+    saved = locked_row(request, NotificationSettings)
+    form = AlertDelayForm(request.POST or None, initial={"alert_delay": saved.alert_delay})
     if request.method == "POST" and form.is_valid():
         urgent.set_alert_delay(form.cleaned_data["alert_delay"], actor=request.user)
         messages.success(request, "Délai d'alerte enregistré.")

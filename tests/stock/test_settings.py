@@ -57,4 +57,6 @@ def test_saving_without_change_writes_nothing(direction):
 def test_the_page_says_who_changed_it(login_client, direction):
     services.update_settings(actor=direction, notify_each_take=False)
     page = login_client(direction).get(URL).content.decode()
-    assert "Modifié le" in page and "Dana D." in page
+    assert "Modifié le" in page
+    # Le nom entier et un seul point (R57-11) : « par Dana D.. » se lisait avant.
+    assert f"par {direction.display_name}.</p>" in page

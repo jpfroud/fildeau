@@ -9,10 +9,13 @@ journalisé (FR-013)."""
 from __future__ import annotations
 
 import html.parser
+import re
 import unicodedata
 from collections.abc import Iterator
 
 from apps.core.uploads import PDF
+
+from . import labels
 
 MAX_PARTS = 200  # parties parcourues au plus (relève, 009)
 MAX_PART_BYTES = 1_000_000  # octets lus par partie de texte
@@ -104,15 +107,36 @@ def one_line(text: str, limit: int) -> str:
     return " ".join(visible(text).split())[:limit]
 
 
+def _cells(line: str) -> str:
+    """Ligne d'un tableau : chaque mot de champ connu avec sa valeur (« Étage : 5e ») ; sans mot
+    connu, les cellules à la suite."""
+    cells = [cell.strip() for cell in line.split("\t") if cell.strip()]
+    known = [labels.is_field(_plain(cell).replace("’", "'")) for cell in cells]
+    if len(cells) < 2 or not any(known):
+        return line.replace("\t", " ")
+    written = []
+    index = 0
+    while index < len(cells):
+        if known[index] and index + 1 < len(cells) and not known[index + 1]:
+            written.append(f"{cells[index].rstrip(' :')} : {cells[index + 1]}")
+            index += 2
+        else:
+            written.append(cells[index])
+            index += 1
+    return "\n".join(written)
+
+
 def clean(text: str, limit: int = KEPT) -> tuple[str, bool]:
     """Texte gardé (R2) : rend ``(texte, coupé)``.
 
-    Fins de ligne unifiées, tabulations en espaces, caractères invisibles retirés, espaces de
-    fin de ligne retirés, une seule ligne vide de suite ; coupé à ``limit``, à la dernière fin
-    de ligne des 500 derniers caractères s'il y en a une."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    Fins de ligne unifiées, une ligne de tableau « mot, valeur » écrite « mot : valeur », les
+    autres tabulations en espaces, caractères invisibles retirés, espaces de fin de ligne
+    retirés, une seule ligne vide de suite ; coupé à ``limit``, à la dernière fin de ligne des
+    500 derniers caractères s'il y en a une."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = "\n".join(_cells(line) if "\t" in line else line for line in visible(text).split("\n"))
     lines: list[str] = []
-    for line in visible(text).split("\n"):
+    for line in text.split("\n"):
         line = line.rstrip()
         if line or (lines and lines[-1]):
             lines.append(line)
@@ -126,22 +150,18 @@ def clean(text: str, limit: int = KEPT) -> tuple[str, bool]:
 
 # Partie du message ---------------------------------------------------------------------------
 
-_POLITENESS = (
-    "cordialement",
-    "bien cordialement",
-    "meilleures salutations",
-    "salutations",
-    "sinceres salutations",
-    "salutations distinguees",
-    "bien a vous",
-    "veuillez agreer",
-    "avec mes salutations",
-    "avec nos salutations",
-    "merci et bonne journee",
-    "best regards",
-    "kind regards",
-    "regards",
+# Formule de fin, seule sur sa ligne ou presque : « Cordialement », « Avec nos meilleures
+# salutations », « Veuillez agréer… », « En vous remerciant d'avance ».
+_POLITENESS = re.compile(
+    r"(?:bien |tres )?cordialement\b|(?:[a-z,' ]{0,40}\b)?salutations\b|bien a vous\b|"
+    r"(?:veuillez|recevez|je vous prie de|nous vous prions d')[a-z,' ]{0,40}\b"
+    r"(?:agreer|recevoir|croire|assurance|expression|sentiments)\b|"
+    r"merci et (?:bonne|belle) (?:journee|soiree)\b|"
+    r"(?:bonne|belle) (?:journee|soiree|semaine)[ .!]*$|"
+    r"(?:en vous remerciant|dans l'attente de|avec (?:mes|nos) remerciements)\b|"
+    r"(?:best |kind )?regards\b|(?:mit )?freundlichen? gr"
 )
+MAX_POLITENESS = 120  # une formule tient sur une ligne ; plus longue, c'est une phrase du message
 _FORWARDED = ("message transfere", "forwarded message", "message d'origine", "original message")
 SIGNATURE_LINES = 8  # lignes non vides au plus après la formule de politesse (bloc de signature)
 
@@ -159,37 +179,57 @@ def _is_reply_intro(plain: str) -> bool:
     return plain.endswith("a ecrit :") or plain.endswith("a ecrit:") or plain.endswith("wrote:")
 
 
-def _is_politeness(plain: str) -> bool:
-    if len(plain) > 60:
-        return False
-    head = plain.rstrip(" ,.!")
-    return any(head == word or head.startswith((word + " ", word + ",")) for word in _POLITENESS)
+def is_politeness(line: str) -> bool:
+    """Ligne qui commence par une formule de fin (« Avec nos meilleures salutations »)."""
+    plain = _plain(line).replace("’", "'")
+    return len(plain) <= MAX_POLITENESS and bool(_POLITENESS.match(plain))
 
 
-def message_part(text: str) -> str:
-    """Le message lui-même (R3) : sans lignes citées « > », ni ce qui suit une introduction de
-    réponse ou le séparateur de signature « -- », ni la dernière formule de politesse suivie de
-    8 lignes non vides au plus. Un message transféré n'est pas coupé à son en-tête."""
+def message_and_signature(text: str) -> tuple[str, str]:
+    """Le message lui-même (R3), et sa signature : sans lignes citées « > », ni ce qui suit une
+    introduction de réponse ou le séparateur « -- », ni la dernière formule de politesse suivie de
+    8 lignes non vides au plus. Un message transféré n'est pas coupé à son en-tête ; un bloc de
+    champs écrit après la signature (« Étage : 4e ») fait encore partie du message (R03-5)."""
     lines = []
     for line in text.split("\n"):
         stripped = line.strip()
         if stripped.startswith(">"):
             continue
-        plain = _plain(stripped)
-        if _is_reply_intro(plain) or stripped in ("--", "-- "):
+        if _is_reply_intro(_plain(stripped)) or stripped in ("--", "-- "):
             break
         lines.append(line)
-    plains = [_plain(line) for line in lines]
+    signature: list[str] = []
     for index in range(len(lines) - 1, -1, -1):
-        if _is_politeness(plains[index]):
-            rest = plains[index + 1 :]
-            after = sum(1 for plain in rest if plain)
+        if is_politeness(lines[index]):
+            rest = lines[index + 1 :]
+            block = _fields_after(rest)
+            signed = rest[:block]
+            after = sum(1 for line in signed if line.strip())
             # Un court message transféré n'est pas une signature (revue GStack, I2).
-            forwarded = any(marker in plain for plain in rest for marker in _FORWARDED)
+            forwarded = any(marker in _plain(line) for line in signed for marker in _FORWARDED)
             if after <= SIGNATURE_LINES and not forwarded:
-                lines = lines[:index]
+                lines, signature = lines[:index] + rest[block:], signed
             break
-    return "\n".join(lines).strip("\n")
+    return "\n".join(lines).strip("\n"), "\n".join(signature).strip("\n")
+
+
+def _fields_after(lines: list[str]) -> int:
+    """Début d'un bloc de champs écrit sous une signature, après une ligne vide ; la longueur de
+    ``lines`` s'il n'y en a pas. Un téléphone seul est celui de la signature."""
+    for index, line in enumerate(lines):
+        if not labels.STRONG_FIELD.match(_plain(line).replace("’", "'")):
+            continue
+        start = index
+        while start and lines[start - 1].strip():
+            start -= 1
+        if start:
+            return start
+    return len(lines)
+
+
+def message_part(text: str) -> str:
+    """Le message sans sa signature."""
+    return message_and_signature(text)[0]
 
 
 # Texte du corps --------------------------------------------------------------------------------

@@ -19,8 +19,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from PIL import Image, ImageFile
+from PIL import Image, ImageChops, ImageDraw, ImageFile
 
+from apps.core import decoding
 from apps.core.submissions import ALREADY
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
@@ -658,8 +659,8 @@ def test_a_busy_server_is_explained_once_for_the_whole_sending(
     vient pas, l'envoi est refusé avec un message sous le champ, après une seule attente pour
     toutes ses photos, et rien n'est enregistré."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     reduce, tried = photos.reduce, []
 
     def counted(uploaded):
@@ -784,11 +785,12 @@ def test_end_page_warns_then_finishes(field, planned):
     assert "vous ne pouvez plus la modifier" in detail
 
 
-def test_end_page_names_a_colleague_who_started_without_hours(
+def test_end_page_fills_the_hours_of_a_colleague_who_started(
     field, technicien, technicien_b, planned, today
 ):
-    """« Terminée » efface les démarrages de tous : celui d'un collègue qui n'a pas saisi ses
-    heures est signalé, sans rien empêcher (D-035 ; revue de la PR 11)."""
+    """« Terminée » efface les démarrages de tous (D-035 ; revue de la PR 11). Depuis la recette
+    R10-5, le travail encore en marche donne ses heures au rapport, pour qui n'en a pas encore :
+    le collègue qui a démarré est nommé à la place du rappel ; rien n'est empêché."""
     fieldwork.start(planned, actor=technicien_b, token=uuid.uuid4())
     fieldwork.record_hours(
         planned,
@@ -801,8 +803,10 @@ def test_end_page_names_a_colleague_who_started_without_hours(
     started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
     page = _page(field.get(_url("visit", planned)))
     assert (
-        f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
-    )
+        f"Démarré à {timezone.localtime(started):%H:%M} : ces heures partent avec le rapport, "
+        "pour Lou Lavabo"
+    ) in page
+    assert "sans saisir ses heures" not in page
     assert "Vous avez démarré" not in page
     assert _end(field, planned, {"outcome": "terminee"}).status_code == 302
 
@@ -1054,7 +1058,7 @@ def test_pages_point_to_the_manifest_and_the_touch_icon(client, field):
         assert '<meta name="apple-mobile-web-app-title" content="Fildeau">' in page
 
 
-def test_manifest_and_icons_are_complete():
+def test_manifest_and_icons_are_complete(client):
     import json
 
     from django.contrib.staticfiles import finders
@@ -1065,10 +1069,34 @@ def test_manifest_and_icons_are_complete():
     assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
     sizes = {"icons/icon-192.png": (192, 192), "icons/icon-512.png": (512, 512)}
     assert {icon["src"] for icon in manifest["icons"]} == set(sizes)
+    # Un lancement sans changement de couleur (D-728) : le fond de la page au téléphone, celui des
+    # icônes, l'écran de lancement et la barre du navigateur.
+    colour = manifest["background_color"]
+    assert manifest["theme_color"] == colour
+    assert f'<meta name="theme-color" content="{colour}">' in _page(
+        client.get(reverse("accounts:login"))
+    )
+    phone = Path(finders.find("core/site.css")).read_text(encoding="utf-8")
+    phone = phone.split("@media (max-width: 63.99rem) {\n  :root {", 1)[1].split("}", 1)[0]
+    assert f"--bg: {colour};" in phone
     for name, size in {**sizes, "icons/apple-touch-icon.png": (180, 180)}.items():
         with Image.open(finders.find(f"core/{name}")) as icon:
             assert icon.format == "PNG" and icon.size == size
             assert icon.mode == "RGB"  # opaque : iOS remplirait la transparence de noir
+            assert "#{:02x}{:02x}{:02x}".format(*icon.getpixel((0, 0))) == colour
+
+
+def test_the_round_icon_of_android_keeps_the_whole_drop():
+    """Icône « maskable » : un téléphone Android peut n'en garder que le cercle du milieu (80 % du
+    côté). La goutte y tient ; dehors, il ne reste que son halo, presque noir (D-728)."""
+    from django.contrib.staticfiles import finders
+
+    with Image.open(finders.find("core/icons/icon-512.png")) as icon:
+        outside = Image.new("L", icon.size, 255)
+        ImageDraw.Draw(outside).ellipse((51, 51, 460, 460), fill=0)
+        light = icon.convert("L")
+        assert ImageChops.multiply(light, outside).getextrema()[1] < 32
+        assert light.getpixel((256, 250)) > 90  # la goutte, au milieu
 
 
 @pytest.mark.parametrize("name", ["hours", "material", "photos", "report"])

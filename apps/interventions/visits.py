@@ -38,12 +38,13 @@ from .models import (
     duration_label,
 )
 from .planning import name_order
-from .text import used_label
+from .text import unit_text, used_label
 
 VERSION = 1
 OUTCOME_LINES = {
     VisitOutcome.TERMINEE: "Travaux terminés",
     VisitOutcome.A_POURSUIVRE: "Travaux à poursuivre",
+    VisitOutcome.CONTINUE: "Travaux à continuer, comme prévu",
 }
 
 # Traits du doigt (D-192) : cadre de 1000 × 400, bornes de taille et de nombre (R4).
@@ -118,7 +119,7 @@ class MaterialRow:
     label: str
 
     def __str__(self) -> str:
-        return f"{self.quantity} {self.unit} · {self.label}"
+        return f"{self.quantity} {unit_text(self.quantity, self.unit)} · {self.label}"
 
     @property
     def used_label(self) -> str:

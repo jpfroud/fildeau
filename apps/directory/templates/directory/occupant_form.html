@@ -9,6 +9,9 @@
   {% if occupancy %}
     <p>Occupant actuel : <strong>{{ occupancy.person.name }}</strong>, depuis le {{ occupancy.start_date|date:"d.m.Y" }}. Son occupation sera close à la date d'entrée du nouvel occupant ; elle reste dans l'historique.</p>
   {% endif %}
+  {% if announced %}
+    <p>À partir du {{ announced.start_date|date:"d.m.Y" }} : <strong>{{ announced.person.name }}</strong>.</p>
+  {% endif %}
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
     {% if form.initial.person %}

@@ -16,8 +16,9 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.documents import catalog, services, spreadsheet
-from apps.documents.files import CSV, XLSX
+from apps.core import spreadsheet
+from apps.core.spreadsheet import CSV, XLSX
+from apps.documents import catalog, services
 from apps.documents.models import Document, Nature
 from tests import factories
 from tests import files as test_files

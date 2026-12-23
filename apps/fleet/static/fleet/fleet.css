@@ -57,7 +57,7 @@
 .day-map-empty { margin: 1rem 0; }
 /* Lien vers le planning du jour sous la liste des lieux (FR-001, D-313) : cible tactile de 44 px. */
 .day-map-planning { margin: 0.75rem 0 0; }
-.day-map-planning a { display: inline-flex; align-items: center; min-height: 44px; }
+.day-map-planning a { display: inline-flex; align-items: center; min-height: var(--touch); }
 
 /* Leaflet dans le look « Noir Premium » : fond sombre, commandes et mention aux couleurs du site. */
 .day-map-area.leaflet-container { font: inherit; background: #061521; }
@@ -85,28 +85,31 @@
 /* Commandes de la carte en cibles de 44 px (FR-033) : zoom et fermeture des fenêtres. Les repères
    ont leur équivalent de 44 px dans la liste (« Sur la carte », toute la rangée). */
 .day-map-area .leaflet-control-zoom a,
-.day-map-area.leaflet-touch .leaflet-control-zoom a { width: 44px; height: 44px; font-size: 24px; line-height: 44px; }
+.day-map-area.leaflet-touch .leaflet-control-zoom a { width: var(--touch); height: var(--touch); font-size: 1.5rem; line-height: var(--touch); }
 .day-map-area.leaflet-container a.leaflet-popup-close-button {
-  width: 44px;
-  height: 44px;
+  width: var(--touch);
+  height: var(--touch);
   color: var(--muted);
-  font: 26px/44px Tahoma, Verdana, sans-serif;
+  font: 1.625rem/var(--touch) Tahoma, Verdana, sans-serif;
 }
-.day-map-area .leaflet-popup-content { margin-right: 44px; }
+.day-map-area .leaflet-popup-content { margin-right: var(--touch); }
 .day-map-popup p { margin: 0.35rem 0; overflow-wrap: anywhere; }
 .day-map-popup .day-map-popup-address { margin-top: 0; color: var(--label); font-weight: 600; }
 .day-map-popup a { display: block; color: var(--accent); font-weight: 700; }
 .day-map-popup span { color: #d4e0e9; font-size: 0.875rem; }
 
-/* Repère doré : une goutte, le nombre de lieux quand l'adresse en a plusieurs (FR-004). */
+/* Repère doré : une goutte, le nombre de lieux quand l'adresse en a plusieurs (FR-004). Elle grandit
+   avec l'écran (D-726) ; la marge garde sa pointe sur le point de la carte, que map.js place à
+   15 et 36 px du coin de son cadre. */
 .day-map-marker { background: none; border: 0; }
 .day-map-pin {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin: calc(36px - 2.25rem) 0 0 calc(15px - 0.9375rem);
   color: #241a00;
   font-size: 0.8125rem;
   font-weight: 800;
@@ -118,8 +121,8 @@
 }
 .day-map-pin:empty::after {
   content: "";
-  width: 9px;
-  height: 9px;
+  width: 0.5625rem;
+  height: 0.5625rem;
   background: #241a00;
   border-radius: 999px;
 }
@@ -187,7 +190,7 @@
 .day-place-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
 .day-place-side .status { min-height: 1.6rem; padding: 0 0.7rem; font-size: 0.8125rem; }
 .day-place-show {
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0.15rem 0.6rem;
   color: var(--accent);
   font: inherit;
@@ -230,14 +233,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: calc(14px - 0.875rem) 0 0 calc(14px - 0.875rem);
   background: radial-gradient(circle at 35% 30%, #e3f6ff, #5cc8ff 45%, #1d6a99);
   border: 2px solid #e8f7ff;
   border-radius: 8px;
   box-shadow: 0 0 10px rgba(92, 200, 255, 0.7), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
-.day-map-van::before { width: 16px; height: 16px; margin: 0; background-color: #04263d; }
+.day-map-van::before { width: 1rem; height: 1rem; margin: 0; background-color: #04263d; }
 .leaflet-marker-icon:focus-visible .day-map-van { outline: 3px solid var(--focus); outline-offset: 2px; }
 @container day-list (max-width: 34rem) {
   .day-vehicle .day-place-title, .day-vehicle .day-place-line { white-space: normal; overflow-wrap: anywhere; }
@@ -273,7 +277,7 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
 .vehicle-card, .reception-card { max-width: var(--form-width); }
 .card > dl:is(.vehicle-details, .reception-details) { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 /* Liens sous la liste : cibles de 44 px (FR-033), comme « Voir tout ». */
-.vehicle-retired-link a { display: inline-flex; align-items: center; min-height: 44px; }
+.vehicle-retired-link a { display: inline-flex; align-items: center; min-height: var(--touch); }
 /* Tuiles qui filtrent (G4) : celle de la liste montrée est entourée. */
 .vehicle-tiles a.tile[aria-current="true"] { outline: 2px solid var(--tile, var(--cyan)); outline-offset: 3px; }
 /* Mêmes dessins et même lumière que les tuiles du tableau de bord (« --tile-… », site.css, L8) :

@@ -175,6 +175,18 @@ def open_days(first: date, last: date) -> frozenset[date]:
     return opening(first, last).days
 
 
+def next_planned_day(intervention, today: date) -> date | None:
+    """Jour où continue un travail prévu sur plusieurs jours (recette R14-1) : le premier jour
+    ouvré après ``today`` jusqu'au dernier jour du rendez-vous ; None le dernier jour, sans
+    rendez-vous, ou sans jour ouvré restant (fériés et fermetures compris)."""
+    start = intervention.appointment_start_date
+    end = intervention.appointment_end_date or start
+    if start is None or end <= today:
+        return None
+    days = open_days(max(start, today + timedelta(days=1)), end)
+    return min(days) if days else None
+
+
 def working_day(day: date) -> bool:
     """Jour d'ouverture de l'entreprise, hors jour férié observé et fermeture (D-223). Déplacée
     des notifications par le lot F12 (revue D5), même corps : retards des chantiers, alertes des
@@ -228,6 +240,10 @@ class Conflict:
     worker: object
     other: Intervention
     day: date
+
+    def __str__(self) -> str:
+        # Affiché tel quel, il dit sa phrase, jamais le texte du programme (constat R16-1).
+        return self.message()
 
     def message(self) -> str:
         return (
@@ -951,6 +967,7 @@ class WeekDay:
     visits: tuple = ()
     sites: tuple = ()
     absent: tuple = ()
+    offers: tuple = ()  # offres à rendre ce jour, en tête (recette R26-4)
 
     @property
     def title(self) -> str:
@@ -964,6 +981,7 @@ class WeekDay:
         parts = [
             f"{count} {word}{'s' if count > 1 and word[-1] != 's' else ''}{rest}"
             for count, word, rest in (
+                (len(self.offers), "offre", " à rendre"),
                 (len(self.visits) - held, "intervention", ""),
                 (held, "rendez-vous", ""),
                 (len(self.sites), "étape", " de chantier"),
@@ -992,10 +1010,24 @@ class OfficeWeek:
     worked: object = None
     # Étapes dont tous les jours sont fermés (R28-2, D-629).
     stranded: frozenset = frozenset()
+    # Offres à rendre de la semaine, par jour (recette R26-4) : elles n'ont personne, donc une
+    # rangée à elles en tête de la grille et en tête de chaque jour au téléphone.
+    offers: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.days = [self.monday + timedelta(days=n) for n in range(7)]
         self.shown = list(self.days)
+
+    @property
+    def offer_bars(self) -> list[tuple[int, object]]:
+        """Les offres des jours montrés, chacune avec sa première demi-journée : une case d'un jour
+        dans la rangée « Offres à rendre », à la même place sur tablette (``dat-``) qu'au bureau
+        (``at-``) (R26-4)."""
+        return [
+            (2 * column + 1, offer)
+            for column, day in enumerate(self.shown)
+            for offer in self.offers.get(day, ())
+        ]
 
     @property
     def headers(self) -> list[tuple[date, str]]:
@@ -1102,6 +1134,7 @@ class OfficeWeek:
                         )
                     ),
                     absent=tuple(absent),
+                    offers=tuple(self.offers.get(day, ())),
                 )
             )
         return found
@@ -1144,7 +1177,12 @@ def office_week(
         workers.setdefault(assignment.worker_id, assignment.worker)
     # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne cette semaine,
     # comme une personne affectée à une intervention (le bureau et la Direction compris).
-    held = meetings.occupying(week.days[0], week.days[-1])
+    found_meetings = list(meetings.in_period(week.days[0], week.days[-1]))
+    held = [meeting for meeting in found_meetings if not meeting.is_offer]
+    # Offres à rendre (recette R26-4) : au jour où elles sont à rendre, sans personne.
+    for meeting in found_meetings:
+        if meeting.is_offer:
+            week.offers.setdefault(meeting.start_date, []).append(meeting)
     taken: dict[int, list] = {}
     for meeting in held:
         for person in meeting.people.all():
@@ -1183,6 +1221,7 @@ def office_week(
     opened = _opened(hours)
     busy = {cell.day for row in week.rows for cell in row.cells if cell}
     busy |= {day for meeting in held for day in week.days if meeting.span().covers(day)}
+    busy |= set(week.offers)  # une offre à rendre un samedi montre ce samedi (R26-4)
     # Étape dont tous les jours sont fermés (recette R28-2, D-629) : ses jours restent montrés,
     # même un samedi, avec sa barre « Fermé ».
     stranded = stranded_keys([span for found in spans.values() for span in found], hours)
@@ -1535,8 +1574,10 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
     upcoming = later.annotate(start_minute=START_MINUTE).order_by(
         "appointment_start_date", "start_minute", "number"
     )[:UPCOMING]
+    # « À poursuivre » sans nouvelle date (recette R12-4, D-758) : reste dans « Pas encore
+    # terminées », compté sur la tuile, jusqu'à ce que le bureau lui donne une nouvelle date.
     late = (
-        mine.filter(appointment_end_date__lt=day, status__in=FIELD_OPEN)
+        mine.filter(appointment_end_date__lt=day, status__in=(*FIELD_OPEN, Status.A_POURSUIVRE))
         .annotate(start_minute=START_MINUTE)
         .order_by("appointment_start_date", "start_minute", "number")
     )

@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from django.contrib import messages
+from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.sessions.middleware import SessionMiddleware as DjangoSessionMiddleware
@@ -19,6 +20,7 @@ from apps.core.policies import PUBLIC, READS_ANONYMOUS_BODY
 from . import sessions, two_factor
 
 LOGIN_AT_KEY = "fildeau_login_at"
+SESSION_ENDED = "Votre session a expiré. Reconnectez-vous."
 MAX_SESSION_AGE = timedelta(days=30)
 # Avec le logo de l'en-tête : la page imposée le montre comme les autres (sinon, une image cassée).
 PASSWORD_CHANGE_ALLOWED_VIEWS = frozenset(
@@ -63,37 +65,42 @@ class SessionPolicyMiddleware:
     """Refuse une session ouverte il y a plus de 30 jours ou avant ``sessions_revoked_at``,
     et celle d'un compte qui n'entre plus (``User.refusal``) : sous-traitant dont l'accès a pris
     fin (lot F11, D-303 : à la première requête après minuit, heure de Genève) ou mot de passe
-    provisoire pas changé en 30 jours (D-556). La page de connexion dit pourquoi ; une requête
-    HTMX y est renvoyée par HX-Redirect.
+    provisoire pas changé en 30 jours (D-556).
 
-    L'expiration après 7 jours sans utilisation est assurée par SESSION_COOKIE_AGE ;
-    un compte désactivé est refusé par Django lui-même.
+    Django refuse déjà la session d'un compte désactivé ou dont le mot de passe a changé, sans
+    rien dire : elle est vidée ici aussi, et la page de connexion dit que la session est finie
+    (R58-6, D-722). Pourquoi un compte est désactivé ne se dit qu'après son mot de passe.
+    L'expiration après 7 jours sans utilisation est assurée par SESSION_COOKIE_AGE.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        user = getattr(request, "user", None)
-        connected = user is not None and user.is_authenticated
-        refusal = user.refusal() if connected else ""
-        if refusal:
+        # Lu avant ``request.user`` : Django vide lui-même la session d'un mot de passe changé.
+        opened = SESSION_KEY in request.session
+        ended = self._why(request) if opened else None
+        if ended is not None:
             request.session.flush()
             request.user = AnonymousUser()
-            messages.error(request, refusal)
-            if getattr(request, "htmx", False):
-                return HttpResponseClientRedirect(reverse("accounts:login"))
-            return self.get_response(request)
-        if connected:
-            login_at = _login_time(request)
-            revoked_at = user.sessions_revoked_at
-            too_old = login_at is None or timezone.now() - login_at > MAX_SESSION_AGE
-            revoked = revoked_at is not None and (login_at is None or login_at <= revoked_at)
-            if too_old or revoked:
-                request.session.flush()
-                request.user = AnonymousUser()
-                messages.info(request, "Votre session a expiré. Reconnectez-vous.")
+            messages.add_message(request, *ended)
         return self.get_response(request)
+
+    @staticmethod
+    def _why(request) -> tuple[int, str] | None:
+        """Pourquoi la session de cette requête ne vaut plus (niveau et phrase) ; ``None`` si elle
+        vaut encore."""
+        user = request.user
+        if not user.is_authenticated:
+            return messages.INFO, SESSION_ENDED
+        if refusal := user.refusal():
+            return messages.ERROR, refusal
+        login_at = _login_time(request)
+        revoked_at = user.sessions_revoked_at
+        too_old = login_at is None or timezone.now() - login_at > MAX_SESSION_AGE
+        if too_old or (revoked_at is not None and login_at <= revoked_at):
+            return messages.INFO, SESSION_ENDED
+        return None
 
 
 class AnonymousSubmissionMiddleware:
@@ -107,6 +114,9 @@ class AnonymousSubmissionMiddleware:
     (405). La personne dont la session vient de finir arrive sur la page de connexion, qui la
     ramène ensuite à sa page ; un formulaire envoyé par HTMX y mène par l'en-tête HX-Redirect
     (D-040). L'envoi refusé est jeté par ``unread_body``.
+    Un morceau de page demandé par HTMX suit le même chemin (R58-6) : la page de connexion ne
+    s'écrit jamais dans une autre page, et ce qu'elle a à dire se lit une fois arrivé ; sauf au
+    retour en arrière, où HTMX remplace la page entière et ne lit pas cet en-tête.
     ``LoginRequiredMiddleware`` reste la règle générale : tout le reste demande un compte.
     """
 
@@ -117,19 +127,21 @@ class AnonymousSubmissionMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method in unread_body.SAFE_METHODS or request.user.is_authenticated:
+        details = getattr(request, "htmx", None)
+        htmx = bool(details) and not details.history_restore_request
+        public = getattr(view_func, "access_policy", None) == PUBLIC
+        reading = request.method in unread_body.SAFE_METHODS
+        if request.user.is_authenticated or (reading and (public or not htmx)):
             return None
         if getattr(view_func, READS_ANONYMOUS_BODY, False):
             short = unread_body.announced(request) <= unread_body.ANONYMOUS_FORM
             if short or getattr(view_func, "csrf_exempt", False):
                 return None
             return HttpResponse(status=413)
-        if getattr(view_func, "access_policy", None) == PUBLIC:
+        if public:
             return HttpResponseNotAllowed(["GET"])
         response = redirect_to_login(self.sending_page(request))
-        if getattr(request, "htmx", False):
-            return HttpResponseClientRedirect(response.url)
-        return response
+        return HttpResponseClientRedirect(response.url) if htmx else response
 
     @staticmethod
     def sending_page(request) -> str:
@@ -170,9 +182,10 @@ class TwoFactorPolicyMiddleware:
     """Délai de la double authentification d'un compte du bureau (D-162, ``two_factor``).
 
     Ne concerne que les sessions ouvertes par mot de passe pendant le délai (repère de
-    session) : rappel au plus une fois par jour, jamais dans une réponse partielle ; passé la
-    date limite et toujours sans application, seules l'activation, le changement de mot de
-    passe, la déconnexion, le logo de l'en-tête et les pages publiques restent ouverts.
+    session) : le rappel reste à l'accueil jusqu'à l'activation (D-720), ailleurs il se lit une
+    fois par jour au plus, jamais dans une réponse partielle ; passé la date limite et toujours
+    sans application, seules l'activation, le changement de mot de passe, la déconnexion, le logo
+    de l'en-tête et les pages publiques restent ouverts.
     """
 
     def __init__(self, get_response):
@@ -190,18 +203,19 @@ class TwoFactorPolicyMiddleware:
         # écrirait dans la session, qui serait prolongée ; la page suivante le fait. Ni avant le
         # changement d'un mot de passe provisoire, qui passe d'abord.
         quiet = htmx or sessions.is_passive_view(view_func) or user.must_change_password
+        match = request.resolver_match
+        name = match.view_name if match is not None else ""
         decision, deadline = two_factor.session_policy(
-            request, can_remind=request.method == "GET" and not quiet
+            request, can_remind=request.method == "GET" and not quiet, always=name == "home"
         )
         if decision == "remind":
             messages.warning(request, two_factor.reminder_text(deadline))
             return None
         if decision != "restrict":
             return None
-        if getattr(view_func, "access_policy", None) == "public":
-            return None
-        match = request.resolver_match
-        if match is not None and match.view_name in TWO_FACTOR_ALLOWED_VIEWS:
+        if getattr(view_func, "access_policy", None) == "public" or (
+            name in TWO_FACTOR_ALLOWED_VIEWS
+        ):
             return None
         if htmx:
             return HttpResponseClientRedirect(reverse("accounts:two_factor"))

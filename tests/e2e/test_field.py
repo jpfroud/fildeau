@@ -195,7 +195,10 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(minutes).to_have_value("30")
     expect(phone.get_by_label(f"{TECHNICIAN} (vous)")).to_be_checked()
     phone.get_by_role("button", name="Enregistrer les heures").click()
-    _message(phone, "Heures enregistrées.")
+    # « Terminer » mène au rapport, la suite du travail (recette R10-1).
+    _message(phone, "Heures enregistrées. Il reste le rapport à envoyer.")
+    expect(phone.get_by_role("heading", name="Rapport d'intervention", exact=True)).to_be_visible()
+    _open(phone, first)
     expect(phone.locator("#etat-heures")).to_have_text("1 h 30")  # dans la tuile (T-E3)
 
     # Matériel, puis une photo choisie dans la galerie, puis le compte rendu.
@@ -306,8 +309,11 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     link = phone.get_by_role("alert").get_by_role("link", name="Choisissez le motif.")
     expect(link).to_have_attribute("href", "#resultat")
     _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
+    # En tête de la fiche, avec la date du passage (recette R12-1).
     expect(
-        phone.get_by_text(f"Motif : Pièce manquante : Vanne {token} à commander")
+        phone.get_by_text(
+            re.compile(rf"À poursuivre depuis le \d\d\.\d\d : pièce manquante, Vanne {token} à")
+        )
     ).to_be_visible()
     expect(phone.get_by_role("link", name="Rapport d'intervention")).to_have_count(0)
     _logout(phone)

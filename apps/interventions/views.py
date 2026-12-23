@@ -20,7 +20,17 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Requester
 from apps.directory.services import current_occupancy
 
-from . import attachments, creation, extensions, fieldwork, planning, services, tracking, visits
+from . import (
+    attachments,
+    creation,
+    extensions,
+    fieldwork,
+    overdue,
+    planning,
+    services,
+    tracking,
+    visits,
+)
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
@@ -73,14 +83,14 @@ def with_workers(queryset):
 @back.remembered("Retour à « À planifier »")
 def intervention_list(request):
     """Onglet « À planifier » de « Bons régie / Demandes » (décision 27, D-144) : les
-    interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes (FR-030,
-    D-021, US3-1) ; les autres sont dans « Suivi ». Le contact sur place et ses intervenants
-    sont lus avec la liste."""
+    interventions pas encore planifiées, urgentes d'abord, puis les entretiens en retard (D-780),
+    puis les plus anciennes (FR-030, D-021, US3-1) ; les autres sont dans « Suivi ». Le contact
+    sur place et ses intervenants sont lus avec la liste."""
     interventions = with_workers(
         interventions_visible_to(request.user)
         .filter(status=Status.A_PLANIFIER)
         .select_related("requester", "location__building", "onsite_contact")
-        .order_by(URGENT_FIRST, "created_at", "pk")
+        .order_by(URGENT_FIRST, overdue.late_visits_first(), "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
@@ -153,7 +163,11 @@ def create(request):
                 []
                 if created.replayed
                 else attachments.add_all(
-                    created.intervention, files.cleaned_data["files"], actor=request.user
+                    created.intervention,
+                    files.cleaned_data["files"],
+                    actor=request.user,
+                    shown=files.cleaned_data["shown"],
+                    has_prices=files.cleaned_data["has_prices"],
                 )
             )
             _report_created(request, created, len(added))
@@ -253,6 +267,18 @@ def _hours_prompt(request, intervention):
     return {"names": names, "several": len(workers) > 1}
 
 
+def _nobody_to_call(request, intervention) -> bool:
+    """Ni contact sur place ni concierge : le technicien ne saura pas chez qui il va (R05-6, D-735).
+    Dit sur la fiche tant que le travail reste à faire, et une fois, à l'enregistrement, pour un
+    travail déjà fait ; jamais pour un entretien, créé par son échéance."""
+    if intervention.onsite_contact_id or intervention.location.building.concierge_id:
+        return False
+    if intervention.is_maintenance:
+        return False
+    just_done = request.GET.get("fait") == "1" and intervention.status == Status.TERMINEE
+    return intervention.status in PLANNABLE or just_done
+
+
 def detail_page(request, intervention, *, add_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
     location, contact = intervention.location, intervention.onsite_contact
@@ -268,6 +294,7 @@ def detail_page(request, intervention, *, add_form=None):
         "intervention": intervention,
         "occupancy": occupancy,
         "other_occupant": other_occupant,
+        "nobody_to_call": _nobody_to_call(request, intervention),
         "attachments": intervention.attachments.select_related("uploaded_by", "removed_by"),
         "add_form": add_form or LaterWorkOrderForm(),
         "workers": [
@@ -280,6 +307,8 @@ def detail_page(request, intervention, *, add_form=None):
         # Intervenant absent pendant le rendez-vous (recette R46-3, D-626) : dit sous son nom.
         "away_workers": planning.away_from(intervention),
         "hours_prompt": _hours_prompt(request, intervention),
+        # Commande arrivée par un e-mail sans pièce jointe (R06-7, D-778) : aucun bon à attendre.
+        "email_order": extensions.email_order(intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),
         # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».

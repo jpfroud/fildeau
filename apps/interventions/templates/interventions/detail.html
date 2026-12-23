@@ -133,7 +133,7 @@
             <tbody>
               {# Une ligne par jour et par personne avec son total, les morceaux en petit dessous, comme le PDF (recette R14-4, D-764). #}
               {% for row in hour_days %}
-                <tr><td class="hc-who">{{ row.worker }}</td><td class="hc-day">{{ row.day_label }}</td><td class="hc-hours"><span class="hc-total">{{ row.total }}</span>{% if row.spans %}<span class="hc-spans">{{ row.spans|join:" · " }}</span>{% endif %}{% if has_visits and row.added_after %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ row.entered_by }}</td></tr>
+                <tr><td class="hc-who">{{ row.worker }}</td><td class="hc-day">{{ row.day_label }}</td><td class="hc-hours"><span class="hc-total">{{ row.total }}</span>{% if row.spans %}<span class="hc-spans">{% for span in row.spans %}{% if not forloop.first %}{% dot %}{% endif %}{{ span }}{% endfor %}</span>{% endif %}{% if has_visits and row.added_after %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ row.entered_by }}</td></tr>
               {% endfor %}
             </tbody>
           </table>

@@ -50,7 +50,7 @@ def test_the_office_sheet_reads_one_line_per_day_and_person(
     assert table.count('<td class="hc-who">') == 3  # au lieu de cinq morceaux
     monday = (
         '<td class="hc-day">lundi 14.12</td><td class="hc-hours"><span class="hc-total">7 h 35'
-        '</span><span class="hc-spans">07:55–12:00 · 13:00–16:30</span></td>'
+        f'</span><span class="hc-spans">07:55–12:00{DOT}13:00–16:30</span></td>'
     )
     assert table.count(monday) == 2
     for worker in (technicien, technicien_b):
@@ -70,7 +70,7 @@ def test_the_phone_reads_one_line_per_day_and_person(login_client, technicien, w
     assert report.count('<span class="hour-head">') == 3
     assert (
         f'<span class="hour-head">lundi 14.12{DOT}{name}{DOT}7 h 35</span>'
-        '<span class="hour-spans">07:55–12:00 · 13:00–16:30</span>'
+        f'<span class="hour-spans">07:55–12:00{DOT}13:00–16:30</span>'
     ) in report
     assert f'<span class="hour-head">mardi 15.12{DOT}{name}{DOT}1 h 30</span></li>' in report
     hours = field.get(reverse("field:hours", args=[worked.number])).content.decode()

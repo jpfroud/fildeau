@@ -7728,12 +7728,9 @@ p > .fin-recap-link { padding-inline: 0; }
 /* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
 .fin-recap-site-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
 .fin-recap-site-head h2.card-title { margin: 0; overflow-wrap: anywhere; }
-/* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem, chaque montant aligné à droite sur le
-   total ; la référence sous sa ligne. Puis le travail en plus du devis, rappelé (C-G14). */
+/* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem. Puis le travail en plus du devis,
+   rappelé (C-G14). */
 .fin-recap-card .fin-deposits, .fin-recap-card .fin-balance { max-width: 28rem; }
-.fin-recap-card .fin-deposit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 1rem; }
-.fin-recap-card .fin-deposit-amount { justify-self: end; }
-.fin-recap-card .fin-deposit-ref { grid-column: 1 / -1; }
 .fin-recap-extra { display: flex; align-items: center; gap: 0.45rem; max-width: 28rem; margin: 0.75rem 0 0; color: var(--amber-text); font-weight: 600; }
 .fin-recap-extra::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 .fin-works { list-style: none; display: grid; gap: 0.6rem; margin: 0; padding: 0; }
@@ -7741,17 +7738,21 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-work-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
 .fin-work .hint { margin: 0; overflow-wrap: anywhere; }
 .fin-work .status { margin-left: 0.35rem; }
-.fin-deposits { list-style: none; display: grid; gap: 0.35rem; margin: 0 0 0.75rem; padding: 0; }
-.fin-deposit { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; align-items: baseline; }
-.fin-deposit-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+/* Un acompte (C-G4, R37-4), sur la fiche comme sur le récapitulatif : la date, et le montant à
+   droite, aligné sur les totaux ; dessous, sa référence, et « Retirer » à droite sur la fiche. */
+.fin-deposits { list-style: none; display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0; }
+.fin-deposit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 1rem; align-items: baseline; }
+.fin-deposit-amount { justify-self: end; font-variant-numeric: tabular-nums; font-weight: 600; }
+.fin-deposit > details.remove, .fin-deposits > .fin-deposit > details.remove[open] > summary { justify-self: end; }
+.fin-deposit > .bx-deposit { grid-column: 1 / -1; }
 .fin-deposit-ref { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
 .fin-balance { display: grid; gap: 0.35rem; margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--edge); }
 .fin-balance > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; }
 .fin-balance dt { color: var(--label); font-weight: 600; }
 /* Montants à droite, même seuls sur leur ligne ; une référence de facture d'un seul long mot se
-   coupe (relecture iOS R-125 et R-1, D-536). Une phrase (aide, excédent) reste à gauche. */
+   coupe (relecture iOS R-125 et R-1, D-536). Une phrase (aide) reste à gauche. */
 .fin-balance dd { min-width: 0; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.fin-balance dd.hint, .fin-excess dd { margin-left: 0; text-align: left; }
+.fin-balance dd.hint { margin-left: 0; text-align: left; }
 .fin-balance-rest dd { font-weight: 700; }
 .fin-excess dt, .fin-excess dd { color: #ffbf47; }
 .fin-excess dt::before { width: 1rem; height: 1rem; margin-right: 0.3rem; background-color: currentColor; vertical-align: -0.15rem; }
@@ -7766,10 +7767,9 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-reserve { margin: 0 0 0.5rem; color: var(--amber-text); font-weight: 600; }
 .fin-to-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0.6rem 0 0; }
 .fin-to-classify a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
-/* Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant d'un nouvel acompte. */
-/* Devis, déjà versé et reste dans l'encadré d'aide d'un nouvel acompte (form-aid, décision 14). */
-.fin-deposit-context { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; color: #e3edf4; font-variant-numeric: tabular-nums; }
-.fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
+/* Le devis seul, et l'encadré d'aide d'un nouvel acompte (C-G17, décision 14) : sans filet. */
+:is(.fin-quote, .form-aid > .fin-balance) { padding-top: 0; border-top: 0; }
+.fin-quote { margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
 .fin-add { margin: 0.6rem 0 0.75rem; }
 .fin-extra-more { margin: 0.6rem 0 0; color: #ffd479; overflow-wrap: anywhere; }

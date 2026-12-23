@@ -285,22 +285,19 @@ def paid(worksite) -> Decimal:
     return sum(_paid_amounts(worksite), Decimal(0))
 
 
-def deposit_context(worksite) -> list[str]:
+def deposit_context(worksite) -> list[tuple[str, str]]:
     """À côté d'un nouvel acompte (lot L5, C-G17 ; à droite du formulaire dès 1024 px, décision
-    14), bureau seulement, une ligne chacun : « Devis CHF 38'400.00 », « Déjà versé
-    CHF 10'000.00 », « Reste CHF 28'400.00 ». Dépasser le devis reste permis (D-332) :
-    l'excédent est écrit à la place du reste."""
+    14), bureau seulement, une ligne chacun, les montants à droite comme sur la fiche (R37-4) :
+    devis, déjà versé, reste. Dépasser le devis reste permis (D-332) : l'excédent est écrit à la
+    place du reste."""
     found = balance(worksite.quote_amount, _paid_amounts(worksite))
-
-    def whole(amount: Decimal) -> str:  # « CHF » jamais séparé de son nombre à la ligne
-        return chf(amount).replace(" ", "\xa0", 1)
-
-    paid = f"Déjà versé {whole(found.deposits)}"
+    paid = ("Déjà versé", chf(found.deposits))
     if found.quote is None:
-        return ["Devis à saisir", paid]
+        return [("Devis", "À saisir"), paid]
+    left = ("Reste", chf(found.remaining))
     if found.excess:
-        return [f"Devis {whole(found.quote)}", paid, f"{whole(found.excess)} de plus que le devis"]
-    return [f"Devis {whole(found.quote)}", paid, f"Reste {whole(found.remaining)}"]
+        left = ("De plus que le devis", chf(found.excess))
+    return [("Devis", chf(found.quote)), paid, left]
 
 
 @transaction.atomic

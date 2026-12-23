@@ -99,6 +99,7 @@ def test_the_card_writes_the_quote_the_deposits_and_the_rest(office, site, burea
     assert "<dt>Devis</dt><dd>CHF 12&#x27;000.00</dd>" in card
     assert "Acomptes (2)" in card
     assert "CHF 3&#x27;000.00" in card and "réf. AC-1" in card and "CHF 2&#x27;500.00" in card
+    assert card.count("sans référence") == 1  # « Retirer » n'est jamais seul sur sa ligne (R37-4)
     assert card.index("CHF 3&#x27;000.00") < card.index("CHF 2&#x27;500.00")  # par date
     assert "<dt>Acomptes</dt><dd>CHF 5&#x27;500.00</dd>" in card
     assert "<dt>Reste à facturer</dt><dd>CHF 6&#x27;500.00</dd>" in card
@@ -113,8 +114,9 @@ def test_deposits_beyond_the_quote_are_written_in_words(office, bureau):
     _deposit(site, bureau, "1500")
     card = _card(office, site)
     assert "<dt>Reste à facturer</dt><dd>CHF 0.00</dd>" in card
-    assert "Acomptes au-delà du devis de CHF 500.00" in card
-    assert 'class="fin-excess"' in card and 'class="i-alert"' in card  # pas la couleur seule
+    # Une fois (R37-4), avec son icône : pas la couleur seule.
+    assert '<dt class="i-alert">Acomptes au-delà du devis</dt><dd>CHF 500.00</dd>' in card
+    assert card.count("au-delà du devis") == 1 and 'class="fin-excess"' in card
 
 
 def test_without_a_quote_the_card_says_what_is_missing(office, bureau):

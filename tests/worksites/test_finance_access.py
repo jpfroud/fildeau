@@ -30,7 +30,9 @@ pytestmark = pytest.mark.django_db
 
 DEPOSIT_AMOUNT = Decimal("3172.45")
 HOURLY_RATE = Decimal("67.85")
-HOURS_BUDGET = 4371
+# Au-delà des numéros de rue de la fabrique : dans la suite entière, le chantier de l'essai a reçu
+# l'adresse « Chemin des Essais 4371 », et l'essai prenait ce numéro pour le budget d'heures.
+HOURS_BUDGET = 94371
 EXTRA_TEXT = "Remplacement d'une vanne d'arrêt"
 # Mots du lot (R9) : aucun ne paraît dans une page du terrain.
 LOT_WORDS = (

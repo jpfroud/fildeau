@@ -142,7 +142,8 @@ def _free_afternoon(page: Page, first, number: str) -> None:
             continue
         expect(row).to_contain_text("Sur chantier le matin : ")
         available = row.locator("li.available")
-        if available.count() and re.match(r"^Disponible ", available.first.inner_text()):
+        # Le mot, puis ses plages : chacune est un bloc à côté de lui (P43-11).
+        if available.count() and re.match(r"^Disponible\s", available.first.inner_text()):
             assert _no_horizontal_scroll(page), _sideways(page)
             return
     pytest.fail("Aucun jour de l'étape du matin ne laisse le technicien « Disponible ».")

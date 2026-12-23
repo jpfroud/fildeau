@@ -3091,6 +3091,8 @@ button.phrase-move { width: var(--touch); min-width: var(--touch); min-height: v
   .emp-balances > tbody > tr:hover { background: rgba(34, 211, 245, 0.06); }
   .emp-balances > tbody > tr:hover .emp-who a { color: var(--cyan); }
 }
+/* Recette P43-15 : au doigt, le lien a lui aussi la hauteur d'un doigt, sans agrandir la rangée. */
+@media (pointer: coarse) { .emp-balances .emp-who a { display: inline; padding-block: calc((var(--touch) - 1.2em) / 2); } }
 .emp-balances .emp-who a:focus-visible { outline: none; }
 .emp-balances .emp-who a:focus-visible::after { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .emp-rights > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.35rem; padding: 0.7rem 0; }

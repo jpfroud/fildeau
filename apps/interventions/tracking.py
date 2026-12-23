@@ -7,6 +7,7 @@ Casse, accents et abréviations des rues ne comptent pas (D-023).
 
 import functools
 import operator
+import re
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlencode
@@ -274,11 +275,35 @@ def _at(**address) -> Q:
     return Q(location__building__in=Building.objects.filter(**address))
 
 
+# Un numéro d'intervention tapé avec son tiret est une seule chose, jamais deux mots : « 2016 » et
+# « 0001 » trouvaient chaque travail de 2016 dont la facture commence par « RE-0001 ».
+_NUMBER = re.compile(r"(?<![\w-])[0-9]{4}-[0-9]+(?![\w-])")
+
+
+def _with_number(number: str) -> Q:
+    """L'intervention de ce numéro, ou celles dont un texte ou une référence le cite."""
+    cited = (Q(**{f"{name}__icontains": number}) for name in _READ)
+    return functools.reduce(operator.or_, cited, Q(number__startswith=number))
+
+
+def _number_first(text: str) -> list:
+    """Le numéro entier tapé : l'intervention qui le porte passe avant celles qui le citent."""
+    number = dashed("".join(text.split()))
+    if not _NUMBER.fullmatch(number):
+        return []
+    return [Case(When(number=number, then=0), default=1, output_field=IntegerField())]
+
+
 def _each_word(text: str) -> Q:
     """Chaque mot tapé commence un mot quelque part dans l'intervention, adresse comprise (R22-3,
     D-793) : « Truelle avenue des Démos 12 » trouve le travail de cette personne à cette adresse."""
-    words = _outside_the_address(text)
-    each = (places | _at(normalized_key__regex=word.address) for word, places in words)
+    each = [_with_number(number) for number in _NUMBER.findall(text)]
+    rest = _NUMBER.sub(" ", text)
+    if normalize.tokens(rest):
+        each += [
+            places | _at(normalized_key__regex=word.address)
+            for word, places in _outside_the_address(rest)
+        ]
     return functools.reduce(operator.and_, each)
 
 
@@ -396,7 +421,7 @@ def filter_interventions(queryset, filters: dict):
         found = found.filter(of_person(person))
     if text := (filters.get("q") or "").strip():
         found = _found(found, text)
-        order += _street_first(text)
+        order += _number_first(text) or _street_first(text)
     order += today_first(timezone.localdate())
     return found.select_related("requester", "location__building").order_by(*order)
 

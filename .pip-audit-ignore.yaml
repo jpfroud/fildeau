@@ -1,0 +1,21 @@
+# Exceptions de pip-audit pour les dépendances verrouillées (docs/security/controls.md,
+# « Exceptions »). Lu par scripts/pip_audit_exceptions.py dans le job security de la CI (PR, main
+# et chaque nuit) : chaque entrée en vigueur devient une option --ignore-vuln du seul contrôle
+# bloquant de pip-audit, qui compare l'identifiant avec celui de chaque faille et avec ses alias.
+# Chaque entrée est une exception approuvée par JP : une seule faille, une date d'expiration. Dès
+# cette date (00:00 UTC), l'entrée n'est plus passée à pip-audit et la faille bloque de nouveau la
+# CI, jusqu'au réexamen. Un fichier mal formé bloque aussi. Rien d'autre n'est ignoré : --strict
+# reste. L'étape « Exceptions de pip-audit : correctif publié ? » de la CI signale un correctif
+# publié pour une faille ignorée (marche à suivre : docs/operations/runbook.md).
+vulnerabilities:
+  # EXC-03 (D-358) : Pillow, division et modulo entiers d'ImageMath (alias CVE-2026-137940).
+  - id: GHSA-rr9w-vmjp-9cg9
+    expired_at: 2027-01-12
+    statement: >-
+      EXC-03 (D-358). Raison : aucune version corrigée publiée (Pillow jusqu'à 13.0.0 ;
+      correction annoncée dans 13.1.0, prévue le 02.01.2027). Faille atteinte seulement par
+      ImageMath (division ou modulo entiers d'une image en mode I), que ni l'application ni ses
+      bibliothèques n'utilisent ; les envois ne sont décodés qu'en JPEG, PNG et WebP.
+      Mitigation : module compilé _imagingmath retiré de l'image (Dockerfile, étape build),
+      vérifié par le test de fumée ; import de PIL.ImageMath refusé par ruff (TID251).
+      Responsable : JP. Approuvée par JP le 23.12.2026. Expire le 12.01.2027, puis réexamen.

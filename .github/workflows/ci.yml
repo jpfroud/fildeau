@@ -263,19 +263,41 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - run: uv sync --locked
+      # Bloquant même sans correctif : une faille ne passe que par une exception écrite, motivée,
+      # datée et approuvée (docs/security/controls.md, « Exceptions »), inscrite dans
+      # .pip-audit-ignore.yaml : une faille, une date d'expiration. Seules les entrées en vigueur
+      # deviennent des options --ignore-vuln (scripts/pip_audit_exceptions.py ; fichier mal formé :
+      # échec) ; dès la date, la faille bloque de nouveau (PR, main et chaque nuit). Rien d'autre
+      # n'est ignoré.
       - name: Dépendances vulnérables (pip-audit, toutes les dépendances verrouillées)
         run: |
           uv export --locked --all-groups --no-emit-project --format requirements.txt -q \
             -o "$RUNNER_TEMP/requirements.txt"
-          uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          options="$(python3 scripts/pip_audit_exceptions.py options .pip-audit-ignore.yaml)"
+          read -ra exceptions <<< "$options"
+          uv run pip-audit --strict --disable-pip --require-hashes \
+            -r "$RUNNER_TEMP/requirements.txt" "${exceptions[@]}"
+      # Exceptions en cours (EXC-03, D-358) : pip-audit relancé sans exception ; chaque faille
+      # ignorée, avec la version corrigée dès qu'elle est publiée ; avertissement quand il faut
+      # agir (mettre à jour le paquet, retirer l'entrée, clore l'exception :
+      # docs/operations/runbook.md). Tourne aussi chaque nuit ; ne bloque jamais.
+      - name: "Exceptions de pip-audit : correctif publié ? (visible, non bloquant)"
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          uv run pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt" \
+            --format json --output "$RUNNER_TEMP/pip-audit.json" || true
+          python3 scripts/pip_audit_exceptions.py watch "$RUNNER_TEMP/pip-audit.json" \
+            .pip-audit-ignore.yaml
       - name: Analyse statique de sécurité (Bandit)
         # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py,
-        # deploy_probe.py, codeql_threshold.py, trivy_exceptions.py, build_fonts.py et
-        # build_icons.py) sont exclus comme pour ruff et vérifiés par les contrôles du socle.
+        # deploy_probe.py, codeql_threshold.py, trivy_exceptions.py, pip_audit_exceptions.py,
+        # build_fonts.py et build_icons.py) sont exclus comme pour ruff et vérifiés par les contrôles du socle.
         run: >-
           uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py
           scripts/deploy_probe.py scripts/codeql_threshold.py scripts/trivy_exceptions.py
-          scripts/build_fonts.py scripts/build_icons.py deploy/bin -q
+          scripts/pip_audit_exceptions.py scripts/build_fonts.py scripts/build_icons.py
+          deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \

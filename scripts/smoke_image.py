@@ -7,7 +7,8 @@ PostgreSQL jetable, puis vérifie : migrations, contrôles Django de déploiemen
 contre les données de démonstration, /healthz, page de connexion, fichiers statiques, en-têtes
 de sécurité, utilisateur non root, code en lecture seule, /tmp sur le disque et envoi de 20 Mo
 écrit dedans, bibliothèques des modules compilés présentes, mitigation de l'exception EXC-02
-(modules gconv CP1255 et CP1258 absents, seule locale C.UTF-8) (image sans shell : contrôles
+(modules gconv CP1255 et CP1258 absents, seule locale C.UTF-8), mitigation de l'exception
+EXC-03 (module compilé d'ImageMath absent, images toujours lues) (image sans shell : contrôles
 faits avec Python).
 
 Usage : python3 scripts/smoke_image.py IMAGE [--version COMMIT]
@@ -104,6 +105,28 @@ except locale.Error:
     print(locales[0])
 else:
     raise SystemExit("locale yi_US.CP1255 disponible")
+"""
+# Exception EXC-03 (GHSA-rr9w-vmjp-9cg9, D-358) : le module compilé d'ImageMath (Pillow) est
+# retiré par le Dockerfile, ImageMath ne s'importe plus ; Pillow lit toujours les images que
+# l'application accepte (JPEG, PNG, WebP).
+EXC03_SCRIPT = """\
+import importlib.util, io
+from PIL import Image
+if importlib.util.find_spec("PIL._imagingmath") is not None:
+    raise SystemExit("module PIL._imagingmath présent")
+try:
+    import PIL.ImageMath  # doit échouer sans le module compilé
+except ImportError:
+    pass
+else:
+    raise SystemExit("PIL.ImageMath importable")
+for kind in ("JPEG", "PNG", "WEBP"):
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), (10, 20, 30)).save(buffer, format=kind)
+    buffer.seek(0)
+    with Image.open(buffer, formats=[kind]) as image:
+        image.load()
+print("ImageMath absent")
 """
 # Les exports de L5 fonctionnent dans l'image (ADR-0003) : un vrai rapport PDF, avec la police
 # embarquée (accents et caractères suisses), une photo JPEG et un logo PNG décodés par Pillow,
@@ -360,6 +383,13 @@ def run_smoke(image: str, expected_version: str | None) -> None:
             "EXC-02 : conversions CP1255 et CP1258 refusées, seule locale C.UTF-8"
             if exc02.returncode == 0
             else f"EXC-02 : mitigation absente\n{exc02.stderr[-2000:]}",
+        )
+        exc03 = docker("exec", app, "python", "-c", EXC03_SCRIPT, check=False)
+        check(
+            exc03.returncode == 0 and exc03.stdout.strip() == "ImageMath absent",
+            "EXC-03 : module d'ImageMath absent, JPEG, PNG et WebP lus"
+            if exc03.returncode == 0
+            else f"EXC-03 : mitigation absente\n{exc03.stderr[-2000:]}",
         )
         exports = docker("exec", app, "python", "-c", EXPORTS_SCRIPT, check=False)
         size = exports.stdout.strip()

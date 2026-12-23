@@ -3816,6 +3816,15 @@ dl.details dd { margin: 0; }
 .attachments > li form { margin: 0; }
 .attachments .removed { color: var(--muted); }
 .attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; font-weight: 600; }
+/* Heures par jour et par personne (recette R14-4, D-764) : le total du jour en tête, les morceaux
+   en petit dessous, chacun avec son « Retirer » ; sur le rapport et la fiche du bureau, comme
+   le PDF. */
+.attachments > li.hour-day { display: block; }
+.hour-day > .hour-head { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.hour-pieces { list-style: none; margin: 0.15rem 0 0; padding: 0; }
+.hour-pieces > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; color: var(--muted); font-size: 0.875rem; }
+.attachments .hour-pieces .name { flex: 1 1 10rem; font-weight: 400; }
+.hour-rows .hour-spans, .hc-spans { display: block; color: var(--muted); font-size: 0.8125rem; }
 /* « Corriger » et « Retirer » (heures et matériel au bureau) : au téléphone, côte à côte sous le
    texte ; à côté de lui, le second passait seul à la ligne. */
 @media (max-width: 47.99rem) { .attachments > li:has(> .button + details.remove) > .name { flex-basis: 100%; } }

@@ -20,7 +20,17 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Requester
 from apps.directory.services import current_occupancy
 
-from . import attachments, creation, extensions, fieldwork, planning, services, tracking, visits
+from . import (
+    attachments,
+    creation,
+    day_hours,
+    extensions,
+    fieldwork,
+    planning,
+    services,
+    tracking,
+    visits,
+)
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
@@ -357,6 +367,8 @@ def fieldwork_summary(intervention) -> dict:
         totals.setdefault(entry.worker_id, [entry.worker, 0])[1] += entry.minutes
     return {
         "hours": entries,
+        # Une ligne par jour et par personne, comme le PDF (recette R14-4, D-764).
+        "hour_days": day_hours.from_entries(entries, name_order),
         # Lot F6 : heures facturables, dépassement (FR-019, FR-020) et chronomètre (FR-024).
         "billable": billable(entries, intervention.counted_minutes),
         "timer": fieldwork.running_timer(intervention),

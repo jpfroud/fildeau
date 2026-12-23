@@ -89,7 +89,8 @@
           <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin" data-worker-only>Saisir<span class="visually-hidden"> des heures</span></a>
         </div>
         {% if summary.hours %}
-          <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }}{% dot %}{{ row.label }}</li>{% endfor %}</ul>
+          {# Une ligne par jour et par personne avec son total, les morceaux en petit dessous (recette R14-4, D-764). #}
+          <ul class="hour-rows">{% for row in summary.days %}<li><span class="hour-head">{{ row.day_label }}{% dot %}{{ row.worker }}{% dot %}{{ row.total }}</span>{% if row.spans %}<span class="hour-spans">{{ row.spans|join:" · " }}</span>{% endif %}</li>{% endfor %}</ul>
           {% if summary.totals|length > 1 %}
             <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
           {% endif %}

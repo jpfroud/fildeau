@@ -29,6 +29,7 @@ from django.db.models import Value
 from django.utils import timezone
 from PIL import Image, ImageDraw
 
+from . import day_hours
 from .appointments import long_date
 from .models import (
     MAX_SIGNATURE_BYTES,
@@ -168,6 +169,14 @@ class Summary:
     @property
     def total_minutes(self) -> int:
         return sum(row.minutes for row in self.hours)
+
+    @property
+    def days(self) -> list:
+        """Une ligne par jour et par personne, son total et ses morceaux en petit (recette
+        R14-4, D-764) : pour l'écran seulement, l'attesté ne change pas."""
+        return day_hours.group(
+            (row.day, row.worker, row.start, row.end, row.minutes, row, None) for row in self.hours
+        )
 
     @property
     def total(self) -> str:

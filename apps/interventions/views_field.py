@@ -29,7 +29,7 @@ from apps.core.policies import access_policy
 from apps.core.seen import sentences
 from apps.core.submissions import ALREADY, ARRIVED, already
 
-from . import attachments, extensions, fieldwork, phrases, planning, visits
+from . import attachments, day_hours, extensions, fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
 from .forms_field import (
     UNITS,
@@ -337,11 +337,19 @@ def start(request, number):
 # Heures -------------------------------------------------------------------------------------
 
 
-def _removable_entries(intervention, user):
+def _removable_entries(intervention, user) -> list:
+    """Par jour et par personne (recette R14-4, D-764) : chaque ligne, retirable par son auteur
+    ou par la personne concernée."""
     entries = intervention.time_entries.filter(removed_at__isnull=True).select_related(
         "worker", "entered_by"
     )
-    return [(entry, user.pk in (entry.entered_by_id, entry.worker_id)) for entry in entries]
+    rows = day_hours.from_entries(entries, planning.name_order)
+    for row in rows:
+        row.pieces = [
+            (label, (entry, user.pk in (entry.entered_by_id, entry.worker_id)))
+            for label, entry in row.pieces
+        ]
+    return rows
 
 
 def _reminder_pages(intervention) -> dict[str, str]:

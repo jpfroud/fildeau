@@ -1356,6 +1356,39 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
     `0011_meetings` (spécification 025) dépendent toutes de `0008_vehicles` ; les mettre à la suite, chacune avec les
     types des précédentes, et ranger les types neufs dans `tests/notifications/test_role_change.py`.
 
+## Entretiens et occupants : recette finale, partie M (22 et 23.12.2026, D-776 à D-785) — branche locale `recette-entretiens`, sans PR
+
+Demandé par la session principale (partie M de `corrections-tour-1.md`, hors dépôt). Branche depuis
+`affichage-groupe-3` (`0c2c0dc6`), qu'elle a reprise ensuite jusqu'à `e8b0f349`. Déjà réunie par la session principale
+jusqu'à `61b83e03` ; la suite, depuis `8c77d65c`, reste à réunir. Aucune migration.
+
+- **Fait** : un rythme changé recompte la prochaine échéance, une date passée se dit partout de la même façon, un
+  entretien fini quitte « Actifs » (D-776) ; l'occupant est celui du jour, jamais celui qui arrive dans trois mois
+  (D-777) ; « Sans bon reçu » sans les entretiens ni les commandes par e-mail (D-778) ; la demande d'un entretien porte
+  qui appeler et dit qu'elle est automatique (D-779) ; une visite en retard se voit dans « À planifier », sur sa fiche,
+  au tableau de bord et dans « Entretiens à venir », et « Planifier » montre l'échéance (D-780) ; un numéro de téléphone
+  se cherche sur ses chiffres (D-781) ; le répertoire demande si le nouveau contact habite là maintenant, un occupant se
+  corrige, part ou se retire, une même personne a une seule fiche (D-782) ; ordre des noms de famille et des rues,
+  « Vouliez-vous dire » (D-783) ; « Supprimer cette fiche » quand rien ne s'y rattache (D-784) ; interventions d'une
+  personne, et sous chaque nom qui elle est (D-785).
+- **Vérifié** : essais unitaires sur l'état final, par parties : 881 (tableaux, recherche, limites entre applications,
+  accès, migrations), 404 (répertoire), 443 (entretiens, tableaux, textes, gabarits), 182 (planification et droits) ;
+  avant cela, à `61b83e03`, les applications touchées en entier. Parcours au navigateur d'entretiens, des demandes et de
+  la recherche : 23, dans les polices de la CI. 19 images à 440 et 1280 px regardées (Chromium, données inventées, hors
+  dépôt). ruff ; aucune migration manquante.
+- **Reste** : les images à 375, 820 et 1440 px, et dans Safari d'iOS ; un bon au nom d'un nouvel occupant, du dépôt jusqu'à
+  « … y habite maintenant » (vérifié par les essais seulement) ; la suite entière et Gitleaks. Vu, laissé : dans
+  « Demandes », à 360 px, l'état reste à côté du titre (la recette ne parlait que des fiches).
+- **Un essai rouge d'un autre lot**, à adapter sur la branche commune, où son texte est le même : dans
+  `tests/interventions/test_planning_views.py`, `test_office_home_shows_the_summary_before_the_week` cherche la semaine de
+  l'accueil sans sa classe `lines-…` (D-726).
+- **En réunissant** : qui habite un logement se lit par `Occupancy.objects.on(jour)`, `entered` ou `upcoming`, jamais par
+  `end_date` (un essai le refuse) ; un numéro tapé se cherche avec `directory.search.phone_matches` ; une liste de
+  personnes, d'immeubles ou de demandeurs prend `objects.listed()`, et `search.with_roles` dit qui est chaque personne ;
+  un nouveau lien vers une personne, un lieu, un immeuble ou un demandeur est `PROTECT`, sinon « Supprimer cette fiche »
+  l'emporterait. `tests/interventions/test_create.py` : l'essai du concierge de plusieurs immeubles a été adapté des deux
+  côtés, garder une seule des deux versions.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

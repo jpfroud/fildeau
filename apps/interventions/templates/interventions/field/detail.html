@@ -162,7 +162,9 @@
       {# La grande action en bas, au-dessus des onglets, comme dans la maquette (M1). #}
       <div class="field-actions">
         {% if timer %}
-          <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
+          {# « Terminer » arrête le temps, même s'il faudra revenir (recette R60-5, D-809) : le rapport demande ensuite « Terminé » ou « À poursuivre ». #}
+          <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1" aria-describedby="suite-terminer">Terminer</a>
+          <p class="hint" id="suite-terminer">Fini, ou à poursuivre : vous le direz ensuite.</p>
         {% elif next_day and intervention.status == "en_cours" or next_day and open_hours %}
           {# Travail prévu sur plusieurs jours, avant le dernier (recette R14-1) : il continue ; « Reprendre le travail » en grand, « Terminer et faire signer » en second. #}
           <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>

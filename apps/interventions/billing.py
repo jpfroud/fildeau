@@ -21,7 +21,7 @@ from django.db.models import Prefetch
 
 from apps.core.audit import record
 
-from . import extensions, fieldwork, tracking
+from . import extensions, fieldwork, tracking, visits
 from .access import check_office, interventions_visible_to
 from .appointments import Appointment
 from .counted import Billable, billable
@@ -33,6 +33,10 @@ MAX_REASON = fieldwork.MAX_REASON
 STALE_STATUS = (
     "Cette intervention a changé pendant que vous la regardiez : rien n'est enregistré. Voici "
     "son état actuel ; votre saisie est gardée. Vérifiez, puis renvoyez si elle est toujours juste."
+)
+STALE_ADDED = (
+    "Cette intervention a changé pendant que vous la regardiez : rien n'est enregistré. {added} "
+    "Votre saisie est gardée : vérifiez, puis renvoyez si elle est toujours juste."
 )
 
 INVOICE = "invoice"
@@ -175,11 +179,21 @@ def not_allowed_message(transition, intervention) -> str:
     )
 
 
+def added_to_invoice(intervention) -> visits.Added | None:
+    """Ce que le terrain a ajouté depuis le rapport signé d'une intervention « Terminée » (recette
+    R60-1, D-809) : le bureau le lit avant de facturer."""
+    if intervention.status != Status.TERMINEE:
+        return None
+    return visits.added_since([intervention]).get(intervention.pk)
+
+
 def lock(intervention, version) -> Intervention:
-    """Intervention relue et verrouillée ; refusée si elle a changé depuis l'écran (D-048)."""
+    """Intervention relue et verrouillée ; refusée si elle a changé depuis l'écran (D-048). Le
+    refus nomme ce qui s'est ajouté au rapport signé (D-809)."""
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
-        raise StaleVersionError(STALE_STATUS)
+        added = added_to_invoice(current)
+        raise StaleVersionError(STALE_ADDED.format(added=added.sentence) if added else STALE_STATUS)
     return current
 
 

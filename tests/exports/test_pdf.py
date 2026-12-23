@@ -346,17 +346,21 @@ def test_without_visits_there_is_no_section():
     assert "Passages et signatures" not in text(read(pdf.render(BASE)))
 
 
+LATE = "Ajouté après la signature"
+
+
 def test_lines_added_after_the_last_visit_are_marked():
     rows = (
         pdf.HoursRow("lundi 14.12.2026", "Lou Lavabo", "—", "1 h 30"),
-        pdf.HoursRow("mardi 15.12.2026", "Lou Lavabo", "08:00–09:00", "1 h", added_after=True),
+        pdf.HoursRow("mardi 15.12.2026", "Lou Lavabo", "08:00–09:00", "1 h", LATE),
     )
     material = (
-        pdf.MaterialRow("1", "pce", "Vanne", added_after=True),
+        pdf.MaterialRow("1", "pce", "Vanne", f"{LATE} par Lou Lavabo, le 15.12.2026 à 17:20"),
         pdf.MaterialRow("2", "m", "Tube"),
     )
     content = text(read(pdf.render(report(hours=rows, material=material, visits=(ABSENT,)))))
-    assert content.count("Ajouté après le dernier passage") == 2
+    assert content.count(LATE) == 2
+    assert f"{LATE} par Lou Lavabo, le 15.12.2026 à 17:20" in content
 
 
 def test_a_report_changed_after_the_last_visit_is_marked():

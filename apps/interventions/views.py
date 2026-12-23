@@ -373,7 +373,9 @@ def visits_section(intervention) -> dict:
         rows.append(VisitRow(visit, summary, marks.get(visit.pk)))
     return {
         "visit_rows": rows,
-        "has_visits": bool(found),
+        # Marques « Ajouté après la signature » des lignes et des photos (FR-016, D-809).
+        "last_visit": found[-1] if found else None,
+        "after": visits.after(found[-1] if found else None),
         "report_changed_after": visits.report_changed_after(
             found[-1] if found else None, intervention.report
         ),

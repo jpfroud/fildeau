@@ -54,7 +54,6 @@ LOGO_BOX = (4.5 * cm, 1.8 * cm)
 PHOTO_BOX = (8.1 * cm, 6.4 * cm)
 # Signature d'un passage (F1) : l'image du serveur (500 × 200 points) tient dans 6 × 2,4 cm.
 SIGNATURE_BOX = (6 * cm, 2.4 * cm)
-ADDED_AFTER = "Ajouté après le dernier passage"
 REPORT_CHANGED = "Modifié après le dernier passage."
 
 GREY = colors.HexColor("#555555")
@@ -102,7 +101,7 @@ class HoursRow:
     worker: str
     spans: str
     duration: str
-    added_after: bool = False  # ajouté après le dernier passage (F1, FR-016)
+    added_after: str = ""  # « Ajouté après la signature … », vide sinon (F1, FR-016, D-809)
 
 
 @dataclass(frozen=True)
@@ -116,7 +115,7 @@ class MaterialRow:
     quantity: str
     unit: str
     label: str
-    added_after: bool = False  # ajouté après le dernier passage (F1, FR-016)
+    added_after: str = ""  # « Ajouté après la signature … », vide sinon (F1, FR-016, D-809)
 
 
 @dataclass(frozen=True)
@@ -262,8 +261,8 @@ def _table(header, rows, widths, *, right=()) -> Table:
     return table
 
 
-def _added(text: str, added_after: bool) -> str:
-    return f"{text}\n{ADDED_AFTER}" if added_after else text
+def _added(text: str, added_after: str) -> str:
+    return f"{text}\n{added_after}" if added_after else text
 
 
 def _hours(report: Report) -> list:

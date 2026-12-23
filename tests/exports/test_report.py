@@ -25,7 +25,7 @@ from apps.core import decoding, logo
 from apps.core.models import AuditEntry, SiteSettings
 from apps.directory.models import Occupancy
 from apps.exports import pdf, report
-from apps.interventions import corrections, visits
+from apps.interventions import corrections, fieldwork, photos, visits
 from apps.interventions.models import (
     Assignment,
     Attachment,
@@ -645,7 +645,8 @@ def test_the_report_shows_the_visits_never_their_remarks_or_reasons(office, bure
     assert (signed.width, signed.height) == visits.IMAGE_SIZE
     assert signed.correction.startswith("Corrigé par le bureau après la signature, le ")
     assert (absent.mention, absent.signature, absent.correction) == ("Client absent", None, "")
-    assert [row.added_after for row in data.material] == [True]
+    (mark,) = (row.added_after for row in data.material)
+    assert mark.startswith("Ajouté après le dernier passage par le bureau, le ")
     assert "Remarque secrète" not in repr(data) and "Motif secret" not in repr(data)
     content = _text(_pdf(office.get(_url(planned))))
     assert "Passages et signatures" in content and f"Signé par {SIGNER}" in content
@@ -674,10 +675,45 @@ def test_hours_added_after_the_last_visit_get_their_own_row(bureau, technicien):
     _hours(planned, technicien, MONDAY, "13:00", "14:00")
     data = report.build(planned, produced_at=PRODUCED)
     assert [(row.spans, row.added_after) for row in data.hours] == [
-        ("08:00–09:00", False),
-        ("13:00–14:00", True),
+        ("08:00–09:00", ""),
+        ("13:00–14:00", "Ajouté après le dernier passage"),
     ]
     assert data.hours_total == "2 h"
+
+
+def test_material_and_photos_forgotten_at_the_signature_say_it(office, bureau, technicien):
+    """Recette R60-1 (D-809) : la ligne et la photo d'après la signature, avec leur auteur et leur
+    heure ; celles que le client a signées ne changent pas."""
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    for label in ("Joint", "Siphon"):
+        if label == "Siphon":
+            planned.refresh_from_db()
+            field_ends.finish(
+                planned,
+                actor=technicien,
+                token=uuid.uuid4(),
+                proof=VisitProof.SIGNATURE,
+                signer_name=SIGNER,
+                strokes=_strokes(200),
+            )
+        fieldwork.add_material(
+            planned, actor=technicien, token=uuid.uuid4(), quantity="1", unit="pce", label=label
+        )
+        photo = photos.reduce(files.image(f"{label}.jpg", "JPEG", (64, 48)))
+        fieldwork.add_photos(planned, [photo], actor=technicien, token=uuid.uuid4())
+    line = planned.material_lines.get(label="Siphon")
+    late = planned.attachments.order_by("pk").last()
+    by = f"après la signature par {technicien.display_name}, le"
+
+    data = report.build(planned, produced_at=PRODUCED)
+
+    at = f"{timezone.localtime(line.created_at):%d.%m.%Y à %H:%M}"
+    assert [row.added_after for row in data.material] == ["", f"Ajouté {by} {at}"]
+    first, second = (photo.caption for photo in data.photos)
+    assert "après la signature" not in first
+    at = f"{timezone.localtime(late.uploaded_at):%d.%m.%Y à %H:%M}"
+    assert second == f"Photo 2 · ajoutée {by} {at}"
+    assert "Ajouté après la signature par" in _text(_pdf(office.get(_url(planned))))
 
 
 def test_without_visits_nothing_is_marked(done):

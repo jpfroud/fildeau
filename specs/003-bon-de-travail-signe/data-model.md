@@ -48,7 +48,7 @@ Garde du modèle (FR-015), ajout seul strict : `save()` refuse toute modificatio
 Marques calculées à la lecture (aucune colonne) :
 
 - « corrigé par le bureau après la signature » (R13) : une ligne d'heures ou de matériel couverte par le passage est retirée ; date et auteur : `removed_at` et `removed_by` du premier retrait.
-- « ajouté après le dernier passage » (R14) : ligne d'heures ou de matériel active sans passage, dans une intervention qui a au moins un passage.
+- « ajouté après la signature », ou « après le dernier passage » si ce passage n'est pas signé (R14, D-809) : ligne d'heures ou de matériel active sans passage, dans une intervention qui a au moins un passage ; de même une photo du rapport sans passage, ajoutée depuis le dernier.
 
 ## VisitSignature (nouvelle)
 

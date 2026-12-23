@@ -33,9 +33,11 @@ from . import day_hours
 from .appointments import long_date
 from .models import (
     MAX_SIGNATURE_BYTES,
+    Attachment,
     AttachmentKind,
     MaterialLine,
     TimeEntry,
+    Visit,
     VisitOutcome,
     duration_label,
 )
@@ -479,13 +481,73 @@ def corrections(intervention) -> dict[int, Correction]:
 
 def after(last_visit) -> str:
     """Depuis quand une ligne est un ajout, comme le disent ses marques : « après la signature »
-    quand le dernier passage a terminé le travail et qu'il est signé (recette R60-1, D-809),
-    sinon « après le dernier passage » (R14) ; vide sans passage."""
+    si le dernier passage est signé (recette R60-1, D-809), sinon « après le dernier passage »
+    (R14) ; vide sans passage."""
     if last_visit is None:
         return ""
-    if last_visit.outcome == VisitOutcome.TERMINEE and last_visit.is_signed:
-        return "après la signature"
-    return "après le dernier passage"
+    return "après la signature" if last_visit.is_signed else "après le dernier passage"
+
+
+def photo_added_after(photo, last_visit) -> bool:
+    """La même marque pour une photo du rapport (D-809). Sa date compte aussi : une photo que le
+    bureau cachait au moment du passage, puis a montrée, n'est pas un ajout."""
+    return (
+        last_visit is not None
+        and photo.kind == AttachmentKind.PHOTO
+        and photo.visible_to_field
+        and photo.visit_id is None
+        and photo.removed_at is None
+        and photo.uploaded_at >= last_visit.recorded_at
+    )
+
+
+@dataclass(frozen=True)
+class Added:
+    """Matériel et photos ajoutés depuis le dernier passage (D-809), pour qui fait la facture : le
+    rapport signé ne les contient pas. Les heures n'y sont pas : la durée à facturer les compte."""
+
+    after: str  # « après la signature »
+    material: tuple[str, ...]  # « Siphon × 2 »
+    photos: int
+
+    @property
+    def mark(self) -> str:
+        return f"Ajouté {self.after}"
+
+    @property
+    def what(self) -> str:
+        """« Siphon × 2, 1 photo »."""
+        photos = f"{self.photos} photo{'s' if self.photos > 1 else ''}" if self.photos else ""
+        return ", ".join((*self.material, *([photos] if photos else [])))
+
+    @property
+    def sentence(self) -> str:
+        return f"{self.mark} : {self.what}."
+
+
+def added_since(interventions) -> dict[int, Added]:
+    """Ajouts depuis le dernier passage, par intervention qui en a ; trois requêtes au plus pour
+    toute une page."""
+    last = {}
+    found = Visit.objects.filter(intervention__in=[item.pk for item in interventions])
+    for visit in found.only("intervention_id", "recorded_at", "proof").order_by(
+        "recorded_at", "pk"
+    ):
+        last[visit.intervention_id] = visit
+    if not last:
+        return {}
+    open_lines = {"intervention__in": list(last), "visit__isnull": True, "removed_at__isnull": True}
+    material, photos = {}, {}
+    for line in MaterialLine.objects.filter(**open_lines).order_by("created_at", "pk"):
+        material.setdefault(line.intervention_id, []).append(line.used_label)
+    for photo in Attachment.objects.filter(kind=AttachmentKind.PHOTO, **open_lines):
+        if photo_added_after(photo, last[photo.intervention_id]):
+            photos[photo.intervention_id] = photos.get(photo.intervention_id, 0) + 1
+    return {
+        pk: Added(after(visit), tuple(material.get(pk, ())), photos.get(pk, 0))
+        for pk, visit in last.items()
+        if pk in material or pk in photos
+    }
 
 
 def added_after_last_visit(line, has_visits: bool) -> bool:

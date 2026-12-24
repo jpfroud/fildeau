@@ -9674,6 +9674,7 @@ button.chat-head-action { box-shadow: none; }
   /* Recette R43-1 : seul un numéro lien partage sa case de 44 px avec l'heure ; le numéro d'un
      chantier (heures en plus, sans lien) a sa ligne, le texte la suivante, jamais l'un sur l'autre. */
   .ts-items > li > a.ts-item-number { grid-area: 1 / 1; min-height: var(--touch); }
+  .ts-items > .ts-item-site > a { display: inline-flex; align-items: center; min-height: var(--touch); } /* 20 px sur l'iPhone */
   a.ts-item-number ~ .ts-item-text { grid-area: 1 / 1; align-self: end; pointer-events: none; }
   .ts-items > li:has(> .ts-item-work) { grid-template: auto 1fr / auto minmax(0, 1fr); column-gap: 0.5rem; }
   .ts-items > li > .ts-item-work { grid-area: 1 / 2 / span 2; }

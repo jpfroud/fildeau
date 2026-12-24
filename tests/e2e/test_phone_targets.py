@@ -234,6 +234,11 @@ TOUCHED = """(link) => {
   return found.closest('a')?.getAttribute('href');
 }"""
 
+# La ligne d'un chantier, telle que le gabarit l'écrit : aucune donnée d'essai n'en met une ici.
+SITE_LINE = """() => document.querySelector('.ts-items').insertAdjacentHTML('beforebegin',
+  '<ul class="ts-items"><li class="ts-item-site"><a href="/chantiers/x/">Villa Fictive</a>'
+  + ' · <span class="ts-item-text">8 h</span></li></ul>')"""
+
 # À la tablette : l'heure à droite du numéro, le travail dessous, au bord du numéro, le tout dans la
 # ligne de son jour.
 PLACED = """(number) => {
@@ -278,6 +283,9 @@ def test_the_interventions_of_a_day_never_share_a_target(new_context):
             for number in numbers:
                 link = phone.locator("a.ts-item-number", has_text=number)
                 assert link.evaluate(TOUCHED) == link.get_attribute("href"), (width, number)
+            phone.evaluate(SITE_LINE)  # vu sur l'iPhone : un lien de 20 px de haut
+            found = phone.evaluate(MEASURE)
+            assert (found["small"], found["overlaps"]) == ([], []), (width, touch, found)
     # Constat 45 (D-615) : sur tablette, le travail a toute sa colonne au lieu d'un reste de 50 px.
     tablet = new_context(viewport={"width": 820, "height": 1180}, has_touch=True).new_page()
     _login(tablet, "technicien.demo")

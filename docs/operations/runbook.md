@@ -119,7 +119,21 @@ sudo -iu deploy /srv/fildeau/bin/fildeau --preprod <commande>
 
 **Retour en arrière de la bascule** : `gh variable delete PREPROD_ENABLED`. La mise en ligne reprend le chemin d'avant (production seule, « Préproduction : non activée » dans le résumé). La préproduction peut rester arrêtée (`fildeau --preprod compose stop`) sans gêner la production.
 
+### Mettre la préproduction en ligne (D-862)
+
+Une fois, hors des heures de travail (le Caddy de la production est recréé : quelques secondes de coupure), sauvegarde vérifiée d'abord. `<nom>` : un nom à part de celui de la production, jamais le même nom avec un autre port (cookies communs), qui mène au serveur ; il reste sur le serveur, jamais dans Git.
+
+1. Étape `files` avec le commit de `main`, puis `bootstrap.sh preprod` (ajoute `FILDEAU_EDGE_ALIAS`, `FILDEAU_EDGE_EXTERNAL` et `FILDEAU_TRUSTED_PROXIES`, sans rien régénérer).
+2. `/srv/fildeau/config/.env` : `FILDEAU_PREPROD_DOMAIN=<nom>`. `/srv/fildeau-preprod/config/.env` : `FILDEAU_ALLOWED_HOSTS=localhost,<nom>` et `FILDEAU_CSRF_TRUSTED_ORIGINS=https://<nom>`.
+3. Production d'abord, qui crée le réseau : `fildeau compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, puis `fildeau compose up --detach --no-deps caddy`.
+4. Préproduction : `fildeau --preprod compose up --detach --no-deps caddy`, puis bouton `deploy`, cible `preprod`, qui relit les noms admis.
+5. Contrôles : production et préproduction en 200 de l'extérieur ; bandeau orange sur la préproduction, absent de la production ; `docker network inspect fildeau-edge` ne montre que les deux Caddy.
+
+La retirer : effacer `FILDEAU_PREPROD_DOMAIN`, puis `fildeau compose up --detach --no-deps caddy`.
+
 ### Ouvrir la préproduction
+
+En ligne, si elle y est (D-862) : son adresse, depuis n'importe quel appareil, avec un compte fictif (point 3). Sinon, par le tunnel :
 
 1. Depuis le poste, avec le compte d'administration du serveur (nom et compte : fiche « Exploitation » du Drive privé) : `ssh -N -L 8798:127.0.0.1:8798 <administrateur>@<serveur>`. Le tunnel reste ouvert tant que la commande tourne.
 2. Navigateur du même poste : http://localhost:8798. Il doit accepter les cookies, « sécurisés » compris (les navigateurs courants les acceptent sur `localhost`).

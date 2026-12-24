@@ -11403,3 +11403,9 @@ form.card > input[type="hidden"] + p { margin-top: 0; }
    un petit téléphone, « Début de » puis « l'après-midi », jamais « après- » puis « midi ». */
 .hours-base { margin: 0.35rem 0 0; font-weight: 700; }
 .hour-pair label { text-wrap: balance; }
+/* Préproduction (D-862) : un bandeau en tête de page et un cadre toujours en vue, orange, une couleur
+   que l'application n'emploie pas ainsi ; absents de la production (balise preprod_mark). Le cadre
+   laisse passer les clics. */
+.preprod-band { position: relative; z-index: 30; margin: 0; padding: calc(0.55rem + env(safe-area-inset-top)) 1rem 0.55rem; color: #1c0d00; background: #ff8a1f; font-size: 0.95rem; line-height: 1.35; text-align: center; text-wrap: balance; }
+.preprod-band strong { letter-spacing: 0.06em; }
+.preprod-frame { position: fixed; z-index: 40; inset: 0; border: 5px solid #ff8a1f; pointer-events: none; }

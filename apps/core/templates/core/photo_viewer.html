@@ -1,11 +1,11 @@
-{% load static texts %}<!doctype html>
+{% load shell static texts %}<!doctype html>
 {# La photo en grand, sur fond noir (R33-2, D-679) : une page à elle, sans menu ni onglets, pour que la photo ait tout l'écran ; « Fermer » revient d'où l'on vient. Des liens ; le script n'ajoute que les flèches, le doigt et un historique court. #}
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="format-detection" content="telephone=no">
-  <title>{{ slide.title }}{% if total > 1 %}, photo {{ rank }} sur {{ total }}{% endif %} · Fildeau</title>
+  <title>{% preprod_title %}{{ slide.title }}{% if total > 1 %}, photo {{ rank }} sur {{ total }}{% endif %} · Fildeau</title>
   <link rel="preload" href="{% static 'core/fonts/fildeau-sans.woff2' %}" as="font" type="font/woff2" media="(max-width: 63.99rem)" crossorigin>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
   <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
@@ -19,6 +19,7 @@
   <script src="{% static 'core/photo_viewer.js' %}" defer></script>
 </head>
 <body class="viewer">
+  {% preprod_mark %}
   <main id="contenu" class="viewer-main">
     <a class="viewer-close i-x" href="{{ close }}" data-viewer-close{% if by_link %}="lien"{% endif %}>Fermer</a>
     {% if total > 1 %}<p class="viewer-rank">{{ rank }} sur {{ total }}</p>{% endif %}

@@ -126,6 +126,16 @@ def test_a_refused_send_keeps_the_photos(page: Page):
 
 
 @pytest.mark.browser_context_args(**TOUCH)
+def test_a_light_photo_never_goes_before_the_heavy_ones_chosen_first(page: Page):
+    """Une photo prise pendant que les précédentes se préparent garde sa place."""
+    page.goto(f"{_site(page)}observations/nouvelle/")
+    page.get_by_label(_label("Choisir des photos")).set_input_files(files=[_png("lourde", 3000)])
+    page.get_by_label(_label("Prendre une photo")).set_input_files(files=[_png("legere")])
+    expect(page.locator(".picked-item")).to_have_count(2)
+    assert _names(page) == ["lourde", "legere"]
+
+
+@pytest.mark.browser_context_args(**TOUCH)
 def test_no_more_than_ten_photos_and_never_none(page: Page):
     sheet = _site(page)
     page.goto(f"{sheet}photos/ajouter/")

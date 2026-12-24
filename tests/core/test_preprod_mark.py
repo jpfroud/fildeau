@@ -44,3 +44,4 @@ def test_the_photo_page_is_marked():
         page = render_to_string("core/photo_viewer.html", context)
     for mark in MARKS:
         assert mark in page, mark
+    assert "manifest.webmanifest" not in page

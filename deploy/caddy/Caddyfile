@@ -102,8 +102,9 @@
 
 # Préproduction en ligne (D-862) : son nom, son certificat, puis son propre Caddy, qui aiguille
 # et montre ses pages. Ses cookies restent à son nom ; données fictives seulement. Arrêtée, elle
-# ne touche en rien la production.
-{$FILDEAU_PREPROD_DOMAIN:http://preprod.invalid} {
+# ne touche en rien la production. Sans réglage : un port jamais publié (8081), dans les deux
+# instances ; sur le port 80, la préproduction se relaierait à elle-même sans fin.
+{$FILDEAU_PREPROD_DOMAIN:http://preprod.invalid:8081} {
 	request_body {
 		max_size 220MB
 	}

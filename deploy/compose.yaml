@@ -7,7 +7,7 @@
 # Un seul fichier pour les deux instances (D-241) : chaque valeur propre à une instance est
 # une variable, et sa valeur par défaut est celle de la production d'aujourd'hui. Compose ne
 # voit donc aucun changement pour la production (empreintes de config --hash identiques,
-# aucune recréation). La préproduction fixe ses valeurs dans son config/.env ; fildeau impose
+# aucune recréation ; seule exception, celle de caddy change une fois avec D-862). La préproduction fixe ses valeurs dans son config/.env ; fildeau impose
 # FILDEAU_ROOT et FILDEAU_DATA_PROTECTED d'après la marque de l'instance.
 #
 # Données : uniquement des montages de l'hôte sous la racine de l'instance (/srv/fildeau/data
@@ -116,8 +116,8 @@ services:
       # FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory dans config/.env
       FILDEAU_ACME_CA: ${FILDEAU_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
       # Nom public de la préproduction, réglé en production seulement ; par défaut, un nom qui
-      # n'existe pas : rien n'est relayé (D-862).
-      FILDEAU_PREPROD_DOMAIN: ${FILDEAU_PREPROD_DOMAIN:-http://preprod.invalid}
+      # n'existe pas, sur un port jamais publié : rien n'est relayé (D-862).
+      FILDEAU_PREPROD_DOMAIN: ${FILDEAU_PREPROD_DOMAIN:-http://preprod.invalid:8081}
       # Proxys dont l'en-tête X-Forwarded-For est cru : aucun en production ; private_ranges en
       # préproduction, joignable seulement par la production et le tunnel.
       FILDEAU_TRUSTED_PROXIES: ${FILDEAU_TRUSTED_PROXIES:-127.0.0.1/32}

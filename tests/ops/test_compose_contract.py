@@ -36,7 +36,7 @@ DEFAULTS = {
     "FILDEAU_DB_RUNTIME_PASSWORD": "${FILDEAU_APP_DB_PASSWORD:?}",
     "FILDEAU_ALLOWED_HOSTS": "${FILDEAU_DOMAIN:?}",
     "FILDEAU_CSRF_TRUSTED_ORIGINS": "https://${FILDEAU_DOMAIN:?}",
-    "FILDEAU_PREPROD_DOMAIN": "http://preprod.invalid",
+    "FILDEAU_PREPROD_DOMAIN": "http://preprod.invalid:8081",
     "FILDEAU_TRUSTED_PROXIES": "127.0.0.1/32",
     "FILDEAU_EDGE_ALIAS": "production",
     "FILDEAU_EDGE_EXTERNAL": "false",
@@ -431,10 +431,12 @@ def test_only_the_preprod_trusts_a_proxy(compose, preprod):
     assert preprod["services"]["caddy"]["environment"][key] == "private_ranges"
     caddyfile = text("caddy", "Caddyfile")
     assert "header_up X-Forwarded-For {client_ip}" in caddyfile
-    site = caddyfile[caddyfile.index("{$FILDEAU_PREPROD_DOMAIN:http://preprod.invalid} {") :]
+    site = caddyfile[caddyfile.index("{$FILDEAU_PREPROD_DOMAIN:http://preprod.invalid:8081} {") :]
     assert "reverse_proxy preprod:80" in site
     assert 'X-Robots-Tag "noindex, nofollow"' in site
     assert "app:8000" not in site
+    # Sans nom réglé, jamais sur le port 80 : la préproduction s'y relaierait à elle-même.
+    assert "http://preprod.invalid {" not in caddyfile
 
 
 def test_preprod_limits_hosts_and_role(preprod):

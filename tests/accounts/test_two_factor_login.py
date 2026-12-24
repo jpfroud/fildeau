@@ -38,6 +38,31 @@ def _actions(*names):
     )
 
 
+# Préproduction (D-863) --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_preprod_never_asks_for_a_code(bureau, settings, active):
+    settings.PREPROD = True
+    past = timezone.now() - timedelta(days=1)
+    TwoFactor.objects.create(user=bureau, deadline=past, confirmed_at=past if active else None)
+    client = Client()
+    response = _password(client, bureau)
+    assert response.status_code == 302 and response.url == "/"
+    assert _signed_in(client)
+    assert "double authentification avant" not in client.get("/").content.decode()
+
+
+def test_only_the_marked_preprod_goes_without_a_code(bureau, settings):
+    """Sans la marque de la préproduction, le code reste demandé."""
+    assert settings.PREPROD is False
+    now = timezone.now()
+    TwoFactor.objects.create(user=bureau, confirmed_at=now)
+    client = Client()
+    assert _password(client, bureau).url == CODE_URL
+    assert not _signed_in(client)
+
+
 # Sans application ---------------------------------------------------------------------------
 
 

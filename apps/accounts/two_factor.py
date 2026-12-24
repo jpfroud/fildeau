@@ -8,6 +8,7 @@ Parcours de connexion::
 
     /connexion/ (mot de passe juste, limites T111 et django-axes inchangées)
        password_step(user)
+       ├─ préproduction (données fictives) ──► login(), jamais de code (D-863)
        ├─ application active ── appareil reconnu ? ── oui ──► login()
        │                                           └─ non ──► attente (nouvelle clé de
        │                                                      session, 10 min) ──► /connexion/code/
@@ -152,7 +153,8 @@ def group_key(secret: str) -> str:
 
 
 def is_required(user) -> bool:
-    return user.role in REQUIRED_ROLES
+    # Jamais en préproduction, qui n'a que des données fictives (D-863).
+    return not settings.PREPROD and user.role in REQUIRED_ROLES
 
 
 _STATE_CSS = {"active": "status--ok", "due": "status--warn", "overdue": "status--late"}
@@ -238,6 +240,8 @@ class Step:
 
 
 def password_step(request, user) -> Step:
+    if settings.PREPROD:
+        return Step("login")  # même avec une application active (D-863)
     record_ = TwoFactor.objects.filter(user=user).first()
     if record_ is not None and record_.confirmed_at is not None:
         if _is_trusted(request, user, record_):

@@ -219,6 +219,14 @@ def test_office_account_without_second_factor_fails_at_code(live_server, demo_en
     assert (lines, code) == (["ok direction:connexion", "failed direction:code status=absent"], 14)
 
 
+def test_preprod_asks_for_no_code(live_server, seeded, clock, sent, settings):
+    """Préproduction (D-863) : tous les parcours passent, sans l'étape du code."""
+    settings.PREPROD = True
+    lines, code, _message = essential_journeys(live_server.url)
+    assert (lines, code) == ([line for line in ALL_STEPS if not line.endswith(":code")], 0)
+    assert reverse("accounts:login_code") not in posts(sent)
+
+
 def test_unreachable_site_is_reported_without_its_address(seeded, clock):
     lines, code, message = essential_journeys(NOWHERE)
     assert (lines, code) == (["failed direction:connexion status=injoignable"], 14)

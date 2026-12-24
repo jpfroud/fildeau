@@ -25,7 +25,7 @@ Depuis D-078 (ADR-0005), chaque fusion sur `main` part seule sur le dev partagé
 - Rôles de la base en deux temps préparés (`fildeau db-mode`) : la préproduction s'installe en `protected` ; la production attend l'accord de JP (D-246, EXC-01).
 - Bascule (installation, seconde clé, activation, retour arrière exercé) : étape à part, faite par la session principale hors des heures de travail (runbook, « Préproduction : installation et bascule »).
 
-- **Changement du 24.12.2026** (D-861, D-862, décidés par JP) : la production attend son approbation, ce qui lève l'écart au principe V ci-dessous ; la préproduction est joignable en ligne, sous son propre nom, par le Caddy de la production, et chaque page porte sa marque. L'option « domaine public » écartée plus haut est donc reprise, avec les mesures de TM-156. Le tunnel reste possible.
+- **Changement du 24.12.2026** (D-861, D-862, décidés par JP) : la production attend son approbation, ce qui lève l'écart au principe V ci-dessous ; la préproduction est joignable en ligne, sous son propre nom, par le Caddy de la production, et chaque page porte sa marque. L'option « domaine public » écartée plus haut est donc reprise, avec les mesures de TM-156. Le tunnel reste possible. Aucun code n'y est demandé (D-863).
 
 ## Conséquences, risques et mesures compensatoires
 

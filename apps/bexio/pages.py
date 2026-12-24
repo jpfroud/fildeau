@@ -167,7 +167,8 @@ def intervention_note(request, intervention, part="below"):
         "usable": bexio_connection.usable(connection),
     }
     name = "_intervention_action" if part == "action" else "_intervention_note"
-    return SafeString(render_to_string(f"bexio/{name}.html", context).strip())
+    note = render_to_string(f"bexio/{name}.html", context)
+    return note if note.strip() else NOTHING
 
 
 def invoice_header(request):

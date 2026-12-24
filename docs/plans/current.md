@@ -9,6 +9,7 @@
 - **Vrai Safari** (run 51456587009, commit `ef8b2151`) : les quatre rôles mesurés sur iPhone et sur iPad. Un seul défaut, corrigé dans la PR 86 : le lien d'un chantier dans « Mes heures », 20 px de haut, en fait 44.
 - **Contrôle de couverture refait** (24.12.2026) : les demandes absentes ou partielles du 22.12 sont construites, sauf l'import d'un chantier, sans étapes, équipe, dates ni acomptes. bexio reste éteint sans ses secrets.
 - **Retour arrière exercé en production** (24.12.2026, 7 h 18, heure suisse, à la demande de JP : l'application n'est pas encore utilisée) : `rollback` (run 51525348655, `RESULT rollback ok`, version `sha256:1be5351c6a2d…`), puis `deploy` de la version finale (run 51526076974, `RESULT deploy ok`, `sha256:6e270ca23052…`, parcours essentiels de la préproduction réussis). « Tout est conforme » et « aucune coupure » les deux fois. Mémoire disponible pendant le retour arrière : 5908 Mo au plus bas (1 Go exigé). Le lot T4 n'a plus d'étape sur le serveur.
+- **Préproduction en ligne** (D-862, PR 88, commit de fusion `39c8b52b`, 24.12.2026) : sauvegarde vérifiée, étapes `files` et `preprod`, nom réglé sur le serveur, les deux Caddy recréés. De l'extérieur : production et préproduction en 200, bandeau orange sur la préproduction seule, `noindex` ; `fildeau-edge` ne relie que les deux Caddy.
 
 ## Règle du dépôt public
 

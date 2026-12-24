@@ -4,9 +4,10 @@ core n'importe aucune autre application (tests/test_boundaries.py) : les comptes
 get_user_model(), les pages par HTTP réel, les adresses par le nom de leurs routes.
 
 Parcours (contracts/ops-preprod.md, « Commande manage.py essential_journeys », revue R6, R8) :
-pour chaque rôle, connexion, code à usage unique (direction et bureau), accueil, liens des menus
-de l'accueil, feuilles de style et scripts, puis demande fictive écrite et relue (bureau) ou
-suivi des interventions refusé (technicien), et déconnexion. Une ligne « ok <rôle>:<étape> » par
+pour chaque rôle, connexion, code à usage unique (direction et bureau ; jamais demandé en
+préproduction, D-863), accueil, liens des menus de l'accueil, feuilles de style et scripts, puis
+demande fictive écrite et relue (bureau) ou suivi des interventions refusé (technicien), et
+déconnexion. Une ligne « ok <rôle>:<étape> » par
 étape réussie ; au premier échec, une dernière « failed <rôle>:<étape> status=<code> », et
 arrêt. Rien d'autre n'est écrit : ni contenu de page, ni adresse, ni identifiant, ni secret.
 """
@@ -24,6 +25,7 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urldefrag, urlencode, urljoin, urlsplit
 
 import pyotp
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -367,7 +369,7 @@ class Journey:
             },
         )
         self.done()
-        if self.role.totp_variable:
+        if self.role.totp_variable and not settings.PREPROD:
             self.at("code")
             if urlsplit(landing).path != self.code_path:
                 raise StepFailed(MISSING)  # aucun code demandé : second facteur absent

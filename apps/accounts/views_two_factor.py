@@ -148,7 +148,8 @@ def _setup_page(request, form, *, replace: bool):
             "replace": replace,
             "state": state,
             # Aucune autre page ne s'ouvre avant l'activation (``TwoFactorPolicyMiddleware``).
-            "locked": not state.active
+            # Facultative en préproduction, sous-traitant compris (D-863).
+            "locked": state.kind not in {"active", "optional"}
             and (request.user.is_subcontractor or state.kind == "overdue"),
         },
     )

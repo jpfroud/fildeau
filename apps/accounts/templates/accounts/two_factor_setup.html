@@ -13,7 +13,7 @@
       {% if not locked %}<a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>{% endif %}
       <h1 class="i-user">Double authentification</h1>
     </div>
-    {% if user.is_subcontractor %}
+    {% if user.is_subcontractor and state.kind != "optional" %}
       {# Lot F11 (D-307) : aucun délai pour un sous-traitant, l'activation d'abord. #}
       <div class="notice" role="alert"><p>Activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "overdue" %}

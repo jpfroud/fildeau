@@ -137,7 +137,7 @@ En ligne, si elle y est (D-862) : son adresse, depuis n'importe quel appareil, a
 
 1. Depuis le poste, avec le compte d'administration du serveur (nom et compte : fiche « Exploitation » du Drive privé) : `ssh -N -L 8798:127.0.0.1:8798 <administrateur>@<serveur>`. Le tunnel reste ouvert tant que la commande tourne.
 2. Navigateur du même poste : http://localhost:8798. Il doit accepter les cookies, « sécurisés » compris (les navigateurs courants les acceptent sur `localhost`).
-3. Comptes fictifs : `direction.demo`, `bureau.demo`, `technicien.demo`, etc. Mot de passe commun et secrets des codes à 6 chiffres (Direction et Bureau) : `sudo cat /srv/fildeau-preprod/config/demo.env` sur le serveur ; saisir le secret à la main dans une application d'authentification (« clé de configuration »). Ne jamais les coller dans une conversation ni un ticket : ils ouvrent la préproduction.
+3. Comptes fictifs : `direction.demo`, `bureau.demo`, `technicien.demo`, etc. Mot de passe commun : `FILDEAU_DEMO_PASSWORD` dans `sudo cat /srv/fildeau-preprod/config/demo.env` sur le serveur ; aucun code à saisir (D-863). Ne jamais le coller dans une conversation ni un ticket : il ouvre la préproduction.
 
 On n'y voit que des données fictives ; ce qu'on y saisit disparaît à la remise à neuf suivante.
 

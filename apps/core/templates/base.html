@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   {# Un numéro (« 2026-0145 ») n'est pas un téléphone : les vrais sont des liens « tel: » (D-378). #}
   <meta name="format-detection" content="telephone=no">
-  <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
+  <title>{% preprod_title %}{% block title %}Fildeau{% endblock %} · Fildeau</title>
   {# Police du téléphone chargée tout de suite, en même temps que la feuille (D-450) ; le bureau n'en emploie que les grands titres. #}
   <link rel="preload" href="{% static 'core/fonts/fildeau-sans.woff2' %}" as="font" type="font/woff2" media="(max-width: 63.99rem)" crossorigin>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
@@ -15,12 +15,12 @@
   <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">
   {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. Le lancement et la barre du navigateur ont la couleur de fond du téléphone (D-728). #}
-  <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
+  {% is_preprod as preprod %}{% if not preprod %}<link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">{% endif %}
   <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
   <meta name="theme-color" content="#03070a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Fildeau">
+  <meta name="apple-mobile-web-app-title" content="{% if preprod %}TEST {% endif %}Fildeau">
   {% if user.is_authenticated %}
     {# HTMX servi par le site, sans eval ni style en ligne : CSP inchangée (research.md R4). La page de connexion reste sans script. #}
     <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
@@ -39,6 +39,7 @@
   {% endif %}
 </head>
 <body>
+  {% preprod_mark %}
   {# Téléphone (D-351) : Safari d'iOS 26 peint la zone de l'heure et de la batterie de la couleur d'un élément fixe collé en haut ; sans lui, la page défilée y reste visible. #}
   <div class="status-cover" aria-hidden="true"></div>
   <a class="skip" href="#contenu">Aller au contenu</a>

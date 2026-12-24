@@ -7,13 +7,17 @@
 # Un seul fichier pour les deux instances (D-241) : chaque valeur propre à une instance est
 # une variable, et sa valeur par défaut est celle de la production d'aujourd'hui. Compose ne
 # voit donc aucun changement pour la production (empreintes de config --hash identiques,
-# aucune recréation). La préproduction fixe ses valeurs dans son config/.env ; fildeau impose
+# aucune recréation ; seule exception, celle de caddy change une fois avec D-862). La préproduction fixe ses valeurs dans son config/.env ; fildeau impose
 # FILDEAU_ROOT et FILDEAU_DATA_PROTECTED d'après la marque de l'instance.
 #
 # Données : uniquement des montages de l'hôte sous la racine de l'instance (/srv/fildeau/data
 # pour la production), jamais de volume Docker (le seul volume, /tmp de l'application, ne
 # garde aucune donnée : D-067). Seul Caddy publie des ports (Docker contourne ufw pour les
 # ports publiés) ; la préproduction, sur 127.0.0.1 seulement.
+#
+# Préproduction en ligne (D-862), facultative : la production reçoit son nom de domaine
+# (FILDEAU_PREPROD_DOMAIN), porte le certificat et relaie vers le Caddy de la préproduction
+# par le réseau edge, qui ne relie que les deux Caddy : ni application, ni base.
 #
 # Déploiement sans interruption (D-071, ADR-0004) : la nouvelle version démarre d'abord dans la
 # copie app-next, reçoit les requêtes une fois saine, puis remplace app ; Caddy aiguille selon
@@ -101,7 +105,7 @@ services:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     # Production : 80 et 443 de toutes les interfaces ; préproduction : 127.0.0.1:8798 et
-    # 127.0.0.1:8799, joignables seulement par un tunnel SSH (D-245).
+    # 127.0.0.1:8799 (tunnel SSH, D-245), et le réseau edge derrière la production (D-862).
     ports:
       - "${FILDEAU_HTTP_PUBLISH:-80}:80"
       - "${FILDEAU_HTTPS_PUBLISH:-443}:443"
@@ -111,6 +115,12 @@ services:
       # Let's Encrypt par défaut. Environnement de test (certificat non reconnu) :
       # FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory dans config/.env
       FILDEAU_ACME_CA: ${FILDEAU_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      # Nom public de la préproduction, réglé en production seulement ; par défaut, un nom qui
+      # n'existe pas, sur un port jamais publié : rien n'est relayé (D-862).
+      FILDEAU_PREPROD_DOMAIN: ${FILDEAU_PREPROD_DOMAIN:-http://preprod.invalid:8081}
+      # Proxys dont l'en-tête X-Forwarded-For est cru : aucun en production ; private_ranges en
+      # préproduction, joignable seulement par la production et le tunnel.
+      FILDEAU_TRUSTED_PROXIES: ${FILDEAU_TRUSTED_PROXIES:-127.0.0.1/32}
     volumes:
       # Caddyfile et page de maintenance : un dossier, pour qu'un Caddyfile remplacé par
       # l'étape files se recharge sans redémarrer Caddy (caddy reload).
@@ -129,7 +139,10 @@ services:
       - type: bind
         source: ${FILDEAU_ROOT:-/srv/fildeau}/data/caddy/config
         target: /config
-    networks: [frontend]
+    networks:
+      frontend: {}
+      edge:
+        aliases: ["${FILDEAU_EDGE_ALIAS:-production}"]
     logging: *logging
 
   app:
@@ -175,6 +188,11 @@ networks:
   # La base n'a besoin d'aucun accès extérieur.
   backend:
     internal: true
+  # Entre les deux Caddy seulement (D-862) : créé par la production, rejoint par la préproduction
+  # (FILDEAU_EDGE_EXTERNAL=true).
+  edge:
+    name: fildeau-edge
+    external: ${FILDEAU_EDGE_EXTERNAL:-false}
 
 volumes:
   # /tmp de l'application, créé au premier démarrage de app : fichiers temporaires seulement,

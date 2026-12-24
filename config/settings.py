@@ -34,6 +34,9 @@ if _data_protected_flag not in {"", "0", "1"}:
         "FILDEAU_DATA_PROTECTED doit valoir 1 (données réelles), 0 ou rester vide."
     )
 DATA_PROTECTED = _data_protected_flag == "1"
+# Préproduction : 0, imposé par la commande fildeau d'après la marque de l'instance (D-242) ;
+# vide sur un poste. Chaque page le montre (D-862).
+PREPROD = _data_protected_flag == "0"
 
 DEBUG = env_bool("DJANGO_DEBUG")
 if DEBUG and DATA_PROTECTED:

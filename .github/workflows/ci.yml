@@ -77,6 +77,7 @@ jobs:
           done
           docker run --rm -v "$PWD/deploy/caddy:/etc/caddy:ro" \
             -e FILDEAU_DOMAIN=fildeau.exemple.test \
+            -e FILDEAU_PREPROD_DOMAIN=preprod.exemple.test \
             -e FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory \
             "$caddy" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           # Préproduction (spec 013) : mêmes fichiers, valeurs de son config/.env (site :80,
@@ -87,6 +88,8 @@ jobs:
             FILDEAU_HTTPS_PUBLISH=127.0.0.1:8799 FILDEAU_APP_MEM_LIMIT=768m \
             FILDEAU_DB_MEM_LIMIT=512m FILDEAU_ALLOWED_HOSTS=localhost \
             FILDEAU_CSRF_TRUSTED_ORIGINS= FILDEAU_DB_MODE=protected \
+            FILDEAU_EDGE_ALIAS=preprod FILDEAU_EDGE_EXTERNAL=true \
+            FILDEAU_TRUSTED_PROXIES=private_ranges \
             FILDEAU_DB_RUNTIME_USER=fildeau_runtime FILDEAU_DB_RUNTIME_PASSWORD=ci \
             > "$RUNNER_TEMP/preprod.env"
           preprod=(env FILDEAU_DATA_PROTECTED=0 FILDEAU_ROOT=/srv/fildeau-preprod docker compose
@@ -95,7 +98,7 @@ jobs:
           "${preprod[@]}" config --quiet
           "${preprod[@]}" --profile rollout config --quiet
           docker run --rm -v "$PWD/deploy/caddy:/etc/caddy:ro" \
-            -e FILDEAU_DOMAIN=:80 \
+            -e FILDEAU_DOMAIN=:80 -e FILDEAU_TRUSTED_PROXIES=private_ranges \
             -e FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory \
             "$caddy" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 

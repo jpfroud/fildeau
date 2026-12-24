@@ -8,6 +8,11 @@
 {
 	# Let's Encrypt par défaut ; environnement de test possible (deploy/compose.yaml, runbook).
 	acme_ca {$FILDEAU_ACME_CA}
+	# Personne en production ; en préproduction, le Caddy de la production (D-862).
+	servers {
+		trusted_proxies static {$FILDEAU_TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
 }
 
 (proxy) {
@@ -20,6 +25,9 @@
 	# lui arrive d'un bloc, quel que soit le réseau de la personne. Sans compte, l'application ne
 	# lit rien de plus grand (D-550, ANONYMOUS_FORM dans apps/core/unread_body.py).
 	request_buffers 64KB
+	# Une seule adresse, celle de la personne : l'application lit la dernière (apps/core/http.py),
+	# qui serait sinon, en préproduction, celle du Caddy de la production (D-862).
+	header_up X-Forwarded-For {client_ip}
 	# Une connexion par requête : aucune connexion n'est gardée ouverte vers une version qui
 	# s'arrête, qui pourrait la couper au moment où une requête y part.
 	transport http {
@@ -87,6 +95,27 @@
 		}
 	}
 	# Tout autre refus de Caddy (413) : son code, sans contenu.
+	handle_errors {
+		import protections
+	}
+}
+
+# Préproduction en ligne (D-862) : son nom, son certificat, puis son propre Caddy, qui aiguille
+# et montre ses pages. Ses cookies restent à son nom ; données fictives seulement. Arrêtée, elle
+# ne touche en rien la production. Sans réglage : un port jamais publié (8081), dans les deux
+# instances ; sur le port 80, la préproduction se relaierait à elle-même sans fin.
+{$FILDEAU_PREPROD_DOMAIN:http://preprod.invalid:8081} {
+	request_body {
+		max_size 220MB
+	}
+	# Jamais dans un moteur de recherche.
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy preprod:80 {
+		transport http {
+			dial_timeout 5s
+			keepalive off
+		}
+	}
 	handle_errors {
 		import protections
 	}

@@ -1,15 +1,16 @@
-{% load static %}<!doctype html>
+{% load static shell %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# Un numéro (« 2026-0145 ») n'est pas un téléphone : les vrais sont des liens « tel: » (D-378). #}
   <meta name="format-detection" content="telephone=no">
-  <title>Erreur · Fildeau</title>
+  <title>{% preprod_title %}Erreur · Fildeau</title>
   {# Rendue sans contexte ni base de données : seulement la feuille de style du site (D-133). #}
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
 </head>
 <body>
+  {% preprod_mark %}
   <div class="page signed-out">
     <header class="site-header">
       <span class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Fildeau</span></span>

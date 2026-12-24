@@ -36,6 +36,10 @@ DEFAULTS = {
     "FILDEAU_DB_RUNTIME_PASSWORD": "${FILDEAU_APP_DB_PASSWORD:?}",
     "FILDEAU_ALLOWED_HOSTS": "${FILDEAU_DOMAIN:?}",
     "FILDEAU_CSRF_TRUSTED_ORIGINS": "https://${FILDEAU_DOMAIN:?}",
+    "FILDEAU_PREPROD_DOMAIN": "http://preprod.invalid:8081",
+    "FILDEAU_TRUSTED_PROXIES": "127.0.0.1/32",
+    "FILDEAU_EDGE_ALIAS": "production",
+    "FILDEAU_EDGE_EXTERNAL": "false",
 }
 # Vide reste vide (aucune origine de confiance en préproduction) : sans deux-points.
 EMPTY_KEPT = {"FILDEAU_CSRF_TRUSTED_ORIGINS"}
@@ -244,7 +248,7 @@ def test_third_party_images_are_pinned(compose):
 def test_database_has_no_outside_access(compose):
     assert compose["networks"]["backend"]["internal"] is True
     assert compose["services"]["db"]["networks"] == ["backend"]
-    assert compose["services"]["caddy"]["networks"] == ["frontend"]
+    assert set(compose["services"]["caddy"]["networks"]) == {"frontend", "edge"}
 
 
 def test_logs_are_limited_and_services_restart(compose):
@@ -359,7 +363,7 @@ def test_caddy_own_answers_are_protected_like_the_pages_of_the_application():
     assert {"Strict-Transport-Security", "X-Frame-Options", "Cache-Control"} <= set(headers)
     # Chaque réponse d'erreur de Caddy les reçoit : maintenance, puis tous les autres refus.
     handlers = caddyfile[caddyfile.index("handle_errors") :]
-    assert handlers.count("handle_errors") == handlers.count("import protections") == 2
+    assert handlers.count("handle_errors") == handlers.count("import protections") == 3
 
 
 def test_no_host_or_address_in_deploy_files():
@@ -401,11 +405,38 @@ def test_instance_variables_default_to_todays_values():
 
 
 def test_preprod_publishes_on_the_local_interface_only(preprod):
-    """D-245, TM-043 : la préproduction n'est joignable que par un tunnel SSH."""
+    """D-245, TM-043 : la préproduction ne publie aucun port vers l'extérieur ; seul le Caddy de
+    la production y mène (D-862), et le tunnel SSH."""
     ports = preprod["services"]["caddy"]["ports"]
     assert sorted(ports) == ["127.0.0.1:8798:80", "127.0.0.1:8799:443", "127.0.0.1:8799:443/udp"]
     for name in ("app", "app-next", "db"):
         assert "ports" not in preprod["services"][name], name
+
+
+def test_only_the_two_caddies_share_the_edge_network(compose, preprod):
+    """D-862 : la préproduction en ligne passe par le Caddy de la production ; ni application ni
+    base sur ce réseau, créé par la production, et rejoint par la préproduction."""
+    for instance, alias, external in ((compose, "production", False), (preprod, "preprod", True)):
+        assert instance["networks"]["edge"] == {"name": "fildeau-edge", "external": external}
+        assert instance["services"]["caddy"]["networks"]["edge"] == {"aliases": [alias]}
+        for name in ("app", "app-next", "db"):
+            assert "edge" not in instance["services"][name]["networks"], name
+
+
+def test_only_the_preprod_trusts_a_proxy(compose, preprod):
+    """D-862 : en production, l'adresse annoncée par un visiteur n'est jamais crue ; en
+    préproduction, celle posée par le Caddy de la production l'est."""
+    key = "FILDEAU_TRUSTED_PROXIES"
+    assert compose["services"]["caddy"]["environment"][key] == "127.0.0.1/32"
+    assert preprod["services"]["caddy"]["environment"][key] == "private_ranges"
+    caddyfile = text("caddy", "Caddyfile")
+    assert "header_up X-Forwarded-For {client_ip}" in caddyfile
+    site = caddyfile[caddyfile.index("{$FILDEAU_PREPROD_DOMAIN:http://preprod.invalid:8081} {") :]
+    assert "reverse_proxy preprod:80" in site
+    assert 'X-Robots-Tag "noindex, nofollow"' in site
+    assert "app:8000" not in site
+    # Sans nom réglé, jamais sur le port 80 : la préproduction s'y relaierait à elle-même.
+    assert "http://preprod.invalid {" not in caddyfile
 
 
 def test_preprod_limits_hosts_and_role(preprod):

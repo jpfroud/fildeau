@@ -529,6 +529,10 @@ create_preprod_settings() {
         append_missing "$env_file" FILDEAU_DB_MEM_LIMIT "512m"
         append_missing "$env_file" FILDEAU_ALLOWED_HOSTS "localhost"
         append_missing "$env_file" FILDEAU_CSRF_TRUSTED_ORIGINS ""
+        # Réseau partagé avec le Caddy de la production, qui le crée (D-862).
+        append_missing "$env_file" FILDEAU_EDGE_ALIAS "preprod"
+        append_missing "$env_file" FILDEAU_EDGE_EXTERNAL "true"
+        append_missing "$env_file" FILDEAU_TRUSTED_PROXIES "private_ranges"
         for key in DJANGO_SECRET_KEY POSTGRES_PASSWORD FILDEAU_APP_DB_PASSWORD; do
             if ! grep -q "^${key}=" "$env_file"; then
                 append_missing "$env_file" "$key" "$(new_secret)"

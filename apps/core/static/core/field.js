@@ -276,6 +276,16 @@
     }
   }
 
+  // Choix qui s'ajoutent (data-adds) : préparés l'un après l'autre. Une photo légère prise pendant
+  // que les précédentes se préparent encore ne passe pas devant elles.
+  var adding = new WeakMap();
+
+  function inTurn(form, prepare) {
+    var turn = (adding.get(form) || Promise.resolve()).then(prepare);
+    adding.set(form, turn.catch(function () {})); // la suivante passe quand même
+    return turn;
+  }
+
   document.addEventListener("change", function (event) {
     var input = event.target;
     if (!input.matches || !input.matches("input[type=file][data-reduce]")) {
@@ -293,7 +303,9 @@
       setPreparing(form, 1);
     }
     var adds = input.hasAttribute("data-adds");
-    reducedAll(Array.prototype.slice.call(input.files)).then(function (files) {
+    var chosen = Array.prototype.slice.call(input.files); // lus tout de suite : le champ est vidé ensuite
+    var prepare = function () { return reducedAll(chosen); };
+    (adds && form ? inTurn(form, prepare) : prepare()).then(function (files) {
       if (adds) {
         // Photos montrées avant l'envoi (core/photo_pick.js) : chaque choix s'ajoute aux autres.
         input.dispatchEvent(new CustomEvent("photos:ready", { bubbles: true, detail: { files: files } }));

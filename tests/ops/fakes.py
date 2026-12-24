@@ -64,6 +64,9 @@ PREPROD_ENV = {
     "FILDEAU_DB_MEM_LIMIT": "512m",
     "FILDEAU_ALLOWED_HOSTS": "localhost",
     "FILDEAU_CSRF_TRUSTED_ORIGINS": "",
+    "FILDEAU_EDGE_ALIAS": "preprod",
+    "FILDEAU_EDGE_EXTERNAL": "true",
+    "FILDEAU_TRUSTED_PROXIES": "private_ranges",
     "FILDEAU_DB_MODE": "protected",
     "FILDEAU_DB_RUNTIME_USER": "fildeau_runtime",
 }

@@ -32,6 +32,32 @@ register = template.Library()
 MAX_TABS_IN_VIEW = 5
 
 
+@register.simple_tag
+def is_preprod() -> bool:
+    return settings.PREPROD
+
+
+@register.simple_tag
+def preprod_title() -> str:
+    """Début du titre de l'onglet en préproduction (D-862)."""
+    return "PRÉPRODUCTION · " if settings.PREPROD else ""
+
+
+@register.simple_tag
+def preprod_mark():
+    """Préproduction : bandeau et cadre orange sur chaque page, pour ne jamais la prendre pour la
+    vraie application (D-862, demande de JP). Rien en production, où cette balise est vide ; sans
+    contexte, pour la page d'erreur aussi."""
+    if not settings.PREPROD:
+        return ""
+    return format_html(
+        '<div class="preprod-frame" aria-hidden="true"></div>'
+        '<p class="preprod-band" role="note"><strong>{}</strong> <span>{}</span></p>',
+        "PRÉPRODUCTION",
+        "Version d'essai, données fictives. N'y saisissez rien de réel.",
+    )
+
+
 @register.simple_tag(takes_context=True)
 def nav_section(context) -> str:
     """Rubrique du menu ouverte pour la page affichée (apps.core.sections, D-144) ; celle d'où l'on

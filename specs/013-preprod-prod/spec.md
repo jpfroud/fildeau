@@ -124,7 +124,7 @@ La section « Effacement de la nuit » du runbook dit aussi ce que la purge effa
 - `deploy-maintenance` (migration incompatible, accord de JP) : la préproduction passe d'abord, à toute heure (aucun utilisateur) ; la production reste refusée pendant les heures de travail.
 - Mémoire du serveur : la préproduction tourne avec des limites plus basses ; jamais deux remplacements en même temps ; mesure après l'installation, et serveur plus grand seulement si JP accepte le coût.
 - Données fictives qui vieillissent (dates passées) : les parcours ne dépendent pas des dates ; ils créent ce dont ils ont besoin.
-- Double authentification obligatoire au bureau : les parcours des rôles Direction et Bureau passent par le vrai second facteur, sans secret écrit dans le dépôt.
+- Double authentification obligatoire au bureau : les parcours des rôles Direction et Bureau passent par le vrai second facteur, sans secret écrit dans le dépôt. Depuis D-863 (24.12.2026), aucun code n'est demandé en préproduction ; le second facteur est couvert par la CI.
 - Journal public de GitHub : aucune adresse, aucun nom d'hôte, aucune donnée ; seulement des étapes, des nombres et des versions.
 - Préproduction pas encore activée et bouton qui la vise : refus clair, rien n'est envoyé.
 
@@ -153,7 +153,7 @@ La section « Effacement de la nuit » du runbook dit aussi ce que la purge effa
 
 **Parcours essentiels**
 
-- **FR-014**: Les parcours essentiels DOIVENT couvrir chaque rôle (Direction, Bureau, Technicien) : connexion réelle (avec le second facteur pour la Direction et le Bureau), page d'accueil du rôle, chaque lien du menu principal du rôle et les feuilles de style et scripts que ces pages chargent, au moins une écriture fictive relue ensuite, un refus attendu (un technicien n'atteint pas une page du bureau), déconnexion. Un écran ajouté au menu par un lot futur est ainsi essayé sans changer les parcours.
+- **FR-014**: Les parcours essentiels DOIVENT couvrir chaque rôle (Direction, Bureau, Technicien) : connexion réelle (sans second facteur en préproduction depuis D-863), page d'accueil du rôle, chaque lien du menu principal du rôle et les feuilles de style et scripts que ces pages chargent, au moins une écriture fictive relue ensuite, un refus attendu (un technicien n'atteint pas une page du bureau), déconnexion. Un écran ajouté au menu par un lot futur est ainsi essayé sans changer les parcours.
 - **FR-015**: Les parcours DOIVENT passer par la même entrée que les utilisateurs (proxy et application de la préproduction), ne lire aucune donnée réelle et ne rien écrire dans un journal public d'autre que des noms d'étapes, des codes et des nombres.
 - **FR-016**: Les parcours DOIVENT être refusés sur une instance qui contient des données réelles, quelle que soit la façon de les lancer.
 

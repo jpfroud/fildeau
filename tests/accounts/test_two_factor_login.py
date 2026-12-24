@@ -42,10 +42,12 @@ def _actions(*names):
 
 
 @pytest.mark.parametrize("active", [True, False])
-def test_preprod_never_asks_for_a_code(bureau, settings, active):
+def test_preprod_never_asks_for_a_code(bureau, enroll, settings, active):
     settings.PREPROD = True
-    past = timezone.now() - timedelta(days=1)
-    TwoFactor.objects.create(user=bureau, deadline=past, confirmed_at=past if active else None)
+    if active:
+        enroll(bureau)
+    else:  # délai dépassé : refusé en production
+        TwoFactor.objects.create(user=bureau, deadline=timezone.now() - timedelta(days=1))
     client = Client()
     response = _password(client, bureau)
     assert response.status_code == 302 and response.url == "/"
@@ -53,11 +55,10 @@ def test_preprod_never_asks_for_a_code(bureau, settings, active):
     assert "double authentification avant" not in client.get("/").content.decode()
 
 
-def test_only_the_marked_preprod_goes_without_a_code(bureau, settings):
+def test_only_the_marked_preprod_goes_without_a_code(bureau, enroll, settings):
     """Sans la marque de la préproduction, le code reste demandé."""
     assert settings.PREPROD is False
-    now = timezone.now()
-    TwoFactor.objects.create(user=bureau, confirmed_at=now)
+    enroll(bureau)
     client = Client()
     assert _password(client, bureau).url == CODE_URL
     assert not _signed_in(client)
